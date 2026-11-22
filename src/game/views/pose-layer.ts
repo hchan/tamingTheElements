@@ -4,14 +4,15 @@ import { poseHoldMs } from '../fx/hit-feel';
 import { smoothKindForDef } from '../fx/ability-smooth';
 import { PoseVfx } from './pose-vfx';
 import { tagEntryOf } from './tag-entry';
-import { CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
+import { CAST_HOLD_MS, CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
 import { FX_ELEMENTS } from './pose-vfx-math';
 import { createFrameResolver, generatedSheets, walkTime, type FrameResolver, type SheetFrame } from '../assets/sheet-frames';
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
 import { isNativeWest } from '../assets/native-facing';
 import { idleLookOf } from '../platform/idle-look';
-import { applyIdleMotif } from './idle-motif';
+import { applyIdleMotif, echoGhostDue } from './idle-motif';
+import { FlashGate } from '../fx/flash-gate';
 import { applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, locomotionOf, walkFrameBack, walkTimeFor } from './locomotion';
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { MAP_SPRITES, flipForDir, frameName, frameSetFor, framesOf, type CharacterView } from './character-view';
@@ -65,7 +66,8 @@ export class PoseLayer {
   private readonly pose: Pose = resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
   /** Per-character slot data (entity id masked into SLOTS). */
   private readonly s = new PoseSlots();
-  private readonly eachChar = (c: RenderCharacter): void => { this.character(c); };
+  private readonly echoGate = new FlashGate();
+  private readonly eachChar =(c: RenderCharacter): void => { this.character(c); };
   private readonly eachX = (c: RenderCharacter): void => { this.s.simX[c.id & (SLOTS - 1)] = c.x; };
   private readonly eachProj = (p: RenderProjectile): void => { this.projectiles.update(p); };
   private readonly eachMelee = (p: RenderProjectile): void => { this.abil.update(p); };
@@ -310,6 +312,10 @@ export class PoseLayer {
         this.vfx.afterimage(img, this.s.elem[i] ?? 0, this.clk.reduced);
       }
     }
+    // Echo's idle afterimage: standing, not casting, FlashGate-limited; a full pool skips.
+    const tick = this.deps.view.tick;
+    if (this.clk.arcade && !this.clk.reduced && look.signature === 'afterimage' && (1 - m) * (1 - b) > 0.9 && this.clk.fxMs - (this.depth.castAt[i] ?? -1e9) > CAST_HOLD_MS
+      && echoGhostDue(tick, i) && this.echoGate.allow(i, tick)) this.vfx.afterimage(img, this.s.elem[i] ?? 0, false);
     if (this.clk.arcade && (this.depth.z[i] ?? 0) > 0.001) {
       const o2 = shadowFor(this.depth.z[i] ?? 0, bh, this.shadowOut);
       v.shadowPose(o2.dx, o2.dy, o2.scaleMul, o2.alphaMul);
