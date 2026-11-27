@@ -7,6 +7,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { loadEnv } from './gate-steps';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 /** Changed paths worth linting: existing source files only; a config change means lint everything (undefined). */
@@ -25,33 +26,60 @@ export function parseBase(argv: readonly string[]): string {
   return i >= 0 ? (argv[i + 1] ?? 'HEAD~1') : 'HEAD~1';
 }
 
-const run = (name: string, args: string[]): Promise<{ name: string; code: number; sec: number; out: string }> =>
+export interface FastStep {
+  name: string;
+  args: string[];
+}
+export interface FastPlan {
+  /** lint, typecheck, depcruise: independent, run together. */
+  parallel: FastStep[];
+  /** vitest runs: one after another so the machine never hosts several worker pools at once. */
+  chain: FastStep[];
+}
+
+/** Pure plan of the per-merge check; `lint` is the result of fastLintFiles. */
+export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: string[] | undefined = fastLintFiles(changed, existsSync)): FastPlan {
+  const parallel: FastStep[] = [];
+  if (lint === undefined) parallel.push({ name: 'lint', args: ['lint'] });
+  else if (lint.length) parallel.push({ name: 'lint', args: ['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint] });
+  parallel.push({ name: 'typecheck', args: ['typecheck'] }, { name: 'depcruise', args: ['depcruise'] });
+  const chain: FastStep[] = [{ name: 'test:dom', args: ['exec', 'vitest', 'run', '--project', 'dom'] }];
+  if (repoNeedsFull(changed)) {
+    chain.push(
+      { name: 'test:core', args: ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests'] },
+      { name: 'test:repo', args: ['exec', 'vitest', 'run', '--project', 'repo'] },
+    );
+  } else chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
+  return { parallel, chain };
+}
+
+type Result = { name: string; code: number; sec: number; out: string };
+const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
   new Promise((res) => {
     const t0 = Date.now();
-    const c = spawn('corepack', ['pnpm', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
+    const c = spawn('corepack', ['pnpm', ...step.args], { stdio: ['ignore', 'pipe', 'pipe'], env });
     const chunks: Buffer[] = [];
     c.stdout.on('data', (d: Buffer) => chunks.push(d));
     c.stderr.on('data', (d: Buffer) => chunks.push(d));
-    c.on('close', (code) => res({ name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
+    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
   });
 
 async function main(): Promise<number> {
   const base = parseBase(process.argv.slice(2));
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const lint = fastLintFiles(changed, existsSync);
-  const steps: Promise<{ name: string; code: number; sec: number; out: string }>[] = [
-    lint === undefined ? run('lint', ['lint']) : lint.length ? run('lint', ['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint]) : Promise.resolve({ name: 'lint', code: 0, sec: 0, out: '' }),
-    run('typecheck', ['typecheck']),
-    run('depcruise', ['depcruise']),
-    run('test:dom', ['exec', 'vitest', 'run', '--project', 'dom']),
-    repoNeedsFull(changed)
-      ? Promise.all([
-          run('test:core', ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests']),
-          run('test:repo', ['exec', 'vitest', 'run', '--project', 'repo']),
-        ]).then(([a, b]) => ({ name: 'test', code: a.code || b.code, sec: Math.max(a.sec, b.sec), out: a.out + b.out }))
-      : run('test:changed', ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests']),
-  ];
-  const results = await Promise.all(steps);
+  const plan = planSteps(changed, base);
+  const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
+  const env = nocap ? process.env : loadEnv();
+  const serial = async (): Promise<Result[]> => {
+    const out: Result[] = [];
+    for (const s of plan.chain) out.push(await run(s, env));
+    return out;
+  };
+  const [par, chain] = await Promise.all([
+    Promise.all(plan.parallel.map((s) => run(s, env))),
+    nocap ? Promise.all(plan.chain.map((s) => run(s, env))) : serial(),
+  ]);
+  const results = [...par, ...chain];
   let bad = 0;
   for (const r of results) {
     if (r.code !== 0) {
