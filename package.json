@@ -68,6 +68,7 @@
     "nightly:status": "tsx tools/ci/nightly-e2e.ts status",
     "nightly:fix": "tsx tools/ci/nightly-fix.ts run",
     "nightly:collect-and-fix": "tsx tools/ci/nightly-fix.ts collect-and-fix",
+    "always5:metrics": "tsx tools/ci/always5-metrics.ts",
     "nightly:install": "tsx tools/ci/nightly-install.ts",
     "deploy:pages": "tsx tools/ci/deploy-pages.ts",
     "e2e:itch": "tsx tools/ci/e2e-route.ts itch",

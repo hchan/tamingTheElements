@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template: tools/ci/nightly-install.ts fills the double-brace placeholders at install time (opt-in via --with-metrics). Samples load, worktree count and main-red state every INTERVAL seconds into tte-gate/always5-metrics.jsonl. Never commit a rendered copy. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{LABEL}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{COREPACK}}</string>
+    <string>pnpm</string>
+    <string>exec</string>
+    <string>tsx</string>
+    <string>{{SCRIPT}}</string>
+    <string>{{SUBCOMMAND}}</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{REPO}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>{{PATH}}</string>
+    <key>HOME</key>
+    <string>{{HOME}}</string>
+  </dict>
+  <key>StartInterval</key>
+  <integer>{{INTERVAL}}</integer>
+  <key>StandardOutPath</key>
+  <string>{{LOG}}</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG}}</string>
+</dict>
+</plist>
