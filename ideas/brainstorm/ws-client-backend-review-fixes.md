@@ -30,7 +30,7 @@ Source: read-only review of `src/game/net/ws/*` against the backend (2026-11-19)
 
 Review verdict: approve, no blockers. Open minor items:
 
-- Harness test in `src/testing/net/online-client.test.ts` that asserts `binaryType === 'arraybuffer'` and text, binary, text frame order; rename the old "binary is malformed" test at line 176.
+- Harness test in `src/testing/net/online-client-connect.test.ts` that asserts `binaryType === 'arraybuffer'` and text, binary, text frame order; rename the old "binary is malformed" test at line 176.
 - (Done 2026-11-20, docs-online-stale; transport.ts comment was already fixed.) Docs `ONLINE-CLIENT.md:55` and `ONLINE-PROTOCOL.md:20` still say binary is malformed; document that the client also accepts base64 text in a binary frame (the relay never sends one). Fix the comment at `transport.ts:156`.
 - (Done 2026-11-20 as a client test, conf-resting-http: HTTP is the host's, outside the conformance adapter, so no kit case. A 503 without body code 0x000B is a server failure, not resting.) Add a conformance case for the HTTP resting body `{"code":11,"retryAfterSec":n}` on a 503 (the resting check now depends on the body).
 - (Done 2026-11-20, ws-retry-after.) `reconnect()` ignored `retryAfterSec` on a plain 503; wait the larger of the backoff and `retryAfterSec * 1000`, capped at `BACKOFF_MAX_MS`.
@@ -42,6 +42,6 @@ Review verdict: approve, no blockers. Open minor items:
 sct-27 confirmed the backend runs our vendored relay core: HELLO while resting closes with advisory 4011 and no ERROR frame
 (`src/core/relay/core.ts` ~282-284, the contract is already right); a live socket gets ERROR 0x000B with a retry hint on the
 resting tick, then a close. The client already treats a 4011 close and an ERROR 0x000B as resting
-(`online-client.ts` close-code hint, `online-client.test.ts` and `ws-int/online-client.int.test.ts` G4). The earlier
+(`online-client.ts` close-code hint, `online-client-*.test.ts` and `ws-int/online-client.int.test.ts` G4). The earlier
 "ERROR then 4011 on HELLO" proposal is dropped; changing it would need a new relay version and tarball on the backend side.
 Resting persists until a manual reset on the backend; the retry hint is seconds to midnight or a 3600 s estimate (sct-27).

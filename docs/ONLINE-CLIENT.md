@@ -97,7 +97,7 @@ room and friend never appear. Tests: `online-quick.dom.test.ts`, `online-route.d
 
 ## Tests
 
-`src/testing/net/online-client.test.ts` (fake fetch, fake WebSocket, fake backend, `FakeRelay` for match frames): happy path with two clients, ping and
+`src/testing/net/online-client-{connect,match,service}.test.ts` with helpers in `online-client-pair.ts` (fake fetch, fake WebSocket, fake backend, `FakeRelay` for match frames): happy path with two clients, ping and
 grade, rooms, refused and expired tickets, reconnect with backoff and continuing `seq`, giving up, kill switch (HTTP and in frame), version mismatch,
 not configured, malformed frames, network errors and a silent server, Steam plumbing, two consecutive matches on one client (rematch and requeue), stale
 PEER_STATUS, the 60 s idle budget after a match, unsolicited RESULT_ACK 2, matchId wrap 255 to 1, busy 0x0005 and a takeover close 1000. `ws-transport.test.ts` covers `startMatch`, the matchId filter and seq 0 for HASH/DESYNC/RESULT.
