@@ -9,17 +9,17 @@ export interface HelpLesson {
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
-  { title: 'Move', text: 'Walk the arena in eight directions. Your hero turns to face the enemy by itself; hold a direction to aim by hand.' },
-  { title: 'Attack', text: 'Your hero has two attacks, and the first two boxes on the action bar name them (Blast and Flame for Sindarosa). Each has its own cooldown, so mix them rather than mash one.' },
-  { title: 'Dash', text: 'A short burst away from danger or through a gap. It needs a moment to recover.' },
-  { title: 'Guard', text: 'Hold to take less harm. The guard meter drains while you hold and breaks if it runs dry, so release in time.' },
-  { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have no charge, so the button is dimmed.' },
-  { title: 'Run', text: 'Ranged heroes Run Away and melee heroes Run Towards the foe, on their own for a few seconds. Press a new direction or Run again to stop; it needs a rest before the next.' },
-  { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky against your enemy.' },
-  { title: 'Super', text: 'The meter fills as you land and take hits. At full, one blow turns the fight.' },
-  { title: 'Tag', text: 'Swap a wounded hero for a fresh one from your team. The benched hero rests, but tagging has a cooldown.' },
-  { title: 'Trap and Element', text: "Lay a trap and let the enemy walk into it. Element fires your hero's own elemental power." },
-  { title: 'Cleanse', text: 'Shake off your own roots and slows. Every hero has it, it plays out in their element, and it takes about ten seconds to be ready again.' },
+  { title: 'Move', text: 'Walk in eight directions. Your hero faces the enemy; hold a direction to aim.' },
+  { title: 'Attack', text: 'Two attacks, the first two boxes on the bar. Mix them; each has a cooldown.' },
+  { title: 'Dash', text: 'A quick burst away from danger. It needs a moment to recover.' },
+  { title: 'Guard', text: 'Hold to take less harm. The meter drains, so let go in time.' },
+  { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
+  { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
+  { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
+  { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
+  { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
+  { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
+  { title: 'Cleanse', text: 'Shake off roots and slows. About ten seconds to be ready again.' },
 ];
 
 export interface BarKey {
@@ -55,10 +55,10 @@ export function actionBarKeys(b: Bindings): readonly BarKey[] {
 
 /** Building a team on the hero picker, step by step (text only). */
 export const PICKER_STEPS: readonly string[] = [
-  'Select a hero tile (click or Enter) to put it in the next empty slot.',
-  'Select the same tile again, or the x button on its slot, to take the hero back out. Delete does the same from the keyboard.',
-  'Drag a slot off the team to remove it, or press B on a gamepad.',
-  'Fight starts once every slot holds a hero; the page says how many more you need.',
+  'Select a hero tile (click or Enter) to fill the next slot.',
+  'Select it again, the x button on its slot, or Delete to take it out.',
+  'Drag a slot off the team, or press B on a gamepad, to remove it.',
+  'Fight starts once every slot holds a hero.',
 ];
 
 /** Symbol keys get a word next to their chip, so "-" never reads as a dash or a typo. */
@@ -77,25 +77,23 @@ export const KEY_WORDS: Readonly<Record<string, string>> = {
 
 /** The "Ways to play" section: one short paragraph per menu entry (player-facing words only). */
 export const MODES_COPY: readonly string[] = [
-  'World Tour: Pick three heroes and fight through nine stages, each a best of three against a computer team: eight element arenas, then the Eternal Void. A lost fight can be replayed up to 3 times, and the run is saved in this browser.',
-  "Versus: one fight set up your way: your hero, a partner for 2v2 or two for 3v3, the opponent, the computer's level and the arena.",
-  'Online: play a friend on another device over the internet. One of you hosts and sends a code, the other joins and sends a code back; then each of you picks three heroes.',
-  'Teams: in 2v2 and 3v3 one hero per side fights at a time. Tag swaps in a rested teammate; benched heroes show under the life bars.',
+  'World Tour: pick three heroes and fight nine stages against the computer.',
+  'Versus: one fight your way: heroes, opponent, level and arena.',
+  'Online: play a friend on another device. One hosts, the other joins.',
+  'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
 
 /** The "Reading the arena" section: shapes, floor patches, badges, weather and meters. */
-export const ARENA_SHAPES =
-  'Each element has a shape as well as a colour: fire is a triangle, water a circle, earth a square, air a diamond, and the Eternal Void a star. Hero names always say the element in words too.';
-export const ARENA_PATCH_INTRO = 'Some floor tiles carry an element. They help only a hero of the same element:';
+export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';
+export const ARENA_PATCH_INTRO = 'Floor tiles help only a hero of the same element:';
 export const ARENA_PATCHES: readonly string[] = [
   'FIRE x2: double damage.',
   'WATER +HP: slow healing.',
-  'ROCK: solid rock. Only an earth hero can cross it, and it stops shots.',
-  'AIR x2: double speed (not on top of a Dash).',
+  'ROCK: only an earth hero crosses it; it stops shots.',
+  'AIR x2: double speed.',
 ];
 export const ARENA_NOTES: readonly string[] = [
-  "While you stand in your element's patch a badge shows its effect (FIRE x2, HEAL, ROCK PASS or AIR x2) next to the weather badge.",
-  "Weather (SUN, RAIN, SAND, GALE or ECLIPSE) shows how long it lasts, and turns the floor to the caster's element.",
-  'The SUPER meter fills as you fight; when it is full your Super is ready.',
-  'Life totals differ by hero: read the number, not just the bar.',
+  'A badge shows while you stand in your patch: FIRE x2, HEAL, ROCK PASS or AIR x2.',
+  'Weather (SUN, RAIN, SAND, GALE, ECLIPSE) shows how long it lasts.',
+  'When the SUPER meter is full, your Super is ready.',
 ];

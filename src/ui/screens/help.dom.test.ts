@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
-import { HELP_LINKS, helpScreen } from './help';
+import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -145,6 +145,24 @@ describe('helpScreen (DOM)', () => {
     expect(text).not.toMatch(/classic|arcade|ruleset|capture/i);
     for (const w of ['World Tour', 'Versus', 'Online', '2v2', '3v3', SNAG_NAME, SNAG_DESCRIPTION, 'FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2', 'HEAL', 'ROCK PASS', FIRE_BLAST_FALLOFF]) {
       expect(text).toContain(w);
+    }
+  });
+
+  it('MENU-D: a one-line plain intro sits under the heading and every section line is short', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const intro = root.querySelector('p.helpIntro')?.textContent ?? '';
+    expect(intro).toBe(HELP_INTRO);
+    expect(intro.length).toBeLessThanOrEqual(100);
+    expect(intro).not.toMatch(/classic|arcade|ruleset|capture/i);
+    const lines = [...root.querySelectorAll('.helpPanel li, .helpPanel p')].filter((n) => !n.closest('table'));
+    expect(lines.length).toBeGreaterThan(10);
+    for (const n of lines) {
+      const t = n.textContent;
+      // Snag and Fire Blast come from shared core text; the rest are the trimmed one-liners.
+      if (t.startsWith('Snag') || t.startsWith('Fire Blast')) continue;
+      expect(t.length, t).toBeLessThanOrEqual(100);
     }
   });
 
