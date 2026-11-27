@@ -20,7 +20,7 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 9. [src/ui/screens/tour.ts](../done/refactor-split-tour.md) (done, now 318 lines, with tour-map.ts and tour-select.ts)
 
 ## Deterministic core (src/core): Opus plan first, golden risk
-10. [src/core/relay/core.ts](refactor-split-relay-core.md) (open, now 907 lines)
+10. [src/core/relay/core.ts](../done/refactor-split-relay-core.md) (done, now 102 lines; base-class chain `core-base.ts` 160, `core-pairing.ts` 273, `core-match.ts` 145, `core-session.ts` 212, `core-types.ts` 94)
 11. [src/core/agents/scripted-ai/arcade.ts](../done/refactor-split-scripted-ai-arcade.md) (done, now 375 lines; `arcade-steer.ts` 194, `arcade-movement.ts` 194, `arcade-kit.ts` 65, `arcade-memory.ts` 38)
 12. [src/core/net/session.ts](refactor-split-net-session.md) (open, now 756 lines)
 13. [src/core/agents/scripted-ai/arcade-ai.ts](../done/refactor-split-scripted-ai-arcade-ai.md) (done, now 197 lines; `arcade-ai-knobs.ts` 125, `arcade-ai-trap.ts` 163, `arcade-ai-wall.ts` 100, `arcade-ai-cc.ts` 50)

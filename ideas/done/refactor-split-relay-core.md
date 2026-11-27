@@ -1,10 +1,12 @@
 ---
-status: idea
+status: done
 added: 2026-11-21
 epic: [process-and-docs](../epics/process-and-docs.md)
 ---
 
 # Refactor: split `src/core/relay/core.ts`
+
+Done 2026-11-27: pure move into a base-class chain core-base (160) -> core-pairing (273) -> core-match (145) -> core-session (212), with core-types (94); core.ts is now 102 lines (RelayCore: handle, dispatch, resting) and re-exports RelayEvent, RelayOptions, ResultReason. Private members became protected.
 
 - Current size: 885 lines (wc -l, 2026-11-21); no entry in `tools/ci/size-grandfather.json` (the 500-line limit in `tests/repo/file-size.test.ts` is the bar).
 - Goal: behaviour-preserving split, SOLID and small files (target under 500 lines each).
