@@ -34,7 +34,7 @@ export function styleBadge(style: HeroStyle, withWord: boolean): HTMLElement {
 
 /** What the Run key does for each style (a ranged hero runs away from the foe, a melee hero runs towards it). */
 /** Plain explanation for the Alignment stat (qa-r11): it is story flavour, not a fighting number. */
-export const ALIGNMENT_HINT = "Alignment is the hero's story side (good, neutral or evil). It does not change Life or Speed.";
+export const ALIGNMENT_HINT = 'Alignment is story only: it does not change Life or Speed.';
 
 const RUN_WORDS:Readonly<Record<HeroStyle, string>> = { melee: '(Run Towards)', ranged: '(Run Away)' };
 
@@ -88,7 +88,9 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const mark = el('span', 'heroMark', ELEMENT_MARKS[p.element] ?? '');
     mark.setAttribute('aria-hidden', 'true');
     head.append(el('h3', 'heroName', p.name), el('p', 'heroKind'), el('p', 'heroBlurb', p.blurb));
-    head.querySelector('.heroKind')?.append(mark, ` ${p.element} `, styleBadge(p.style, true), ` ${RUN_WORDS[p.style]}`);
+    const badge = styleBadge(p.style, true);
+    badge.title = RUN_WORDS[p.style].slice(1, -1); // the Run hint lives in a tooltip, not on the panel (MENU-B trim)
+    head.querySelector('.heroKind')?.append(mark, ` ${p.element} `, badge);
     const stats = el('dl', 'heroStats');
     for (const [label, value] of p.stats) {
       const row = el('div');
