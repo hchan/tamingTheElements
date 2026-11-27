@@ -1,0 +1,107 @@
+/**
+ * Arcade Snag, trap, stage hazard and elemental ability tuning, split out of arcade.ts (pure move, no value change;
+ * arcade.ts re-exports everything here). Sim data: changing a value bumps SIM_VERSION.
+ */
+
+/**
+ * Snag (FUN-DESIGN 2.20, WP-snag), in game ticks and px. A rope throw that roots: the Entangling Vines melee on the
+ * ARCADE_SNAG_SLOT slot of these heroes (Arcade only; Classic data unchanged), a SNAG_RANGE_PX x SNAG_WIDTH_PX box along
+ * the aim, ready SNAG_COOLDOWN_TICKS after a throw. A hit roots the target SNAG_ROOT_TICKS (no walking, Dash or Charge;
+ * it can still turn, aim, cast and guard); a guarding target wastes the throw. A shot of SNAG_FIRE_ABILITIES or a Sun
+ * weather frees it at once. Freed or expired, the target is immune to a new root for SNAG_IMMUNE_TICKS.
+ * `SnagEvent` is the `snag` event reason; the payload `id` is the target, `sourceId` the rope (rooted, guarded), the
+ * fire shot or Sun caster (freed), or the target itself (expired).
+ */
+export const ARCADE_SNAG_SLOT: Readonly<Partial<Record<string, number>>> = { treenoc: 0, wispera: 0, curomo: 1, echo: 0 };
+export const SNAG_ABILITY = 'entangling-vines';
+export const SNAG_RANGE_PX = 240;
+export const SNAG_WIDTH_PX = 40;
+export const SNAG_COOLDOWN_TICKS = 400;
+export const SNAG_ROOT_TICKS = 60;
+/** WP-snag-tune: the throw also hurts, base damage before the thrower's `damagePm` (the Classic vines deal 0). */
+export const SNAG_DAMAGE = 30;
+
+export const SNAG_IMMUNE_TICKS = 75;
+export const SNAG_FIRE_ABILITIES: readonly string[] = ['fireball', 'crimson-fire', 'fire-blast', 'elemental-advantage-fire-cone'];
+export const SnagEvent = { rooted: 0, guarded: 1, freed: 2, expired: 3 } as const;
+
+/**
+ * Traps (WP 39, ideas/done/wp39-bomb-trap.md), game ticks and px. `Cmd.trap` plants the caster's element trap
+ * TRAP_PLACE_PX ahead along its aim; it arms after TRAP_ARM_TICKS, then fires when a foe touches its TRAP_BOX_PX box
+ * inflated by TRAP_TRIGGER_PX, or when its life (TRAP_LIFE_TICKS by kind, from arming) runs out. TrapKind: 1 Fire Bomb
+ * (a TRAP_BLAST_PX blast), 2 Puddle (TRAP_PUDDLE_SLOW_PM walk speed, TRAP_PUDDLE_LINGER_TICKS after leaving; it stays
+ * until its life ends), 3 Spike (one hit, longer stun), 4 Gust (a heavy shove, no damage). TrapReason is the
+ * `trapTriggered` reason.
+ */
+export const TrapKind = { none: 0, fireBomb: 1, puddle: 2, spike: 3, gust: 4 } as const;
+export const TrapReason = { overlap: 0, timeout: 1, doused: 2 } as const;
+export const TRAP_PLACE_PX = 72;
+export const TRAP_CAST_TICKS = 14;
+export const TRAP_ARM_TICKS = 30;
+/** Life after arming by TrapKind (index 0 unused). WP 39e: bomb 150 -> 120, puddle 300 -> 250, spike 200 -> 160, gust 200 -> 150. */
+export const TRAP_LIFE_TICKS: readonly number[] = [0, 120, 250, 160, 150];
+export const TRAP_BOX_PX = 56;
+export const TRAP_TRIGGER_PX = 24;
+export const TRAP_BLAST_PX = 112;
+export const TRAP_FIRE_DAMAGE = 22;
+export const TRAP_SPIKE_DAMAGE = 18;
+/**
+ * WP 39e: a Fire Bomb or Spike hit is the base times the owner race's Arcade damagePm, floored at this many HP before the
+ * element chart, weather and combo scale (Sindarosa's and Rokcore's damagePm of 650/690 left their traps at 13 to 14 per hit).
+ */
+export const TRAP_HIT_FLOOR = 20;
+export const TRAP_SPIKE_STUN_TICKS = 36;
+/** WP 39e: 600 -> 500 (half speed) and a 40 -> 60 tick linger. */
+export const TRAP_PUDDLE_SLOW_PM = 500;
+export const TRAP_PUDDLE_LINGER_TICKS = 60;
+/** WP 39e: 224 (a heavy hit's knockback, 105 px) -> 288, about 171 px: one wall bounce from mid-arena. */
+export const TRAP_GUST_KB_Q4 = 288;
+export const TRAP_COOLDOWN_TICKS = 500;
+export const TRAP_TEAM_MAX = 2;
+export const TRAP_MIN_GAP_PX = 64;
+
+/**
+ * Stage hazards (SIM_VERSION 54, ideas/brainstorm/stage-selection-hazards.md, systems/arcade/hazard.ts), game ticks and
+ * px. One telegraphed hazard of the stage's element at a time, the first HAZARD_FIRST_TICKS into each round's fight, then
+ * HAZARD_PERIOD_TICKS plus up to HAZARD_JITTER_TICKS (seeded) after the last one ends. Each warns for HAZARD_WARN_TICKS,
+ * then is active for HAZARD_ACTIVE_TICKS (by kind, 1 fire .. 4 air). Fire: a lava vent flares in one of HAZARD_LAVA_LANES
+ * fixed vertical lanes (HAZARD_LAVA_W wide) and burns whoever stands in it on the strike tick; earth: a rockfall square of
+ * HAZARD_ROCK_PX on a seeded team's fighter (where it stood at the warning) hits whoever is under it on the strike tick;
+ * water: a tide drifts both fighters HAZARD_TIDE_PX per tick; air: a gust band HAZARD_GUST_H tall nudges fighters in it
+ * HAZARD_GUST_PX per tick, HAZARD_GUST_AIR_PX while airborne (dashing or knocked back). Damage is HAZARD_DAMAGE_PM of max
+ * HP (by kind), never below 1 HP left (a hazard never KOs), and skips invulnerable fighters.
+ */
+export const HAZARD_FIRST_TICKS = 400;
+export const HAZARD_WARN_TICKS = 50;
+/** The earth rockfall warns longer (a fighter needs ~100 px to clear the square), see hazardWarnTicks. */
+export const HAZARD_EARTH_WARN_TICKS = 100;
+/** The warning length of hazard `kind` (1 fire .. 4 air) in game ticks. */
+export const hazardWarnTicks = (kind: number): number => (kind === 3 ? HAZARD_EARTH_WARN_TICKS : HAZARD_WARN_TICKS);
+export const HAZARD_PERIOD_TICKS = 650;
+export const HAZARD_JITTER_TICKS = 200;
+export const HAZARD_ACTIVE_TICKS: readonly number[] = [0, 20, 150, 20, 100];
+export const HAZARD_DAMAGE_PM: readonly number[] = [0, 40, 0, 50, 0];
+export const HAZARD_LAVA_LANES = 5;
+export const HAZARD_LAVA_W = 96;
+export const HAZARD_ROCK_PX = 112;
+export const HAZARD_TIDE_PX = 1;
+export const HAZARD_GUST_H = 120;
+export const HAZARD_GUST_PX = 1;
+export const HAZARD_GUST_AIR_PX = 4;
+
+/**
+ * Elemental ability (FUN-DESIGN 2.24, SIM_VERSION 39): one always-ready button per hero, chosen by its element, on its own
+ * cooldown (no meter). Fire (Ember) deals ELEMENTAL_DAMAGE_PM per mille damage, earth (Stoneskin) takes ELEMENTAL_ARMOR_PM
+ * per mille, air (Gale) walks at ELEMENTAL_SPEED_PM, each for ELEMENTAL_TICKS game ticks; water (Cleanse) is instant and
+ * ends its roots and slows. Void heroes (the training dummy and the World Tour's final boss) have none.
+ */
+export const ELEMENTAL_TICKS = 250;
+/** By element kind (0 none, 1 fire, 2 water, 3 earth, 4 air, 5 void; 0 = no ability): the cooldown in game ticks. */
+export const ELEMENTAL_COOLDOWN_TICKS: readonly number[] = [0, 1750, 1250, 1750, 1750, 0];
+/** The common Cleanse slot (ideas/in-progress/elemental-cleanse.md): every hero, cooldown 10 s in game ticks. */
+export const CLEANSE_COOLDOWN_TICKS = 500;
+export const ELEMENTAL_DAMAGE_PM = 1250;
+export const ELEMENTAL_ARMOR_PM = 800;
+export const ELEMENTAL_SPEED_PM = 1300;
+/** Player-facing names by element kind (never the word for the mechanic itself). */
+export const ELEMENTAL_NAMES: readonly string[] = ['', 'Ember', 'Cleanse', 'Stoneskin', 'Gale', ''];

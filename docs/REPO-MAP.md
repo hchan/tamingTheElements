@@ -43,7 +43,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 
 | Path | What it is |
 |---|---|
-| `src/core/` | Pure deterministic simulation code: no DOM, Phaser, Date or Math.random; public entries `index.ts` (full), `menu-index.ts` (menu-safe, no sim) and `lazy-index.ts` (dynamic import from the menu graph) |
+| `src/core/` | Pure deterministic simulation code: no DOM, Phaser, Date or Math.random; public entries `index.ts` (full), `menu-index.ts` (menu-safe, no sim) and `lazy-index.ts` (dynamic import from the menu graph); `data/arcade.ts` (Arcade tuning) re-exports `data/arcade-traps.ts` (Snag, traps, stage hazards, elemental ability) |
 | `src/core/sim/` | Typed-array (SoA) sim state with fixed capacities, snapshot/restore, snapshot ring, state hash, the lowest-id-first entity allocator, the game clock (`clock.ts`: `now`, `isArcade`, freeze gate) and the Arcade numbers table (`arcade-numbers.ts`: per-race life and damage, Arcade cooldown overrides; in the sim chunk) |
 | `src/core/sim/` | Typed-array (SoA) sim state with fixed capacities, snapshot/restore and the lowest-id-first entity allocator |
 | `src/core/sim/systems/` | Per-tick sim systems run by `step` in fixed order (movement, status so far) |

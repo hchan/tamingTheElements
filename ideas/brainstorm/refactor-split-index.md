@@ -24,4 +24,4 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 11. [src/core/agents/scripted-ai/arcade.ts](refactor-split-scripted-ai-arcade.md) (open, now 826 lines)
 12. [src/core/net/session.ts](refactor-split-net-session.md) (open, now 756 lines)
 13. [src/core/agents/scripted-ai/arcade-ai.ts](refactor-split-scripted-ai-arcade-ai.md) (open, now 604 lines)
-14. [src/core/data/arcade.ts](refactor-split-data-arcade.md) (open, now 577 lines)
+14. [src/core/data/arcade.ts](../done/refactor-split-data-arcade.md) (done, now 476 lines; `arcade-traps.ts` 107)
