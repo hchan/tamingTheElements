@@ -36,3 +36,21 @@
   overflow-wrap: normal;
   line-height: 1.2;
 }
+/* Versus (qa-versus-panel-ability-overflow): the stack column there is narrower than the full ability names, and nowrap let "Fire Blast (Ranged)"
+   cross the YOU panel border while the COMPUTER panel clipped its chips. Versus chips wrap inside the card (World Tour keeps the ellipsis above). */
+#menu #arcadePick .teamStack :is(.tsCol, .tsDetail, .tsRow) {
+  min-width: 0;
+}
+#menu #arcadePick .teamStack .vsAbilities {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+#menu #arcadePick .teamStack .vsAbility {
+  max-width: 100%;
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+}
