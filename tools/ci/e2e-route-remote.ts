@@ -306,11 +306,11 @@ export async function runPc(p: Parsed, env: Env, cwd: string, d: Deps, signal?: 
   else if (p.attach?.startsWith('raw-')) {
     if (!d.queue) throw new UsageError('queue client missing');
     const id = p.attach.slice(4);
-    const lane = (/^\d{8}-\d{6}-(short|full)-/.exec(id)?.[1] ?? 'full') as LaneName;
+    const lane = (/^\d{8}-\d{6}-(short|full|unit)-/.exec(id)?.[1] ?? 'full') as LaneName;
     return await followQueued(d, d.queue, p.attach, id, '0000000', lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, o.note ?? {}, signal);
   } else if (p.attach) {
     const id = p.attach;
-    const lane = (/^\d{8}-\d{6}-(short|full)-/.exec(id)?.[1] ?? 'full') as LaneName;
+    const lane = (/^\d{8}-\d{6}-(short|full|unit)-/.exec(id)?.[1] ?? 'full') as LaneName;
     return await followAndReport(d, id, '0000000', lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, signal, undefined, o.note);
   } else return await runRemote(p, env, cwd, d, signal, o);
   return 0;
