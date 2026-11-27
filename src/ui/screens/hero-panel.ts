@@ -2,6 +2,7 @@ import type { CharacterId } from '@core/menu-index';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
+import { heroLessonBlock } from './hero-lesson';
 import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, type HeroStyle } from './hero-info';
 
 /**
@@ -107,9 +108,10 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       li.append(abilityIcon(a.mark, a.sprite), text);
       abil.append(li);
     }
+    const lesson = heroLessonBlock(id);
     const top = el('div', 'heroTop');
     top.append(face, head);
-    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, el('h4', 'heroAbilitiesTitle', 'Abilities'), abil);
+    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
   };
   const setAction = (label: string): void => {
     add.textContent = label;
