@@ -1,0 +1,209 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SaveV1 } from '@core/menu-index';
+import { createLocalSaveStore } from '../platform/storage/local-save-store';
+import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
+import type { ArenaLaunch } from '../scenes/launch';
+import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit } from './flow-kit';
+
+const m = vi.hoisted(() => ({
+  webgl: true,
+  createGame: vi.fn(),
+  persistence: vi.fn(),
+  download: vi.fn(),
+}));
+
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
+vi.mock('../boot/phaser-config', () => ({ createGame: m.createGame }));
+vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.persistence }));
+vi.mock('./download', () => ({ downloadReplay: m.download }));
+vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
+
+const { AppFlow } = await import('./flow');
+const { rig, pendingRig } = createRigs(AppFlow);
+const started = (): Promise<void> => startedKit(m);
+const launchOf = (): ArenaLaunch => launchOfKit(m);
+
+// flow.ts lazy-loads these chunks with import(). The first import transforms the module in real time (slow under CPU
+// load), and flush() only yields a fixed number of macrotasks. Warm the module cache once so later imports resolve
+// as microtasks and flush() is enough regardless of load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@core/lazy-index'),
+    import('../replay/playtest-recorder'),
+    import('../boot/phaser-config'),
+  ]);
+}, 60_000);
+
+beforeEach(() => {
+  m.webgl = true;
+  m.createGame.mockReset();
+  m.persistence.mockReset();
+  m.download.mockReset();
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+
+describe('battle screen', () => {
+  it('goes back to main without a pending match', async () => {
+    const r = await rig();
+    const s = r.screens.loading(null);
+    s.mount(r.host);
+    expect(r.navigate).toHaveBeenCalledWith('main');
+    s.unmount();
+  });
+
+  it('shows the WebGL error without WebGL', async () => {
+    m.webgl = false;
+    const r = await pendingRig();
+    r.screens.loading(null).mount(r.host);
+    expect(r.host.querySelector('#battle')).not.toBeNull();
+    expect(m.createGame).not.toHaveBeenCalled();
+  });
+
+  it('starts the arena with the scripted enemy and no recorder, and shows results on end', async () => {
+    const g = fakeGame();
+    m.createGame.mockReturnValue(g);
+    const r = await pendingRig();
+    const s = r.screens.loading(null);
+    s.mount(r.host);
+    expect(r.host.textContent).toContain('Loading');
+    await started();
+    expect(r.host.querySelector('#battle #game')).not.toBeNull();
+    const launch = launchOf();
+    expect(launch.recorder).toBeUndefined();
+    expect(launch.tester).toBeUndefined();
+    expect(launch.enemy).toBeDefined();
+    expect(launch.setup.seed).toBe(5);
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.navigate).toHaveBeenCalledWith('victory');
+    expect(r.replays.add).not.toHaveBeenCalled(); // nothing is stored without the flag or setting
+    s.unmount();
+    expect(g.destroy).toHaveBeenCalled();
+  });
+
+  it('records a replay when recording is on, and keeps it for the results screen', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    expect(launch.recorder).toBeDefined();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.replays.add).toHaveBeenCalledTimes(1);
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    const dl = page.querySelector<HTMLButtonElement>('#downloadReplay');
+    expect(dl).not.toBeNull();
+    dl?.click();
+    expect(m.download).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failing replay store does not break the flow', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    r.replays.add.mockRejectedValue(new Error('quota'));
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.replays.add).toHaveBeenCalled();
+    expect(r.navigate).toHaveBeenCalledWith('victory');
+  });
+
+  it('passes tester hooks and flags the session when tester mode is on', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const session = newSession();
+    session.enable();
+    const r = await pendingRig({}, { tester: session });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    expect(launch.tester?.session).toBe(session);
+    expect(typeof launch.tester?.openPanel).toBe('function');
+    launch.onEnd?.(WIN);
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.textContent).toContain('TESTER MODE');
+    expect(page.textContent).toContain('throwaway slot');
+  });
+
+  it('failLoad shows the load error', async () => {
+    const r = await pendingRig({ failLoad: true });
+    r.screens.loading(null).mount(r.host);
+    await flush();
+    expect(r.host.textContent).toContain('Could not load your save');
+    expect(r.host.textContent).toContain('injected load failure');
+  });
+
+  it('a store that reports an error shows the load error', async () => {
+    const real = createLocalSaveStore(createMemoryStorage(), clock);
+    const store: SaveStore = { ...real, load: () => Promise.resolve({ ok: false, error: { kind: 'corrupt', message: 'bad json' } } as Result<SaveV1>) };
+    const r = await pendingRig({}, { store });
+    r.screens.loading(null).mount(r.host);
+    await flush();
+    expect(r.host.textContent).toContain('Could not load your save');
+  });
+
+  it('failSetup and failGame end in the battle error screen', async () => {
+    for (const f of [{ failSetup: true }, { failGame: true }]) {
+      const r = await pendingRig(f);
+      r.screens.loading(null).mount(r.host);
+      await flush();
+      expect(r.host.textContent).toContain('The battle could not start');
+      r.host.remove();
+    }
+  });
+
+  it('an unmount during the load stops the start-up quietly', async () => {
+    const r = await pendingRig();
+    const s = r.screens.loading(null);
+    s.mount(r.host);
+    s.unmount();
+    await flush();
+    expect(m.createGame).not.toHaveBeenCalled();
+  });
+
+  it('an unmount during the save does not navigate to the results', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig();
+    const s = r.screens.loading(null);
+    s.mount(r.host);
+    await started();
+    const launch = launchOf();
+    s.unmount();
+    launch.onEnd?.(WIN);
+    await flush();
+    expect(r.navigate).not.toHaveBeenCalledWith('victory');
+  });
+
+  it('a load failure after the match reports a lost result', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const real = createLocalSaveStore(createMemoryStorage(), clock);
+    let calls = 0;
+    const flaky: SaveStore = {
+      ...real,
+      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV1>)),
+    };
+    const r = await pendingRig({}, { store: flaky });
+    await real.save(r.save);
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.(WIN);
+    await flush();
+    expect(r.navigate).toHaveBeenCalledWith('victory');
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.textContent).toContain('Match result lost');
+    expect(page.textContent).toContain('Could not apply the match result');
+  });
+});

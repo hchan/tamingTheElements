@@ -1,0 +1,160 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createRigs, fakeGame, flush } from './flow-kit';
+
+const m = vi.hoisted(() => ({
+  webgl: true,
+  createGame: vi.fn(),
+  persistence: vi.fn(),
+  download: vi.fn(),
+}));
+
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
+vi.mock('../boot/phaser-config', () => ({ createGame: m.createGame }));
+vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.persistence }));
+vi.mock('./download', () => ({ downloadReplay: m.download }));
+vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
+
+const { AppFlow } = await import('./flow');
+const { rig } = createRigs(AppFlow);
+
+// flow.ts lazy-loads these chunks with import(). The first import transforms the module in real time (slow under CPU
+// load), and flush() only yields a fixed number of macrotasks. Warm the module cache once so later imports resolve
+// as microtasks and flush() is enough regardless of load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@core/lazy-index'),
+    import('../replay/playtest-recorder'),
+    import('../boot/phaser-config'),
+  ]);
+}, 60_000);
+
+beforeEach(() => {
+  m.webgl = true;
+  m.createGame.mockReset();
+  m.persistence.mockReset();
+  m.download.mockReset();
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+
+describe('AppFlow.screens', () => {
+  it('provides the story screens and redirects battleground to the garrison', async () => {
+    const r = await rig();
+    for (const k of ['newGame', 'storyMode', 'battleground', 'currentObjectives', 'settings', 'keyBindings', 'garrison', 'loading', 'victory', 'replay', 'gameMaster'] as const) {
+      expect(typeof r.screens[k]).toBe('function');
+    }
+    const s = r.screens.battleground(null);
+    s.mount(r.host);
+    expect(r.navigate).toHaveBeenCalledWith('garrison');
+    expect(() => {
+      s.unmount();
+    }).not.toThrow();
+  });
+
+  it('mounts and unmounts the objectives, settings, key-binding and replay screens', async () => {
+    const r = await rig();
+    for (const k of ['currentObjectives', 'settings', 'keyBindings', 'replay'] as const) {
+      const s = r.screens[k](null);
+      expect(() => {
+        s.mount(r.host);
+      }).not.toThrow();
+      s.unmount();
+    }
+  });
+
+  it('the recording flag hands the replay screen the store', async () => {
+    const r = await rig({ record: true });
+    const s = r.screens.replay(null);
+    s.mount(r.host);
+    s.unmount();
+  });
+});
+
+describe('cinematic screens', () => {
+  it('shows the WebGL error without WebGL', async () => {
+    m.webgl = false;
+    const r = await rig();
+    const s = r.screens.storyMode(null);
+    s.mount(r.host);
+    expect(r.host.querySelector('#cinematic')).not.toBeNull();
+    expect(m.createGame).not.toHaveBeenCalled();
+    s.unmount();
+    expect(r.host.querySelector('#cinematic')).toBeNull();
+  });
+
+  it('story mode creates the game and navigates to main once when the chain ends', async () => {
+    const g = fakeGame();
+    m.createGame.mockReturnValue(g);
+    const r = await rig();
+    const s = r.screens.storyMode(null);
+    s.mount(r.host);
+    await flush();
+    expect(r.host.querySelector('#cinematic #game')).not.toBeNull();
+    const opts = m.createGame.mock.calls[0]?.[2] as { onEnd: () => void };
+    opts.onEnd();
+    opts.onEnd();
+    expect(r.navigate).toHaveBeenCalledTimes(1);
+    expect(r.navigate).toHaveBeenCalledWith('main');
+    s.unmount();
+    expect(g.destroy).toHaveBeenCalledWith(true);
+    await flush();
+    expect(r.host.querySelector('#cinematic')).toBeNull();
+  });
+
+  it('ignores onEnd after unmount', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    const s = r.screens.storyMode(null);
+    s.mount(r.host);
+    await flush();
+    const opts = m.createGame.mock.calls[0]?.[2] as { onEnd: () => void };
+    s.unmount();
+    opts.onEnd();
+    expect(r.navigate).not.toHaveBeenCalled();
+  });
+
+  it('does not create the game when unmounted before the chunk loads', async () => {
+    const r = await rig();
+    const s = r.screens.storyMode(null);
+    s.mount(r.host);
+    s.unmount();
+    await flush();
+    expect(m.createGame).not.toHaveBeenCalled();
+  });
+
+  it('shows an error screen when the game throws (failGame)', async () => {
+    const r = await rig({ failGame: true });
+    r.screens.storyMode(null).mount(r.host);
+    await flush();
+    expect(r.host.textContent).toContain('The intro could not start');
+    expect(r.host.textContent).toContain('WebGL unsupported (injected)');
+  });
+
+  it('shows an error screen when createGame throws a non-Error', async () => {
+    m.createGame.mockImplementation(() => {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw 'boom';
+    });
+    const r = await rig();
+    r.screens.storyMode(null).mount(r.host);
+    await flush();
+    expect(r.host.textContent).toContain('boom');
+  });
+
+  it('new game saves a fresh game when the intro ends, then goes to the garrison', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await rig();
+    await r.store.clear();
+    r.screens.newGame(null).mount(r.host);
+    await flush();
+    (m.createGame.mock.calls[0]?.[2] as { onEnd: () => void }).onEnd();
+    await flush();
+    expect(r.navigate).toHaveBeenCalledWith('garrison');
+    const loaded = await r.store.load();
+    expect(loaded.ok && loaded.value.garrison.length).toBeGreaterThan(0);
+  });
+});
