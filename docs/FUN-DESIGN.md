@@ -852,7 +852,7 @@ skinned at runtime, so the view, the size budgets and the sheet fallback are unc
   mirrored or unknown directions, frame counts off the spec, curve lengths and ranges, unknown parents or parent cycles,
   `extends` that is unknown or cyclic, missing part images or licences, keys for frames the rig does not bake, and
   stray files.
-- **Gate**: `tests/repo/bake-rig.test.ts` runs the real `--check`, which is cheap while there are no rigs. The test also
+- **Gate**: `tests/repo/bake-rig-core.test.ts` runs the real `--check`, which is cheap while there are no rigs. The test also
   covers:
   - determinism (twice and in any input order, plus a pinned lock hash);
   - rotation about a pivot on a known pixel pattern;
