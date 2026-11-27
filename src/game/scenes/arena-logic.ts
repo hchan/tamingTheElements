@@ -1,4 +1,4 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
 import type { MatchEnd } from './launch';
 
@@ -7,6 +7,23 @@ import type { MatchEnd } from './launch';
  * action press is refused, how a replay frame advances, the demo setup and the end-of-match report. View side only; nothing here
  * writes to the sim.
  */
+
+/** The demo match (`?ff=arenaDemo`): Curomo + Fiara vs Pax + Cyclonius, seed 1. */
+export const DEMO_SETUP: MatchSetup = {
+  simVersion: SIM_VERSION,
+  seed: 1,
+  flags: DEFAULT_SIM_FLAGS,
+  chapter: 1,
+  difficulty: 1,
+  p1: [
+    { character: characterId('curomo'), xp: 0 },
+    { character: characterId('fiara'), xp: 0 },
+  ],
+  p2: [
+    { character: characterId('pax'), xp: 0 },
+    { character: characterId('cyclonius'), xp: 0 },
+  ],
+};
 
 /** The first living, un-benched hero of team 0 in view order (the one the player controls), or undefined with none. */
 export function activeHeroOf(view: Pick<RenderView, 'forEachCharacter'>): { id: number; flags: number } | undefined {
