@@ -93,7 +93,7 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 Flow: Find connects (guests only), joins the queue, and on MATCH_START (checked: sim version, slot, input delay 0..8, batch 1..8 **[choice]**) both sides swap
 hero picks and run the setup handshake on the control pipe with the server seed, then the arena starts with the announced timing. A dropped socket that was only
 queued re-queues after `reconnected` with `resumed = 0`. A resting notice during a match is shown when the match ends. The words Classic, Arcade, ruleset, Capture,
-room and friend never appear. Tests: `online-quick.dom.test.ts`, `online-route.dom.test.ts`, `online-quick-model.test.ts`, `online-quick-setup.test.ts`.
+room and friend never appear. Tests: `online-quick-screen.dom.test.ts`, `online-quick-relay.dom.test.ts`, `online-route.dom.test.ts`, `online-quick-model.test.ts`, `online-quick-setup.test.ts`.
 
 ## Tests
 
