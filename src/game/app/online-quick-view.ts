@@ -5,7 +5,7 @@ import { withSub } from '@ui/subline';
 import '@ui/styles/online-screen.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
-import { controlsFor, type ControlId, type QuickState } from './online-quick-model';
+import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
 
 /**
  * DOM of the Online quick-match screen. No logic of its own beyond which controls show in which state (`controlsFor`); the
@@ -50,6 +50,7 @@ function button(id: string, label: string, onClick: () => void, weight: Weight =
 export function createQuickView(h: QuickHandlers): QuickView {
   const root = el('div', 'menuPage onlineScreen onlineQuick');
   const heading = el('h1', 'heading', 'Online');
+  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
   const status = el('p');
   status.id = 'quickStatus';
   status.setAttribute('role', 'status');
@@ -121,7 +122,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   };
   const all: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
 
-  root.append(menu, heading, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
+  root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
   for (const id of all) byControl(id).hidden = true;
   let first = true;
 

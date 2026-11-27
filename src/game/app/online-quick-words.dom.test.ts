@@ -1,0 +1,39 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import {
+  BUSY_TEXT, CHECKING_TEXT, CONNECTION_LOST_TEXT, endText, GATEWAY_NOTICE_TEXT, GENERIC_TEXT, IDLE_TEXT, MATCHED_TEXT, netStatusText,
+  ONLINE_INTRO, ONLINE_LINE_MAX, OPPONENT_AWAY_TEXT, rejectText, RESULT_DISAGREE_TEXT, UPDATE_TEXT, WAITING_PICK_TEXT,
+} from './online-quick-model';
+import { createQuickView } from './online-quick-view';
+
+const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
+const noop = (): void => undefined;
+
+function view() {
+  return createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop } as never);
+}
+
+describe('Online screen words', () => {
+  it('has one plain intro line right under the heading', () => {
+    const { root } = view();
+    const intro = root.querySelector('h1')?.nextElementSibling;
+    expect(intro?.tagName).toBe('P');
+    expect(intro?.textContent).toBe(ONLINE_INTRO);
+    expect(ONLINE_INTRO.length).toBeLessThanOrEqual(ONLINE_LINE_MAX);
+    expect(ONLINE_INTRO).not.toMatch(FORBIDDEN);
+  });
+
+  it('keeps every message and subline to one short line', () => {
+    const subs = Array.from(view().root.querySelectorAll('[data-sub]')).map((n) => n.getAttribute('data-sub') ?? '');
+    const lines = [
+      ONLINE_INTRO, IDLE_TEXT, MATCHED_TEXT, WAITING_PICK_TEXT, CHECKING_TEXT, UPDATE_TEXT, BUSY_TEXT, GENERIC_TEXT, OPPONENT_AWAY_TEXT,
+      RESULT_DISAGREE_TEXT, CONNECTION_LOST_TEXT, GATEWAY_NOTICE_TEXT, rejectText('simVersion'), rejectText('roster'),
+      endText(1, 0, [0, 2]), netStatusText('desync', undefined) ?? '', netStatusText('forfeit', undefined) ?? '',
+      netStatusText('remote-paused', undefined) ?? '', ...subs,
+    ];
+    for (const l of lines) {
+      expect(l.length, l).toBeLessThanOrEqual(ONLINE_LINE_MAX);
+      expect(l, l).not.toMatch(FORBIDDEN);
+    }
+  });
+});

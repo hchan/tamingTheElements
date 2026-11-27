@@ -36,13 +36,17 @@ export function controlsFor(state: QuickState): readonly ControlId[] {
   }
 }
 
+/** One plain line under the heading: what this screen does. */
+export const ONLINE_INTRO = 'Play one match against a random person online. Pick three heroes, then press Ready.';
+/** Longest line any Online message may be (a test caps it). */
+export const ONLINE_LINE_MAX = 90;
 export const IDLE_TEXT = 'Find an opponent online. No account needed.';
 export const CONNECTING_TEXT = 'Connecting...';
 export const MATCHED_TEXT = 'Opponent found. Choose your heroes, then press Ready.';
 export const WAITING_PICK_TEXT = 'Waiting for your opponent to choose...';
 export const CHECKING_TEXT = 'Checking that both games match...';
 export const UPDATE_TEXT = 'Update needed, reload the page.';
-export const BUSY_TEXT = 'The online service is busy right now. Try again in a minute.';
+export const BUSY_TEXT = 'The online service is busy. Try again in a minute.';
 export const GENERIC_TEXT = 'Something went wrong online. Try again.';
 export const RECONNECTING_PREFIX = 'Connection lost. Reconnecting';
 export const OPPONENT_AWAY_TEXT = "Your opponent's connection dropped. Waiting for them...";
@@ -72,7 +76,7 @@ export function endText(winner: number, side: 0 | 1, rounds: readonly [number, n
 
 /** Words for a stopped match (the lockstep status); undefined for a status that needs none. */
 export function netStatusText(status: SessionStatus, reason: string | undefined): string | undefined {
-  if (status === 'desync') return 'The two games disagree about the match, so it was stopped. Please play again.';
+  if (status === 'desync') return 'The games disagreed, so the match was stopped. Please play again.';
   if (status === 'forfeit') return reason === 'timeout' ? CONNECTION_LOST_TEXT : 'The match ended: a player left.';
   if (status === 'remote-paused') return 'Your opponent switched tabs; waiting for them.';
   return undefined;
@@ -81,8 +85,8 @@ export function netStatusText(status: SessionStatus, reason: string | undefined)
 /** Words for a rejected setup handshake. */
 export function rejectText(reason: string | undefined): string {
   return reason === 'simVersion'
-    ? 'Connected, but your opponent runs a different version of the game. Reload the page.'
-    : `Connected, but the games do not match (${reason ?? 'unknown'}).`;
+    ? 'Your opponent has a different version. Reload the page.'
+    : `The two games do not match (${reason ?? 'unknown'}).`;
 }
 
 export interface FailureView {
