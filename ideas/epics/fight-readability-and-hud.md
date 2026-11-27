@@ -14,7 +14,7 @@ Numbers, callouts, banners, labels, action bar and HUD clarity during a fight.
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [qa-stale-damage-numbers](../brainstorm/qa-stale-damage-numbers.md): QA: damage numbers and banners linger. After a KO the floating damage numbers (12, 12, 11, 10, 8, 27) are still on screen 100 ticks later and clutter the K.O.
+- [qa-stale-damage-numbers](../done/qa-stale-damage-numbers.md): QA: damage numbers and banners linger. After a KO the floating damage numbers (12, 12, 11, 10, 8, 27) are still on screen 100 ticks later and clutter the K.O.
 - [qa-stat-mismatch](../brainstorm/qa-stat-mismatch.md): QA: picker stats do not match in-match stats. Sindarosa has 272 HP against Pax 765 in 1v1 (210 vs 445 in 2v2);
 - [qa-r3-label-clutter](../in-progress/qa-r3-label-clutter.md): Action-bar TAG label overlaps slot text; prop labels read as debug; heroes stack. Fix: move the TAG cue, use player-facing prop names or icons only, add a soft push-apart, hide empty status boxes, expire damage numbers faster.
 - [qa-r6-floor-label-clutter-and-hud-pips](../done/qa-r6-floor-label-clutter-and-hud-pips.md): QA r6: cryptic floor labels, unlabeled HUD pips, flat life bars. Evidence: tourfight-1.png, tourfight-4.png, fight-a-1280.png, fight-a-1920.png (~/claudetmp/qa6/).
@@ -52,7 +52,7 @@ Done 2026-11-17: the Strike circle label now uses the Snag name and the portrait
 
 ### FR-1 Floating text lanes
 
-- Members: [callout-pop-limits](../brainstorm/callout-pop-limits.md), [combo-counter-anchoring](../done/combo-counter-anchoring.md), [qa-stale-damage-numbers](../brainstorm/qa-stale-damage-numbers.md), [tag-call-position-wide-view](../done/tag-call-position-wide-view.md), [hud-numbers-wide-view-projection](../in-progress/hud-numbers-wide-view-projection.md)
+- Members: [callout-pop-limits](../brainstorm/callout-pop-limits.md), [combo-counter-anchoring](../done/combo-counter-anchoring.md), [qa-stale-damage-numbers](../done/qa-stale-damage-numbers.md), [tag-call-position-wide-view](../done/tag-call-position-wide-view.md), [hud-numbers-wide-view-projection](../in-progress/hud-numbers-wide-view-projection.md)
 - Size: M
 - Shared files: src/game/fx/pop-lanes.ts, event-fx.ts, Hud.ts
 - Flags: needs browser/e2e
