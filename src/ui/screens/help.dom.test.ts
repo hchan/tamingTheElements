@@ -35,7 +35,11 @@ describe('helpScreen (DOM)', () => {
     const backs = [...root.querySelectorAll<HTMLAnchorElement>('a.menuLink')];
     expect(backs).toHaveLength(2);
     expect(backs.every((a) => a.getAttribute('href') === '#main')).toBe(true);
-    expect(root.querySelector('h1')?.nextElementSibling).toBe(backs[0]);
+    // Back shares one header row with the title instead of sitting orphaned on its own row beneath it.
+    const head = root.querySelector('header.helpHead');
+    expect(head?.contains(backs[0] as Node)).toBe(true);
+    expect(head?.contains(root.querySelector('h1'))).toBe(true);
+    expect(head?.nextElementSibling?.classList.contains('helpIntro')).toBe(true);
   });
 
   it('has a Jump to row whose buttons scroll to each section heading', () => {

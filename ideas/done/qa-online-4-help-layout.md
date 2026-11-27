@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 # Help: Back link floats under the title, nav pills wrap unevenly
@@ -11,3 +11,5 @@ Where: Help screen (#help)
 Screenshot: ~/claudetmp/qa-shots/help.png (1280x720, headless Chromium, dev build)
 
 Status: found by QA, not fixed.
+
+Fixed: Back now shares the title row (header.helpHead); the Jump to label and five chips use the same six equal columns as the page-link row, one line per pill, label contrast raised. The fold cut of How to fight is left as is.
