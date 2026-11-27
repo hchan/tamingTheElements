@@ -78,9 +78,9 @@ describe('pc-job / pc-probe contract', () => {
       expect(probeSh).toContain(f);
       expect(readFileSync('tools/dev/remote-run.sh', 'utf8')).toContain(f.replace('state', '~/tte-offload/state'));
     }
-    for (const l of Object.values(LANES)) {
+    for (const [name, l] of Object.entries(LANES) as [keyof typeof LANES, (typeof LANES)[keyof typeof LANES]][]) {
       expect(probeSh).toContain(`${l.clone} ${l.lock}`);
-      expect(renderJob({ id: 'ct-0', lane: l === LANES.short ? 'short' : 'full', source: { sha: 'a'.repeat(40) }, command: ['true'], env: {}, fetch: [], preflight: false }).jobSh).toContain(`$BASE/${l.lock}`);
+      expect(renderJob({ id: 'ct-0', lane: name, kind: name === 'unit' ? 'gate' : 'e2e', source: { sha: 'a'.repeat(40) }, command: ['true'], env: {}, fetch: [], preflight: false }).jobSh).toContain(`$BASE/${l.lock}`);
     }
   });
 });
