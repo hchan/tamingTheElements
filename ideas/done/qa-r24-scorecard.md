@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
 ---
 
@@ -16,3 +16,5 @@ Verified OK: five-entry menu with a clear gold focus ring and sensible Tab order
 Not verified: Tour run to the end or win screen (cheat win does not end a Tour round, and a 3v3 Tour fight outlasted the run); rematch flow; 2v2; supers for Curomo, Fiara, Ishimi, Treenoc (see finding); special sweep for Cyclonius, Echo and Sindarosa (arena load timeouts).
 
 Findings: qa-r24-no-pause-menu, qa-r24-settings-page-long-and-debug-exposed, qa-r24-guide-heading-and-intro-contrast, qa-r24-hero-abilities-lack-hit-effects, qa-r24-some-supers-did-not-fire, qa-r24-earth-stage-murky, qa-r24-tag-swap-feedback-thin.
+
+Done: the roster-wide super check exists as src/core/sim/systems/arcade/super-roster.test.ts (commit 2a8c0304, lint fix e507c713): 24 heroes, each fires its own super id, spends the meter, ends, and hurts the foe.
