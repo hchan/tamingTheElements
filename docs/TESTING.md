@@ -265,7 +265,7 @@ DOM-only code (menus, settings, key bindings, touch controls, pause dialog, the 
 differs from browsers in places (no `setPointerCapture`, `FormData` includes disabled controls); keep those checks in e2e.
 
 **Lazy `import()` and fixed-count flushes**: code that lazy-loads chunks (`AppFlow`) makes the first `import()` a real-time module
-transform, which can outlast a "yield N macrotasks" helper under CPU load (this made `src/game/app/flow.dom.test.ts` flaky in the full run).
+transform, which can outlast a "yield N macrotasks" helper under CPU load (this made `src/game/app/flow-*.dom.test.ts` flaky in the full run).
 Warm those modules in `beforeAll` so later imports resolve as microtasks, or wait on the real condition (`vi.waitFor`), not a tick count.
 
 ## The GPU PC (browser e2e over ssh)

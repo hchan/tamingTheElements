@@ -1,0 +1,163 @@
+// @vitest-environment happy-dom
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SaveV1 } from '@core/menu-index';
+import type { UiFlags } from '../platform/flags';
+import { createLocalSaveStore } from '../platform/storage/local-save-store';
+import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
+import type { ArenaLaunch } from '../scenes/launch';
+import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
+
+const m = vi.hoisted(() => ({
+  webgl: true,
+  createGame: vi.fn(),
+  persistence: vi.fn(),
+  download: vi.fn(),
+}));
+
+vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => m.webgl }));
+vi.mock('../boot/phaser-config', () => ({ createGame: m.createGame }));
+vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.persistence }));
+vi.mock('./download', () => ({ downloadReplay: m.download }));
+vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
+
+const { AppFlow, enemyAgent, toCoreSetup } = await import('./flow');
+const { rig, pendingRig } = createRigs(AppFlow);
+const started = (): Promise<void> => startedKit(m);
+const launchOf = (): ArenaLaunch => launchOfKit(m);
+
+// flow.ts lazy-loads these chunks with import(). The first import transforms the module in real time (slow under CPU
+// load), and flush() only yields a fixed number of macrotasks. Warm the module cache once so later imports resolve
+// as microtasks and flush() is enough regardless of load.
+beforeAll(async () => {
+  await Promise.all([
+    import('@core/lazy-index'),
+    import('../replay/playtest-recorder'),
+    import('../boot/phaser-config'),
+  ]);
+}, 60_000);
+
+beforeEach(() => {
+  m.webgl = true;
+  m.createGame.mockReset();
+  m.persistence.mockReset();
+  m.download.mockReset();
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+
+describe('results screen', () => {
+  async function played(flags: Partial<UiFlags> = {}, winner = 0, over: Over = {}): Promise<Rig> {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig(flags, over);
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.({ ...WIN, winner });
+    await flush();
+    return r;
+  }
+
+  it('redirects to main when there is no result', async () => {
+    const r = await rig();
+    const s = r.screens.victory(null);
+    s.mount(r.host);
+    expect(r.navigate).toHaveBeenCalledWith('main');
+    s.unmount();
+  });
+
+  it('shows victory with xp and the navigation links', async () => {
+    const r = await played();
+    const page = document.createElement('div');
+    const s = r.screens.victory(null);
+    s.mount(page);
+    expect(page.textContent).toContain('Victory!');
+    expect(page.textContent).toContain('XP');
+    expect(page.querySelectorAll('a.menuLink').length).toBe(3);
+    expect(page.querySelector('#retrySave')).toBeNull();
+    expect(page.querySelector('#downloadReplay')).toBeNull();
+    s.unmount();
+    expect(page.querySelector('.menuPage')).toBeNull();
+  });
+
+  it('shows defeat', async () => {
+    const r = await played({}, 1);
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.textContent).toContain('Defeat');
+  });
+
+  it('failSave leaves the result unsaved and Retry saving recovers it', async () => {
+    const r = await played({ failSave: true });
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('injected save failure');
+    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    await flush();
+    expect(page.querySelector('#retrySave')).toBeNull();
+    expect(page.querySelector('[role=alert]')).toBeNull();
+  });
+
+  it('Retry saving keeps the warning when the store still fails', async () => {
+    const real = createLocalSaveStore(createMemoryStorage(), clock);
+    let failing = false;
+    const store: SaveStore = {
+      ...real,
+      save: (s) => (failing ? Promise.resolve({ ok: false, error: { kind: 'storage', message: 'disk full' } } as Result<SaveV1>) : real.save(s)),
+    };
+    const r = await pendingRig({}, { store });
+    await real.save(r.save);
+    m.createGame.mockReturnValue(fakeGame());
+    r.screens.loading(null).mount(r.host);
+    await flush();
+    failing = true;
+    launchOf().onEnd?.(WIN);
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
+    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    await flush();
+    expect(page.querySelector('#retrySave')).not.toBeNull();
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
+  });
+
+  it('a throwing store.save is reported, not thrown', async () => {
+    const real = createLocalSaveStore(createMemoryStorage(), clock);
+    let throwing = false;
+    const store: SaveStore = {
+      ...real,
+      save: (s) => (throwing ? Promise.reject(new Error('kaboom')) : real.save(s)),
+    };
+    const r = await pendingRig({}, { store });
+    await real.save(r.save);
+    m.createGame.mockReturnValue(fakeGame());
+    r.screens.loading(null).mount(r.host);
+    await flush();
+    throwing = true;
+    launchOf().onEnd?.(WIN);
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.querySelector('[role=alert]')?.textContent).toContain('kaboom');
+  });
+
+  it('tester results mention the real save when progress is kept', async () => {
+    const session = newSession();
+    session.enable();
+    session.setOption('keepProgress', true);
+    const r = await played({}, 0, { tester: session });
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    expect(page.textContent).toContain('written to your real save');
+  });
+});
+
+describe('enemyAgent', () => {
+  it('falls back to a bot with an empty roster and a scripted AI otherwise', async () => {
+    const save = freshSave();
+    expect(await enemyAgent({ p1: [], p2: [] })).toBeDefined();
+    expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeDefined();
+  });
+});
