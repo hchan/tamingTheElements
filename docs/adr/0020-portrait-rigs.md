@@ -67,5 +67,5 @@ the same position with different weights are legal and are the seam: the triangl
 shared grid vertex cannot do across a narrow gap (tail against hind leg). Limits: 8192 vertices, 16384 triangles, every triangle
 edge at most 64 px in the image (the grid's `step` limit, which keeps the raster products below 2^53), no zero-area triangle.
 The renderer is the same: the vertex loop takes its rest point from the mesh instead of the grid, and `rasterTri` takes per-vertex
-texture coordinates; a mesh laid out like a grid bakes byte for byte like the grid (pinned in `tests/repo/bake-rig.test.ts`).
+texture coordinates; a mesh laid out like a grid bakes byte for byte like the grid (pinned in `tests/repo/bake-rig-core.test.ts and bake-rig-smooth.test.ts`).
 Opt-in: no shipped rig uses it, so there is no bake version bump and no lock change.
