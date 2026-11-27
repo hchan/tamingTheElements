@@ -5,7 +5,7 @@ import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
 
 /**
- * Opponent cooldown tray (ideas/brainstorm/wow-cooldown-trading.md): a small read-only line under the foe's name line naming each of
+ * Opponent cooldown tray (ideas/done/wow-cooldown-trading.md): a small read-only line under the foe's name line naming each of
  * their ability boxes and Dash as ok or with whole seconds left, so a player can read and bait a burst window. Super is not repeated
  * here (the meter above shows it). View only: it reads the render view's existing action bar and Arcade read-outs, never sim state.
  */
