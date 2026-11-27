@@ -360,7 +360,10 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
   function renderForm(page: HTMLElement, save: SaveV1, notice = ''): void {
     applyUiScale(save.displaySettings);
     applyA11y(save);
-    page.replaceChildren(el('h1', 'heading', 'Settings'));
+    page.replaceChildren(
+      el('h1', 'heading', 'Settings'),
+      el('p', 'settingsIntro', 'Sound, controls and display. Press Save to keep your changes.'),
+    );
     const form = el('form', 'settingsForm');
     const status = el('div', 'settingsStatus');
     status.setAttribute('role', 'status');
@@ -372,7 +375,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     bar.append(back, saveBtn);
     const advanced = section('Advanced', 'settingsAdvanced', notice !== '' || tester.enabled);
     advanced.append(
-      el('h2', 'heading settingsSubheading', 'Story mode'),
+      el('h2', 'heading settingsSubheading', 'World Tour'),
       radioGroup('difficulty', 'Difficulty', DIFFICULTY, save.difficulty, DEFAULT_DIFFICULTY),
       radioGroup(
         'garrisonSortOrder',

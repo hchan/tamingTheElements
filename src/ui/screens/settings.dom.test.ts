@@ -243,7 +243,9 @@ describe('settings sections', () => {
     expect(document.getElementById('settingsPlay')).toBeNull();
     expect(adv?.querySelector('input[name="difficulty"]')).not.toBeNull();
     expect(adv?.querySelector('input[name="garrisonSortOrder"]')).not.toBeNull();
-    expect(adv?.textContent).toContain('Story mode');
+    expect(adv?.textContent).toContain('World Tour');
+    expect(adv?.textContent).not.toContain('Story mode');
+    expect(document.querySelector('h1 + p.settingsIntro')?.textContent).toContain('Press Save');
     expect(document.getElementById('settingsControls')?.querySelector('a.menuLink[href="#keyBindings"]')).not.toBeNull();
     expect(form().querySelector('.settingsBar a.menuLink')?.textContent).toBe('Back');
     expect(form().firstElementChild?.className).toBe('settingsBar');
