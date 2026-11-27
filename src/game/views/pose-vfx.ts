@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { impactFade, trailFade } from '../fx/fire-blast-fade';
-import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, glowLook, lcg, spread, unit } from './pose-vfx-math';
+import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, glowLook, lcg, spread, unit, vfxAnchor } from './pose-vfx-math';
 
 /**
  * Ability VFX of the pose layer (WP-ability-vfx, FUN-DESIGN 3), Arcade only and view only: a per-element charge glow with
@@ -44,6 +44,7 @@ export class PoseVfx {
   private readonly s1 = new Float64Array(PARTS);
   private readonly a0 = new Float64Array(PARTS);
   private next = 0;
+  private readonly anc = { x: 0, y: 0 };
   private rng = 0x2545f491;
   private readonly dir = { x: 0, y: 0 };
   private readonly look = { scale: 1, alpha: 1 };
@@ -80,10 +81,11 @@ export class PoseVfx {
     return n;
   }
 
-  /** Where character `slot` is drawn (box centre) and its element index, refreshed every frame. */
-  anchor(slot: number, x: number, y: number, element: number): void {
-    this.cx[slot] = x;
-    this.cy[slot] = y;
+  /** Character `slot`'s drawn (visual) box and its element index, refreshed every frame; effects hang on the box centre. */
+  anchor(slot: number, left: number, top: number, w: number, h: number, element: number): void {
+    vfxAnchor(left, top, w, h, this.anc);
+    this.cx[slot] = this.anc.x;
+    this.cy[slot] = this.anc.y;
     this.el[slot] = element;
   }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ELEMENTS } from '@core/index';
-import { ELEMENT_FX, FX_ELEMENTS, GlowMode, easeOut, fade, glowLook, lcg, spread, unit } from './pose-vfx-math';
+import { visualBox } from './hero-scale';
+import { ELEMENT_FX, FX_ELEMENTS, GlowMode, easeOut, vfxAnchor, fade, glowLook, lcg, spread, unit } from './pose-vfx-math';
 
 describe('pose-vfx-math', () => {
   it('has a distinct entry per element and indexes them all', () => {
@@ -64,5 +65,21 @@ describe('pose-vfx-math', () => {
     glowLook(GlowMode.charge, 0.7, true, b);
     expect(b.scale).toBe(a.scale);
     expect(b.alpha).toBeLessThan(a.alpha);
+  });
+});
+
+describe('vfxAnchor', () => {
+  const out = { x: 0, y: 0 };
+  const box = { x: 0, y: 0, w: 0, h: 0 };
+  it('is the centre of the drawn box at k = 2, not of the sim box', () => {
+    visualBox(400, 300, 40, 80, 2, box, 1280); // sim box left 400, top 300; drawn 80 x 160 grown about the feet centre
+    vfxAnchor(box.x, box.y, box.w, box.h, out);
+    expect(out).toEqual({ x: 420, y: 300 }); // feet at 380, drawn 160 high: centre 300 (the sim box centre is 340)
+    expect(out.y).not.toBe(340); // the old sim-box centre
+  });
+  it('follows the wall tuck against the left wall', () => {
+    visualBox(0, 300, 40, 80, 2, box, 1280);
+    vfxAnchor(box.x, box.y, box.w, box.h, out);
+    expect(out.x).toBe(40); // drawn box pinned to [0, 80], not centred on the sim feet x (20)
   });
 });
