@@ -1,15 +1,13 @@
 import type Phaser from 'phaser';
 import type { RenderActionBar, RenderArcade } from '@core/index';
-import { METER_BARS } from '@core/index';
-import { meterBarsOf, meterLabel } from './arcade-hud';
 import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
 import { slimBar } from './slim-hud';
 
 /**
- * Opponent cooldown tray (ideas/brainstorm/wow-cooldown-trading.md): a small read-only line under the foe's hyper meter naming
- * each of their ability boxes, Dash and Super as ready or with whole seconds left, so a player can read and bait a burst window.
- * View only: it reads the render view's existing action bar and Arcade read-outs, never sim state.
+ * Opponent cooldown tray (ideas/brainstorm/wow-cooldown-trading.md): a small read-only line under the foe's name line naming each of
+ * their ability boxes and Dash as ok or with whole seconds left, so a player can read and bait a burst window. Super is not repeated
+ * here (the meter above shows it). View only: it reads the render view's existing action bar and Arcade read-outs, never sim state.
  */
 
 export interface FoeChip {
@@ -20,10 +18,18 @@ export interface FoeChip {
 
 /** Game ticks per second (50 Hz). */
 const TPS = 50;
-/** Where the tray sits (HUD px): right-aligned to the foe's bar end, under the meter row. */
-export const FOE_TRAY_Y = 56;
+/** Where the tray sits (HUD px): right-aligned to the foe's bar end, a 6-7 px gap under the name line. */
+export const FOE_TRAY_Y = 60;
+export const FOE_FONT_PX = 10;
+/** Whole-tray opacity, and the FOE label's own opacity on top of it. */
+export const FOE_TRAY_ALPHA = 0.7;
+export const FOE_LABEL_ALPHA = 0.5;
+export const FOE_LABEL_COLOR = '#9a8fb0';
+export const FOE_OK_COLOR = '#9fb89a';
+export const FOE_COOLING_COLOR = '#e0a050';
+const FOE_GAP_PX = 8;
 
-/** The foe's chips: their ability boxes (primary, secondary) and Dash. `dashIn` is `RenderArcade.dashIn` of their active hero (0: ready). */
+/** The foe's chips: their ability boxes (primary, secondary) and Dash. Dash comes from their active hero's `dashIn` (0: ready; none with no active hero). */
 export function foeChips(bar: RenderActionBar | undefined, ar: Pick<RenderArcade, 'active' | 'dashIn'>, team = 1): FoeChip[] {
   if (!bar) return [];
   const id = ar.active(team);
@@ -41,25 +47,39 @@ export function foeChipText(c: FoeChip): string {
   return c.left > 0 ? `${c.name} ${String(Math.ceil(c.left / TPS))}s` : `${c.name} ok`;
 }
 
-/** Super in words: ready on a full meter, else the same count or percent the meter label shows. */
-export function foeSuperText(meter: number): string {
-  return meterBarsOf(meter) >= METER_BARS ? 'Super ok' : `Super ${meterLabel(meter)}`;
+export interface FoeSegment {
+  readonly text: string;
+  readonly color: string;
+  readonly alpha: number;
 }
 
-/** The whole line ('' with no chips, so the tray hides). */
-export function foeLine(chips: readonly FoeChip[], meter: number): string {
-  return chips.length === 0 ? '' : `FOE  ${chips.map(foeChipText).join('  ')}  ${foeSuperText(meter)}`;
+/** The tray left to right: the dim FOE label, then each chip in green (ok) or amber (cooling); high contrast makes all white. [] with no chips, so the tray hides. */
+export function foeSegments(chips: readonly FoeChip[], highContrast = false): FoeSegment[] {
+  if (chips.length === 0) return [];
+  const w = (c: string): string => (highContrast ? '#ffffff' : c);
+  return [
+    { text: 'FOE', color: w(FOE_LABEL_COLOR), alpha: FOE_TRAY_ALPHA * (highContrast ? 1 : FOE_LABEL_ALPHA) },
+    ...chips.map((c) => ({ text: foeChipText(c), color: w(c.left > 0 ? FOE_COOLING_COLOR : FOE_OK_COLOR), alpha: FOE_TRAY_ALPHA })),
+  ];
 }
 
-/** The tray's one text object (created on first use). */
+/** The tray's text objects, one per segment (the colours differ), laid right to left from the foe bar's end. */
 export class FoeTray {
-  private text: Phaser.GameObjects.Text | undefined;
+  private readonly texts: Phaser.GameObjects.Text[] = [];
   constructor(private readonly scene: Phaser.Scene) {}
 
-  draw(line: string, highContrast: boolean): void {
-    if (line === '' && !this.text) return;
-    const t = (this.text ??= hudText(this.scene, 12).setOrigin(1, 0.5).setPosition(slimBar(1).maxX, FOE_TRAY_Y));
-    if (t.text !== line) t.setText(line);
-    t.setVisible(line !== '').setColor(highContrast ? '#ffffff' : '#e0d8c6');
+  draw(chips: readonly FoeChip[], highContrast: boolean): void {
+    const segs = foeSegments(chips, highContrast);
+    while (this.texts.length < segs.length) this.texts.push(hudText(this.scene, FOE_FONT_PX).setOrigin(1, 0.5));
+    let x = slimBar(1).maxX;
+    for (let i = segs.length - 1; i >= 0; i--) {
+      const t = this.texts[i];
+      const s = segs[i];
+      if (!t || !s) continue;
+      if (t.text !== s.text) t.setText(s.text);
+      t.setColor(s.color).setAlpha(s.alpha).setVisible(true).setPosition(x, FOE_TRAY_Y);
+      x -= t.width + FOE_GAP_PX;
+    }
+    for (let i = segs.length; i < this.texts.length; i++) this.texts[i]?.setVisible(false);
   }
 }
