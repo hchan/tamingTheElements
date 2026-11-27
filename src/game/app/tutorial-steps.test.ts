@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { characterId, getCharacter } from '@core/index';
+import { CHARGE_TICKS, characterId, getCharacter } from '@core/index';
 import { ARCADE_RACES } from './arcade-pick';
-import { advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
+import { advance, currentStep, ELEMENT_HITS, ELEMENT_LINE, initialProgress, isFinished, TUTORIAL_FOE, TUTORIAL_HERO, TUTORIAL_SCENES, MELEE_REACH_PX, TUTORIAL_STEPS, type TutorialEvent } from './tutorial-steps';
 
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
 
 describe('tutorial steps', () => {
+  it('asks for a ring at the Melee reach on the Melee lesson only', () => {
+    expect(MELEE_REACH_PX).toBe(CHARGE_TICKS * 30);
+    expect(TUTORIAL_STEPS.filter((s) => s.reachRing).map((s) => s.id)).toEqual(['ability']);
+    expect(TUTORIAL_STEPS.find((s) => s.id === 'ability')?.reachRing).toEqual({ kind: 'melee', radiusPx: MELEE_REACH_PX });
+  });
+
   it('has the lessons in order, each with words and no banned player-facing terms', () => {
     expect(TUTORIAL_STEPS.map((s) => s.id)).toEqual(['attack', 'ability', 'super', 'element', 'weather', 'cleanse', 'guard', 'patchFire', 'patchWater', 'patchAir', 'patchEarth']);
     for (const s of TUTORIAL_STEPS) {
