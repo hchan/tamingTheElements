@@ -1,0 +1,100 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { arcadeResultsView } from './arcade-versus';
+import { mount } from './arcade-versus-kit';
+import type { CharacterId } from '@core/index';
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe('arcadeResultsView (DOM)', () => {
+  it('renders heading, summary, wired buttons and a Main Menu link; Download only when recorded', () => {
+    const calls: string[] = [];
+    const page = arcadeResultsView({
+      heading: 'You win',
+      summary: 'Won in 30s',
+      onRematch: () => calls.push('r'),
+      onChange: () => calls.push('c'),
+    });
+    document.body.append(page);
+    expect(page.querySelector('h1')?.textContent).toBe('You win');
+    expect(page.querySelector('p')?.textContent).toBe('Won in 30s');
+    document.getElementById('arcadeRematch')?.click();
+    document.getElementById('arcadeChange')?.click();
+    expect(calls).toEqual(['r', 'c']);
+    expect(document.getElementById('downloadReplay')).toBeNull();
+    expect(page.querySelector('a')?.getAttribute('href')).toBe('#main');
+    const withDl = arcadeResultsView({
+      heading: 'h',
+      summary: 's',
+      onRematch: vi.fn(),
+      onChange: vi.fn(),
+      onDownload: () => calls.push('d'),
+    });
+    document.body.append(withDl);
+    withDl.querySelector<HTMLElement>('#downloadReplay')?.click();
+    expect(calls.at(-1)).toBe('d');
+  });
+
+  it('shows the winner portrait, name and stat chips, with Rematch as the primary button', () => {
+    const page = arcadeResultsView({
+      heading: 'Victory!',
+      summary: 's',
+      winner: { id: 'sindarosa' as CharacterId, name: 'Sindarosa' },
+      stats: ['Rounds 2-0'],
+      onRematch: vi.fn(),
+      onChange: vi.fn(),
+    });
+    expect(page.querySelector('.matchEndName')?.textContent).toBe('Sindarosa');
+    expect(page.querySelector('.matchEndFace')).not.toBeNull();
+    expect(page.querySelector('.matchEndStats')?.textContent).toBe('Rounds 2-0');
+    expect(page.querySelector('#arcadeRematch')?.className).toContain('matchEndCta');
+  });
+
+  it('shows both heroes: the opponent smaller after the main hero, equal on a draw', () => {
+    const base = {
+      heading: 'Defeat',
+      summary: 's',
+      winner: { id: 'sindarosa' as CharacterId, name: 'Sindarosa' },
+      opponent: { id: 'pax' as CharacterId, name: 'Pax' },
+      onRematch: vi.fn(),
+      onChange: vi.fn(),
+    };
+    const loss = arcadeResultsView({ ...base, tone: 'loss' });
+    expect([...loss.querySelectorAll('.matchEndName')].map((n) => n.textContent)).toEqual(['Sindarosa', 'Pax']);
+    expect(loss.querySelectorAll('.matchEndSide')).toHaveLength(1);
+    expect(loss.dataset['tone']).toBe('loss');
+    const draw = arcadeResultsView({ ...base, heading: 'Draw', tone: 'draw' });
+    expect(draw.querySelectorAll('.matchEndMain')).toHaveLength(2);
+    expect(draw.querySelectorAll('.matchEndSide')).toHaveLength(0);
+  });
+
+  it('names the winning player in local play and gives a draw its own neutral ribbon', () => {
+    const base = { heading: 'h', summary: 's', onRematch: vi.fn(), onChange: vi.fn() };
+    const p2 = arcadeResultsView({ ...base, tone: 'win', player: 2 });
+    expect(p2.querySelector('.matchEndRibbon')?.textContent).toBe('◆P2 Winner');
+    expect(p2.dataset['player']).toBe('2');
+    expect(arcadeResultsView({ ...base, tone: 'win', player: 1 }).querySelector('.matchEndRibbon')?.textContent).toBe('★P1 Winner');
+    expect(arcadeResultsView({ ...base, tone: 'win' }).querySelector('.matchEndRibbon')?.textContent).toBe('★Winner');
+    const draw = arcadeResultsView({ ...base, tone: 'draw' });
+    expect(draw.querySelector('.matchEndRibbon')?.textContent).toBe('≡No winner');
+    expect(draw.dataset['player']).toBeUndefined();
+  });
+});
+
+describe('Jump to Fight', () => {
+  it('is the first control of the form and moves focus to Fight, or to Random while Fight is disabled', () => {
+    const page = mount();
+    const jump = page.querySelector<HTMLButtonElement>('.vsJumpFight');
+    expect(jump?.textContent).toBe('Jump to Fight');
+    expect(page.querySelector('form')?.querySelector('button, select, input, a')).toBe(jump);
+    const start = document.getElementById('arcadeStart') as HTMLButtonElement;
+    start.disabled = false;
+    jump?.click();
+    expect(document.activeElement).toBe(start);
+    start.disabled = true;
+    jump?.click();
+    expect(document.activeElement?.id).toBe('arcadeRandom');
+  });
+});
