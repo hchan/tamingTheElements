@@ -87,3 +87,10 @@ export function glowLook(mode: number, t: number, reduced: boolean, out: { scale
     out.alpha = 0.7 * fade(u);
   }
 }
+
+/** Where VFX hang on a character: the centre of the drawn (visual) box, so a k=2 sprite and a wall tuck are honoured. */
+export function vfxAnchor(left: number, top: number, w: number, h: number, out: { x: number; y: number }): { x: number; y: number } {
+  out.x = left + w / 2;
+  out.y = top + h / 2;
+  return out;
+}

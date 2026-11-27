@@ -240,7 +240,7 @@ export class PoseLayer {
     // The drawn position without the hit-stop jitter (which only exists while the character is held still).
     const dx = c.x !== c.px ? img.x : c.x;
     const dy = c.y !== c.py ? img.y : c.y;
-    if (this.clk.arcade) this.vfx.anchor(i, dx + c.w / 2, dy + c.h / 2, this.s.elem[i] ?? 0);
+    if (this.clk.arcade) this.vfx.anchor(i, bx, by, bw, bh, this.s.elem[i] ?? 0);
     let dist = 0;
     if (this.s.have[i] === 1) {
       dist = Math.hypot(dx - (this.s.lx[i] ?? dx), dy - (this.s.ly[i] ?? dy));
