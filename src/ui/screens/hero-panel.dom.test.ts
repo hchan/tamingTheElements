@@ -70,6 +70,15 @@ describe('heroPanel Alignment explanation', () => {
   });
 });
 
+describe('heroPanel trim (MENU-B)', () => {
+  it('the kind line has no Run words and the Alignment hint is one short line', () => {
+    const p = heroPanel();
+    p.show(RACES[0] as CharacterId);
+    expect(p.node.querySelector('.heroKind')?.textContent).not.toMatch(/Run (Towards|Away)/);
+    expect(ALIGNMENT_HINT.length).toBeLessThanOrEqual(70);
+  });
+});
+
 describe('heroPanel Life row', () => {
   it('shows the injected starting life, else the raw data value', () => {
     const id = RACES[0] as CharacterId;
