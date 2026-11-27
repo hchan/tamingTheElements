@@ -1,35 +1,26 @@
 import { CorrectionSmoother } from '../net/correction-smoother';
 import { HoldLerp } from '../loop/hold-lerp';
 import { mountShakeScroll } from '../fx/camera-shake';
-import { LowLifeVignette } from '../fx/low-life-vignette';
-import { mountTallFills } from './tall-fills';
+import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
 import { PlayOnce } from '../net/play-once';
 import Phaser from 'phaser';
 import {
-  DEFAULT_SIM_FLAGS,
-  EntityFlag,
   applyArenaCheat,
   applyTickCheats,
   RandomBot,
-  SIM_VERSION,
   SimEventKind,
   TeamField,
   arcadePlayfield,
   capturedRosterIndices,
-  characterId,
   LockstepSession,
   CatchUp,
   FramePacer,
   collectCommands,
-  Cmd,
   createMatch,
   createRenderView,
-  CHARACTERS,
   step,
   type Agent,
-  type Element,
-  type MatchSetup,
   type RenderCharacter,
   type RenderProjectile,
   type ArenaCheat,
@@ -38,13 +29,9 @@ import {
   type SimWorld,
   ROLLBACK_WINDOW,
 } from '@core/index';
-import { playSfx } from '../audio/sfx';
-import { heroName } from '../hud/tag-fx';
-import { cleanseClockOf } from '../hud/cleanse-clock';
 import { CastDetector } from '../audio/cast-sounds';
-import { createArenaAudio, type ArenaAudio } from '../audio/arena-audio';
-import type { AudioContextLike } from '../audio/audio-manager';
-import { EventFx, createPhaserFxSink, type FxPoint } from '../fx/event-fx';
+import type { ArenaAudio } from '../audio/arena-audio';
+import type { EventFx } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
 import { FixedStepDriver, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
@@ -52,26 +39,30 @@ import { getUiFlags } from '../platform/flags';
 import { ArcadeHudModel } from '../hud/arcade-hud';
 import { getPrefs } from '../platform/a11y/prefs';
 import { BLOCKED_EVENT } from '../boot/presentation';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, fitScene } from '../boot/viewport';
+import { fitScene } from '../boot/viewport';
 
-import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor, tagNotReady } from '../a11y/announcer';
+import { type Announcer, LowHealthWatch } from '../a11y/announcer';
 import type { PauseDialog } from '../a11y/pause-dialog';
-import { collectSide } from '../hud/bars';
 import { victimAnchor } from '../hud/combo-anchor';
 import { SwapFeedback } from './swap-feedback';
 import { mountArenaInput } from './arena-input';
 import type { ActionBarView } from '../hud/action-bar-view';
-import { Backdrop } from '../views/backdrop';
-import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
+import type { Backdrop } from '../views/backdrop';
+import type { StageAmbient } from '../fx/stage-ambient-view';
 import { CLASSIC_SPRITE_SCALE, CharacterView, frozenTintOf, lerp, setBrightFloor } from '../views/character-view';
 import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
-import { buildMatchEnd, demoMatch, effectsHeld, playbackFrame, syncArcadeBg } from './arena-logic';
+import { DEMO_SETUP, buildMatchEnd, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
 import { createArenaProbe } from './arena-probe';
-import type { ArenaLaunch, PlaybackSpeed } from './launch';
+import { mountLazyViews } from './arena-lazy-views';
+import { createArenaFx } from './arena-fx';
+import { createSceneAudio, mountStage } from './arena-setup';
+import { announceEarlyTag, announceEvents, feedCleanse, playCasts, pollLowHealth } from './arena-feeds';
+import { ArenaPlayback } from './arena-playback';
+import type { ArenaLaunch } from './launch';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -80,31 +71,6 @@ const LOW_HEALTH_POLL_FRAMES = 10;
 
 /** Beat between the final blow and the results route. */
 const END_DELAY_MS = 1200;
-
-const DEMO_SETUP: MatchSetup = {
-  simVersion: SIM_VERSION,
-  seed: 1,
-  flags: DEFAULT_SIM_FLAGS,
-  chapter: 1,
-  difficulty: 1,
-  p1: [
-    { character: characterId('curomo'), xp: 0 },
-    { character: characterId('fiara'), xp: 0 },
-  ],
-  p2: [
-    { character: characterId('pax'), xp: 0 },
-    { character: characterId('cyclonius'), xp: 0 },
-  ],
-};
-
-/**
- * Thin arena view: the sim steps at a fixed 50 Hz inside `update`, and every render reads the
- * RenderView facade and interpolates prev -> cur by the driver's alpha. No gameplay logic here.
- * Launched by the app flow with a `KeyboardAgent` vs the enemy agent; without launch data (`?ff=arenaDemo`)
- * it is random bot vs random bot.
- */
-/** Cmd.swap1 and swap2: the Tag press bits (bits 9 and 10 are Cleanse and the elemental in Arcade). */
-const TAG_BITS = Cmd.swap1 | Cmd.swap2;
 
 /**
  * Caps the sprite batch at 3 textures. With 4 or more in one batch (floor, hero sheet, ambient glow and grain...) the
@@ -117,6 +83,12 @@ function limitTextureBatch(scene: Phaser.Scene): void {
   nodes?.setMaxParallelTextureUnits?.(ARENA_MAX_TEXTURE_UNITS);
 }
 
+/**
+ * Thin arena view: the sim steps at a fixed 50 Hz inside `update`, and every render reads the
+ * RenderView facade and interpolates prev -> cur by the driver's alpha. No gameplay logic here.
+ * Launched by the app flow with a `KeyboardAgent` vs the enemy agent; without launch data (`?ff=arenaDemo`)
+ * it is random bot vs random bot.
+ */
 export class Arena extends Phaser.Scene {
   private launch: ArenaLaunch | undefined;
   private world: SimWorld | undefined;
@@ -148,10 +120,7 @@ export class Arena extends Phaser.Scene {
   /** Arcade: the line shown when a swap press is refused (swap-feedback.ts); view only. */
   private swapNotice: SwapFeedback | undefined;
   private pauseText: Phaser.GameObjects.Text | undefined;
-  private cursor: ReplayCursor | undefined;
-  private speed: PlaybackSpeed = 1;
-  /** Frame parity for 0.5x playback. */
-  private slowFrame = false;
+  private playbackCtl: ArenaPlayback | undefined;
   private keyboard: KeyboardAgent | undefined;
   private second: KeyboardAgent | undefined;
   /** Online matches only: the lockstep session that owns stepping (docs/NETCODE.md). */
@@ -185,7 +154,7 @@ export class Arena extends Phaser.Scene {
     fitScene(this);
     limitTextureBatch(this);
     const playback = this.launch?.playback;
-    this.cursor = playback ? new ReplayCursor(playback.replay) : undefined;
+    const cursor = playback ? new ReplayCursor(playback.replay) : undefined;
     // `?ff=` flags exist only in dev and test builds; the static test drops this branch from production bundles.
     const ff = (import.meta.env.DEV || import.meta.env.MODE === 'test') && getUiFlags(window.location.search).arcade;
     const dev = import.meta.env.DEV || import.meta.env.MODE === 'test';
@@ -195,7 +164,7 @@ export class Arena extends Phaser.Scene {
     const hero = dev ? (uf?.hero ?? new URLSearchParams(window.location.search).get('p1')) : null;
     const demo = demoMatch(DEMO_SETUP, hero, ff, uf?.foe ?? null, uf?.cc === true);
     const setup = this.launch?.setup ?? demo;
-    const world = this.cursor?.world ?? createMatch(setup);
+    const world = cursor?.world ?? createMatch(setup);
     this.world = world;
     const view = createRenderView(world);
     this.view = view;
@@ -221,29 +190,7 @@ export class Arena extends Phaser.Scene {
     const arcade = view.arcade() !== undefined;
     const hud = arcade ? new ArcadeHudModel() : undefined;
     this.arcadeHud = hud;
-    this.fx = new EventFx(
-      createPhaserFxSink(
-        this,
-        (id) => pool.peek(id),
-        (id) => {
-          let p: FxPoint | undefined;
-          view.forEachCharacter((c) => {
-            if (c.id === id) p = { x: c.x + c.w / 2, y: c.y + c.h / 2, h: c.h };
-          });
-          return p;
-        },
-        () => effectsHeld(driver.isPaused, this.fxAges, this.ended),
-        () => view.tick,
-        hud && ((x, y, amount, scaled, counter) => { hud.spawn(x, y, amount, scaled, counter); }),
-        () => getPrefs().highContrast,
-        (id) => {
-          let sprite: string | undefined;
-          view.forEachCharacter((c) => { if (c.id === id) sprite = c.sprite; });
-          return sprite;
-        },
-      ),
-      { reducedMotion: () => getPrefs().reduceMotion, arcade, elementOf: (id) => pool.peek(id)?.element, maxLifeOf: (id) => world.state.maxHp[id], sfx: playSfx },
-    );
+    this.fx = createArenaFx({ scene: this, world, view, pool, hud, arcade, held: () => effectsHeld(driver.isPaused, this.fxAges, this.ended) });
 
     if (this.launch && !playback) {
       const input = mountArenaInput({
@@ -270,7 +217,9 @@ export class Arena extends Phaser.Scene {
       document.addEventListener('visibilitychange', onVis);
       this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
     } else this.cleanups.push(pauseOnHidden(counted(document), driver));
-    this.setupAudio();
+    const audio = createSceneAudio(this);
+    this.audio = audio;
+    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
     if (arcade && this.launch && !playback) {
       const notice = new SwapFeedback({
         scene: this,
@@ -283,14 +232,10 @@ export class Arena extends Phaser.Scene {
       this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
     }
 
-    const width = LOGICAL_WIDTH;
-    const height = LOGICAL_HEIGHT;
-    const element = this.view.heroElement();
-    const bg = element && this.textures.exists(`bg:${element}`) ? element : undefined;
-    if (!arcade && element) this.backdrop = new Backdrop(this, element, bg && `bg:${bg}`);
-    else if (bg) this.arcadeBg = this.add.image(0, 0, `bg:${bg}`).setOrigin(0, 0).setDisplaySize(arcade ? arcadePlayfield().w : width, height).setDepth(-1).setVisible(!arcade); // QA r126: hidden until the sim stage is known (syncArcadeBg)
-    if (element && arcade) mountTallFills(this, this.view, element, bg ? `bg:${bg}` : undefined, this.cleanups);
-    if (element) this.ambient = createStageAmbient(this, element, arcade ? arcadePlayfield().w : width);
+    const stage = mountStage(this, view, arcade, this.cleanups);
+    this.backdrop = stage.backdrop;
+    this.arcadeBg = stage.arcadeBg;
+    this.ambient = stage.ambient;
 
     // A full-screen DOM overlay (rotate hint) blocks play: hold the sim until it is dismissed.
     const onBlocked = (blocked: boolean): void => {
@@ -301,7 +246,10 @@ export class Arena extends Phaser.Scene {
     this.cleanups.push(() => { this.game.events.off(BLOCKED_EVENT, onBlocked); });
     if (this.game.registry.get(BLOCKED_EVENT) === true) driver.pause('overlay');
 
-    if (playback) this.attachPlayback(playback, driver);
+    if (playback && cursor) {
+      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, (events) => { this.feedPlaybackTick(events); });
+      this.playbackCtl.attach();
+    }
     this.installProbe(world, driver);
     const arenaView = (): { x: number; y: number; w: number; h: number } => {
       const c = this.cameras.main;
@@ -311,67 +259,20 @@ export class Arena extends Phaser.Scene {
     };
     const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, arenaView } : {}) };
     this.scene.launch(HUD_SCENE, hudData);
-    if (hud) {
-      const hudScene = this.scene.get(HUD_SCENE);
-      void import('../hud/round-view').then((m) => {
-        if (this.arcadeHud === hud) {
-          this.rounds = m.mountRoundView(this, hudScene, view, (a) => { this.announcer?.say(a); }, getPrefs, pool);
-        }
-      });
-      // The terrain view (its own lazy chunk), fed beside the round view.
-      void import('../fx/terrain-view').then((m) => {
-        if (this.arcadeHud === hud) this.terrain = m.mountTerrainView(this, hudScene, view, (a) => { this.announcer?.say(a); }, getPrefs, setup.seed, import.meta.env.BASE_URL);
-      });
-      // The Eternal Void's horizon band and turning rings (stage 9 presentation; mounts only when a void fighter is in the match).
-      void import('../views/void-stage').then((m) => {
-        if (this.arcadeHud === hud) m.mountVoidStage(this, view, () => this.frameAlpha, () => getPrefs().reduceMotion, () => this.framePos);
-      });
-      // The trap markers (WP 39b, its own lazy chunk).
-      void import('../fx/trap-view').then((m) => {
-        if (this.arcadeHud === hud) m.mountTrapView(this, view, () => getPrefs().reduceMotion);
-      });
-      // The stage hazard telegraph (stage-selection-hazards, its own lazy chunk).
-      void import('../fx/hazard-view').then((m) => {
-        if (this.arcadeHud === hud) m.mountHazardView(this, view, () => getPrefs().reduceMotion);
-      });
-      // Own-element patch effects (own-element-tile-effects WP 1, its own lazy chunk).
-      void import('../fx/own-element-view').then((m) => {
-        if (this.arcadeHud === hud) m.mountOwnElementView(this, view, () => getPrefs().reduceMotion);
-      });
-    }
-    // Melee danger-zone outlines (ability-telegraphs, its own lazy chunk).
-    void import('../fx/danger-view').then((m) => {
-      if (this.view === view) m.mountDangerView(this, view, () => getPrefs().reduceMotion);
-    });
-    // Buff auras and the Fire Heal pop (ability-graphics-audit-defects, its own lazy chunk).
-    void import('../fx/ability-aura-view').then((m) => {
-      if (this.view === view) m.mountAbilityAuraView(this, view, () => getPrefs().reduceMotion);
-    });
-    // Throw/pull smoothing: foe body shift, tendril, shock rings, slide dust (ability-smoothness, its own lazy chunk).
-    void import('../fx/ability-motion-view').then((m) => {
-      if (this.view !== view) return;
-      const smoother = new m.MotionSmoother({ positionOf: (id) => this.simPositionOf(view, id), reduced: () => getPrefs().reduceMotion });
-      this.motion = smoother;
-      m.mountAbilityMotionView(this, view, smoother, () => getPrefs().reduceMotion);
-    });
-    // Idle element auras around every active hero (idle-element-auras, its own lazy chunk).
-    void import('../fx/idle-aura-view').then((m) => {
-      if (this.view === view) m.mountIdleAuraView(this, view, () => this.frameAlpha, () => getPrefs().reduceMotion, () => getPrefs().highContrast, () => this.framePos);
-    });
-    // Status apply bursts, expiry fades and the debuff loops (buff-debuff-animation, its own lazy chunk).
-    void import('../fx/status-fx-view').then((m) => {
-      if (this.view === view) m.mountStatusFxView(this, view, () => getPrefs().reduceMotion);
-    });
-    void import('../fx/cc-view').then((m) => {
-      if (this.view === view) this.ccFeed = m.mountCcView(this, view, () => this.frameAlpha, () => getPrefs().reduceMotion, () => getPrefs().highContrast, () => this.framePos);
-    });
-    // Cleanse animation on the casting hero (elemental-cleanse presentation, its own lazy chunk).
-    void import('../fx/cleanse-view').then((m) => {
-      if (this.view === view) this.cleanseFx = m.mountCleanseView(this, view, getPrefs);
-    });
-    // The pose layer (lazy chunk): smooth walking, leans, Arcade poses, projectile easing (docs/ARCHITECTURE.md).
-    void import('../views/pose-layer').then((m) => {
-      if (this.view === view) this.poses = m.mountPoseLayer(this, view, pool, projPool, getPrefs);
+    mountLazyViews({
+      scene: this, view, hud, pool, projPool, seed: setup.seed,
+      viewCurrent: () => this.view === view,
+      hudCurrent: () => this.arcadeHud === hud,
+      say: (a) => { this.announcer?.say(a); },
+      frameAlpha: () => this.frameAlpha,
+      framePos: () => this.framePos,
+      simPositionOf: (id) => this.simPositionOf(view, id),
+      setRounds: (f) => { this.rounds = f; },
+      setTerrain: (f) => { this.terrain = f; },
+      setPoses: (f) => { this.poses = f; },
+      setCcFeed: (f) => { this.ccFeed = f; },
+      setCleanseFx: (f) => { this.cleanseFx = f; },
+      setMotion: (m) => { this.motion = m; },
     });
     mountShakeScroll(this);
     this.launch?.arcadeView?.(this, view, () => this.framePos);
@@ -385,19 +286,6 @@ export class Arena extends Phaser.Scene {
     // Game destroy (exit-to-menu) emits DESTROY rather than SHUTDOWN on a running scene; handle both once.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
-  }
-
-  /** Sounds Phaser already decoded, played through the AudioManager (Ctrl-M mute, unlock on the first gesture). */
-  private setupAudio(): void {
-    const mgr = this.sound as unknown as { context?: AudioContextLike };
-    const audio = createArenaAudio({
-      ctx: mgr.context,
-      buffer: (id): unknown => this.cache.audio.get(`snd:${id}`) as unknown,
-      gestures: counted(window),
-      storage: window.localStorage,
-    });
-    this.audio = audio;
-    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
   }
 
   /** Test-build-only hook (statically removed from production builds). */
@@ -443,49 +331,12 @@ export class Arena extends Phaser.Scene {
 
   private readonly casts = new CastDetector();
 
-  /** Cleanse presentation: the action-bar cooldown clock, the hero animation and (live play only) the cue. View only. */
-  private feedCleanse(events: readonly SimEvent[], sound: boolean): void {
-    const view = this.view;
-    if (!view || events.length === 0) return;
-    cleanseClockOf(view).consume(events, view.tick);
-    this.cleanseFx?.(events);
-    // A tag-in landed: the swap-refused line (if one is still up) is stale, and would sit under the arriving hero's banner.
-    if (events.some((e) => e.kind === SimEventKind.tagIn && (e['team'] ?? 0) === 0)) {
-      this.swapNotice?.clearOnTagIn();
-    }
-    if (!sound) return;
-    for (const e of events) {
-      if (e.kind !== SimEventKind.cleanse) continue;
-      let element: Element = 'void';
-      view.forEachCharacter((c) => {
-        if (c.id === e.sourceId) element = c.element;
-      });
-      playSfx('cleanse', element);
-    }
-  }
-
-  /** Legacy plays a sound when an ability is cast; the sim has no cast event, so the action bars are watched. */
-  private playCasts(): void {
-    const audio = this.audio?.audio;
-    const view = this.view;
-    if (!audio || !view) return;
-    for (const { id, team } of this.casts.detectCasts(view)) {
-      audio.playSfx(id);
-      let element: Element = 'void';
-      let found = false;
-      view.forEachCharacter((c) => {
-        if (!found && c.team === team && (c.flags & (EntityFlag.dead | EntityFlag.benched)) === 0) { element = c.element; found = true; }
-      });
-      playSfx('cast', element);
-    }
-  }
-
   /** One sim tick: agents (or the given commands) in, events out to the effects and the end check. */
   private advance(cmds: readonly [number | undefined, number | undefined]): void {
     const world = this.world;
     if (!world || this.ended) return;
-    if (this.cursor) {
-      this.advancePlayback(this.cursor);
+    if (this.playbackCtl) {
+      this.playbackCtl.advance();
       return;
     }
     let events: readonly SimEvent[];
@@ -516,16 +367,16 @@ export class Arena extends Phaser.Scene {
       const c = f0 === undefined || f1 === undefined ? collectCommands(world, this.agents) : [0, 0];
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
-      this.announceEarlyTag(final[0]);
+      announceEarlyTag(this.announcer, this.view, final[0]);
       const tester = this.launch?.tester?.session;
       if (tester) applyTickCheats(world, tester.tickCheats());
       events = step(world, final);
     }
     this.fx?.consume(events);
-    this.feedCleanse(events, true);
+    feedCleanse(this.view, events, true, this.cleanseFx, this.swapNotice);
     this.audio?.audio.consume(events);
-    this.playCasts();
-    this.announce(events);
+    playCasts(this.casts, this.audio, this.view);
+    announceEvents(this.announcer, this.world, events);
     this.rounds?.(events);
     this.terrain?.(events);
     this.poses?.(events);
@@ -553,56 +404,15 @@ export class Arena extends Phaser.Scene {
     applyArenaCheat(world, cheat);
   }
 
-  /** Replay mode: one verified tick per call (two at 2x); a finished or diverged replay holds the driver. */
-  private advancePlayback(cursor: ReplayCursor): void {
-    const frame = playbackFrame(this.speed, this.slowFrame);
-    this.slowFrame = frame.slowFrame;
-    for (let k = 0; k < frame.ticks; k++) {
-      const events = cursor.next();
-      if (!events) break;
-      this.fx?.consume(events);
-      this.feedCleanse(events, false);
-      this.rounds?.(events);
-      this.terrain?.(events);
-      this.poses?.(events);
-      this.ccFeed?.(events);
-      this.feedMotion(events);
-    }
-    if (cursor.state !== 'playing') this.driver?.pause('ended');
-  }
-
-  private attachPlayback(playback: NonNullable<ArenaLaunch['playback']>, driver: FixedStepDriver): void {
-    const cursor = this.cursor;
-    if (!cursor) return;
-    playback.attach({
-      setSpeed: (s) => {
-        this.speed = s;
-      },
-      setPaused: (p) => {
-        if (cursor.state !== 'playing') return;
-        if (p) driver.pause('replay');
-        else driver.resume('replay');
-      },
-      step: () => {
-        driver.pause('replay');
-        this.advancePlayback(cursor);
-      },
-    });
-  }
-
-  private reportPlayback(): void {
-    const cursor = this.cursor;
-    const driver = this.driver;
-    if (!cursor || !driver) return;
-    const d = cursor.divergence;
-    this.launch?.playback?.onStatus({
-      tick: cursor.tick,
-      total: cursor.total,
-      state: cursor.state,
-      paused: driver.isPaused,
-      speed: this.speed,
-      ...(d ? { divergentTick: d.tick } : {}),
-    });
+  /** Replay mode: one verified tick's events to the effects (no sound, no announcer). */
+  private feedPlaybackTick(events: readonly SimEvent[]): void {
+    this.fx?.consume(events);
+    feedCleanse(this.view, events, false, this.cleanseFx, this.swapNotice);
+    this.rounds?.(events);
+    this.terrain?.(events);
+    this.poses?.(events);
+    this.ccFeed?.(events);
+    this.feedMotion(events);
   }
 
   private togglePause(): void {
@@ -618,47 +428,12 @@ export class Arena extends Phaser.Scene {
     else this.pauseDialog?.close();
   }
 
-  /** Feeds the screen-reader live region with match events. */
-  private announce(events: readonly SimEvent[]): void {
-    const announcer = this.announcer;
-    if (!announcer) return;
-    const team = this.world?.state.team;
-    const defId = this.world?.state.defId;
-    const nameOf = (id: number): string | undefined => {
-      const sprite = CHARACTERS[defId?.[id] ?? -1]?.sprite;
-      return sprite === undefined ? undefined : heroName(sprite);
-    };
-    for (const a of announcementsFor(events, (id) => team?.[id] ?? 0, nameOf)) announcer.say(a);
-  }
-
-  /** 2v2: a Tag press while the bench cooldown runs gets a live-region "Tag ready in N seconds." (the sim ignores it). */
-  private announceEarlyTag(cmd: number): void {
-    if ((cmd & TAG_BITS) === 0) return;
-    const bar = this.view?.actionBar(0);
-    if (!bar || bar.swaps.length === 0) return;
-    const line = tagNotReady(bar.swapReadyTick - bar.tick);
-    if (line) this.announcer?.say(line);
-  }
-
-  /** Low-health watch: polled every few frames rather than every 50 Hz tick. */
-  private checkLowHealth(): void {
-    const { announcer, view } = this;
-    if (!announcer || !view) return;
-    const hero = collectSide(view, 0).active;
-    const fraction = hero === undefined ? undefined : hero.hp / Math.max(1, hero.maxHp);
-    this.lowLife ??= new LowLifeVignette(this.cameras.main, () => getPrefs().reduceMotion, (st) => {
-      (this.scene.get(HUD_SCENE) as unknown as { edgeGrain?(s: number): void }).edgeGrain?.(st);
-    });
-    this.lowLife.set(fraction);
-    if (this.lowHealth.update(fraction)) announcer.say(LOW_HEALTH);
-  }
-
   override update(): void {
     const { driver, view, pool, projPool } = this;
     if (!driver || !view || !pool || !projPool) return;
     this.keyboard?.pollPad();
     this.announcer?.flush();
-    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.checkLowHealth();
+    if (++this.frames % LOW_HEALTH_POLL_FRAMES === 0) this.lowLife = pollLowHealth(this, this.announcer, view, this.lowHealth, this.lowLife);
     // Phaser's rAF timestamp for this frame (loop.now, the performance.now clock; `update`'s own argument is game time, not that)
     // rather than a second wall-clock read per frame; the driver then snaps its jitter to the display period.
     const raf = this.game.loop.now;
@@ -681,7 +456,7 @@ export class Arena extends Phaser.Scene {
     this.swapNotice?.update(this.time.now);
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
-    this.reportPlayback();
+    this.playbackCtl?.report();
     this.frameTick = tick; this.frameAlpha = alpha; this.frameLive = live;
     if (this.session) this.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
@@ -812,7 +587,7 @@ export class Arena extends Phaser.Scene {
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
-    this.cursor = undefined;
+    this.playbackCtl = undefined;
     this.driver = undefined;
     this.keyboard = undefined;
     this.second = undefined;
