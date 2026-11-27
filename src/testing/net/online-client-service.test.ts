@@ -61,6 +61,22 @@ describe('OnlineClient service states', () => {
     expect(r.ok && r.value.closed).toBe(true);
   });
 
+  it('repeated 1006 closes that never recover end as unstable-link with its own player message', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    await Promise.all([c.connect(), h.flush()]);
+    const w = h.svc.sockets[0] as TestWs;
+    h.svc.refuseSockets = 99;
+    w.drop(1006);
+    w.emit('close', { code: 1006 }); // the old socket is still current while the redial is pending: a second abnormal close
+    await h.step(70_000);
+    const last = events.at(-1);
+    expect(last).toEqual({ t: 'closed', failure: { kind: 'unstable-link' } });
+    const text = friendlyMessage({ kind: 'unstable-link' });
+    expect(text).toContain('connection keeps dropping');
+    expect(text).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
   it('kill switch over HTTP: resting, and no request before the wait is over', async () => {
     const h = new Harness();
     h.svc.httpStatus = 503;

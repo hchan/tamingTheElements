@@ -428,7 +428,7 @@ export class OnlineClient {
       }
     }
     this.reconnecting = false;
-    this.end(NET);
+    this.end(this.abnormalStreak >= 2 ? { kind: 'unstable-link' } : NET); // Repeated 1006 gets its own words.
   }
 
   private schedulePing(): void {

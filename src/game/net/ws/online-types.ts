@@ -11,6 +11,8 @@ export type OnlineFailure =
   | { readonly kind: 'network' }
   | { readonly kind: 'update-needed' }
   | { readonly kind: 'bad-response' }
+  /** The link kept dropping without a close frame (close 1006 repeated) and the reconnect budget ran out. */
+  | { readonly kind: 'unstable-link' }
   /** Kill switch: HTTP 503 from /session or /ticket, or (while connected) an ERROR 0x000B frame. `retryAfterSec` 0 means unknown (use `DEFAULT_RESTING_SEC`). */
   | { readonly kind: 'resting'; readonly retryAfterSec: number }
   /** Any other server error code of spec section 5 (HTTP status 0 for a frame). */
