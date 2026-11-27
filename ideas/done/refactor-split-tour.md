@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-21
 epic: [process-and-docs](../epics/process-and-docs.md)
 ---
@@ -11,3 +11,5 @@ epic: [process-and-docs](../epics/process-and-docs.md)
 - Proposed seams: (1) splash screen (`SplashMember`, `SplashSide`, `tourSplashView`, `tourStageChip`) as `tour-splash`; (2) pick screen (`TourPickOptions`, `tourPickView`) as `tour-pick`; (3) card and victory views (`tourCardView`, `tourVictoryView`) stay; shared types move to `tour-types`.
 - Risk: Low: src/ui is DOM-only. Sonnet builds directly; run the dom vitest project and the touched specs.
 - Acceptance: `gate:commit` passes; the grandfather entry is removed or lowered; one REPO-MAP line per new file; no behaviour change (no golden or snapshot re-record).
+
+Done: obsolete 2026-11-27. `src/ui/screens/tour.ts` is 318 lines (under the 500 target) and has no entry in tools/ci/size-grandfather.json; the proposed seams were not needed.
