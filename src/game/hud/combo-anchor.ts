@@ -1,10 +1,13 @@
 import { COMBO_POP_SCALE, NUMBER_FAN, NUMBER_MARGIN, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, type HudRect } from './arcade-hud';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { drop, easeToward, lift, overlap, overlapsAny, slide } from './avoid-rects';
+
+export { drop, lift, overlap, overlapsAny, slide };
 
 /**
  * Pure placement maths for the combo counter anchored over the victim (FR-1, combo-counter-anchoring). No Phaser, no imports of
- * `fx/defence-callouts` or `fx/pop-lanes` (those are lazy chunks; the overlap, lift, slide, drop, ease and ceiling helpers are
- * copied here and a test pins them to the originals). Everything is in HUD px unless it says world. The counter's box is
+ * `fx/defence-callouts` or `fx/pop-lanes` (those are lazy chunks; the overlap, lift, slide, drop and ease helpers live in `avoid-rects`, re-exported here,
+ * and a test pins them to the fx originals). Everything is in HUD px unless it says world. The counter's box is
  * `w` x `h` (its unscaled text size) with its origin at bottom-centre, so the pop scale never feeds back into the placement.
  */
 
@@ -90,78 +93,8 @@ export function comboCeil(rects: readonly HudRect[], count: number, x0: number, 
   return ceil;
 }
 
-/** Copy of `calloutOverlaps`: the box (centre `cx`, bottom, `halfW` x `h`) grown by `gap` touches the rect. Exactly `gap` apart is clear. */
-export function overlap(cx: number, bottom: number, halfW: number, h: number, r: HudRect, gap: number): boolean {
-  return cx + halfW + gap > r.x && cx - halfW - gap < r.x + r.w && bottom + gap > r.y && bottom - h - gap < r.y + r.h;
-}
-
-export function overlapsAny(cx: number, bottom: number, halfW: number, h: number, rects: readonly HudRect[], count: number, gap: number): boolean {
-  for (let i = 0; i < count; i++) if (overlap(cx, bottom, halfW, h, rects[i] as HudRect, gap)) return true;
-  return false;
-}
-
-/** Copy of `clearAbove`: lifts `bottom` until the box clears the first `count` rects (bottom only moves up, `count + 1` passes settle it). */
-export function lift(cx: number, bottom: number, halfW: number, h: number, rects: readonly HudRect[], count: number, gap: number): number {
-  for (let pass = 0; pass <= count; pass++) {
-    let moved = false;
-    for (let i = 0; i < count; i++) {
-      const r = rects[i] as HudRect;
-      if (overlap(cx, bottom, halfW, h, r, gap)) {
-        bottom = r.y - gap;
-        moved = true;
-      }
-    }
-    if (!moved) break;
-  }
-  return bottom;
-}
-
-/** Copy of `slideClear`: the x nearest `cx` beside every rect, within `[xLo + halfW, xHi - halfW]` and `maxSlide` of `anchorX`; ties go toward `centre`. */
-export function slide(
-  cx: number, bottom: number, halfW: number, h: number, rects: readonly HudRect[], count: number, gap: number,
-  xLo: number, xHi: number, maxSlide: number, centre: number, anchorX: number,
-): number {
-  let best = cx;
-  let bestD = Infinity;
-  for (let i = 0; i < count; i++) {
-    const r = rects[i] as HudRect;
-    for (let side = 0; side < 2; side++) {
-      const x = side === 0 ? r.x - gap - halfW : r.x + r.w + gap + halfW;
-      if (x < xLo + halfW || x > xHi - halfW || Math.abs(x - anchorX) > maxSlide) continue;
-      if (overlapsAny(x, bottom, halfW, h, rects, count, gap)) continue;
-      const d = Math.abs(x - cx);
-      if (d < bestD || (d === bestD && Math.abs(x - centre) < Math.abs(best - centre))) {
-        best = x;
-        bestD = d;
-      }
-    }
-  }
-  return best;
-}
-
-/** Copy of `dropBelow`: moves `bottom` down under the rects it overlaps, never lower than `maxBottom`. */
-export function drop(cx: number, bottom: number, halfW: number, h: number, rects: readonly HudRect[], count: number, gap: number, maxBottom: number): number {
-  for (let pass = 0; pass <= count; pass++) {
-    let moved = false;
-    for (let i = 0; i < count; i++) {
-      const r = rects[i] as HudRect;
-      if (!overlap(cx, bottom, halfW, h, r, gap)) continue;
-      const nb = r.y + r.h + gap + h;
-      if (nb > maxBottom) continue;
-      bottom = nb;
-      moved = true;
-    }
-    if (!moved) break;
-  }
-  return bottom;
-}
-
-/** Copy of `easeTo`: one frame of the ease from `shown` to `target` over `dtMs`; snaps when `snap` is set or the gap is under half a pixel. */
-export function easeTo(shown: number, target: number, dtMs: number, snap: boolean): number {
-  const d = target - shown;
-  if (snap || Math.abs(d) < COMBO_SETTLE_PX) return target;
-  return shown + d * (1 - Math.exp(-Math.max(0, dtMs) / COMBO_EASE_TAU_MS));
-}
+/** One frame of the ease from `shown` to `target` over `dtMs`; snaps when `snap` is set or the gap is under half a pixel. */
+export const easeTo = (shown: number, target: number, dtMs: number, snap: boolean): number => easeToward(shown, target, dtMs, snap, COMBO_SETTLE_PX, COMBO_EASE_TAU_MS);
 
 /** Stuck-fade memory (1 = fully faint, 0 = normal): jumps to 1 when stuck, eases down to 0 afterwards; snaps with reduced motion. */
 export function stuckMix(mix: number, stuck: boolean, dtMs: number, reduced: boolean): number {
