@@ -70,7 +70,7 @@
 #tourPick .vsStage {
   min-width: 0;
   display: grid;
-  grid-template-columns: minmax(12em, 14em) minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(15em, 20.5em) minmax(0, 1.5fr) minmax(0, 1fr);
   grid-template-areas: 'side1 grid hero';
   font-size: 16px;
   gap: 0.75em;
@@ -112,4 +112,30 @@
   min-width: 0;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+/* Wide enough for full ability names; if a chip still overflows it ellipsizes (title carries the text). Stats wrap instead of clipping and
+   the Suggested tag stays inside the card. */
+#menu #tourPick .teamStack .tsStats {
+  overflow: visible;
+  white-space: normal;
+  text-overflow: clip;
+}
+#menu #tourPick .teamStack .tsTag {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#menu #tourPick .teamStack .tsDetail,
+#menu #tourPick .teamStack .tsRow {
+  min-width: 0;
+}
+#menu #tourPick .teamStack .tsRow {
+  gap: 0.4em;
+  padding-inline: 0.4em;
+}
+#menu #tourPick .teamStack .tsRole {
+  min-width: 0;
 }

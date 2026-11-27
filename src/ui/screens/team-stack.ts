@@ -111,6 +111,7 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
     if (hero.abilitiesTitle) abil.title = hero.abilitiesTitle;
     for (const a of hero.abilities) {
       const chip = el('span', 'vsAbility', `${a.mark} ${a.title}`);
+      chip.title = `${a.mark} ${a.title}`;
       abil.append(chip);
     }
     d.append(abil);
