@@ -10,6 +10,12 @@ import { ELEMENT_COLORS } from './element-colors';
 import { setCutBand } from '../hud/cut-numbers';
 import { PUNCH_ZOOM, TICK_MS, superFrame, titleAlpha, type SuperFrame } from './super-cinematic';
 import { BURST_COLOR, BURST_REACH, BURST_SHAPE, burstRadius, superBurst } from './super-burst';
+import {
+  AVOID_PAD, BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, bandWindow, sweptSpan,
+  type BandSlot, type BandWindow, type Rect, type Span,
+} from './super-band';
+import { NAME_SAFE_W, PORTRAIT_PX, PORTRAIT_X, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect } from './super-layout';
+import { superBandSlot } from './super-slot';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 
 /**
@@ -19,81 +25,24 @@ import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from
  * a scene update listener exists only while a cinematic runs, and everything is dropped with the scene.
  */
 
+// Re-exports keep every import path of the former single module working.
+export { LANDSCAPE_WINDOW, bandExt, bandHidesWeather, bandWindow, sweptSpan, type BandSlot, type BandWindow, type Rect, type Span } from './super-band';
+export { NAME_SAFE_W, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect, portraitSide } from './super-layout';
+export { superBandSlot } from './super-slot';
+
 /** The name of super `superId` (WP-arcade-supers: the race supers; 0 and unknown ids are the generic burst). */
 export const superName = (superId: number): string => SUPER_NAMES[superId] ?? SUPER_NAMES[0] ?? 'ELEMENTAL BURST';
-/** Preferred band centre (under the meters) when nothing forces it elsewhere; the band is 160 tall plus 6 px rules. */
-const BAND_HIGH_Y = 200;
-const BAND_H = 160;
-/** The band stays between these rows (today's high and low slots): it never covers HUD it did not cover before. */
-const BAND_TOP = 117;
-const BAND_BOTTOM = 603;
-/** Without a tall view the band keeps these rows (today's output). */
-export interface BandWindow {
-  readonly top: number;
-  readonly bottom: number;
-  /** The preferred band centre. */
-  readonly high: number;
-  /** Band scale steps to try (largest first); the phone-portrait window adds bigger steps so the cut reads at a phone's 0.3 px per unit. */
-  readonly scales?: readonly number[];
-}
-export const LANDSCAPE_WINDOW: BandWindow = { top: BAND_TOP, bottom: BAND_BOTTOM, high: BAND_HIGH_Y };
-/** Band scale steps, tried largest first: a smaller band fits between two fighters. */
-const BAND_K = [1, 0.85, 0.7, 0.6] as const;
-/** Tall view only: bigger steps (the 1280-wide box shows at about 0.3 CSS px per unit on a 390 px phone, so the 160 unit band is a 50 px strip). */
-const TALL_K = [1.8, 1.5, 1.25] as const;
-const HEAD_PAD = 12;
-const FEET_PAD = 24;
-/** The caster counts this much against the foe when the band cannot clear both (it then crosses the foe). */
-const CASTER_WEIGHT = 3;
-const AVOID_PAD = 8;
-/** The weather badge row's lower edge: a band reaching above it hides the badge (`tte.band`). */
-const WEATHER_LINE_Y = 240;
-/** Tall view: the band's preferred centre sits this far under the window's top (the 16:9 preference is 200 under a 117 top). */
-const TALL_HIGH_DROP = 100;
-/** Tall view: gap kept between the band's lower edge and the action bar's top. */
-const TALL_BAR_GAP = 8;
-
-/**
- * The rows (screen units, 0 at the top of the view) the band may use. A view no taller than 16:9 keeps `LANDSCAPE_WINDOW`; a tall view
- * (portrait play, `viewH` > 720) uses the clear arena window: under the HUD band (`hudBottom`, which holds the health bars and the SAFE and
- * status chips, and never above the weather badge row) down to the action bar's top (`barTop`). Pure, for tests.
- */
-export function bandWindow(viewH: number, hudBottom: number, barTop: number): BandWindow {
-  if (!(viewH > LOGICAL_HEIGHT + 0.5)) return LANDSCAPE_WINDOW;
-  const top = Math.max(hudBottom, WEATHER_LINE_Y);
-  const bottom = Math.max(top + 2 * bandExt(BAND_K[BAND_K.length - 1] ?? 1), barTop - TALL_BAR_GAP);
-  return { top, bottom, high: Math.min(top + TALL_HIGH_DROP, (top + bottom) / 2), scales: [...TALL_K, ...BAND_K] };
-}
-
-/** The band window of the live scene: the tall view's clear window in portrait play, else the 16:9 rows. */
-function windowOf(scene: Phaser.Scene): BandWindow {
-  const h = viewHeight(scene);
-  if (!(h > LOGICAL_HEIGHT + 0.5)) return LANDSCAPE_WINDOW;
-  const k = coreDisplayWidth(scene) / LOGICAL_WIDTH;
-  const hud = k > 0 ? PORTRAIT_HUD_BAND / k : 0;
-  return bandWindow(h, hud, h - LOGICAL_HEIGHT + panelTopOf(scene, LOGICAL_HEIGHT - 80));
-}
 /** See-through, so a foe standing behind the band stays visible (qa-r3-super-cinematic-hides-action). */
 const BAND_OPACITY = 0.5;
 /** 72 and 52 logical px stay about 17 and 12 CSS px on the 390x844 phone's letterboxed canvas (about 304 px wide). */
 const NAME_PX = 72;
 const SUB_PX = 52;
-const PORTRAIT_PX = 140;
 /** The cut-in portrait is a cut-out of the caster (no box behind it) with a soft element-colour glow, so it reads as a luminous close-up, not a framed card (qa-r27). */
 const GLOW_RINGS = 7;
 /** The probe's `dim` stays the plan's value; the overlay is drawn this many times darker (a hard darken, SF/MvC style). */
 const DIM_GAIN = 1.75;
 const LINES = 26;
-const PORTRAIT_X = 120;
 const GLOW_R0 = 70;
-/** The free width between the two portrait cards (1280 box): the title never reaches past it, so it is not clipped at a phone's edge (QA r21). */
-export const NAME_SAFE_W = LOGICAL_WIDTH - 2 * (PORTRAIT_X + (PORTRAIT_PX + 16) / 2 + 12);
-
-/** Font size that fits a title `width` px wide at `base` px into `safe` px: shrinks, never grows, never below 40% of `base`. */
-export function fitTitlePx(base: number, width: number, safe: number): number {
-  if (width <= safe || width <= 0) return base;
-  return Math.max(Math.round(base * 0.4), Math.floor((base * safe) / width));
-}
 /** Over the characters (0), under the caster (lifted to DIM_DEPTH + 1), the band and the hit sparks (10). */
 const DIM_DEPTH = 5;
 /** Logical px the dim and band reach past each side of the 1280 box, so they cover the wide view (viewport.ts `enableWideView`, at most the 1920 world). */
@@ -102,112 +51,13 @@ const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
 /** The element burst: over the dim, under the lifted caster. */
 const BURST_DEPTH = DIM_DEPTH + 0.5;
 
-/** A rectangle in core (1280x720) units. */
-export interface Rect {
-  readonly x0: number;
-  readonly y0: number;
-  readonly x1: number;
-  readonly y1: number;
-}
-/** A fighter's vertical extent the band must clear, with its weight. */
-export interface Span {
-  readonly top: number;
-  readonly bottom: number;
-  readonly w: number;
-}
-export interface BandSlot {
-  readonly y: number;
-  readonly k: number;
-  readonly ext: number;
-  readonly cost: number;
-  readonly side: -1 | 0 | 1;
-}
-
-/** Half the band plus half a rule at scale `k`. */
-export const bandExt = (k: number): number => (BAND_H / 2) * k + 3;
-
-/**
- * The rows a fighter can reach during the cut: `top`/`bottom` is its box (core units, with the caster's dip already applied),
- * `spy` the punch-in anchor row and `zPeak` the peak zoom. A row `r` moves to `spy + (r - spy) z`, linear in z, so z = 1 and z = zPeak bound every frame.
- */
-export function sweptSpan(top: number, bottom: number, spy: number, zPeak: number, w: number): Span {
-  return {
-    top: Math.floor(Math.min(top, spy + (top - spy) * zPeak) - HEAD_PAD),
-    bottom: Math.ceil(Math.max(bottom, spy + (bottom - spy) * zPeak) + FEET_PAD),
-    w,
-  };
-}
-
-const meets = (a: Rect, b: Rect): boolean => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-
-/** The portrait's centre column: today's inset, or just clear of the screen edge for the big tall-view bands (k above 1). */
-export function portraitCx(side: number, k: number): number {
-  const inset = k > 1 ? Math.max(PORTRAIT_X, Math.min(133 * k, bandExt(k) + 8) + 10) : PORTRAIT_X;
-  return side < 0 ? inset : LOGICAL_WIDTH - inset;
-}
-
-/** The title's centre column and free width: today's for k up to 1, else the span between the portrait's inner edge and the far edge (tall view). */
-export function bigTitleBox(side: number, k: number, portraitOn: boolean): { cx: number; w: number } {
-  const edge = 40;
-  if (!portraitOn) return { cx: LOGICAL_WIDTH / 2, w: LOGICAL_WIDTH - 2 * edge };
-  const inner = side < 0 ? portraitCx(side, k) + Math.min(133 * k, bandExt(k) + 8) + 12 : edge;
-  const outer = side < 0 ? LOGICAL_WIDTH - edge : portraitCx(side, k) - Math.min(133 * k, bandExt(k) + 8) - 12;
-  return { cx: (inner + outer) / 2, w: outer - inner };
-}
-
-/** The portrait's glow square (side -1 left, 1 right), centred on the band. */
-export function portraitRect(side: number, y: number, k: number): Rect {
-  const r = Math.min(133 * k, bandExt(k) + 8);
-  const cx = portraitCx(side, k);
-  return { x0: cx - r, y0: y - r, x1: cx + r, y1: y + r };
-}
-
-/** The caster's side if its portrait clears every `avoid` rect, else the other side if that clears, else 0 (no portrait). */
-export function portraitSide(casterSide: -1 | 1, y: number, k: number, avoid: readonly Rect[]): -1 | 0 | 1 {
-  const clear = (s: number): boolean => avoid.every((a) => !meets(portraitRect(s, y, k), a));
-  if (clear(casterSide)) return casterSide;
-  return clear(-casterSide) ? (-casterSide as -1 | 1) : 0;
-}
-
-/** Half the width the title may use at band row `y`: the safe width, narrowed to keep 12 px off an avoid rect the band reaches. */
-export function nameHalfWidth(y: number, ext: number, avoid: readonly Rect[]): number {
-  let d = Infinity;
-  for (const a of avoid) {
-    if (a.y1 <= y - ext || a.y0 >= y + ext) continue;
-    d = Math.min(d, a.x0 > LOGICAL_WIDTH / 2 ? a.x0 - LOGICAL_WIDTH / 2 : a.x1 < LOGICAL_WIDTH / 2 ? LOGICAL_WIDTH / 2 - a.x1 : 0);
-  }
-  return Math.max(0, Math.min(NAME_SAFE_W / 2, d - 12));
-}
-
-/** True when a band at (`y`, `k`) reaches above the weather badge row (the badge, chip and call hide then). */
-export const bandHidesWeather = (y: number, k: number): boolean => y - bandExt(k) < WEATHER_LINE_Y;
-
-function better(a: BandSlot, b: BandSlot, high: number): boolean {
-  if (a.cost !== b.cost) return a.cost < b.cost;
-  if ((a.side !== 0) !== (b.side !== 0)) return a.side !== 0;
-  if (a.k !== b.k) return a.k > b.k;
-  const da = Math.abs(a.y - high);
-  const db = Math.abs(b.y - high);
-  return da !== db ? da < db : a.y < b.y;
-}
-
-/**
- * Chooses the band row and scale: the least weighted overlap with the fighters' swept spans (0 = every fighter clear), then a
- * portrait that fits (not hidden), then the biggest band, then the row nearest the preferred one.
- */
-export function superBandSlot(spans: readonly Span[], avoid: readonly Rect[], casterSide: -1 | 1, win: BandWindow = LANDSCAPE_WINDOW): BandSlot {
-  let best: BandSlot | undefined;
-  for (const k of win.scales ?? BAND_K) {
-    const ext = bandExt(k);
-    for (let y = win.top + Math.ceil(ext); y + ext <= win.bottom; y++) {
-      let cost = 0;
-      for (const s of spans) cost += s.w * Math.max(0, Math.min(y + ext, s.bottom) - Math.max(y - ext, s.top));
-      if (best && cost > best.cost) continue;
-      const cand: BandSlot = { y, k, ext, cost, side: portraitSide(casterSide, y, k, avoid) };
-      if (!best || better(cand, best, win.high)) best = cand;
-    }
-  }
-  return best ?? { y: win.high, k: 1, ext: bandExt(1), cost: 0, side: casterSide };
+/** The band window of the live scene: the tall view's clear window in portrait play, else the 16:9 rows. */
+function windowOf(scene: Phaser.Scene): BandWindow {
+  const h = viewHeight(scene);
+  if (!(h > LOGICAL_HEIGHT + 0.5)) return LANDSCAPE_WINDOW;
+  const k = coreDisplayWidth(scene) / LOGICAL_WIDTH;
+  const hud = k > 0 ? PORTRAIT_HUD_BAND / k : 0;
+  return bandWindow(h, hud, h - LOGICAL_HEIGHT + panelTopOf(scene, LOGICAL_HEIGHT - 80));
 }
 
 const DOM_AVOID = ['touchStrike1', 'touchStrike2', 'pauseButton', 'touchStick'];

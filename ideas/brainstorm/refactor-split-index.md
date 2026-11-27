@@ -16,7 +16,7 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 5. [src/game/fx/defence-view.ts](../done/refactor-split-defence-view.md) (done, now 484 lines)
 6. [src/game/hud/action-bar.ts](../done/refactor-split-action-bar.md) (done, now 496 lines)
 7. [src/game/fx/terrain-view.ts](refactor-split-terrain-view.md) (open, 631 lines)
-8. [src/game/fx/super-view.ts](refactor-split-super-view.md) (open, 569 lines)
+8. [src/game/fx/super-view.ts](../done/refactor-split-super-view.md) (done, now 419 lines, with super-band.ts, super-layout.ts and super-slot.ts)
 9. [src/ui/screens/tour.ts](../done/refactor-split-tour.md) (done, now 318 lines, with tour-map.ts and tour-select.ts)
 
 ## Deterministic core (src/core): Opus plan first, golden risk
