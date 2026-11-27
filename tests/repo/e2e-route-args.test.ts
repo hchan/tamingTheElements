@@ -1,0 +1,156 @@
+import { describe, expect, it } from 'vitest';
+import { buildSpec, limitsOf, newId, pickLane, policyOf, redact, repeatOf, route, serverTrouble, summarize, UsageError } from '../../tools/ci/e2e-route';
+import { renderJob } from '../../tools/ci/pc-job';
+import { P } from './e2e-route-testkit';
+
+describe('parseArgs', () => {
+  it('splits router flags from Playwright args and drops bare --', () => {
+    const p = P('run', '--', '--pc-lane', 'short', '--pc-include', 'a/b', '--pc-fetch', 'c', '--pc-detach', '--workers', '2', '--grep', 'x y', 'tests/e2e/a.spec.ts');
+    expect(p).toMatchObject({ kind: 'run', lane: 'short', include: ['a/b'], fetch: ['c'], detach: true, workers: 2, rest: ['--grep', 'x y', 'tests/e2e/a.spec.ts'] });
+  });
+  it('--smoke switches the kind; --pc and --local conflict; bad values throw', () => {
+    expect(P('run', '--smoke').kind).toBe('smoke');
+    expect(() => P('run', '--pc', '--local')).toThrow(UsageError);
+    expect(() => P('run', '--pc-lane', 'x')).toThrow(UsageError);
+    expect(() => P('run', '--pc-attach')).toThrow(UsageError);
+    expect(() => P('nope')).toThrow(UsageError);
+  });
+  it('--workers passes through for flake (the flake tool has its own flags)', () => {
+    expect(P('flake', '--workers', '2').rest).toEqual(['--workers', '2']);
+  });
+});
+
+describe('fallback policy and limits', () => {
+  it('parses --pc-fallback; the flag beats TTE_E2E_FALLBACK; bad values throw', () => {
+    expect(P('run', '--pc-fallback', 'wait').fallback).toBe('wait');
+    expect(() => P('run', '--pc-fallback', 'x')).toThrow(UsageError);
+    expect(policyOf(P('run'), {})).toBe('mac');
+    expect(policyOf(P('run'), { TTE_E2E_FALLBACK: 'fail' })).toBe('fail');
+    expect(policyOf(P('run', '--pc-fallback', 'wait'), { TTE_E2E_FALLBACK: 'fail' })).toBe('wait');
+    expect(() => policyOf(P('run'), { TTE_E2E_FALLBACK: 'bogus' })).toThrow(UsageError);
+  });
+  it('reads the limit env vars', () => {
+    expect(limitsOf({})).toMatchObject({ macLoadMax: 14, macLoadWaitSec: 900, pcBusyWaitSec: 600, pcWaitMaxSec: 1800 });
+    expect(limitsOf({ TTE_MAC_LOAD_MAX: '8', TTE_PC_BUSY_WAIT_SEC: 'x' })).toMatchObject({ macLoadMax: 8, pcBusyWaitSec: 600 });
+  });
+});
+
+describe('route table', () => {
+  const ALIAS = 'box';
+  it('goes remote only with a configured alias', () => {
+    expect(route(P('run'), {}, undefined)).toEqual({ where: 'local' });
+    expect(route(P('run'), {}, ALIAS)).toEqual({ where: 'remote' });
+    expect(route(P('smoke', '--pc'), {}, ALIAS)).toEqual({ where: 'remote' });
+  });
+  it('--pc without an alias is refused', () => {
+    expect(route(P('run', '--pc'), {}, undefined).where).toBe('refuse');
+  });
+  it('CI, TTE_E2E_LOCAL and --list stay local', () => {
+    expect(route(P('run'), { CI: 'true' }, ALIAS)).toEqual({ where: 'local' });
+    expect(route(P('run'), { TTE_E2E_LOCAL: '1' }, undefined)).toEqual({ where: 'local' });
+    expect(route(P('run', '--', '--list'), {}, ALIAS)).toEqual({ where: 'local' });
+  });
+  it('--local is refused with a remote unless TTE_ALLOW_MAC_E2E=1; free without one', () => {
+    expect(route(P('run', '--local'), {}, ALIAS).where).toBe('refuse');
+    expect(route(P('run', '--local'), { TTE_ALLOW_MAC_E2E: '1' }, ALIAS)).toEqual({ where: 'local' });
+    expect(route(P('run', '--local'), {}, undefined)).toEqual({ where: 'local' });
+  });
+  it('TTE_E2E_LOCAL=1 counts as --local when a remote is set', () => {
+    expect(route(P('run'), { TTE_E2E_LOCAL: '1' }, ALIAS).where).toBe('refuse');
+    expect(route(P('run'), { TTE_E2E_LOCAL: '1', TTE_ALLOW_MAC_E2E: '1' }, ALIAS)).toEqual({ where: 'local' });
+  });
+  it('attach, cancel, jobs and status need a remote', () => {
+    expect(route(P('run', '--pc-status'), {}, ALIAS)).toEqual({ where: 'remote' });
+    expect(route(P('run', '--pc-jobs'), {}, undefined).where).toBe('refuse');
+  });
+});
+
+describe('lane and spec', () => {
+  it('picks by test count, repeats included, with overrides', () => {
+    expect(pickLane(P('run', 'a.spec.ts'), () => 10)).toBe('short');
+    expect(pickLane(P('run', '--repeat-each', '20', 'a.spec.ts'), () => 10)).toBe('full');
+    expect(pickLane(P('run'), () => 400)).toBe('full');
+    expect(pickLane(P('run'), () => undefined)).toBe('full');
+    expect(pickLane(P('run', '--full', 'a'), () => 1)).toBe('full');
+    expect(pickLane(P('run', '--pc-lane', 'short'), () => 999)).toBe('short');
+  });
+  it('the counter gets the filters without repeat flags', () => {
+    let seen: readonly string[] = [];
+    pickLane(P('smoke', '--repeat-each=3', 'x.spec.ts'), (a) => ((seen = a), 1));
+    expect(seen).toEqual(['--grep', '@smoke', 'x.spec.ts']);
+    pickLane(P('flake', '--repeat', '5', '--summary-json', 'o.json', 'y.spec.ts'), (a) => ((seen = a), 1));
+    expect(seen).toEqual(['y.spec.ts']);
+    expect(repeatOf(['--repeat', '5'])).toBe(5);
+    expect(repeatOf(['--repeat-each=4'])).toBe(4);
+    expect(repeatOf([])).toBe(1);
+  });
+  it('builds direct playwright commands (pages/itch add their config) and a flake command with its summary fetched back', () => {
+    const src = { sha: 'a'.repeat(40), bytes: 0 };
+    expect(buildSpec(P('pages', '--grep', 'p'), 'i-1', 'short', src).command).toEqual(['corepack', 'pnpm', 'exec', 'playwright', 'test', '--config', 'playwright.pages.config.ts', '--grep', 'p']);
+    const smoke = buildSpec(P('run', '--smoke', '--workers', '2'), 'i-1', 'short', src);
+    expect(smoke).toMatchObject({ direct: true, workers: 2, preflight: true });
+    expect(smoke.command.slice(-2)).toEqual(['--grep', '@smoke']);
+    const fl = buildSpec(P('flake', '--repeat', '3', '--summary-json', 'mine.json', 'z.spec.ts'), 'i-1', 'full', src);
+    expect(fl.direct).toBe(false);
+    expect(fl.command).toEqual(['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', '--repeat', '3', 'z.spec.ts', '--summary-json', '.scratch/pc-flake-summary.json']);
+    expect(fl.fetch).toContain('.scratch/pc-flake-summary.json');
+  });
+  it('renders a job the PC accepts (bash -n shape, no host literals) and ids match the transport id rule', () => {
+    const spec = buildSpec(P('run', '--grep', 'a b $x'), newId('short'), 'short', { sha: 'a'.repeat(40), bytes: 0 });
+    const { jobSh } = renderJob(spec);
+    expect(jobSh).toContain(`'a b $x'`);
+    expect(spec.id).toMatch(/^\d{8}-\d{6}-short-[0-9a-f]{6}$/);
+    expect(spec.id).toMatch(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);
+  });
+});
+
+describe('summary and redaction', () => {
+  const report = {
+    stats: { expected: 52, unexpected: 1, flaky: 0, skipped: 2, duration: 372_000 },
+    suites: [
+      {
+        suites: [
+          {
+            specs: [
+              { title: 'ok', ok: true, file: 'a.spec.ts', line: 1, tests: [] },
+              { title: 'bad one', ok: false, file: 'b.spec.ts', line: 7, tests: [{ results: [{ error: { message: '\u001b[31mExpected 1\u001b[0m\nmore' } }] }] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  it('summarises counts and failures', () => {
+    const s = summarize(report);
+    expect(s).toMatchObject({ passed: 52, failed: 1, skipped: 2, durationMs: 372_000 });
+    expect(s.failures).toEqual([{ file: 'b.spec.ts', line: 7, title: 'bad one', error: 'Expected 1' }]);
+  });
+  it('redacts addresses, user@host and home paths', () => {
+    const ip = ['10', '1', '2', '3'].join('.');
+    const who = ['me', 'box.example'].join('@');
+    const home = ['', 'home', 'someone', 'x.log'].join('/');
+    const out = redact(`ssh ${who} ${ip} ${home} v1.2.3`);
+    expect(out).toBe('ssh <user@host> <addr> ~/x.log v1.2.3');
+  });
+});
+
+describe('serverTrouble', () => {
+  const log = [
+    '2026-11-18T10:00:00.000Z [port 1 sup 2] start: mode test',
+    '2026-11-18T10:00:05.000Z [port 1 sup 2] preview EXITED unexpectedly after 3.0 s: exit 143',
+    '2026-11-18T10:00:06.000Z [port 1 sup 2] preview started pid=9',
+    '2026-11-18T10:01:00.000Z [port 1 sup 2] gave up: 20 fast failures in a row',
+    'continuation line that mentions EXITED',
+  ].join('\n');
+
+  it('keeps only trouble lines at or after the run start', () => {
+    expect(serverTrouble(log, '')).toHaveLength(2);
+    expect(serverTrouble(log, '2026-11-18T10:00:30.000Z')).toEqual([expect.stringContaining('gave up')]);
+    expect(serverTrouble('', '')).toEqual([]);
+  });
+
+  it('caps at 10 lines', () => {
+    const many = Array.from({ length: 30 }, (_, i) => `2026-11-18T10:00:${String(i).padStart(2, '0')}.000Z [port 1 sup 2] preview EXITED`).join('\n');
+    expect(serverTrouble(many, '')).toHaveLength(10);
+  });
+});
