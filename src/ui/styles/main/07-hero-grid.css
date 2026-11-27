@@ -413,3 +413,16 @@
 .heroLessonDone[hidden] {
   display: none;
 }
+.heroTileDone {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 0.4em;
+  border: 1px solid #6f9a6f;
+  border-radius: 0.8em;
+  background: rgba(20, 30, 20, 0.85);
+  color: #9fd49f;
+  font-size: 0.65em;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+}

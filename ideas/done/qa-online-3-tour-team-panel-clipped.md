@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 # World Tour team panel clips ability names and SUGGESTED badge

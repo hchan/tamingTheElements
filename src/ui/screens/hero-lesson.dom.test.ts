@@ -5,7 +5,7 @@ import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { lessonsFor } from './ability-lessons';
 import { heroLessonBlock } from './hero-lesson';
-import { heroPanel } from './hero-panel';
+import { heroGrid, heroPanel } from './hero-panel';
 
 beforeEach(() => {
   localStorage.clear();
@@ -50,5 +50,19 @@ describe('heroLessonBlock', () => {
       const t = heroLessonBlock(c.id)?.textContent ?? '';
       expect(t).not.toMatch(/Classic|Arcade|ruleset|Capture/);
     }
+  });
+  it('the hero grid tile shows a Done chip with text for a done lesson, also when it is opened later', () => {
+    const g = heroGrid({ races: [FIARA] });
+    document.body.append(g.grid);
+    const tile = g.tiles[0] as HTMLElement;
+    expect(tile.querySelector('.heroTileDone')).toBeNull();
+    const b = heroLessonBlock(FIARA) as HTMLDetailsElement;
+    document.body.append(b);
+    b.open = true;
+    b.dispatchEvent(new Event('toggle'));
+    expect(tile.querySelector('.heroTileDone')?.textContent).toBe('Done');
+    document.body.replaceChildren();
+    const g2 = heroGrid({ races: [FIARA] });
+    expect(g2.tiles[0]?.querySelector('.heroTileDone')?.textContent).toBe('Done');
   });
 });

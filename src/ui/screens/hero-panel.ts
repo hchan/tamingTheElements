@@ -1,8 +1,9 @@
 import type { CharacterId } from '@core/menu-index';
+import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
-import { heroLessonBlock } from './hero-lesson';
+import { heroLessonBlock, tileDoneChip } from './hero-lesson';
 import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, type HeroStyle } from './hero-info';
 
 /**
@@ -159,6 +160,8 @@ export function heroGrid(o: HeroGridOptions): { grid: HTMLElement; order: Charac
     const badge = styleBadge(p.style, false);
     badge.setAttribute('aria-hidden', 'true');
     t.append(face, el('span', 'heroTileName', p.name), badge, el('span', 'srOnly', ` (${p.element}, ${STYLE_WORDS[p.style]})`));
+    t.dataset['hero'] = id;
+    if (isHeroLessonDone(id)) t.append(tileDoneChip());
     o.onTile?.(t, id, i);
     tiles.push(t);
     grid.append(t);
