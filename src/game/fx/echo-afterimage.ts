@@ -1,11 +1,11 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { FlashGate } from './flash-gate';
-import { ELEMENT_COLORS } from './element-colors';
+export const ECHO_TINT = 0xa9c4ee;
 
 /**
  * Echo's idle afterimage (idea idle-echo-afterimage, IA3 remainder): every ~2.5 s a standing Echo throws one faint pale
- * copy of itself a few px behind, fading over 300 ms. View only (no sim state, no `Math.random`): the clock is the view
+ * copy of itself a few px behind, fading over 380 ms. View only (no sim state, no `Math.random`): the clock is the view
  * tick, the phase a hash of the entity id. Own pool of two Images, apart from the KO ghosts (pose-layer) and the dash
  * afterimages (defence-view), so it can never take a slot from either; a KO, tag-out or round change drops it at once.
  * A FlashGate caps it to the same rate as the hit flashes (WCAG 2.3.1), nothing under reduced motion, and it is off under
@@ -13,11 +13,11 @@ import { ELEMENT_COLORS } from './element-colors';
  */
 export const ECHO_SPRITE = 'echo';
 export const ECHO_PERIOD_TICKS = 125; // 2.5 s
-export const ECHO_LIFE_TICKS = 15; // 300 ms
-export const ECHO_ALPHA = 0.22;
+export const ECHO_LIFE_TICKS = 19; // 380 ms
+export const ECHO_ALPHA = 0.34;
 /** Start offset behind the hero; the copy drifts to (1 + ECHO_DRIFT) times it over its life (3 px was invisible on a 160 px hero). */
 export const ECHO_OFFSET_PX = 6;
-export const ECHO_DRIFT = 3;
+export const ECHO_DRIFT = 4;
 /** Per-tick movement (px) under which the hero counts as standing (same as the idle aura). */
 const STAND_STEP = 0.4;
 const POOL = 2;
@@ -69,7 +69,7 @@ export function mountEchoAfterimage(
   const dirX = new Float64Array(POOL);
   const period = new Map<number, number>();
   const gate = new FlashGate();
-  const tint = ELEMENT_COLORS.air;
+  const tint = ECHO_TINT;
   let tick = 0;
   let lastTick = -1;
   let thrown = 0;
