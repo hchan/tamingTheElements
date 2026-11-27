@@ -3,24 +3,24 @@ import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { cameraSpan, publishAvoid } from './terrain-view-util';
 import { EntityFlag, RoundPhase, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { coreDisplayWidth, resolutionOf } from '../boot/viewport';
+import { coreDisplayWidth } from '../boot/viewport';
 import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
-import { CHIP_PLATE_ALPHA, LABEL_COLOR, LABEL_FONT, hex, icon, m } from './terrain-chip-icons';
+import { LABEL_COLOR, hex } from './terrain-chip-icons';
+import { placeChipsIn, type ChipArrays } from './terrain-view-chips';
+import { backdropImage, drawBadgeArt, drawFloorArt, makeText, paintChip, type TerrainParts } from './terrain-view-draw';
 import { paintParticles, paintSparks } from './terrain-particle-paint';
 import {
-  AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BADGE_X, BADGE_Y, BG_DEPTH, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y, FLOOR_DEPTH, FX_DEPTH,
-  GLOW_DEPTH, GLOW_RINGS, HUD_DEPTH, ICON, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
+  AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BG_DEPTH, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y, FLOOR_DEPTH, FX_DEPTH,
+  GLOW_DEPTH, HUD_DEPTH, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
-import { drawPad } from './terrain-pad';
-import { drawRock } from './terrain-props';
-import { mountAmbient, type Ambient } from './terrain-ambient';
+import { mountAmbient } from './terrain-ambient';
 import { mountTileFloor, type TileFloor } from './terrain-floor';
 import { mountEarthLight, type EarthLight } from './earth-light';
 import { mountStageShade, type StageShade } from './stage-shade';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import {
-  CHIP_MARGIN, MAX_PATCHES, SLOT_HOLD, MAX_SPARKS, PATCH_COLORS, PATCH_WORDS, STAGE_ELEMENTS, TICK_MS, VOID_BACKDROP_TINT,
-  TerrainFx, badgeText, chipCentreX, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
+  MAX_PATCHES, MAX_SPARKS, PATCH_COLORS, PATCH_WORDS, STAGE_ELEMENTS, TICK_MS,
+  TerrainFx, badgeText, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
 /**
@@ -72,13 +72,7 @@ export function mountTerrainView(
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
-  let parts:
-    | {
-      bg: Phaser.GameObjects.Image | undefined; next: Phaser.GameObjects.Image | undefined;
-      glow: Phaser.GameObjects.Graphics; floor: Phaser.GameObjects.Graphics; fx: Phaser.GameObjects.Graphics;
-      labels: Phaser.GameObjects.Text[]; chips: Phaser.GameObjects.Graphics[]; plate: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Text; ambient: Ambient;
-    }
-    | undefined;
+  let parts: TerrainParts | undefined;
 
   // View time: the view tick plus the frame time since it changed (capped below one tick, so it holds while paused).
   let tick = view.tick;
@@ -153,50 +147,11 @@ export function mountTerrainView(
     }
     return false;
   };
-  /** Per frame: the chip's slot (escape a head now, return after SLOT_HOLD clear frames), its x inside the view, and its plate box. */
-  const placeChips = (p: NonNullable<typeof parts>, count: number): void => {
-    for (let i = 0; i < count; i++) {
-      const t = p.labels[i];
-      if (!t) continue;
-      const w = chipBox[i * 4 + 2] ?? 0;
-      const h = chipBox[i * 4 + 3] ?? 0;
-      const x = chipCentreX(chipCx[i] ?? 0, w, chipPatchL[i] ?? 0, chipPatchR[i] ?? 0, viewRect.x, viewRect.x + viewRect.w, CHIP_MARGIN);
-      const yBase = chipYBase[i] ?? 0;
-      const yAlt = chipYAlt[i] ?? 0;
-      const hasAlt = yAlt !== yBase;
-      let slot = chipSlot[i] ?? 0;
-      const baseCovered = meetsBody(x - w / 2, yBase - h, w, h);
-      if (slot === 0) {
-        if (baseCovered && hasAlt && !meetsBody(x - w / 2, yAlt - h, w, h)) {
-          slot = 1;
-          chipClear[i] = 0;
-          chipFade[i] = 1; // the new slot is clear of every body by construction: land opaque (CHIP-FADE-1)
-        }
-      } else if (baseCovered) {
-        chipClear[i] = 0;
-        // Both slots covered: stay (the fade handles it); only the alternate covered: escape now.
-      } else {
-        chipClear[i] = Math.min(255, (chipClear[i] ?? 0) + 1);
-        if ((chipClear[i] ?? 0) >= SLOT_HOLD || meetsBody(x - w / 2, yAlt - h, w, h)) {
-          slot = 0;
-          chipFade[i] = 1;
-        }
-      }
-      chipSlot[i] = slot;
-      const y = slot === 0 ? yBase : yAlt;
-      chipBox[i * 4] = x - w / 2;
-      chipBox[i * 4 + 1] = y - h;
-      if (Math.abs(x - (chipX[i] ?? Number.NaN)) > 0.25 || Math.abs(y - (chipY[i] ?? Number.NaN)) > 0.25 || Number.isNaN(chipX[i] ?? Number.NaN)) {
-        chipX[i] = x;
-        chipY[i] = y;
-        t.setPosition(x, y);
-        p.chips[i]?.setPosition(x, y);
-      }
-    }
-  };
+  const chipFade = new Float64Array(MAX_PATCHES).fill(1);
+  const chipArrays: ChipArrays = { chipBox, chipCx, chipPatchL, chipPatchR, chipYBase, chipYAlt, chipX, chipY, chipSlot, chipClear, chipFade };
+  const placeChips = (p: TerrainParts, count: number): void => { placeChipsIn(chipArrays, p, count, viewRect, meetsBody); };
   /** The one patch whose chip shows (the others' chips stay laid out but hidden; see chipOwner). */
   let chipOwnerIdx = -1;
-  const chipFade = new Float64Array(MAX_PATCHES).fill(1);
   const chipAlpha = new Float64Array(MAX_PATCHES);
   const chipShown = new Uint8Array(MAX_PATCHES);
 
@@ -208,16 +163,8 @@ export function mountTerrainView(
     hero.y = c.y + c.h / 2;
   };
 
-  const text = (scene: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text =>
-    scene.add
-      .text(0, 0, '', {
-        fontFamily: LABEL_FONT, fontSize: `${String(px)}px`, fontStyle: 'bold', color: LABEL_COLOR, stroke: '#0a0806', strokeThickness: Math.max(2, stroke - 2),
-        resolution: resolutionOf(scene),
-      })
-      .setVisible(false);
-
   /** The objects, made on the first frame the Hud runs. */
-  const made = (): NonNullable<typeof parts> => {
+  const made = (): TerrainParts => {
     // Up to 1.3x on a phone (the weather badge's boost), so the words stay near 8 CSS px.
     const boost = Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
     parts ??= {
@@ -226,10 +173,10 @@ export function mountTerrainView(
       glow: arena.add.graphics().setDepth(GLOW_DEPTH),
       floor: arena.add.graphics().setDepth(FLOOR_DEPTH),
       fx: arena.add.graphics().setDepth(FX_DEPTH),
-      labels: Array.from({ length: MAX_PATCHES }, () => text(arena, Math.round(LABEL_PX * boost), 5).setOrigin(0.5, 1).setPadding(8, 2, 8, 3).setDepth(LABEL_DEPTH)),
+      labels: Array.from({ length: MAX_PATCHES }, () => makeText(arena, Math.round(LABEL_PX * boost), 5).setOrigin(0.5, 1).setPadding(8, 2, 8, 3).setDepth(LABEL_DEPTH)),
       chips: Array.from({ length: MAX_PATCHES }, () => arena.add.graphics().setDepth(CHIP_DEPTH).setVisible(false)),
       plate: hud.add.graphics().setDepth(HUD_DEPTH),
-      badge: text(hud, Math.round(BADGE_PX * boost), 5).setOrigin(0, 0).setDepth(HUD_DEPTH),
+      badge: makeText(hud, Math.round(BADGE_PX * boost), 5).setOrigin(0, 0).setDepth(HUD_DEPTH),
       ambient: mountAmbient(arena, hud, AMBIENT_DEPTH),
     };
     return parts;
@@ -260,34 +207,11 @@ export function mountTerrainView(
   });
   fx.start(view.arcade()?.stage ?? 0);
 
-  /** A backdrop image of `stage`'s element: made on first use, then re-textured (the Arena's own backdrop is under it). */
-  const backdrop = (cur: Phaser.GameObjects.Image | undefined, stage: number, depth: number): Phaser.GameObjects.Image | undefined => {
-    // The Void boss's fight keeps one arena of its own: the void swirl whatever element the stage swaps to (the patches still follow the sim).
-    const key = `bg:${voidFight ? 'void' : (STAGE_ELEMENTS[stage - 1] ?? '')}`;
-    if (!arena.textures.exists(key)) return cur;
-    const img = cur ?? arena.add.image(0, 0, key).setOrigin(0, 0).setDisplaySize(ARENA_W, ARENA_H).setDepth(depth);
-    if (img.texture.key !== key) img.setTexture(key).setDisplaySize(ARENA_W, ARENA_H);
-    if (voidFight) img.setTint(VOID_BACKDROP_TINT);
-    return img;
-  };
+  const backdrop = (cur: Phaser.GameObjects.Image | undefined, stage: number, depth: number): Phaser.GameObjects.Image | undefined => backdropImage(arena, voidFight, cur, stage, depth);
 
-  /** The static art of the layout: glow rings, then each patch's fill, pattern and border. */
-  const drawFloor = (p: NonNullable<typeof parts>, stage: number, count: number, rects: readonly number[]): void => {
-    const color = highContrast ? (PATCH_COLORS[stage - 1] ?? 0xffffff) : m(PATCH_COLORS[stage - 1] ?? 0xffffff);
-    const g = p.floor.clear();
-    const glow = p.glow.clear();
-    for (let i = 0; i < count; i++) {
-      const x = rects[i * 4] ?? 0;
-      const y = rects[i * 4 + 1] ?? 0;
-      const w = rects[i * 4 + 2] ?? 0;
-      const h = rects[i * 4 + 3] ?? 0;
-      for (let k = GLOW_RINGS; k >= 1; k--) glow.fillStyle(color, stage === 3 ? 0.07 : stage === 1 ? 0.05 : 0.03).fillRoundedRect(x - k * 6, y - k * 6, w + k * 12, h + k * 12, 10 + k * 4);
-      if (stage === 3) drawRock(g, x, y, w, h, i, highContrast);
-      else drawPad(g, stage, x, y, w, h, i, highContrast);
-    }
-  };
+  const drawFloor = (p: TerrainParts, stage: number, count: number, rects: readonly number[]): void => { drawFloorArt(p, stage, count, rects, highContrast); };
 
-  const drawLabels = (p: NonNullable<typeof parts>, stage: number, count: number, rects: readonly number[]): void => {
+  const drawLabels = (p: TerrainParts, stage: number, count: number, rects: readonly number[]): void => {
     labels.length = 0;
     chipOwnerIdx = chipOwner(rects, count, ARENA_W / 2);
     const word = PATCH_WORDS[stage - 1] ?? '';
@@ -317,41 +241,15 @@ export function mountTerrainView(
       chipClear[i] = 0;
       chipX[i] = Number.NaN;
       t.setColor(highContrast ? hex(0xffffff) : LABEL_COLOR).setPosition(cx, cy);
-      // A small chip: dark plate with a rim in the stage's colour, so the word reads over any floor and never looks like loose type.
-      const w = t.width;
-      const h = t.height;
-      const rim = PATCH_COLORS[stage - 1] ?? 0xffffff;
-      p.chips[i]?.clear().fillStyle(0x0e0b14, CHIP_PLATE_ALPHA).fillRoundedRect(-w / 2, -h, w, h, h / 2)
-        .lineStyle(highContrast ? 2 : 1.5, rim, 0.9).strokeRoundedRect(-w / 2, -h, w, h, h / 2)
-        // qa-r38: a thin dark halo outside the rim keeps the pill's edge crisp over pale floors (water, air).
-        .lineStyle(1.5, 0x0e0b14, 0.85).strokeRoundedRect(-w / 2 - 1.5, -h - 1.5, w + 3, h + 3, h / 2 + 1.5).setPosition(cx, cy);
-      chipBox[i * 4] = cx - w / 2;
-      chipBox[i * 4 + 1] = cy - h;
-      chipBox[i * 4 + 2] = w;
-      chipBox[i * 4 + 3] = h;
+      paintChip(p.chips[i], t.width, t.height, PATCH_COLORS[stage - 1] ?? 0xffffff, highContrast, cx, cy);
+      chipBox[i * 4] = cx - t.width / 2;
+      chipBox[i * 4 + 1] = cy - t.height;
+      chipBox[i * 4 + 2] = t.width;
+      chipBox[i * 4 + 3] = t.height;
     }
   };
 
-  /** Slot 0 of HUD_AVOID_KEY: the badge's plate (with the 1.15 heal pulse) for the anchored combo counter to stay clear of; empty when hidden. */
-  const avoidBox = { x: BADGE_X - 8, y: BADGE_Y - 4, w: 0, h: 0 };
-  /** The buff badge: a dark plate, the element's icon and the word. */
-  const drawBadge = (p: NonNullable<typeof parts>, stage: number, label: string): void => {
-    const g = p.plate.clear();
-    if (label === '') {
-      p.badge.setVisible(false);
-      publishAvoid(hud, undefined);
-      return;
-    }
-    p.badge.setText(label).setPosition(BADGE_X + ICON + 14, BADGE_Y).setVisible(true);
-    const h = p.badge.height;
-    const w = ICON + 8 + p.badge.width;
-    g.fillStyle(0x000000, highContrast ? 0.85 : 0.6).fillRoundedRect(BADGE_X - 8, BADGE_Y - 4, w + 20, h + 8, 6);
-    g.lineStyle(highContrast ? 3 : 2, PATCH_COLORS[stage - 1] ?? 0xffffff, 1).strokeRoundedRect(BADGE_X - 8, BADGE_Y - 4, w + 20, h + 8, 6);
-    icon(g, stage, BADGE_X + ICON / 2, BADGE_Y + h / 2);
-    avoidBox.w = w + 20 + 0.15 * p.badge.width;
-    avoidBox.h = h + 8 + 0.15 * h;
-    publishAvoid(hud, avoidBox);
-  };
+  const drawBadge = (p: TerrainParts, stage: number, label: string): void => { drawBadgeArt(hud, p, stage, label, highContrast); };
 
   const found = (): boolean => hero.found;
 
