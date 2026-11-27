@@ -7,6 +7,8 @@ import { counted } from '../platform/test-hook';
 import { Backdrop } from '../views/backdrop';
 import { createStageAmbient, type StageAmbient } from '../fx/stage-ambient-view';
 import { mountTallFills } from './tall-fills';
+import { BLOCKED_EVENT } from '../boot/presentation';
+import type { FixedStepDriver } from '../loop/fixed-step-driver';
 
 /** The stage layers behind the fighters (view only); each is undefined when the match has none. */
 export interface ArenaStage {
@@ -38,4 +40,34 @@ export function createSceneAudio(scene: Phaser.Scene): ArenaAudio | undefined {
     gestures: counted(window),
     storage: window.localStorage,
   });
+}
+
+/**
+ * Caps the sprite batch at 3 textures. With 4 or more in one batch (floor, hero sheet, ambient glow and grain...) the
+ * multi-texture shader sampled the wrong unit for part of a sprite under SwiftShader (Treenoc drawn as pale water-coloured
+ * triangles, QA r71); the arena has few textures, so the extra flushes are cheap. No-op on the Canvas renderer.
+ */
+export const ARENA_MAX_TEXTURE_UNITS = 3;
+export function limitTextureBatch(scene: Phaser.Scene): void {
+  const nodes = (scene.game.renderer as { renderNodes?: { setMaxParallelTextureUnits?: (n: number) => void } }).renderNodes;
+  nodes?.setMaxParallelTextureUnits?.(ARENA_MAX_TEXTURE_UNITS);
+}
+
+/** The world rectangle the main camera shows (the Arcade pan camera zooms and scrolls it). */
+export function cameraArenaView(scene: Phaser.Scene): { x: number; y: number; w: number; h: number } {
+  const c = scene.cameras.main;
+  const w = c.width / c.zoom;
+  const h = c.height / c.zoom;
+  return { x: c.scrollX + c.width / 2 - w / 2, y: c.scrollY + c.height / 2 - h / 2, w, h };
+}
+
+/** A full-screen DOM overlay (rotate hint) blocks play: hold the sim until it is dismissed. */
+export function mountBlockedPause(scene: Phaser.Scene, driver: FixedStepDriver, cleanups: (() => void)[]): void {
+  const onBlocked = (blocked: boolean): void => {
+    if (blocked) driver.pause('overlay');
+    else driver.resume('overlay');
+  };
+  scene.game.events.on(BLOCKED_EVENT, onBlocked);
+  cleanups.push(() => { scene.game.events.off(BLOCKED_EVENT, onBlocked); });
+  if (scene.game.registry.get(BLOCKED_EVENT) === true) driver.pause('overlay');
 }

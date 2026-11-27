@@ -1,7 +1,5 @@
 {
-  "fileLines": {
-    "src/game/scenes/Arena.ts": 599
-  },
+  "fileLines": {},
   "longFunctionFiles": [
     "src/game/app/arcade-versus.ts",
     "src/game/app/online-quick.ts",

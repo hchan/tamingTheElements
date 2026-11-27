@@ -1,5 +1,3 @@
-import { CorrectionSmoother } from '../net/correction-smoother';
-import { HoldLerp } from '../loop/hold-lerp';
 import { mountShakeScroll } from '../fx/camera-shake';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
@@ -11,7 +9,6 @@ import {
   RandomBot,
   SimEventKind,
   TeamField,
-  arcadePlayfield,
   capturedRosterIndices,
   LockstepSession,
   CatchUp,
@@ -21,8 +18,6 @@ import {
   createRenderView,
   step,
   type Agent,
-  type RenderCharacter,
-  type RenderProjectile,
   type ArenaCheat,
   type RenderView,
   type SimEvent,
@@ -38,18 +33,16 @@ import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
-import { BLOCKED_EVENT } from '../boot/presentation';
 import { fitScene } from '../boot/viewport';
 
 import { type Announcer, LowHealthWatch } from '../a11y/announcer';
 import type { PauseDialog } from '../a11y/pause-dialog';
-import { victimAnchor } from '../hud/combo-anchor';
 import { SwapFeedback } from './swap-feedback';
 import { mountArenaInput } from './arena-input';
 import type { ActionBarView } from '../hud/action-bar-view';
 import type { Backdrop } from '../views/backdrop';
 import type { StageAmbient } from '../fx/stage-ambient-view';
-import { CLASSIC_SPRITE_SCALE, CharacterView, frozenTintOf, lerp, setBrightFloor } from '../views/character-view';
+import { CLASSIC_SPRITE_SCALE, CharacterView, setBrightFloor } from '../views/character-view';
 import { EntityViewPool } from '../views/entity-view-pool';
 import { ProjectileView } from '../views/projectile-view';
 import type { MotionSmoother } from '../fx/ability-motion-view';
@@ -59,9 +52,10 @@ import { HUD_SCENE, type HudData } from './Hud';
 import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
-import { createSceneAudio, mountStage } from './arena-setup';
-import { announceEarlyTag, announceEvents, feedCleanse, playCasts, pollLowHealth } from './arena-feeds';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage } from './arena-setup';
+import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 import { ArenaPlayback } from './arena-playback';
+import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
 
 export const ARENA_SCENE = 'Arena';
@@ -71,17 +65,6 @@ const LOW_HEALTH_POLL_FRAMES = 10;
 
 /** Beat between the final blow and the results route. */
 const END_DELAY_MS = 1200;
-
-/**
- * Caps the sprite batch at 3 textures. With 4 or more in one batch (floor, hero sheet, ambient glow and grain...) the
- * multi-texture shader sampled the wrong unit for part of a sprite under SwiftShader (Treenoc drawn as pale water-coloured
- * triangles, QA r71); the arena has few textures, so the extra flushes are cheap. No-op on the Canvas renderer.
- */
-export const ARENA_MAX_TEXTURE_UNITS = 3;
-function limitTextureBatch(scene: Phaser.Scene): void {
-  const nodes = (scene.game.renderer as { renderNodes?: { setMaxParallelTextureUnits?: (n: number) => void } }).renderNodes;
-  nodes?.setMaxParallelTextureUnits?.(ARENA_MAX_TEXTURE_UNITS);
-}
 
 /**
  * Thin arena view: the sim steps at a fixed 50 Hz inside `update`, and every render reads the
@@ -168,7 +151,7 @@ export class Arena extends Phaser.Scene {
     this.world = world;
     const view = createRenderView(world);
     this.view = view;
-    this.holdLerp.reset();
+    this.draw.holdLerp.reset();
     const net = this.launch?.net;
     const rollbackWindow = getUiFlags(window.location.search).lockstep ? 0 : ROLLBACK_WINDOW;
     if (rollbackWindow > 0) this.playOnce = new PlayOnce();
@@ -180,7 +163,7 @@ export class Arena extends Phaser.Scene {
     }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
-    this.arcadeMatch = arcadeMatch;
+    this.draw.arcadeMatch = arcadeMatch;
     this.pool = new EntityViewPool(() => new CharacterView(this, arcadeMatch ? 1 : CLASSIC_SPRITE_SCALE, arcadeMatch), (v) => { v.hide(); });
     const projPool = new EntityViewPool(() => new ProjectileView(this), (v) => { v.hide(); });
     this.projPool = projPool;
@@ -237,36 +220,23 @@ export class Arena extends Phaser.Scene {
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;
 
-    // A full-screen DOM overlay (rotate hint) blocks play: hold the sim until it is dismissed.
-    const onBlocked = (blocked: boolean): void => {
-      if (blocked) driver.pause('overlay');
-      else driver.resume('overlay');
-    };
-    this.game.events.on(BLOCKED_EVENT, onBlocked);
-    this.cleanups.push(() => { this.game.events.off(BLOCKED_EVENT, onBlocked); });
-    if (this.game.registry.get(BLOCKED_EVENT) === true) driver.pause('overlay');
+    mountBlockedPause(this, driver, this.cleanups);
 
     if (playback && cursor) {
       this.playbackCtl = new ArenaPlayback(cursor, driver, playback, (events) => { this.feedPlaybackTick(events); });
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);
-    const arenaView = (): { x: number; y: number; w: number; h: number } => {
-      const c = this.cameras.main;
-      const w = c.width / c.zoom;
-      const h = c.height / c.zoom;
-      return { x: c.scrollX + c.width / 2 - w / 2, y: c.scrollY + c.height / 2 - h / 2, w, h };
-    };
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, arenaView } : {}) };
+    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, arenaView: () => cameraArenaView(this) } : {}) };
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
       viewCurrent: () => this.view === view,
       hudCurrent: () => this.arcadeHud === hud,
       say: (a) => { this.announcer?.say(a); },
-      frameAlpha: () => this.frameAlpha,
-      framePos: () => this.framePos,
-      simPositionOf: (id) => this.simPositionOf(view, id),
+      frameAlpha: () => this.draw.frameAlpha,
+      framePos: () => this.draw.framePos,
+      simPositionOf: (id) => this.draw.simPositionOf(view, id),
       setRounds: (f) => { this.rounds = f; },
       setTerrain: (f) => { this.terrain = f; },
       setPoses: (f) => { this.poses = f; },
@@ -275,11 +245,11 @@ export class Arena extends Phaser.Scene {
       setMotion: (m) => { this.motion = m; },
     });
     mountShakeScroll(this);
-    this.launch?.arcadeView?.(this, view, () => this.framePos);
+    this.launch?.arcadeView?.(this, view, () => this.draw.framePos);
     // The `?ff=arenaDemo,arcade` hook has no `arcadeView` (Phaser hands the scene `{}` as launch data): mount the pan camera so it shows the real view.
     if (!this.launch?.arcadeView && arcade) {
       void import('../fx/arena-pan').then((m) => {
-        if (this.view === view) m.mountArenaPan(this, view, () => this.frameAlpha, () => getPrefs().reduceMotion, () => this.framePos);
+        if (this.view === view) m.mountArenaPan(this, view, () => this.draw.frameAlpha, () => getPrefs().reduceMotion, () => this.draw.framePos);
       });
     }
 
@@ -312,24 +282,17 @@ export class Arena extends Phaser.Scene {
       rounds: () => this.rounds,
       clicks: () => this.clicks,
       advance: (cmds) => { this.advance(cmds); },
-      drawFrame: (alpha) => { this.drawSweepFrame(view, alpha); },
+      drawFrame: (alpha) => { this.draw.drawSweepFrame(view, alpha); },
       setFxAges: (on) => { this.fxAges = on; },
       cheat: (c) => { this.arenaCheat(c); },
     });
   }
 
-  /** Probe only (sweepDrawn): one render frame at wall-clock alpha, through the same sampling and draw path as `update`. */
-  private drawSweepFrame(view: RenderView, alpha: number): void {
-    this.samplePos(view, alpha);
-    this.frameTick = view.tick;
-    this.frameAlpha = alpha;
-    this.frameLive = false;
-    this.pool?.begin();
-    view.forEachCharacter(this.drawCharacter);
-    this.pool?.end();
-  }
-
   private readonly casts = new CastDetector();
+  /** Per-frame sampling and draw callbacks (arena-draw.ts). */
+  private readonly draw = new ArenaDraw({
+    session: () => this.session, view: () => this.view, pool: () => this.pool, projPool: () => this.projPool, motion: () => this.motion, arcadeHud: () => this.arcadeHud,
+  });
 
   /** One sim tick: agents (or the given commands) in, events out to the effects and the end check. */
   private advance(cmds: readonly [number | undefined, number | undefined]): void {
@@ -381,7 +344,7 @@ export class Arena extends Phaser.Scene {
     this.terrain?.(events);
     this.poses?.(events);
     this.ccFeed?.(events);
-    this.feedMotion(events);
+    feedMotion(this.motion, events);
     const over = events.find((e) => e.kind === SimEventKind.matchEnded);
     // Online only: the session's tick limit stops the match without a sim `matchEnded` (a draw, or the session's winner).
     const timedOut = !over && this.session !== undefined && this.session.status === 'ended';
@@ -412,7 +375,7 @@ export class Arena extends Phaser.Scene {
     this.terrain?.(events);
     this.poses?.(events);
     this.ccFeed?.(events);
-    this.feedMotion(events);
+    feedMotion(this.motion, events);
   }
 
   private togglePause(): void {
@@ -439,7 +402,7 @@ export class Arena extends Phaser.Scene {
     const raf = this.game.loop.now;
     const alpha = raf > 0 ? driver.frame(raf) : driver.frame();
     const tick = view.tick;
-    this.samplePos(view, alpha);
+    this.draw.samplePos(view, alpha);
     // Effects hold their frame while the sim is paused (and so in e2e manual stepping, where captures need them), unless the
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
@@ -448,7 +411,7 @@ export class Arena extends Phaser.Scene {
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
-      this.comboActive[1 - t] = arcade && combo?.live ? arcade.active(1 - t) : -1;
+      this.draw.comboActive[1 - t] = arcade && combo?.live ? arcade.active(1 - t) : -1;
     }
     this.actionBar?.update();
     this.actionBar2?.update();
@@ -457,93 +420,22 @@ export class Arena extends Phaser.Scene {
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
     this.playbackCtl?.report();
-    this.frameTick = tick; this.frameAlpha = alpha; this.frameLive = live;
-    if (this.session) this.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
+    this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
+    if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
     this.motion?.advance(view.tick);
     pool.begin();
-    view.forEachCharacter(this.drawCharacter);
+    view.forEachCharacter(this.draw.drawCharacter);
     pool.end();
     projPool.begin();
-    view.forEachProjectile(this.drawProjectile);
+    view.forEachProjectile(this.draw.drawProjectile);
     // Melee boxes (Ice Shock, Ground Shock, ...) were never drawn: show their sprite over the hit box (Classic and Arcade).
-    view.forEachProjectile(this.drawMelee, true);
+    view.forEachProjectile(this.draw.drawMelee, true);
     projPool.end();
   }
 
-  /** Position fraction: equals alpha unless the clock is held (hit-stop, super freeze, KO slow-mo); sampled once per frame. */
-  private samplePos(view: RenderView, alpha: number): void {
-    const hold = view.arcade();
-    this.holdLerp.sample(view.tick, hold ? hold.gameTick : view.tick, hold?.frozen ?? false, hold?.slowHold ?? false);
-    this.framePos = this.holdLerp.fraction(alpha);
-  }
-
-  /** Per-frame callbacks are fields so `update` allocates no closures. */
-  private frameTick = 0;
-  private frameAlpha = 0;
-  /** Lerp weight for fighter and projectile positions (HoldLerp); `frameAlpha` stays for timing effects. */
-  private framePos = 0;
-  /** The active character id each combo is hitting, by the victim's team (-1 = none); set after the model update. */
-  private readonly comboActive: number[] = [-1, -1];
-  private readonly anchorBox = { x: 0, y: 0, w: 0, h: 0 };
-  private readonly anchorOut = { headX: 0, headY: 0, laneX: 0 };
-  private readonly holdLerp = new HoldLerp();
-  private readonly smooth = new CorrectionSmoother();
-  private frameLive = true; private arcadeMatch = false;
   /** Test hook: let frame-timed view effects (hit flash, HUD numbers, white pops, rings, sparks, streaks, KO wash) age on real frames while the sim stays paused. */
   private fxAges = false;
-  /** Element of each team's character this frame (characters draw before projectiles); picks the Snag rope art. */
-  private readonly teamElement: string[] = [];
-  /** Drawn caster minus sim caster per team this frame (lerp of the sim step), for lunge and spin boxes. */
-  private readonly casterShift: { dx: number; dy: number }[] = [{ dx: 0, dy: 0 }, { dx: 0, dy: 0 }];
-  private simPos: { x: number; y: number } | undefined; private simPosId = -1;
-  private readonly findSimPos = (c: RenderCharacter): void => {
-    if (c.id === this.simPosId) this.simPos = { x: c.x, y: c.y };
-  };
-
-  /** Sim top-left of entity `id` (the box the character view draws from), or undefined when gone. */
-  private simPositionOf(view: RenderView, id: number): { x: number; y: number } | undefined {
-    this.simPos = undefined;
-    this.simPosId = id;
-    view.forEachCharacter(this.findSimPos);
-    return this.simPos;
-  }
-
-  /** Sim step: events to the motion smoother (before the views are placed); a new round drops every ramp. */
-  private feedMotion(events: readonly SimEvent[]): void {
-    const m = this.motion;
-    if (!m || events.length === 0) return;
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) m.clear();
-    m.consume(events);
-  }
-
-  private readonly drawCharacter = (c: RenderCharacter): void => {
-    if (this.session) this.smooth.apply(c.id, c); // online: blend rollback corrections (view only)
-    this.teamElement[c.team] = c.element;
-    const cs = (this.casterShift[c.team] ??= { dx: 0, dy: 0 });
-    cs.dx = lerp(c.px, c.x, this.framePos) - c.x;
-    cs.dy = lerp(c.py, c.y, this.framePos) - c.y;
-    const foe = this.motion?.shiftFor(c.id);
-    // The freeze tint is the Classic Tornado status only: the frozen flag also marks a melee caster's recovery (PARITY C08).
-    const tint = this.view ? frozenTintOf(this.view, c.id, this.arcadeMatch) : false;
-    this.pool?.acquire(c.id).apply(c, this.frameTick, this.frameAlpha, this.frameLive, tint, this.framePos, foe);
-    // The combo counter follows its victim's head: fed from the same lerped position the sprite uses, once per frame. After a KO the
-    // anchor freezes at the last spot (the victim is no longer the active character, or has no hp).
-    const hud = this.arcadeHud;
-    const attacker = 1 - c.team;
-    if (hud && c.id === this.comboActive[c.team] && (c.hp > 0 || !hud.combos[attacker === 0 ? 0 : 1].anchored)) {
-      const a = victimAnchor(c.px, c.x, c.py, c.y, c.w, c.h, this.framePos, arcadePlayfield().w, this.anchorBox, this.anchorOut);
-      hud.anchorCombo(attacker === 0 ? 0 : 1, c.id, a.headX, a.headY, a.laneX);
-    }
-  };
-  private readonly drawProjectile = (p: RenderProjectile): void => {
-    this.projPool?.acquire(p.id).apply(p, this.framePos);
-  };
-
-  private readonly drawMelee = (p: RenderProjectile): void => {
-    const reduced = getPrefs().reduceMotion;
-    this.projPool?.acquire(p.id).apply(p, this.framePos, true, this.teamElement[p.team], { tick: this.frameTick, alpha: this.frameAlpha }, this.casterShift[p.team], reduced);
-  };
 
   private readonly shutdownHandler = (): void => {
     this.onShutdown();
@@ -551,8 +443,7 @@ export class Arena extends Phaser.Scene {
 
   private onShutdown(): void {
     for (const off of this.cleanups.splice(0)) off();
-    this.comboActive[0] = -1;
-    this.comboActive[1] = -1;
+    this.draw.reset();
     if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
       const hook = window.__TTE__;
       if (hook) {
@@ -578,7 +469,6 @@ export class Arena extends Phaser.Scene {
     this.projPool?.clear();
     this.pool = undefined;
     this.projPool = undefined;
-    this.holdLerp.reset();
     this.motion?.clear();
     this.motion = undefined;
     this.fx = undefined;
