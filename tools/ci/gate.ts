@@ -11,7 +11,7 @@ import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
 import { buildImporters, buildTestsIn, changedFiles, isE2eRelevant, listSpecs, loadDurations, loadRules, selectSpecs, type Selection } from './touched-specs';
 import {
-  childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
+  buildGateSummary, childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, treeKey, writeStamp } from './gate-git';
@@ -73,6 +73,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   }
   const results: { name: string; sec: number; code: number }[] = [];
   let failedTail = '';
+  const tails: Record<string, string> = {};
   const wall0 = Date.now();
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
@@ -80,7 +81,10 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log));
   const pairFail = pair.find((r) => r.code !== 0 && r.code !== 143) ?? pair.find((r) => r.code !== 0);
   // a step killed by fail-fast is not a result of its own
-  for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) results.push({ name: r.name, sec: r.sec, code: r.code });
+  for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) {
+    results.push({ name: r.name, sec: r.sec, code: r.code });
+    tails[r.name] = r.tail;
+  }
   if (pairFail) failedTail = pairFail.tail;
   if (!pairFail || a.keepGoing) {
     for (const s of T1_STEPS) {
@@ -88,6 +92,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
       log(`gate:commit: ${s} ...`);
       const r = runStep(cwd, s, a.hook);
       results.push({ name: s, sec: r.sec, code: r.code });
+      tails[s] = r.tail;
       if (r.code !== 0) {
         if (!failedTail) failedTail = r.tail;
         if (!a.keepGoing) break;
@@ -97,6 +102,11 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
   const totalSec = Math.round((Date.now() - wall0) / 1000);
+  try {
+    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head: gitOk(cwd, ['rev-parse', 'HEAD']) ?? '', finishedAt: new Date().toISOString() }));
+  } catch {
+    // the summary is evidence only; never change the gate result
+  }
   if (a.json) console.log(JSON.stringify({ pass: failed.length === 0, totalSec, steps: results, key: key0 }, null, 2));
   else {
     for (const r of results) console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(12)} ${r.sec} s`);
