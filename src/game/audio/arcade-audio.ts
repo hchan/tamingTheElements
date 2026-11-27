@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
-import { CUES, KO, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -77,6 +77,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   let played = 0;
   let cutUntil = 0;
   let nextBeat = 0;
+  const reload = new ReloadChime();
   let now = 0;
 
   const ramp = (p: Param, from: number, to: number, t: number, end: number): void => {
@@ -145,8 +146,12 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
         cutUntil = ms + KO_CUT_MS;
         audio.duckUntil = Math.max(audio.duckUntil, ms + KO_DUCK_MS);
       }
+      if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, ms);
+      else if (e.kind === ROUND_STARTED) reload.reset();
       if (on) pickCues(e, play, sudden);
     }
+    // Reload chime: the player's elemental is ready again (spent, not queued, while silenced by mute, lock or hidden tab).
+    if (reload.due(ms) && on) play('ready', 1, 1);
     // Low-life heartbeat: the gap shortens as the active hero's life runs down (`life` reads 1 outside a fight).
     const gap = on ? heartbeatGap(life()) : 0;
     if (gap > 0 && ms >= nextBeat) {
