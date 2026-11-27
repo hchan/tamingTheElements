@@ -16,7 +16,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 - [ability-telegraphs](../in-progress/ability-telegraphs.md) (in progress): Show the danger zone of big abilities. Follow-up from ability-audit (static graphics pass, docs/ABILITY-AUDIT.md).
 - [qa-r22-fire-earth-telegraph-still-weak](../brainstorm/qa-r22-fire-earth-telegraph-still-weak.md): Fire and earth hazard telegraphs still weak. Fire lightning warn marks (d-fire-d-hazard-warn.png) are thin orange squiggles with a tiny triangle on an orange lava floor, and read as decoration, n
-- [trap-decal-edge-cut](../brainstorm/trap-decal-edge-cut.md): Trap decal is cut at the arena edge. A Spike trap decal placed near a wall is clipped by the arena edge (seen in WALL-3a screenshots).
+- [trap-decal-edge-cut](../done/trap-decal-edge-cut.md): Trap decal is cut at the arena edge. A Spike trap decal placed near a wall is clipped by the arena edge (seen in WALL-3a screenshots).
 - [shards-of-ice-no-hits](../brainstorm/shards-of-ice-no-hits.md): Curomo Shards of Ice scores no hits. pnpm ability:usage shows Curomo's slot 1 (shards-of-ice, omni) cast 175 times (2 seeds x 66 pairings) with 0 hitConfirmed events and 3% uptime, while 
 - [buff-debuff-animation](../in-progress/buff-debuff-animation.md) (in progress): Better animation for buffs and debuffs, on the heroes and on the HUD. Owner request (2026-11-13): "I need better animation on the buffs and debuffs on the heroes and on the HUD."
 - [crowd-control-animations](../in-progress/crowd-control-animations.md) (in progress): Crowd-control animations (dazed, snagged, iced, ...) and matching abilities. Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snagged, iced and so on, and we should create the corresponding abilities.
@@ -41,7 +41,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-1 Telegraphs and hit marks
 
-- Members: [ability-telegraphs](../in-progress/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../brainstorm/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../brainstorm/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../brainstorm/trap-decal-edge-cut.md)
+- Members: [ability-telegraphs](../in-progress/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../brainstorm/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../brainstorm/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
 - Size: M
 - Shared files: src/game/fx/* (ability-aura*, hit-mark.ts, terrain-pad.ts), asset manifest
 - Flags: needs browser/e2e, owner art review (screenshots first)

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 ---
 # Team-mode harness: randomise partners
@@ -8,6 +8,8 @@ added: 2026-11-12
 partners from the seed (excluding the foe's races), aggregate per race over many rosters, and report a per-race effect plus a pair-synergy
 table. Tools only, no sim change.
 
-Source: [snag-trap-and-team-modes-findings.md](snag-trap-and-team-modes-findings.md).
+Source: [snag-trap-and-team-modes-findings.md](../brainstorm/snag-trap-and-team-modes-findings.md).
 
 Status note 2026-11-12: done as harness mode `partners`; results in section 3 of the findings file.
+
+Done: d379926d (harness mode `partners` in tools/sim/run-match.ts; results in section 3 of snag-trap-and-team-modes-findings.md).
