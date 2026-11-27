@@ -1,3 +1,4 @@
+import { FoeTray, foeLine } from '../hud/foe-tray';
 import Phaser from 'phaser';
 import type { RenderView } from '@core/index';
 import { coreDisplayWidth, fitScene, viewHeight, viewWidth } from '../boot/viewport';
@@ -48,6 +49,7 @@ export class Hud extends Phaser.Scene {
   private readonly statusChips = new HudStatusChips(this, this.flags, { label: (team) => this.lifeRow.labels[team], portraitBottom: () => this.lifeRow.portraitBottom });
   private arcade: ArcadeHudModel | undefined;
   private readonly lifeRow = new HudLifeRow(this, this.flags, () => this.arcade);
+  private readonly foeTray = new FoeTray(this);
   private arenaView: (() => HudRect) | undefined;
   /** Arcade: each side's last active hero (name, max life), kept for the K.O. gap label. */
   private lastActive: ({ name: string; maxHp: number } | undefined)[] = [];
@@ -225,6 +227,7 @@ export class Hud extends Phaser.Scene {
     // Meters first (their texts are part of the ceiling), then the combo counters, then the numbers (which keep clear of the counters).
     const hudAvoid = this.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
     if (this.gfx) for (const team of TEAMS) this.lifeRow.drawMeter(this.gfx, model, team);
+    this.foeTray.draw(foeLine(model.foe, model.meters[1].value), this.flags.highContrast);
     if (from && !isPhoneHud() && !this.combo.coarse && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
     this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);
     this.numbers.draw(model, from, frame, dim, this.combo.texts);

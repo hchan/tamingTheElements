@@ -49,7 +49,7 @@ import type { KeyboardAgent } from '../input/keyboard-agent';
 import { FixedStepDriver, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
-import { ArcadeHudModel } from '../hud/arcade-hud';
+import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { BLOCKED_EVENT } from '../boot/presentation';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, fitScene } from '../boot/viewport';
@@ -669,7 +669,7 @@ export class Arena extends Phaser.Scene {
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
-    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter);
+    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1), arcade));
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
