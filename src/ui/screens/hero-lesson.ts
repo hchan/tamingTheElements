@@ -1,11 +1,12 @@
 import type { CharacterId } from '@core/menu-index';
+import { isHeroLessonDone, markHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { lessonsFor } from './ability-lessons';
 import { heroProfile } from './hero-info';
 
 /**
  * "Learn this hero": a collapsed block under the hero panel's abilities with the try-it tip for each ability box (from
- * `ability-lessons.ts`). Offered, never forced: it is a closed <details>. Returns undefined when the hero has no lesson text.
+ * `ability-lessons.ts`). Opening it marks the lesson done (a "Done" chip, kept in localStorage). Offered, never forced: it is a closed <details>. Returns undefined when the hero has no lesson text.
  */
 export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
   const lessons = lessonsFor(id);
@@ -13,7 +14,17 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
   const rows = lessons.flatMap((lesson, i) => (lesson ? [{ lesson, name: names[i]?.name ?? lesson.abilityId, key: names[i]?.key ?? '' }] : []));
   if (rows.length === 0) return undefined;
   const box = el('details', 'heroLesson');
-  box.append(el('summary', 'heroLessonTitle', 'Learn this hero'));
+  const summary = el('summary', 'heroLessonTitle', 'Learn this hero');
+  const chip = el('span', 'heroLessonDone', 'Done');
+  chip.hidden = !isHeroLessonDone(id);
+  summary.append(' ', chip);
+  box.append(summary);
+  // Opening the block counts as having read the lesson; it never gets forced.
+  box.addEventListener('toggle', () => {
+    if (!box.open) return;
+    markHeroLessonDone(id);
+    chip.hidden = false;
+  });
   const list = el('ul', 'heroLessonList');
   for (const r of rows) {
     const li = el('li', 'heroLessonRow');
