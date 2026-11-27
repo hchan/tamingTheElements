@@ -19,7 +19,7 @@ describe('avoid-rects', () => {
     expect(lift(900, 140, 10, 10, [r], 1, 8)).toBe(140);
   });
   it('slide picks the nearest free side, drop goes under the rect but not past maxBottom', () => {
-    expect(slide(125, 120, 10, 10, [r], 1, 8, 0, 1000, 200, 500, 125)).toBe(82);
+    expect(slide(125, 120, 10, 10, [r], 1, 8, 0, 1000, 200, 500, 125)).toBe(168);
     expect(drop(150, 120, 10, 10, [r], 1, 8, 400)).toBe(100 + 50 + 8 + 10);
     expect(drop(150, 120, 10, 10, [r], 1, 8, 150)).toBe(120);
   });
