@@ -21,7 +21,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
 - [sf-round-timer-draws](../in-progress/sf-round-timer-draws.md)
 - [sf-tick-draw-cpu-win](../brainstorm/sf-tick-draw-cpu-win.md)
-- [sf-turbo-game-speed](../brainstorm/sf-turbo-game-speed.md)
+- [sf-turbo-game-speed](../done/sf-turbo-game-speed.md)
 - [health-bar-status-icons](../in-progress/health-bar-status-icons.md)
 
 ## Bundles (2026-11-17)
@@ -46,7 +46,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SF-3 Timer, draws and game speed
 
-- Members: [sf-round-timer-draws](../in-progress/sf-round-timer-draws.md), [sf-tick-draw-cpu-win](../brainstorm/sf-tick-draw-cpu-win.md), [sf-turbo-game-speed](../brainstorm/sf-turbo-game-speed.md), [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
+- Members: [sf-round-timer-draws](../in-progress/sf-round-timer-draws.md), [sf-tick-draw-cpu-win](../brainstorm/sf-tick-draw-cpu-win.md), [sf-turbo-game-speed](../done/sf-turbo-game-speed.md), [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
 - Size: M
 - Shared files: src/core/rules/*, src/game/loop/*, super cinematic fx
 - Flags: SIM (draw rules), needs browser/e2e
