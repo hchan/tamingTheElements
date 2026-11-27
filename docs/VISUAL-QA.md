@@ -74,7 +74,7 @@ these numbers say nothing about real-device smoothness.** Check that on a real m
 33 ms, and no hitching when abilities fire.
 
 `visual:pacing` for WP-arcade-pose-layer: before p99 50 ms, after 16.8 ms and 66.7 ms in two runs on a shared machine (SwiftShader
-noise; see docs/PERFORMANCE.md). Smoothness is asserted by numbers in `src/game/views/pose-layer.test.ts` (fake clock, 50 to
+noise; see docs/PERFORMANCE.md). Smoothness is asserted by numbers in `src/game/views/pose-layer-walk.test.ts` (fake clock, 50 to
 165 Hz), not by eye; real-device feel is still checked by hand with `?ff=fps`.
 
 ## Reviewer checklist (apply to every PNG)

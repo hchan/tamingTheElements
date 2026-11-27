@@ -808,7 +808,7 @@ Plan, cheapest first:
      jitter.
    - The KO ghost plays the `ko` row instead of the rotation fall.
    - Any row that falls back to legacy draws exactly what it drew before, with its lean and bob.
-   - Tests: unit tests in `sheet-frames.test.ts` and `pose-layer.test.ts`. The e2e `tests/e2e/sprite-sheets.spec.ts` uses
+   - Tests: unit tests in `sheet-frames.test.ts` and `pose-layer-*.test.ts`. The e2e `tests/e2e/sprite-sheets.spec.ts` uses
      a test-only manifest (`window.__TTE_SHEETS__`, read by dev and test builds only) and a fixture atlas generated in the
      test and served by `page.route`. Neither is in `public/` or the build.
    - Size: `pose-layer` 5749 to 7827 B gzip, budget 7900. The manifest and the lookup code join the pose-layer chunk
