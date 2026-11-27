@@ -152,3 +152,39 @@ export function pruneList(names: readonly string[], keep = KEEP): string[] {
 export function summaryLine(o: { pass: boolean; specs: number; tests: number; estSec: number; ranOn?: string }): string {
   return `gate:push: ${o.pass ? 'pass' : 'fail'} (${o.specs} specs, ${o.tests} tests, est ${o.estSec} s; e2e ran on: ${o.ranOn ?? 'unknown'})`;
 }
+
+/** Test files named in vitest-style `FAIL  path/to/x.test.ts` lines of a step's output tail (deduped, in order). */
+export function failingFiles(tail: string): string[] {
+  const out: string[] = [];
+  for (const m of tail.matchAll(/^\s*(?:FAIL|❯)\s+(?:\S+\s+)?([\w./@-]+\.(?:test|spec)\.[cm]?[tj]sx?)/gm)) {
+    const f = m[1] as string;
+    if (!out.includes(f)) out.push(f);
+  }
+  return out;
+}
+
+export type GateSummary = {
+  schema: 1;
+  pass: boolean;
+  totalSec: number;
+  head: string;
+  finishedAt: string;
+  steps: { name: string; ok: boolean; sec: number; failingFiles: string[] }[];
+};
+
+/** Machine-readable per-step result of a gate:commit run (pure; the caller writes it to the tte-gate dir). */
+export function buildGateSummary(o: {
+  results: readonly { name: string; sec: number; code: number }[];
+  tails?: Readonly<Record<string, string>>;
+  totalSec: number;
+  head: string;
+  finishedAt: string;
+}): GateSummary {
+  const steps = o.results.map((r) => ({
+    name: r.name,
+    ok: r.code === 0,
+    sec: r.sec,
+    failingFiles: r.code === 0 ? [] : failingFiles(o.tails?.[r.name] ?? ''),
+  }));
+  return { schema: 1, pass: steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt, steps };
+}
