@@ -400,3 +400,16 @@
   opacity: 0.75;
   font-style: italic;
 }
+.heroLessonDone {
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0 0.5em;
+  border: 1px solid #6f9a6f;
+  border-radius: 0.8em;
+  color: #9fd49f;
+  font-size: 0.8em;
+  letter-spacing: 0.05em;
+}
+.heroLessonDone[hidden] {
+  display: none;
+}
