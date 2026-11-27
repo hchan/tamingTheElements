@@ -244,7 +244,7 @@ export function writeCache(file: string, p: Probe): void {
 /** Record what a PC attempt learned: 94 -> down, 96 -> broken (frames), 95 -> busy, 0/1 -> up. Other codes change nothing. */
 export function noteExit(file: string, code: number, now: number): void {
   const prev = readCache(file, now, 3600);
-  const lanes: Record<LaneName, 'idle' | 'busy'> = prev && 'lanes' in prev ? prev.lanes : { short: 'idle', full: 'idle' };
+  const lanes: Record<LaneName, 'idle' | 'busy'> = prev && 'lanes' in prev ? prev.lanes : { short: 'idle', full: 'idle', unit: 'idle' };
   const keep = prev?.key === undefined ? {} : { key: prev.key };
   const view = (state: 'up' | 'busy', why?: 'load'): Probe => ({ state, ...(why ? { why } : {}), lanes, gpuJobs: 0, young: false, at: now, ...keep });
   if (code === 94) writeCache(file, { state: 'down', why: 'unreachable', at: now, ...keep });

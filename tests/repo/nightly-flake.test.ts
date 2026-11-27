@@ -4,7 +4,7 @@ import { budgetMin, decide, hardStop, skipReason } from '../../tools/ci/nightly-
 import type { Probe } from '../../tools/ci/pc-probe';
 
 const up = (o: { state?: 'up' | 'busy'; why?: 'load'; gpuJobs?: number; gpuTemp?: number; memMb?: number } = {}): Probe => ({
-  state: 'up', lanes: { short: 'idle', full: 'idle' }, gpuJobs: 0, young: false, at: 0, gpuTemp: 50, memMb: 16384, ...o,
+  state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at: 0, gpuTemp: 50, memMb: 16384, ...o,
 });
 const at0030 = new Date(2026, 10, 22, 0, 30);
 

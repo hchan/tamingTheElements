@@ -3,8 +3,8 @@ import { DEFAULT_LIMITS, decide, macEligible, type Ask, type History, type LastR
 
 const L = DEFAULT_LIMITS;
 const ask = (o: Partial<Ask> = {}): Ask => ({ kind: 'smoke', tests: 20, lane: 'short', laneForced: false, pc: false, detach: false, policy: 'mac', allowMac: false, ...o });
-const live = (o: Partial<Extract<PcView, { lanes: unknown }>> = {}): PcView => ({ state: 'up', lanes: { short: 'idle', full: 'idle' }, gpuJobs: 0, young: false, ...o });
-const busy: PcView = { state: 'busy', why: 'load', lanes: { short: 'idle', full: 'idle' }, gpuJobs: 0, young: false };
+const live = (o: Partial<Extract<PcView, { lanes: unknown }>> = {}): PcView => ({ state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, ...o });
+const busy: PcView = { state: 'busy', why: 'load', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
 const down: PcView = { state: 'down', why: 'unreachable' };
 const frames: PcView = { state: 'broken', why: 'frames' };
 const disk: PcView = { state: 'broken', why: 'disk' };
@@ -43,10 +43,10 @@ describe('probe-state table', () => {
   });
 
   it('spills a busy short lane to an idle full lane only without a GPU job', () => {
-    const spill = live({ lanes: { short: 'busy', full: 'idle' } });
+    const spill = live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' } });
     expect(kind(decide(ask(), spill, none, 1, 0))).toBe('pc full');
-    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'idle' }, gpuJobs: 1 }), none, 1, 0))).toBe('pc short');
-    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'busy' } }), none, 1, 0))).toBe('pc short');
+    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 1 }), none, 1, 0))).toBe('pc short');
+    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } }), none, 1, 0))).toBe('pc short');
     expect(kind(decide(ask({ laneForced: true }), spill, none, 1, 0))).toBe('pc short');
   });
 

@@ -26,8 +26,8 @@ export const makeDeps = (remote: Remote, body: string, out = sink(), err = sink(
 });
 export const okBody = `echo hello > out/output.log\necho '{"stats":{"expected":2,"unexpected":0,"flaky":0,"skipped":0,"duration":1500},"suites":[]}' > out/results.json\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > status.json`;
 
-export const UP: PcView = { state: 'up', lanes: { short: 'idle', full: 'idle' }, gpuJobs: 0, young: false };
-export const BUSY: PcView = { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy' }, gpuJobs: 0, young: false };
+export const UP: PcView = { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
+export const BUSY: PcView = { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false };
 export const DOWN: PcView = { state: 'down', why: 'unreachable' };
 export interface Fake extends Io {
   views: PcView[];
