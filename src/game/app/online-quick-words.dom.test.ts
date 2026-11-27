@@ -10,7 +10,7 @@ const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const noop = (): void => undefined;
 
 function view() {
-  return createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop } as never);
+  return createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop });
 }
 
 describe('Online screen words', () => {
