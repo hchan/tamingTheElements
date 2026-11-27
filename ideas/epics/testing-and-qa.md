@@ -125,7 +125,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r27-scorecard](../brainstorm/qa-r27-scorecard.md)
 - [qa-r26-scorecard](../brainstorm/qa-r26-scorecard.md)
 - [qa-r25-scorecard](../brainstorm/qa-r25-scorecard.md)
-- [qa-r24-scorecard](../brainstorm/qa-r24-scorecard.md)
+- [qa-r24-scorecard](../done/qa-r24-scorecard.md)
 - [qa-r23-scorecard](../brainstorm/qa-r23-scorecard.md)
 - [qa-r22-scorecard](../brainstorm/qa-r22-scorecard.md)
 - [qa-r21-scorecard](../brainstorm/qa-r21-scorecard.md)
