@@ -1,11 +1,16 @@
 import type Phaser from 'phaser';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
-import { HUD_AVOID_KEY, type HudRect } from '../hud/arcade-hud';
-import { EntityFlag, RoundPhase, SimEventKind, arcadePlayfield, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { cameraSpan, publishAvoid } from './terrain-view-util';
+import { EntityFlag, RoundPhase, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { coreDisplayWidth, resolutionOf } from '../boot/viewport';
 import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
-import { mute } from './grim-fx';
+import { CHIP_PLATE_ALPHA, LABEL_COLOR, LABEL_FONT, hex, icon, m } from './terrain-chip-icons';
+import { paintParticles, paintSparks } from './terrain-particle-paint';
+import {
+  AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BADGE_X, BADGE_Y, BG_DEPTH, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y, FLOOR_DEPTH, FX_DEPTH,
+  GLOW_DEPTH, GLOW_RINGS, HUD_DEPTH, ICON, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
+} from './terrain-view-consts';
 import { drawPad } from './terrain-pad';
 import { drawRock } from './terrain-props';
 import { mountAmbient, type Ambient } from './terrain-ambient';
@@ -14,8 +19,8 @@ import { mountEarthLight, type EarthLight } from './earth-light';
 import { mountStageShade, type StageShade } from './stage-shade';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import {
-  CHIP_MARGIN, MAX_PARTICLES, MAX_PATCHES, SLOT_HOLD, MAX_SPARKS, PARTICLES_PER_PATCH, PATCH_COLORS, PATCH_WORDS, SPARK_TICKS, STAGE_ELEMENTS, TICK_MS, VOID_BACKDROP_TINT,
-  TerrainFx, badgeText, chipCentreX, chipOwner, glowAlpha, nextBackdropAlpha, particle, patchAlpha, progress, type Particle,
+  CHIP_MARGIN, MAX_PATCHES, SLOT_HOLD, MAX_SPARKS, PATCH_COLORS, PATCH_WORDS, STAGE_ELEMENTS, TICK_MS, VOID_BACKDROP_TINT,
+  TerrainFx, badgeText, chipCentreX, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
 /**
@@ -34,73 +39,7 @@ import {
  * with the Arena or the Hud (shutdown or destroy).
  */
 
-/** Length of the tag call in view ticks (hud/tag-fx.ts CALL_TICKS; copied so this lazy chunk does not pull the tag HUD in). */
-const TAG_CALL_TICKS = 60;
-
-/** Over the hero's backdrop (-1), under the weather tint (-0.75), the trails (-0.5) and the fighters (0). */
-const BG_DEPTH = -0.95;
-/** The tiled floor: over the backdrops, under the glow and the patches (WP-tile-floor). */
-const TILES_DEPTH = -0.8;
-const GLOW_DEPTH = -0.72;
-const FLOOR_DEPTH = -0.7;
-/** Particles and sparks over the fighters (0), under the shields (3). */
-const FX_DEPTH = 2.5;
-/** Over the HUD (100-102), like the weather badge. */
-const HUD_DEPTH = 110;
-/** The world width: the Arcade playfield (1280 today; WP 38d widens it). */
-const ARENA_W = arcadePlayfield().w;
-const ARENA_H = 720;
-/** The buff badge sits in the playfield's top-left corner (it starts at y 200), below the HUD block, so it never meets the status chips that wrap under the bar (qa-r114 #5). */
-const BADGE_X = 16;
-const BADGE_Y = 206;
-const BADGE_PX = 26;
-const LABEL_PX = 13;
-/** The playfield's vertical span (the HUD ends at 200, the action bar starts near 640): chips are pushed toward its edges, CHIP_GAP clear of their patch. */
-const FIELD_TOP_Y = 222;
-const FIELD_BOTTOM_Y = 628;
-const FIELD_MID_Y = (FIELD_TOP_Y + FIELD_BOTTOM_Y) / 2;
-const CHIP_GAP = 22;
-const ICON = 26;
-/** Ambient motes and mist: over the floor, under the fighters' flash effects. */
-const AMBIENT_DEPTH = 0.5;
-/**
- * Chip plates and their words sit above the floor patches (-0.7) but under every fighter layer (the lowest, a fighter's ground shadow, is at -0.6; fighters are at 0):
- * a chip can never paint over a character, only fade out of its way. The word is one step above its own plate.
- */
-export const CHIP_DEPTH = FLOOR_DEPTH + 0.04;
-export const LABEL_DEPTH = CHIP_DEPTH + 0.01;
-const GLOW_RINGS = 4;
-
-export interface TerrainPrefs {
-  readonly reduceMotion: boolean;
-  readonly highContrast: boolean;
-}
-
-/** Read-out for the test probe. */
-export interface TerrainState {
-  /** The stage drawn (1 fire .. 4 air, 0 none), the patches drawn and their flat rectangles (x, y, w, h each). */
-  readonly stage: number;
-  readonly patches: number;
-  readonly rects: readonly number[];
-  /** The word on each patch, the patches' alpha, the glow alpha and the ambient particles and live sparks drawn. */
-  readonly labels: readonly string[];
-  readonly alpha: number;
-  readonly glow: number;
-  readonly particles: number;
-  readonly sparks: number;
-  /** The backdrop's element, the next one's alpha during a swap, and the buff badge text ('' when none). */
-  readonly backdrop: string;
-  readonly nextBackdrop: number;
-  readonly badge: string;
-  /** The depth of the chip plates and of their words (both under every fighter layer, which starts at -0.6). */
-  readonly chipDepth: number;
-  readonly labelDepth: number;
-  /** Each chip's plate box in world px and the alpha it is drawn with now (0 when hidden; it eases down while a fighter stands near). */
-  readonly chips: readonly { x: number; y: number; w: number; h: number; alpha: number; slot: number }[];
-  /** The world rect of the camera's view the chips were kept inside this frame, and the drawn fighters' boxes (padded) they dodge. */
-  readonly view: { x: number; y: number; w: number; h: number };
-  readonly bodies: readonly { x: number; y: number; w: number; h: number }[];
-}
+export { CHIP_DEPTH, LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState };
 
 const states = new WeakMap<Phaser.Scene, () => TerrainState>();
 
@@ -109,18 +48,10 @@ export function terrainState(arena: Phaser.Scene): TerrainState | undefined {
   return states.get(arena)?.();
 }
 
-const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-
 /**
  * Mounts the terrain view (Arena `arena`, HUD `hud`) for `view` and returns the event consumer the Arena feeds every
  * tick. `say` is the Arena's throttled live region; `prefs` the accessibility prefs (read on events and once a second).
  */
-/** Seconds the floor words show the first time a stage appears, and the fade at the end of it. */
-const HINT_TICKS = Math.round(4000 / TICK_MS);
-const HINT_FADE_TICKS = Math.round(160 / TICK_MS); // CHIP-FADE-1: opaque or gone, a short fade only to avoid a pop
-export function labelHintAlpha(sinceFirstSeen: number): number {
-  return Math.max(0, Math.min(1, (HINT_TICKS - sinceFirstSeen) / HINT_FADE_TICKS));
-}
 
 export function mountTerrainView(
   arena: Phaser.Scene,
@@ -221,22 +152,6 @@ export function mountTerrainView(
       if (l < bx + (bodyBox[b * 4 + 2] ?? 0) && l + w > bx && t < by + (bodyBox[b * 4 + 3] ?? 0) && t + h > by) return true;
     }
     return false;
-  };
-  /** The camera's view in world px, kept inside the arena; the whole arena when the camera reports no zoom (unit fakes). */
-  const updateView = (): void => {
-    const cam = arena.cameras.main as Partial<Phaser.Cameras.Scene2D.Camera> | undefined;
-    const zoom = cam?.zoom ?? Number.NaN;
-    const width = cam?.width ?? Number.NaN;
-    const scroll = cam?.scrollX ?? Number.NaN;
-    let l = 0;
-    let r = ARENA_W;
-    if (Number.isFinite(zoom) && zoom > 0 && Number.isFinite(width) && Number.isFinite(scroll)) {
-      const w = width / zoom;
-      l = Math.max(0, scroll + width / 2 - w / 2);
-      r = Math.min(ARENA_W, scroll + width / 2 + w / 2);
-    }
-    viewRect.x = l;
-    viewRect.w = r - l;
   };
   /** Per frame: the chip's slot (escape a head now, return after SLOT_HOLD clear frames), its x inside the view, and its plate box. */
   const placeChips = (p: NonNullable<typeof parts>, count: number): void => {
@@ -419,20 +334,12 @@ export function mountTerrainView(
 
   /** Slot 0 of HUD_AVOID_KEY: the badge's plate (with the 1.15 heal pulse) for the anchored combo counter to stay clear of; empty when hidden. */
   const avoidBox = { x: BADGE_X - 8, y: BADGE_Y - 4, w: 0, h: 0 };
-  const publishAvoid = (box: HudRect | undefined): void => {
-    const reg = hud.registry;
-    let all = reg.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
-    if (!all) reg.set(HUD_AVOID_KEY, (all = []));
-    const slot: HudRect[] = all[0] ?? (all[0] = []);
-    slot.length = 0;
-    if (box) slot.push(box);
-  };
   /** The buff badge: a dark plate, the element's icon and the word. */
   const drawBadge = (p: NonNullable<typeof parts>, stage: number, label: string): void => {
     const g = p.plate.clear();
     if (label === '') {
       p.badge.setVisible(false);
-      publishAvoid(undefined);
+      publishAvoid(hud, undefined);
       return;
     }
     p.badge.setText(label).setPosition(BADGE_X + ICON + 14, BADGE_Y).setVisible(true);
@@ -443,7 +350,7 @@ export function mountTerrainView(
     icon(g, stage, BADGE_X + ICON / 2, BADGE_Y + h / 2);
     avoidBox.w = w + 20 + 0.15 * p.badge.width;
     avoidBox.h = h + 8 + 0.15 * h;
-    publishAvoid(avoidBox);
+    publishAvoid(hud, avoidBox);
   };
 
   const found = (): boolean => hero.found;
@@ -496,7 +403,7 @@ export function mountTerrainView(
     if (stage > 0 && !bannerUp && firstSeen[stage] === undefined) firstSeen[stage] = clock;
     const hint = stage > 0 ? labelHintAlpha(clock - (firstSeen[stage] ?? clock)) : 0;
     const ease = Math.min(Math.max(delta, 0), 50);
-    updateView();
+    cameraSpan(arena, viewRect);
     bodies = 0;
     view.forEachCharacter(collect);
     shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodies);
@@ -519,36 +426,8 @@ export function mountTerrainView(
     });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
-    const n = reduced || stage === 0 ? 0 : Math.min(MAX_PARTICLES, count * PARTICLES_PER_PATCH);
-    const color = PATCH_COLORS[stage - 1] ?? 0xffffff;
-    for (let j = 0; j < n; j++) {
-      const k = Math.floor(j / PARTICLES_PER_PATCH);
-      particle(stage, k, j % PARTICLES_PER_PATCH, clock, ar.patches[k * 4] ?? 0, ar.patches[k * 4 + 1] ?? 0, ar.patches[k * 4 + 2] ?? 0, ar.patches[k * 4 + 3] ?? 0, pt);
-      const a = pt.a * drawn.alpha;
-      if (pt.len > 0) {
-        f.lineStyle(4, 0x000000, a * 0.3).lineBetween(pt.x, pt.y, pt.x + pt.len, pt.y);
-        f.lineStyle(1, highContrast ? 0xffffff : 0x9aa09a, a * (highContrast ? 1 : 0.55)).lineBetween(pt.x, pt.y, pt.x + pt.len, pt.y);
-      } else {
-        f.fillStyle(0x000000, a * 0.5).fillCircle(pt.x, pt.y, pt.r + 1.5);
-        f.fillStyle(stage === 3 ? 0xe8d2a0 : stage === 1 && pt.r < 2.2 ? (highContrast ? 0xffd23f : m(0xffd23f)) : (highContrast ? color : m(color)), highContrast ? a : a * 0.7).fillCircle(pt.x, pt.y, pt.r);
-      }
-    }
-    drawn.particles = n;
-    sparks = 0;
-    for (let s = 0; s < MAX_SPARKS; s++) {
-      const age = clock - (sparkAt[s] ?? 0);
-      if (age < 0 || age >= SPARK_TICKS) continue;
-      sparks++;
-      const r = reduced ? 16 : 8 + age * 1.4;
-      const a = reduced ? 1 : 1 - progress(age, 0, SPARK_TICKS);
-      for (let ray = 0; ray < 8; ray++) {
-        const ang = (ray * Math.PI) / 4;
-        const dx = Math.cos(ang);
-        const dy = Math.sin(ang);
-        f.lineStyle(5, 0x000000, a * 0.5).lineBetween((sparkX[s] ?? 0) + dx * r * 0.4, (sparkY[s] ?? 0) + dy * r * 0.4, (sparkX[s] ?? 0) + dx * r, (sparkY[s] ?? 0) + dy * r);
-        f.lineStyle(3, ray % 2 === 0 ? 0xfff2b0 : 0xffffff, a).lineBetween((sparkX[s] ?? 0) + dx * r * 0.4, (sparkY[s] ?? 0) + dy * r * 0.4, (sparkX[s] ?? 0) + dx * r, (sparkY[s] ?? 0) + dy * r);
-      }
-    }
+    drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
+    sparks = paintSparks(f, sparkX, sparkY, sparkAt, clock, reduced);
     // The buff badge: the player's hero standing in a patch of its own element.
     hero.found = false;
     view.forEachCharacter(visit);
@@ -564,7 +443,7 @@ export function mountTerrainView(
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     hud.events.off('shutdown', off).off('destroy', off);
     states.delete(arena);
-    publishAvoid(undefined);
+    publishAvoid(hud, undefined);
     tiles.destroy();
     stageArt.destroy();
     earthLight.destroy();
@@ -605,27 +484,4 @@ export function mountTerrainView(
       stageArt.rouse(kind, now() * TICK_MS);
     }
   };
-}
-
-/** Grim grade for the patch art (owner: too cartoony): the same grey-pulled, darkened colour as the baked sprites. */
-const m = (c: number): number => mute(c, 0.5, 0.8);
-/** Words on patches and the badge: bone, not white, under a thin dark stroke. */
-const LABEL_FONT = 'Georgia, "Times New Roman", serif';
-const LABEL_COLOR = '#f2e8d2';
-/** Chip plate opacity: over even a white floor the plate blends to about L 0.03, so the word keeps >= 4.5:1 on every stage. */
-const CHIP_PLATE_ALPHA = 0.96;
-
-/** The small element icon of the badge in an ICON box centred on (x, y): a flame, a drop, a block, a swirl. */
-function icon(g: Phaser.GameObjects.Graphics, stage: number, x: number, y: number): void {
-  const r = ICON / 2;
-  const color = PATCH_COLORS[stage - 1] ?? 0xffffff;
-  g.fillStyle(color, 1).lineStyle(3, color, 1);
-  if (stage === 1) g.fillTriangle(x - r * 0.7, y + r, x + r * 0.7, y + r, x, y - r);
-  else if (stage === 2) g.fillTriangle(x, y - r, x - r * 0.6, y + r * 0.2, x + r * 0.6, y + r * 0.2).fillCircle(x, y + r * 0.3, r * 0.6);
-  else if (stage === 3) g.fillRect(x - r, y - r * 0.6, r * 2, r * 1.4).lineStyle(2, 0x000000, 1).strokeRect(x - r, y - r * 0.6, r * 2, r * 1.4);
-  else {
-    g.beginPath().moveTo(x, y);
-    for (let a = 0; a <= 11; a += 0.5) g.lineTo(x + Math.cos(a) * (1 + a * 1.0), y + Math.sin(a) * (1 + a * 1.0));
-    g.strokePath();
-  }
 }
