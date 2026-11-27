@@ -30,7 +30,7 @@ module.exports = {
       name: 'core-only-valibot-in-save',
       severity: 'error',
       comment: 'Third-party packages in src/core: valibot, and only from src/core/save/.',
-      from: { path: '^src/core/', pathNot: ['^src/core/save/', TEST_FILE] },
+      from: { path: '^src/core/', pathNot: ['^src/core/save/', TEST_FILE, '^src/core/sim/sim-property-kit\\.ts$'] },
       to: { dependencyTypes: ['npm', 'npm-dev', 'npm-optional', 'npm-peer', 'npm-bundled', 'npm-no-pkg', 'npm-unknown'] },
     },
     {

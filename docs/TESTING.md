@@ -62,7 +62,7 @@ Efficiency: a daily efficiency cron (owner-run, outside the repo) reviews gate a
 
 ### Property tests
 
-`src/core/sim/sim.property.test.ts` uses fast-check. Environment variables:
+`src/core/sim/sim-property-*.test.ts` uses fast-check. Environment variables:
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -70,7 +70,7 @@ Efficiency: a daily efficiency cron (owner-run, outside the repo) reviews gate a
 | `SIM_FUZZ_TICKS` | 300 | Maximum ticks per run |
 | `FC_SEED` | `0x7a11` (31249) | fast-check seed; pinned so failures reproduce. Use the seed printed by a failure |
 
-Example: `SIM_FUZZ_RUNS=500 SIM_FUZZ_TICKS=1500 pnpm test`. Single file: `pnpm exec vitest run --project core src/core/sim/sim.property.test.ts`.
+Example: `SIM_FUZZ_RUNS=500 SIM_FUZZ_TICKS=1500 pnpm test`. Single file: `pnpm exec vitest run --project core src/core/sim/sim-property-*.test.ts`.
 
 ## Where each kind of test lives
 
