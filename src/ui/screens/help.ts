@@ -41,11 +41,13 @@ export function helpScreen(): Screen {
       node = el('div', 'menuPage');
       const title = el('h1', 'heading', 'Help');
       title.id = 'helpTitle';
-      node.append(title);
       // The page runs thousands of pixels; a Back link only at the foot meant a long scroll to leave (QA r30).
       const backTop = el('a', 'menuLink helpBackTop', 'Back');
       backTop.setAttribute('href', '#main');
-      node.append(backTop);
+      // Back and the title share one header row (the Back link used to sit orphaned on its own row under the title).
+      const head = el('header', 'helpHead');
+      head.append(backTop, title);
+      node.append(head);
       const list = el('ul', 'helpLinks');
       for (const l of HELP_LINKS) {
         const li = el('li');
