@@ -13,7 +13,7 @@ import { CHARACTERS, getCharacter } from '../../src/core/data/characters';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { SIM_VERSION } from '../../src/core/index';
-import { SimEventKind } from '../../src/core/sim/events';
+import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { StatusId } from '../../src/core/sim/systems/status';
@@ -98,9 +98,35 @@ export function judge(rows: readonly SlotUsage[]): UsageRow[] {
   });
 }
 
+/** Non-slot moves per hero, counted from sim events (docs/ABILITY-AUDIT.md finding 7): dash, parry, guard (a blocked hit), weather call, charge. */
+export interface MoveUsage {
+  readonly race: string;
+  matches: number;
+  ticks: number;
+  dashes: number;
+  parries: number;
+  guards: number;
+  weather: number;
+  charges: number;
+}
+
+export function emptyMoves(races: readonly string[] = RACES): Map<string, MoveUsage> {
+  return new Map(races.map((race) => [race, { race, matches: 0, ticks: 0, dashes: 0, parries: 0, guards: 0, weather: 0, charges: 0 }]));
+}
+
+/** Books one event on the hero it belongs to: the actor (`sourceId`) for dashed, weatherChanged and chargeStarted; the defender (`target`) for parried and guarded. */
+export function countMoveEvent(e: SimEvent, raceOf: (id: number) => MoveUsage | undefined): void {
+  const k = e.kind;
+  if (k === SimEventKind.dashed) { const m = raceOf(e.sourceId); if (m) m.dashes++; }
+  else if (k === SimEventKind.chargeStarted) { const m = raceOf(e.sourceId); if (m) m.charges++; }
+  else if (k === SimEventKind.weatherChanged) { const m = raceOf(e.sourceId); if (m) m.weather++; }
+  else if (k === SimEventKind.parried) { const m = raceOf(e['target'] ?? -1); if (m) m.parries++; }
+  else if (k === SimEventKind.guarded) { const m = raceOf(e['target'] ?? -1); if (m) m.guards++; }
+}
+
 const CHARACTER_IDS: readonly string[] = CHARACTERS.map((c) => c.id);
 
-export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLevel: number, races: readonly string[] = RACES): Map<string, SlotUsage[]> {
+export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLevel: number, races: readonly string[] = RACES, moves?: Map<string, MoveUsage>): Map<string, SlotUsage[]> {
   const out = emptyUsage(races);
   const arcade = ruleset === 'arcade';
   const maxTicks = arcade ? ARCADE_MAX_TICKS : DEFAULT_MAX_TICKS;
@@ -126,11 +152,17 @@ export function measure(ruleset: UsageRuleset, seeds: number, seed: number, aiLe
           const rows = out.get(CHARACTER_IDS[s.defId[id] ?? 0] ?? '');
           if (rows === undefined) continue;
           rows.forEach((r) => r.matches++);
+          const mv = moves?.get(CHARACTER_IDS[s.defId[id] ?? 0] ?? '');
+          if (mv) mv.matches++;
           fighters.push({ id, rows, last: rows.map((_, slot) => s.abil[cooldownIdx(id, slot)] ?? 0) });
         }
         for (let t = 0; t < maxTicks; t++) {
           const events = step(world, collectCommands(world, agents));
           let over = false;
+          if (moves) {
+            for (const f of fighters) { const mv = moves.get(CHARACTER_IDS[s.defId[f.id] ?? 0] ?? ''); if (mv) mv.ticks++; }
+            for (const e of events) countMoveEvent(e, (id) => moves.get(CHARACTER_IDS[s.defId[id] ?? 0] ?? ''));
+          }
           for (const e of events) {
             if (e.kind === SimEventKind.matchEnded) over = true;
             if (e.kind !== SimEventKind.hitConfirmed) continue;
@@ -165,11 +197,18 @@ export function report(res: Map<string, SlotUsage[]>): { rows: UsageRow[]; dead:
   return { rows, dead: rows.filter((r) => r.verdict === 'dead'), overused: rows.filter((r) => r.verdict === 'overused') };
 }
 
+/** Per fighter-minute rates of the non-slot moves. */
+export function perMinute(m: MoveUsage, n: number): number {
+  return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
+}
+
 function main(): void {
   const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
   const ruleset: UsageRuleset = values.ruleset === 'classic' ? 'classic' : 'arcade';
   const seeds = Number(values.seeds ?? 4);
-  const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES);
+  const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
+  const moves = emptyMoves(races);
+  const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), races, moves);
   const { rows, dead, overused } = report(res);
   console.log(`Ability usage (${ruleset}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
   console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    share  verdict');
@@ -178,9 +217,14 @@ function main(): void {
   }
   console.log(`\nDead: ${dead.map((r) => `${r.race}/${r.ability}`).join(', ') || 'none'}`);
   console.log(`Overused: ${overused.map((r) => `${r.race}/${r.ability}`).join(', ') || 'none'}`);
+  console.log('\nNon-slot moves, per fighter-minute (from dashed, parried, guarded, weatherChanged, chargeStarted events; Classic has none of these).');
+  console.log('race            dash  parry  guard  weather  charge');
+  for (const m of moves.values()) {
+    console.log(`${m.race.padEnd(15)} ${perMinute(m, m.dashes).toFixed(1).padStart(5)} ${perMinute(m, m.parries).toFixed(1).padStart(6)} ${perMinute(m, m.guards).toFixed(1).padStart(6)} ${perMinute(m, m.weather).toFixed(2).padStart(8)} ${perMinute(m, m.charges).toFixed(2).padStart(7)}`);
+  }
   const path = values.out ?? 'out/ability-usage.json';
   mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(path, JSON.stringify({ ruleset, seeds, rows, dead: dead.map((r) => `${r.race}/${r.ability}`), overused: overused.map((r) => `${r.race}/${r.ability}`) }, null, 2));
+  writeFileSync(path, JSON.stringify({ ruleset, seeds, rows, dead: dead.map((r) => `${r.race}/${r.ability}`), overused: overused.map((r) => `${r.race}/${r.ability}`), moves: [...moves.values()] }, null, 2));
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();

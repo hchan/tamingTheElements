@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, emptyUsage, judge, measure, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
 const slot = (over: Partial<SlotUsage>): SlotUsage => ({ race: 'x', slot: 0, ability: 'a', kind: 'range', matches: 1, ticks: 3000, casts: 0, activeTicks: 0, hits: 0, damage: 0, ...over });
@@ -46,5 +47,25 @@ describe('ability usage measurement', () => {
     expect(a.rows.reduce((n, r) => n + r.casts, 0)).toBeGreaterThan(0);
     expect(a.rows.reduce((n, r) => n + r.hits, 0)).toBeGreaterThan(0);
     expect(run().rows.map((r) => r.casts)).toEqual(a.rows.map((r) => r.casts));
+  });
+});
+
+describe('non-slot move usage', () => {
+  const ev = (kind: number, sourceId: number, extra: Record<string, number> = {}): SimEvent => ({ tick: 1, sourceId, kind: kind as SimEvent['kind'], seq: 0, ...extra });
+
+  it('books dash, charge and weather on the actor and parry and guard on the defender', () => {
+    const m = emptyMoves(['a', 'b']);
+    const of = (id: number) => m.get(id === 0 ? 'a' : 'b');
+    for (const e of [ev(SimEventKind.dashed, 0), ev(SimEventKind.chargeStarted, 0), ev(SimEventKind.weatherChanged, 1), ev(SimEventKind.parried, 9, { target: 1, attacker: 0 }), ev(SimEventKind.guarded, 9, { target: 0, attacker: 1 })]) countMoveEvent(e, of);
+    expect(m.get('a')).toMatchObject({ dashes: 1, charges: 1, weather: 0, parries: 0, guards: 1 });
+    expect(m.get('b')).toMatchObject({ dashes: 0, weather: 1, parries: 1, guards: 0 });
+  });
+
+  it('counts moves from a real Arcade run', () => {
+    const moves = emptyMoves();
+    measure('arcade', 1, 1, 3, RACES, moves);
+    const sum = (f: 'dashes' | 'parries' | 'guards' | 'weather' | 'charges'): number => [...moves.values()].reduce((n, m) => n + m[f], 0);
+    expect(sum('dashes')).toBeGreaterThan(0);
+    expect([...moves.values()].every((m) => m.matches === RACES.length - 1 && m.ticks > 0)).toBe(true);
   });
 });
