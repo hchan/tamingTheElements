@@ -4,6 +4,6 @@ What: In the YOU team panel, ability chips are truncated (Fire Bl..., Transl...,
 
 Where: World Tour screen (#tour), left team column
 
-Screenshot: .scratch/tour.png (1280x720, headless Chromium, dev build)
+Screenshot: ~/claudetmp/qa-shots/tour.png (1280x720, headless Chromium, dev build)
 
 Status: found by QA, not fixed.

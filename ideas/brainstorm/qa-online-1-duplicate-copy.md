@@ -4,6 +4,6 @@ What: Two intro lines say nearly the same thing (Play one match against a random
 
 Where: Online screen (#online)
 
-Screenshot: .scratch/online.png (1280x720, headless Chromium, dev build)
+Screenshot: ~/claudetmp/qa-shots/online.png (1280x720, headless Chromium, dev build)
 
 Status: found by QA, not fixed.

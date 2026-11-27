@@ -4,6 +4,6 @@ What: Back sits left of the title area on its own row between title and intro; t
 
 Where: Help screen (#help)
 
-Screenshot: .scratch/help.png (1280x720, headless Chromium, dev build)
+Screenshot: ~/claudetmp/qa-shots/help.png (1280x720, headless Chromium, dev build)
 
 Status: found by QA, not fixed.
