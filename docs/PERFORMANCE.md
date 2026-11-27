@@ -81,7 +81,7 @@ resimulate several ticks in one 16.6 ms frame.
   goes with the Arena. Measured with `pnpm visual:pacing` (SwiftShader, so only a sanity check; the machine was shared and
   the runs are noisy): before p50 16.7 / p95 16.8 / p99 50 ms (4 long frames); after, two runs: p99 16.8 ms (0 long frames)
   and p99 66.7 ms (19 long frames). No difference outside the noise; a real device is unmeasured. Smoothness is pinned by numbers
-  in `src/game/views/pose-layer.test.ts` instead: with the real `FixedStepDriver` on a fake clock at 50, 60, 75, 90, 120, 144 and
+  in `src/game/views/pose-layer-walk.test.ts` instead: with the real `FixedStepDriver` on a fake clock at 50, 60, 75, 90, 120, 144 and
   165 Hz, a constant-speed walker's on-screen step per render frame deviates from the ideal by under 1e-12 px (variance
   under 1e-26, no backward step; the existing interpolation was already exact, the tests now pin it), and jittery frame times
   (8 to 25 ms) never step backwards.
