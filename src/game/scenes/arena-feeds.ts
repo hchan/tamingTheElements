@@ -12,6 +12,7 @@ import { collectSide } from '../hud/bars';
 import { getPrefs } from '../platform/a11y/prefs';
 import { HUD_SCENE } from './Hud';
 import type { SwapFeedback } from './swap-feedback';
+import type { MotionSmoother } from '../fx/ability-motion-view';
 
 /** Cmd.swap1 and swap2: the Tag press bits (bits 9 and 10 are Cleanse and the elemental in Arcade). */
 const TAG_BITS = Cmd.swap1 | Cmd.swap2;
@@ -98,4 +99,11 @@ export function announceEarlyTag(announcer: Announcer | undefined, view: RenderV
   if (!bar || bar.swaps.length === 0) return;
   const line = tagNotReady(bar.swapReadyTick - bar.tick);
   if (line) announcer?.say(line);
+}
+
+/** Sim step: events to the motion smoother (before the views are placed); a new round drops every ramp. */
+export function feedMotion(m: MotionSmoother | undefined, events: readonly SimEvent[]): void {
+  if (!m || events.length === 0) return;
+  if (events.some((e) => e.kind === SimEventKind.roundStarted)) m.clear();
+  m.consume(events);
 }
