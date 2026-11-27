@@ -1,0 +1,227 @@
+// Aggregation, pairings and the round-robin tournament of the match runner (split from run-match.ts; pure move).
+import { getCharacter } from '../../src/core/data/characters';
+import type { Element } from '../../src/core/data/elements';
+import { characterId } from '../../src/core/data/ids';
+import { runMatch } from './run-match-sim';
+import {
+  type AgentKind,
+  type EndReason,
+  type MatchResult,
+  MATRIX_ELEMENTS,
+  RACES,
+  type Ruleset,
+  matchSeed,
+  partnerOffsets,
+  r3,
+} from './run-match-types';
+import { type StyleSummary, styleSummary } from './style-summary';
+
+/** Wilson 95% score interval for `successes` of `n`. */
+export function wilson95(successes: number, n: number): [number, number] {
+  if (n === 0) return [0, 1];
+  const z = 1.96;
+  const p = successes / n;
+  const z2 = z * z;
+  const denom = 1 + z2 / n;
+  const centre = (p + z2 / (2 * n)) / denom;
+  const half = (z * Math.sqrt((p * (1 - p)) / n + z2 / (4 * n * n))) / denom;
+  return [Math.max(0, centre - half), Math.min(1, centre + half)];
+}
+
+export interface PairingSummary {
+  readonly a: string;
+  readonly b: string;
+  readonly agents: readonly [AgentKind, AgentKind];
+  readonly matches: number;
+  readonly winsA: number;
+  readonly winsB: number;
+  readonly draws: number;
+  /** Draws count half. */
+  readonly winRateA: number;
+  readonly winRateCI95: readonly [number, number];
+  readonly meanTicks: number;
+  readonly endReasons: Readonly<Record<EndReason, number>>;
+  readonly stalemateRate: number;
+  readonly damageByAbility: Readonly<Record<string, number>>;
+  /** Share of all damage dealt, per ability id. */
+  readonly damageShare: Readonly<Record<string, number>>;
+}
+
+export function summarize(
+  a: string,
+  b: string,
+  agents: readonly [AgentKind, AgentKind],
+  results: readonly MatchResult[],
+): PairingSummary {
+  const n = results.length;
+  const winsA = results.filter((r) => r.winner === 'a').length;
+  const winsB = results.filter((r) => r.winner === 'b').length;
+  const draws = n - winsA - winsB;
+  const score = winsA + draws / 2;
+  const endReasons: Record<EndReason, number> = { ko: 0, timeout: 0, stalemate: 0 };
+  const dmg: Record<string, number> = {};
+  for (const r of results) {
+    endReasons[r.endReason]++;
+    for (const [k, v] of Object.entries(r.damageByAbility)) dmg[k] = (dmg[k] ?? 0) + v;
+  }
+  const total = Object.values(dmg).reduce((x, y) => x + y, 0);
+  const [lo, hi] = wilson95(score, n);
+  return {
+    a,
+    b,
+    agents,
+    matches: n,
+    winsA,
+    winsB,
+    draws,
+    winRateA: n === 0 ? 0 : r3(score / n),
+    winRateCI95: [r3(lo), r3(hi)],
+    meanTicks: n === 0 ? 0 : r3(results.reduce((x, r) => x + r.ticks, 0) / n),
+    endReasons,
+    stalemateRate: n === 0 ? 0 : r3(endReasons.stalemate / n),
+    damageByAbility: Object.fromEntries(Object.entries(dmg).map(([k, v]) => [k, r3(v)])),
+    damageShare: Object.fromEntries(Object.entries(dmg).map(([k, v]) => [k, total === 0 ? 0 : r3(v / total)])),
+  };
+}
+
+export interface PairingOptions {
+  readonly a: string;
+  readonly b: string;
+  readonly agents: readonly [AgentKind, AgentKind];
+  readonly seeds: number;
+  readonly seed: number;
+  readonly level: number;
+  readonly difficulty: number;
+  readonly maxTicks?: number;
+  readonly stalemateTicks?: number;
+  readonly ruleset?: Ruleset;
+  readonly teamSize?: 1 | 2 | 3;
+  readonly aiLevel?: number;
+  readonly noTraps?: boolean;
+  readonly cc?: boolean;
+  readonly races?: readonly string[];
+}
+
+export function runPairing(o: PairingOptions): { summary: PairingSummary; results: MatchResult[] } {
+  const results: MatchResult[] = [];
+  for (let i = 0; i < o.seeds; i++) {
+    results.push(
+      runMatch({
+        raceA: o.a,
+        raceB: o.b,
+        agentA: o.agents[0],
+        agentB: o.agents[1],
+        seed: matchSeed(o.seed, i),
+        level: o.level,
+        difficulty: o.difficulty,
+        aIsTeam0: i % 2 === 0,
+        ...(o.maxTicks === undefined ? {} : { maxTicks: o.maxTicks }),
+        ...(o.stalemateTicks === undefined ? {} : { stalemateTicks: o.stalemateTicks }),
+        ...(o.ruleset === undefined ? {} : { ruleset: o.ruleset }),
+        ...(o.teamSize === undefined ? {} : { teamSize: o.teamSize }),
+        ...(o.aiLevel === undefined ? {} : { aiLevel: o.aiLevel }),
+        ...(o.noTraps === true ? { noTraps: true } : {}),
+        ...(o.cc === true ? { cc: true } : {}),
+        ...(o.races === undefined ? {} : { races: o.races }),
+      }),
+    );
+  }
+  return { summary: summarize(o.a, o.b, o.agents, results), results };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Tournament
+// ---------------------------------------------------------------------------------------------
+
+export interface MatrixCell {
+  readonly games: number;
+  /** Score of the row element against the column element (draws count half). */
+  readonly winRate: number;
+}
+
+export interface TournamentSummary {
+  readonly races: readonly string[];
+  readonly seedsPerPairing: number;
+  readonly matches: number;
+  readonly ranking: readonly {
+    readonly race: string;
+    readonly element: Element;
+    readonly games: number;
+    readonly score: number;
+    readonly winRate: number;
+  }[];
+  readonly pairs: readonly PairingSummary[];
+  readonly matrix: { readonly elements: readonly Element[]; readonly cells: readonly (readonly MatrixCell[])[] };
+  /** Melee-vs-ranged report; only present when asked for (`withStyle`), so the default JSON stays byte-identical. */
+  readonly styleMatrix?: StyleSummary;
+}
+
+export function runTournament(
+  o: Omit<PairingOptions, 'a' | 'b'>,
+  races: readonly string[] = RACES,
+  withStyle = false,
+): TournamentSummary {
+  const pairs: PairingSummary[] = [];
+  for (let i = 0; i < races.length; i++) {
+    for (let j = i + 1; j < races.length; j++) {
+      pairs.push(runPairing({ ...o, races, a: races[i] ?? '', b: races[j] ?? '' }).summary);
+    }
+  }
+  const score = new Map<string, { games: number; score: number }>(races.map((r) => [r, { games: 0, score: 0 }]));
+  const els = MATRIX_ELEMENTS;
+  const acc = els.map(() => els.map(() => ({ games: 0, score: 0 })));
+  const elementOf = (r: string): Element => getCharacter(characterId(r)).element;
+  for (const p of pairs) {
+    const sa = p.winsA + p.draws / 2;
+    const sb = p.winsB + p.draws / 2;
+    for (const [race, sc] of [[p.a, sa], [p.b, sb]] as const) {
+      const row = score.get(race);
+      if (row) {
+        row.games += p.matches;
+        row.score += sc;
+      }
+    }
+    const ea = els.indexOf(elementOf(p.a));
+    const eb = els.indexOf(elementOf(p.b));
+    const ab = acc[ea]?.[eb];
+    const ba = acc[eb]?.[ea];
+    if (ab) {
+      ab.games += p.matches;
+      ab.score += sa;
+    }
+    if (ba) {
+      ba.games += p.matches;
+      ba.score += sb;
+    }
+  }
+  const ranking = races
+    .map((race) => {
+      const row = score.get(race) ?? { games: 0, score: 0 };
+      return {
+        race,
+        element: elementOf(race),
+        games: row.games,
+        score: row.score,
+        winRate: row.games === 0 ? 0 : r3(row.score / row.games),
+      };
+    })
+    .sort((x, y) => y.winRate - x.winRate || x.race.localeCompare(y.race));
+  const teamSize = o.teamSize ?? 1;
+  const teamOf = (race: string): readonly string[] => {
+    const n = teamSize;
+    const offs = partnerOffsets(races.length, n);
+    return [race, ...offs.map((k) => races[(races.indexOf(race) + k) % races.length] ?? race)];
+  };
+  return {
+    races,
+    seedsPerPairing: o.seeds,
+    matches: pairs.reduce((n, p) => n + p.matches, 0),
+    ranking,
+    pairs,
+    matrix: {
+      elements: els,
+      cells: acc.map((row) => row.map((c) => ({ games: c.games, winRate: c.games === 0 ? 0 : r3(c.score / c.games) }))),
+    },
+    ...(withStyle ? { styleMatrix: styleSummary(pairs, ranking, teamSize > 1 ? teamOf : undefined) } : {}),
+  };
+}
