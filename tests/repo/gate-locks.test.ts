@@ -1,0 +1,65 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { Clock, Owner } from '../../tools/ci/browser-slot';
+import { acquireLock, lockHolder, lockPath, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+
+let root: string;
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'gate-locks-'));
+});
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+const T0 = 1_000_000_000;
+const clockAt = (now: number, alive: (pid: number) => boolean = () => true): Clock => ({ now: () => now, isAlive: alive });
+const owner = (pid: number, startedAt = T0): Owner => ({ pid, startedAt, cwd: '/x', cmd: 'c' });
+
+describe('gate-locks', () => {
+  it('acquires, then refuses a second holder, then releases', () => {
+    const opts = { root, clock: clockAt(T0) };
+    expect(acquireLock(opts, 'merge', owner(111))).toBe(true);
+    expect(acquireLock(opts, 'merge', owner(222))).toBe(false);
+    expect(lockHolder(opts, 'merge')?.pid).toBe(111);
+    releaseLock(opts, 'merge', 222);
+    expect(lockHolder(opts, 'merge')?.pid).toBe(111);
+    releaseLock(opts, 'merge', 111);
+    expect(acquireLock(opts, 'merge', owner(222))).toBe(true);
+  });
+
+  it('reclaims a lock whose pid is dead', () => {
+    const opts = { root, clock: clockAt(T0 + 1000, (pid) => pid !== 111) };
+    expect(acquireLock(opts, 'cpu', owner(111))).toBe(true);
+    expect(acquireLock(opts, 'cpu', owner(222))).toBe(true);
+    expect(lockHolder(opts, 'cpu')?.pid).toBe(222);
+  });
+
+  it('reclaims a live-pid lock older than maxAgeMs but not a younger one', () => {
+    const young = { root, clock: clockAt(T0 + 29 * 60_000), maxAgeMs: 30 * 60_000 };
+    expect(acquireLock(young, 'm', owner(111))).toBe(true);
+    expect(acquireLock(young, 'm', owner(222))).toBe(false);
+    const old = { root, clock: clockAt(T0 + 31 * 60_000), maxAgeMs: 30 * 60_000 };
+    expect(acquireLock(old, 'm', owner(222, T0 + 31 * 60_000))).toBe(true);
+    expect(lockHolder(old, 'm')?.pid).toBe(222);
+  });
+
+  it('keeps names independent and rejects path-like names', () => {
+    const opts = { root, clock: clockAt(T0) };
+    expect(acquireLock(opts, 'a', owner(1))).toBe(true);
+    expect(acquireLock(opts, 'b', owner(2))).toBe(true);
+    expect(() => lockPath(root, '../evil')).toThrow();
+  });
+
+  it('treats an ownerless fresh directory as held', () => {
+    mkdirSync(lockPath(root, 'x'));
+    expect(acquireLock({ root }, 'x', makeOwner('t'))).toBe(false);
+    writeFileSync(join(root, 'unrelated'), '');
+  });
+
+  it('works with the real clock and this process as owner', () => {
+    expect(acquireLock({ root }, 'real', makeOwner('t'))).toBe(true);
+    expect(acquireLock({ root }, 'real', makeOwner('t2'))).toBe(false);
+    releaseLock({ root }, 'real');
+    expect(lockHolder({ root }, 'real')).toBeUndefined();
+  });
+});
