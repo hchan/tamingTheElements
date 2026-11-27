@@ -1,3 +1,7 @@
+---
+status: idea
+added: 2026-11-27
+---
 # Help: Back link floats under the title, nav pills wrap unevenly
 
 What: Back sits left of the title area on its own row between title and intro; the Jump to pills form two uneven rows with two-line labels (Choosing your heroes, Watch the story) at different heights; the How to fight card is cut at the fold with the 2-column list splitting item 8 across the edge. Jump to label has low contrast on the art.
