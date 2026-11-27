@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-21
 epic: [process-and-docs](../epics/process-and-docs.md)
 ---

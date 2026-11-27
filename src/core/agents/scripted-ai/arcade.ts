@@ -1,23 +1,34 @@
 import {
-  arcadePlayfield, CHARGE_AI_MIN_DIST, hazardWarnTicks, SNAG_RANGE_PX, SNAG_WIDTH_PX, SUPER_CHORD_TICKS, SUPER_COST, TRAP_TEAM_MAX,
+  arcadePlayfield, CHARGE_AI_MIN_DIST, SUPER_COST, TRAP_TEAM_MAX,
   RoundPhase, TrapKind, WEATHER_CHARGE_FULL,
 } from '../../data/arcade';
-import { SUPER_BURST, SUPER_QUAKE_RING_PX, SUPER_SPECS, SuperShape, quakeRingSide } from '../../data/arcade-supers';
 import { ARCADE_AI_STREAM_NAMES } from '../../rng/streams';
 import { Cmd, type Command } from '../../sim/commands';
 import { EntityFlag } from '../../sim/state';
 import {
   stateRecord, type AgentState, type ArcadeView, type FighterView, type ObservationView, type RockView,
 } from '../agent';
-import { footsieStep } from './arcade-footsies';
+import { elemental, cleanse, kitUse } from './arcade-kit';
+import { FRESH, Mem, type Memory } from './arcade-memory';
+import { avoidTraps, footsies, hazard, runStep, slide, wallHoldStep, zone } from './arcade-movement';
+import {
+  alignStep, ARCADE_AI_STALE_TICKS, ARCADE_AI_STALE2_TICKS, ARCADE_AI_STALE3_TICKS, ATTACK, avoidChord, boxesOverlap, diagonalLine, MOVE, pressStep,
+  slotReady, snagLane, superFacing,
+} from './arcade-steer';
 import { AgentRng } from '../agent-rng';
 import {
-  AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_EASY_TRAP_BLIND, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT, ARCADE_AI_KIT_CORNER_FOE_PX, ARCADE_AI_KIT_CORNER_PX, ARCADE_AI_KIT_HEAL_BELOW_PM, ARCADE_AI_KIT_HIDE_PX, ARCADE_AI_KIT_HOP_PX, ARCADE_AI_KIT_OMNI_PX, ARCADE_AI_KNOBS,
+  AI_EASY, AI_NORMAL, ARCADE_AI_DODGE_AT, ARCADE_AI_FAR_PX, ARCADE_AI_FATIGUE_REFLEX_MAX, ARCADE_AI_FATIGUE_RESET_TICKS, ARCADE_AI_FATIGUE_WINDOW, ARCADE_AI_GUARD_AT, ARCADE_AI_KNOBS,
   ARCADE_AI_LOOKAHEAD, ARCADE_AI_PRESS_GUST_TICKS, ARCADE_AI_PRESS_PUDDLE_TICKS, ARCADE_AI_PRESS_RANGED_PX,
   ARCADE_AI_STYLES, ARCADE_AI_TRAP_RATE, DODGE, AI_HARD, NO_PLAN, PARRY, RUSHDOWN, TRAP_NONE, TRAP_ROOT, TURTLE,
-  centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, fatigueScale, ccEscape, chargeSensible, cleanseSensible, elementalSensible, foeInOwnPuddle, guardReflex, hazardExit, hazardKeepOut, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, trapDashable, trapNudge,
-  trapOnStep, trapReason, trapSpotFree, trapToDouse, wallHold, weatherSensible, zoneStep, type ArcadeAiLevel, type KitKind, type Style,
+  centreDist, ARCADE_AI_EASY_OPENING_MASK, ARCADE_AI_EASY_READY_DELAY, easyOpening, easyPaceReady, ccAvoidImmune, fatigueScale, ccEscape, chargeSensible, foeInOwnPuddle, guardReflex, sidestepBit, soonestShot, spacingBit, stepApart, tagChoice, toward, 
+  trapReason, trapSpotFree, trapToDouse, weatherSensible, type ArcadeAiLevel, type KitKind, type Style,
 } from './arcade-ai';
+
+export {
+  alignStep, ARCADE_AI_PRESS_MIN_PX, ARCADE_AI_ROCK_STEP, ARCADE_AI_RUN_FAR_PX, ARCADE_AI_RUN_NEAR_PX, ARCADE_AI_RUN_STILL_TICKS, ARCADE_AI_SLIDE_TICKS,
+  ARCADE_AI_STALE_TICKS, ARCADE_AI_STALE2_TICKS, ARCADE_AI_STALE3_TICKS, ARCADE_AI_WALL_PROBE, avoidChord, diagonalLine, pressStep, rockOnLine,
+  runCornered, slotReady, snagLane, superFacing,
+} from './arcade-steer';
 
 /**
  * Arcade layer of the scripted AI (FUN-DESIGN 2.11, WP-arcade-ai-basic and WP-arcade-ai-personalities). It only edits
@@ -65,235 +76,8 @@ import {
  *   Easy reads it half the time (as foe traps). No draw and no memory.
  */
 
-const MOVE = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
-const ATTACK = Cmd.primary | Cmd.secondary;
 /** A plant: no movement (the aim auto-faces the foe; a held diagonal would turn it) and no attack press this tick. */
 const plant = (cmd: Command): Command => (cmd & ~(MOVE | ATTACK)) | Cmd.trap;
-
-/**
- * The movement bit that faces `self` towards `opp` so its super (`superId`, `SuperSpec`) reaches `opp`; 0 when no 4-way
- * facing would. A beam is a band (`size` across, from the caster's centre to the wall on its facing side); a vortex and
- * a quake are squares centred on the caster (the quake's reach is its last ring), so the facing only picks the nearer
- * axis; a tidal wall spans the whole arena across its path, so any opponent on the facing side is hit.
- */
-export function superFacing(self: FighterView, opp: FighterView, superId = 0): Command {
-  const spec = SUPER_SPECS[superId] ?? SUPER_BURST;
-  const cx = self.x + self.w / 2;
-  const cy = self.y + self.h / 2;
-  const dx = opp.x + opp.w / 2 - cx;
-  const dy = opp.y + opp.h / 2 - cy;
-  const horizontal = dx >= 0 ? Cmd.right : Cmd.left;
-  const vertical = dy >= 0 ? Cmd.down : Cmd.up;
-  if (spec.shape === SuperShape.tide) return Math.abs(dx) >= Math.abs(dy) ? horizontal : vertical;
-  if (spec.shape !== SuperShape.beam) {
-    const reach = spec.shape === SuperShape.quake
-      ? quakeRingSide(SUPER_QUAKE_RING_PX.length - 1, spec.scalePm, self.w)
-      : spec.size;
-    const half = reach / 2;
-    if (opp.x >= cx + half || opp.x + opp.w <= cx - half || opp.y >= cy + half || opp.y + opp.h <= cy - half) return 0;
-    return Math.abs(dx) >= Math.abs(dy) ? horizontal : vertical;
-  }
-  const half = spec.size / 2;
-  if (opp.y < cy + half && opp.y + opp.h > cy - half) return horizontal;
-  if (opp.x < cx + half && opp.x + opp.w > cx - half) return vertical;
-  return 0;
-}
-
-/**
- * The two movement bits of the diagonal from `self` to `opp` when a diagonal shot from `self`'s centre would meet `opp`
- * (centres off both axes by more than half the opponent's size, and the two offsets within half its height of each
- * other); 0 otherwise. A diagonal shot moves +-speed on both axes, so it stays on that line.
- */
-export function diagonalLine(self: FighterView, opp: FighterView): Command {
-  const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
-  const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  if (ax <= opp.w / 2 || ay <= opp.h / 2 || Math.abs(ax - ay) > opp.h / 2) return 0;
-  return (dx > 0 ? Cmd.right : Cmd.left) | (dy > 0 ? Cmd.down : Cmd.up);
-}
-
-/** `pressStep` stops closing in this many px (centre to centre) from the opponent. */
-export const ARCADE_AI_PRESS_MIN_PX = 120;
-
-/**
- * `cmd` with its movement replaced by one step towards `opp` along the axis they share (centres within half the
- * opponent's height or width), unless they are already within ARCADE_AI_PRESS_MIN_PX on it, share no axis, or `cmd`
- * fires along another direction (the step would turn the shot).
- */
-export function pressStep(self: FighterView, opp: FighterView, cmd: Command): Command {
-  const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
-  const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);
-  let bit = 0;
-  if (Math.abs(dy) <= opp.h / 2 && Math.abs(dx) > ARCADE_AI_PRESS_MIN_PX) bit = dx > 0 ? Cmd.right : Cmd.left;
-  else if (Math.abs(dx) <= opp.w / 2 && Math.abs(dy) > ARCADE_AI_PRESS_MIN_PX) bit = dy > 0 ? Cmd.down : Cmd.up;
-  if (bit === 0) return cmd;
-  if ((cmd & ATTACK) !== 0 && (cmd & MOVE) !== 0 && (cmd & MOVE) !== bit) return cmd;
-  return (cmd & ~MOVE) | bit;
-}
-
-/** True when ability slot `slot` is off cooldown and is not the Snag slot (`snagSlot`; Snag never chains). */
-export function slotReady(view: ObservationView, slot: number, snagSlot: number): boolean {
-  return slot !== snagSlot && (view.cooldowns[slot] ?? 1) === 0;
-}
-
-/**
- * Follow-up (combo chaining): `cmd` with its movement replaced by one step that brings `self` onto a line it shares with
- * the (stunned, so still) opponent: along the axis with the smaller offset, towards it, when that offset is more than
- * half the opponent's size; `cmd` when a line is already shared. Once the lines match, the base AI's own shot fires.
- */
-export function alignStep(self: FighterView, opp: FighterView, cmd: Command): Command {
-  const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
-  const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);
-  const offX = Math.abs(dx) > opp.w / 2;
-  const offY = Math.abs(dy) > opp.h / 2;
-  if (!offX || !offY) return cmd;
-  const bit = Math.abs(dy) <= Math.abs(dx) ? (dy > 0 ? Cmd.down : Cmd.up) : dx > 0 ? Cmd.right : Cmd.left;
-  return (cmd & ~MOVE) | bit;
-}
-
-/**
- * `cmd` without the attack press that would complete a primary and secondary super chord (FUN-DESIGN 2.12), when a
- * chord would start a super (a bar of meter, no super running): a new secondary press goes when primary is new too or
- * was pressed SUPER_CHORD_TICKS or fewer game ticks ago, then a new primary press goes on the same test against
- * secondary.
- */
-export function avoidChord(a: ArcadeView, cmd: Command): Command {
-  if (a.meter < SUPER_COST || a.superActive) return cmd;
-  const rise = cmd & ~a.prevCmd;
-  const recent = (age: number): boolean => age >= 0 && age <= SUPER_CHORD_TICKS;
-  if ((rise & Cmd.secondary) !== 0 && ((rise & Cmd.primary) !== 0 || recent(a.primaryAge))) return cmd & ~Cmd.secondary;
-  if ((rise & Cmd.primary) !== 0 && recent(a.secondaryAge)) return cmd & ~Cmd.primary;
-  return cmd;
-}
-
-/** Rock avoidance (FUN-DESIGN 2.15): the look-ahead step in px, how many `W.tick` ticks a chosen slide is held, and the line samples. */
-export const ARCADE_AI_ROCK_STEP = 8;
-export const ARCADE_AI_SLIDE_TICKS = 30;
-/** SIM_VERSION 83: the wall look-ahead, px. A wall only reverts the out-of-arena axis (walls slide), so it needs to cover just the smallest real step. */
-export const ARCADE_AI_WALL_PROBE = 3;
-const LINE_SAMPLES = 16;
-
-const hitsRock = (r: RockView, x: number, y: number, w: number, h: number): boolean =>
-  x < r.x + r.w && r.x < x + w && y < r.y + r.h && r.y < y + h;
-
-/** Does the box swept from (x, y) by (dx, dy) touch the rock? Exact for every per-axis step up to (dx, dy), where a rock stops the whole step. */
-const sweptHits = (r: RockView, x: number, y: number, w: number, h: number, dx: number, dy: number): boolean =>
-  hitsRock(r, dx < 0 ? x + dx : x, dy < 0 ? y + dy : y, w + Math.abs(dx), h + Math.abs(dy));
-
-/** The movement bits `cmd` holds, as a step (left/right and up/down cancel). */
-const stepOf = (cmd: Command): readonly [number, number] => [
-  ((cmd & Cmd.right) !== 0 ? ARCADE_AI_ROCK_STEP : 0) - ((cmd & Cmd.left) !== 0 ? ARCADE_AI_ROCK_STEP : 0),
-  ((cmd & Cmd.down) !== 0 ? ARCADE_AI_ROCK_STEP : 0) - ((cmd & Cmd.up) !== 0 ? ARCADE_AI_ROCK_STEP : 0),
-];
-
-/** The first rock on the straight line between the two centres (sampled at LINE_SAMPLES + 1 points), or undefined. */
-export function rockOnLine(self: FighterView, opp: FighterView, rocks: readonly RockView[]): RockView | undefined {
-  const cx = self.x + self.w / 2;
-  const cy = self.y + self.h / 2;
-  const dx = opp.x + opp.w / 2 - cx;
-  const dy = opp.y + opp.h / 2 - cy;
-  for (let i = 1; i < LINE_SAMPLES; i++) {
-    const px = cx + (dx * i) / LINE_SAMPLES;
-    const py = cy + (dy * i) / LINE_SAMPLES;
-    const r = rocks.find((k) => hitsRock(k, px, py, 0, 0));
-    if (r !== undefined) return r;
-  }
-  return undefined;
-}
-
-/** Slot names of the ArcadeTactics memory tuple; the order is the saved format (FRESH, save/load), never reorder. */
-const enum Mem {
-  superSince,
-  superReact,
-  threatSince,
-  threatReact,
-  plan,
-  guardAt,
-  style,
-  slideBits,
-  slideUntil,
-  hpChangeAt,
-  hpSum,
-  reflexAt,
-  reflexOk,
-  lastDist,
-  pressUntil,
-  gusts,
-  fatigue,
-  fatigueAt,
-  fatigueWindowAt,
-  lastHp,
-  runX,
-  runY,
-  runStill,
-  openAt,
-  want0,
-  want1,
-}
-
-type Memory = [
-  number, number, number, number, number, number, number, number, number, number,
-  number, number, number, number, number, number, number, number, number, number,
-  number, number, number, number, number, number,
-];
-const FRESH: Readonly<Memory> = [-1, 0, -1, 0, NO_PLAN, 0, -1, 0, 0, 0, 0, -1000, 0, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1000, ARCADE_AI_EASY_READY_DELAY, ARCADE_AI_EASY_READY_DELAY];
-
-/**
- * Run Away / Run Towards (SIM_VERSION 89, Normal and Hard; FUN-DESIGN 2.29). A ranged hero runs away once the foe is within
- * ARCADE_AI_RUN_NEAR_PX (centre Chebyshev distance) and breaks the run past ARCADE_AI_RUN_FAR_PX, when cornered, or after
- * ARCADE_AI_RUN_STILL_TICKS free ticks without moving; a melee hero runs in from CHARGE_AI_MIN_DIST while its Charge is on cooldown.
- */
-export const ARCADE_AI_RUN_NEAR_PX = 260;
-export const ARCADE_AI_RUN_FAR_PX = 520;
-export const ARCADE_AI_RUN_STILL_TICKS = 10;
-
-/** The 8 px of room a Run Away needs (RUN_EDGE_PX) to keep a component. */
-const RUN_ROOM_PX = 8;
-
-/** True when a Run Away from `opp` has nowhere to go: both components of the away step are blocked by the playfield edge (the sim's `runDirection` rule, without the perpendicular escape). */
-export function runCornered(self: FighterView, opp: FighterView, pf: { x: number; y: number; w: number; h: number }): boolean {
-  const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
-  const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);
-  const ax = Math.abs(dx);
-  const ay = Math.abs(dy);
-  const sx = ax * 2 <= ay ? 0 : dx > 0 ? -1 : dx < 0 ? 1 : 0;
-  const sy = ay * 2 <= ax ? 0 : dy > 0 ? -1 : dy < 0 ? 1 : 0;
-  const roomX = sx < 0 ? self.x - pf.x : pf.x + pf.w - self.x - self.w;
-  const roomY = sy < 0 ? self.y - pf.y : pf.y + pf.h - self.y - self.h;
-  return (sx === 0 || roomX < RUN_ROOM_PX) && (sy === 0 || roomY < RUN_ROOM_PX);
-}
-
-/** Game ticks without any HP change on the field after which the AI stops retreating and presses (no stalemates). */
-export const ARCADE_AI_STALE_TICKS = 400;
-/** Stage 2 (800 quiet ticks): half the defensive plans, no guard reflex, walk in even under threat, break 1v1 shot clashes. */
-export const ARCADE_AI_STALE2_TICKS = 800;
-/** Stage 3 (1100 quiet ticks, below the 1500-tick stalemate end): no defence, press every ready move. */
-export const ARCADE_AI_STALE3_TICKS = 1100;
-
-/** Within every 256 ticks, the tick from which a tag team's AI fires along a rock-cut line (WP-arcade-2v2-tune). */
-const SHOOT_FROM = 64;
-
-/**
- * Snag (FUN-DESIGN 2.20): the movement bit that faces `opp` along an axis where the SNAG_RANGE_PX x SNAG_WIDTH_PX throw
- * reaches it (its box overlaps the band along the axis, within range of `self`'s edge), else 0.
- */
-export function snagLane(self: FighterView, opp: FighterView): Command {
-  const dx = opp.x + opp.w / 2 - (self.x + self.w / 2);
-  const dy = opp.y + opp.h / 2 - (self.y + self.h / 2);
-  const gapX = Math.abs(dx) - (self.w + opp.w) / 2;
-  const gapY = Math.abs(dy) - (self.h + opp.h) / 2;
-  // Overlapped boxes: the rope starts at the thrower's edge, behind the foe, and misses (a wasted cooldown; WP-snag-tune).
-  if (gapX < 0 && gapY < 0) return 0;
-  if (Math.abs(dy) * 2 < SNAG_WIDTH_PX + opp.h && gapX < SNAG_RANGE_PX) return dx >= 0 ? Cmd.right : Cmd.left;
-  if (Math.abs(dx) * 2 < SNAG_WIDTH_PX + opp.w && gapY < SNAG_RANGE_PX) return dy >= 0 ? Cmd.down : Cmd.up;
-  return 0;
-}
-
-/** True when the two boxes overlap (the Snag rope would start behind the foe). */
-function boxesOverlap(a: FighterView, b: FighterView): boolean {
-  return Math.abs(b.x + b.w / 2 - (a.x + a.w / 2)) * 2 < a.w + b.w && Math.abs(b.y + b.h / 2 - (a.y + a.h / 2)) * 2 < a.h + b.h;
-}
 
 /** A melee hero closes in on a rooted foe until its Manhattan distance (corner to corner, px) is under this (WP-snag-tune). */
 const SNAG_CLOSE_PX = 100;
@@ -334,14 +118,14 @@ export class ArcadeTactics {
     // Easy opening grace (SIM_VERSION 97): starts on each round's first fight tick, ends early when the AI hero is hit.
     if (a.phase !== RoundPhase.fight) this.mem[Mem.openAt] = view.tick + 1;
     else if (view.self !== undefined && view.self.hp < this.mem[Mem.lastHp]) this.mem[Mem.openAt] = -1000;
-    const cmd = this.avoidTraps(view, a, this.kitUse(view, a, this.decide(view, a, base, shot)));
+    const cmd = avoidTraps(this.level, this.mem, view, a, kitUse(this.kit, this.mem, view, a, this.decide(view, a, base, shot)));
     const out = avoidChord(a, a.rocks.length === 0 || view.self === undefined || view.opponent === undefined ? cmd : this.slide(view.tick, view.self, view.opponent, a.rocks, cmd, a.partnerPm >= 0));
-    const zoned = this.hazard(view, a, this.runStep(view, a, this.wallHoldStep(view, a, this.footsies(view, a, this.zone(view, a, out)))));
+    const zoned = hazard(this.level, this.mem, view, a, runStep(this.level, this.mem, view, a, wallHoldStep(this.level, this.mem, view, a, footsies(this.level, this.mem, view, a, zone(this.level, this.mem, view, a, out)))));
     // A held charge bit never makes a new press: one pressed in the intro (no action then) is dropped, and holding it on makes both
     // melee heroes stand forever (1v1 Arcade stalemates from tick 0). Release for a tick after a press so the next one is an edge.
     const released = (zoned & Cmd.charge) !== 0 && (a.prevCmd & Cmd.charge) !== 0 ? zoned & ~Cmd.charge : zoned;
-    const withElem = this.elemental(view, a) ? released | Cmd.elemental : released;
-    const full = this.cleanse(view, a) ? withElem | Cmd.cleanse : withElem;
+    const withElem = elemental(this.level, view, a) ? released | Cmd.elemental : released;
+    const full = cleanse(this.level, view, a) ? withElem | Cmd.cleanse : withElem;
     // Crowd control (flag withCrowdControl; a no-op without `selfCc` / `slotCc`): mash out of a daze, quick-rise from a knockdown,
     // and never press an ability whose CC rider the foe is immune to.
     const escape = ccEscape(this.level, a);
@@ -371,241 +155,6 @@ export class ArcadeTactics {
     return out;
   }
 
-  /**
-   * Kit use (C1): the Classic AI presses every ready secondary and never a non-attack primary, so a ring, a heal, a hop or an armour
-   * went off at random. Here each is gated on its moment (see KitKind) and, for the ones that need the foe near, pressed when
-   * it is; no draw, no memory. Dash, guard, super, charge and trap commands, the Snag slot and a stunned or frozen hero are left alone.
-   */
-  private kitUse(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const opp = view.opponent;
-    if (self === undefined || opp === undefined || (this.kit[0] === 'none' && this.kit[1] === 'none')) return cmd;
-    // A stale fight (no HP change for ARCADE_AI_STALE_TICKS) gets the Classic AI's presses back: a gated kit must never hold a stalemate.
-    if (view.tick - this.mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
-    const far = Math.abs(opp.x - self.x) + Math.abs(opp.y - self.y);
-    const threat = soonestShot(self, a.shots, ARCADE_AI_LOOKAHEAD) !== undefined;
-    const field = arcadePlayfield();
-    const cornered =
-      self.x - field.x < ARCADE_AI_KIT_CORNER_PX || field.x + field.w - (self.x + self.w) < ARCADE_AI_KIT_CORNER_PX ||
-      self.y - field.y < ARCADE_AI_KIT_CORNER_PX || field.y + field.h - (self.y + self.h) < ARCADE_AI_KIT_CORNER_PX;
-    const busy = (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0;
-    const can = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0 && !busy && a.phase === RoundPhase.fight;
-    let out = cmd;
-    for (let slot = 0; slot < 2; slot++) {
-      const kind = this.kit[slot];
-      if (kind === undefined || kind === 'none' || slot === a.snagSlot) continue;
-      const bit = slot === 0 ? Cmd.primary : Cmd.secondary;
-      const want =
-        kind === 'omni' ? far < ARCADE_AI_KIT_OMNI_PX
-        : kind === 'heal' ? self.hp * 1000 < ARCADE_AI_KIT_HEAL_BELOW_PM * self.maxHp && !threat
-        : kind === 'hop' ? far < ARCADE_AI_KIT_HOP_PX || (cornered && far < ARCADE_AI_KIT_CORNER_FOE_PX)
-        : far < ARCADE_AI_KIT_HIDE_PX;
-      if (!want) out &= ~bit;
-      else if (can && kind !== 'heal' && (view.cooldowns[slot] ?? 1) === 0) out |= bit;
-    }
-    return out;
-  }
-
-  /**
-   * Zoning (SIM_VERSION 44; Normal and Hard; ideas/brainstorm/ranged-heroes-fight-at-melee-range): the last word on a ranged
-   * Zoner's or Turtle's walk (Rushdown, and any hero in a stale fight, still closes in). In the fight and free, a command that
-   * is not a dash, guard, super, charge or trap press loses its step towards the foe along the dominant axis inside the zoning
-   * band (`zoneStep`), so a ranged hero fires from range and stays out of arm's reach, whatever rule (a rock slide, a combo
-   * step, a dodge) asked for the step. Shots keep their line: the shot auto-faces the foe. Off while the hero has a living partner to tag in
-   * (`partnerPm >= 0`, SIM_VERSION 48): two ranged heroes a side kept each other out of range and 2v2 rounds ran to the timer.
-   */
-  private zone(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const opp = view.opponent;
-    if (self === undefined || opp === undefined || this.level < AI_NORMAL || a.chargeIn !== -1 || a.partnerPm >= 0) return cmd;
-    if (a.phase !== RoundPhase.fight || a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-    if (view.tick - this.mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap | Cmd.run)) !== 0) return cmd;
-    return zoneStep(self, opp, cmd, arcadePlayfield(), a.oppStun !== 0 || a.oppRooted !== 0);
-  }
-
-  /**
-   * Footsies (SIM_VERSION 107, Hard only; `footsieStep` in arcade-footsies.ts): committed steps, a whiff punish and a ranged close-in.
-   * Same gates as `zone` (fight, free, not stale); no draw and no memory.
-   */
-  private footsies(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const opp = view.opponent;
-    if (self === undefined || opp === undefined || this.level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
-    if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-    if (view.tick - this.mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
-    const ranged = a.chargeIn === -1;
-    if (ranged && a.partnerPm >= 0) return cmd;
-    const punishable = (opp.flags & EntityFlag.frozen) !== 0 && a.oppStun === 0 && a.oppRooted === 0 && a.combo === 0 && a.oppCombo === 0;
-    return footsieStep(self, opp, cmd, { tick: view.tick, prevCmd: a.prevCmd, ranged, punishable });
-  }
-
-  /**
-   * Wall hold (SIM_VERSION 85, Hard only): the last word on the walk of a free Hard hero whose foe is pinned at a side wall
-   * (`wallHold`): it keeps a gap, steps out of any overlap even while the foe is stunned or rooted, and stops walking in. Off in the
-   * intro, while stunned, frozen or in a super, after ARCADE_AI_STALE_TICKS without damage (the stalemate escape), and for a dash,
-   * guard, super, charge or trap command. No draw and no memory, so the other rules draw as before; Normal and Easy are untouched.
-   */
-  private wallHoldStep(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const opp = view.opponent;
-    if (self === undefined || opp === undefined || this.level < AI_HARD || a.phase !== RoundPhase.fight) return cmd;
-    if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-    if (view.tick - this.mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS || (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap)) !== 0) return cmd;
-    return wallHold(self, opp, cmd, arcadePlayfield(), a.chargeIn === -1, a.wallExtra ?? 0);
-  }
-
-  /**
-   * Run Away / Run Towards (SIM_VERSION 89, FUN-DESIGN 2.29; Normal and Hard, never Easy; no draw, so no other rule's draw moves). Not
-   * running: a free hero with Run ready presses it (a ranged hero when the foe is within ARCADE_AI_RUN_NEAR_PX and it is not cornered, never
-   * Rushdown and never in a stale fight; a melee hero from CHARGE_AI_MIN_DIST while its Charge is on cooldown), never onto a stunned foe or
-   * on a command that is a dash, guard, super, charge, trap, tag or weather press. The press carries no direction (a rising direction on
-   * the same tick would win over the run). Running: no direction bits (they would break it), attacks go on; a ranged run ends with
-   * one direction press (the base AI's own, else one towards the foe) when the foe is past ARCADE_AI_RUN_FAR_PX, the hero is cornered or has not
-   * moved for ARCADE_AI_RUN_STILL_TICKS free ticks, and any run ends so when the foe is stunned (the combo rules take over).
-   */
-  private runStep(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const opp = view.opponent;
-    const m = this.mem;
-    if (self === undefined || opp === undefined || a.runIn === undefined) return cmd;
-    const running = a.running === true;
-    const free = a.selfStun === 0 && !a.superActive && (self.flags & EntityFlag.frozen) === 0 && a.selfRooted === 0;
-    if (running && free && a.freeze === 0) m[Mem.runStill] = self.x === m[Mem.runX] && self.y === m[Mem.runY] ? m[Mem.runStill] + 1 : 0;
-    else if (!running) m[Mem.runStill] = 0;
-    m[Mem.runX] = self.x;
-    m[Mem.runY] = self.y;
-    if (this.level < AI_NORMAL) return cmd;
-    const busy = (cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap | Cmd.swap1 | Cmd.swap2 | Cmd.weather)) !== 0;
-    const dist = centreDist(self, opp);
-    const away = a.runAway === true;
-    if (running) {
-      if (busy) return cmd;
-      const stop = a.oppStun !== 0 || (away && (dist > ARCADE_AI_RUN_FAR_PX || m[Mem.runStill] >= ARCADE_AI_RUN_STILL_TICKS || runCornered(self, opp, arcadePlayfield())));
-      if (!stop) return cmd & ~MOVE;
-      m[Mem.runStill] = 0;
-      return (cmd & MOVE) !== 0 ? cmd : cmd | (toward(self, opp) || Cmd.left);
-    }
-    if (busy || a.runIn !== 0 || (a.prevCmd & Cmd.run) !== 0 || a.phase !== RoundPhase.fight || !free || a.oppStun !== 0) return cmd;
-    if (view.tick - m[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
-    const want = away
-      ? dist <= ARCADE_AI_RUN_NEAR_PX && m[Mem.style] !== RUSHDOWN && !runCornered(self, opp, arcadePlayfield())
-      : a.chargeIn > 0 && dist >= CHARGE_AI_MIN_DIST;
-    return want ? (cmd & ~MOVE) | Cmd.run : cmd;
-  }
-
-  /**
-   * Hazard dodge (stage hazards, systems/arcade/hazard.ts): while a hazard warns (`strikeIn > 0`) and at least the level's
-   * reaction (ARCADE_AI_KNOBS[0], counted in game ticks from the warning's start) has passed, a free, unrooted fighter in
-   * the fight replaces its movement with the shortest way out of the warned box (`hazardExit`; attacks ride along, the
-   * aim auto-faces the foe), or, outside it, drops a step into it (`hazardKeepOut`). A guard, dash, super, charge or trap
-   * command is left alone, and Easy acts only in the first half of every 256 ticks (ARCADE_AI_EASY_TRAP_BLIND). The tide's
-   * box is the whole field, so it changes nothing there. No draw and no memory, so the other rules draw as before.
-   */
-  private hazard(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    const hz = a.hazard;
-    if (self === undefined || hz === undefined || hz.strikeIn === 0 || a.phase !== RoundPhase.fight) return cmd;
-    if (a.selfStun !== 0 || a.superActive || a.selfRooted !== 0 || (self.flags & EntityFlag.frozen) !== 0) return cmd;
-    if ((cmd & (Cmd.dash | Cmd.guard | Cmd.super | Cmd.charge | Cmd.trap | Cmd.run)) !== 0) return cmd;
-    if (this.level === AI_EASY && (view.tick & 255) >= ARCADE_AI_EASY_TRAP_BLIND) return cmd;
-    if (hazardWarnTicks(hz.kind) - hz.strikeIn < ARCADE_AI_KNOBS[this.level][0]) return cmd;
-    const exit = hazardExit(self, hz, arcadePlayfield());
-    return (cmd & ~MOVE) | (exit !== 0 ? exit : hazardKeepOut(self, hz, cmd & MOVE));
-  }
-
-  /**
-   * The elemental press (FUN-DESIGN 2.24, `elementalSensible`): in the fight, free (not stunned, not in its super, not
-   * frozen) and a fresh press (the bit was up last tick, so a held bit never swallows the edge). It rides on any command.
-   */
-  private elemental(view: ObservationView, a: ArcadeView): boolean {
-    const self = view.self;
-    const opp = view.opponent;
-    if (self === undefined || opp === undefined || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.elemental) !== 0) return false;
-    if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return false;
-    return elementalSensible(this.level, a, (self.hp * 1000) / self.maxHp, centreDist(self, opp));
-  }
-
-  /** The common Cleanse press (`cleanseSensible`): in the fight, free, and a fresh press (the bit was up last tick). */
-  private cleanse(view: ObservationView, a: ArcadeView): boolean {
-    const self = view.self;
-    if (self === undefined || a.phase !== RoundPhase.fight || (a.prevCmd & Cmd.cleanse) !== 0) return false;
-    if (a.selfStun !== 0 || a.superActive || (self.flags & EntityFlag.frozen) !== 0) return false;
-    return cleanseSensible(this.level, a, (self.hp * 1000) / self.maxHp);
-  }
-
-  /**
-   * Rock avoidance (FUN-DESIGN 2.15; `a.rocks` is empty for an earth fighter, which walks over them). A move whose next
-   * step would enter a rock, or an attack along a line a rock cuts (the shot would be wasted), starts a slide: the
-   * movement along the other axis towards the nearer free side of the rock (up or left on a tie), kept together with
-   * the move along the blocked axis and held ARCADE_AI_SLIDE_TICKS ticks (so the base AI's alignment cannot pull it
-   * straight back), ending early when the step is not free. A fighter already inside a rock walks out as it is. Guard
-   * and super commands are left alone; a dash that would run into a rock loses its dash bit and is slid as a walk.
-   * SIM_VERSION 83 (Hard only; Normal and Easy keep the point test): a step is tested as the box swept over the whole look-ahead (a real step of 1-3 px can touch a rock corner
-   * the 8 px end box clears, which wedged fighters), and a wall only needs ARCADE_AI_WALL_PROBE px of room (walls slide).
-   */
-  private slide(tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
-    // Normal and Easy keep the SIM 82 point test (the balance numbers are tuned on it); only Hard sweeps.
-    const hard = this.level >= AI_HARD;
-    if ((cmd & (hard ? Cmd.guard | Cmd.super : Cmd.guard | Cmd.dash | Cmd.super)) !== 0 || rocks.some((r) => hitsRock(r, self.x, self.y, self.w, self.h))) return cmd;
-    const [cx, cy] = stepOf(cmd & MOVE);
-    if ((cmd & Cmd.dash) !== 0) {
-      // A dash into a rock is reverted every tick (SIM_VERSION 83): walk it round the rock instead.
-      if (!rocks.some((r) => sweptHits(r, self.x, self.y, self.w, self.h, cx, cy))) return cmd;
-      cmd &= ~Cmd.dash;
-    }
-    const m = this.mem;
-    const pf = arcadePlayfield();
-    const free = (bits: Command): boolean => {
-      const [dx, dy] = stepOf(bits);
-      const x = self.x + (hard ? Math.sign(dx) * ARCADE_AI_WALL_PROBE : dx);
-      const y = self.y + (hard ? Math.sign(dy) * ARCADE_AI_WALL_PROBE : dy);
-      return x >= pf.x && y >= pf.y && x + self.w <= pf.x + pf.w && y + self.h <= pf.y + pf.h && !rocks.some((r) => (hard ? sweptHits(r, self.x, self.y, self.w, self.h, dx, dy) : hitsRock(r, x, y, self.w, self.h)));
-    };
-    // A tag team (a living partner) shoots on from SHOOT_FROM of every 256 ticks even along a line a rock cuts: two sides
-    // that both refuse a wasted shot and slide about can otherwise never trade a hit (2v2 stalemates).
-    const shoots = tagTeam && (tick & 255) >= SHOOT_FROM;
-    const wasted = (cmd & ATTACK) !== 0 && !shoots ? rockOnLine(self, opp, rocks) : undefined;
-    const out = (bits: Command): Command => (cmd & ~(MOVE | (wasted !== undefined ? ATTACK : 0))) | bits;
-    if (m[Mem.slideBits] !== 0 && tick < m[Mem.slideUntil] && free(m[Mem.slideBits])) return out(m[Mem.slideBits]);
-    m[Mem.slideBits] = 0;
-    const [sx, sy] = [cx, cy];
-    const blocker = sx === 0 && sy === 0 ? undefined : rocks.find((r) => (hard ? sweptHits(r, self.x, self.y, self.w, self.h, sx, sy) : hitsRock(r, self.x + sx, self.y + sy, self.w, self.h)));
-    const rock = blocker ?? wasted;
-    if (rock === undefined) return cmd;
-    // The axis of the move (the opponent's side when standing still) and the other axis to slide along.
-    const dxo = opp.x + opp.w / 2 - (self.x + self.w / 2);
-    const horizontal = sx !== 0 || (sy === 0 && Math.abs(dxo) >= Math.abs(opp.y - self.y));
-    const keep = horizontal ? (sx !== 0 ? cmd & (Cmd.left | Cmd.right) : dxo > 0 ? Cmd.right : Cmd.left) : cmd & (Cmd.up | Cmd.down);
-    const [lo, hi] = horizontal ? [Cmd.up, Cmd.down] : [Cmd.left, Cmd.right];
-    const toLo = horizontal ? self.y + self.h - rock.y : self.x + self.w - rock.x;
-    const toHi = horizontal ? rock.y + rock.h - self.y : rock.x + rock.w - self.x;
-    const [first, second] = toLo <= toHi ? [lo, hi] : [hi, lo];
-    for (const bits of [keep | first, first, keep | second, second]) {
-      if (!free(bits)) continue;
-      m[Mem.slideBits] = bits;
-      m[Mem.slideUntil] = tick + ARCADE_AI_SLIDE_TICKS;
-      return out(bits);
-    }
-    return cmd;
-  }
-
-  /**
-   * Trap avoidance (WP 39c): a move whose next step enters a foe trap's trigger square becomes a dash across it (Normal
-   * and Hard, a Fire Bomb or Spike that arms after the dash, the dash ready) or a lateral nudge round it (`trapNudge`).
-   * Guard, dash, super and charge commands are left alone, Easy walks on in the second half of every 256 ticks, and
-   * everyone walks on in a stale fight (ARCADE_AI_STALE_TICKS without an HP change).
-   */
-  private avoidTraps(view: ObservationView, a: ArcadeView, cmd: Command): Command {
-    const self = view.self;
-    if (self === undefined || a.traps.length === 0 || (cmd & (Cmd.guard | Cmd.dash | Cmd.super | Cmd.charge)) !== 0) return cmd;
-    if (this.level === AI_EASY && (view.tick & 255) >= ARCADE_AI_EASY_TRAP_BLIND) return cmd;
-    // A stale fight walks on through foe traps: two sides stepping round traps can otherwise never trade a hit.
-    if (view.tick - this.mem[Mem.hpChangeAt] >= ARCADE_AI_STALE_TICKS) return cmd;
-    const t = trapOnStep(self, a.traps, cmd);
-    if (t === undefined) return cmd;
-    if (a.dashIn === 0 && a.selfStun === 0 && trapDashable(this.level, t)) return Cmd.dash | (cmd & MOVE);
-    return (cmd & ~MOVE) | trapNudge(self, a.traps, t, cmd, arcadePlayfield());
-  }
 
   /**
    * Follow-up memory (WP 39f): opens the press window [14] when the foe stands in an own armed Puddle, or when the count
@@ -808,6 +357,11 @@ export class ArcadeTactics {
       }
     }
     return cmd;
+  }
+
+  /** Rock slide (`slide` in arcade-movement.ts); kept as a method for the rock tests. */
+  private slide(tick: number, self: FighterView, opp: FighterView, rocks: readonly RockView[], cmd: Command, tagTeam: boolean): Command {
+    return slide(this.level, this.mem, tick, self, opp, rocks, cmd, tagTeam);
   }
 
   save(): AgentState {
