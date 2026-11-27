@@ -25,3 +25,4 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 12. [src/core/net/session.ts](../done/refactor-split-net-session.md) (done, now 497 lines; `session-types.ts`, `tick-buf.ts`, `hash-log.ts`, `event-surface.ts`, `advantage.ts`, `command-log.ts`, `batch-check.ts`)
 13. [src/core/agents/scripted-ai/arcade-ai.ts](../done/refactor-split-scripted-ai-arcade-ai.md) (done, now 197 lines; `arcade-ai-knobs.ts` 125, `arcade-ai-trap.ts` 163, `arcade-ai-wall.ts` 100, `arcade-ai-cc.ts` 50)
 14. [src/core/data/arcade.ts](../done/refactor-split-data-arcade.md) (done, now 476 lines; `arcade-traps.ts` 107)
+15. [tools/sim/run-match.ts](../done/refactor-split-tools-run-match.md) (done, now 160 lines; `run-match-types.ts` 109, `run-match-agents.ts` 230, `run-match-sim.ts` 153, `run-match-tournament.ts` 227)
