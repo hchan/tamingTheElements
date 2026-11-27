@@ -4,6 +4,7 @@ import { CHARACTERS } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { lessonsFor } from './ability-lessons';
+import { DEFAULT_BINDINGS, rebind, setBindings } from '../../game/platform/input/bindings';
 import { heroLessonBlock } from './hero-lesson';
 import { heroGrid, heroPanel } from './hero-panel';
 
@@ -12,6 +13,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setBindings(DEFAULT_BINDINGS);
   document.body.replaceChildren();
 });
 
@@ -26,6 +28,12 @@ describe('heroLessonBlock', () => {
     const rows = b?.querySelectorAll('.heroLessonRow') ?? [];
     expect(rows.length).toBe(lessonsFor(FIARA).filter(Boolean).length);
     for (const r of rows) expect(r.querySelector('.heroLessonTip')?.textContent).toMatch(/^Try: ./);
+  });
+  it('shows the live key and pad prompt for each ability box, following rebinds', () => {
+    const heads = (): string[] => [...(heroLessonBlock(FIARA)?.querySelectorAll('.heroLessonName') ?? [])].map((h) => h.textContent);
+    expect(heads()[0]).toContain('(1 / A)');
+    setBindings(rebind(DEFAULT_BINDINGS, 'slot1', ['KeyJ']));
+    expect(heads()[0]).toContain('(J / A)');
   });
   it('the hero panel shows it after the abilities', () => {
     const p = heroPanel();
