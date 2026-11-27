@@ -19,6 +19,12 @@ describe('koPunchZoom', () => {
     expect(koPunchZoom(KO_PUNCH_MS / 2, false)).toBeCloseTo(KO_PUNCH_ZOOM, 6);
     expect(koPunchZoom(KO_PUNCH_MS / 2, true)).toBe(1);
   });
+  it('is clearly visible at the peak (QA r19: above 1.05x) and rises then falls', () => {
+    expect(KO_PUNCH_ZOOM).toBeGreaterThan(1.05);
+    expect(koPunchZoom(KO_PUNCH_MS / 2, false)).toBeGreaterThan(1.05);
+    expect(koPunchZoom(KO_PUNCH_MS * 0.25, false)).toBeLessThan(koPunchZoom(KO_PUNCH_MS * 0.5, false));
+    expect(koPunchZoom(KO_PUNCH_MS * 0.75, false)).toBeLessThan(koPunchZoom(KO_PUNCH_MS * 0.5, false));
+  });
 });
 
 describe('koWashStrength', () => {
