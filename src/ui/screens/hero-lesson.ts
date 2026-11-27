@@ -24,6 +24,10 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
     if (!box.open) return;
     markHeroLessonDone(id);
     chip.hidden = false;
+    // The hero grid tile (if built) gets its chip now too.
+    for (const t of document.querySelectorAll<HTMLElement>('.heroTile')) {
+      if (t.dataset['hero'] === id && !t.querySelector('.heroTileDone')) t.append(tileDoneChip());
+    }
   });
   const list = el('ul', 'heroLessonList');
   for (const r of rows) {
@@ -35,4 +39,9 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
   }
   box.append(list);
   return box;
+}
+
+/** Small "Done" chip on a hero grid tile (visible text, so it never relies on colour alone). */
+export function tileDoneChip(): HTMLElement {
+  return el('span', 'heroTileDone', 'Done');
 }
