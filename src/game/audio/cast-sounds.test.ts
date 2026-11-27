@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES } from '@core/index';
 import legacySounds from '../../../tests/fixtures/legacy/ability-sounds.json';
 import type { RenderView } from '@core/index';
-import { CastDetector, castSoundFor } from './cast-sounds';
+import { CastDetector, ReadyChimeThrottle, ReadyDetector, castSoundFor } from './cast-sounds';
 
 function viewWith(ready: number, sprite = 'fireBlast'): RenderView {
   return {
@@ -60,4 +60,46 @@ describe('cast sounds per ability vs legacy abilities.js', () => {
       expect(castSoundFor(sprite)).toBe(sprite === 'capture' ? undefined : (expected ?? undefined));
     });
   }
+});
+
+describe('ReadyChimeThrottle', () => {
+  it('is silent on first sight, chimes once when the cooldown ends, not again', () => {
+    const t = new ReadyChimeThrottle();
+    expect(t.update('0:0:a', 100, 50)).toBe(false); // first sight, cooling
+    expect(t.update('0:0:a', 100, 99)).toBe(false);
+    expect(t.update('0:0:a', 100, 100)).toBe(false); // the first-sight cooldown stays silent
+    expect(t.update('0:0:a', 200, 100)).toBe(false); // cast: cooling
+    expect(t.update('0:0:a', 200, 199)).toBe(false);
+    expect(t.update('0:0:a', 200, 200)).toBe(true);
+    expect(t.update('0:0:a', 200, 201)).toBe(false);
+  });
+  it('a reset to an already-ready slot (new round) is silent', () => {
+    const t = new ReadyChimeThrottle();
+    t.update('k', 0, 0);
+    t.update('k', 500, 10);
+    expect(t.update('k', 0, 20)).toBe(false);
+    expect(t.update('k', 0, 21)).toBe(false);
+  });
+  it('holds a per-slot minimum gap and keeps slots independent', () => {
+    const t = new ReadyChimeThrottle(25);
+    t.update('a', 0, 0);
+    t.update('b', 0, 0);
+    t.update('a', 10, 1);
+    expect(t.update('a', 10, 10)).toBe(true);
+    t.update('a', 20, 11); // recast at once
+    expect(t.update('a', 20, 20)).toBe(false); // 10 ticks after the last chime
+    t.update('b', 15, 5);
+    expect(t.update('b', 15, 15)).toBe(true);
+  });
+});
+
+describe('ReadyDetector', () => {
+  it('reports the team of a slot that turned ready', () => {
+    const d = new ReadyDetector();
+    const v = (ready: number, tick: number): RenderView => ({ tick, actionBar: (team: number) => (team === 1 ? { abilities: [{ sprite: 'x', readyTick: ready }] } : undefined) }) as unknown as RenderView;
+    expect(d.detect(v(0, 0))).toEqual([]);
+    expect(d.detect(v(40, 1))).toEqual([]);
+    expect(d.detect(v(40, 40))).toEqual([1]);
+    expect(d.detect(v(40, 41))).toEqual([]);
+  });
 });

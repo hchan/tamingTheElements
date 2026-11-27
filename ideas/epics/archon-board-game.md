@@ -24,7 +24,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
 - [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
 - [archon-projectile-steering](../brainstorm/archon-projectile-steering.md)
-- [archon-turn-sound-chimes](../brainstorm/archon-turn-sound-chimes.md)
+- [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
 - [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
 
 ## Bundles (2026-11-17)
@@ -59,7 +59,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-4 Board AI, steering and sound
 
-- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../brainstorm/archon-projectile-steering.md), [archon-turn-sound-chimes](../brainstorm/archon-turn-sound-chimes.md)
+- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../brainstorm/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
 - Size: M
 - Shared files: src/core/board/*, src/core/agents/*, src/game/audio/*
 - Flags: SIM, OWNER-GATED

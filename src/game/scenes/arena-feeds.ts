@@ -4,6 +4,7 @@ import { heroName } from '../hud/tag-fx';
 import { cleanseClockOf } from '../hud/cleanse-clock';
 import type { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
+import type { RefusalAudio } from '../audio/arcade-audio';
 import type Phaser from 'phaser';
 import { Announcer, LOW_HEALTH, LowHealthWatch, announcementsFor, tagNotReady } from '../a11y/announcer';
 import { LowLifeVignette } from '../fx/low-life-vignette';
@@ -54,6 +55,9 @@ export function playCasts(casts: CastDetector, audioOf: ArenaAudio | undefined, 
     });
     playSfx('cast', element);
   }
+  // Ready-again chimes (the Arcade synth layer is absent in Classic, where this is a no-op; it respects mute and volume).
+  const chime = (audio as RefusalAudio).abilityReady;
+  for (const team of casts.ready.detect(view)) chime?.(team);
 }
 
 /** Feeds the screen-reader live region with match events. */

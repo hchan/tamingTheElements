@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
-import { CUES, KO, ELEMENTAL_CAST, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -47,7 +47,7 @@ const QUIET = 0.0001;
 let liveNodes = 0;
 
 /** The refusal cue the layers hang on the manager while mounted (the Arena reads it without importing this chunk). */
-export type RefusalAudio = AudioManager & { refuse?: () => void };
+export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void };
 
 export interface ArcadeAudioState {
   readonly mounted: boolean;
@@ -135,6 +135,11 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     if (!audio.muted && audio.isUnlocked && !hidden()) play('denied', 1, 1);
   };
 
+  (audio as RefusalAudio).abilityReady = (team: number): void => {
+    now = synth.currentTime;
+    if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
+  };
+
   const base = audio.consume.bind(audio);
   audio.consume = (events: readonly SimEvent[]): void => {
     base(events);
@@ -171,6 +176,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     // The manager plays the sound map alone again.
     audio.consume = base;
     delete (audio as RefusalAudio).refuse;
+    delete (audio as RefusalAudio).abilityReady;
     states.delete(audio);
     voices.clear();
     out.disconnect();

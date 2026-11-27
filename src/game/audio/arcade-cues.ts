@@ -62,8 +62,10 @@ export const CUES = {
   ccResist: [[0, 1200, 1200, 50, 0.15], [0, 900, 900, 60, 0.12, 60]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
   heartbeat: [[0, 70, 45, 110, 0.55], [0, 62, 40, 130, 0.4, 150]],
-  /** Reload chime (ideas/brainstorm/archon-turn-sound-chimes): the player's elemental ability is ready again; two soft high notes. */
+  /** Reload chime (ideas/done/archon-turn-sound-chimes): the player's elemental ability is ready again; two soft high notes. */
   ready: [[0, 1568, 1568, 120, 0.12], [0, 2093, 2093, 170, 0.09, 70]],
+  /** An ability slot is ready again (ReadyChimeThrottle): one soft low-key tick, quieter than the elemental `ready`; pitched by team. */
+  readyAbility: [[0, 988, 988, 90, 0.07], [0, 1319, 1319, 120, 0.05, 55]],
   /** A refused action (a swap while stunned or cooling down): two short low buzzes, never a stinger. */
   denied: [[2, 150, 120, 70, 0.3], [2, 150, 120, 70, 0.3, 100]],
   sun: [[1, 523, 523, 140, 0.2], [1, 659, 659, 140, 0.2, 90], [1, 784, 784, 220, 0.2, 180]],
@@ -166,6 +168,8 @@ export const LOSS_PITCH = 0.75;
 
 /** The player's team (index 0, as `winner === 0` above); only its elemental reload chimes. */
 export const READY_TEAM = 0;
+/** Ability ready chime pitch by team: the player's side bright, the opponent's a fourth lower (Archon II: pitch by side). */
+export const READY_PITCH: readonly number[] = [1, 0.75];
 /** Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in ms: `ELEMENTAL_COOLDOWN_TICKS` at 20 ms a tick (a test pins this to the data). */
 export const ELEMENTAL_READY_MS: readonly number[] = [0, 35000, 25000, 35000, 35000];
 
