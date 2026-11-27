@@ -48,6 +48,7 @@
     "fire-blast-fade-shot.spec.ts": { "sec": 12, "tests": 1 },
     "first-run-hint.spec.ts": { "sec": 28, "tests": 4 },
     "floor-backgrounds.spec.ts": { "sec": 28, "tests": 5 },
+    "foe-tray-shot.spec.ts": { "sec": 9, "tests": 1 },
     "fx-map-sprites.spec.ts": { "sec": 15, "tests": 3 },
     "ghost-bar-shot.spec.ts": { "sec": 55, "tests": 3 },
     "guide.spec.ts": { "sec": 1, "tests": 1 },

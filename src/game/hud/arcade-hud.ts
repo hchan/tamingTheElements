@@ -80,6 +80,8 @@ export class ArcadeHudModel {
   readonly numbers: readonly DamageNumber[];
   readonly combos: readonly [ComboShown, ComboShown];
   readonly meters: readonly [MeterShown, MeterShown] = [{ value: 0, full: 0 }, { value: 0, full: 0 }];
+  /** The foe's ability, Dash cooldowns (view only; foe-tray.ts builds and draws them). */
+  foe: readonly { readonly name: string; readonly left: number }[] = [];
   private next = 0;
 
   /** The slot the next number takes, so it is also the oldest live one: walking slots from here goes oldest first. */
@@ -134,7 +136,8 @@ export class ArcadeHudModel {
   }
 
   /** Advances by `ms`. `hits`, `damage` and `meter` are the live combo and hyper meter per team (RenderView.arcade()). */
-  update(ms: number, hits: readonly number[], damage: readonly number[], meter: readonly number[] = NO_METER): void {
+  update(ms: number, hits: readonly number[], damage: readonly number[], meter: readonly number[] = NO_METER, foe: ArcadeHudModel['foe'] = []): void {
+    this.foe = foe;
     for (let team = 0; team < this.meters.length; team++) {
       const m = this.meters[team];
       if (!m) continue;
