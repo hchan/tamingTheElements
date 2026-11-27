@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { POP_CEIL_FLOOR, POP_CEIL_PAD, POP_LANE_PX, POP_NUMBER_CLEAR_PX, POP_MAX_LANES, popCeil, popLaneLift, clearOfChips, benchRects } from './pop-lanes';
+import { POP_CEIL_FLOOR, POP_CEIL_PAD, POP_LANE_PX, POP_NUMBER_CLEAR_PX, POP_MAX_LANES, popCeil, popLaneLift, clearOfChips, benchRects, clearOfRectLists } from './pop-lanes';
 import { chipRect, tagPill } from '../hud/slim-hud';
 import { SCRIM_BOTTOM } from '../hud/slim-hud';
 
@@ -85,5 +85,17 @@ describe('benchRects', () => {
     expect(popCeil(out, pill.x, pill.x + pill.w)).toBe(r.y + r.h + POP_CEIL_PAD);
     expect(popCeil(out, pill.x, pill.x + pill.w)).toBeGreaterThan(POP_CEIL_FLOOR);
     expect(popCeil(out, 900, 960)).toBe(POP_CEIL_FLOOR);
+  });
+});
+
+describe('clearOfRectLists', () => {
+  it('lifts a word above a pop rect, and above a call-out that the first lift runs into', () => {
+    const pop = { x: 90, y: 80, w: 40, h: 30 };
+    const callout = { x: 80, y: 40, w: 60, h: 30 };
+    expect(clearOfRectLists(100, 100, 20, 20, [[pop]], 4)).toBe(76);
+    expect(clearOfRectLists(100, 100, 20, 20, [[pop], [callout]], 4)).toBe(36);
+  });
+  it('leaves a clear word and missing lists alone', () => {
+    expect(clearOfRectLists(100, 100, 20, 20, [undefined, [{ x: 400, y: 0, w: 10, h: 10 }]], 4)).toBe(100);
   });
 });

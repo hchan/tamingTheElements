@@ -3,8 +3,9 @@ import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
-import { popCeil, popLaneLift } from './pop-lanes';
-import { CHIP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { clearOfRectLists, popCeil, popLaneLift } from './pop-lanes';
+import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
+import { easeToward } from '../hud/avoid-rects';
 import { viewHeight, viewWidth } from '../boot/viewport';
 import { GORE_COLOR, GORE_POP, GORE_SPRITE, GORE_TICKS, HIDE_COLOR, HIDE_POP, HIDE_SPRITE, HIDE_TICKS, forgeGore, moltenHide } from './brazgor-fx';
 import { BITE_COLOR, BITE_POP, BITE_SPRITE, BITE_TICKS, SPRAY_COLOR, SPRAY_POP, SPRAY_SPRITE, SPRAY_TICKS, cinderSpray, emberBite } from './kindrel-fx';
@@ -51,6 +52,9 @@ interface Pop {
   y: number;
   /** Lane lift (px): stacked above other live pops near it. */
   lift: number;
+  /** Extra lift (px) that clears the white damage pops and call-outs: a ratchet, eased in (`clrShown`) rather than snapped. */
+  clr?: number;
+  clrShown?: number;
   born: number;
   text?: Phaser.GameObjects.Text;
   /** Waits for the centre lane (banner-lanes.ts) while the super cut-in or a round banner is up. */
@@ -400,6 +404,13 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
       if (head) { p.x = head.x; p.y = head.y - 8; }
       // Stay below the scrim and the status chips (they draw over the Arena): clamp the word's top to the chips' bottom.
       let bottom = p.y - p.lift + look.dy;
+      {
+        const reg = arena.registry;
+        const free = clearOfRectLists(p.x, bottom, p.text.displayWidth / 2, p.text.displayHeight, [reg.get(POP_RECTS_KEY) as HudRect[] | undefined, reg.get(CALLOUT_RECTS_KEY) as HudRect[] | undefined], NUMBER_POP_GAP);
+        p.clr = Math.max(p.clr ?? 0, bottom - free);
+        p.clrShown = easeToward(p.clrShown ?? p.clr, p.clr, dt * 20, reduced, 0.5, 35);
+        bottom -= p.clrShown;
+      }
       const cam = arena.cameras.main;
       const from: HudRect = viewOfCamera(cam, camView);
       const to: HudRect = hudFrame(viewWidth(arena), toFrame, viewHeight(arena));
