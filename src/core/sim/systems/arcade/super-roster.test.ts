@@ -27,7 +27,7 @@ function cast(slug: string): { started: number[]; ended: number; before: number;
   s.x[0] = 400; s.x[1] = 470; s.y[1] = s.y[0] ?? 0; s.hp[1] = 1_000_000;
   s.arcade[METER] = METER_MAX;
   const before = s.arcade[METER] ?? 0;
-  const hp0 = s.hp[1] ?? 0;
+  const hp0 = s.hp[1];
   const started: number[] = [];
   let ended = 0;
   let after = -1;
@@ -37,7 +37,7 @@ function cast(slug: string): { started: number[]; ended: number; before: number;
       if (ev.kind === SimEventKind.superEnded) ended++;
     }
   }
-  return { started, ended, before, after, foeHurt: (s.hp[1] ?? 0) < hp0 };
+  return { started, ended, before, after, foeHurt: s.hp[1] < hp0 };
 }
 
 describe('every hero fires its Super (qa-r24)', () => {
