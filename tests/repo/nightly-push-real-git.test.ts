@@ -2,7 +2,7 @@
  * Rehearsal of the nightly clean push (tools/ci/nightly-push.ts pushCleanNight) against REAL git: a bare repo stands in for origin,
  * a clone for the main checkout and `<clone>/.scratch/nightly-wt` for the nightly worktree. Only the gate run, the gh dispatch and
  * the clock are fake (gh is recorded, never run). No network, no real remote. The fake-runner suites are nightly-push.test.ts and
- * nightly-fix.test.ts.
+ * nightly-fix-*.test.ts.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
