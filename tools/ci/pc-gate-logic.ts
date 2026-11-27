@@ -1,0 +1,130 @@
+/** Pure decision logic for the ~30 min PC gate (plan S10). No IO, no clock reads: `now` is passed in (local time). */
+import { classify } from './risk-paths';
+
+export const STALE_PENDING_MS = 60 * 60_000;
+export const RED_FREEZE_MS = 90 * 60_000;
+export const FREEZE_FAILING_FILES = 3;
+export const NOT_RUN_REPORT_STREAK = 3;
+export const HISTORY_CAP = 200;
+/** PC e2e lane is reserved for the nightly from 22:30 (inclusive) until 07:00 (exclusive), local time. */
+export const WINDOW_START_MIN = 22 * 60 + 30;
+export const WINDOW_END_MIN = 7 * 60;
+
+export type GateState = 'pending' | 'pass' | 'red' | 'not-run';
+export type PcGateStatus = {
+  sha: string | null; // last submitted / tested sha
+  state: GateState | null;
+  pendingSince: number | null; // epoch ms the pending job was submitted
+  failed: string[]; // failing files (or steps) of the last red
+  lastGreenSha: string | null;
+  firstRedSha: string | null;
+  redSince: number | null; // epoch ms of the first red in the current red streak
+  notRunStreak: number;
+  freeze: { on: boolean; reason: string };
+};
+export type NightlyState = 'pending' | 'idle';
+export type Decision =
+  | { action: 'run'; reason: string; risk?: 'risky' | 'safe' }
+  | { action: 'collect'; reason: string }
+  | { action: 'cancel-stale'; reason: string }
+  | { action: 'skip'; reason: string };
+
+export const EMPTY_STATUS: PcGateStatus = {
+  sha: null, state: null, pendingSince: null, failed: [], lastGreenSha: null,
+  firstRedSha: null, redSince: null, notRunStreak: 0, freeze: { on: false, reason: '' },
+};
+
+/** True inside the nightly window 22:30-07:00 (22:29 is out, 22:30 in, 06:59 in, 07:00 out). */
+export function inNightlyWindow(now: Date): boolean {
+  const m = now.getHours() * 60 + now.getMinutes();
+  return m >= WINDOW_START_MIN || m < WINDOW_END_MIN;
+}
+
+export type DecideInput = {
+  now: Date;
+  mainSha: string;
+  status: PcGateStatus;
+  nightly: NightlyState;
+  optIn: boolean;
+  /** Optional: files changed between the last tested sha and mainSha, only to annotate the run reason. */
+  changedPaths?: readonly string[];
+};
+
+/** Order matters: opt-in, window, nightly, pending (collect / stale), unchanged sha, then run. */
+export function decide(i: DecideInput): Decision {
+  if (!i.optIn) return { action: 'skip', reason: 'opt-out: .claude/pc-gate.on absent' };
+  const nowMs = i.now.getTime();
+  const { status } = i;
+  // A pending job is always collected or expired, even inside the window, so it never lingers.
+  if (status.state === 'pending') {
+    const age = status.pendingSince === null ? Infinity : nowMs - status.pendingSince;
+    if (age > STALE_PENDING_MS) return { action: 'cancel-stale', reason: `pending older than ${STALE_PENDING_MS / 60_000} min` };
+    return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
+  }
+  if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
+  if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
+  if (status.sha === i.mainSha && status.state !== 'not-run') return { action: 'skip', reason: 'main sha already tested' };
+  const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
+  return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : 'new main sha', ...(risk ? { risk } : {}) };
+}
+
+export type FinishInput = {
+  now: Date;
+  sha: string;
+  /** Gate exit code. 93/94/97 (and any other non-0/1) are not-run, never a verdict. */
+  rc: number;
+  failed?: readonly string[];
+};
+export const NOT_RUN_RCS: readonly number[] = [93, 94, 97];
+
+function freezeFor(s: { state: GateState; redSince: number | null; failed: string[] }, nowMs: number): PcGateStatus['freeze'] {
+  if (s.state !== 'red') return { on: false, reason: '' };
+  if (s.failed.length >= FREEZE_FAILING_FILES) return { on: true, reason: `${s.failed.length} failing files` };
+  if (s.redSince !== null && nowMs - s.redSince > RED_FREEZE_MS) return { on: true, reason: 'red longer than 90 min' };
+  return { on: false, reason: '' };
+}
+
+/** Fold a finished job into the status. Red -> green sets lastGreenSha; not-run keeps the verdict and bumps the streak. */
+export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
+  const nowMs = f.now.getTime();
+  const base = { ...prev, sha: f.sha, pendingSince: null };
+  if (f.rc !== 0 && f.rc !== 1) {
+    const kept = prev.state === 'red' ? 'red' : prev.state === 'pass' ? 'pass' : null;
+    const next: PcGateStatus = { ...base, state: 'not-run', notRunStreak: prev.notRunStreak + 1, failed: prev.failed };
+    // Re-evaluate freeze time-wise: a red that persists through not-runs can still age into a freeze.
+    if (kept === 'red') next.freeze = freezeFor({ state: 'red', redSince: prev.redSince, failed: prev.failed }, nowMs);
+    else if (kept === 'pass') next.freeze = { on: false, reason: '' };
+    else next.freeze = prev.freeze;
+    return next;
+  }
+  if (f.rc === 0) {
+    return { ...base, state: 'pass', failed: [], lastGreenSha: f.sha, firstRedSha: null, redSince: null, notRunStreak: 0, freeze: { on: false, reason: '' } };
+  }
+  const continuing = prev.redSince !== null && prev.firstRedSha !== null;
+  const failed = [...(f.failed ?? [])];
+  const redSince = continuing ? prev.redSince : nowMs;
+  return {
+    ...base, state: 'red', failed, notRunStreak: 0,
+    firstRedSha: continuing ? prev.firstRedSha : f.sha, redSince,
+    freeze: freezeFor({ state: 'red', redSince, failed }, nowMs),
+  };
+}
+
+/** Mark a new submission pending. */
+export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateStatus {
+  return { ...prev, sha, state: 'pending', pendingSince: now.getTime() };
+}
+
+/** A stale pending job was cancelled: record not-run (no verdict). */
+export function expireStale(prev: PcGateStatus, now: Date): PcGateStatus {
+  return finish({ ...prev, state: prev.redSince !== null ? 'red' : prev.lastGreenSha ? 'pass' : null }, { now, sha: prev.sha ?? '', rc: 94 });
+}
+
+/** True when the streak should appear in the 09:00 report. */
+export function needsReportLine(s: PcGateStatus): boolean {
+  return s.notRunStreak >= NOT_RUN_REPORT_STREAK;
+}
+
+export function appendHistory<T>(history: readonly T[], entry: T): T[] {
+  return [...history, entry].slice(-HISTORY_CAP);
+}
