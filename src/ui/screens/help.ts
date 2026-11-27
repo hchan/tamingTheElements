@@ -31,6 +31,9 @@ export const HELP_LINKS: readonly HelpLink[] = [
   { label: 'About', route: 'about' },
 ];
 
+/** One plain line under the heading: what is here and how to read it. */
+export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
+
 export function helpScreen(): Screen {
   let node: HTMLElement | null = null;
   return {
@@ -52,7 +55,7 @@ export function helpScreen(): Screen {
         li.append(a);
         list.append(li);
       }
-      node.append(el('p', 'helpIntro', 'Open a section to read it.'), jumpNav(), list);
+      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
       cols.append(howToFight(), controlsSection(), pickerSection(), modesSection(), arenaSection());
@@ -136,7 +139,7 @@ function keyChip(k: string): HTMLElement {
 
 /** First lessons: the fight loop as a numbered list, then the numbered action bar. */
 function howToFight(b: Bindings = getBindings()): HTMLElement {
-  const body: Node[] = [el('p', 'helpFlavor', 'The arena forgives nothing. Learn the ground before the first blow.')];
+  const body: Node[] = [];
   const ol = el('ol', 'helpSteps');
   for (const l of LESSONS) {
     const li = el('li');
@@ -144,7 +147,7 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
     ol.append(li);
   }
   body.push(ol, el('h3', undefined, 'The action bar'));
-  body.push(el('p', undefined, 'The boxes along the bottom of a battle are numbered. Press the key shown on a box to use it.'));
+  body.push(el('p', undefined, 'Press the key shown on a box to use it.'));
   const bar = el('ul', 'helpBar');
   for (const k of actionBarKeys(b)) {
     const li = el('li');
