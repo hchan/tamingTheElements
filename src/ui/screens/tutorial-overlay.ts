@@ -116,3 +116,14 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
     },
   };
 }
+
+/** Escape leaves the lesson (same as Skip). Returns the remover. */
+export function leaveOnEscape(target: Pick<Document, 'addEventListener' | 'removeEventListener'>, onLeave: () => void): () => void {
+  const h = (e: Event): void => {
+    if ((e as KeyboardEvent).key === 'Escape') onLeave();
+  };
+  target.addEventListener('keydown', h);
+  return () => {
+    target.removeEventListener('keydown', h);
+  };
+}

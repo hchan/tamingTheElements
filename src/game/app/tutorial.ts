@@ -1,10 +1,11 @@
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
-import { ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
+import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
+import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
@@ -51,6 +52,7 @@ export function mountTutorial(container: HTMLElement): void {
   const refresh = (): void => {
     const step = currentStep(progress);
     overlay?.setLesson(step ?? null, progress.index, TUTORIAL_STEPS.length);
+    if (isFinished(progress)) setTutorialDone(true);
     if (isFinished(progress)) overlay?.showDone('You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.');
   };
 
@@ -145,12 +147,14 @@ export function mountTutorial(container: HTMLElement): void {
       });
   };
 
+  const offEscape = leaveOnEscape(document, leave);
   window.addEventListener(SIM_EVENT, onSim);
   timer = window.setInterval(place, RING_POLL_MS);
   startBattle();
 
   stop = () => {
     epoch++;
+    offEscape();
     window.removeEventListener(SIM_EVENT, onSim);
     if (timer !== undefined) window.clearInterval(timer);
     timer = undefined;
