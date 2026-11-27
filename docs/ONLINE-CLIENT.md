@@ -80,7 +80,7 @@ The screen is a state machine (`online-quick-model.ts`); every async continuatio
 
 | State | Player sees | Controls |
 |---|---|---|
-| idle | "Find an opponent online. No account needed." | Find, Back |
+| idle | "You choose three heroes once an opponent is found." | Find, Back |
 | connecting, queued | Connecting, then waiting time | Cancel (sends the queue-leave frame) |
 | matched | Opponent found, hero pick (three heroes) | Ready, Leave |
 | waiting-pick, checking | Waiting for the opponent's pick, then the setup check | Leave |

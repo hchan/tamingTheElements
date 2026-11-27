@@ -42,6 +42,21 @@
   align-items: center;
   min-height: 44px;
 }
+/* Back lines up with the content edge (the global link padding pushed it right) and keeps AA contrast over the art. */
+#menu .onlineScreen a.menuLink {
+  margin-inline-start: 0;
+  padding-inline: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  box-shadow: 0 0 0 0.3em rgba(10, 10, 30, 0.82);
+  background: rgba(10, 10, 30, 0.82);
+}
+#menu .onlineScreen > p.onlineIntro,
+#menu .onlineScreen > p[role='status'] {
+  padding: 0.4em 0.7em;
+  border-radius: 6px;
+  background: rgba(10, 10, 30, 0.82);
+}
 #menu .onlineScreen a.menuLink[hidden] {
   display: none;
 }

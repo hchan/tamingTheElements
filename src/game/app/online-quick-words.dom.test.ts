@@ -37,3 +37,14 @@ describe('Online screen words', () => {
     }
   });
 });
+
+describe('Online screen copy and Back link', () => {
+  it('says "no account" and the hero pick once each, not three times', () => {
+    const { root } = view();
+    const text = [root.querySelector('.onlineIntro')?.textContent ?? '', IDLE_TEXT, ...Array.from(root.querySelectorAll('[data-sub]')).map((n) => n.getAttribute('data-sub') ?? '')].join(' ');
+    expect(text.match(/account/gi)?.length ?? 0).toBe(1);
+    expect(text.match(/random (person|player)/gi)?.length ?? 0).toBe(1);
+    expect(text.match(/find an opponent/gi)?.length ?? 0).toBe(0);
+    expect(ONLINE_INTRO).not.toBe(IDLE_TEXT);
+  });
+});

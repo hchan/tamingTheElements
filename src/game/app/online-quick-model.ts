@@ -37,10 +37,10 @@ export function controlsFor(state: QuickState): readonly ControlId[] {
 }
 
 /** One plain line under the heading: what this screen does. */
-export const ONLINE_INTRO = 'Play one match against a random person online. Pick three heroes, then press Ready.';
+export const ONLINE_INTRO = 'Play one match against a random person online. No account needed.';
 /** Longest line any Online message may be (a test caps it). */
 export const ONLINE_LINE_MAX = 90;
-export const IDLE_TEXT = 'Find an opponent online. No account needed.';
+export const IDLE_TEXT = 'You choose three heroes once an opponent is found.';
 export const CONNECTING_TEXT = 'Connecting...';
 export const MATCHED_TEXT = 'Opponent found. Choose your heroes, then press Ready.';
 export const WAITING_PICK_TEXT = 'Waiting for your opponent to choose...';
