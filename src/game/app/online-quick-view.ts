@@ -109,7 +109,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
 
   const subs = [
-    withSub(buttons.quickFind, 'quickFind', 'Find an opponent', 'A random player, no account'),
+    withSub(buttons.quickFind, 'quickFind', 'Find an opponent', 'Starts the search'),
     withSub(buttons.quickReady, 'quickReady', 'Ready', 'When your three heroes are set'),
     withSub(buttons.quickAgain, 'quickAgain', 'Play again', 'Another match'),
   ];

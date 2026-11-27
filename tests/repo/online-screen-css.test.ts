@@ -34,3 +34,16 @@ describe('online-screen.css', () => {
     }
   });
 });
+
+describe('online-screen.css Back link', () => {
+  const rule = rules(css).find((r) => r.selectors.includes('#menu .onlineScreen a.menuLink') && /padding-inline/.test(r.body));
+  it('has no left padding or margin so Back aligns with the content edge', () => {
+    expect(rule).toBeDefined();
+    expect(rule?.body).toMatch(/padding-inline:\s*0/);
+    expect(rule?.body).toMatch(/margin-inline-start:\s*0/);
+  });
+  it('is white on a dark scrim (AA contrast over the art)', () => {
+    expect(rule?.body).toMatch(/color:\s*#fff/);
+    expect(rule?.body).toMatch(/background:\s*rgba\(10, 10, 30, 0\.8\d*\)/);
+  });
+});
