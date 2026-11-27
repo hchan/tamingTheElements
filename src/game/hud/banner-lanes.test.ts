@@ -55,3 +55,17 @@ describe('FIGHT! yields to a super (qa-r43)', () => {
     expect(fightYields('FIGHT!', 100, -1)).toBe(false);
   });
 });
+
+describe('FIGHT! never redraws over a super burst (qa-r41)', () => {
+  it('stays hidden after the cut-in ends, replaying the per-frame rule of round-view', () => {
+    let dropped = -1;
+    const from = 100;
+    const drawn: boolean[] = [];
+    // frames 0-2 before the cut, 3-5 cut-in up, 6-8 cut-in over (the burst lingers) while FIGHT! is still within its ticks
+    for (const cut of [false, false, false, true, true, true, false, false, false]) {
+      if (cut) dropped = from;
+      drawn.push(!fightYields('FIGHT!', from, dropped) && bannerDraws(cut, false, false));
+    }
+    expect(drawn).toEqual([true, true, true, false, false, false, false, false, false]);
+  });
+});
