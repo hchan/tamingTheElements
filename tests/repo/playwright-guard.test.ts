@@ -18,6 +18,13 @@ describe('playwright configs take a browser slot', () => {
     }
   });
 
+  it('the visual config serves through the shared supervisor, not an inline build', () => {
+    const s = readFileSync('playwright.visual.config.ts', 'utf8');
+    expect(s).toContain('tools/ci/e2e-server.ts');
+    expect(s).not.toContain('vite build');
+    expect(s).not.toContain('pnpm preview');
+  });
+
   it('the main config serves through the supervisor and shuts it down gracefully', () => {
     const s = readFileSync('playwright.config.ts', 'utf8');
     expect(s).toContain('tools/ci/e2e-server.ts');

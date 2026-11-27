@@ -46,8 +46,8 @@ export default defineConfig({
     { name: 'pacing', testMatch: /pacing\.spec\.ts/, use: { browserName: 'chromium' } },
   ],
   webServer: {
-    // `--mode test` compiles in the window.__TTE__ hook; production builds never contain it.
-    command: `corepack pnpm exec vite build --mode test && corepack pnpm preview --port ${PORT} --strictPort`,
+    // Shared supervised build (`--mode test`, so window.__TTE__ exists) + preview; see tools/ci/e2e-server.ts.
+    command: `corepack pnpm exec tsx tools/ci/e2e-server.ts ${PORT}`,
     url: `http://localhost:${PORT}`,
     reuseExistingServer: reuseServer(),
     timeout: 120_000,
