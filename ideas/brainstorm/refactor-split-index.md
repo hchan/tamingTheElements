@@ -25,3 +25,4 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 12. [src/core/net/session.ts](../done/refactor-split-net-session.md) (done, now 497 lines; `session-types.ts`, `tick-buf.ts`, `hash-log.ts`, `event-surface.ts`, `advantage.ts`, `command-log.ts`, `batch-check.ts`)
 13. [src/core/agents/scripted-ai/arcade-ai.ts](../done/refactor-split-scripted-ai-arcade-ai.md) (done, now 197 lines; `arcade-ai-knobs.ts` 125, `arcade-ai-trap.ts` 163, `arcade-ai-wall.ts` 100, `arcade-ai-cc.ts` 50)
 14. [src/core/data/arcade.ts](../done/refactor-split-data-arcade.md) (done, now 476 lines; `arcade-traps.ts` 107)
+15. [tools/assets/bake-rig.ts](../done/refactor-split-tools-bake-rig.md) (done, now 218 lines; `bake-rig-types.ts` 128, `bake-rig-math.ts` 46, `bake-rig-schema.ts` 155, `bake-rig-resolve.ts` 168, `bake-rig-render.ts` 59, `bake-rig-sub.ts` 66, `bake-rig-smooth.ts` 368)
