@@ -14,3 +14,9 @@ Two layers:
 Open questions: build on the training-mode work in `sf-training-mode.md` and `mvc-training-mode-assists.md` (dummy that acts on cue) rather than a new system; where lessons live (data per hero next to the ability data, so new heroes get one for free); reward (a chip on the hero card once done); words for players only (Play, Versus, Online, Settings, Help; no Classic/Arcade/ruleset/Capture, use Snag); phone-first prompts at 44 px targets.
 
 Needs: an Opus plan, then Sonnet build. UI and scripted-dummy work only, no sim change, so it can run beside a sim agent. Not art work: reuse existing hero art.
+
+## Progress (2026-11-27)
+
+- Done: per-ability lesson data (`src/ui/screens/ability-lessons.ts`, all released heroes), tutorial drill (`src/game/app/tutorial*.ts`), Help lessons.
+- Done: "Learn this hero" collapsed block on the hero panel (`hero-lesson.ts`, `hero-lesson.dom.test.ts`).
+- Open: scripted dummy per-hero drill, "done" chip on the hero card, key/pad prompts (`promptFor`) in the block (needs bindings in the picker). Styling of `.heroLesson*` needs `main/07-hero-grid.css` (shared file).
