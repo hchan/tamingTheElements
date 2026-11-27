@@ -358,3 +358,52 @@ describe('sudden-death sting', () => {
     expect(count(true)).toBeGreaterThan(count(false));
   });
 });
+
+describe('reload chime', () => {
+  const oscs = (s: ReturnType<typeof setup>): number => s.nodes.filter((n) => n.kind === 'osc').length;
+  const cast = (team: number, element = 1) => ev(SimEventKind.elementalCast, { team, element, cleared: 0 }, 10);
+
+  it('chimes (two voices) once when the player elemental cooldown has run, after the cast cue', () => {
+    const s = setup();
+    s.audio.consume([cast(0)]);
+    const afterCast = oscs(s);
+    s.ctx.currentTime = 34.9;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(afterCast);
+    s.ctx.currentTime = 35;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(afterCast + 2);
+    s.ctx.currentTime = 80;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(afterCast + 2);
+    s.dispose();
+  });
+
+  it('is silent for the opponent, a new round, mute and a hidden tab', () => {
+    const s = setup();
+    s.audio.consume([cast(1)]);
+    const base = oscs(s);
+    s.ctx.currentTime = 40;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(base);
+    s.audio.consume([cast(0, 2)]);
+    s.audio.consume([ev(SimEventKind.roundStarted, { round: 2 }, 20)]);
+    const afterRound = oscs(s);
+    s.ctx.currentTime = 100;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(afterRound);
+    s.audio.consume([cast(0, 2)]);
+    s.hide(true);
+    const hiddenBase = oscs(s);
+    s.ctx.currentTime = 130;
+    s.audio.consume([]);
+    expect(oscs(s)).toBe(hiddenBase);
+    s.dispose();
+    const m = setup({ muted: true });
+    m.audio.consume([cast(0)]);
+    m.ctx.currentTime = 36;
+    m.audio.consume([]);
+    expect(oscs(m)).toBe(0);
+    m.dispose();
+  });
+});

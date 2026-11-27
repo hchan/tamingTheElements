@@ -62,6 +62,8 @@ export const CUES = {
   ccResist: [[0, 1200, 1200, 50, 0.15], [0, 900, 900, 60, 0.12, 60]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
   heartbeat: [[0, 70, 45, 110, 0.55], [0, 62, 40, 130, 0.4, 150]],
+  /** Reload chime (ideas/brainstorm/archon-turn-sound-chimes): the player's elemental ability is ready again; two soft high notes. */
+  ready: [[0, 1568, 1568, 120, 0.12], [0, 2093, 2093, 170, 0.09, 70]],
   /** A refused action (a swap while stunned or cooling down): two short low buzzes, never a stinger. */
   denied: [[2, 150, 120, 70, 0.3], [2, 150, 120, 70, 0.3, 100]],
   sun: [[1, 523, 523, 140, 0.2], [1, 659, 659, 140, 0.2, 90], [1, 784, 784, 220, 0.2, 180]],
@@ -95,12 +97,12 @@ export const KIND_CUES: Readonly<Partial<Record<number, CueName>>> = {
   55: 'ko', 57: 'roundEnd', 67: 'dash', 70: 'trapSet', 71: 'trapArm', 72: 'trapPop',
   73: 'elemental', 76: 'hazardWarn', 77: 'hazardStrike', 79: 'ccDaze', 81: 'ccResist',
 };
-const ROUND_STARTED: Kinds['roundStarted'] = 53;
+export const ROUND_STARTED: Kinds['roundStarted'] = 53;
 const HIT: Kinds['hitConfirmed'] = 41;
 const WEATHER: Kinds['weatherChanged'] = 59;
 const MATCH_END: Kinds['matchEnded'] = 30;
 const ROUND_ENDED: Kinds['roundEnded'] = 57;
-const ELEMENTAL_CAST: Kinds['elementalCast'] = 73;
+export const ELEMENTAL_CAST: Kinds['elementalCast'] = 73;
 /** Elemental cue by `elementalCast.element` (1 fire .. 4 air). */
 export const ELEMENTAL_CUES: readonly CueName[] = ['elemFire', 'elemWater', 'elemEarth', 'elemAir'];
 const CC_STARTED: Kinds['ccStarted'] = 79;
@@ -161,6 +163,37 @@ export const comboPitch = (hits: number): number => 2 ** (Math.min(Math.max(hits
 
 /** Pitch of the match stinger after a loss or draw. */
 export const LOSS_PITCH = 0.75;
+
+/** The player's team (index 0, as `winner === 0` above); only its elemental reload chimes. */
+export const READY_TEAM = 0;
+/** Cooldown of each elemental by `elementalCast.element` (1 fire .. 4 air) in ms: `ELEMENTAL_COOLDOWN_TICKS` at 20 ms a tick (a test pins this to the data). */
+export const ELEMENTAL_READY_MS: readonly number[] = [0, 35000, 25000, 35000, 35000];
+
+/**
+ * When the player's elemental recharges, on the audio clock: armed by the cast event, due once the clock passes it, and
+ * dropped on the next round (the cooldown resets with the round). View-only; no sim state.
+ */
+export class ReloadChime {
+  private at = Infinity;
+
+  /** Arms the chime for an elemental cast of `element` at `nowMs` (an unknown element arms nothing). */
+  arm(element: number, nowMs: number): void {
+    const cd = ELEMENTAL_READY_MS[element] ?? 0;
+    this.at = cd > 0 ? nowMs + cd : Infinity;
+  }
+
+  /** Forgets a pending chime (a new round). */
+  reset(): void {
+    this.at = Infinity;
+  }
+
+  /** True once, when `nowMs` has reached the armed time. */
+  due(nowMs: number): boolean {
+    if (nowMs < this.at) return false;
+    this.at = Infinity;
+    return true;
+  }
+}
 
 /** Most voices (one per layer) sounding at once, and the shortest gap between two plays of the same cue. */
 export const MAX_VOICES = 10;
