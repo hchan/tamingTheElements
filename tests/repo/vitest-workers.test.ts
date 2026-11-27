@@ -4,7 +4,7 @@ async function workers(env: string | undefined): Promise<unknown> {
   vi.resetModules();
   if (env === undefined) vi.stubEnv('VITEST_MAX_WORKERS', '');
   else vi.stubEnv('VITEST_MAX_WORKERS', env);
-  const mod = (await import('../../vitest.config.ts')) as { default: { test?: { maxWorkers?: unknown } } };
+  const mod = (await import('../../vitest.config')) as { default: { test?: { maxWorkers?: unknown } } };
   return mod.default.test?.maxWorkers;
 }
 
