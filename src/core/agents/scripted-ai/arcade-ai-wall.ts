@@ -1,7 +1,7 @@
 import type { Aabb } from '../../math/aabb';
 import { Cmd, type Command } from '../../sim/commands';
 import { ARCADE_AI_WALL_HOLD_MELEE_PX, ARCADE_AI_WALL_HOLD_RANGED_PX, ARCADE_AI_WALL_HOLD_SLACK_PX, ARCADE_AI_WALL_NEAR_PX } from './arcade-ai-knobs';
-import { ARCADE_AI_TRAP_LOOK_PX, stepX, stepY } from './arcade-ai-trap';
+import { stepX, stepY } from './arcade-ai-trap';
 
 /** Wall hold, step-apart and hazard helpers of the Arcade AI layer (pure move out of arcade-ai.ts). */
 
