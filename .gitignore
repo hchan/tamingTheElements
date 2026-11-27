@@ -48,3 +48,4 @@ __pycache__/
 .scratch/
 .claude/agent-pool.on
 .claude/flake-nightly.on
+.claude/*.on
