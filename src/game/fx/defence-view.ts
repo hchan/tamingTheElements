@@ -3,6 +3,7 @@ import { arcadeHeroScale, drawnBox, fitToBox, visualBox } from '../views/hero-sc
 import { EntityFlag, arcadePlayfield, GUARD_MAX, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
+import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
 import { halfPoint, revealSegs, ropeGrow } from './rope-arcs';
@@ -234,6 +235,7 @@ export function mountDefenceView(
 
   // The clash burst (WP-arcade-clash), its own chunk: projectile effects come with the defence view.
   const clash = mountClashView(scene, view, prefs);
+  const echo = mountEchoAfterimage(scene, view, fighters, prefs);
   // Prefs are read on defence events (and once a second for the trails and the shield rim), never per frame.
   const fx = new DefenceFx(sink, { reducedMotion: () => prefs().reduceMotion, teamOf });
 
@@ -398,6 +400,7 @@ export function mountDefenceView(
     drawn.nBars = 0;
     ar = view.arcade();
     view.forEachCharacter(drawFighter);
+    echo.frame();
     // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
     if (!reduced) view.forEachProjectile(drawProjectile);
     drawn.ghosts = 0;
@@ -466,6 +469,7 @@ export function mountDefenceView(
     states.delete(scene);
     for (const o of [under, over, ropeBack, ...ghostImgs]) o.destroy();
     ghostImgs.length = 0;
+    echo.destroy();
     pops.destroy();
   };
   scene.events.on('postupdate', draw);
