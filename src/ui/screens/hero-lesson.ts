@@ -1,7 +1,9 @@
 import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone, markHeroLessonDone } from '../../game/platform/hero-lesson-done';
+import { getBindings } from '../../game/platform/input/bindings';
+import { getPadOverrides } from '../../game/platform/input/pad-bindings';
 import { el } from '../dom';
-import { lessonsFor } from './ability-lessons';
+import { lessonsFor, promptFor } from './ability-lessons';
 import { heroProfile } from './hero-info';
 
 /**
@@ -11,8 +13,10 @@ import { heroProfile } from './hero-info';
 export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
   const lessons = lessonsFor(id);
   const names = heroProfile(id).abilities;
-  const rows = lessons.flatMap((lesson, i) => (lesson ? [{ lesson, name: names[i]?.name ?? lesson.abilityId, key: names[i]?.key ?? '' }] : []));
+  const rows = lessons.flatMap((lesson, i) => (lesson ? [{ lesson, name: names[i]?.name ?? lesson.abilityId, slot: i === 0 ? (0 as const) : (1 as const) }] : []));
   if (rows.length === 0) return undefined;
+  const bindings = getBindings();
+  const pad = getPadOverrides();
   const box = el('details', 'heroLesson');
   const summary = el('summary', 'heroLessonTitle', 'Learn this hero');
   const chip = el('span', 'heroLessonDone', 'Done');
@@ -33,7 +37,7 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
   for (const r of rows) {
     const li = el('li', 'heroLessonRow');
     const head = el('p', 'heroLessonName');
-    head.append(el('b', undefined, r.name), ` (${r.key})`);
+    head.append(el('b', undefined, r.name), ` (${promptFor(r.slot, bindings, pad)})`);
     li.append(head, el('p', 'heroLessonLine', r.lesson.line), el('p', 'heroLessonTip', `Try: ${r.lesson.tip}`));
     list.append(li);
   }
