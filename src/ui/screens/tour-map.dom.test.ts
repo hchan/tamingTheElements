@@ -31,6 +31,11 @@ describe('tourMapView', () => {
     expect(labels.filter((t) => t.includes('(Cleared)'))).toHaveLength(3);
     expect(labels.filter((t) => t.includes('(Locked)'))).toHaveLength(5);
   });
+  it('keeps the comma phrase as the accessible name, not visible text', () => {
+    const li = view.querySelector('#tourPins li[data-pin="1"]');
+    expect(li?.getAttribute('aria-label')).toBe('Stage 1: Fire, Cleared');
+    expect(li?.textContent).toBe('Stage 1  Fire');
+  });
   it('animates the current ring only when motion is allowed', () => {
     expect(view.querySelectorAll('animate')).toHaveLength(1);
     expect(tourMapView(pins, true).querySelectorAll('animate')).toHaveLength(0);

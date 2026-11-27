@@ -71,14 +71,6 @@ export function enhanceStage(
       mine.append(fig);
     });
   }
-  // The stage tiles read "Stage 1  Air" with a state badge from CSS (Cleared / Next / Locked); the full phrase stays as the accessible name.
-  card.querySelectorAll<HTMLElement>('#tourPins li').forEach((li) => {
-    const full = li.textContent;
-    li.setAttribute('aria-label', full);
-    const n = full.match(/^Stage (\d+)/)?.[1] ?? '';
-    const w = li.dataset['element'] as string;
-    li.replaceChildren(el('span', 'tsPinName', `Stage ${n}  ${w.charAt(0).toUpperCase()}${w.slice(1)}`));
-  });
   const at = (key: string, i: number): Element | undefined => lines.find((l) => (l as HTMLElement).dataset['fact'] === key) ?? lines[i];
   at('difficulty', 2)?.append(' ', pips('tsLevel', stage.aiLevel === 'easy' ? 1 : stage.aiLevel === 'normal' ? 2 : 3, 3));
   at('continues', 3)?.append(' ', pips('tsLives', continuesLeft, continuesMax));

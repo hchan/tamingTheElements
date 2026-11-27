@@ -117,7 +117,10 @@ export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HT
   const list = el('ol');
   list.id = 'tourPins';
   for (const p of pins) {
-    const li = el('li', undefined, pinText(p));
+    // Visible tile text is short ("Stage 1  Air"); the comma phrase is the accessible name only.
+    const li = el('li');
+    li.setAttribute('aria-label', pinText(p));
+    li.append(el('span', 'tsPinName', `Stage ${String(p.index + 1)}  ${word(p.element)}`));
     li.dataset.pin = String(p.index + 1);
     li.dataset.state = p.state;
     li.dataset.element = p.element;
