@@ -22,6 +22,6 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 ## Deterministic core (src/core): Opus plan first, golden risk
 10. [src/core/relay/core.ts](../done/refactor-split-relay-core.md) (done, now 102 lines; base-class chain `core-base.ts` 160, `core-pairing.ts` 273, `core-match.ts` 145, `core-session.ts` 212, `core-types.ts` 94)
 11. [src/core/agents/scripted-ai/arcade.ts](../done/refactor-split-scripted-ai-arcade.md) (done, now 375 lines; `arcade-steer.ts` 194, `arcade-movement.ts` 194, `arcade-kit.ts` 65, `arcade-memory.ts` 38)
-12. [src/core/net/session.ts](refactor-split-net-session.md) (open, now 756 lines)
+12. [src/core/net/session.ts](../done/refactor-split-net-session.md) (done, now 497 lines; `session-types.ts`, `tick-buf.ts`, `hash-log.ts`, `event-surface.ts`, `advantage.ts`, `command-log.ts`, `batch-check.ts`)
 13. [src/core/agents/scripted-ai/arcade-ai.ts](../done/refactor-split-scripted-ai-arcade-ai.md) (done, now 197 lines; `arcade-ai-knobs.ts` 125, `arcade-ai-trap.ts` 163, `arcade-ai-wall.ts` 100, `arcade-ai-cc.ts` 50)
 14. [src/core/data/arcade.ts](../done/refactor-split-data-arcade.md) (done, now 476 lines; `arcade-traps.ts` 107)

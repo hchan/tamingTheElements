@@ -7,172 +7,34 @@ import { SnapshotRing } from '../sim/snapshot';
 import { World } from '../sim/state';
 import { step } from '../sim/step';
 import type { SimWorld } from '../sim/world';
+import { AdvantageMeter } from './advantage';
+import { batchCheck } from './batch-check';
+import { CommandLog } from './command-log';
+import { EventSurface } from './event-surface';
+import { HashLog } from './hash-log';
+import { decodePacket, encodePacket, MAX_INPUTS_PER_PACKET, PacketFlag } from './packet';
 import {
-  decodePacket,
-  encodePacket,
-  MAX_HASHES_PER_PACKET,
-  MAX_INPUTS_PER_PACKET,
-  PacketFlag,
-  type HashEntry,
-} from './packet';
-import { BATCH_AHEAD_SLACK } from './limits';
+  DEFAULT_PAUSE_TIMEOUT_TICKS,
+  DEFAULT_PEER_AWAY_TIMEOUT_TICKS,
+  DEFAULT_TIMEOUT_TICKS,
+  checkOptions,
+  newSessionStats,
+  type DesyncInfo,
+  type LockstepOptions,
+  type SessionSnapshot,
+  type SessionStats,
+  type SessionStatus,
+  type UpdateResult,
+} from './session-types';
+import { TickBuf } from './tick-buf';
 import type { Transport } from './transport';
 
-export type SessionStatus =
-  'running' | 'waiting' | 'remote-paused' | 'ended' | 'desync' | 'forfeit';
-
-export interface LockstepOptions {
-  /** The shared world; both peers build it from the same MatchSetup. */
-  readonly world: SimWorld;
-  /** Which command slot this peer owns. */
-  readonly side: 0 | 1;
-  readonly transport: Transport;
-  /** Match number on this link (default 0); packets carrying another number are dropped (a rematch uses the next one). */
-  readonly match?: number;
-  /** Initial input delay in ticks (default 2). */
-  readonly inputDelay?: number;
-  /** Upper bound for adaptive delay (default 4). */
-  readonly maxInputDelay?: number;
-  /** Raise the delay by one when stalls pile up (default true). */
-  readonly adaptive?: boolean;
-  /** Exchange a state hash every N ticks (default 50). */
-  readonly hashInterval?: number;
-  /** Update calls without new remote input before the remote is forfeited (default 250 = 5 s at 50 Hz). */
-  readonly timeoutTicks?: number;
-  /** Same, while the remote has announced it is paused or hidden (default 1500 = 30 s). */
-  readonly pauseTimeoutTicks?: number;
-  /** Same, while the relay reports the peer disconnected (default 750; see DEFAULT_PEER_AWAY_TIMEOUT_TICKS). */
-  readonly peerAwayTimeoutTicks?: number;
-  /** Stop (as `ended`, no winner) when the sim reaches this tick: the match time limit. */
-  readonly tickLimit?: number;
-  /**
-   * Opt-in rollback: when a remote input is missing, predict it (repeat the last remote command) and step ahead
-   * by up to this many ticks; when the real input differs, restore the snapshot and re-simulate. 0 or absent keeps
-   * plain lockstep (default). Beyond the window the session stalls as lockstep does.
-   */
-  readonly rollbackWindow?: number;
-  /**
-   * Send a packet every N updates instead of every update (default 1, as today). Fewer, fuller packets cut billed relay messages
-   * (docs/ONLINE-PROTOCOL.md section 9); each packet still carries every unacked input, so nothing is lost, only up to N-1
-   * updates later. `setHidden` and `forfeit` send at once, and so does the update that ends the match or the link.
-   */
-  readonly batchEvery?: number;
-}
-
-export interface UpdateResult {
-  readonly status: SessionStatus;
-  /** True when the shared sim advanced one tick during this update. */
-  readonly stepped: boolean;
-  /** True when the local command was stamped for a future tick (false while stalled ahead). */
-  readonly inputAccepted: boolean;
-  /**
-   * Events to show. With rollback each stable id (tick, sourceId, kind, seq) is surfaced once: re-simulation
-   * re-emits only events that are new or whose payload changed (a correction).
-   */
-  readonly events: readonly SimEvent[];
-  /** Rollback only: events shown earlier that the corrected timeline no longer produces. */
-  readonly retracted: readonly SimEvent[];
-}
-
-export interface DesyncInfo {
-  /** First checkpoint tick at which the two hashes differ; for 'restore' and batch-* checks, the sim tick at detection. */
-  readonly tick: number;
-  readonly local: number;
-  readonly remote: number;
-  /** What detected it (absent on old callers): checkpoint hash, rollback restore, or an impossible batch. */
-  readonly check?: 'hash' | 'restore' | 'batch-ack' | 'batch-first' | 'batch-ahead';
-}
-
-export interface SessionStats {
-  updates: number;
-  /** Updates that could not step because a remote input was missing. */
-  stalls: number;
-  maxStallRun: number;
-  packetsSent: number;
-  packetsReceived: number;
-  packetsMalformed: number;
-  packetsStale: number;
-  /** Inputs put on the wire again after an earlier send (loss recovery). */
-  resentInputs: number;
-  /** Worst gap between update calls (wall ticks) and sim ticks done; bounds latency lockstep absorbed with no rollback. */
-  maxLagTicks: number;
-  delayRaises: number;
-  /** Rollback: steps taken with a predicted remote input. */
-  predictedSteps: number;
-  /** Rollback: restore-and-resimulate runs, and the ticks they replayed. */
-  rollbacks: number;
-  resimTicks: number;
-  maxRollbackDepth: number;
-}
-
-/** Plain-data copy of the session bookkeeping; pairs with a world `SnapshotRing` entry for rollback. */
-export interface SessionSnapshot {
-  readonly simTick: number;
-  readonly inputDelay: number;
-  /** Tick of index 0 in `local` and `remote` (older entries are dropped once the peer acked them and they are final). */
-  readonly firstTick: number;
-  readonly local: readonly Command[];
-  readonly remote: readonly (Command | undefined)[];
-  readonly remoteAck: number;
-  readonly remoteNeeded: number;
-  readonly hashes: readonly HashEntry[];
-}
+export * from './session-types';
 
 /** Remote inputs further ahead than this many ticks are ignored (bounds memory against a hostile peer). */
 const MAX_AHEAD = 2 * MAX_INPUTS_PER_PACKET;
 const ADAPT_WINDOW = 50;
-/** Samples (one per update) that `frameAdvantage` averages. */
-const ADV_WINDOW = 16;
 const ADAPT_STALLS = 5;
-/** Checkpoint hashes kept for `hashAt` and late comparison (the wire carries only the last MAX_HASHES_PER_PACKET). */
-const HASH_HISTORY = 64;
-/** Most checkpoints `checkpoints()` keeps (the first ones; tests and the browser proof read the whole run). */
-const CHECKPOINT_LOG_CAP = 4096;
-/** Most ticks `commandLog()` keeps (about 22 minutes of play; a longer match just stops being logged). */
-const COMMAND_LOG_CAP = 65536;
-/** A `TickBuf` compacts once this many leading entries are dead. */
-const TRIM_BATCH = 32;
-
-/** Per-tick array that can forget its past: absolute tick indices, `dropBelow` frees the prefix. */
-class TickBuf<T> {
-  private items: (T | undefined)[] = [];
-  private base = 0;
-  get length(): number {
-    return this.base + this.items.length;
-  }
-  get first(): number {
-    return this.base;
-  }
-  get(tick: number): T | undefined {
-    return this.items[tick - this.base];
-  }
-  set(tick: number, v: T): void {
-    if (tick >= this.base) this.items[tick - this.base] = v;
-  }
-  push(v: T): void {
-    this.items.push(v);
-  }
-  slice(from: number, to: number): T[] {
-    return this.items.slice(Math.max(from, this.base) - this.base, to - this.base) as T[];
-  }
-  dropBelow(tick: number): void {
-    const n = Math.min(tick - this.base, this.items.length);
-    if (n < TRIM_BATCH) return;
-    this.items.splice(0, n);
-    this.base += n;
-  }
-}
-
-/** Default update calls without new remote input before the remote is forfeited (250 = 5 s at 50 Hz). */
-export const DEFAULT_TIMEOUT_TICKS = 250;
-/** Default, while the remote has announced it is paused or hidden (1500 = 30 s). */
-export const DEFAULT_PAUSE_TIMEOUT_TICKS = 1500;
-/**
- * Default, while the relay says the peer is disconnected (750 = 15 s at 50 Hz). [estimate] The relay's 10 s disconnect grace is the
- * contract (the relay's PEER_STATUS gone normally arrives first); this is a backstop of that grace plus one normal timeout as margin.
- * Tests import it and pin it above the grace.
- */
-export const DEFAULT_PEER_AWAY_TIMEOUT_TICKS = 750;
 
 /**
  * Two-player deterministic lockstep over an unreliable, unordered `Transport`.
@@ -190,22 +52,7 @@ export const DEFAULT_PEER_AWAY_TIMEOUT_TICKS = 750;
  */
 export class LockstepSession {
   readonly side: 0 | 1;
-  readonly stats: SessionStats = {
-    updates: 0,
-    stalls: 0,
-    maxStallRun: 0,
-    packetsSent: 0,
-    packetsReceived: 0,
-    packetsMalformed: 0,
-    packetsStale: 0,
-    resentInputs: 0,
-    maxLagTicks: 0,
-    delayRaises: 0,
-    predictedSteps: 0,
-    rollbacks: 0,
-    resimTicks: 0,
-    maxRollbackDepth: 0,
-  };
+  readonly stats: SessionStats = newSessionStats();
   /** First hash mismatch found, if any. Once set the session stops stepping. */
   desync: DesyncInfo | undefined;
   /** Winning team, -1 for a draw, null while undecided and after a timeout (who stalled is unknown). */
@@ -233,13 +80,9 @@ export class LockstepSession {
   private remoteAck = 0;
   /** Highest local tick already put on the wire plus one. */
   private sentUpTo = 0;
-  private readonly localHashes = new Map<number, number>();
-  private readonly remoteHashes = new Map<number, number>();
-  private readonly hashTicks: number[] = [];
-  /** Flat (tick, hash) pairs of every confirmed local checkpoint, kept past `HASH_HISTORY` up to the cap; read-only evidence for `checkpoints()`. */
-  private readonly checkpointLog: number[] = [];
+  private readonly hashes = new HashLog();
   /** Command pair fed to the sim at each tick, by tick (re-simulation overwrites predicted entries); evidence for a desync report. */
-  private readonly cmdLog: [number[], number[]] = [[], []];
+  private readonly cmdLog = new CommandLog();
   private clock = 0;
   private startClock = -1;
   /** Clock of the last update that advanced remoteNeeded (new remote input); a packet without inputs does not count. */
@@ -254,6 +97,10 @@ export class LockstepSession {
 
   // Rollback bookkeeping (unused when rollbackWindow is 0).
   private readonly rbWindow: number;
+  private readonly events: EventSurface;
+  private readonly adv = new AdvantageMeter();
+  /** Newest remote input tick seen plus one (any arrival order); read-only input to `frameAdvantage`. */
+  private remoteNewest = 0;
   private readonly batchEvery: number;
   private sinceSend = 0;
   private readonly ring: SnapshotRing | undefined;
@@ -265,18 +112,6 @@ export class LockstepSession {
   private readonly specHashes = new Map<number, number>();
   /** The sim reached its end (win or tick limit) on a not yet confirmed timeline. */
   private endPending = false;
-  /** Events already surfaced per unconfirmed tick, for de-duplication. */
-  private readonly delivered = new Map<number, SimEvent[]>();
-  /** Recycled per-tick event buffers and the match flags of the current `surface` call (no per-tick allocation). */
-  private readonly eventPool: SimEvent[][] = [];
-  private readonly matched: boolean[] = [];
-  /** Hash ticks below this were dropped; late remote hashes for them are ignored. */
-  private hashFloor = 0;
-  /** Newest remote input tick seen plus one (any arrival order); read-only input to `frameAdvantage`. */
-  private remoteNewest = 0;
-  private readonly advRing = new Int32Array(ADV_WINDOW);
-  private advN = 0;
-  private advSum = 0;
 
   constructor(opts: LockstepOptions) {
     this.world = opts.world;
@@ -293,17 +128,11 @@ export class LockstepSession {
     this.peerAwayTimeoutTicks = opts.peerAwayTimeoutTicks ?? DEFAULT_PEER_AWAY_TIMEOUT_TICKS;
     this.tickLimit = opts.tickLimit ?? Number.POSITIVE_INFINITY;
     this.rbWindow = opts.rollbackWindow ?? 0;
+    this.events = new EventSurface(this.rbWindow);
     this.batchEvery = opts.batchEvery ?? 1;
-    if (!Number.isInteger(this.batchEvery) || this.batchEvery < 1)
-      throw new RangeError('batchEvery must be an integer >= 1');
-    if (!Number.isInteger(this.rbWindow) || this.rbWindow < 0)
-      throw new RangeError('rollbackWindow must be an integer >= 0');
+    checkOptions(this.batchEvery, this.rbWindow, this.delay, this.hashInterval);
     this.ring =
       this.rbWindow > 0 ? new SnapshotRing(this.world.state, this.rbWindow + 2) : undefined;
-    if (!Number.isInteger(this.delay) || this.delay < 0)
-      throw new RangeError('inputDelay must be an integer >= 0');
-    if (!Number.isInteger(this.hashInterval) || this.hashInterval < 1)
-      throw new RangeError('hashInterval must be >= 1');
     for (let i = 0; i < this.delay; i++) this.local.push(NO_COMMAND);
   }
 
@@ -321,25 +150,17 @@ export class LockstepSession {
 
   /** Commands fed to the sim per tick, `[side 0, side 1]`, in replay order (read-only evidence; the last few may still be predicted under rollback). */
   commandLog(): readonly [readonly number[], readonly number[]] {
-    return this.cmdLog;
-  }
-
-  private logCommands(t: number): void {
-    if (t >= COMMAND_LOG_CAP) return;
-    this.cmdLog[0][t] = this.lastCommands[0];
-    this.cmdLog[1][t] = this.lastCommands[1];
+    return this.cmdLog.data;
   }
 
   /** Local state hash recorded at a checkpoint tick, if any. */
   hashAt(tick: number): number | undefined {
-    return this.localHashes.get(tick);
+    return this.hashes.local.get(tick);
   }
 
   /** Every confirmed local checkpoint `[tick, hash]` in order (the hashes sent for desync checks), the first 4096 at most. Read-only; for tests. */
   checkpoints(): readonly (readonly [tick: number, hash: number])[] {
-    const out: [number, number][] = [];
-    for (let i = 0; i < this.checkpointLog.length; i += 2) out.push([this.checkpointLog[i] as number, this.checkpointLog[i + 1] as number]);
-    return out;
+    return this.hashes.checkpoints();
   }
 
   /**
@@ -348,7 +169,7 @@ export class LockstepSession {
    * with its own past values (see `FramePacer`). Never affects stepping, inputs or hashes.
    */
   frameAdvantage(): number {
-    return this.advN === 0 ? 0 : Math.round(this.advSum / this.advN);
+    return this.adv.value();
   }
 
   get inputDelay(): number {
@@ -400,7 +221,7 @@ export class LockstepSession {
     this.stats.updates++;
     if (this.startClock < 0) this.startClock = this.clock;
     this.receiveAll();
-    this.sampleAdvantage();
+    this.adv.sample(this.stats.updates, this.simTick - (this.remoteNewest - this.delay));
 
     const live = this.forfeitReason === undefined && this.desync === undefined && !this.ended;
     let inputAccepted = false;
@@ -437,7 +258,7 @@ export class LockstepSession {
         const theirs = this.remote.get(t);
         if (mine !== undefined && theirs !== undefined) {
           this.lastCommands = this.side === 0 ? [mine, theirs] : [theirs, mine];
-          this.logCommands(t);
+          this.cmdLog.record(t, this.lastCommands);
           events = step(this.world, this.lastCommands);
           stepped = true;
           this.stallRun = 0;
@@ -479,7 +300,7 @@ export class LockstepSession {
       remote: this.remote.slice(0, this.remote.length),
       remoteAck: this.remoteAck,
       remoteNeeded: this.remoteNeeded,
-      hashes: this.hashTicks.map((tick) => ({ tick, hash: this.localHashes.get(tick) as number })),
+      hashes: this.hashes.all(),
     };
   }
 
@@ -514,60 +335,14 @@ export class LockstepSession {
     const mine = this.local.get(t) as Command;
     ring.push(this.world.state, t);
     this.lastCommands = this.side === 0 ? [mine, theirs] : [theirs, mine];
-    this.logCommands(t);
+    this.cmdLog.record(t, this.lastCommands);
     const evs = step(this.world, this.lastCommands);
-    this.surface(t, evs, out, retracted);
+    this.events.surface(t, evs, out, retracted);
     const now = this.simTick;
     this.endPending = hasEnded(this.world.state) || now >= this.tickLimit;
     if (this.endPending || now % this.hashInterval === 0)
       this.specHashes.set(now, hash(this.world.state));
     return this.endPending;
-  }
-
-  /** De-duplicates by stable event id: only new or changed events reach `out`; vanished ones go to `retracted`. */
-  private surface(
-    tick: number,
-    evs: readonly SimEvent[],
-    out: SimEvent[],
-    retracted: SimEvent[],
-  ): void {
-    const prev = this.delivered.get(tick);
-    const m = this.matched;
-    if (prev === undefined) {
-      for (const e of evs) out.push(e);
-    } else {
-      m.length = prev.length;
-      m.fill(false);
-      for (const e of evs) {
-        let j = -1;
-        for (let k = 0; k < prev.length; k++) {
-          const o = prev[k] as SimEvent;
-          if (!m[k] && o.sourceId === e.sourceId && o.kind === e.kind && o.seq === e.seq) {
-            j = k;
-            break;
-          }
-        }
-        if (j < 0) out.push(e);
-        else {
-          m[j] = true;
-          if (!sameEvent(prev[j] as SimEvent, e)) out.push(e);
-        }
-      }
-      for (let k = 0; k < prev.length; k++) if (!m[k]) retracted.push(prev[k] as SimEvent);
-    }
-    const buf = prev ?? this.eventPool.pop() ?? [];
-    buf.length = 0;
-    for (const e of evs) buf.push(e);
-    this.delivered.set(tick, buf);
-  }
-
-  /** Forgets the events shown for a tick (returns the buffer to the pool); the caller reads them first. */
-  private releaseDelivered(tick: number): void {
-    const buf = this.delivered.get(tick);
-    if (buf === undefined) return;
-    this.delivered.delete(tick);
-    buf.length = 0;
-    if (this.eventPool.length < this.rbWindow + 4) this.eventPool.push(buf);
   }
 
   /** Compares arrived real inputs with what was predicted; on the first difference rewinds and re-simulates. */
@@ -597,9 +372,9 @@ export class LockstepSession {
       }
       // Ticks the corrected timeline no longer reaches produced events that must be withdrawn.
       for (let t = this.simTick; t < target; t++) {
-        const gone = this.delivered.get(t);
+        const gone = this.events.get(t);
         if (gone !== undefined) for (const e of gone) retracted.push(e);
-        this.releaseDelivered(t);
+        this.events.release(t);
       }
     }
     this.settle();
@@ -609,7 +384,7 @@ export class LockstepSession {
   private settle(): void {
     const now = this.simTick;
     while (this.confirmed < now && this.remote.get(this.confirmed) !== undefined) {
-      this.releaseDelivered(this.confirmed);
+      this.events.release(this.confirmed);
       this.confirmed++;
     }
     for (const [tick, h] of this.specHashes) {
@@ -636,38 +411,19 @@ export class LockstepSession {
   }
 
   private recordHash(tick: number, h: number = hash(this.world.state)): void {
-    if (this.localHashes.has(tick)) return;
-    this.localHashes.set(tick, h);
-    this.hashTicks.push(tick);
-    if (this.checkpointLog.length < CHECKPOINT_LOG_CAP * 2) this.checkpointLog.push(tick, h);
+    if (!this.hashes.add(tick, h)) return;
     this.compare(tick);
-    if (this.hashTicks.length > HASH_HISTORY) this.dropOldHash();
-  }
-
-  private dropOldHash(): void {
-    const old = this.hashTicks.shift() as number;
-    this.localHashes.delete(old);
-    this.hashFloor = old + 1;
-    for (const k of this.remoteHashes.keys()) if (k < this.hashFloor) this.remoteHashes.delete(k);
+    this.hashes.trim();
   }
 
   private compare(tick: number): void {
-    const l = this.localHashes.get(tick);
-    const r = this.remoteHashes.get(tick);
+    const l = this.hashes.local.get(tick);
+    const r = this.hashes.remote.get(tick);
     if (l === undefined || r === undefined || l === r) return;
     // A batch-* cause is the first evidence of a broken peer; a later hash mismatch must not overwrite it.
     if (this.desync?.check?.startsWith('batch-') === true) return;
     if (this.desync === undefined || tick < this.desync.tick)
       this.desync = { tick, local: l, remote: r, check: 'hash' };
-  }
-
-  private sampleAdvantage(): void {
-    const i = this.stats.updates % ADV_WINDOW;
-    const v = this.simTick - (this.remoteNewest - this.delay);
-    if (this.advN === ADV_WINDOW) this.advSum -= this.advRing[i] as number;
-    else this.advN++;
-    this.advRing[i] = v;
-    this.advSum += v;
   }
 
   private receiveAll(): void {
@@ -690,15 +446,7 @@ export class LockstepSession {
         this.winner = this.side;
       }
       if (this.desync === undefined && !this.ended && this.forfeitReason === undefined) {
-        // Order-independent impossibilities (an honest peer, even with loss, duplication or reorder, never sends these).
-        const check =
-          p.ack > this.sentUpTo
-            ? 'batch-ack'
-            : p.firstTick > this.remoteNeeded
-              ? 'batch-first'
-              : p.firstTick + p.inputs.length > this.local.length + BATCH_AHEAD_SLACK
-                ? 'batch-ahead'
-                : undefined;
+        const check = batchCheck(p, this.sentUpTo, this.remoteNeeded, this.local.length);
         if (check !== undefined) {
           this.desync = { tick: this.simTick, local: 0, remote: 0, check };
           continue;
@@ -716,8 +464,8 @@ export class LockstepSession {
       while (this.remote.get(this.remoteNeeded) !== undefined) this.remoteNeeded++;
       if (this.remoteNeeded > before) this.lastProgress = this.clock;
       for (const h of p.hashes) {
-        if (h.tick < this.hashFloor) continue;
-        if (!this.remoteHashes.has(h.tick)) this.remoteHashes.set(h.tick, h.hash);
+        if (h.tick < this.hashes.floor) continue;
+        if (!this.hashes.remote.has(h.tick)) this.hashes.remote.set(h.tick, h.hash);
         this.compare(h.tick);
       }
     }
@@ -731,9 +479,7 @@ export class LockstepSession {
     const inputs = this.local.slice(first, first + MAX_INPUTS_PER_PACKET);
     this.stats.resentInputs += Math.max(0, Math.min(this.sentUpTo, first + inputs.length) - first);
     this.sentUpTo = Math.max(this.sentUpTo, first + inputs.length);
-    const hashes = this.hashTicks
-      .slice(-MAX_HASHES_PER_PACKET)
-      .map((tick) => ({ tick, hash: this.localHashes.get(tick) as number }));
+    const hashes = this.hashes.recent();
     const flags = (this.hidden ? PacketFlag.paused : 0) | (this.forfeited ? PacketFlag.forfeit : 0);
     this.transport.send(
       encodePacket({
@@ -749,8 +495,3 @@ export class LockstepSession {
   }
 }
 
-function sameEvent(a: SimEvent, b: SimEvent): boolean {
-  for (const k in a) if (a[k] !== b[k]) return false;
-  for (const k in b) if (!(k in a)) return false;
-  return true;
-}
