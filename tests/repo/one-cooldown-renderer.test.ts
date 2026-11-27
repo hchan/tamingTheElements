@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const read = (f: string): string => readFileSync(resolve(import.meta.dirname, '../../src/game/hud', f), 'utf8');
 const pure = read('action-bar.ts');
-const view = read('action-bar-view.ts');
+const view = read('action-bar-view.ts') + read('action-bar-slot-art.ts');
 const src = pure + read('action-bar-cooldown.ts') + view;
 
 describe('every action box shares one cooldown renderer', () => {

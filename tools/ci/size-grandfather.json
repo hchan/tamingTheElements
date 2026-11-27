@@ -2,7 +2,6 @@
   "fileLines": {
     "src/game/fx/cc-fx.ts": 501,
     "src/game/fx/idle-aura.ts": 504,
-    "src/game/hud/action-bar-view.ts": 522,
     "src/game/scenes/Arena.ts": 599
   },
   "longFunctionFiles": [
