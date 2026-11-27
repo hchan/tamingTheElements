@@ -35,6 +35,8 @@ describe('tourMapView', () => {
     const li = view.querySelector('#tourPins li[data-pin="1"]');
     expect(li?.getAttribute('aria-label')).toBe('Stage 1: Fire, Cleared');
     expect(li?.textContent).toBe('Stage 1  Fire');
+    expect(li?.getAttribute('title')).toBe('Stage 1: Fire, Cleared');
+    for (const l of view.querySelectorAll('#tourPins li')) expect(l.textContent).not.toMatch(/[,:]/);
   });
   it('animates the current ring only when motion is allowed', () => {
     expect(view.querySelectorAll('animate')).toHaveLength(1);
