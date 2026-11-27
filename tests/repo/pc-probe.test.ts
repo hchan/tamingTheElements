@@ -99,7 +99,7 @@ describe('probeScript', () => {
     expect(spawnSync('bash', ['-n', f], { encoding: 'utf8' }).status).toBe(0);
     for (const [n, l] of Object.entries(LANES)) expect(s).toContain(`lane ${n} ${l.clone} ${l.lock}`);
     expect(s).not.toMatch(/\/Users\/|\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b|@/);
-    expect(() => probeScript({ short: { ...LANES.short, clone: 'a b' }, full: LANES.full })).toThrow(/unsafe/);
+    expect(() => probeScript({ short: { ...LANES.short, clone: 'a b' }, full: LANES.full, unit: LANES.unit })).toThrow(/unsafe/);
   });
   it('prints key=value lines and reports missing clones', () => {
     const out = run();
@@ -174,7 +174,7 @@ describe('probe (fake ssh)', () => {
 });
 
 describe('cache', () => {
-  const up = (at: number, key?: string): Probe => ({ state: 'up', lanes: { short: 'idle', full: 'idle' }, gpuJobs: 0, young: false, at, ...(key ? { key } : {}) });
+  const up = (at: number, key?: string): Probe => ({ state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at, ...(key ? { key } : {}) });
   it('honours the TTL and the alias hash, and writes atomically', () => {
     const f = join(root, 'sub', 'c.json');
     expect(readCache(f, 1000, 60)).toBeUndefined();
