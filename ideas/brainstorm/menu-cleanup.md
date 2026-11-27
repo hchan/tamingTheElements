@@ -18,6 +18,7 @@ To do: audit every menu screen at 360 px and desktop, decide a simple hierarchy 
 ## Progress (stepwise)
 
 - WP MENU-A (main menu) done: every button has a plain-words subline (data-sub, `aria-describedby`), Online stays the one gold featured entry, Play keeps first focus, Settings and Help are a smaller two-up row; phone landscape stays one row of five without sublines.
+- WP MENU-B: done (who-plays choice and folded key sheet 54429d0a, intro, one-line hints, hero panel trim bcbf6ee1; the parts below are its history). C, D and E are also done below; only the Play screen remains.
 - WP MENU-B (part): Versus has a one-line intro under the heading that follows Who plays ("Two players, same screen ..." vs "Fight the computer ...") and points other-computer play to Online. Option density not yet trimmed.
 - Remaining: B Versus screen (trim options), C Settings, D Help and Play, E Online (after the OnlineClient merge).
 - WP MENU-B (part 2): the two Versus option hints (arena, tag team) are one short line each (were two long paragraphs); the dom test caps them at 90 characters. Screenshot: `.scratch/menu-cleanup/versus-hints.png` (worktree). Still open in B: the hero panel is shown with the picker at all times; C, D, E untouched.

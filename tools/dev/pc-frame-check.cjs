@@ -1,7 +1,7 @@
 // Blank-page frame check for the Windows GPU PC (WSL Ubuntu). Run from the repo root by remote-run.sh before browser commands.
 // Launches Chromium like playwright.config.ts does, counts requestAnimationFrame callbacks in 1 s on a blank page and takes a
 // screenshot; exits 0 when frames >= MIN_FRAMES (default 10) and the screenshot completes, 96 on a stall.
-// Background: see ideas/brainstorm/pc-e2e-failure-triage.md and docs/TESTING.md ("The GPU PC").
+// Background: see ideas/done/pc-e2e-failure-triage.md and docs/TESTING.md ("The GPU PC").
 const { chromium } = require('@playwright/test');
 
 const MIN = Number(process.env.MIN_FRAMES || 10);
