@@ -70,6 +70,7 @@ test('practice shows lesson 1 with a ring, walks the lessons and finishes', asyn
   await sim(page, { kind: 'blocked', stage: 3 });
   await expect(page.locator('#tutorialSkip')).toHaveText('Back to Help');
   expect(await page.locator('#tutorialCard').innerText()).not.toMatch(BANNED);
+  expect(await page.evaluate("localStorage.getItem('tte.tutorialDone')")).toBe('1');
 
   await page.locator('#tutorialSkip').click();
   await expect(page).toHaveURL(/#help$/);
@@ -93,5 +94,16 @@ test('Skip works from the keyboard (focus, Enter)', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/#help$/);
   await page.evaluate('window.__TTE__.settled()');
+  expect(errors).toEqual([]);
+});
+
+// Long gate (default, untagged): one more practice boot, not core-path.
+test('Escape leaves practice for Help without marking it done', async ({ page }) => {
+  const errors = collectErrors(page);
+  await open(page);
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL(/#help$/);
+  await page.evaluate('window.__TTE__.settled()');
+  expect(await page.evaluate("localStorage.getItem('tte.tutorialDone')")).not.toBe('1');
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ringBox, tutorialOverlay } from './tutorial-overlay';
+import { leaveOnEscape, ringBox, tutorialOverlay } from './tutorial-overlay';
 
 describe('tutorial overlay', () => {
   it('maps a slot into the bottom-anchored, centred 1280x720 box', () => {
@@ -29,5 +29,19 @@ describe('tutorial overlay', () => {
     const o = tutorialOverlay({ onSkip: () => undefined, reducedMotion: true });
     expect(o.root.querySelector('style')).toBeNull();
     expect(o.root.querySelector<HTMLElement>('#tutorialRing')?.style.animation).toBe('');
+  });
+});
+
+describe("leaveOnEscape", () => {
+  it("calls back on Escape only, and stops after removal", () => {
+    const cb = vi.fn();
+    const off = leaveOnEscape(document, cb);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    expect(cb).not.toHaveBeenCalled();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(cb).toHaveBeenCalledTimes(1);
+    off();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    expect(cb).toHaveBeenCalledTimes(1);
   });
 });
