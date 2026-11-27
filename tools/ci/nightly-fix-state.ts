@@ -1,0 +1,83 @@
+// Nightly fix loop, status files, lock, spend count and constants. Pure move out of nightly-fix.ts (the CLI entry, which re-exports the public names); nothing here imports nightly-fix.ts.
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { readStatus } from './nightly-e2e';
+import {
+  describeFix, finalState, LOCK_STALE_MS, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, specPath,
+  type FailureResult, type FixState, type FixStatus, type LandInput,
+} from './nightly-fix-logic';
+import type { FixDeps } from './nightly-fix-types';
+import { describeStatus } from './nightly-status';
+import { tierOf } from './test-tiers';
+
+export const FIX_WT = join('.scratch', 'nightly-fix-wt');
+export const MERGE_WT = join('.scratch', 'nightly-fix-merge');
+const fixStatusPath = (dir: string): string => join(dir, 'nightly-fix-status.json');
+export const lockPath = (dir: string): string => join(dir, 'nightly-fix.lock');
+// Built from parts so the no-host-literals repo guard does not read the address as a user@host literal.
+export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <${['noreply', 'anthropic.com'].join('@')}>`;
+export const rerunArgs = (file: string): string[] => ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', specPath(file)];
+
+export function readFixStatus(dir: string): FixStatus | undefined {
+  try {
+    const v = JSON.parse(readFileSync(fixStatusPath(dir), 'utf8')) as FixStatus;
+    return v.schema === 1 ? v : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Claude rounds already started on this local date (a second run the same night continues the count; an older date starts at 0). A file that exists but cannot be read as {date, rounds}, or is dated later than today, fails CLOSED: the night cap counts as reached. A missing file is 0. */
+const spentPath = (dir: string): string => join(dir, 'nightly-fix-spend.json');
+export function readSpent(dir: string, date: string): { rounds: number; failClosed?: string } {
+  if (!existsSync(spentPath(dir))) return { rounds: 0 };
+  const closed = (why: string): { rounds: number; failClosed: string } => ({ rounds: NIGHT_SPEND_CAP_USD / ROUND_BUDGET_USD, failClosed: `${why}; treating the night spend cap as reached` });
+  try {
+    const v = JSON.parse(readFileSync(spentPath(dir), 'utf8')) as { date?: unknown; rounds?: unknown };
+    if (typeof v.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v.date) || typeof v.rounds !== 'number' || !Number.isInteger(v.rounds) || v.rounds < 0) return closed('nightly-fix-spend.json has the wrong shape');
+    if (v.date > date) return closed(`nightly-fix-spend.json is dated ${v.date}, later than today (${date})`);
+    return { rounds: v.date === date ? v.rounds : 0 };
+  } catch {
+    return closed('nightly-fix-spend.json is unreadable or not valid JSON');
+  }
+}
+export function writeSpent(dir: string, date: string, rounds: number): void {
+  mkdirSync(dir, { recursive: true });
+  const tmp = `${spentPath(dir)}.tmp`;
+  writeFileSync(tmp, `${JSON.stringify({ date, rounds })}\n`);
+  renameSync(tmp, spentPath(dir));
+}
+export const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+
+/** Report context of this process's one fix run: error tails per red and the branch name unpushed fixes are kept under. */
+export const errTails = new Map<string, string[]>();
+
+export function writeFixStatus(d: FixDeps, sha: string, results: FailureResult[], pushed: boolean, blockers: string[], force?: FixState, extra: Partial<FixStatus> = {}): FixStatus {
+  const rich = results.map((r) => ({ ...r, tier: tierOf(r.file, r.title), errorTail: errTails.get(`${r.file}\0${r.title}`) ?? [] }));
+  const s: FixStatus = {
+    schema: 1, state: force ?? finalState(results, pushed), sha, finishedAt: d.now().toISOString(), pushed, results: rich, blockers,
+    ...extra,
+  };
+  mkdirSync(d.statusDir, { recursive: true });
+  writeFileSync(fixStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+  writeFileSync(join(d.statusDir, 'nightly-fix-report.md'), `${[...describeStatus(readStatus(d.statusDir), d.now().getTime()), ...describeFix(s)].join('\n')}\n`);
+  for (const l of describeFix(s)) d.out(`${l}\n`);
+  return s;
+}
+
+/** One run at a time: an exclusive lock file; a lock older than LOCK_STALE_MS is a crashed run and is taken over. */
+export function acquireLock(d: FixDeps): boolean {
+  const p = lockPath(d.statusDir);
+  mkdirSync(d.statusDir, { recursive: true });
+  try {
+    if (existsSync(p) && d.now().getTime() - statSync(p).mtimeMs > LOCK_STALE_MS) rmSync(p, { force: true });
+    writeFileSync(p, `${d.now().toISOString()}\n`, { flag: 'wx' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Image, style or snapshot changes: landed locally, never pushed unseen. */
+export const visualTouched = (files: readonly string[]): string[] => files.filter((f) => /\.(png|jpe?g|webp|gif|css)$|-snapshots\//.test(f));
+export const NO_BLOCK: LandInput = { shaIsHex: true, noEnvOverride: true, beforeDeadline: true, sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true, integrated: true, originIsAncestor: true, hasCommits: true };

@@ -29,3 +29,5 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 16. [tools/assets/bake-rig.ts](../done/refactor-split-tools-bake-rig.md) (done, now 218 lines; `bake-rig-types.ts` 128, `bake-rig-math.ts` 46, `bake-rig-schema.ts` 155, `bake-rig-resolve.ts` 168, `bake-rig-render.ts` 59, `bake-rig-sub.ts` 66, `bake-rig-smooth.ts` 368)
 17. [tools/ci/e2e-route.ts](../done/refactor-split-tools-e2e-route.md) (done, now 269 lines; `e2e-route-args.ts` 82, `e2e-route-lanes.ts` 53, `e2e-route-remote.ts` 317)
 18. [tools/ci/gate.ts](../done/refactor-split-tools-gate.md) (done, now 276 lines; `gate-pure.ts` 154, `gate-git.ts` 89, `gate-steps.ts` 91)
+19. [tools/ci/nightly-fix.ts](../done/refactor-split-tools-nightly-fix.md) (done, now 175 lines; `nightly-fix-types.ts`, `nightly-fix-state.ts`, `nightly-fix-loop.ts`)
+20. [tools/ci/nightly-fix-logic.ts](../done/refactor-split-tools-nightly-fix-logic.md) (done, now 10 lines; `nightly-fix-logic-types.ts`, `-paths.ts`, `-schedule.ts`, `-judge.ts`, `-claude.ts`, `-land.ts`, `-report.ts`)
