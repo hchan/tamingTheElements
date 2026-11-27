@@ -31,7 +31,7 @@ function run(slug: string, seed: number): { started: number[]; ended: number; ha
   const s = w.state;
   s.x[0] = 400; s.x[1] = 470; s.y[1] = s.y[0] ?? 0; s.hp[1] = 1_000_000;
   s.arcade[METER] = METER_MAX;
-  const hpBefore = s.hp[1] ?? 0;
+  const hpBefore = s.hp[1];
   const started: number[] = [];
   const hashes: number[] = [];
   let ended = 0;
@@ -43,7 +43,7 @@ function run(slug: string, seed: number): { started: number[]; ended: number; ha
     if (i % 25 === 0) hashes.push(hash(s));
   }
   hashes.push(hash(s));
-  return { started, ended, hashes, hpBefore, hpAfter: s.hp[1] ?? 0 };
+  return { started, ended, hashes, hpBefore, hpAfter: s.hp[1] };
 }
 
 describe('every hero super fires deterministically (qa-r24)', () => {
