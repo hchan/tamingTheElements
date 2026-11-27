@@ -2,10 +2,12 @@
  * `pnpm merge:queue [--cleanup] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs `pnpm gate:fast`.
- * Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
+ * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { EXIT_MERGE_LOCKED, lockRootFor, riskLaneLine, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -95,6 +97,18 @@ async function main(): Promise<number> {
     console.error('usage: pnpm merge:queue [--cleanup] [--timeout <sec>] <branch> "<subject>"');
     return 2;
   }
+  const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
+  const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeLocked(args));
+  if (r.locked) {
+    console.error(`merge:queue: ${r.message}`);
+    return EXIT_MERGE_LOCKED;
+  }
+  return r.value;
+}
+
+async function mergeLocked(args: Args): Promise<number> {
+  const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only; gate:fast still runs)`);
   const t0 = Date.now();
   while (gateOnMain(pgrep())) {
     if (Date.now() - t0 > args.timeoutSec * 1000) {

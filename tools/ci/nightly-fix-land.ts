@@ -11,7 +11,8 @@
  */
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { lockRootFor, withMergeLock } from './merge-queue-pure';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, forbiddenTouched, integrationRefusals, landBlockers, mergedBranchName, mergeSubject, parseNulList } from './nightly-fix-logic';
 import { dispatchPages, pushArgsFor, type PushDeps } from './nightly-push';
 
@@ -53,6 +54,14 @@ const NEUTRAL = { msLeft: Number.MAX_SAFE_INTEGER, mainCheckedOutHere: true, hea
 
 /** Merge M into local main (the repo checkout) when safe. `tested` is T; `date` names the merge subject. */
 export function integrateMain(d: LandDeps, M: string, tested: string, date: string, startMs: number): IntegrateResult {
+  const gitDir = join(d.repo, '.git');
+  // Same lock as merge:queue; skipped only when the checkout has no .git directory (fake-runner tests).
+  if (!existsSync(gitDir)) return integrateMainLocked(d, M, tested, date, startMs);
+  const r = withMergeLock({ root: lockRootFor(gitDir) }, 'nightly-fix integrateMain', () => integrateMainLocked(d, M, tested, date, startMs));
+  return r.locked ? { how: 'refused', refusals: [r.message], main: '', postFailures: [], changed: [] } : r.value;
+}
+
+function integrateMainLocked(d: LandDeps, M: string, tested: string, date: string, startMs: number): IntegrateResult {
   const g = (...a: string[]): { code: number; stdout: string; stderr: string } => d.run('git', ['--no-optional-locks', ...a], d.repo, d.env);
   const out = (r: { stdout: string }): string => r.stdout.trim();
   const refused = (refusals: string[], main = ''): IntegrateResult => ({ how: 'refused', refusals, main, postFailures: [], changed: [] });
