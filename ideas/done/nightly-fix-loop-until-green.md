@@ -15,4 +15,4 @@ Plan (split agents: code+tests, docs, a dry-run check; no sim change, no browser
 - Tests: `tools/ci` nightly-fix unit tests pin the old caps; update them and add one for no-progress stop and one for the 07:00 stop (injected clock).
 - Verify with `pnpm nightly:fix --dry-run` (prints prompts and commands, launches nothing).
 
-Done 2026-11-26: caps removed (`MAX_ROUNDS`, `MAX_VERIFY_ROUNDS`, `MAX_REAL_REDS`, broken-night shortcut); added `NIGHT_SPEND_CAP_USD` / `ROUND_BUDGET_USD` and the no-progress stop in `tools/ci/nightly-fix-logic.ts`; tests in `tests/repo/nightly-fix.test.ts`; docs/TESTING.md "Nightly loop stops". Not run for real (no night run was made).
+Done 2026-11-26: caps removed (`MAX_ROUNDS`, `MAX_VERIFY_ROUNDS`, `MAX_REAL_REDS`, broken-night shortcut); added `NIGHT_SPEND_CAP_USD` / `ROUND_BUDGET_USD` and the no-progress stop in `tools/ci/nightly-fix-logic.ts`; tests in `tests/repo/nightly-fix-*.test.ts`; docs/TESTING.md "Nightly loop stops". Not run for real (no night run was made).
