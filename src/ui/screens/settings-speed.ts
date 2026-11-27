@@ -1,0 +1,33 @@
+import { GAME_SPEEDS, readGameSpeed, writeGameSpeed } from '../../game/platform/game-speed-setting';
+import { el } from '../dom';
+
+/** Immediate (device-local, not part of Save) game speed radios; the next battle uses the choice. */
+export function gameSpeedControls(store: Storage | undefined = safeStorage()): HTMLElement {
+  const set = el('fieldset', 'settingsGroup');
+  set.id = 'gameSpeedGroup';
+  set.append(el('legend', 'heading', 'Game speed'));
+  const current = readGameSpeed(store);
+  for (const s of GAME_SPEEDS) {
+    const row = el('label', 'settingsOption');
+    const input = el('input');
+    input.type = 'radio';
+    input.name = 'gameSpeed';
+    input.value = s.id;
+    input.checked = s.id === current;
+    input.addEventListener('change', () => {
+      if (input.checked) writeGameSpeed(s.id, store);
+    });
+    row.append(input, ` ${s.label}`);
+    set.append(row);
+  }
+  set.append(el('div', 'info', 'Faster battles for solo play. Online matches always use Normal.'));
+  return set;
+}
+
+function safeStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
