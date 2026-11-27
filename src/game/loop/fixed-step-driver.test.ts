@@ -176,3 +176,27 @@ describe('FixedStepDriver', () => {
     });
   });
 });
+
+describe('FixedStepDriver game speed', () => {
+  const run = (speed: number): number => {
+    let t = 0;
+    let ticks = 0;
+    const d = new FixedStepDriver({ tick: () => { ticks++; }, now: () => t, speed });
+    for (let i = 0; i < 100; i++) {
+      t += 10;
+      d.frame(t);
+    }
+    return ticks;
+  };
+
+  it('runs more fixed 20 ms ticks per real second at a higher speed', () => {
+    expect(run(1)).toBe(50);
+    expect(run(1.5)).toBe(75);
+  });
+
+  it('falls back to 1x for a bad speed', () => {
+    const d = new FixedStepDriver({ tick: () => undefined, now: () => 0 });
+    d.setSpeed(-3);
+    expect(d.frame(10)).toBeCloseTo(0.5);
+  });
+});

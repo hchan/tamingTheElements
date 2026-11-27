@@ -1,3 +1,5 @@
+import { effectiveGameSpeed, readGameSpeed } from '../platform/game-speed-setting';
+
 /** Fixed 50 Hz step driver: accumulates real time and runs whole ticks; the clock is injected. */
 export const STEP_MS = 20;
 export const MAX_FRAME_MS = 250;
@@ -16,6 +18,8 @@ export interface FixedStepDriverOptions {
   readonly stepMs?: number;
   readonly maxFrameMs?: number;
   readonly maxStepsPerFrame?: number;
+  /** Real-time multiplier for the accumulator (default 1); the sim step itself stays `stepMs`. */
+  readonly speed?: number;
 }
 
 /** Frame-delta smoothing: how many recent deltas estimate the display period, and how close to it a delta must be to snap. */
@@ -38,6 +42,7 @@ export class FixedStepDriver {
   private readonly stepMs: number;
   private readonly maxFrameMs: number;
   private readonly maxSteps: number;
+  private speed: number;
 
   constructor(opts: FixedStepDriverOptions) {
     this.tick = opts.tick;
@@ -45,13 +50,19 @@ export class FixedStepDriver {
     this.stepMs = opts.stepMs ?? STEP_MS;
     this.maxFrameMs = opts.maxFrameMs ?? MAX_FRAME_MS;
     this.maxSteps = opts.maxStepsPerFrame ?? MAX_STEPS_PER_FRAME;
+    this.speed = opts.speed !== undefined && opts.speed > 0 ? opts.speed : 1;
     this.last = this.now();
+  }
+
+  /** Game-speed multiplier (1 = real time); takes effect from the next frame. */
+  setSpeed(speed: number): void {
+    this.speed = speed > 0 && Number.isFinite(speed) ? speed : 1;
   }
 
   /** Advances by real time (`nowMs` defaults to the injected clock); returns the render alpha in [0,1). */
   frame(nowMs: number = this.now()): number {
     if (this.reasons.size > 0) return this.alpha;
-    this.acc += this.smooth(Math.min(Math.max(nowMs - this.last, 0), this.maxFrameMs));
+    this.acc += this.smooth(Math.min(Math.max(nowMs - this.last, 0), this.maxFrameMs)) * this.speed;
     this.last = nowMs;
     let steps = 0;
     while (this.acc >= this.stepMs && steps < this.maxSteps) {
@@ -120,6 +131,17 @@ export class FixedStepDriver {
   get droppedFrames(): number {
     return this.dropped;
   }
+}
+
+/** The saved Settings game speed for a battle starting now (1 online and in replays). */
+export function battleSpeed(online: boolean, replay: boolean): number {
+  let store: Storage | undefined;
+  try {
+    store = window.localStorage;
+  } catch {
+    store = undefined;
+  }
+  return effectiveGameSpeed(readGameSpeed(store), { online, replay });
 }
 
 /** Auto-pauses while the document is hidden; returns an unsubscribe function. */

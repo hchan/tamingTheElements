@@ -12,6 +12,7 @@ import {
   type SaveV1,
 } from '@core/menu-index';
 import { onlineGuestControls } from './settings-online';
+import { gameSpeedControls } from './settings-speed';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import {
@@ -405,6 +406,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     const display = section('Display', 'settingsDisplay');
     display.append(
       radioGroup('displaySettings', 'Display Size', DISPLAY_SCALE, save.displaySettings, DEFAULT_DISPLAY_SCALE),
+      gameSpeedControls(),
       accessibilityGroup(save),
     );
     form.append(bar, status, audio, controls, display, advanced);

@@ -46,7 +46,7 @@ import { createArenaAudio, type ArenaAudio } from '../audio/arena-audio';
 import type { AudioContextLike } from '../audio/audio-manager';
 import { EventFx, createPhaserFxSink, type FxPoint } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
-import { FixedStepDriver, pauseOnHidden } from '../loop/fixed-step-driver';
+import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
 import { ArcadeHudModel } from '../hud/arcade-hud';
@@ -208,7 +208,7 @@ export class Arena extends Phaser.Scene {
     this.driver = new FixedStepDriver({ tick: () => {
       this.advance([undefined, undefined]);
       if (this.session && !this.pacing) this.catchUp.repay(this.lastStepped, () => { this.advance([undefined, undefined]); return this.lastStepped; });
-    }, now: () => performance.now() });
+    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
     this.arcadeMatch = arcadeMatch;
