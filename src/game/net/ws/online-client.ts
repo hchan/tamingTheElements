@@ -1,6 +1,6 @@
 import { cleanRoomCode } from '../relay';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
-import { closeFailure } from './close-failure';
+import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
 import { ResultPoll } from './result-poll';
 import { WebSocketTransport, type SocketLike } from './transport';
 import { DEFAULT_RESTING_SEC, type FetchResponseLike, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
@@ -80,6 +80,7 @@ export class OnlineClient {
   private restUntil = 0;
   private resting: OnlineFailure | undefined;
   /** The latest ERROR frame of this connection: the authority for what a following close means (the close code is a hint). */
+  private abnormalStreak = 0;
   private lastError: { code: number; retryAfterSec: number } | undefined;
   private sessionId = 0;
   /** The last WELCOME said resumed: a MATCH_START with the running matchId is then the same match again (spec section 7). */
@@ -388,6 +389,7 @@ export class OnlineClient {
 
   private onClose(ws: WsLike, code: number | undefined): void {
     if (ws !== this.hub.cur || this.stopped) return;
+    this.abnormalStreak = code === ABNORMAL_CLOSE ? this.abnormalStreak + 1 : 0; // Repeated 1006 lengthens the retry wait.
     // The ERROR frame decides; the close code is only a hint when no frame arrived (wire v3).
     const f = this.lastError ? this.errorFailure(this.lastError.code, this.lastError.retryAfterSec) : closeFailure(code);
     if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.rest(0) : f));
@@ -402,7 +404,7 @@ export class OnlineClient {
     let hintSec = 0; // retryAfterSec of the last failure: a floor for the next wait
     for (let n = 0; !this.over(); n++) {
       if (n > 0 && this.d.now() - start >= budget) break;
-      const base = Math.min(BACKOFF_MAX_MS, Math.max(BACKOFF_MS[n] ?? BACKOFF_MS[BACKOFF_MS.length - 1] ?? 0, hintSec * 1000));
+      const base = reconnectDelayMs(n, hintSec, this.abnormalStreak, BACKOFF_MS, BACKOFF_MAX_MS);
       if (base > 0) await new Promise<void>((r) => { this.d.after(Math.round(base * (1 + 0.25 * this.d.random())), r); });
       if (this.over()) break;
       this.onEvent({ t: 'reconnecting', attempt: n + 1 });
@@ -414,6 +416,7 @@ export class OnlineClient {
       if (r.ok) {
         this.sessionId = r.value.sessionId;
         this.reconnecting = false;
+        this.abnormalStreak = 0;
         this.onEvent({ t: 'reconnected', resumed: r.value.resumed });
         return;
       }
