@@ -1,0 +1,53 @@
+/** Test counting and lane choice for the e2e router; split out of e2e-route.ts, which re-exports the public names. */
+import { spawnSync } from 'node:child_process';
+import type { LaneName } from './pc-job';
+import type { Parsed } from './e2e-route-args';
+
+const CONFIG: Record<'pages' | 'itch', string> = { pages: 'playwright.pages.config.ts', itch: 'playwright.itch.config.ts' };
+const LANE_TEST_LIMIT = 150;
+
+/** The Playwright (or flake) argv for a kind, without the leading `playwright test`. */
+export function kindArgs(p: Parsed): string[] {
+  if (p.kind === 'smoke') return ['--grep', '@smoke', ...p.rest];
+  if (p.kind === 'pages' || p.kind === 'itch') return ['--config', CONFIG[p.kind], ...p.rest];
+  return p.rest;
+}
+
+/** Strip router-irrelevant flags and ask Playwright how many tests the filters select (no browser). */
+export type Counter = (args: readonly string[]) => number | undefined;
+export const realCount: Counter = (args) => {
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'playwright', 'test', '--list', '--reporter=list', ...args], { encoding: 'utf8' });
+  const m = /Total: (\d+) tests?/.exec(r.stdout);
+  return m ? Number(m[1]) : undefined;
+};
+export function repeatOf(args: readonly string[]): number {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    const m = /^--repeat(?:-each)?=(\d+)$/.exec(a);
+    const v = m ? m[1] : a === '--repeat' || a === '--repeat-each' ? args[i + 1] : undefined;
+    if (v !== undefined && Number.isInteger(Number(v)) && Number(v) > 0) return Number(v);
+  }
+  return 1;
+}
+/** Drop flags (with their value) from an argv: `--name v` and `--name=v`. */
+export function dropFlags(args: readonly string[], names: readonly string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (names.includes(a)) i++;
+    else if (!names.some((n) => a.startsWith(`${n}=`))) out.push(a);
+  }
+  return out;
+}
+/** Tests the filters select times the repeat count; undefined when Playwright cannot say. */
+export function testsOf(p: Parsed, count: Counter): number | undefined {
+  const base = kindArgs(p);
+  const n = count(p.kind === 'flake' ? dropFlags(base, ['--repeat', '--summary-json']) : dropFlags(base, ['--repeat-each']));
+  return n === undefined ? undefined : n * repeatOf(base);
+}
+export function pickLane(p: Parsed, count: Counter): LaneName {
+  if (p.lane) return p.lane;
+  if (p.full) return 'full';
+  const n = testsOf(p, count);
+  return n === undefined || n > LANE_TEST_LIMIT ? 'full' : 'short';
+}
