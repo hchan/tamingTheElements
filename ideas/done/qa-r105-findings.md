@@ -38,7 +38,7 @@ No console or page errors, no banned words, no horizontal overflow in any script
 
 ## Triage plan (2026-11-21)
 
-1. Item 5: shrink or edge-anchor the FIRE x2 / WATER +HP / AIR x2 patch labels (terrain-fx.ts, terrain-view.test.ts pins the words); needs a real-game screenshot.
+1. Item 5: shrink or edge-anchor the FIRE x2 / WATER +HP / AIR x2 patch labels (terrain-fx.ts, terrain-view-chips.test.ts pins the words); needs a real-game screenshot.
 2. Item 7: move the desktop first-run card off the lower floor (first-run-hint.ts, covered by first-run-hint e2e); screenshot check.
 3. Items 1-4 and 6 (portrait/landscape phone) are dropped; "Not covered" match-end and online follow-ups belong to other QA ideas.
 
