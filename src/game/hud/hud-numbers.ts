@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { CALLOUT_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
+import { bottomCentreRect, originRect } from './avoid-rects';
 import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
 import { cutNumberFadeOf } from './cut-numbers';
@@ -67,7 +68,7 @@ export class HudNumbers {
     const reduced = this.flags.reduceMotion;
     const avoid = this.avoid;
     avoid.length = 0;
-    for (const c of comboTexts) if (c?.visible) avoid.push({ x: c.x - (c.originX * c.displayWidth), y: c.y - c.originY * c.displayHeight, w: c.displayWidth, h: c.displayHeight });
+    for (const c of comboTexts) if (c?.visible) avoid.push(originRect({ x: 0, y: 0, w: 0, h: 0 }, c.x, c.y, c.originX, c.originY, c.displayWidth, c.displayHeight));
     const call = this.scene.registry.get(TAG_CALL_KEY) as HudRect | undefined;
     if (call && call.w > 0) avoid.push(call);
     const total = model.numbers.length;
@@ -101,10 +102,7 @@ export class HudNumbers {
       const at = clampNumber(moved.x, moved.y, halfW, h, frame, avoid);
       t.setPosition(at.x, at.y).setAlpha(numberAlpha(n.age) * dim * cutNumberFadeOf(this.scene.registry, at.y - h, at.y)).setVisible(true);
       const r = (this.obstacles[this.obstacleCount] ??= { x: 0, y: 0, w: 0, h: 0 });
-      r.x = at.x - halfW;
-      r.y = at.y - h;
-      r.w = halfW * 2;
-      r.h = h;
+      bottomCentreRect(r, at.x, at.y, halfW, h);
       this.obstacleCount++;
     }
   }
