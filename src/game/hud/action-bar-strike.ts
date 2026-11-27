@@ -34,7 +34,7 @@ export function showStrikeCues(cues: readonly (readonly [string, string])[]): vo
       b.append(n);
     }
     if (n.textContent !== cue[0]) n.textContent = cue[0];
-    // Long names (Adrenaline, Rock Armr) get a smaller face so the whole word fits the circle (QA r101 P2).
+    // Long names (Adrenaline, Slime Ring) get a smaller face so the whole word fits the circle (QA r101 P2).
     const len = cue[0].length >= 10 ? 'xl' : cue[0].length >= 8 ? 'long' : '';
     if ((n.dataset['len'] ?? '') !== len) {
       if (len) n.dataset['len'] = len;

@@ -16,6 +16,9 @@ const bar = (a: string, b: string, kind: number): RenderActionBar => ({
 });
 const arc: ArcadeBar = { meter: 0, weatherCharge: 0, guard: 0, guarding: false, dashIn: 0, chargeIn: -1, cleanseIn: 0, keepCharge: false };
 
+/** Short words that are real words but not part of the full name (Slime Ring, Blast, Dance, ...). */
+const SHORT_EXTRA = new Set(['Slime', 'Ring', 'Branches', 'Flame', 'Vines', 'Shards', 'Crimson', 'Steal', 'Shock', 'Pellet', 'Sonar', 'Blast', 'Dance', 'Cinder', 'Boulder', 'Filament', 'Gore', 'Flash', 'Stomp', 'Mote', 'Scorch', 'Lash', 'Pull', 'Rake', 'Spores', 'Mend', 'Coil']);
+
 describe('kit names', () => {
   it('every real hero ability has a full name and a short label that fits a strip (<= 10 chars)', () => {
     for (const c of CHARACTERS) {
@@ -26,6 +29,15 @@ describe('kit names', () => {
         expect(abilityNameOfSprite(sprite), id).toBeTruthy();
         expect((abilityShortOfSprite(sprite) ?? '').length, id).toBeLessThanOrEqual(10);
       }
+    }
+  });
+  it('short labels are whole words of the full name, never a clipped abbreviation ("Rock Armr", "Mol. Hide")', () => {
+    for (const d of ALL_ABILITIES) {
+      const short = abilityShortOfSprite(d.sprite);
+      const full = abilityNameOfSprite(d.sprite);
+      if (short === undefined || full === undefined) continue;
+      const fullWords = full.split(' ');
+      for (const w of short.split(' ')) expect(fullWords.includes(w) || SHORT_EXTRA.has(w), `${d.id}: ${short}`).toBe(true);
     }
   });
   it('unknown or empty sprites give nothing, so the generic words stay', () => {
