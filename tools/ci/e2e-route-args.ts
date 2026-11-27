@@ -1,0 +1,82 @@
+/** Router argument parsing and the route table; split out of e2e-route.ts, which re-exports the public names. */
+import type { LaneName } from './pc-job';
+import type { Policy } from './pc-decide';
+
+export type Kind = 'run' | 'smoke' | 'pages' | 'itch' | 'flake';
+export interface Parsed {
+  kind: Kind;
+  mode: 'auto' | 'pc' | 'local';
+  full: boolean;
+  lane?: LaneName;
+  workers?: number;
+  include: string[];
+  fetch: string[];
+  detach: boolean;
+  attach?: string;
+  cancel?: string;
+  jobs: boolean;
+  status: boolean;
+  fallback?: Policy;
+  rest: string[];
+}
+export type Env = Readonly<Record<string, string | undefined>>;
+
+const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'itch', 'flake'];
+export class UsageError extends Error {}
+
+/** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
+export function parseArgs(argv: readonly string[]): Parsed {
+  const [k, ...args] = argv;
+  if (!KINDS.includes(k as Kind)) throw new UsageError(`usage: e2e-route.ts <${KINDS.join('|')}> [flags] [-- playwright args]`);
+  const p: Parsed = { kind: k as Kind, mode: 'auto', full: false, include: [], fetch: [], detach: false, jobs: false, status: false, rest: [] };
+  const val = (i: number, flag: string): string => {
+    const v = args[i + 1];
+    if (v === undefined || v.startsWith('--')) throw new UsageError(`${flag} needs a value`);
+    return v;
+  };
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a === '--') continue;
+    else if (a === '--pc' || a === '--local') {
+      const mode = a === '--pc' ? 'pc' : 'local';
+      if (p.mode !== 'auto' && p.mode !== mode) throw new UsageError('--pc and --local conflict');
+      p.mode = mode;
+    } else if (a === '--smoke') p.kind = 'smoke';
+    else if (a === '--full') p.full = true;
+    else if (a === '--pc-detach') p.detach = true;
+    else if (a === '--pc-jobs') p.jobs = true;
+    else if (a === '--pc-status') p.status = true;
+    else if (a === '--pc-lane') {
+      const v = val(i++, a);
+      if (v !== 'short' && v !== 'full') throw new UsageError('--pc-lane is short or full');
+      p.lane = v;
+    } else if (a === '--pc-include') p.include.push(val(i++, a));
+    else if (a === '--pc-fetch') p.fetch.push(val(i++, a));
+    else if (a === '--pc-fallback') {
+      const v = val(i++, a);
+      if (v !== 'mac' && v !== 'wait' && v !== 'fail') throw new UsageError('--pc-fallback is mac, wait or fail');
+      p.fallback = v;
+    } else if (a === '--pc-attach') p.attach = val(i++, a);
+    else if (a === '--pc-cancel') p.cancel = val(i++, a);
+    else if (a === '--workers' && p.kind !== 'flake') {
+      const n = Number.parseInt(val(i++, a), 10);
+      if (!Number.isInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
+      p.workers = n;
+    } else p.rest.push(a);
+  }
+  return p;
+}
+
+export type Route = { where: 'local' } | { where: 'remote' } | { where: 'refuse'; why: string };
+/** The route table. `alias` is the configured remote, if any. */
+export function route(p: Parsed, env: Env, alias: string | undefined): Route {
+  const admin = p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status;
+  if (admin) return alias ? { where: 'remote' } : { where: 'refuse', why: 'no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)' };
+  if (env['CI'] || p.rest.includes('--list')) return { where: 'local' };
+  if (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1') {
+    if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'browser e2e runs on the GPU PC (pnpm e2e); a Mac run needs the coordinator: TTE_ALLOW_MAC_E2E=1' };
+    return { where: 'local' };
+  }
+  if (p.mode === 'pc' && !alias) return { where: 'refuse', why: 'no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)' };
+  return alias ? { where: 'remote' } : { where: 'local' };
+}

@@ -1,0 +1,91 @@
+/** Step runners for the gate (sync, async, concurrent); split out of gate.ts, which re-exports the public names. */
+import { spawn, spawnSync } from 'node:child_process';
+import { cpus, loadavg } from 'node:os';
+
+/**
+ * Vitest worker cap under machine load: when load1 is above the core count, step children get `VITEST_MAX_WORKERS` (a quarter
+ * of the cores, at least 2) so the gate stops fighting other agents for CPU. It only changes how many files run at once, not
+ * which tests run or what they assert. An explicit `VITEST_MAX_WORKERS` is kept.
+ */
+export function loadEnv(env: NodeJS.ProcessEnv = process.env, load1: number = loadavg()[0] ?? 0, cores: number = cpus().length): NodeJS.ProcessEnv {
+  if (env['VITEST_MAX_WORKERS'] || !(load1 > cores)) return env;
+  return { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
+}
+
+export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string } => {
+  const t0 = Date.now();
+  const r = spawnSync('corepack', ['pnpm', 'run', step], { cwd, encoding: 'utf8', stdio: quiet ? 'pipe' : 'inherit', maxBuffer: 1 << 28, env: loadEnv() });
+  const tail = quiet ? `${r.stdout}${r.stderr}`.trim().split('\n').slice(-30).join('\n') : '';
+  return { code: r.status ?? 1, sec: Math.round((Date.now() - t0) / 100) / 10, tail };
+};
+
+export interface StepResult {
+  code: number;
+  sec: number;
+  tail: string;
+  out: string;
+}
+export const PNPM_RUN = ['corepack', 'pnpm', 'run'];
+export const CONCURRENT = ['lint', 'test'] as const;
+
+/** Async step runner: output is buffered (so concurrent steps never interleave). */
+export function runStepAsync(cwd: string, step: string, run: readonly string[] = PNPM_RUN, argv?: readonly string[]): { done: Promise<StepResult>; kill: () => void } {
+  const t0 = Date.now();
+  const cmd = argv ?? [...run, step];
+  const child = spawn(cmd[0] as string, cmd.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: loadEnv() });
+  const chunks: Buffer[] = [];
+  child.stdout.on('data', (d: Buffer) => chunks.push(d));
+  child.stderr.on('data', (d: Buffer) => chunks.push(d));
+  let killed = false;
+  const kill = (): void => {
+    killed = true;
+    try {
+      if (child.pid) process.kill(-child.pid, 'SIGTERM');
+    } catch {
+      child.kill('SIGTERM');
+    }
+  };
+  const done = new Promise<StepResult>((resolveDone) => {
+    const fin = (code: number | null): void => {
+      const out = Buffer.concat(chunks).toString('utf8');
+      const tail = out.trim().split('\n').slice(-30).join('\n');
+      resolveDone({ code: killed ? 143 : (code ?? 1), sec: Math.round((Date.now() - t0) / 100) / 10, tail, out });
+    };
+    child.on('error', () => fin(1));
+    child.on('close', fin);
+  });
+  return { done, kill };
+}
+
+/**
+ * Runs steps concurrently and calls `emit` with each step's buffered output in the given order.
+ * Fail-fast (kills the others on the first failure) unless keepGoing; killed steps are reported with code 143.
+ */
+export async function runConcurrent(
+  cwd: string,
+  steps: readonly string[],
+  keepGoing: boolean,
+  emit: (step: string, r: StepResult) => void,
+  run: readonly string[] = PNPM_RUN,
+  overrides: Readonly<Record<string, readonly string[]>> = {},
+): Promise<{ name: string; sec: number; code: number; tail: string }[]> {
+  const jobs = steps.map((s) => runStepAsync(cwd, s, run, overrides[s]));
+  let failFast = false;
+  const settled = jobs.map((j) =>
+    j.done.then((r) => {
+      if (r.code !== 0 && !keepGoing && !failFast) {
+        failFast = true;
+        for (const o of jobs) if (o !== j) o.kill();
+      }
+      return r;
+    }),
+  );
+  const out: { name: string; sec: number; code: number; tail: string }[] = [];
+  for (const [i, p] of settled.entries()) {
+    const r = await p;
+    const name = steps[i] as string;
+    emit(name, r);
+    out.push({ name, sec: r.sec, code: r.code, tail: r.tail });
+  }
+  return out;
+}

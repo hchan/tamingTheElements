@@ -1,0 +1,154 @@
+/** Pure gate helpers (args, refusal, fingerprints, stamps pruning); split out of gate.ts, which re-exports them. */
+import { createHash } from 'node:crypto';
+import { grepFor, isE2eRelevant, type Rules, type Selection } from './touched-specs';
+
+export type Env = Readonly<Record<string, string | undefined>>;
+
+export const T1_STEPS = ['lint', 'typecheck', 'depcruise', 'test', 'test:dom', 'test:legacy', 'build', 'size:check'] as const;
+export const NEUTRAL = ['tools/ci/long-gate-status.json', 'tools/ci/e2e-durations.json', 'ideas/brainstorm/long-gate-*.md', '.claude/agent-memory'];
+const KEEP = 200;
+export const WARN_SEC = 300;
+const HOOK_MAX_MEDIAN_SEC = 600;
+
+export class UsageError extends Error {}
+
+export interface Args {
+  kind: 'commit' | 'push';
+  keepGoing: boolean;
+  full: boolean;
+  fromPush: boolean;
+  force: boolean;
+  hook: boolean;
+  json: boolean;
+  noStamp: boolean;
+  base?: string;
+  budget?: number;
+  maxTests?: number;
+  dryRun: boolean;
+  verify: boolean;
+}
+
+export function parseArgs(argv: readonly string[]): Args {
+  const rest = argv.filter((a) => a !== '--');
+  const kind = rest[0];
+  if (kind !== 'commit' && kind !== 'push') throw new UsageError('usage: gate.ts <commit|push> [flags]');
+  const a: Args = { kind, keepGoing: false, full: false, fromPush: false, force: false, hook: false, json: false, noStamp: false, dryRun: false, verify: false };
+  const num = (flag: string, v: string | undefined): number => {
+    const n = Number(v);
+    if (v === undefined || !Number.isFinite(n) || n <= 0) throw new UsageError(`${flag} needs a positive number`);
+    return n;
+  };
+  for (let i = 1; i < rest.length; i++) {
+    const f = rest[i] as string;
+    const only = (k: 'commit' | 'push'): void => {
+      if (kind !== k) throw new UsageError(`${f} is only valid for ${k}`);
+    };
+    if (f === '--keep-going') a.keepGoing = true;
+    else if (f === '--full') a.full = true;
+    else if (f === '--no-stamp') a.noStamp = true;
+    else if (f === '--force') {
+      only('commit');
+      a.force = true;
+    } else if (f === '--hook') {
+      only('commit');
+      a.hook = true;
+    } else if (f === '--json') {
+      only('commit');
+      a.json = true;
+    } else if (f === '--dry-run' || f === '--explain') {
+      only('push');
+      a.dryRun = true;
+    } else if (f === '--verify') {
+      only('push');
+      a.verify = true;
+    } else if (f === '--base') {
+      only('push');
+      const v = rest[++i];
+      if (!v) throw new UsageError('--base needs a ref');
+      a.base = v;
+    } else if (f === '--budget') {
+      only('push');
+      a.budget = num(f, rest[++i]);
+    } else if (f === '--max-tests') {
+      only('push');
+      a.maxTests = num(f, rest[++i]);
+    } else throw new UsageError(`unknown flag ${f}`);
+  }
+  return a;
+}
+
+/** Why `gate:push` must not run here, or undefined. The router alone picks the machine; the gate never forces one. */
+export function refusal(env: Env, alias: string | undefined): string | undefined {
+  if (env['CI']) return 'CI is set: it forces a local run; unset CI';
+  if (env['TTE_E2E_LOCAL']) return 'TTE_E2E_LOCAL is set: gate:push never forces a local run; unset it';
+  if (env['TTE_ALLOW_MAC_E2E']) return 'TTE_ALLOW_MAC_E2E is set: gate:push never forces the Mac; unset it';
+  if (!alias) return 'no PC configured: git config tte.remote <alias> or TTE_REMOTE (docs/TESTING.md, Routing e2e to the PC)';
+  return undefined;
+}
+
+export function childEnv(env: Env): Record<string, string | undefined> {
+  const out: Record<string, string | undefined> = { ...env };
+  for (const k of ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLOW_MAC_E2E']) delete out[k];
+  return out;
+}
+
+export function routerArgv(sel: Pick<Selection, 'specs'>): string[] {
+  return ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--', '--grep', grepFor(sel.specs)];
+}
+
+export interface RanOn {
+  where: 'PC' | 'Mac' | 'nowhere';
+  jobId?: string;
+  code: number;
+  line: string;
+}
+export function parseRanOn(stderr: string): RanOn | undefined {
+  const all = [...stderr.matchAll(/^e2e ran on: (.+) -> exit (\d+)$/gm)];
+  const m = all[all.length - 1];
+  if (!m) return undefined;
+  const text = m[1] as string;
+  const where = text.startsWith('PC') ? 'PC' : text.startsWith('Mac') ? 'Mac' : text.startsWith('nowhere') ? 'nowhere' : undefined;
+  if (!where) return undefined;
+  const job = /(?:queue )?job (?:raw-)?([^\s,)]+)[,)]/.exec(text)?.[1];
+  return { where, ...(job ? { jobId: job } : {}), code: Number(m[2]), line: `${text} -> exit ${m[2] as string}` };
+}
+
+const NEUTRAL_RE = [/^tools\/ci\/long-gate-status\.json$/, /^tools\/ci\/e2e-durations\.json$/, /^ideas\/brainstorm\/long-gate-[^/]*\.md$/, /^\.claude\/agent-memory(\/|$)/];
+export const isT1Neutral = (path: string): boolean => NEUTRAL_RE.some((r) => r.test(path));
+
+/** Hash of the e2e-relevant blobs in `git ls-tree -r HEAD` output (docs, ideas and other non-e2e paths do not move it). */
+export function e2eFingerprint(lsTree: string, rules: Rules): string {
+  const rows: string[] = [];
+  for (const line of lsTree.split('\n')) {
+    const tab = line.indexOf('\t');
+    if (tab < 0) continue;
+    const path = line.slice(tab + 1);
+    if (isE2eRelevant(path, rules)) rows.push(`${line.slice(0, tab).split(' ')[2] as string} ${path}`);
+  }
+  return createHash('sha1').update(rows.sort().join('\n')).digest('hex');
+}
+
+export function pushVerify(o: { changed: string[]; rules: Rules; stampPass: boolean; fp: string; base: string }): { ok: boolean; message?: string } {
+  const rel = o.changed.filter((f) => isE2eRelevant(f, o.rules));
+  if (rel.length === 0 || o.stampPass) return { ok: true };
+  return {
+    ok: false,
+    message: `push blocked: no passing gate:push for ${o.fp.slice(0, 7)} (${rel.length} e2e-relevant files changed since ${o.base.slice(0, 7)}). Run: corepack pnpm gate:push (15-30 min; Bash run_in_background), then push again.`,
+  };
+}
+
+/** The hook may run T1 itself unless the median of the last three stamps (newest first) is over 10 minutes. */
+export function hookMayRunT1(stamps: readonly { totalSec: number }[]): boolean {
+  if (stamps.length < 3) return true;
+  const last = stamps.slice(0, 3).map((s) => s.totalSec).sort((x, y) => x - y);
+  return (last[1] as number) <= HOOK_MAX_MEDIAN_SEC;
+}
+
+/** Names to delete so only the newest `keep` remain; `names` are sorted newest first by the caller. */
+export function pruneList(names: readonly string[], keep = KEEP): string[] {
+  return names.slice(keep);
+}
+
+export function summaryLine(o: { pass: boolean; specs: number; tests: number; estSec: number; ranOn?: string }): string {
+  return `gate:push: ${o.pass ? 'pass' : 'fail'} (${o.specs} specs, ${o.tests} tests, est ${o.estSec} s; e2e ran on: ${o.ranOn ?? 'unknown'})`;
+}
