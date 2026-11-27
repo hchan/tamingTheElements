@@ -37,7 +37,7 @@ function rig(sprite = 'echo'): {
     made.push(o);
     return chain;
   };
-  const src = { ...mk() } as FakeImg;
+  const src = { ...mk() };
   const hero = { id: 1, team: 0, flags: 0, x: 600, y: 500, px: 600, py: 500, w: 80, h: 160, sprite, element: 'air', dir: 0 } as unknown as RenderCharacter;
   made.length = 0;
   const view = {

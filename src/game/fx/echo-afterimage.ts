@@ -2,7 +2,6 @@ import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { FlashGate } from './flash-gate';
 import { ELEMENT_COLORS } from './element-colors';
-import { mute } from './grim-fx';
 
 /**
  * Echo's idle afterimage (idea idle-echo-afterimage, IA3 remainder): every ~2.5 s a standing Echo throws one faint pale
@@ -16,7 +15,9 @@ export const ECHO_SPRITE = 'echo';
 export const ECHO_PERIOD_TICKS = 125; // 2.5 s
 export const ECHO_LIFE_TICKS = 15; // 300 ms
 export const ECHO_ALPHA = 0.22;
-export const ECHO_OFFSET_PX = 3;
+/** Start offset behind the hero; the copy drifts to (1 + ECHO_DRIFT) times it over its life (3 px was invisible on a 160 px hero). */
+export const ECHO_OFFSET_PX = 6;
+export const ECHO_DRIFT = 3;
 /** Per-tick movement (px) under which the hero counts as standing (same as the idle aura). */
 const STAND_STEP = 0.4;
 const POOL = 2;
@@ -68,7 +69,7 @@ export function mountEchoAfterimage(
   const dirX = new Float64Array(POOL);
   const period = new Map<number, number>();
   const gate = new FlashGate();
-  const tint = mute(ELEMENT_COLORS.air);
+  const tint = ELEMENT_COLORS.air;
   let tick = 0;
   let lastTick = -1;
   let thrown = 0;
@@ -106,8 +107,7 @@ export function mountEchoAfterimage(
     seen.add(c.id);
     const p = echoPeriod(c.id, tick);
     const prev = period.get(c.id);
-    period.set(c.id, p);
-    if (prev === undefined || prev === p || reduced || contrast) return;
+    period.set(c.id, p);    if (prev === undefined || prev === p || reduced || contrast) return;
     const src = fighters.peek(c.id)?.image;
     if (!src?.visible) return;
     if (Math.abs(c.x - c.px) + Math.abs(c.y - c.py) >= STAND_STEP) return;
@@ -138,7 +138,7 @@ export function mountEchoAfterimage(
         retire(i);
         continue;
       }
-      imgs[i]?.setAlpha(echoAlpha(age)).setX(src.x + (dirX[i] ?? 0) * (1 + age / ECHO_LIFE_TICKS));
+      imgs[i]?.setAlpha(echoAlpha(age)).setX(src.x + (dirX[i] ?? 0) * (1 + (ECHO_DRIFT * age) / ECHO_LIFE_TICKS));
     }
   };
 
