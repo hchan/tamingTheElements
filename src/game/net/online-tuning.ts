@@ -4,11 +4,17 @@
  * The relay's MATCH_START suggests `inputDelay` (measured live 2026-11-22: 4 with batchEvery 3). Each input tick of delay is
  * 20 ms of lag between a key press and the move on screen (arithmetic, 50 Hz). Rollback (ROLLBACK_WINDOW) hides late remote
  * input, so the client keeps its own delay low and lets the session raise it on stalls (adaptive, up to maxInputDelay).
- * Owner, 2026-11-22: "I want very responsive"; 2026-11-27: "movement still doesn't feel smooth or is slow". Stalls freeze the game, which
- * feels worse than 40 ms of extra lag. Measurement (harness, 1000 ticks, batchEvery 3): stalls at delay 2/3/4 = typical 8/8/2,
- * bad 169/42/19. So the client now starts at the relay's 4 (80 ms) instead of 2 (40 ms).
+ * Owner, 2026-11-27: "can we lower the delays". Measurement (harness, 1000 ticks, bad profile, both clients' stalls): delay 4 batch 3 = 19,
+ * delay 3 batch 3 = 42, delay 3 batch 2 = 11, delay 3 batch 1 = 9, delay 2 batch 1 = 9. Sending every tick of batch removes most stalls, so
+ * the client sends at most every 2 ticks (about 25 frames/s per client, estimate) and can start at delay 3 (60 ms) instead of 4 (80 ms).
  */
-export const ONLINE_MAX_START_INPUT_DELAY = 4;
+export const ONLINE_MAX_START_INPUT_DELAY = 3;
+
+/** The client sends a packet at least this often (ticks); the relay's larger suggestion is capped. Lower costs more relay frames. */
+export const ONLINE_MAX_BATCH_EVERY = 2;
+
+/** The send cadence the client uses: the relay's suggestion, capped. */
+export const clientBatchEvery = (relayBatch: number): number => Math.min(relayBatch, ONLINE_MAX_BATCH_EVERY);
 
 /** The delay the client starts with: the relay's suggestion, capped. */
 export const startInputDelay = (relayDelay: number): number => Math.min(relayDelay, ONLINE_MAX_START_INPUT_DELAY);

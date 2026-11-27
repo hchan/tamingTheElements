@@ -1,4 +1,4 @@
-import { ONLINE_MAX_START_INPUT_DELAY } from '../net/online-tuning';
+import { clientBatchEvery, ONLINE_MAX_START_INPUT_DELAY } from '../net/online-tuning';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_RESTING_SEC, type OnlineFailure } from '../net/ws/online-client';
 import {
@@ -72,7 +72,7 @@ describe('online quick match model', () => {
 
   it('caps the relay input delay for a responsive start', () => {
     const r = checkMatch(match({ inputDelay: 4, batchEvery: 3 }), 86);
-    expect(r).toEqual({ ok: true, slot: 0, inputDelay: ONLINE_MAX_START_INPUT_DELAY, batchEvery: 3 });
+    expect(r).toEqual({ ok: true, slot: 0, inputDelay: ONLINE_MAX_START_INPUT_DELAY, batchEvery: clientBatchEvery(3) });
     expect(checkMatch(match({ inputDelay: 1 }), 86)).toMatchObject({ inputDelay: 1 });
   });
 
