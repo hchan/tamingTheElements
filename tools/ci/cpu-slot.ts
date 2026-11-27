@@ -1,0 +1,97 @@
+/**
+ * `tsx tools/ci/cpu-slot.ts -- <cmd...>`: makes a heavy check single-flight. Takes one of TTE_CPU_SLOTS (default 2) named
+ * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
+ * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI and an ancestor-held slot are
+ * pass-through. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { cpus, loadavg } from 'node:os';
+import { join } from 'node:path';
+import { parseCommand } from './browser-slot';
+import { acquireLock, makeOwner, releaseLock } from './gate-locks';
+
+export const EXIT_CPU_SLOT_TIMEOUT = 75;
+export const CPU_POLL_MS = 10_000;
+export const CPU_WAIT_TIMEOUT_MS = 30 * 60_000;
+type Env = Record<string, string | undefined>;
+
+/** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
+export function slotCount(env: Env): number {
+  const raw = env['TTE_CPU_SLOTS'];
+  if (raw === undefined || raw === '') return 2;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : 2;
+}
+
+/** Pure load guard: wait while load1 is above the cap (cap <= 0 disables the guard). */
+export function shouldWaitForLoad(load1: number, cap: number): boolean {
+  return cap > 0 && load1 > cap;
+}
+
+export function isPassthrough(env: Env): boolean {
+  return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_HELD'] === '1';
+}
+
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number }
+
+/** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
+export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
+  const opts = { root: w.root, maxAgeMs: 4 * 3600_000 };
+  const deadline = w.now() + w.timeoutMs;
+  for (;;) {
+    if (!shouldWaitForLoad(w.load(), w.cap)) {
+      for (let i = 1; i <= w.slots; i++) {
+        const name = `cpu-slot-${String(i)}`;
+        if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
+      }
+    }
+    if (w.now() >= deadline) return undefined;
+    await w.sleep(w.pollMs);
+  }
+}
+
+function run(cmd: readonly string[], env: Env): Promise<number> {
+  return new Promise((resolve) => {
+    const child = spawn(cmd[0] ?? '', cmd.slice(1), { stdio: 'inherit', env: env as NodeJS.ProcessEnv });
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(s, () => child.kill(s));
+    child.on('error', () => { resolve(127); });
+    child.on('close', (code, sig) => { resolve(code ?? (sig ? 128 : 1)); });
+  });
+}
+
+export async function main(argv: readonly string[], env: Env = process.env): Promise<number> {
+  const cmd = parseCommand(argv);
+  if (cmd.length === 0) {
+    process.stderr.write('usage: tsx tools/ci/cpu-slot.ts -- <cmd...>\n');
+    return 2;
+  }
+  if (isPassthrough(env)) return run(cmd, env);
+  let root = env['TTE_CPU_LOCK_ROOT'];
+  if (!root) {
+    const g = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
+    root = join(g.status === 0 ? g.stdout.trim() : process.cwd(), 'tte-cpu-slots');
+  }
+  mkdirSync(root, { recursive: true });
+  const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
+  const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
+  const name = await acquireSlot({
+    root, slots: slotCount(env), cap, load: () => loadavg()[0] ?? 0, now: Date.now,
+    pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
+    timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  }, cmd.join(' '));
+  if (!name) {
+    process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n');
+    return EXIT_CPU_SLOT_TIMEOUT;
+  }
+  const rel = (): void => { releaseLock({ root }, name); };
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });
+  try {
+    return await run(cmd, { ...env, TTE_CPU_SLOT_HELD: '1' });
+  } finally {
+    rel();
+  }
+}
+
+if (process.argv[1]?.endsWith('cpu-slot.ts')) process.exit(await main(process.argv.slice(2)));

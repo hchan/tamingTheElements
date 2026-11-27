@@ -1,0 +1,80 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { acquireSlot, isPassthrough, main, shouldWaitForLoad, slotCount, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+
+let root: string;
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-')); });
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+const wait = (over: Partial<SlotWait> = {}): SlotWait => {
+  let t = Date.now();
+  return { root, slots: 1, pollMs: 10, timeoutMs: 1000, load: () => 0, cap: 10, now: () => t, sleep: (ms) => { t += ms; return Promise.resolve(); }, ...over };
+};
+const node = (code: string): string[] => ['--', process.execPath, '-e', code];
+
+describe('cpu-slot', () => {
+  it('slot count parsing', () => {
+    expect(slotCount({})).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '0' })).toBe(0);
+    expect(slotCount({ TTE_CPU_SLOTS: '1' })).toBe(1);
+    expect(slotCount({ TTE_CPU_SLOTS: 'x' })).toBe(2);
+  });
+
+  it('with slots=1 a second caller waits until the first releases', async () => {
+    expect(await acquireSlot(wait(), 'a')).toBe('cpu-slot-1');
+    let polls = 0;
+    const second = await acquireSlot(wait({ sleep: () => { if (++polls === 3) releaseLock({ root }, 'cpu-slot-1'); return Promise.resolve(); } }), 'b');
+    expect(polls).toBe(3);
+    expect(second).toBe('cpu-slot-1');
+  });
+
+  it('times out (undefined) when the slot stays held', async () => {
+    await acquireSlot(wait(), 'a');
+    expect(await acquireSlot(wait({ timeoutMs: 50 }), 'b')).toBeUndefined();
+  });
+
+  it('two slots allow two holders', async () => {
+    expect(await acquireSlot(wait({ slots: 2 }), 'a')).toBe('cpu-slot-1');
+    expect(await acquireSlot(wait({ slots: 2 }), 'b')).toBe('cpu-slot-2');
+    expect(lockHolder({ root }, 'cpu-slot-2')?.pid).toBe(process.pid);
+    expect(acquireLock({ root }, 'cpu-slot-2', makeOwner('c'))).toBe(false);
+  });
+
+  it('load guard is pure', () => {
+    expect(shouldWaitForLoad(5, 4)).toBe(true);
+    expect(shouldWaitForLoad(4, 4)).toBe(false);
+    expect(shouldWaitForLoad(99, 0)).toBe(false);
+  });
+
+  it('waits while load is above cap, then proceeds', async () => {
+    const loads = [9, 9, 1];
+    const got = await acquireSlot(wait({ cap: 4, load: () => loads.shift() ?? 0 }), 'a');
+    expect(got).toBe('cpu-slot-1');
+    expect(loads).toEqual([]);
+  });
+
+  it('passthrough when slots=0, CI, or a slot is HELD by an ancestor', () => {
+    expect(isPassthrough({ TTE_CPU_SLOTS: '0' })).toBe(true);
+    expect(isPassthrough({ TTE_CPU_SLOT_HELD: '1' })).toBe(true);
+    expect(isPassthrough({ CI: '1' })).toBe(true);
+    expect(isPassthrough({})).toBe(false);
+  });
+
+  it('main runs the command: slots=0 and HELD never touch the lock root; normal run sets HELD and releases', async () => {
+    expect(await main(node('process.exit(3)'), { TTE_CPU_SLOTS: '0', TTE_CPU_LOCK_ROOT: root })).toBe(3);
+    expect(await main(node('process.exit(4)'), { TTE_CPU_SLOT_HELD: '1', TTE_CPU_LOCK_ROOT: root })).toBe(4);
+    expect(lockHolder({ root }, 'cpu-slot-1')).toBeUndefined();
+    const env = { TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000' };
+    expect(await main(node("process.exit(process.env.TTE_CPU_SLOT_HELD === '1' ? 0 : 9)"), env)).toBe(0);
+    expect(lockHolder({ root }, 'cpu-slot-1')).toBeUndefined();
+  });
+
+  it('main exits 75 when every slot is held', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30' };
+    expect(await main(node('process.exit(0)'), env)).toBe(75);
+  });
+});
