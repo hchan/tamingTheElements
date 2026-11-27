@@ -52,7 +52,7 @@ guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skippe
 
 1. Verify the item still reproduces on current `main` (it may already be fixed by a merge).
 2. Rebase the worktree on `main` before the final gate.
-3. Run `pnpm gate:fast` (batch several merges per run; the full gate is nightly).
+3. Run `pnpm check:builder` (changed-file tests, tsc, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (batch several merges per run; the full gate is nightly).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
 
