@@ -23,5 +23,5 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 10. [src/core/relay/core.ts](refactor-split-relay-core.md) (open, now 907 lines)
 11. [src/core/agents/scripted-ai/arcade.ts](../done/refactor-split-scripted-ai-arcade.md) (done, now 375 lines; `arcade-steer.ts` 194, `arcade-movement.ts` 194, `arcade-kit.ts` 65, `arcade-memory.ts` 38)
 12. [src/core/net/session.ts](refactor-split-net-session.md) (open, now 756 lines)
-13. [src/core/agents/scripted-ai/arcade-ai.ts](refactor-split-scripted-ai-arcade-ai.md) (open, now 604 lines)
+13. [src/core/agents/scripted-ai/arcade-ai.ts](../done/refactor-split-scripted-ai-arcade-ai.md) (done, now 197 lines; `arcade-ai-knobs.ts` 125, `arcade-ai-trap.ts` 163, `arcade-ai-wall.ts` 100, `arcade-ai-cc.ts` 50)
 14. [src/core/data/arcade.ts](../done/refactor-split-data-arcade.md) (done, now 476 lines; `arcade-traps.ts` 107)

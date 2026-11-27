@@ -1,0 +1,125 @@
+import { Cmd, type Command } from '../../sim/commands';
+
+/**
+ * Tables and threat geometry of the Arcade AI layer (`ArcadeTactics`, FUN-DESIGN 2.11, WP-arcade-ai-personalities).
+ * Deliberately not re-exported by the scripted-ai barrel, so the bundle inlines them and only tests import them by path.
+ */
+
+/** Difficulty levels: rows of ARCADE_AI_KNOBS. */
+export const AI_EASY = 0;
+export const AI_NORMAL = 1;
+export const AI_HARD = 2;
+export type ArcadeAiLevel = typeof AI_EASY | typeof AI_NORMAL | typeof AI_HARD;
+
+/** Easy opening grace (SIM_VERSION 97, QA r110 #12): Easy drops these offensive bits for this many ticks after each round's FIGHT (3.5 s). */
+export const ARCADE_AI_EASY_OPENING_TICKS = 175;
+export const ARCADE_AI_EASY_OPENING_MASK: Command =
+  Cmd.primary | Cmd.secondary | Cmd.charge | Cmd.trap | Cmd.weather | Cmd.elemental | Cmd.super;
+/** True while an Easy agent is inside its opening grace; `openAt` is the first fight tick (a -1000 sentinel: no grace). */
+export function easyOpening(level: ArcadeAiLevel, tick: number, openAt: number): boolean {
+  return level === AI_EASY && tick - openAt < ARCADE_AI_EASY_OPENING_TICKS;
+}
+
+/** Easy "slow fingers" (SIM_VERSION 105): a wanted primary or secondary press passes only after this many wanting ticks (measurement-tuned: 55 meets the Easy targets; 30 was the plan estimate). */
+export const ARCADE_AI_EASY_READY_DELAY = 55;
+/** True when `wanted` ticks of wanting a slot (this one included) reach the Easy delay. */
+export function easyPaceReady(wanted: number): boolean {
+  return wanted >= ARCADE_AI_EASY_READY_DELAY;
+}
+
+/** Personalities (FUN-DESIGN 2.11 table; Tagger waits for WP-arcade-tag): rows of ARCADE_AI_STYLES. */
+export const RUSHDOWN = 0;
+export const ZONER = 1;
+export const TURTLE = 2;
+export type Style = typeof RUSHDOWN | typeof ZONER | typeof TURTLE;
+
+/** Defence plans, in the order ARCADE_AI_STYLES gives their rates; NO_PLAN when the draw falls past all three. */
+export const PARRY = 0;
+export const DODGE = 1;
+export const GUARD = 2;
+export const NO_PLAN = 3;
+
+type Knobs = readonly [number, number, number, number, number, number, number, number];
+
+/**
+ * Per level: [0] reaction min and [1] spread (`W.tick` ticks: min plus a draw below the spread, means 24, 14 and 8),
+ * [2..4] the parry, dodge and guard scales (pm of the personality's rates; Easy never parries), [5] the parry timing
+ * spread (the press comes 2 plus a draw below it game ticks before the hit; PARRY_TICKS is the window, so Normal whiffs
+ * 2 in 9 and Hard never) and [6] the spacing dash rate (pm per tick). The combo cap is `1 + 2 * level` (1, 3, 5) and
+ * Easy never supers; [7] is the guard-reflex rate (pm of threats; WP-arcade-ai-smarter). The scales above 1000 (Hard) leave a plan almost every threat (Normal acts on about 80%, Easy
+ * on 30%).
+ */
+export const ARCADE_AI_KNOBS: readonly [Knobs, Knobs, Knobs] = [
+  [20, 9, 0, 300, 300, 10, 10, 0],
+  [10, 9, 800, 900, 900, 9, 25, 30],
+  [4, 3, 1100, 1100, 1100, 6, 50, 900],
+];
+
+type Rates = readonly [parry: number, dodge: number, guard: number];
+
+/** Per personality: parry, dodge and guard rates (pm) on a seen threat, before the level's scales. */
+export const ARCADE_AI_STYLES: readonly [Rates, Rates, Rates] = [
+  [300, 500, 100],
+  [500, 300, 100],
+  [400, 100, 400],
+];
+
+/**
+ * Defence fatigue (SIM_VERSION 80): each defended threat in a row (a plan other than NO_PLAN, at most one per
+ * ARCADE_AI_FATIGUE_WINDOW game ticks so a fast shooter does not stack it) takes 120 pm off every plan scale, down to the
+ * level's floor (Easy none). A hit on the hero (Hard: a hit that stuns it, so guard chip and damage over time keep the count; Easy and Normal: any HP drop), or ARCADE_AI_FATIGUE_RESET_TICKS ticks without a threat, resets it, and the
+ * guard reflex stays off from ARCADE_AI_FATIGUE_REFLEX_MAX defended threats on. Lone shots are still answered, a sustained
+ * volley is not (the Hard AI answered about 99% of shots, which let melee through and ranged heroes starve).
+ */
+export const ARCADE_AI_FATIGUE_WINDOW = 50;
+export const ARCADE_AI_FATIGUE_RESET_TICKS = 150;
+export const ARCADE_AI_FATIGUE_STEP_PM = 120;
+export const ARCADE_AI_FATIGUE_REFLEX_MAX = 3;
+export const ARCADE_AI_FATIGUE_FLOOR_PM: readonly [number, number, number] = [1000, 500, 400];
+
+/** The plan scale (pm of 1000) after `n` consecutive defended threats at `level`. */
+export function fatigueScale(level: ArcadeAiLevel, n: number): number {
+  return Math.max(ARCADE_AI_FATIGUE_FLOOR_PM[level], 1000 - ARCADE_AI_FATIGUE_STEP_PM * n);
+}
+
+/**
+ * Kit use (C1, SIM_VERSION 81): what an ability slot does for the Arcade layer. `omni` rings press only with the foe inside
+ * ARCADE_AI_KIT_OMNI_PX, `heal` only below ARCADE_AI_KIT_HEAL_BELOW_PM and with no shot on the way, a backward `hop` (Skitter)
+ * only to leave a close foe or a wall, a damage-`hide` (Molten Hide) only against a foe inside ARCADE_AI_KIT_HIDE_PX.
+ */
+export type KitKind = 'none' | 'omni' | 'heal' | 'hop' | 'hide';
+export const ARCADE_AI_KIT_OMNI_PX = 160;
+export const ARCADE_AI_KIT_HEAL_BELOW_PM = 550;
+export const ARCADE_AI_KIT_HOP_PX = 140;
+export const ARCADE_AI_KIT_CORNER_PX = 80;
+export const ARCADE_AI_KIT_CORNER_FOE_PX = 240;
+export const ARCADE_AI_KIT_HIDE_PX = 200;
+
+/** Normal's combo cap and confirm reaction (ARCADE_AI_KNOBS row 1). */
+export const ARCADE_AI_COMBO_CAP = 3;
+export const ARCADE_AI_REACTION_MIN = 10;
+export const ARCADE_AI_REACTION_SPREAD = 9;
+/**
+ * Threat look-ahead, and how many game ticks before the hit a dodge dash and a guard start (the parry's press comes from
+ * its draw): the shot then meets the dash's invulnerable ticks, and the guard holds before any parry window could open.
+ */
+export const ARCADE_AI_LOOKAHEAD = 40;
+/** Wall hold (SIM_VERSION 85, Hard only): a foe whose box is within this many px of a side wall counts as pinned. */
+export const ARCADE_AI_WALL_NEAR_PX = 48;
+/** Wall hold: the gap (box edge to box edge) a melee Hard hero keeps from a foe at a wall. */
+export const ARCADE_AI_WALL_HOLD_MELEE_PX = 32;
+/** Wall hold: the gap a ranged Hard hero keeps from a foe at a wall. */
+export const ARCADE_AI_WALL_HOLD_RANGED_PX = 144;
+/** Wall hold: hysteresis; inside `hold - slack .. hold` the hero stands still, below it backs off. */
+export const ARCADE_AI_WALL_HOLD_SLACK_PX = 16;
+export const ARCADE_AI_DODGE_AT = 7;
+export const ARCADE_AI_GUARD_AT = 20;
+/**
+ * Tag (FUN-DESIGN 2.6, WP-arcade-tag): free, with no threat and the tag ready, the AI tags its partner in when its own
+ * HP is below ARCADE_AI_TAG_BELOW_PM per mille and the partner's is more than ARCADE_AI_TAG_MARGIN_PM above it.
+ */
+export const ARCADE_AI_TAG_BELOW_PM = 350;
+export const ARCADE_AI_TAG_MARGIN_PM = 250;
+/** Rushdown dashes in when the opponent is farther than this (top-left to top-left, |dx| + |dy|, px). */
+export const ARCADE_AI_FAR_PX = 360;
+
