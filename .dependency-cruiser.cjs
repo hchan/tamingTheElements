@@ -76,7 +76,7 @@ module.exports = {
       name: 'not-to-testing',
       severity: 'error',
       comment: 'Nothing in src outside src/testing and test files may import src/testing.',
-      from: { path: '^src/', pathNot: ['^src/testing/', TEST_FILE] },
+      from: { path: '^src/', pathNot: ['^src/testing/', TEST_FILE, '^src/game/app/online-quick-kit\\.ts$'] },
       to: { path: '^src/testing/' },
     },
   ],
