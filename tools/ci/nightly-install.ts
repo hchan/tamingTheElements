@@ -1,7 +1,7 @@
 /**
  * Install or remove the three launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
- * `pnpm nightly:install [--dry-run] [--uninstall]`. launchd runs a missed calendar job once on wake.
+ * `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run';
+  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample';
   readonly hour: number;
   readonly minute: number;
 }
@@ -23,6 +23,11 @@ export const JOBS: readonly Job[] = [
 
 /** Opt-in 00:30 flake slice (`--with-flake`); not in JOBS so a plain install never schedules it. It skips itself unless `.claude/flake-nightly.on` exists. */
 export const FLAKE_JOB: Job = { label: 'dev.tte.nightly-flake', script: 'tools/ci/nightly-flake.ts', subcommand: 'run', hour: 0, minute: 30 };
+
+/** Opt-in 5-minute load/red-time sampler (`--with-metrics`); interval job, no Hour key. Never installed by a plain install. */
+export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
+export const METRICS_INTERVAL_SEC = 300;
+export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -40,6 +45,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     SCRIPT: job.script,
     SUBCOMMAND: job.subcommand,
     HOUR: String(job.hour),
+    INTERVAL: String(METRICS_INTERVAL_SEC),
     MINUTE: String(job.minute),
     REPO: o.repo,
     COREPACK: o.corepack,
@@ -67,7 +73,9 @@ export function main(argv: readonly string[]): number {
     process.stderr.write('corepack not found on PATH\n');
     return 2;
   }
-  for (const job of argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS) {
+  const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
+  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
     if (uninstall) {
@@ -78,7 +86,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(job === METRICS_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
@@ -92,7 +100,7 @@ export function main(argv: readonly string[]): number {
       process.stderr.write(`launchctl bootstrap failed for ${job.label}: ${r.stderr}\n`);
       return 1;
     }
-    process.stdout.write(`installed ${job.label} (${job.subcommand} ${String(job.hour)}:${String(job.minute).padStart(2, '0')})\n`);
+    process.stdout.write(`installed ${job.label} (${job.subcommand} ${job === METRICS_JOB ? `every ${String(METRICS_INTERVAL_SEC)}s` : `${String(job.hour)}:${String(job.minute).padStart(2, '0')}`})\n`);
   }
   return 0;
 }
