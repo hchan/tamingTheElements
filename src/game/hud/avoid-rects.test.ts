@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bottomCentreRect, drop, easeToward, lift, originRect, overlap, overlapsAny, slide, type AvoidRect } from './avoid-rects';
+import { clearAbove, dropBelow, overlapsAny as calloutOverlapsAny, slideClear } from '../fx/defence-callouts';
 
 const r: AvoidRect = { x: 100, y: 100, w: 50, h: 50 };
 
@@ -34,5 +35,15 @@ describe('avoid-rects', () => {
     const o = { x: 0, y: 0, w: 0, h: 0 };
     expect(originRect(o, 100, 50, 0.5, 1, 40, 20)).toEqual({ x: 80, y: 30, w: 40, h: 20 });
     expect(bottomCentreRect(o, 100, 50, 20, 20)).toEqual({ x: 80, y: 30, w: 40, h: 20 });
+  });
+});
+
+describe('fx/defence-callouts wraps the shared solver', () => {
+  const rects: AvoidRect[] = [r, { x: 160, y: 90, w: 40, h: 60 }];
+  it('gives the same answers as the count-based helpers', () => {
+    expect(calloutOverlapsAny(140, 120, 10, 10, rects, 8)).toBe(overlapsAny(140, 120, 10, 10, rects, rects.length, 8));
+    expect(clearAbove(140, 120, 10, 10, rects, 8)).toBe(lift(140, 120, 10, 10, rects, rects.length, 8));
+    expect(slideClear(140, 120, 10, 10, rects, 8, 0, 400, 200, 200, 140)).toBe(slide(140, 120, 10, 10, rects, rects.length, 8, 0, 400, 200, 200, 140));
+    expect(dropBelow(140, 120, 10, 10, rects, 8, 400)).toBe(drop(140, 120, 10, 10, rects, rects.length, 8, 400));
   });
 });

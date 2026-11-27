@@ -1,8 +1,8 @@
 /**
  * Pure avoid-rect solver shared by the combo counter (`combo-anchor`) and the damage numbers (`hud-numbers`). No Phaser, no imports.
  * A "box" is centre `cx`, `bottom`, `halfW` x `h` (origin bottom-centre); it is grown by `gap` before it is tested against a rect.
- * `count` is how many leading entries of `rects` are live (the callers reuse pooled arrays). The fx lane solvers
- * (`fx/defence-callouts`) have the same maths over whole arrays (count = rects.length); they are not rewired yet.
+ * `count` is how many leading entries of `rects` are live (the callers reuse pooled arrays). `fx/defence-callouts` wraps
+ * these with count = rects.length, so there is one copy of the maths.
  */
 
 export interface AvoidRect {
