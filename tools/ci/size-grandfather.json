@@ -1,7 +1,6 @@
 {
   "fileLines": {
     "src/game/fx/cc-fx.ts": 501,
-    "src/game/fx/event-fx.ts": 528,
     "src/game/fx/idle-aura.ts": 504,
     "src/game/hud/action-bar-view.ts": 522,
     "src/game/scenes/Arena.ts": 599,
@@ -16,7 +15,7 @@
     "src/game/fx/cc-view.ts",
     "src/game/fx/defence-pops.ts",
     "src/game/fx/defence-view.ts",
-    "src/game/fx/event-fx.ts",
+    "src/game/fx/phaser-fx-sink.ts",
     "src/game/fx/hazard-view.ts",
     "src/game/fx/hit-streak-view.ts",
     "src/game/fx/idle-aura-view.ts",
