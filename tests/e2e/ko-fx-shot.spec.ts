@@ -52,6 +52,36 @@ test('Arcade: the KO splits red and blue for a beat (before/after frames capture
   expect(errors).toEqual([]);
 });
 
+// The punch-in runs on the render clock (the camera's update), not the sim tick, so the paused sim still plays it: sample the
+// camera every frame for the window and take the peak total zoom over the pan zoom (QA r19).
+const PEAK_SAMPLE = `(async () => {
+  const cam = () => window.__TTE__.arena.camera();
+  await cam();
+  let max = 1;
+  const end = performance.now() + 1000;
+  while (performance.now() < end) {
+    const c = await cam();
+    max = Math.max(max, c.camZoom / c.zoom);
+    await new Promise((r) => requestAnimationFrame(r));
+  }
+  return max;
+})()`;
+
+test('Arcade: the KO punch-in zooms the camera past 1.05x at its peak', async ({ page }) => {
+  const errors = collectErrors(page);
+  await ko(page);
+  expect(await page.evaluate<number>(PEAK_SAMPLE)).toBeGreaterThan(1.05);
+  expect(errors).toEqual([]);
+});
+
+test('reduced motion: the KO punch-in does not zoom', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const errors = collectErrors(page);
+  await ko(page);
+  expect(await page.evaluate<number>(PEAK_SAMPLE)).toBeLessThan(1.001);
+  expect(errors).toEqual([]);
+});
+
 test('reduced motion: no KO wash and no ring', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = collectErrors(page);
