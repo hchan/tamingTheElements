@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
 ---
 
@@ -21,3 +21,5 @@ Phone 667x375 (touch):
 - Touch fight shows only the stick and the action bar; the hint text mentions "tap the buttons" but I could not see strike buttons right of the arena in this frame (they may be the numbered action bar). Worth a clearer 'attack' button on the right thumb.
 
 e2e subset run 2 result: 36 passed (2.7m), same as run 1.
+
+Done note (2026-11-27): the Tour tile text item was fixed in 0e620a74 (visible "Stage N  Element", comma phrase only in aria-label; pinned by tour-map.dom.test.ts "li textContent"). Phone items dropped (owner 2026-11-18/19: no phone work).
