@@ -1,0 +1,76 @@
+// Nightly fix loop, final state, names and the morning report. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
+import type { PushStatus } from './nightly-push';
+import { describeStatus, type NightlyStatus } from './nightly-status';
+import { redact } from './redact';
+import { specPath } from './nightly-fix-logic-paths';
+import type { FailureResult, FixState, FixStatus } from './nightly-fix-logic-types';
+
+export function finalState(results: readonly FailureResult[], pushed: boolean): FixState {
+  if (results.some((r) => r.outcome === 'needs-human')) return 'needs-human';
+  if (pushed && results.every((r) => r.outcome === 'fixed' || r.outcome === 'flaky' || r.outcome === 'p2-record')) return 'fixed-pushed';
+  return 'red-unfixed';
+}
+
+export const mergeSubject = (what: string): string => `Merge ${what} (nightly-fix)`;
+export const slug = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'test';
+
+const ERR_LINES = 3;
+/** Last non-empty lines of an error message. */
+export const errorTail = (msg: string): string[] => msg.split('\n').map((l) => l.trim()).filter(Boolean).slice(-ERR_LINES).map((l) => l.slice(0, 160));
+const classOf = (r: FailureResult): string => (r.outcome === 'flaky' ? 'flaky-on-retry' : r.outcome === 'p2-record' ? 'P2' : 'real');
+const cell = (t: string): string => t.replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+const TABLE_HEAD = ['| spec | title | tier | class | rounds | outcome | last 3 error lines |', '| --- | --- | --- | --- | --- | --- | --- |'];
+
+/** Per distinct red: a table row each, then the exact next commands. */
+export function describeFix(s: FixStatus | undefined): string[] {
+  if (!s) return [];
+  const out = [`nightly fix: ${s.state}${s.pushed ? ' (pushed)' : ''} for ${s.sha.slice(0, 7)} at ${s.finishedAt}`];
+  if (s.results.length) {
+    out.push('', ...TABLE_HEAD);
+    for (const r of s.results) out.push(`| ${cell(specPath(r.file))} | ${cell(r.title)} | ${r.tier ?? '?'} | ${classOf(r)} | ${String(r.rounds)} | ${r.outcome} | ${cell((r.errorTail ?? []).join(' / ') || r.reason)} |`);
+    out.push('', 'Do next:');
+    const day = s.finishedAt.slice(0, 10);
+    for (const r of s.results) {
+      if (r.outcome === 'flaky' || r.outcome === 'p2-record')
+        out.push(`  - ${r.title}: add to known-red.json: ${JSON.stringify({ file: specPath(r.file), titleIncludes: r.title, tier: r.tier ?? 'P2', firstSeen: day, idea: '<ideas/brainstorm/...md>', status: 'open' })}`);
+      else if (r.outcome !== 'fixed') out.push(`  - ${r.title}: corepack pnpm e2e -- ${specPath(r.file)}`);
+    }
+    if (s.keptBranch) out.push(`  - fixes kept locally on branch ${s.keptBranch} (git log ${s.keptBranch})`);
+  }
+  for (const b of s.blockers) out.push(`  blocked: ${b}`);
+  return out;
+}
+
+export interface MorningInput {
+  readonly status: NightlyStatus | undefined;
+  readonly fix: FixStatus | undefined;
+  readonly push: PushStatus | undefined;
+  readonly nowMs: number;
+}
+/** The one-screen morning report (report file and `nightly:status` print the same text): PUSHED/NOT PUSHED, red table, Do next, gate tail, untested-local count. */
+export function morningReport(i: MorningInput): string[] {
+  const { status } = i;
+  // A status file left over from an earlier night (another sha) must not speak for tonight's run.
+  const fix = status && i.fix && i.fix.sha !== status.sha ? undefined : i.fix;
+  const push = status && i.push && i.push.sha !== status.sha ? undefined : i.push;
+  let head: string;
+  if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;
+  else if (fix?.pushed || fix?.pushedSha) head = `PUSHED ${(fix.pushedSha ?? fix.sha).slice(0, 7)} to origin/main`;
+  else {
+    const why = push?.blockers[0] ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
+    head = `NOT PUSHED: ${why}`;
+  }
+  const out = [head, ...describeStatus(status, i.nowMs)];
+  const f = describeFix(fix);
+  if (f.length) out.push(...f);
+  else if (status?.state === 'red' && status.unrecorded.length) {
+    out.push('', ...TABLE_HEAD);
+    for (const t of status.unrecorded) out.push(`| ${cell(specPath(t.file))} | ${cell(t.title)} | ? | unclassified | 0 | none | - |`);
+    out.push('', 'Do next:', ...status.unrecorded.map((t) => `  - ${t.title}: corepack pnpm e2e -- ${specPath(t.file)}`));
+  }
+  const gt = push?.gateTail ?? [];
+  if (gt.length) out.push('', `gate:commit red, last ${String(gt.length)} lines:`, ...gt.map((l) => `  | ${l}`));
+  if (push && !push.pushed) out.push(...push.blockers.slice(1).map((b) => `  - ${b}`));
+  out.push(`untested local commits on main: ${String(push?.untestedLocal ?? 0)}`);
+  return out.map(redact);
+}
