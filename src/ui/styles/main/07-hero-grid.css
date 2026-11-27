@@ -358,3 +358,45 @@
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
+.heroLesson {
+  margin: 0.6em 0 0;
+  border-top: 1px solid #3a3a58;
+  padding-top: 0.4em;
+  font-size: 0.85em;
+}
+.heroLessonTitle {
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+.heroLessonTitle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.heroLessonList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5em;
+  margin: 0.4em 0 0;
+  padding: 0;
+  list-style: none;
+}
+.heroLessonRow {
+  padding-left: 0.5em;
+  border-left: 2px solid #3a3a58;
+}
+.heroLessonRow p {
+  margin: 0.1em 0;
+}
+.heroLessonName b {
+  color: #d9c27a;
+}
+.heroLessonLine {
+  opacity: 0.9;
+}
+.heroLessonTip {
+  font-size: 0.95em;
+  opacity: 0.75;
+  font-style: italic;
+}
