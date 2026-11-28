@@ -137,13 +137,14 @@ const ARCADE_DIGIT: Readonly<Partial<Record<GameAction, number>>> = { super: 9, 
  * The one key name an action wears on its action-bar box, and so in every hint that names it (the first-run card reads this too, so the two cannot drift).
  * The numbered action row (3 Tag ... 9 Super, 0 Trap): a box wears its number while that number key is bound to it, else its first key.
  */
-export function actionKeyLabel(bindings: Bindings, action: GameAction): string | undefined {
+export function actionKeyLabel(bindings: Bindings, action: GameAction, arcade = false): string | undefined {
   const digit = ARCADE_DIGIT[action];
   const keys = bindings[action];
   const numberKey = digit !== undefined ? `Digit${String(digit)}` : action === 'elemental' ? 'Minus' : action === 'cleanse' ? 'Equal' : undefined;
   // The number only labels a box on the default letter layout; under a preset whose primary is another letter (J K L ...), that letter is the name.
   // Digit5 is Tag 3 and also Charge's alternate: the box says Tag 3 owns it, so Charge reads its own key (H), never a shared 5.
-  const sharedWithTag = numberKey === SHARED_CODE && bindings.slot5.includes(SHARED_CODE);
+  // In Arcade there is no third Tag box (at most three heroes), so Charge wears its 5.
+  const sharedWithTag = !arcade && numberKey === SHARED_CODE && bindings.slot5.includes(SHARED_CODE);
   const wearsNumber = numberKey !== undefined && !sharedWithTag && keys.includes(numberKey) && keys[0] === DEFAULT_BINDINGS[action][0];
   const code = wearsNumber ? numberKey : keys[0];
   return code === undefined ? undefined : codeLabel(code);

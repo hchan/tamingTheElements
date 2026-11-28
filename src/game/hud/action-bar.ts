@@ -78,10 +78,10 @@ export function fitIcon(fw: number, fh: number, size: number): { w: number; h: n
 export type KeyLabels = Readonly<Record<number, string>>;
 
 /** Labels from the live key bindings: the first bound key of each slot's action (`Digit1` -> `1`, `KeyC` -> `C`). */
-export function labelsFromBindings(bindings: Bindings): KeyLabels {
+export function labelsFromBindings(bindings: Bindings, arcade = false): KeyLabels {
   const out: Record<number, string> = {};
   for (const action of GAME_ACTIONS) {
-    const label = actionKeyLabel(bindings, action);
+    const label = actionKeyLabel(bindings, action, arcade);
     // Trap shares Capture's command bit 6 and the elemental ability the fourth swap's bit 10, so theirs live apart.
     const at = action === 'trap' ? TRAP_LABEL : action === 'elemental' ? ELEMENTAL_LABEL : action === 'cleanse' ? CLEANSE_LABEL : ACTION_COMMAND[action];
     if (label !== undefined) out[at] = label;

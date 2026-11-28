@@ -98,7 +98,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   let labelled: { bindings: Bindings; labels: KeyLabels } | undefined;
   const labels = (): KeyLabels => {
     const b = keyboard.currentBindings();
-    if (labelled?.bindings !== b) labelled = { bindings: b, labels: labelsFromBindings(b) };
+    if (labelled?.bindings !== b) labelled = { bindings: b, labels: labelsFromBindings(b, arcade) };
     return labelled.labels;
   };
   const actionBar = new ActionBarView(
