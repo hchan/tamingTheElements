@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderProjectile } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
-import { FX_DRAW_TWEAKS, applyFxTweak } from './fx-draw-tweaks';
+import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 import { hidesSporeSprite } from '../fx/spore-specks';
 import { SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
 
@@ -197,6 +197,8 @@ export class ProjectileView {
     if (grown > 0) { look.w += grown; look.h += grown; }
     look.w *= scale;
     look.h *= scale;
+    const tweak = FX_DRAW_TWEAKS[p.sprite];
+    if (tweak?.headingRotate) { look.angle = rotationForDir(p.dir, p.sprite); look.flip = false; }
     const tw = applyFxTweak(p.sprite, look.w, look.h, fade);
     look.w = tw.w;
     look.h = tw.h;
@@ -206,7 +208,8 @@ export class ProjectileView {
     // the caller's `shift` (drawn caster minus sim caster) keeps the art on the smoothly drawn body.
     const a = melee ? 1 : alpha;
     const follow = kind === 'lunge' || kind === 'spin' ? shift : undefined;
-    this.image.setPosition(lerp(p.px, p.x, a) + p.w / 2 + (follow?.dx ?? 0), lerp(p.py, p.y, a) + p.h / 2 + (follow?.dy ?? 0));
+    const fwd = tweak?.forwardPx ? headingOffset(p.dir, tweak.forwardPx) : undefined;
+    this.image.setPosition(lerp(p.px, p.x, a) + p.w / 2 + (follow?.dx ?? 0) + (fwd?.dx ?? 0), lerp(p.py, p.y, a) + p.h / 2 + (follow?.dy ?? 0) + (fwd?.dy ?? 0));
     if (clock && kind === 'spin') look.angle += (hurricaneSpin(ageMs, reduced) * 180) / Math.PI;
     this.image.setAngle(look.angle);
     const dz = FX_DRAW_TWEAKS[p.sprite]?.depth;
