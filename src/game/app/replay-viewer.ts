@@ -32,6 +32,49 @@ export function describeAnnouncement(s: PlaybackStatus): string {
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x`;
 }
 
+function controlButton(
+  controls: { current: PlaybackControls | undefined },
+): (id: string, label: string, run: (c: PlaybackControls) => void) => HTMLButtonElement {
+  return (id, label, run) => {
+    const b = el('button', 'menuButton', label);
+    b.type = 'button';
+    b.id = id;
+    b.addEventListener('click', () => {
+      if (controls.current) run(controls.current);
+    });
+    return b;
+  };
+}
+
+function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { showInputs: boolean }): HTMLButtonElement {
+  const toggle = el('button', 'menuButton', 'Inputs: on');
+  toggle.type = 'button';
+  toggle.id = 'replayInputs';
+  toggle.setAttribute('aria-pressed', 'true');
+  toggle.setAttribute('aria-controls', 'inputDisplay');
+  toggle.addEventListener('click', () => {
+    view.showInputs = !view.showInputs;
+    toggle.setAttribute('aria-pressed', String(view.showInputs));
+    toggle.textContent = view.showInputs ? 'Inputs: on' : 'Inputs: off';
+    inputs.current?.setVisible(view.showInputs);
+  });
+  return toggle;
+}
+
+function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (r: ReplayFile) => void): HTMLElement {
+  const recent = el('span');
+  recent.append('Recent: ');
+  entries.forEach((entry, i) => {
+    const b = el('button', 'menuButton', `#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      open(entry.replay);
+    });
+    recent.append(b);
+  });
+  return recent;
+}
+
 /** Loads a replay file (or a recent playtest) and plays it in the Arena, verifying the recorded hashes. */
 export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
@@ -58,29 +101,11 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const progress = el('span');
       progress.id = 'replayProgress';
       const controls: { current: PlaybackControls | undefined } = { current: undefined };
-      const button = (id: string, label: string, run: (c: PlaybackControls) => void): HTMLButtonElement => {
-        const b = el('button', 'menuButton', label);
-        b.type = 'button';
-        b.id = id;
-        b.addEventListener('click', () => {
-          if (controls.current) run(controls.current);
-        });
-        return b;
-      };
+      const button = controlButton(controls);
       // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
       const inputs: { current: InputDisplay | undefined } = { current: undefined };
-      let showInputs = true;
-      const toggle = el('button', 'menuButton', 'Inputs: on');
-      toggle.type = 'button';
-      toggle.id = 'replayInputs';
-      toggle.setAttribute('aria-pressed', 'true');
-      toggle.setAttribute('aria-controls', 'inputDisplay');
-      toggle.addEventListener('click', () => {
-        showInputs = !showInputs;
-        toggle.setAttribute('aria-pressed', String(showInputs));
-        toggle.textContent = showInputs ? 'Inputs: on' : 'Inputs: off';
-        inputs.current?.setVisible(showInputs);
-      });
+      const view = { showInputs: true };
+      const toggle = inputsToggle(inputs, view);
       const back = el('a', 'menuButton', 'Back');
       back.href = '#main';
       bar.append(
@@ -111,7 +136,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
           const { createInputDisplay } = await import('./input-display');
           if (life.disposed) return;
           inputs.current ??= createInputDisplay();
-          inputs.current.setVisible(showInputs);
+          inputs.current.setVisible(view.showInputs);
           root.prepend(inputs.current.root);
         }
         inputs.current.setInputs(Array.isArray(replay.inputs) ? replay.inputs : undefined);
@@ -177,17 +202,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
-        const recent = el('span');
-        recent.append('Recent: ');
-        entries.forEach((entry, i) => {
-          const b = el('button', 'menuButton', `#${String(i + 1)} (${String(entry.replay.header.tickCount)} ticks)`);
-          b.type = 'button';
-          b.addEventListener('click', () => {
-            void open(entry.replay);
-          });
-          recent.append(b);
-        });
-        bar.append(recent);
+        bar.append(recentList(entries, (r) => { void open(r); }));
       });
     },
     unmount: () => {
