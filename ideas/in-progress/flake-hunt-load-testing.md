@@ -13,6 +13,5 @@ Ranked steps:
 3. `tools/ci/flake-hunt.ts`: slice = lowest pass rate, then slowest; PC only, refuses CI/Mac, `--budget-min`, `--dry-run`. Touches package.json and offload-routes.json (one agent at a time).
 4. Nightly slice after the 23:00 full run (about 00:30, estimate), hard stop 06:30; skip on unhealthy probe, 80 C, free RAM under 4 GB, or a GPU job. Written behind `--dry-run`; coordinator enables it and adds the CLAUDE.md etiquette line.
 
-Status: partly built: tools/ci/flake-ledger.ts and tools/ci/flake-hunt.ts exist (b861b78d); remains: the 20x repeat on current reds and the nightly slice after the 23:00 full run.
-
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+Status (2026-11-28 repo-side audit): steps 2-4 are built and unit-tested: `tools/ci/flake-ledger.ts` + `.json`, `tools/ci/flake-hunt.ts` (`pnpm flake:hunt`, routes entry in offload-routes.json, `tests/repo/flake-ledger.test.ts`), and `tools/ci/nightly-flake.ts` (`pnpm nightly:install --with-flake`, 00:30, hard stop 06:30, skip rules and dry-run default, `tests/repo/nightly-flake.test.ts`). Nothing repo-side is left.
+Remaining, all needing a real PC run or the coordinator: (1) `pnpm e2e:flake --repeat 20` on the current reds; (2) coordinator creates `.claude/flake-nightly.on` after a dry-run night looks right and adds the CLAUDE.md etiquette line.
