@@ -167,6 +167,12 @@ export interface ArenaProbe {
   /** The stage's ambient particles (view only): emitters running and live particles; 0 under reduced motion. */
   stageAmbient(): { emitters: number; particles: number };
   /**
+   * Arcade only (async: a lazy chunk): the ambient sky overlay (weather-d2-overlays-view). With `state` ('clear', 'rain',
+   * 'storm', 'fog', 'heatHaze', ...) it first forces that state; returns the overlay's last frame (emitters, lightning
+   * flashes shown and refused by the FlashGate, current flash alpha), or undefined before the view mounts.
+   */
+  ambientOverlay(state?: string): Promise<{ state: string; emitters: number; particles: number; flashes: number; refused: number; flash: number } | undefined>;
+  /**
    * Arcade only (async: a lazy chunk): the weather view's last frame (WP-arcade-weather-view): the weather drawn (0 none),
    * its HUD badge text and time-bar fill (px), the sky tint alpha, the particles drawn, and the called line ('' when
    * none) with its scale; undefined in Classic.

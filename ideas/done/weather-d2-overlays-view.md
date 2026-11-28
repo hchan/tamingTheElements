@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -25,3 +25,7 @@ Draw the ambient states of decision 3: fire (heat haze, ash fall), water (rain, 
 Sim-blocked: no
 
 Size: M (3 to 5 files).
+
+## Shipped
+
+2026-11-28: pure `src/game/fx/ambient-overlays.ts` (state to layers, reusing cast presets by reference; additive `AMBIENT_LAYERS` fog, storm rain, heat shimmer; lightning strike schedule through `FlashGate`, off under reduced motion), lazy view `ambient-overlays-view.ts` mounted in Arcade matches (idle until D1 or the `ambientOverlay` probe sets a state), unit tests and `tests/e2e/ambient-overlays.spec.ts` (long gate, P2) with a screenshot per non-clear state on its stage. Ambient look is deliberately light; D1 wires it to `ambientAt`.

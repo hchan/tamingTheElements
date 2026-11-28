@@ -29,6 +29,7 @@ import { LOGICAL_HEIGHT, resolutionOf, viewHeight, viewWidth } from '../boot/vie
 import { getBindings } from '../platform/input/bindings';
 import type { ActionBarView } from '../hud/action-bar-view';
 import type { StageAmbient } from '../fx/stage-ambient-view';
+import type { AmbientState } from '../fx/ambient-weather';
 import type { EntityViewPool } from '../views/entity-view-pool';
 import type { CharacterView } from '../views/character-view';
 import type { KeyboardAgent } from '../input/keyboard-agent';
@@ -64,7 +65,7 @@ export interface ArenaProbeContext {
 
 type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
 
-type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim';
+type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim';
 
 type SetterProbeKeys = 'setMeter' | 'setRoundsWon' | 'setWeatherCharge' | 'setWeather' | 'grantStatus';
 
@@ -187,6 +188,10 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     stageAmbient: () => c.ambient()?.state() ?? { emitters: 0, particles: 0 },
     weather: () => import('../fx/weather-view').then((m) => m.weatherState(scene)),
     ambientWeather: () => import('../fx/ambient-weather-view').then((m) => m.ambientState(scene)),
+    ambientOverlay: (state) => import('../fx/ambient-overlays-view').then((m) => {
+      if (state !== undefined) m.setAmbientOverlay(scene, state as AmbientState);
+      return m.ambientOverlayState(scene);
+    }),
     viewsReady: () => (!c.arcadeHud() || c.rounds() !== undefined) && scene.scene.isActive(HUD_SCENE),
     tag: () => import('../hud/tag-view').then((m) => m.tagState(scene)),
     terrain: () => import('../fx/terrain-view').then((m) => m.terrainState(scene)),

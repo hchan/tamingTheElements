@@ -85,6 +85,21 @@ export const LAYERS: readonly (readonly WeatherLayer[])[] = [
   ],
 ];
 
+/**
+ * Extra layers for the ambient (stage-driven) sky states (ambient-overlays.ts); additive, the cast weather above is
+ * untouched. Same muted palette and textures: cold fog banks, heavier storm rain, a low rising heat shimmer.
+ */
+export const AMBIENT_LAYERS: Readonly<Record<'fogBank' | 'fogDrift' | 'stormRain' | 'heatShimmer', WeatherLayer>> = {
+  fogBank: { id: 'fogBank', tex: 'smoke', depth: 'back', x: r(-0.1, 1.1), y: r(0.3, 1.0), lifespan: r(7000, 10000), speedX: r(6, 18), speedY: r(-3, 3),
+    scale: { start: r(2.6, 3.6), end: r(3.8, 4.8) }, alpha: { start: 0.5, end: 0 }, tint: [0x7b878d, 0x6a767c, 0x8a9499], rotate: r(-3, 3), quantity: 1, frequency: 420, advance: 9000 },
+  fogDrift: { id: 'fogDrift', tex: 'smoke', depth: 'front', x: r(-0.1, 1.1), y: r(0.6, 1.05), lifespan: r(6000, 8000), speedX: r(-14, -4), speedY: r(-2, 2),
+    scale: { start: r(1.8, 2.6), end: r(2.8, 3.6) }, alpha: { start: 0.3, end: 0 }, tint: [0x8a959a, 0x77828a], rotate: r(-3, 3), quantity: 1, frequency: 800, advance: 7000 },
+  stormRain: { id: 'stormRain', tex: 'streak', depth: 'front', x: r(-0.1, 1.2), y: r(-0.05, 0.5), lifespan: r(600, 850), speedX: r(-190, -140), speedY: r(780, 920), angle: 108,
+    scale: { start: r(0.6, 1.1), end: r(0.5, 0.9) }, alpha: { start: 0.65, end: 0.2 }, tint: [0x5a6b78, 0x46586a], quantity: 2, frequency: 55, advance: 850 },
+  heatShimmer: { id: 'heatShimmer', tex: 'smoke', depth: 'back', x: r(0, 1), y: r(0.7, 1.05), lifespan: r(2400, 3600), speedX: r(-6, 6), speedY: r(-34, -16),
+    scale: { start: r(1.2, 1.8), end: r(2.0, 2.8) }, alpha: { start: 0.3, end: 0 }, tint: [0x7a5a3c, 0x694c33, 0x8a6a44], rotate: r(-8, 8), quantity: 1, frequency: 380, advance: 3600 },
+};
+
 /** Layers to run for weather `kind`: none for no weather, Eclipse, or reduced motion. */
 export function activeLayers(kind: number, reduced: boolean): readonly WeatherLayer[] {
   return reduced ? [] : (LAYERS[kind - 1] ?? []);
