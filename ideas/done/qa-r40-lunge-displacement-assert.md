@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -10,3 +10,7 @@ Split from `ideas/done/qa-r40-hit-feel-and-stages.md`. The lunge curve is unit t
 - Add an assertion to `hit-feel-capture.spec.ts`: the attacker moves toward the foe during the first LUNGE_TICKS of the hit, and its x never moves back the other way in that window.
 - Acceptance: the spec fails if `lungePx` is zeroed in the attacker's ability data, and passes on main (repeat runs before and after).
 - Browser run goes through `pnpm e2e -- tests/e2e/hit-feel-capture.spec.ts` (router picks the PC).
+
+## Shipped
+
+Added the attacker lunge assertion (drawn x, first LUNGE_TICKS) to tests/e2e/hit-feel-capture.spec.ts; green on PC.
