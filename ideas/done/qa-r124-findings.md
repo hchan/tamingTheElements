@@ -1,7 +1,10 @@
 # QA r124 findings
 
-status: idea
+What shipped: no code this pass; the open items were already fixed on main or are split into ideas (picker-remembered-pick-cue, tag-damage-number-overlaps-tag-call, plus existing brainstorm files).
+
+status: done
 added: 2026-11-19
+shipped: no code this pass; r123 items 1-4 and 6 and new items 2-4 were already fixed on main; the rest is split out (see Progress)
 
 Build: main at da78a9da (`Merge pre-push hook on the tiered gate (WP-TG-B2)`), test-mode build via `tools/ci/e2e-server.ts` on port 7924, headless Chromium with SwiftShader, 1280x720 only.
 Screenshots: `.scratch/qa-r124/`, copied to `~/claudetmp/qa-r124/`. Menu, Versus picker (1v1 and 2v2), 1v1 on all four stages (stepped), a live 2v2 with a tag swap, a super and a loss to the results screen, Tour stages 1 and 2 (stage 2 reached by a stepped KO win), Help, Settings, Key Bindings. No console errors in any run.
@@ -68,3 +71,5 @@ On the 2v2 defeat screen (`54-2v2-results.png`) the player's hero art is a large
 - Built: status chips are skipped while the super cut-in band overlaps them (`chipHiddenByCut`, r123 6); test in combo-cut.test.ts.
 - Open: r123 4 (bar labels vs bindings table), r123 5 (per-hero life on Tour card), r123 7, new 1 (persisted picker cue; owner call), feel notes (hit-stop, earth stage).
 - 2026-11-26 (main 7a2e7d5, r123 4/5 recheck, no code change): r123 4 is closed: `actionKeyLabel` keeps Charge off the shared 5 (Tag 3 owns it) and the Key Bindings table names the bar key when it differs ("Super (bar: 9)", pinned in key-bindings.dom.test.ts; commit 919bcfe2). r123 5 has no premise: `TourRun` (tour-model.ts) stores only seed, heroes, stage, continues and status, so every Tour stage starts every hero at full life; the 12/228 seen in r123 came from the stepped harness, and r124 saw 228/228 on stage 2. A per-hero life row would always read full, so none was built; reopen only if carried damage is ever added to the Tour. Still open: r123 7, new 1 (owner call), feel notes.
+
+- 2026-11-27 verify-and-close (branch wt-idea-b5): no code change. Still open items mapped: r123 7 (Tour wind-up cue) is already in `ideas/brainstorm/qa-r123-findings.md`; feel notes (hit-stop, shake) are in `qa-r48-findings.md` item 7 and `qa-hit-feel-r34-r40.md`; earth stage flatness is in `tilemap-environments.md`; the faint first-fight hint is in `qa-r116-findings.md` item 5 and `qa-r119-findings.md` N1. Split to new idea files: `picker-remembered-pick-cue.md` (new 1, owner call) and `tag-damage-number-overlaps-tag-call.md` (tag pop-in number over TAG!). Filed under ideas/done/.
