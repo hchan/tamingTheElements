@@ -275,3 +275,20 @@ Each input is a 4-byte u32 (section 4), so `batchEvery = 3` still fits 64 inputs
 - Every bad-frame path sends ERROR bad-frame and then closes (4001); a client that keeps sending after the first bad frame gets a send error, not more ERRORs.
 - A takeover resume (a new socket for the same session) closes the **old** socket with close code 1000. The client only reacts to the close of its current socket, so that close is neither an error nor a reconnect trigger.
 - A resume with another identity (ticket subject) than the session's gets WELCOME `resumed = 0`; the relay host passes `ctx.identity`.
+
+## 11. Lobby frames (DRAFT)
+
+**DRAFT (2026-11-28, lobby-01).** Client proposal built from the backend session's numbers; the backend's own spec wins and any frame id or limit may change. All numbers live in `src/game/net/ws/lobby-constants.ts`, the codec in `src/game/net/ws/lobby-protocol.ts` (pure, tested). `PROTOCOL_VERSION` stays 3; ROOM_CREATE/CREATED/JOIN/PEER (`0x20`-`0x23`) and the private room code are unchanged.
+
+| Type | Name | Dir | Fields after `type` | Bytes |
+| --- | --- | --- | --- | --- |
+| `0x24` | LOBBY_LIST | C to S | `filter u8` (0 = all) | 2 |
+| `0x25` | LOBBY_ROWS | S to C | `n u8` (max 20), then per row: `code 6 x ASCII`, `element u8`, `pingHint u8` (0 unknown, 1 under 50 ms, 2 under 100, 3 under 200, 4 slower), `ageSec u16`, `nameLen u8`, `name` | 2 + n x (11 + name) |
+| `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `nameLen u8`, `name` (UTF-8, 1-16 bytes); opens a PUBLIC room, reply is ROOM_CREATED (`code`, `ttlSec`) | 5 + name |
+| `0x27` | ROOM_LEAVE | C to S | none; a host leaving closes the room, the peer gets ROOM_PEER event 1 (left) | 1 |
+
+- **Join** stays `0x22` ROOM_JOIN by code, public or private. **Presence** is the row list itself (`ageSec`) plus ROOM_PEER; there is no separate presence frame.
+- **Handshake and expiry.** The server lists only rows with the same `simVersion` and flags as the requester (a mismatched client sees an empty list); a direct join with another sim version is ERROR `0x000A`. Rows are hidden when last seen over 90 s ago; the room TTL (`ttlSec` in ROOM_CREATED) is 10 min.
+- **Errors.** New `0x000F room-full`; unknown, expired or stale stays `0x0006 no-room`; `0x0009 rate-limited` (LOBBY_LIST at most once per 2 s; the client polls no faster than every 5 s); `0x0005 busy` (one open room per connection).
+- **Display names.** 1-16 UTF-8 bytes, control characters stripped, empty rejected. The codec rejects (never truncates) a name over 16 bytes and a decoded name that is invalid UTF-8 or holds control characters.
+- **Pre-match chat** reuses `0x70` CHAT with `matchId` 0 (room before the match), same limiter, room-scoped.
