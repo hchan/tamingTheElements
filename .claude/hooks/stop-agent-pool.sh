@@ -42,7 +42,13 @@ if [ "$n" -lt "$target" ]; then
     echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Run pnpm pool:check --next and launch the top entry now (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
-    [ "$s" -ge 3 ] && echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
+    if [ "$s" -ge 3 ]; then
+      echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
+      # Record the stuck state in the newest handoff file so SessionStart prints it after a compaction or restart.
+      hdir="${TTE_HANDOFF_DIR:-$HOME/claudetmp/handoff}"
+      hf=$(ls -t "$hdir"/*.md 2>/dev/null | head -n 1)
+      [ -n "$hf" ] && [ -f "$hf" ] && printf '\n## STUCK (ESCALATE, %s)\n%s turns in a row at 0 builders (session %s). Tried: pool-low message, rule 8 steps. Next: read-only Opus planner for 10 launchable S briefs, then launch builders; diagnose the night first (pnpm nightly:status).\n' "$(date '+%Y-%m-%d %H:%M')" "$s" "$sid" >> "$hf" 2>/dev/null
+    fi
   } >&2
   exit 2
 fi
