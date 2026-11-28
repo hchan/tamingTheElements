@@ -79,6 +79,7 @@
     "nightly:submit": "tsx tools/ci/nightly-e2e.ts submit",
     "nightly:collect": "tsx tools/ci/nightly-e2e.ts collect",
     "nightly:status": "tsx tools/ci/nightly-e2e.ts status",
+    "nightly:claude-check": "tsx tools/ci/nightly-claude-check.ts",
     "nightly:fix": "tsx tools/ci/nightly-fix.ts run",
     "nightly:collect-and-fix": "tsx tools/ci/nightly-fix.ts collect-and-fix",
     "always5:metrics": "tsx tools/ci/always5-metrics.ts",
