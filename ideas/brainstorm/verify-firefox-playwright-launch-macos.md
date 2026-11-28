@@ -23,3 +23,12 @@ Host: macOS 27.2.1, Playwright 1.65.0. The failure is not a Playwright or profil
 
 Most likely a Firefox-on-macOS-27 incompatibility in the headless profile lookup. Not fixable from config; options: run the Firefox
 golden check in CI only (Linux), or retry after a newer Playwright/Firefox build. Left as `status: idea`.
+
+## Recheck (2026-11-28, headless, inside the agent tool sandbox)
+
+Still failing: macOS 27.2.1, Playwright 1.65.0, firefox-1572. A bare headless launch with an existing profile dir prints
+`sandbox_extension_issue_file_to_process failed for .../Nightly.app: 1 (Operation not permitted)` and then "Could not find profile
+folder." New clue: the message is a macOS sandbox-extension error (Firefox's own content-process sandbox issuing a file extension for
+its app bundle, which also fails `codesign -v`), not a profile-path problem. `vitest --project browser` still errors on Firefox.
+No repo change made. Decision: keep Firefox goldens CI-only (Linux, .github/workflows/ci.yml); retry when a Firefox build newer than
+159 ships with Playwright, or try `MOZ_DISABLE_CONTENT_SANDBOX=1` / `MOZ_DISABLE_GMP_SANDBOX=1` by hand (not tried yet).
