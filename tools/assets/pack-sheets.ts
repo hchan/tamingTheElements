@@ -42,10 +42,15 @@ const FRAME_RE = /^([A-Za-z0-9]+)\/([A-Za-z]+)\/([A-Z]+)\/(\d{2})\.png$/;
 const BOX_RE = /^([A-Za-z0-9]+)\/box\.json$/;
 const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest('hex');
 
-export function packSheets(files: SourceFiles): PackResult {
-  const errors: string[] = [];
-  const characters = sheetCharacters();
-  const known = new Set(characters);
+type FoundRows = Map<string, Map<string, Map<number, Uint8Array>>>;
+interface Collected {
+  readonly found: FoundRows;
+  readonly licenses: Map<string, string>;
+  readonly boxes: Map<string, unknown>;
+}
+
+/** Sorts the source files into frames (sprite -> row key -> frame index -> bytes), licences and box.json rects; bad paths go to `errors`. */
+function collectSources(files: SourceFiles, known: ReadonlySet<string>, errors: string[]): Collected {
   const actionNames = new Set<string>(ACTIONS.map(([a]) => a));
   const dirNames = new Set<string>(DIRS);
   // sprite -> row key -> frame index -> bytes
@@ -86,44 +91,62 @@ export function packSheets(files: SourceFiles): PackResult {
       found.set(sprite, rows);
     }
   }
+  return { found, licenses, boxes };
+}
+
+interface PackRow {
+  key: string;
+  frames: number;
+  images: Image[];
+}
+
+function decodeRows(sprite: string, rows: Map<string, Map<number, Uint8Array>> | undefined, errors: string[]): { good: PackRow[]; frame: number } {
+  // Validated rows in canonical order, frames decoded and checked. Every frame of a sprite has one square size (the first one's).
+  const good: PackRow[] = [];
+  let frame = 0;
+  for (const row of ALL_ROWS) {
+    const frames = rows?.get(row.key);
+    if (!frames) continue;
+    let ok = true;
+    for (let i = 0; i < row.frames; i++) if (!frames.has(i)) ok = false;
+    if (frames.size !== row.frames || !ok) {
+      errors.push(`${sprite}/${row.key}: needs frames 00-${String(row.frames - 1).padStart(2, '0')}, found ${[...frames.keys()].sort((a, b) => a - b).join(',')}`);
+      continue;
+    }
+    const images: Image[] = [];
+    for (let i = 0; i < row.frames; i++) {
+      let img: Image;
+      try {
+        img = decodePng(frames.get(i) as Uint8Array);
+      } catch (e) {
+        errors.push(`${sprite}/${row.key}/${i}: ${(e as Error).message}`);
+        ok = false;
+        continue;
+      }
+      if (frame === 0 && img.width === img.height && img.width >= FRAME) frame = img.width;
+      const want = frame === 0 ? FRAME : frame;
+      if (img.width !== want || img.height !== want) {
+        errors.push(`${sprite}/${row.key}/${i}: ${img.width}x${img.height}, expected ${want}x${want} (one square frame size per sprite)`);
+        ok = false;
+        continue;
+      }
+      images.push(img);
+    }
+    if (ok) good.push({ key: row.key, frames: row.frames, images });
+  }
+  return { good, frame };
+}
+
+export function packSheets(files: SourceFiles): PackResult {
+  const errors: string[] = [];
+  const characters = sheetCharacters();
+  const { found, licenses, boxes } = collectSources(files, new Set(characters), errors);
 
   const pngs = new Map<string, Uint8Array>();
   const sheets: SheetEntry[] = [];
   for (const sprite of characters) {
     const rows = found.get(sprite);
-    // Validated rows in canonical order, frames decoded and checked. Every frame of a sprite has one square size (the first one's).
-    const good: { key: string; frames: number; images: Image[] }[] = [];
-    let frame = 0;
-    for (const row of ALL_ROWS) {
-      const frames = rows?.get(row.key);
-      if (!frames) continue;
-      let ok = true;
-      for (let i = 0; i < row.frames; i++) if (!frames.has(i)) ok = false;
-      if (frames.size !== row.frames || !ok) {
-        errors.push(`${sprite}/${row.key}: needs frames 00-${String(row.frames - 1).padStart(2, '0')}, found ${[...frames.keys()].sort((a, b) => a - b).join(',')}`);
-        continue;
-      }
-      const images: Image[] = [];
-      for (let i = 0; i < row.frames; i++) {
-        let img: Image;
-        try {
-          img = decodePng(frames.get(i) as Uint8Array);
-        } catch (e) {
-          errors.push(`${sprite}/${row.key}/${i}: ${(e as Error).message}`);
-          ok = false;
-          continue;
-        }
-        if (frame === 0 && img.width === img.height && img.width >= FRAME) frame = img.width;
-        const want = frame === 0 ? FRAME : frame;
-        if (img.width !== want || img.height !== want) {
-          errors.push(`${sprite}/${row.key}/${i}: ${img.width}x${img.height}, expected ${want}x${want} (one square frame size per sprite)`);
-          ok = false;
-          continue;
-        }
-        images.push(img);
-      }
-      if (ok) good.push({ key: row.key, frames: row.frames, images });
-    }
+    const { good, frame } = decodeRows(sprite, rows, errors);
     if (good.length === 0) {
       sheets.push({ sprite, rows: [] });
       continue;
@@ -138,7 +161,7 @@ export function packSheets(files: SourceFiles): PackResult {
     // sheets are not deduped, so their atlases stay byte-identical to the ones packed before frame sizes existed.
     const dedupe = frame !== FRAME;
     const seen = new Map<string, { u: number; i: number }>();
-    const uniq: { key: string; frames: number; images: Image[] }[] = [];
+    const uniq: PackRow[] = [];
     const refs = good.map((row) =>
       row.images.map((img, i) => {
         const h = dedupe ? sha256(img.data) : `${row.key}#${String(i)}`;

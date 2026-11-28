@@ -77,6 +77,51 @@ const heroesOf = (r: ArcadeResult): { winner: { id: CharacterId; name: string };
   return r.pick.local && r.outcome === 'lose' ? { winner: theirs, opponent: mine } : { winner: mine, opponent: theirs };
 };
 
+/** The picker's current selection, derived from the last pick (partners fall back to defaults). */
+function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['current'] {
+  return {
+    ...p,
+    mode: p.local ? 'local' : 'ai',
+    stage: p.stage ?? '',
+    size: p.partner2 ? '3' : p.partner ? '2' : '1',
+    partner: partnerFor(p.player, p.partner),
+    partner2: partner2For(p.player, partnerFor(p.player, p.partner), p.partner2),
+    enemyPartner: partnerFor(p.enemy, p.enemyBench?.[0]),
+    enemyPartner2: partner2For(p.enemy, partnerFor(p.enemy, p.enemyBench?.[0]), p.enemyBench?.[1]),
+  };
+}
+
+/** The one-line result summary for a local or AI match, solo or team. */
+function resultSummary(r: ArcadeResult): string {
+  return (r.pick.local
+    ? r.heroes
+      ? `Player 1's team: ${team(r.heroes, 0)}. Player 2's team: ${team(r.heroes, 1)}. `
+      : `Player 1 (${raceLabel(r.pick.player)}) against Player 2 (${raceLabel(r.pick.enemy)}). `
+    : r.heroes
+    ? `Your team: ${team(r.heroes, 0)}. The AI's team (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
+    : `${raceLabel(r.pick.player)} against the AI's ${raceLabel(r.pick.enemy)}, AI ${LEVEL_LABELS[r.pick.level]}.`).trim();
+}
+
+/** Render-only result art (lazy chunks, each gated inside its own module): victory still, KO fallback, KO still, KO collapse. */
+function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
+  // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
+  if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) {
+    const hero = heroesOf(r).winner.id;
+    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+  }
+  // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
+  if (r.outcome === 'win' || r.outcome === 'lose') {
+    const win = r.outcome === 'win';
+    const loser = win ? r.pick.enemy : r.pick.player;
+    const side = !win && !r.pick.local ? 'main' : 'side';
+    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); });
+    // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
+    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
+    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+  }
+}
+
 export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let container: HTMLElement | undefined;
   let view: HTMLElement | undefined;
@@ -121,16 +166,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       arcadePickView({
         races: arcadeRacesFor(window.location.search),
         levels: ARCADE_AI_LEVELS.map((value) => ({ value, label: LEVEL_LABELS[value] })),
-        current: {
-          ...lastPick,
-          mode: lastPick.local ? 'local' : 'ai',
-          stage: lastPick.stage ?? '',
-          size: lastPick.partner2 ? '3' : lastPick.partner ? '2' : '1',
-          partner: partnerFor(lastPick.player, lastPick.partner),
-          partner2: partner2For(lastPick.player, partnerFor(lastPick.player, lastPick.partner), lastPick.partner2),
-          enemyPartner: partnerFor(lastPick.enemy, lastPick.enemyBench?.[0]),
-          enemyPartner2: partner2For(lastPick.enemy, partnerFor(lastPick.enemy, lastPick.enemyBench?.[0]), lastPick.enemyBench?.[1]),
-        },
+        current: pickCurrent(lastPick),
         onStart: (v) => {
           if (!isCompletePick(v)) return;
           lastPick = parsePick(v);
@@ -146,14 +182,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     show(
       arcadeResultsView({
         heading: r.pick.local ? LOCAL_HEADINGS[r.outcome] : OUTCOME_HEADINGS[r.outcome],
-        summary:
-          (r.pick.local
-            ? r.heroes
-              ? `Player 1's team: ${team(r.heroes, 0)}. Player 2's team: ${team(r.heroes, 1)}. `
-              : `Player 1 (${raceLabel(r.pick.player)}) against Player 2 (${raceLabel(r.pick.enemy)}). `
-            : r.heroes
-            ? `Your team: ${team(r.heroes, 0)}. The AI's team (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
-            : `${raceLabel(r.pick.player)} against the AI's ${raceLabel(r.pick.enemy)}, AI ${LEVEL_LABELS[r.pick.level]}.`).trim(),
+        summary: resultSummary(r),
         ...heroesOf(r),
         ...(r.pick.local && r.outcome !== 'draw' ? { player: r.outcome === 'win' ? (1 as const) : (2 as const) } : {}),
         tone: r.outcome === 'draw' ? 'draw' : r.outcome === 'win' || r.pick.local ? 'win' : 'loss',
@@ -163,24 +192,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
         ...(replay ? { onDownload: () => { void downloadReplay(replay); } } : {}),
       }),
     );
-    // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
-    if (view && (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw'))) {
-      const root = view;
-      const hero = heroesOf(r).winner.id;
-      void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
-    }
-    // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
-    if (view && (r.outcome === 'win' || r.outcome === 'lose')) {
-      const root = view;
-      const win = r.outcome === 'win';
-      const loser = win ? r.pick.enemy : r.pick.player;
-      const side = !win && !r.pick.local ? 'main' : 'side';
-      void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); });
-      // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-      void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
-      // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
-      void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
-    }
+    if (view) loadResultFx(view, r);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
     listenEscape((e) => {
