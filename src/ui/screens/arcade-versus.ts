@@ -274,7 +274,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   const stageBase = 'The arena starts on this element and follows the Weather.';
   const stageHint = el('p', 'heroHint', stageBase);
   stageHint.id = 'arcadeStageHint';
-  const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight and the bench heals. Life shown is for this team size.');
+  const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
   teamHint.id = 'arcadeTeamHint';
   const hints = el('div', 'vsHints');
   hints.append(stageHint, teamHint);
