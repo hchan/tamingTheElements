@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # In-progress idea audit (stale back to brainstorm)
 
 - Goal: Ideas in ideas/in-progress with no commits for 6+ hours return to brainstorm so they can be picked again.

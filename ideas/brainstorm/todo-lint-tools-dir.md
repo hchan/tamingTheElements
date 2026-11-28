@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # ESLint ignores tools/, so tool changes are never linted
 
 - Goal: Builders' changes under tools/ get linted, or the gap is documented.

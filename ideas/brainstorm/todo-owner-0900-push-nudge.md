@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # 09:00 owner check: main not pushed
 
 - Goal: If origin/main has not advanced since the 02:00 job, tell the owner to type /push-to-main-and-deploy-if-green.
