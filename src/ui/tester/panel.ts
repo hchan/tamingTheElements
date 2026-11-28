@@ -80,6 +80,39 @@ export function closeTesterPanel(): void {
   open?.close();
 }
 
+/** The "In this battle" fieldset: one button per cheat, acting on the running arena. */
+function buildMatchBox(
+  session: TesterSession,
+  status: HTMLElement,
+): { match: HTMLFieldSetElement; matchNote: HTMLElement; cheatButtons: HTMLButtonElement[] } {
+  const match = el('fieldset', 'settingsGroup');
+  match.append(el('legend', 'heading', 'In this battle'));
+  const matchNote = el('p', 'info');
+  const cheatButtons: HTMLButtonElement[] = [];
+  for (const c of CHEATS) {
+    const b = button(c.label, `tester-cheat-${c.cheat}`);
+    b.addEventListener('click', () => {
+      session.arena?.cheat(c.cheat);
+      status.textContent = `${c.label}: done.`;
+    });
+    cheatButtons.push(b);
+    match.append(b);
+  }
+  match.append(matchNote);
+  return { match, matchNote, cheatButtons };
+}
+
+/** Keeps Tab and Shift+Tab cycling inside the panel. */
+function trapTab(box: HTMLElement, e: KeyboardEvent): void {
+  const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
+  if (items.length === 0) return;
+  const at = items.indexOf(document.activeElement as HTMLElement);
+  const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at >= items.length - 1 ? 0 : at + 1;
+  e.preventDefault();
+  e.stopPropagation();
+  items[next]?.focus();
+}
+
 /** Opens the tester panel (modal DOM). Escape or Close dismisses it and returns focus to where it came from. */
 export function openTesterPanel(deps: PanelDeps): void {
   if (open) return;
@@ -169,20 +202,7 @@ export function openTesterPanel(deps: PanelDeps): void {
     deps.refresh();
   };
 
-  const match = el('fieldset', 'settingsGroup');
-  match.append(el('legend', 'heading', 'In this battle'));
-  const matchNote = el('p', 'info');
-  const cheatButtons: HTMLButtonElement[] = [];
-  for (const c of CHEATS) {
-    const b = button(c.label, `tester-cheat-${c.cheat}`);
-    b.addEventListener('click', () => {
-      session.arena?.cheat(c.cheat);
-      status.textContent = `${c.label}: done.`;
-    });
-    cheatButtons.push(b);
-    match.append(b);
-  }
-  match.append(matchNote);
+  const { match, matchNote, cheatButtons } = buildMatchBox(session, status);
 
   const saveBox = el('fieldset', 'settingsGroup');
   saveBox.append(el('legend', 'heading', 'Hero and save'));
@@ -278,13 +298,7 @@ export function openTesterPanel(deps: PanelDeps): void {
       return;
     }
     if (e.key !== 'Tab') return;
-    const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
-    if (items.length === 0) return;
-    const at = items.indexOf(document.activeElement as HTMLElement);
-    const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at < 0 || at >= items.length - 1 ? 0 : at + 1;
-    e.preventDefault();
-    e.stopPropagation();
-    items[next]?.focus();
+    trapTab(box, e);
   };
   // Capture phase on window: the pause dialog's own Escape (resume) must not also fire while this panel is on top.
   window.addEventListener('keydown', onKey, true);
