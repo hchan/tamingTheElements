@@ -36,8 +36,8 @@ export const COMBO_POP_MAX = 1 + COMBO_POP_SCALE;
 const BOTTOM_INSET = 88;
 
 /** True on desktop pointers when the model has an anchor; everything else keeps the fixed slot. */
-export const comboMode = (phoneHud: boolean, coarse: boolean, anchored: boolean): 'anchored' | 'band' =>
-  !phoneHud && !coarse && anchored ? 'anchored' : 'band';
+export const comboMode = (anchored: boolean): 'anchored' | 'band' =>
+  anchored ? 'anchored' : 'band';
 
 export interface VictimAnchor {
   headX: number;

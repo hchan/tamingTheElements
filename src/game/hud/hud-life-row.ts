@@ -1,17 +1,15 @@
 import Phaser from 'phaser';
 import { coreDisplayWidth, crisp, phoneBoost } from '../boot/viewport';
-import { isPortraitPlay } from '../boot/portrait-play';
 import {
   CHARGE_DASH, METER_W, METER_Y, SEGMENT_H, SEGMENT_W, meterCaption, meterFlashAlpha, readyGlow,
   meterLabelY, meterSegments, meterX, type ArcadeHudModel,
 } from './arcade-hud';
 import { dashSegments, mainBar, sideOffset, type HudCharacter } from './bars';
 import {
-  CHIP_Y as BENCH_CHIP_Y, getChipDrop, setChipDrop, setPhoneHud, SLIM_BAR_Y, SLIM_LINE_MAX, compactLabel,
-  portraitLifeCandidates, shortName, slimBar, SLIM_ROW_B,
+  CHIP_Y as BENCH_CHIP_Y, getChipDrop, setChipDrop, SLIM_BAR_Y, SLIM_LINE_MAX, compactLabel,
+  shortName, slimBar, SLIM_ROW_B,
 } from './slim-hud';
 import { HUD_FONT, hudText, type HudFlags } from './hud-ctx';
-import { phoneFontPx, portraitMeterRowY } from './hud-math';
 
 /** Hyper meter fill (high contrast: white) and the gap between the meter and its bar-count label. */
 const METER_COLOR = 0x4fc3ff;
@@ -25,15 +23,8 @@ const SUPER_LABEL_BOOST = 1.95;
 const LIFE_TEXT_SCALES: readonly number[] = [1, 0.85, 0.72, 0.62];
 /** Smallest effective size (CSS px) the HUD life line and labels shrink to on a phone; the name is cut before the text goes smaller. */
 const MIN_PHONE_PX = 11;
-/** Portrait phone (hud hud-phone-text): the names, life numbers and SUPER labels are drawn at this many CSS px or more (the landscape floor above stays 11). */
-const PORTRAIT_TEXT_PX = 14.2;
-/** Portrait phone: a name never reaches past this logical x (team 0; team 1 mirrors it), so it clears the timer and the round pips. */
-const PORTRAIT_NAME_EDGE = 535;
-const PORTRAIT_NAME_EDGE_TAG = 505;
 /** Fewest hero-name letters the phone life line keeps (with the ellipsis) before it falls back to a bare number. */
 const MIN_LIFE_NAME = 5;
-/** Portrait phone: gap (logical px) between the name/SUPER text and the bench chips under it. */
-const PORTRAIT_CHIP_GAP = 12;
 
 const TEAMS = [0, 1] as const;
 
@@ -44,9 +35,7 @@ const TEAMS = [0, 1] as const;
 export class HudLifeRow {
   labels: Phaser.GameObjects.Text[] = [];
   meterTexts: (Phaser.GameObjects.Text | undefined)[] = [];
-  /** Portrait play: the lowest logical y of the names and the SUPER row (the status chips start under it). */
-  portraitBottom = 0;
-  /** Centre y of the SUPER segments and label: the plain METER_Y row, or a second row under the names in portrait play (set by `dropChips`). */
+  /** Centre y of the SUPER segments and label: the plain METER_Y row, (set by `dropChips`). */
   private meterRowY = METER_Y + SEGMENT_H / 2;
   private readonly meterTight: boolean[] = [false, false];
 
@@ -122,15 +111,11 @@ export class HudLifeRow {
    * The life line under the bar, fitted beside the SUPER label. When the name would be cut ("SINDAR...") the SUPER word goes first
    * (the label reads "0%" beside its segments), which usually frees room for the whole name (qa-r84 P5).
    */
-  setSlimLabel(label: Phaser.GameObjects.Text, team: number, name: string, c: HudCharacter, twoVTwo = false, benched = false): void {
+  setSlimLabel(label: Phaser.GameObjects.Text, team: number, name: string, c: HudCharacter, twoVTwo = false): void {
     const m = this.meterTexts[team];
     const full = m ? this.meterText(team, false) : '';
     if (m && m.text !== full) m.setText(full);
     this.meterTight[team] = false;
-    if (isPortraitPlay(this.scene.game)) {
-      this.fitPortraitLabel(label, team, name, c, benched);
-      return;
-    }
     this.fitSlimLabel(label, team, name, c, twoVTwo);
     if (!m || (!label.text.includes('…') && label.text.includes(name.toUpperCase()))) return;
     this.meterTight[team] = true;
@@ -138,42 +123,10 @@ export class HudLifeRow {
     this.fitSlimLabel(label, team, name, c, twoVTwo);
   }
 
-  /**
-   * Tall portrait view (qa-r84 P5): the boosted names and SUPER labels are about 35 logical px high and would sit on the bench chips
-   * (top 58), so the chips, their bars and the tag pill hang lower by the overlap plus a 4 px gap. Landscape and wide views: 0.
-   */
-  dropChips(): void { // QA r105/r106 P2: a 12 px gap (was 4) under the names so the bench chips and TAG word stop crowding the HUD band
-    setPhoneHud(isPortraitPlay(this.scene.game));
-    if (!isPortraitPlay(this.scene.game)) {
-      this.meterRowY = METER_Y + SEGMENT_H / 2;
-      setChipDrop(0);
-      return;
-    }
-    // Portrait: the SUPER label gets its own row under the names (both at about 14 CSS px do not fit side by side).
-    let bottom = 0;
-    for (const l of this.labels) if (l.text !== '') bottom = Math.max(bottom, l.y + l.height);
-    const mh = Math.max(0, ...this.meterTexts.map((t) => t?.height ?? 0));
-    if (mh > 0) {
-      this.meterRowY = portraitMeterRowY(bottom, mh);
-      bottom = this.meterRowY + mh / 2;
-    }
-    this.portraitBottom = bottom;
-    setChipDrop(Math.ceil(bottom + PORTRAIT_CHIP_GAP - BENCH_CHIP_Y));
-  }
-
-  /** Portrait (qa-r88 P3): "NAME ▲ 286" beside "SUPER 0%" on both sides; the name shrinks in size, then letters, before any word is dropped. */
-  private fitPortraitLabel(label: Phaser.GameObjects.Text, team: number, name: string, c: HudCharacter, benched = false): void {
-    const k = coreDisplayWidth(this.scene) / 1280;
-    const px = phoneFontPx(PORTRAIT_TEXT_PX, k);
-    // The SUPER label sits on its own row, so the name only has to stay inside its half (clear of the timer and the pips).
-    // 2v2 also has the small TAG word at the pill, so the name stops short of it.
-    const edge = benched ? PORTRAIT_NAME_EDGE_TAG : PORTRAIT_NAME_EDGE;
-    const clears = (): boolean => (team === 0 ? label.x + label.width <= edge : label.x - label.width >= 1280 - edge);
-    label.setFontSize(px);
-    for (const t of portraitLifeCandidates(name, c)) {
-      label.setText(t);
-      if (clears()) return;
-    }
+  /** The SUPER row sits at its plain METER_Y row and the bench chips at their plain top. */
+  dropChips(): void {
+    this.meterRowY = METER_Y + SEGMENT_H / 2;
+    setChipDrop(0);
   }
 
   private fitSlimLabel(label: Phaser.GameObjects.Text, team: number, name: string, c: HudCharacter, twoVTwo = false): boolean {
@@ -267,13 +220,10 @@ export class HudLifeRow {
     const t = (this.meterTexts[team] ??= hudText(this.scene, Math.round(12 * Math.min(this.superBoost(), SUPER_LABEL_BOOST)))
       .setOrigin(team === 0 ? 1 : 0, 0.5)
       .setPosition(team === 0 ? x - METER_LABEL_GAP : x + METER_W + METER_LABEL_GAP, mid));
-    const portrait = isPortraitPlay(this.scene.game);
-    const k = coreDisplayWidth(this.scene) / 1280;
-    if (portrait && k > 0) t.setFontSize(phoneFontPx(PORTRAIT_TEXT_PX, k));
     const label = this.meterText(team, this.meterTight[team] === true); // named ("SUPER 0%"), so the segments are not mistaken for the round pips; just "0%" when the life line needs the room
     if (t.text !== label) t.setText(label);
     t.setColor(ready ? (this.flags.highContrast ? '#ffffff' : '#ffe28a') : '#e0d8c6');
     // Phones: the boosted label must not reach the bench portraits under it (qa-r8/r12 open item).
-    t.setY(portrait ? mid : meterLabelY(mid, t.height, BENCH_CHIP_Y + getChipDrop(), SLIM_BAR_Y + SLIM_LINE_MAX / 2));
+    t.setY(meterLabelY(mid, t.height, BENCH_CHIP_Y + getChipDrop(), SLIM_BAR_Y + SLIM_LINE_MAX / 2));
   }
 }

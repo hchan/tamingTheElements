@@ -10,7 +10,7 @@ import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
 import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
 import type { HudNumbers } from './hud-numbers';
-import { chipBar, chipRect, chipSize, isPhoneHud, tagPill } from './slim-hud';
+import { chipBar, chipRect, chipSize, tagPill } from './slim-hud';
 
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
@@ -37,8 +37,6 @@ export interface HudComboDeps {
 export class HudCombo {
   texts: (Phaser.GameObjects.Text | undefined)[] = [];
   private keys: number[] = [];
-  /** A coarse (touch) pointer: the combo counters keep their fixed top slot there (set in the scene's `create`). */
-  coarse = false;
   /** Per team: the counter's placement memory, last result and scratch rects (anchored mode; all reused every frame). */
   private readonly placeStates: [PlaceState, PlaceState] = [newPlaceState(), newPlaceState()];
   private readonly placeOuts: [PlaceOut, PlaceOut] = [newPlaceOut(), newPlaceOut()];
@@ -89,7 +87,7 @@ export class HudCombo {
       this.keys[team] = key;
       t.setText(comboLabel(c.hits, c.damage));
     }
-    const mode = comboMode(isPhoneHud(), this.coarse, c.anchored && !!from);
+    const mode = comboMode(c.anchored && !!from);
     if (mode !== this.modes[team]) {
       this.modes[team] = mode;
       if (mode === 'anchored') t.setOrigin(0.5, 1).setAlign('center').setDepth(101);
