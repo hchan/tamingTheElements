@@ -63,7 +63,7 @@ describe('terrain-chip-icons', () => {
         g[k] = vi.fn(() => g);
       }
       icon(g as never, stage, 10, 10);
-      const drew = ['fillTriangle', 'fillRect', 'strokePath'].some((k) => g[k]!.mock.calls.length > 0);
+      const drew = ['fillTriangle', 'fillRect', 'strokePath'].some((k) => (g[k]?.mock.calls.length ?? 0) > 0);
       expect(drew).toBe(true);
     }
   });
