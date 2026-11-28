@@ -1,0 +1,21 @@
+---
+status: idea
+added: 2026-11-27
+---
+
+# Merge: app and scene test branches
+
+Four finished test-only branches under src/ (platform, scenes, ui).
+
+All branches are 1 commit ahead of main, test-only, none touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, arcade-hud.ts, pose-layer.ts, REPO-MAP.md).
+
+| Branch | Sha | Queued | What | Duplicate |
+|---|---|---|---|---|
+| wt-gap-plat3 | dbecdfda | yes | createSaveStore fallback, ARCADE_PREVIEW key tests | no |
+| wt-gap-scenes3 | 1033ec0b | yes | announceEarlyTag in arena-feeds.test.ts | no |
+| wt-gap-scenes4 | 184f1aca | yes | feedCleanse and playCasts in arena-feeds.test.ts | no |
+| wt-gap-ui10 | 7a0b3697 | yes | settings-touch and guide-icons dom tests | no |
+
+Note: scenes3 and scenes4 both append to src/game/scenes/arena-feeds.test.ts, so the second merge may conflict (resolve by keeping both blocks); not duplicates.
+
+Next step: merge via merge:queue (all queued).
