@@ -5,7 +5,7 @@ added: 2026-11-16
 
 # Splash and montage art (menu, title, Help, hero select, team select, vs, win/loss)
 
-Status: S4 shipped (match-end win/lose backdrop on the Versus results screen, src/ui/styles/match-end-backdrop.css); S5 and S6 remain.
+Status: S4 shipped (match-end win/lose backdrop, src/ui/styles/match-end-backdrop.css); S5 shipped (Help header rotating help backdrop, src/ui/screens/help-backdrop.ts; the Tour stage card already had elementBackdrop from S3); S6 remains.
 
 Goal: a set of originals-style (Fiara/Treenoc look, not the scrapped grim redesigns) key-art stills and short montage sequences: title and menu backdrop, Help header art, hero-select splash per hero, win and loss splashes, and an SF/MvC-style team-select montage (team slots, hero reveal animation as each fighter is locked in, a vs/intro montage, and an end-of-match montage). Owner request 2026-11-16.
 
