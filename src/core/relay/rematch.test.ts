@@ -225,4 +225,18 @@ describe('rematch', () => {
     const queued = h.frames(p.b, 'queueState').length > 0;
     expect(started !== queued).toBe(true);
   });
+  it('a withdraw racing the completing offer: no stale notice, slot 0 goes to the first offerer', async () => {
+    const h = harness();
+    const p = await h.ended();
+    await h.send(p.a, { t: 'rematchOffer', offer: 1 });
+    await Promise.all([h.send(p.b, { t: 'rematchOffer', offer: 1 }), h.send(p.a, { t: 'rematchOffer', offer: 0 })]);
+    const startedB = h.frames(p.b, 'matchStart');
+    if (startedB.length === 2) {
+      expect(startedB[1]?.slot).toBe(1);
+      expect(h.notices(p.b)).toEqual([0]);
+    } else {
+      expect(h.notices(p.b)).toEqual([0, 1]);
+      expect(h.frames(p.a, 'matchStart')).toHaveLength(1);
+    }
+  });
 });

@@ -58,7 +58,7 @@ export abstract class RelayBase {
   protected async notifyRematchLeft(conn: string, prev: ConnRec, ctx: RelayCtx): Promise<void> {
     if (this.options.rematch !== true || prev.st !== 'match' || prev.match === null) return;
     const m = await this.getMatch(prev.match);
-    if (m === undefined || m.live || m.endedMs === -1 || ctx.now() - m.endedMs >= REMATCH_WINDOW_MS) return;
+    if (m === undefined || m.live || typeof m.endedMs !== 'number' || m.endedMs < 0 || ctx.now() - m.endedMs >= REMATCH_WINDOW_MS) return;
     if (m.conns[prev.slot] !== conn) return;
     const peer = m.conns[1 - prev.slot] as string;
     const pr = await this.getConn(peer);
