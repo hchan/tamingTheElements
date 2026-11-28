@@ -19,7 +19,10 @@ import { createMatch } from '../../src/core/sim/match';
 import { CHARGE_DEF, SUPER_DEF, TRAP_BOMB_DEF, TRAP_SPIKE_DEF } from '../../src/core/sim/systems/arcade/hit';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { step } from '../../src/core/sim/step';
-import { ARCADE_MAX_TICKS, RACES, makeTeamAgent, xpForLevel } from './run-match';
+import { ARCADE_MAX_TICKS, FULL_RACES, makeTeamAgent, xpForLevel } from './run-match';
+
+/** Every non-void hero (24); the probe covers the whole roster, not only the legacy 12. */
+export const PROBE_RACES: readonly string[] = FULL_RACES;
 
 /** Upper edges (px, centre to centre) of the distance buckets; the last bucket is open. */
 export const BUCKET_EDGES: readonly number[] = [60, 120, 200, 320, 480, 640];
@@ -51,9 +54,9 @@ const pct = (v: readonly number[], p: number): number => {
 
 export function probe(seeds: number, seed: number, aiLevel: number): Map<string, RaceRange> {
   const out = new Map<string, RaceRange>();
-  for (const r of RACES) out.set(r, { race: r, hits: { melee: BUCKET_EDGES.map(() => 0).concat(0), ranged: BUCKET_EDGES.map(() => 0).concat(0), other: BUCKET_EDGES.map(() => 0).concat(0) }, dists: [] });
-  RACES.forEach((a, i) => {
-    for (const b of RACES.slice(i + 1)) {
+  for (const r of PROBE_RACES) out.set(r, { race: r, hits: { melee: BUCKET_EDGES.map(() => 0).concat(0), ranged: BUCKET_EDGES.map(() => 0).concat(0), other: BUCKET_EDGES.map(() => 0).concat(0) }, dists: [] });
+  PROBE_RACES.forEach((a, i) => {
+    for (const b of PROBE_RACES.slice(i + 1)) {
       for (let k = 0; k < seeds; k++) {
         const xp = xpForLevel(1);
         const aFirst = k % 2 === 0;
@@ -106,7 +109,7 @@ const CHARACTER_IDS: readonly string[] = CHARACTERS.map((c) => c.id);
 export function kitTable(): string[] {
   const field = arcadePlayfield();
   const lines = ['race            slot ability            kind    dmg  speed  w x h     cooldown  travel across playfield'];
-  for (const r of RACES) {
+  for (const r of PROBE_RACES) {
     getCharacter(characterId(r)).abilities.slice(0, 2).forEach((id, slot) => {
       const d = ABILITY_DEFS.find((x) => x.id === id);
       if (d === undefined) return;
