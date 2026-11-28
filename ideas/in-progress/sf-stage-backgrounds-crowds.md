@@ -17,4 +17,4 @@ Second slice (2026-11-13): the crowd reacts to hits (short hop), supers (longer)
 
 ## Follow-up (2026-11-16)
 
-Add: more parallax layers, ambient props and per-element hazards across stages (see stage-selection-hazards.md; hazards that touch the sim need a SIM_VERSION bump). Size M to L. GPU-suitable: yes for layer art. Owner-gated: no.
+Add: more parallax layers, ambient props and per-element hazards across stages (see ../in-progress/stage-selection-hazards.md; hazards that touch the sim need a SIM_VERSION bump). Size M to L. GPU-suitable: yes for layer art. Owner-gated: no.
