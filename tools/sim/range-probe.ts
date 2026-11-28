@@ -44,9 +44,11 @@ export interface RaceRange {
   readonly hits: Record<Group, number[]>;
   /** Distances of every hit (all groups), for percentiles. */
   readonly dists: number[];
+  /** Distances of the ranged-group hits only (the lineup gate's median, tools/ci/ranged-spacing-gates.ts). */
+  readonly rangedDists: number[];
 }
 
-const pct = (v: readonly number[], p: number): number => {
+export const pct = (v: readonly number[], p: number): number => {
   if (v.length === 0) return 0;
   const s = [...v].sort((a, b) => a - b);
   return Math.round(s[Math.min(s.length - 1, Math.floor(p * s.length))] ?? 0);
@@ -54,7 +56,7 @@ const pct = (v: readonly number[], p: number): number => {
 
 export function probe(seeds: number, seed: number, aiLevel: number): Map<string, RaceRange> {
   const out = new Map<string, RaceRange>();
-  for (const r of PROBE_RACES) out.set(r, { race: r, hits: { melee: BUCKET_EDGES.map(() => 0).concat(0), ranged: BUCKET_EDGES.map(() => 0).concat(0), other: BUCKET_EDGES.map(() => 0).concat(0) }, dists: [] });
+  for (const r of PROBE_RACES) out.set(r, { race: r, hits: { melee: BUCKET_EDGES.map(() => 0).concat(0), ranged: BUCKET_EDGES.map(() => 0).concat(0), other: BUCKET_EDGES.map(() => 0).concat(0) }, dists: [], rangedDists: [] });
   PROBE_RACES.forEach((a, i) => {
     for (const b of PROBE_RACES.slice(i + 1)) {
       for (let k = 0; k < seeds; k++) {
@@ -86,7 +88,9 @@ export function probe(seeds: number, seed: number, aiLevel: number): Map<string,
             const d = Math.sqrt((ax - tx) ** 2 + (ay - ty) ** 2);
             const slot = rowFor(out, s.defId[att] ?? 0);
             if (slot === undefined) continue;
-            const row = slot.hits[groupOf(e['ability'] ?? -1)];
+            const group = groupOf(e['ability'] ?? -1);
+            const row = slot.hits[group];
+            if (group === 'ranged') slot.rangedDists.push(d);
             const bi = bucketOf(d);
             row[bi] = (row[bi] ?? 0) + 1;
             slot.dists.push(d);
