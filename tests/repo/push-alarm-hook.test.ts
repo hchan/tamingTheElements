@@ -90,6 +90,19 @@ describe('push-alarm.mjs', () => {
     expect(out).toContain('the nightly itself pass');
     expect(out).not.toContain('NOT PUSHED');
   });
+  it('tells the coordinator to file a process idea when the same blocker repeats a night later, not on the first night', () => {
+    const repo = fixture({ status: failed });
+    const first = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(first).toContain('NOT PUSHED');
+    expect(first).not.toContain('REPEAT');
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, finishedAt: '2026-11-29T02:13:00Z' }));
+    const second = runAlarm(repo, '2026-11-29T09:00:00Z').stdout;
+    expect(second).toContain('REPEAT');
+    expect(second).toContain('ideas/brainstorm/process-<cause>.md');
+    expect(second).toContain('first free builder');
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, finishedAt: '2026-11-30T02:13:00Z', blockers: ['other'] }));
+    expect(runAlarm(repo, '2026-11-30T09:00:00Z').stdout).not.toContain('REPEAT');
+  });
   it('fails open on a non-repo folder and on corrupt JSON', () => {
     const plain = mkdtempSync(join(tmpdir(), 'tte-alarm-plain-'));
     dirs.push(plain);
