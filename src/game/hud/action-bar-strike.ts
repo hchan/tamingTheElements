@@ -1,13 +1,5 @@
 import { abilityNameOfSprite, abilityShortOfSprite } from './kit-names';
-import { SNAG_SPRITE, type ActionSlot } from './action-bar-types';
-
-/**
- * Portrait phones draw Strike 1 and Strike 2 as circles on the deck, so the bar's Blast and Flame tiles (the same two commands) are dropped:
- * one way to fire each, and the remaining eight tiles fit one row. A Snag rope slot stays (a tile with that note is not a plain strike). Pure, for tests.
- */
-export function withoutStrikeTiles<T extends Pick<ActionSlot, 'kind' | 'sprite'>>(slots: readonly T[]): T[] {
-  return slots.filter((s) => !(s.kind === 'ability' && s.sprite !== SNAG_SPRITE));
-}
+import { SNAG_SPRITE } from './action-bar-types';
 
 /** The two Strike circles' own ability names for a bar's abilities (index 0 = Strike 1): [short word on the circle, full name for screen readers]. Pure, for tests. */
 export function strikeCues(abilities: readonly { sprite: string }[]): [string, string][] {

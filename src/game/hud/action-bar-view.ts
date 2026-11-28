@@ -7,11 +7,10 @@ import { readyGlow } from './arcade-hud';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
-import { isPortraitPlay } from '../boot/portrait-play';
 import { setPanelTop } from './panel-top';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
-import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, portraitBarSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, withoutStrikeTiles, type ActionSlot, type GroupedBar, type KeyLabels } from './action-bar';
+import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type GroupedBar, type KeyLabels } from './action-bar';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
 
@@ -136,10 +135,8 @@ export class ActionBarView extends ActionBarSlotArt {
     const extras = bar && ar ? arcadeBarOf(ar, this.team === 1 ? 1 : 0, this.hasChargeButton(), (id) => clock.leftIn(id, bar.tick)) : undefined;
     const built = bar ? buildSlots(bar, this.labels(), extras, k) : [];
     const grouped = !this.mirror && extras && this.arrange ? this.arrange(built, k) : undefined;
-    // Portrait phones: one row of narrow boxes (touch buttons grow 44 px below the canvas), so the bar never covers the arena.
-    const one = !this.mirror && extras && !grouped && isPortraitPlay(this.scene.game) ? portraitBarSlots(withoutStrikeTiles(built), k) : undefined;
-    this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : one ? one.slots : built;
-    const top = grouped ? grouped.top : one ? one.top : barTop(built.length, extras ? k : undefined);
+    this.slots = this.mirror ? mirrorSlots(built, barTop(MAX_SLOTS, extras ? k : undefined) - MIRROR_SIDE - 6) : grouped ? grouped.slots : built;
+    const top = grouped ? grouped.top : barTop(built.length, extras ? k : undefined);
     this.panelTop = top;
     // QA r105 P3: landscape phones name the ability on the Strike circles too (CSS shows the third line only on coarse pointers).
     if (!this.mirror && extras && bar && this.frame % 10 === 1) showStrikeCues(strikeCues(bar.abilities));
@@ -150,21 +147,8 @@ export class ActionBarView extends ActionBarSlotArt {
     if (this.mirror) {
       // No panel: each slot keeps its own plate.
     } else if (this.slots.length > 0 && this.styled) {
-      if (one) {
-        // Portrait: the panel fades in from the floor edge (QA r96/r97 "dark band under the floor") instead of starting as a hard black strip.
-        const FADE_BANDS = 8;
-        const BAND_H = 6;
-        const BASE = 0.62;
-        for (let i = 0; i < FADE_BANDS; i++) {
-          this.back.fillStyle(0x0b0a09, (BASE * (i + 1)) / (FADE_BANDS + 1));
-          this.back.fillRect(PANEL_X, top + i * BAND_H, PANEL_W, BAND_H);
-        }
-        this.back.fillStyle(0x0b0a09, BASE);
-        this.back.fillRect(PANEL_X, top + FADE_BANDS * BAND_H, PANEL_W, LOGICAL_HEIGHT - top - FADE_BANDS * BAND_H);
-      } else {
-        this.back.fillStyle(0x0b0a09, 0.86);
-        this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
-      }
+      this.back.fillStyle(0x0b0a09, 0.86);
+      this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
       this.back.fillStyle(0xd8cdb8, 0.05);
       this.back.fillRect(PANEL_X, top, PANEL_W, 3);
       g.lineStyle(1, 0x6b6558, 0.8);
@@ -244,7 +228,7 @@ export class ActionBarView extends ActionBarSlotArt {
     if (!this.mirror) {
       this.drawHint(bar?.tick ?? 0);
       this.drawTip(now);
-      if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas, undefined, one?.ext);
+      if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
     for (let i = this.slots.length; i < this.icons.length; i++) {
       this.icons[i]?.setVisible(false);
