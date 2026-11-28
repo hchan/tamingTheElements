@@ -6,7 +6,7 @@ resimulate several ticks in one 16.6 ms frame.
 
 | Gate | Command | Where | Bound | Measured (2026-11) |
 | --- | --- | --- | --- | --- |
-| Bundle size | `pnpm size:check` | `check` job, `ci:local` | per-chunk gzip budgets in `tools/ci/size-budget.json` | index 27.8 KB, core 10.9 KB, sim 15.8 KB, phaser 353.3 KB, phaser-config 16.5 KB, css 3.0 KB |
+| Bundle size | `pnpm size:check` | `check` job, `ci:local` | none: no byte budgets, sizes are printed for information (owner 2026-11-27) | index 27.8 KB, core 10.9 KB, sim 15.8 KB, phaser 353.3 KB, phaser-config 16.5 KB, css 3.0 KB |
 | Menu is Phaser-free and sim-free | `pnpm size:check` | same | `index.html` and the entry chunk never reference or statically import the `phaser` or `sim` chunk | passes |
 | Sim speed | `tests/repo/sim-perf.test.ts` (`pnpm test`) | `check` job | median tick under 0.5 ms; 1000 ticks under 2 s | 0.036 ms/tick, 36 ms per 1000 ticks |
 | Sim allocation | same file | same | no retained growth over 20000 ticks | heap +0.003 MB, ArrayBuffers +0 B |
@@ -16,8 +16,7 @@ resimulate several ticks in one 16.6 ms frame.
 ## How each is measured
 
 - **Bundle size.** `tools/ci/size-check.ts` gzips (level 9) every `dist/` file and keys it by name without the content hash
-  (`assets/index-BRhiXssy.js` is `index`). Each chunk, and the total, must be within `size-budget.json`. A chunk with no budget or a
-  budgeted chunk that disappeared also fails, so renames are noticed. Budgets are the measured size plus about 3% for the menu chunks (`index`, `core`, `sim`, ...; `phaser` keeps 10%). Run it after
+  (`assets/index-BRhiXssy.js` is `index`). The sizes are printed only; nothing fails on bytes (the budgets quoted in the history notes below are retired). Run it after
   `pnpm build`; an e2e run writes a `--mode test` build to `dist/` that is slightly larger.
 - **Phaser stays out of the menu.** The script checks that `index.html` has no reference (script, modulepreload, link) to the
   `phaser` chunk and that the entry chunk does not statically import it, transitively. Phaser is loaded by a dynamic
@@ -100,19 +99,15 @@ resimulate several ticks in one 16.6 ms frame.
 - **Menu load.** Measured with `performance.now()` when the test hook is ready and the menu is visible, and with
   `transferSize` over Resource Timing plus the navigation entry.
 
-## Changing a budget
+## Changing a bound
 
-Raise a budget only when the growth is intended and cannot be deferred or lazy-loaded.
-
-1. `pnpm build && pnpm size:check --print` shows the measured sizes and a suggested file (measured plus 10%).
-2. Edit `tools/ci/size-budget.json` and say in the commit message what grew and why.
-3. For the sim and e2e bounds, edit the constants at the top of `tests/repo/sim-perf.test.ts` or `tests/e2e/perf.spec.ts`
-   with a comment explaining the new number. Loosening a bound for a slow runner is not a reason; find the regression.
+Bundle and asset byte sizes have no bound. For the sim and e2e bounds, edit the constants at the top of `tests/repo/sim-perf.test.ts` or
+`tests/e2e/perf.spec.ts` with a comment explaining the new number. Loosening a bound for a slow runner is not a reason; find the regression.
 
 ## Deliberately not gated
 
 - Real GPU frame rate and mobile devices: SwiftShader numbers say nothing about them. The frame probe only catches gross breakage.
 - Per-tick garbage from event objects (see above), and Phaser's own allocation.
-- Phaser chunk size beyond its budget: it is about 353 KB gzip and unavoidable until a custom Phaser build is justified.
+- Phaser chunk size: it is about 353 KB gzip and unavoidable until a custom Phaser build is justified.
 - Asset download size (art, audio): not part of `dist/assets/*.js|css`; track it separately if it becomes a problem.
 - Cold-start on slow networks: the menu load probe runs against localhost.

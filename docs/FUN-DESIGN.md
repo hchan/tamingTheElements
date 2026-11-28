@@ -782,7 +782,7 @@ Plan, cheapest first:
    (2) the mirrored east-side row, drawn flipped (W from E, NW from NE, SW from SE; the east side is never mirrored from the west);
    (3) legacy art (`legacyFallback()`: E/NE/SE play the legacy right strip, W/NW/SW the left strip mirrored as today, N/S the up/down strips
    where the legacy sprite has them; walk plays the strip, other actions hold frame 0 for the pose layer). Weight: at most 600 KB per
-   atlas and 12 MB for all, checked by `pnpm size:check` (`sheets` in `tools/ci/size-budget.json`, measured on `dist/assets/img/sheets`;
+   atlas and 12 MB for all, (formerly checked by `pnpm size:check`, byte budgets retired 2026-11-27; measured on `dist/assets/img/sheets`;
    zero today) and by the packer for the per-file limit. 21 characters are covered (the 80px legacy map sprites); today all 21 are pure
    fallback, 0 atlases exist. `tests/repo/sprite-sheets.test.ts` covers spec, atlas layout (wrap, determinism, oversize errors), rectangle
    lookup, fallback order, validation errors, reproducibility and the committed outputs.
@@ -1306,7 +1306,7 @@ are unchanged by construction. Phaser `timeScale` is never used for gameplay tim
 | Input feedback | own command | A 1-frame press flash on the action-bar slot even when the action is buffered | 20 | Kept |
 
 Juice budget: at most 1 ms of main-thread time per frame for fx at 1280x720 on a mid laptop (`?ff=fps`), no per-frame
-allocations in fx update loops (pools), and the `phaser` chunk within the size budget in `tools/ci/size-budget.json`.
+allocations in fx update loops (pools), and the menu entry Phaser-free (`pnpm size:check`; there are no byte budgets).
 
 Built in WP 6 (`WP-arcade-juice-hits`, view only): `RenderView.arcade()` (freeze, live combo hits and damage per team, stun
 and invulnerability; undefined in Classic; meter, round, timer and phase join with their packages) and `element` on
