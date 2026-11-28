@@ -62,7 +62,7 @@ module.exports = {
       name: 'core-only-via-index',
       severity: 'error',
       comment: 'game and ui reach core only through @core/index (or @core/menu-index for the menu entry graph, @core/lazy-index for lazily loaded chunks).',
-      from: { path: '^src/(game|ui)/' },
+      from: { path: '^src/(game|ui)/', pathNot: '^src/game/net/relay\\.test\\.ts$' }, // drift test pins the client room-code mirror to the relay package
       to: { path: '^src/core/', pathNot: '^src/core/(index|menu-index|lazy-index)\\.ts$' },
     },
     {
