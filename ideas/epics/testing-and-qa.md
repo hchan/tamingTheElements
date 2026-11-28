@@ -159,7 +159,7 @@ Added so every brainstorm idea sits in an epic. Members stay in their own folder
 - [qa-r87-scorecard](../done/qa-r87-scorecard.md): QA r87 scorecard
 - [qa-r88-findings](../done/qa-r88-findings.md): QA r88 findings
 - [qa-r88-scorecard](../done/qa-r88-scorecard.md): QA r88 scorecard
-- [qa-r89-findings](../brainstorm/qa-r89-findings.md): QA r89 findings
+- [qa-r89-findings](../done/qa-r89-findings.md): QA r89 findings
 - [qa-r89-scorecard](../done/qa-r89-scorecard.md): QA r89 scorecard
 - [qa-r90-findings](../done/qa-r90-findings.md): QA r90 findings (main 53099fee)
 - [qa-r90-scorecard](../done/qa-r90-scorecard.md): QA r90 scorecard (main 53099fee)
