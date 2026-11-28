@@ -99,6 +99,8 @@ export class OnlineClient {
   private over(): boolean { return this.stopped; }
   private cancelPing: (() => void) | undefined;
   private readonly result: ResultPoll; // RESULT timers owned by the client, not the arena
+  private readonly rawListeners = new Set<(b: Uint8Array) => void>();
+  private welcome: Uint8Array | undefined;
 
   constructor(private readonly d: OnlineDeps) {
     this.transport = new WebSocketTransport(this.hub, d.now);
@@ -114,6 +116,16 @@ export class OnlineClient {
     this.schedulePing();
     return ok(this.transport);
   }
+
+  /** Every inbound frame (not chat) as raw bytes, for the open-games list; returns the unsubscribe. */
+  onFrame(fn: (b: Uint8Array) => void): () => void {
+    this.rawListeners.add(fn);
+    return () => { this.rawListeners.delete(fn); };
+  }
+  /** The WELCOME of the live connection (the handshake consumes it before any listener can exist). */
+  welcomeFrame(): Uint8Array | undefined { return this.welcome; }
+  /** Sends a ready-made lobby frame (0x24-0x27); false when the socket is down. */
+  sendFrame(b: Uint8Array): boolean { return this.sendLobby(Array.from(b)); }
 
   joinQueue(): boolean { return this.lobbyAction([0x10, 0]); }
   leaveQueue(): boolean { return this.sendLobby([0x11]); }
@@ -280,6 +292,7 @@ export class OnlineClient {
         const b = inboundBytes(ev.data);
         const w = b && decodeLobby(b);
         const e = b && decodeFrame(b);
+        if (w?.t === 'welcome' && w.ver === PROTOCOL_VERSION) this.welcome = b;
         if (w?.t === 'welcome') finish(w.ver === PROTOCOL_VERSION ? ok({ ws, sessionId: w.sessionId, resumed: w.resumed, caps: w.caps }) : fail({ kind: 'update-needed' }));
         else if (e?.t === 'error') finish(fail(this.errorFailure(e.code, e.retryAfterSec)));
       });
@@ -331,6 +344,7 @@ export class OnlineClient {
     const gw = gatewayEvent(data); if (gw) { this.onEvent(gw); return; } // Not a frame: the transport never sees it, so it is not malformed.
     const b = inboundBytes(data);
     if (b?.[0] === CHAT_TYPE) { this.chatIn(b); return; }
+    if (b) for (const l of this.rawListeners) l(b);
     const w = b && decodeLobby(b);
     if (w) {
       this.lobby(w);

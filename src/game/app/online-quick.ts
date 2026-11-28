@@ -22,6 +22,7 @@ import { QuickSetup } from './online-quick-setup';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
 import { createChatSetting } from './online-chat-setting';
 import { mountLobby, type MountedLobby } from './online-lobby';
+import { heroElementByte, startQuickLobby, type QuickLobby } from './online-lobby-link';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -35,6 +36,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let gen = 0;
   let view: QuickView | undefined;
   let lobby: MountedLobby | undefined;
+  let live: QuickLobby | undefined;
   let state: QuickState = 'idle';
   let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
   let client: OnlineClient | undefined;
@@ -315,7 +317,39 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     }
   };
 
+  const stopLive = (): void => {
+    live?.stop();
+    live = undefined;
+  };
+  /** Open games on their own socket; a match there makes that socket this screen's client. */
+  const startLive = (): void => {
+    const lv = deps.liveLobby;
+    if (!lv || !view) return;
+    stopLive();
+    const g = gen;
+    live = startQuickLobby({
+      client: deps.client,
+      now: deps.now,
+      after: deps.after,
+      name: lv.name,
+      element: () => (view ? heroElementByte(view.pick().race) : 0),
+      adopt: (c, e) => {
+        if (g !== gen) { c.close(); return; }
+        live = undefined;
+        closeClient();
+        client = c;
+        connected = true;
+        c.onEvent = (ev) => { onEvent(ev, c, g); };
+        chat?.attach(c);
+        onEvent(e, c, g);
+      },
+      onFail: () => { /* no list; Find an opponent still works */ },
+    });
+    view.root.querySelector('#quickBack')?.before(live.holder);
+  };
+
   const find = (): void => {
+    stopLive();
     if (store.remainingMs(deps.wallNow()) > 0) {
       showRest();
       return;
@@ -357,6 +391,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     gen++;
     closeClient();
     set('idle', IDLE_TEXT);
+    startLive();
   };
   const again = (): void => {
     if (connected && client !== undefined) {
@@ -398,6 +433,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     chat = undefined;
     lobby?.stop();
     lobby = undefined;
+    stopLive();
     view?.root.remove();
     view = undefined;
   };
@@ -417,7 +453,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         const holder = document.createElement('div');
         lobby = mountLobby(holder, deps.lobby);
         view.root.querySelector('#quickBack')?.before(lobby.view.root);
-      }
+      } else startLive();
       set('idle', IDLE_TEXT);
       if (store.remainingMs(deps.wallNow()) > 0) showRest();
       onPageHide = () => {

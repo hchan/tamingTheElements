@@ -19,6 +19,8 @@ export interface LobbyDeps {
   /** The player's saved display name (display-name.ts) and hero element byte. */
   readonly name: () => string;
   readonly element: () => number;
+  /** Host's round trip as the wire hint (lobby-ping.ts `pingHintFromRtt`); 0 = unknown. */
+  readonly pingHint?: () => number;
   readonly onMatch?: (m: LobbyMatch) => void;
 }
 
@@ -41,7 +43,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
     }
   };
   const view = createLobbyView({
-    host: () => { push({ t: 'host', nowMs: d.now(), name: d.name(), element: d.element(), pingHint: 0 }); },
+    host: () => { push({ t: 'host', nowMs: d.now(), name: d.name(), element: d.element(), pingHint: d.pingHint?.() ?? 0 }); },
     cancel: () => { push({ t: 'leave', nowMs: d.now() }); },
     join: (code) => { push({ t: 'join', nowMs: d.now(), code }); },
   });
@@ -61,7 +63,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
       stopped = true;
       cancelTimer?.();
       off();
-      if (state.hosted || state.opening) push({ t: 'leave', nowMs: d.now() });
+      if (!state.match && (state.hosted || state.opening)) push({ t: 'leave', nowMs: d.now() });
       view.root.remove();
     },
   };
