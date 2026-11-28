@@ -20,7 +20,7 @@ describe('ReplayCursor edges', () => {
   });
 
   it('rejects inputs whose length differs from tickCount', () => {
-    const bad: ReplayFile = { ...file, inputs: [rleEncode([0, 0, 0]), file.inputs[1]] } as ReplayFile;
+    const bad: ReplayFile = { ...file, inputs: [rleEncode([0, 0, 0]), file.inputs[1]] };
     expect(() => new ReplayCursor(bad)).toThrow(/tickCount/);
   });
 
