@@ -13,6 +13,25 @@ export const RING_ART: Readonly<Record<number, { readonly key: string; readonly 
   10: { key: 'status-ring-daze', url: 'assets/img/fx/status/daze.png' },
 };
 
+/** Arena stage kind of a water floor (RenderView.arcade().stage: 1 fire, 2 water, 3 earth, 4 air). */
+export const WATER_STAGE = 2;
+export const SLOW_STATUS = 6;
+
+export interface PlateStyle {
+  readonly tint: number | undefined;
+  /** Alpha cap for the plate. */
+  readonly alpha: number;
+  /** Dark copy drawn behind the plate (black, `outlineAlpha`, scaled by `outlineScale`), or undefined. */
+  readonly outlineAlpha: number | undefined;
+  readonly outlineScale: number;
+}
+
+/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn amber with a dark outline copy behind it. */
+export function plateStyle(status: number, stage: number): PlateStyle {
+  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 };
+  return { tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 };
+}
+
 export type ArtState = 'idle' | 'loading' | 'ready' | 'error';
 
 /** Which path draws a ring: the plate only when the status has one and it is loaded. */

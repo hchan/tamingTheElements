@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { RING_ART, createRingArt, ringPath } from './status-ring-art';
+import { RING_ART, createRingArt, plateStyle, ringPath } from './status-ring-art';
 import { ringFrame } from './status-ring';
 
 type Fn = (...a: unknown[]) => void;
@@ -79,5 +79,13 @@ describe('ring art path choice', () => {
     const plate = ringFrame({ ...base, plate: true });
     expect(plate.segs.length).toBeLessThan(full.segs.length);
     expect(plate.cx).toBe(full.cx);
+  });
+});
+
+describe('plate style', () => {
+  it('draws slow amber with a dark outline on a water floor only', () => {
+    expect(plateStyle(6, 2)).toEqual({ tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 });
+    for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+    for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
 });
