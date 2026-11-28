@@ -267,7 +267,14 @@ export function audioControls(): HTMLElement {
     input.max = '100';
     input.step = '5';
     input.value = String(Math.round(vols[bus] * 100));
+    // A bare number says nothing about the scale; announce "40 percent" (as the gamepad deadzone slider does).
+    const speak = (): void => {
+      input.setAttribute('aria-valuetext', `${input.value} percent`);
+    };
+    speak();
+    input.addEventListener('input', speak);
     input.addEventListener('change', () => {
+      speak();
       writeVolume(bus, Number(input.value) / 100, window.localStorage);
     });
     row.append(lab, ' ', input);
