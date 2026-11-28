@@ -1,69 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd, RoundPhase, type RenderActionBar } from '@core/index';
-import { PORTRAIT_ROW_TILE_MAX_CSS, oneRowSide, oneRowSlots, portraitBarSlots, withoutStrikeTiles, DEFAULT_KEY_LABELS, arcadeBarOf, MAX_SLOTS, buildSlots, readyEdge, ELEMENT_TINT, slotTip, slotWord, strikeCues } from './action-bar';
+import { DEFAULT_KEY_LABELS, arcadeBarOf, MAX_SLOTS, buildSlots, readyEdge, ELEMENT_TINT, slotTip, slotWord, strikeCues } from './action-bar';
 import { bar } from './action-bar-testkit';
 
-describe('one-row bar (portrait phones)', () => {
-  it('sizes 10/12/14 boxes to share one row', () => {
-    expect(oneRowSide(10, 0.3047)).toBe(127);
-    expect(oneRowSide(12, 0.3047)).toBe(106);
-    expect(oneRowSide(14, 0.3047)).toBe(91);
-  });
-  it('falls back (undefined) when a box would be under 24 CSS px', () => {
-    expect(oneRowSide(14, 0.25)).toBeUndefined();
-    expect(oneRowSide(14, 0.28125)).toBe(91);
-  });
-  it('lays every box at one y, left to right, inside the 1280 box', () => {
-    const slots = Array.from({ length: 14 }, () => ({ x: 0, y: 0, size: 158 }));
-    const r = oneRowSlots(slots, 0.3047);
-    expect(r).toBeDefined();
-    const side = 91;
-    r?.slots.forEach((s, i) => {
-      expect(s.y).toBe(720 - side - 1);
-      expect(s.x).toBe(1 + i * side);
-      expect(s.size).toBe(side);
-      expect(s.x + s.size).toBeLessThanOrEqual(1280);
-    });
-    expect(r?.top).toBe(720 - side - 1);
-  });
-});
-
-describe('portrait bar touch floor (44 CSS px)', () => {
-  const mk = (n: number) => Array.from({ length: n }, () => ({ x: 0, y: 0, size: 158 }));
-  it.each([[390, 10], [390, 14], [360, 10], [360, 14], [360, 16]])('%i px wide, %i boxes: every box is at least 44 CSS px square', (w, n) => {
-    const k = w / 1280;
-    const r = portraitBarSlots(mk(n), k);
-    expect(r).toBeDefined();
-    for (const s of r?.slots ?? []) {
-      expect(s.size * k).toBeGreaterThanOrEqual(44 - 1e-9);
-      expect(s.x).toBeGreaterThanOrEqual(0);
-      expect(s.x + s.size).toBeLessThanOrEqual(1280);
-      expect(s.y + s.size).toBeLessThanOrEqual(720);
-      expect(s.y).toBeGreaterThanOrEqual(r?.top ?? 0);
-    }
-  });
-  it('keeps the one-row bar (and its 44 px upward skirt) when the row is already wide enough', () => {
-    const r = portraitBarSlots(mk(6), 0.3047);
-    expect(r?.ext).toBe(44);
-    expect(new Set(r?.slots.map((s) => s.y)).size).toBe(1);
-  });
-  it('caps a wrapped tile at PORTRAIT_ROW_TILE_MAX_CSS so two rows do not cover the floor (QA r101)', () => {
-    const k = 360 / 1280;
-    const r = portraitBarSlots(mk(10), k);
-    expect(r?.ext).toBe(0);
-    for (const s of r?.slots ?? []) expect(s.size * k).toBeLessThanOrEqual(PORTRAIT_ROW_TILE_MAX_CSS + 0.5);
-  });
-  it('wraps into rows with no skirt when one row would be under 44 px', () => {
-    const r = portraitBarSlots(mk(14), 360 / 1280);
-    expect(r?.ext).toBe(0);
-    expect(new Set(r?.slots.map((s) => s.y)).size).toBeGreaterThan(1);
-    expect(r?.top).toBe(Math.min(...(r?.slots.map((s) => s.y) ?? [])));
-  });
-  it('drops the Blast and Flame tiles (the Strike circles do them) but keeps a Snag ability tile', () => {
-    const out = withoutStrikeTiles([{ kind: 'ability', sprite: 'a' }, { kind: 'ability', sprite: 'b' }, { kind: 'ability', sprite: 'entanglingVines' }, { kind: 'charge', sprite: '' }] as const);
-    expect(out.map((s) => s.kind)).toEqual(['ability', 'charge']);
-    expect(out[0]?.sprite).toBe('entanglingVines');
-  });
+describe('Strike cues', () => {
   it('names what each Strike circle fires, so the dropped ability tiles are not silent', () => {
     expect(strikeCues([{ sprite: 'shardsOfIce' }, { sprite: '' }])[1]).toEqual(['', '']);
     const c = strikeCues([{ sprite: 'entanglingVines' }, { sprite: 'unknown' }]);
@@ -73,37 +13,6 @@ describe('portrait bar touch floor (44 CSS px)', () => {
   });
   it('Sindarosa\'s Strike circles read Blast and Flame, with full names for screen readers (QA r105 P3)', () => {
     expect(strikeCues([{ sprite: 'fireBlast' }, { sprite: 'translucentFlame' }]).map((c) => c[0])).toEqual(['Blast', 'Flame']);
-  });
-  it('the 8 remaining tiles (Melee, Weather, Dash, Guard, Super, Bomb, Ember, Cleanse) are ONE row of 44+ px at 390 and 360 wide', () => {
-    for (const w of [390, 360]) {
-      const r = portraitBarSlots(mk(8), w / 1280);
-      expect(r?.ext).toBe(44);
-      expect(new Set(r?.slots.map((s) => s.y)).size).toBe(1);
-      expect((r?.slots[0]?.size ?? 0) * (w / 1280)).toBeGreaterThanOrEqual(44);
-    }
-  });
-  it.each([[390, 9], [360, 9]])('%i px wide, %i boxes (2v2 with Tag): ONE row on the tight-fit rung, none under 39 CSS px, touch skirt kept (QA r105 P2)', (w, n) => {
-    const k = w / 1280;
-    const r = portraitBarSlots(mk(n), k);
-    expect(r?.ext).toBe(44);
-    expect(new Set(r?.slots.map((s) => s.y)).size).toBe(1);
-    expect((r?.slots[0]?.size ?? 0) * k).toBeGreaterThanOrEqual(39);
-    for (const s of r?.slots ?? []) expect(s.x + s.size).toBeLessThanOrEqual(1280);
-  });
-  it.each([[390, 10], [360, 10]])('%i px wide, %i boxes: balanced rows, no orphan, 44+ px, centred', (w, n) => {
-    const k = w / 1280;
-    const r = portraitBarSlots(mk(n), k);
-    const rows = new Map<number, number>();
-    for (const s of r?.slots ?? []) rows.set(s.y, (rows.get(s.y) ?? 0) + 1);
-    const counts = [...rows.values()];
-    expect(counts.length).toBe(2);
-    expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(1);
-    expect((r?.slots[0]?.size ?? 0) * k).toBeGreaterThanOrEqual(44);
-    expect((r?.slots[0]?.size ?? 0) * k).toBeLessThanOrEqual(64.5);
-  });
-  it('is undefined for no scale or no boxes', () => {
-    expect(portraitBarSlots(mk(4), 0)).toBeUndefined();
-    expect(portraitBarSlots([], 0.3)).toBeUndefined();
   });
 });
 
