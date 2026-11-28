@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 `tools/ci/known-red.json` and other tools/ci data files (shared).
+
+## Shipped
+Shipped 2026-11-28 (delete-menu-team-radio-spec-and-tools-ci-entries): spec deleted (assertion already lives in src/ui/screens/arcade-versus-radio-name.dom.test.ts); entries removed from e2e-durations, test-tiers, touched-specs.
