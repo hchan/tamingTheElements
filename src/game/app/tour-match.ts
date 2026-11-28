@@ -92,6 +92,9 @@ export const OPENING_TICKS = 150;
 /** Centre gap (larger axis, px) at which the rush hands the fighter back to its own AI. */
 export const OPENING_NEAR_PX = 240;
 
+/** Ticks of the foe's wind-up cue (0.3 s at 50 Hz) at the start of the fight phase, before the rush walks. Presentation pacing only. */
+export const WINDUP_TICKS = 15;
+
 const MOVE_MASK = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
 
 /**
@@ -101,8 +104,9 @@ const MOVE_MASK = Cmd.up | Cmd.down | Cmd.left | Cmd.right;
  * presses dash as an edge whenever the dash is ready. App only: the sim, its spawn points and the inner AI are untouched; the
  * inner agent is observed every tick so its own state advances as before. Integers only, no randomness.
  */
-export function openingRush(inner: Agent): Agent {
+export function openingRush(inner: Agent): Agent & { readonly windupLeft: () => number } {
   let left = 0;
+  let windup = 0;
   let prevPhase = -1;
   let dashed = false;
   return {
@@ -110,12 +114,17 @@ export function openingRush(inner: Agent): Agent {
     observe: (view: ObservationView, tick: number) => {
       const cmd = inner.observe(view, tick);
       const phase = view.arcade?.phase ?? -1;
-      if (phase === RoundPhase.fight && prevPhase !== RoundPhase.fight) left = OPENING_TICKS;
+      if (phase === RoundPhase.fight && prevPhase !== RoundPhase.fight) { left = OPENING_TICKS; windup = WINDUP_TICKS; }
       prevPhase = phase;
       const self = view.self;
       const opp = view.opponent;
       if (phase !== RoundPhase.fight || left <= 0 || !self || !opp || !view.arcade) {
         dashed = false;
+        windup = 0;
+        return cmd;
+      }
+      if (windup > 0) {
+        windup--;
         return cmd;
       }
       left--;
@@ -133,13 +142,15 @@ export function openingRush(inner: Agent): Agent {
       dashed = dash;
       return (cmd & ~MOVE_MASK) | move | (dash ? Cmd.dash : 0);
     },
-    save: (): AgentState => ({ inner: inner.save(), left, prevPhase, dashed }),
+    windupLeft: () => windup,
+    save: (): AgentState => ({ inner: inner.save(), left, prevPhase, dashed, windup }),
     load: (state: AgentState) => {
-      const st = state as { readonly inner: AgentState; readonly left: number; readonly prevPhase: number; readonly dashed: boolean } | null;
+      const st = state as { readonly inner: AgentState; readonly left: number; readonly prevPhase: number; readonly dashed: boolean; readonly windup?: number } | null;
       inner.load(st?.inner ?? null);
       left = st?.left ?? 0;
       prevPhase = st?.prevPhase ?? -1;
       dashed = st?.dashed ?? false;
+      windup = st?.windup ?? 0;
     },
   };
 }
