@@ -1,0 +1,53 @@
+/**
+ * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Queue lines are
+ * `branch<TAB>subject` (default ~/claudetmp/mq.queue). Each pass dedupes the queue by branch, skips branches with nothing
+ * ahead of main, runs `pnpm merge:queue`, and on rc 4 or 7 appends a resolve-and-requeue brief to ready.md.
+ */
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { coordDir, readCoord } from './coord-state';
+import { dedupeQueue, queueBranch, resolveBrief } from './mq-runner-pure';
+
+const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+async function main(): Promise<void> {
+  const q = process.argv[2] ?? join(homedir(), 'claudetmp', 'mq.queue');
+  if (!existsSync(q)) writeFileSync(q, '');
+  const common = resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim());
+  for (;;) {
+    const raw = readFileSync(q, 'utf8').split('\n');
+    const lines = dedupeQueue(raw);
+    if (lines.length !== raw.filter(Boolean).length) writeFileSync(q, lines.map((l) => `${l}\n`).join(''));
+    const line = lines[0];
+    if (!line) {
+      await sleep(15000);
+      continue;
+    }
+    const branch = queueBranch(line);
+    const subject = line.split('\t').slice(1).join('\t');
+    const drop = (): void => writeFileSync(q, lines.slice(1).map((l) => `${l}\n`).join(''));
+    const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
+    if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
+      console.log(`mq: skip ${branch} (0 ahead or missing)`);
+      drop();
+      continue;
+    }
+    const rc = spawnSync('corepack', ['pnpm', 'merge:queue', branch, subject], { stdio: 'inherit' }).status ?? 1;
+    if (rc === 6) {
+      await sleep(30000);
+      continue;
+    }
+    console.log(`mq: ${branch} rc=${String(rc)}`);
+    const dir = coordDir(common);
+    const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'));
+    if (brief) {
+      mkdirSync(dir, { recursive: true });
+      appendFileSync(join(dir, 'ready.md'), brief);
+    }
+    drop();
+  }
+}
+
+if (process.argv[1]?.endsWith('mq-runner.ts')) void main();
