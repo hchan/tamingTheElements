@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -11,3 +11,7 @@ added: 2026-11-27
 - Size: M
 - Sim-blocked: no
 - Shared files: package.json, docs/REPO-MAP.md, ideas/README.md
+
+## What shipped
+
+`tools/ci/idea-claim.ts` (mkdir lock + atomic move, exit 0/10/11/2) with `tests/repo/idea-claim.test.ts`; package.json script, README and brief text left to the coordinator.
