@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { planSteps } from '../../tools/ci/gate-fast';
 
@@ -17,5 +18,16 @@ describe('gate-fast planSteps', () => {
     const p = planSteps(['docs/x.md'], 'main', []);
     expect(p.chain.map((s) => s.name)).toEqual(['test:dom', 'test:core', 'test:repo']);
     expect(p.chain[1]?.args).toContain('main');
+  });
+  it('caches eslint per worktree under the gitignored .scratch and typechecks incrementally', () => {
+    const args = planSteps(['src/ui/a.ts'], 'HEAD~1', ['src/ui/a.ts']).parallel[0]?.args ?? [];
+    expect(args).toContain('--cache');
+    expect(args[args.indexOf('--cache-location') + 1]).toBe('.scratch/eslintcache');
+    expect(readFileSync('.gitignore', 'utf8')).toMatch(/^\.scratch\/$/m);
+    for (const n of ['core', 'app', 'node']) {
+      const c = JSON.parse(readFileSync(`tsconfig.${n}.json`, 'utf8')) as { compilerOptions: Record<string, unknown> };
+      expect(c.compilerOptions['incremental']).toBe(true);
+      expect(c.compilerOptions['tsBuildInfoFile']).toBe(`./.scratch/tsbuildinfo/${n}.tsbuildinfo`);
+    }
   });
 });

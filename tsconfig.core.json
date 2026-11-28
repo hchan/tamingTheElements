@@ -1,6 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
+    "incremental": true,
+    "tsBuildInfoFile": "./.scratch/tsbuildinfo/core.tsbuildinfo",
     "lib": ["ES2022"],
     "types": []
   },
