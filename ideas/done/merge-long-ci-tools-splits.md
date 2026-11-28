@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -11,3 +11,5 @@ Unmerged finished branches. Neither touches src/core, goldens or shared files. N
 - wt-long-ci4 (a6614a7b, queued): tools/ci/pc-job.ts, split renderJob into fetchSourceLines/envSection/samplerSection/renderStartSh.
 
 Note: ci3 is unqueued, add it to queue.md. Both are CI tooling, so merge when no nightly job is mid-run.
+
+Progress (2026-11-28): both commits (0a6dc154, a6614a7b) are already ancestors of main; nothing to merge.
