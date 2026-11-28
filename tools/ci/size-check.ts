@@ -1,7 +1,7 @@
 // `pnpm size:check`: structural checks on dist/ (no byte budgets, owner 2026-11-27): the menu entry must not pull in the Phaser or
 // sim chunk, and the production bundle must not contain the __TTE__ test hook. Sizes are printed for information only.
 // Run it after `pnpm build` (a `--mode test` e2e build also writes dist/). See docs/PERFORMANCE.md.
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -95,6 +95,25 @@ export function checkNoTestHook(dist: string): string[] {
   return failures;
 }
 
+/** Newest mtime (ms) of any file under `dir` (recursive); 0 when it does not exist. */
+export function newestMtime(dir: string): number {
+  if (!existsSync(dir)) return 0;
+  let newest = 0;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    newest = Math.max(newest, e.isDirectory() ? newestMtime(p) : statSync(p).mtimeMs);
+  }
+  return newest;
+}
+
+/** Warning when dist/index.html is older than the newest file in `src/` (so the checks may run on an old build); undefined when fresh. */
+export function staleDistWarning(dist: string, srcDir: string): string | undefined {
+  const built = statSync(join(dist, 'index.html')).mtimeMs;
+  const src = newestMtime(srcDir);
+  if (src <= built) return undefined;
+  return `dist/ is older than src/ by ${Math.round((src - built) / 1000)} s; run \`pnpm build\` first, these checks read the stale output`;
+}
+
 function main(): number {
   const dist = DEFAULT_DIST;
   if (!existsSync(join(dist, 'index.html'))) {
@@ -105,6 +124,8 @@ function main(): number {
   const measured = measureDist(dist);
   const w = Math.max(...measured.map((m) => m.file.length));
   for (const m of measured) console.log(`${m.file.padEnd(w)}  ${String(m.gzip).padStart(8)} B gzip`);
+  const stale = staleDistWarning(dist, resolve(here, '../../src'));
+  if (stale !== undefined) console.warn(`size:check WARNING: ${stale}`);
   const failures = [...checkMenuIsPhaserFree(dist), ...checkNoTestHook(dist)];
   if (failures.length > 0) {
     console.error(`\nsize:check FAILED:\n${failures.map((f) => `  - ${f}`).join('\n')}`);
