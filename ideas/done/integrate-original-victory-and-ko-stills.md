@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-26
 ---
 
@@ -30,6 +30,7 @@ Victory batch = curomo, ishimi, sindarosa, morblass, wispera (five). Echo, lavax
 
 Built on branch worktree-agent-a0b0eb181e6d7a028 (local commit, not pushed): victory stills for curomo, ishimi, sindarosa, morblass, wispera (victory-key.py HEROES, provenance copies, approval.json entries, sha pins, VICTORY_HEROES, w2.py kept as the wispera record, core not brightened) and KO stills for sindarosa and curomo (tools/assets/ko-gen/install-original-ko.py, approved/originals/, sha pins in ko-gen/approval.json and tests/repo/ko-frames.test.ts, KO_STILL_HEROES). Curomo KO nudged 6 px down. Parked: echo, lavax, rokcore (no approved victory; rule 13/14), more heroes later. Status stays idea until the owner/coordinator moves it.
 
-Status: partly built: curomo, ishimi, sindarosa victory stills and curomo, sindarosa KO stills exist in public/assets/img; ishimi KO still not found.
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+## What shipped (2026-11-28)
+
+Merged to main as d32c3b7ac: victory stills for curomo, ishimi, sindarosa, morblass, wispera (in `VICTORY_HEROES`, `public/assets/img/victory/`, sha pins) and KO stills for curomo and sindarosa (`KO_STILL_HEROES`, `public/assets/img/ko/`, `tools/assets/ko-gen/install-original-ko.py`). Verified on main 2026-11-28: all files present, lists and tests match. Ishimi KO stays procedural by design (see ../done/ko-procedural-wispera-lavax-morblass-echo.md). Echo, lavax, rokcore victory stills stay parked under art rules 13/14 (art session). No code change needed.
