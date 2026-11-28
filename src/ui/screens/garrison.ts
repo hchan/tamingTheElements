@@ -122,6 +122,8 @@ function buildButtons(
     const btn = el('button', ready, b.label);
     btn.type = 'button';
     btn.id = b.id;
+    // Not-ready modes stay focusable (a click explains why) but are announced as unavailable, not only styled.
+    if (!s.enabled) btn.setAttribute('aria-disabled', 'true');
     if (portal) {
       // Legacy ChaoticFire: an ember canvas behind the label, animated while hovered or focused.
       const canvas = el('canvas');
