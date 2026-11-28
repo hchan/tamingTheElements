@@ -20,7 +20,7 @@ added: YYYY-MM-DD
 
 There is **no cap**: record every idea and todo, however many, including ones the assistant thinks of itself (owner decision 2026-11-12). `tests/repo/ideas-queue.test.ts` only checks that each status matches its folder. Detailed designs still belong in `docs/FUN-DESIGN.md`; an idea file links to its row.
 
-**Working the queue:** up to 5 agents at once (owner decision 2026-11-12), each on an idea that touches different files, each in its own `git worktree`; one agent at a time for anything that edits shared files (size budgets, `src/core/index.ts`, `docs/REPO-MAP.md`, the asset manifest). Finishing an idea may add new idea files: do that yourself, no permission needed.
+**Working the queue:** up to 5 agents at once (owner decision 2026-11-12), each on an idea that touches different files, each in its own `git worktree`; one agent at a time for anything that edits shared files (`src/core/index.ts`, `docs/REPO-MAP.md`, the asset manifest). Finishing an idea may add new idea files: do that yourself, no permission needed.
 
 ## Epic index and recommended order (2026-11-16 cleanup)
 
@@ -43,9 +43,9 @@ Merged on 2026-11-16 (content kept, old names recorded inside the merged file): 
 
 A bundle is 3-6 related ideas that touch the same files, so one agent can take the whole group. Each epic has a `## Bundles` section with the members, size, shared files, flags and parallel rules (69 bundles in 23 epics). Flags: SIM = sim-changing (Opus plan, SIM_VERSION bump, golden re-record with a stated reason, one SIM bundle at a time); OWNER = owner-gated; PC = can run on the GPU PC; E2E = needs a headless browser run.
 
-**Lanes.** Two bundles in the same lane never run together. HUD lane: Hud.ts, action-bar.ts, arcade-hud.ts, main.css. FX lane: src/game/fx/*, pose-layer.ts. Arena lane: Arena.ts. Art lane: the asset manifest. SIM lane: src/core/sim, data, agents, goldens and the balance baseline. Tools lane: tools/ci/size-budget.json, playwright config. Index lane: src/core/index.ts and docs/REPO-MAP.md.
+**Lanes.** Two bundles in the same lane never run together. HUD lane: Hud.ts, action-bar.ts, arcade-hud.ts, main.css. FX lane: src/game/fx/*, pose-layer.ts. Arena lane: Arena.ts. Art lane: the asset manifest. SIM lane: src/core/sim, data, agents, goldens and the balance baseline. Tools lane: playwright config. Index lane: src/core/index.ts and docs/REPO-MAP.md.
 
-**Shared-file rule for every agent.** Do not edit docs/REPO-MAP.md, tools/ci/size-budget.json, src/core/index.ts or the asset manifest unless your bundle owns that lane. Otherwise list the lines needed in your report and the coordinator applies them one at a time at merge.
+**Shared-file rule for every agent.** Do not edit docs/REPO-MAP.md, src/core/index.ts or the asset manifest unless your bundle owns that lane. Otherwise list the lines needed in your report and the coordinator applies them one at a time at merge.
 
 **Already done, do not queue:** Strike circle label uses Snag, and the portrait 2v2 label fixes (qa-r105 and qa-r107 P2s, merged 2026-11-17).
 
@@ -59,7 +59,7 @@ A bundle is 3-6 related ideas that touch the same files, so one agent can take t
 | 2 | HUD | FR-4 Action bar and HUD style, then FR-1, FR-2, FR-3 ([fight-readability-and-hud](epics/fight-readability-and-hud.md)) | M | E2E | Readability first; finishes in-progress work |
 | 3 | FX / Arena | GF-1 Smoother movement and hit feel ([game-feel-and-movement](epics/game-feel-and-movement.md)), then SC-1, AE-1 | L | E2E | Holds the FX and Arena locks |
 | 4 | Art (PC) | HA-1 Sprite audit and cleanup ([hero-art-and-rigging](epics/hero-art-and-rigging.md)), then HA-2, AP-1 | L | PC, E2E | Image generation on the PC; owner sees a sheet first |
-| 5 | Tools / docs | OR-2 Short and long gate ([online-and-release](epics/online-and-release.md)), then TQ-1, TQ-3, TQ-2 ([testing-and-qa](epics/testing-and-qa.md)) | M | PC, E2E | Full e2e repeats on the PC; owns size-budget.json |
+| 5 | Tools / docs | OR-2 Short and long gate ([online-and-release](epics/online-and-release.md)), then TQ-1, TQ-3, TQ-2 ([testing-and-qa](epics/testing-and-qa.md)) | M | PC, E2E | Full e2e repeats on the PC |
 
 ### Daytime (2-3 agents, lighter work)
 
