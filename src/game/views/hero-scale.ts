@@ -187,14 +187,7 @@ export function clampSpanX(min: number, max: number, lo: number, hi: number): nu
   return 0;
 }
 
-/** Portrait phone tall view: heroes are drawn this much bigger still (view only), since the narrow view leaves the sky above the arena empty (qa-r113 P2). */
-export const PORTRAIT_HERO_BOOST = 1.6;
 let heroBoost = 1;
-
-/** The extra hero draw multiplier for the tall portrait view (1 everywhere else: landscape and desktop are unchanged). */
-export function portraitHeroBoost(tall: boolean): number {
-  return tall ? PORTRAIT_HERO_BOOST : 1;
-}
 
 /** Sets the extra hero draw multiplier every `arcadeHeroScale` caller sees (the pan camera sets it each frame and resets it on shutdown). */
 export function setHeroBoost(k: number): void {
