@@ -61,9 +61,6 @@ export const PICKER_STEPS: readonly string[] = [
   'Fight starts once every slot holds a hero.',
 ];
 
-/** Per-hero move list rows (data and text live in help-hero-moves.ts; the Moves panel renders them). */
-export { heroMoveLines, moveNoteText, type HeroMoveLine } from './help-hero-moves';
-
 /** Symbol keys get a word next to their chip, so "-" never reads as a dash or a typo. */
 export const KEY_WORDS: Readonly<Record<string, string>> = {
   '-': 'minus',
