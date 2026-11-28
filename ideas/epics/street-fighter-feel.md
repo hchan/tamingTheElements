@@ -9,7 +9,7 @@ Moment-to-moment combat feel: hit-stop, links, stun, crossups, supers, timers. S
 
 Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as one theme, in separate small work packages):
 
-- [sf-mvc-feel](../brainstorm/sf-mvc-feel.md)
+- [sf-mvc-feel](../in-progress/sf-mvc-feel.md)
 - [sf-hit-stop-juice](../done/sf-hit-stop-juice.md)
 - [sf-light-medium-heavy](../brainstorm/sf-light-medium-heavy.md)
 - [sf-combo-links-cancels](../brainstorm/sf-combo-links-cancels.md)
@@ -30,7 +30,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SF-1 Normals, links and special inputs
 
-- Members: [sf-mvc-feel](../brainstorm/sf-mvc-feel.md), [sf-light-medium-heavy](../brainstorm/sf-light-medium-heavy.md), [sf-combo-links-cancels](../brainstorm/sf-combo-links-cancels.md), [sf-special-move-inputs](../brainstorm/sf-special-move-inputs.md), [sf-chip-and-hitstun-tuning](../brainstorm/sf-chip-and-hitstun-tuning.md)
+- Members: [sf-mvc-feel](../in-progress/sf-mvc-feel.md), [sf-light-medium-heavy](../brainstorm/sf-light-medium-heavy.md), [sf-combo-links-cancels](../brainstorm/sf-combo-links-cancels.md), [sf-special-move-inputs](../brainstorm/sf-special-move-inputs.md), [sf-chip-and-hitstun-tuning](../brainstorm/sf-chip-and-hitstun-tuning.md)
 - Size: L
 - Shared files: src/core/sim/*, src/core/data/*, input mapping, goldens
 - Flags: SIM (Opus plan), PC; sf-mvc-feel is the umbrella: read it first
