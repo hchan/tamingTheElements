@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { SUPER_NAMES, type Element } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, coreDisplayWidth, resolutionOf, viewHeight } from '../boot/viewport';
-import { PORTRAIT_HUD_BAND, panelTopOf } from '../boot/portrait-play';
+import { PORTRAIT_HUD_BAND } from '../boot/portrait-play';
+import { panelTopOf } from '../hud/panel-top';
 import { HERO_IMAGE_NAME, drawnBox } from '../views/hero-scale';
 import { DOLLY_MAX, DROP_K } from '../views/pose-depth';
 import { applyCamera, holdCamera, viewBox } from './arena-pan';
