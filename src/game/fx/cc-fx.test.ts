@@ -252,6 +252,27 @@ describe('ccParts', () => {
     expect(ccParts('reel', BOX, 0, 30, false, 'full', 0, o)).toBe(4);
     expect(ccParts('none', BOX, 0, 40, false, 'full', 0, o)).toBe(0);
   });
+  describe('body cue per kind (qa-r57)', () => {
+    const headY = BOX.y + BOX.h * 0.12;
+    it('mired hangs globs at head height, also in reduced motion', () => {
+      for (const reduced of [false, true]) {
+        const o = makeCcOut();
+        const n = ccParts('mired', BOX, 9, 30, reduced, 'full', 1, o);
+        const heads = o.parts.slice(0, n).filter((p) => p.frame === 'glob' && p.y < headY + BOX.h * 0.2);
+        expect(heads.length).toBe(3);
+        expect(heads.every((p) => p.front && p.alpha >= 0.6)).toBe(true);
+      }
+    });
+    it('a long stun adds a halo ring over the head with big stars, also in reduced motion', () => {
+      for (const reduced of [false, true]) {
+        const o = makeCcOut();
+        const n = ccParts('reel', BOX, 4, 40, reduced, 'full', 0, o);
+        expect(n).toBe(4);
+        expect(o.nSegs).toBe(8);
+        expect(o.parts[0]?.size ?? 0).toBeGreaterThan(BOX.w * 0.18 * 1.2);
+      }
+    });
+  });
   describe('stun orbit', () => {
     const count = (o: ReturnType<typeof makeCcOut>, n: number): { back: number; front: number } => {
       let back = 0;
