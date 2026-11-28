@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-16
+sim: no
+size: big
+blocked-by: art-director approval, GPU PC
 ---
 
 # Roster-24: redo the 12 unreleased heroes' art

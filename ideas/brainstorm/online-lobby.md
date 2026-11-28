@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-17
+sim: no
+size: big
+blocked-by: backend/AWS relay session
 ---
 
 # Online lobby (AWS backbone later)

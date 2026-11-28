@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-16
+sim: no
+size: big
+blocked-by: final roster24 hero art; shared asset manifest
 ---
 
 # Ability icons, effect sprites, weather and terrain art for the 12 roster24 heroes

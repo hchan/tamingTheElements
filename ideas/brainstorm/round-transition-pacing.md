@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-15
+sim: no
+size: small
+blocked-by: none for measuring; changing phase lengths in src/core would make it sim: yes
 ---
 
 # Round transition pacing

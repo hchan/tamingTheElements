@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-13
+sim: no
+size: big
+blocked-by: GPU art session (tte-art-gpu-server) for the stills
 ---
 
 # More animation everywhere: menus and graphics, with Stable Diffusion art
