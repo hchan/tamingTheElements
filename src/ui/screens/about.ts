@@ -45,9 +45,13 @@ export function aboutScreen(): Screen {
       link.setAttribute('href', m.contactUrl);
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
+      link.setAttribute('aria-label', 'Project page on GitHub (opens in a new tab)');
       node.append(el('p', undefined, m.contactText), link);
       node.append(el('h2', undefined, 'Credits'));
-      for (const c of m.credits) node.append(el('div', undefined, c));
+      const credits = el('ul', 'creditsList');
+      credits.setAttribute('aria-label', 'Credits');
+      for (const c of m.credits) credits.append(el('li', undefined, c));
+      node.append(credits);
       const ver = el('div', 'versionStamp', m.version);
       ver.id = 'aboutVersion';
       node.append(ver);

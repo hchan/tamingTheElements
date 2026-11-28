@@ -20,6 +20,12 @@ describe('aboutScreen', () => {
     expect(container.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
     expect(container.innerHTML).not.toMatch(/mailto:/i);
   });
+  it('labels the new-tab link and lists credits as a list', () => {
+    const container = document.createElement('div');
+    aboutScreen().mount(container);
+    expect(container.querySelector('a.contactLink')?.getAttribute('aria-label')).toMatch(/opens in a new tab/);
+    expect(container.querySelectorAll('ul.creditsList > li').length).toBeGreaterThan(1);
+  });
   it('unmount removes everything and is safe to repeat', () => {
     const container = document.createElement('div');
     const screen = aboutScreen();
