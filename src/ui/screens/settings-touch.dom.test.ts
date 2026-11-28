@@ -42,6 +42,17 @@ describe('hasTouchScreen', () => {
     expect(hasTouchScreen()).toBe(true);
   });
 
+  it('is touch-capable when matchMedia is missing', () => {
+    const w = window as { matchMedia?: unknown };
+    const saved = w.matchMedia;
+    try {
+      w.matchMedia = undefined;
+      expect(hasTouchScreen()).toBe(true);
+    } finally {
+      w.matchMedia = saved;
+    }
+  });
+
   it('counts a throwing matchMedia as touch-capable', () => {
     window.matchMedia = () => {
       throw new Error('boom');

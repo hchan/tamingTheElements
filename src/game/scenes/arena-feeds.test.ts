@@ -1,9 +1,15 @@
-import { Cmd, SimEventKind, type SimEvent } from '@core/index';
-import { describe, expect, it, vi } from 'vitest';
+import { Cmd, EntityFlag, SimEventKind, type RenderView, type SimEvent } from '@core/index';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Announcer } from '../a11y/announcer';
 
 vi.mock('./Hud', () => ({ HUD_SCENE: 'Hud' }));
+vi.mock('phaser', () => ({ default: {} }));
+const playSfx = vi.fn();
+vi.mock('../audio/sfx', () => ({ playSfx: (...a: unknown[]): void => { playSfx(...a); } }));
+const consume = vi.fn();
+vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }));
 
-import { announceEarlyTag, announceEvents, feedMotion } from './arena-feeds';
+import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts } from './arena-feeds';
 
 const say = vi.fn();
 const announcer = { say } as never;
@@ -61,5 +67,117 @@ describe('announceEvents', () => {
     expect(() => { announceEvents(undefined, undefined, []); }).not.toThrow();
     expect(() => { announceEvents(announcer, undefined, []); }).not.toThrow();
     expect(say).not.toHaveBeenCalled();
+  });
+});
+
+function fakeAnnouncer(): { say: ReturnType<typeof vi.fn>; a: Announcer } {
+  const say = vi.fn();
+  return { say, a: { say } as unknown as Announcer };
+}
+
+function fakeView(swaps: number[], swapReadyTick: number, tick: number): RenderView {
+  return { actionBar: () => ({ swaps, swapReadyTick, tick }) } as unknown as RenderView;
+}
+
+describe('announceEarlyTag (announcer fake)', () => {
+  it('says nothing when no Tag bit is pressed', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 200, 0), 0);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('announces the remaining seconds, rounded up, on a Tag press during cooldown', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 175, 0), Cmd.swap1);
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ key: 'tagNotReady', text: 'Tag ready in 4 seconds.' }));
+  });
+
+  it('uses the singular for one second and reacts to swap2 too', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 50, 0), Cmd.swap2);
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ text: 'Tag ready in 1 second.' }));
+  });
+
+  it('stays quiet when the bench is ready, has no swaps (1v1) or there is no view', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 100, 100), Cmd.swap1);
+    announceEarlyTag(a, fakeView([], 500, 0), Cmd.swap1);
+    announceEarlyTag(a, undefined, Cmd.swap1);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('tolerates a missing announcer', () => {
+    expect(() => {
+      announceEarlyTag(undefined, fakeView([1], 200, 0), Cmd.swap1);
+    }).not.toThrow();
+  });
+});
+
+type Ch = { id: number; team: number; element: string; flags: number };
+const viewOf = (chars: Ch[]): RenderView =>
+  ({ tick: 7, forEachCharacter: (fn: (c: Ch) => void): void => { chars.forEach(fn); } }) as unknown as RenderView;
+const ev = (kind: number, extra: Record<string, number> = {}): SimEvent => ({ kind, ...extra }) as unknown as SimEvent;
+
+beforeEach(() => { playSfx.mockClear(); consume.mockClear(); });
+
+describe('feedCleanse', () => {
+  it('does nothing without a view or without events', () => {
+    const fx = vi.fn();
+    feedCleanse(undefined, [ev(SimEventKind.cleanse)], true, fx, undefined);
+    feedCleanse(viewOf([]), [], true, fx, undefined);
+    expect(consume).not.toHaveBeenCalled();
+    expect(fx).not.toHaveBeenCalled();
+  });
+
+  it('feeds the clock and fx, and clears the swap notice on a team-0 tag-in only', () => {
+    const fx = vi.fn();
+    const notice = { clearOnTagIn: vi.fn() };
+    const view = viewOf([]);
+    feedCleanse(view, [ev(SimEventKind.tagIn, { team: 1 })], false, fx, notice as never);
+    expect(notice.clearOnTagIn).not.toHaveBeenCalled();
+    feedCleanse(view, [ev(SimEventKind.tagIn, { team: 0 })], false, fx, notice as never);
+    expect(notice.clearOnTagIn).toHaveBeenCalledTimes(1);
+    expect(consume).toHaveBeenCalledWith(expect.any(Array), 7);
+    expect(fx).toHaveBeenCalledTimes(2);
+  });
+
+  it('plays the cleanse cue with the source element only when sound is on', () => {
+    const view = viewOf([{ id: 3, team: 0, element: 'water', flags: 0 }]);
+    const events = [ev(SimEventKind.cleanse, { sourceId: 3 })];
+    feedCleanse(view, events, false, undefined, undefined);
+    expect(playSfx).not.toHaveBeenCalled();
+    feedCleanse(view, events, true, undefined, undefined);
+    expect(playSfx).toHaveBeenCalledWith('cleanse', 'water');
+  });
+});
+
+describe('playCasts', () => {
+  const casts = (list: { id: string; team: number }[], ready: number[] = []) =>
+    ({ detectCasts: () => list, ready: { detect: () => ready } }) as never;
+
+  it('is a no-op without audio or a view', () => {
+    playCasts(casts([{ id: 'a', team: 0 }]), undefined, viewOf([]));
+    playCasts(casts([{ id: 'a', team: 0 }]), { audio: { playSfx: vi.fn() } } as never, undefined);
+    expect(playSfx).not.toHaveBeenCalled();
+  });
+
+  it('plays the ability cue and a cast cue tinted by the first live hero of the casting team', () => {
+    const audio = { playSfx: vi.fn(), abilityReady: vi.fn() };
+    const view = viewOf([
+      { id: 1, team: 0, element: 'fire', flags: EntityFlag.dead },
+      { id: 2, team: 0, element: 'air', flags: 0 },
+      { id: 3, team: 0, element: 'earth', flags: 0 },
+    ]);
+    playCasts(casts([{ id: 'burst', team: 0 }], [1]), { audio } as never, view);
+    expect(audio.playSfx).toHaveBeenCalledWith('burst');
+    expect(playSfx).toHaveBeenCalledWith('cast', 'air');
+    expect(audio.abilityReady).toHaveBeenCalledWith(1);
+  });
+
+  it('falls back to the void element when the team has no live hero', () => {
+    const audio = { playSfx: vi.fn() };
+    const view = viewOf([{ id: 1, team: 0, element: 'fire', flags: EntityFlag.benched }]);
+    playCasts(casts([{ id: 'x', team: 0 }], [0]), { audio } as never, view);
+    expect(playSfx).toHaveBeenCalledWith('cast', 'void');
   });
 });
