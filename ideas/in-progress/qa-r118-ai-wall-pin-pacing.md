@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-27
 ---
 
@@ -27,3 +27,12 @@ band is an estimate, not the AI's own wall rule). Streaks are root or hit-stun r
   is: 20-33 % of long streaks include a Snag root.
 - Easy never produces a wall pin in these runs. Any AI wall back-off would affect Normal/Hard only, and Hard-only AI changes are header-only
   goldens (v121 precedent). Not recommended before the control-budget slice is re-measured.
+
+## Ranked sim-changing proposals (not built; each needs an Opus plan, balance:compare and a stated golden reason)
+
+1. Re-measure after the control-budget slice (control-streak-8s-investigation) lands; Snag-after-stun, not walls, drives most long streaks. No sim change.
+2. Normal/Hard AI wall back-off: when own box is in the wall band and the foe is closing, sidestep or jump out instead of holding. Targets the 12-15 % wall share; a Hard-only variant is a header-only golden (v121 precedent).
+3. Stun-window check against a held direction: only if item 2 leaves visible pins; touches core combat, highest balance risk.
+4. Closer opening spacing: lowest value (naive-bot wall share is 3.9 %, contact is mostly open field) and it changes every golden. Not recommended.
+
+Status: measurement done; the remaining items are sim-changing and parked behind item 1.
