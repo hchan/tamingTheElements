@@ -136,6 +136,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 `src/ui/screens/settings-touch.ts` (the Settings "On-screen buttons" group: `touchGroup`, `hasTouchScreen`, `readTouchForm`; split out of `settings.ts`)
 
 `tools/ci/idea-claim.ts` (`pnpm idea:claim <slug>`: atomic idea claim), `progress-snapshot.ts` (`pnpm progress:snapshot`: hourly merges/ideas snapshot), `auto-queue-chain.ts` (`pnpm queue:chain`: writes the next merge chain script) and `push-nudge.ts` (`pnpm push:nudge`: read-only 09:00 push reminder); `flake-ledger.ts` is `pnpm flake:ledger`.
+`tools/coord/idea-audit.ts` (`pnpm idea:audit [--apply]`: returns ideas idle 6+ h in ideas/in-progress to brainstorm; dry-run by default).
 
 `tools/ci/nightly-push.ts` (clean-night push of local main by the 02:00 job after a green or known-red-only full e2e; pure `nightVerdict`/`cleanPushBlockers`); see [TESTING.md](TESTING.md) "Nightly fix loop".
 

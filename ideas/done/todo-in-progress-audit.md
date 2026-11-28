@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -11,3 +11,5 @@ added: 2026-11-27
 - Size: S
 - Sim-blocked: no
 - Shared files: package.json, docs/REPO-MAP.md
+
+Shipped: tools/coord/idea-audit.ts + pnpm idea:audit (dry-run default, --apply moves stale ideas back), age rule tested in tests/repo/idea-audit.test.ts.
