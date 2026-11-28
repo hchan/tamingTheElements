@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: tests/e2e/help-shot.spec.ts (long-gate Help 1280x720 shot attached to the report; docs/VISUAL-QA.md; passed on PC short lane)
 added: 2026-11-27
 ---
 
