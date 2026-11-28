@@ -91,7 +91,7 @@ describe('firstRunPickArgs', () => {
   it("passes the controlled hero's action-bar names so the card never says Attack / Second attack", () => {
     const a = firstRunPickArgs('lavax');
     expect(a.names).toBeDefined();
-    const text = firstRunLines(DEFAULT_BINDINGS, false, false, undefined, false, a.names).join(' ');
+    const text = firstRunLines(DEFAULT_BINDINGS, false, undefined, false, a.names).join(' ');
     expect(text).not.toContain('Second attack');
     expect(text).toContain(`${a.names?.[1] ?? ''} with`);
   });

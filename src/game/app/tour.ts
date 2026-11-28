@@ -16,8 +16,8 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
-import { anySnag, firstRunSeen, isTouchFirst, markFirstRunSeen } from './first-run-hint';
-import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
+import { anySnag, firstRunSeen, markFirstRunSeen } from './first-run-hint';
+import { tourKeysDesktop } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
@@ -68,7 +68,7 @@ function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void)
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
       ...(firstRunSeen()
         ? []
-        : [{ key: 'controls', label: 'Controls', rows: isTouchFirst() ? tourKeysTouch(anySnag(r.hero)) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+        : [{ key: 'controls', label: 'Controls', rows: tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
     ],
     actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
   });

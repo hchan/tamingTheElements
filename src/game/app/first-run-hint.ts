@@ -70,33 +70,13 @@ function keyAlso(b: Bindings, a: GameAction): string {
 const moveKeys = (b: Bindings): string =>
   (['up', 'left', 'down', 'right'] as const).map((a) => (b[a].length === 0 ? 'unbound' : b[a].map(codeLabel).join('/'))).join(', ');
 
-/** True on a touch-first device (coarse primary pointer), where there is no keyboard to name. */
-export function isTouchFirst(): boolean {
-  try {
-    return typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-  } catch {
-    return false;
-  }
-}
-
 /** True when any of these heroes carries the Snag rope (only some do), so the card names Snag only for a side that can throw it. */
 export function anySnag(heroes: readonly string[]): boolean {
   return heroes.some((h) => ARCADE_SNAG_SLOT[h] !== undefined);
 }
 
-/** The touch Snag line: its own paragraph so the slim landscape strip can keep it (class firstRunSnag). */
-const SNAG_TOUCH_LINE = 'Tap the Snag box to root the foe.';
-
-/** The hint text, from the live bindings (keyboard) or the on-screen controls (touch). Words only; the numbered bar is described in Help. */
-export function firstRunLines(b: Bindings, touch = false, snag = true, snagSlot?: number, partner = true, names?: readonly [string, string]): readonly string[] {
-  if (touch) {
-    return [
-      'Drag the stick to move in eight directions; your hero faces the enemy on its own. Hold a direction to aim by hand.',
-      'Tap the buttons to strike, Dash, Guard (hold) and fire your Super once its meter is full.',
-      partner ? 'Tap Tag to send in a rested hero, and Cleanse to shake off a root or slow.' : 'Tap Cleanse to shake off a root or slow.',
-      ...(snag ? [SNAG_TOUCH_LINE] : []),
-    ];
-  }
+/** The hint text, from the live bindings. Words only; the numbered bar is described in Help. */
+export function firstRunLines(b: Bindings, snag = true, snagSlot?: number, partner = true, names?: readonly [string, string]): readonly string[] {
   // The hero's own Snag box holds the rope: the strike or special key that is Snag is named as Snag (never "Strike"), and C works too.
   const snagKey = (a: GameAction): string => `${key(b, 'capture')} or ${key(b, a)}`;
   const rope = snag ? `Snag with ${snagSlot === 0 ? snagKey('slot1') : snagSlot === 1 ? snagKey('slot2') : key(b, 'capture')} to root the foe. ` : '';
@@ -280,9 +260,9 @@ export function firstRunHint(
   // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
   const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
   // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
-  if (short && window.innerHeight > 500 && !isTouchFirst()) card.append(el('p', 'firstRunOne', firstRunShortLine(getBindings(), snag, partner, names)));
-  else for (const line of firstRunLines(getBindings(), isTouchFirst(), snag, snagSlot, partner, names)) card.append(el('p', line === SNAG_TOUCH_LINE ? 'firstRunSnag' : undefined, line));
-  if (!short) card.append(el('p', 'firstRunMore', isTouchFirst() ? 'The controls are explained under Help.' : 'Every key is listed under Help, Controls.'));
+  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(getBindings(), snag, partner, names)));
+  else for (const line of firstRunLines(getBindings(), snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
+  if (!short) card.append(el('p', 'firstRunMore', 'Every key is listed under Help, Controls.'));
   const done = el('button', 'firstRunDone', 'Got it');
   done.setAttribute('type', 'button');
   done.addEventListener('click', () => {
