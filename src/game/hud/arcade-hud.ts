@@ -195,6 +195,12 @@ export function meterLabel(value: number): string {
   return bars === 0 ? `${String(Math.floor((Math.max(0, value) * 100) / METER_BAR))}%` : String(bars);
 }
 
+/** The text beside the meter: `SUPER <label>`, or `SUPER READY` once full (`READY` alone when tight). */
+export function meterCaption(value: number, tight: boolean): string {
+  if (meterBarsOf(value) >= METER_BARS) return tight ? 'READY' : 'SUPER READY';
+  return `${tight ? '' : 'SUPER '}${meterLabel(value)}`;
+}
+
 export interface MeterSegment {
   readonly x: number;
   /** Filled width in px (0..SEGMENT_W). */

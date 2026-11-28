@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS,
-  SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterLabelY, meterFlashAlpha, meterSegments, meterX,
+  SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
   numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, hudFrame, viewOfCamera,
 } from './arcade-hud';
 import { dashSegments } from './bars';
@@ -129,6 +129,13 @@ describe('combo counter', () => {
 });
 
 describe('hyper meter', () => {
+  it('captions a full meter SUPER READY', () => {
+    expect(meterCaption(3000, false)).toBe('SUPER READY');
+    expect(meterCaption(3000, true)).toBe('READY');
+    expect(meterCaption(500, false)).toBe('SUPER 50%');
+    expect(meterCaption(1000, true)).toBe('1');
+  });
+
   it('says the bar count as a number, and MAX when full', () => {
     expect([0, 500, 999, 1000, 2999, 3000].map(meterLabel)).toEqual(['0%', '50%', '99%', '1', '2', '3 MAX']);
   });

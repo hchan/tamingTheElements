@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { coreDisplayWidth, crisp, phoneBoost } from '../boot/viewport';
 import { isPortraitPlay } from '../boot/portrait-play';
 import {
-  CHARGE_DASH, METER_W, METER_Y, SEGMENT_H, SEGMENT_W, meterLabel, meterFlashAlpha, readyGlow,
+  CHARGE_DASH, METER_W, METER_Y, SEGMENT_H, SEGMENT_W, meterCaption, meterFlashAlpha, readyGlow,
   meterLabelY, meterSegments, meterX, type ArcadeHudModel,
 } from './arcade-hud';
 import { dashSegments, mainBar, sideOffset, type HudCharacter } from './bars';
@@ -115,7 +115,7 @@ export class HudLifeRow {
   /** The SUPER label's words: `SUPER 33%`, or just `33%` when the life line needs the room. */
   private meterText(team: number, tight: boolean): string {
     const v = this.getModel()?.meters[team]?.value ?? 0;
-    return `${tight ? '' : 'SUPER '}${meterLabel(v)}`;
+    return meterCaption(v, tight);
   }
 
   /**
