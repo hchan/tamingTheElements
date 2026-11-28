@@ -62,6 +62,8 @@ export class CastDuck {
 export interface AmbientViewState {
   /** The ambient state sampled, its crossfade blend and the cast duck (per mille), the resulting strength 0..1, tint alpha, emitters. */
   readonly state: AmbientState;
+  /** The state being crossfaded away from (the badge names it before the blend's midpoint). */
+  readonly prev: AmbientState;
   readonly blend: number;
   readonly duck: number;
   readonly weight: number;
@@ -82,7 +84,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
   const duck = new CastDuck();
   let drawnTick = view.tick;
   let sub = 0;
-  let last: Omit<AmbientViewState, 'emitters'> = { state: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
+  let last: Omit<AmbientViewState, 'emitters'> = { state: 'clear', prev: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
   let lastKey = '';
 
   const draw = (_time: number, delta: number): void => {
@@ -107,7 +109,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const weight = (ambientWeight(s, r) * d) / BLEND_FULL;
     const tintDef = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
     const tint = weight * AMBIENT_SHARE * tintDef[1];
-    last = { state: s.state, blend: s.blend, duck: d, weight, tint };
+    last = { state: s.state, prev: s.prev, blend: s.blend, duck: d, weight, tint };
     wp.set(weight > 0 ? kind : 0, r, arcadePlayfield().w);
     wp.setFade(weight * AMBIENT_SHARE);
     wp.setFrozen(emittersFrozen(sub, TICK_MS));

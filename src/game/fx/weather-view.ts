@@ -5,6 +5,8 @@ import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport'
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import { mountTagView, tagState } from '../hud/tag-view';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
+import { ambientHud } from '../hud/ambient-badge';
+import { ambientState } from './ambient-weather-view';
 import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
 import { emittersFrozen } from './weather-particles';
@@ -83,6 +85,9 @@ export interface WeatherState {
   /** The called line while it shows ('' otherwise) and its scale. */
   readonly call: string;
   readonly callScale: number;
+  /** The ambient sky badge text drawn ('' when none) and its alpha. */
+  readonly skyBadge: string;
+  readonly skyAlpha: number;
   /** Opacity of the badge, chip and called line (0 under the super band or the TAG! call). */
   readonly alpha: number;
 }
@@ -116,6 +121,7 @@ export function mountWeatherView(
       sky: Phaser.GameObjects.Graphics; fall: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics;
       label: Phaser.GameObjects.Text; call: Phaser.GameObjects.Text;
       bar: Phaser.GameObjects.Graphics; chip: Phaser.GameObjects.Text;
+      sbadge: Phaser.GameObjects.Graphics; slabel: Phaser.GameObjects.Text;
     }
     | undefined;
 
@@ -134,6 +140,8 @@ export function mountWeatherView(
   /** How far (px) the badge slid down to clear the status chips; the called line moves with it. */
   let badgeShift = 0;
   const drawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
+  const skyHud = ambientHud();
+  const sky = { text: '', alpha: 0, top: 0 };
   const pt: Particle = { x: 0, y: 0, dx: 0, dy: 0, r: 0, a: 0 };
   /** The grim textured particle layers (weather-particles-view.ts), on top of the Graphics streaks and grains below. */
   const wp = createWeatherParticles(arena);
@@ -156,6 +164,8 @@ export function mountWeatherView(
       // Up to 1.4x on a phone (as `phoneBoost` in boot/viewport.ts), so the label stays near 12 CSS px.
       label: text(Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)))), 5).setOrigin(0, 0),
       call: text(CALL_PX, 5).setOrigin(0.5),
+      sbadge: hud.add.graphics().setDepth(HUD_DEPTH),
+      slabel: text(Math.round(LABEL_PX * 0.7), 4).setOrigin(0, 0),
       bar: hud.add.graphics().setDepth(HUD_DEPTH),
       // Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
       chip: text(Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280)))), 4).setOrigin(0.5, 0).setVisible(true),
@@ -270,6 +280,40 @@ export function mountWeatherView(
     for (let q = 1; q < 4; q++) g.lineBetween(x + (q * CHARGE_BAR_W) / 4, by, x + (q * CHARGE_BAR_W) / 4, by + BAR_H);
   };
 
+  /** The ambient SKY badge: the cast badge's slot (the two never show together), a plate and its word. Speaks each change of sky. */
+  const drawSky = (p: NonNullable<typeof parts>, a: number, castActive: boolean): void => {
+    const f = skyHud(ambientState(arena), castActive, reduced);
+    if (f.line) say(f.line);
+    const alpha = f.badge ? a * f.badge.alpha : 0;
+    const label = f.badge && alpha > 0 ? f.badge.label : '';
+    if (label === '') {
+      if (sky.text !== '') {
+        p.sbadge.clear();
+        p.slabel.setVisible(false);
+        sky.text = '';
+        sky.alpha = 0;
+        badgeBox.w = 0;
+      }
+      return;
+    }
+    p.sbadge.setAlpha(alpha);
+    p.slabel.setAlpha(alpha);
+    sky.alpha = alpha;
+    if (label !== sky.text) p.slabel.setText(label).setVisible(true);
+    const w = p.slabel.width + 16;
+    const x = BADGE_X + BADGE_SHIFT - w / 2;
+    badgeBox.x = x;
+    badgeBox.w = w;
+    badgeBox.h = p.slabel.height + 8;
+    const top = clearOfChips(statusChips(), x, x + w, BADGE_Y - 4, badgeBox.h);
+    badgeBox.y = top;
+    if (label === sky.text && top === sky.top) return;
+    sky.text = label;
+    sky.top = top;
+    p.slabel.setPosition(x + 8, top + 4);
+    plate(p.sbadge.clear(), x, top, w, p.slabel.height + 8);
+  };
+
   function draw(_time: number, delta: number): void {
     if (drawnTick !== tick) sub = 0;
     else sub = Math.min(TICK_MS - 1, sub + delta);
@@ -288,7 +332,8 @@ export function mountWeatherView(
     p.bar.setAlpha(shown);
     p.chip.setAlpha(shown);
     const kind = ar?.weather ?? 0;
-    publish(shown > 0, kind !== 0 && a > 0, p.chip.height);
+    drawSky(p, a, kind !== 0);
+    publish(shown > 0, (kind !== 0 && a > 0) || sky.text !== '', p.chip.height);
     const left = ar?.weatherLeft ?? 0;
     drawCharge(p, ar?.weatherCharge[0] ?? 0, clock);
     // The called line, timed on the view tick.
@@ -355,7 +400,7 @@ export function mountWeatherView(
   states.set(arena, () => ({
     kind: drawn.kind, label: drawn.label, fill: Math.max(0, drawn.fill), tint: drawn.tint, particles: drawn.particles, emitters: wp.count(),
     charge: Math.max(0, drawn.charge), chargeText: drawn.chargeText, chargeFill: drawn.chargeFill,
-    call: parts?.call.visible ? parts.call.text : '', callScale: drawn.scale, alpha: drawn.alpha,
+    call: parts?.call.visible ? parts.call.text : '', callScale: drawn.scale, alpha: drawn.alpha, skyBadge: sky.text, skyAlpha: sky.alpha,
   }));
   return (events) => {
     tick = view.tick;

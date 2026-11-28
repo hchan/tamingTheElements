@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -10,3 +10,5 @@ Pure model shipped in `src/game/hud/ambient-badge.ts` (`ambientBadge`, `ambientA
 Sim-blocked: no
 
 Size: S.
+
+Shipped: 2026-11-28. `ambientHud()` (ambient-badge.ts) joins badge and announcer; weather-view.ts draws the SKY plate in the cast badge slot (the two never show together, it slides clear of status chips and publishes its box) and speaks changes through `say`. Probe fields `skyBadge`/`skyAlpha`; spec tests/e2e/weather-d5-badge.spec.ts (long gate, visual). AmbientViewState gained `prev`.
