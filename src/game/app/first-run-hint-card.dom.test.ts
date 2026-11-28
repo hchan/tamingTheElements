@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunPhoneLine, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
+import { FIRST_RUN_KEY, ROUND_OVER_EVENT, SUPER_CUT_EVENT, TAG_CALL_EVENT, anySnag, firstRunHint, firstRunLines, firstRunSeen, firstRunShortLine, markFirstRunSeen } from './first-run-hint';
 import { labelsFromBindings } from '../hud/action-bar';
 import { DEFAULT_BINDINGS, actionKeyLabel } from '../platform/input/bindings';
 import { memory } from './first-run-hint-kit';
@@ -166,12 +166,6 @@ describe('firstRunHint', () => {
     expect(keys).toContain('Up/W');
     expect(keys).not.toMatch(/stick|tap/i);
     expect(keys + touch).not.toMatch(/classic|arcade|ruleset|capture/i);
-  });
-
-  it('the landscape phone line names the bar and keeps Snag only when present (the e2e "Tap the bar" check)', () => {
-    expect(firstRunPhoneLine()).toMatch(/Tap the bar/);
-    expect(firstRunPhoneLine()).toContain('Snag');
-    expect(firstRunPhoneLine(false)).not.toContain('Snag');
   });
 
   it('names Snag only for a side that has it (Treenoc, Wispera, Curomo, Echo)', () => {
