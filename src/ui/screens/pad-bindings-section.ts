@@ -33,7 +33,8 @@ function pads(): readonly (Gamepad | null)[] {
 /** Indices of every pressed button on every connected pad. */
 function heldButtons(): Set<number> {
   const held = new Set<number>();
-  for (const p of pads()) p?.buttons.forEach((b, i) => (b.pressed || b.value > 0.5 ? held.add(i) : undefined));
+  for (const p of pads())
+    p?.buttons.forEach((b, i) => (b.pressed || b.value > 0.5 ? held.add(i) : undefined));
   return held;
 }
 
@@ -76,7 +77,11 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
     setPadDeadzone(Number(dz.value), true);
     showDz(getPadDeadzone());
   });
-  const dzHelp = el('p', undefined, 'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.');
+  const dzHelp = el(
+    'p',
+    undefined,
+    'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.',
+  );
   const dzReset = el('button', 'menuButton', 'Reset stick deadzone');
   dzReset.type = 'button';
   dzReset.id = 'resetPadDeadzone';
@@ -89,6 +94,39 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
   const dzBox = el('div');
   dzBox.append(dzLabel, dzHelp, dzReset);
   return dzBox;
+}
+
+function padRow(
+  row: { id: string; label: string },
+  label: string,
+  onActivate: (btn: HTMLElement) => void,
+): HTMLElement {
+  const btn = el('button', 'menuButton', label);
+  btn.type = 'button';
+  btn.id = `pad-${row.id}`;
+  btn.setAttribute('aria-label', `${row.label}, gamepad button: ${label}. Activate to change.`);
+  btn.addEventListener('click', () => {
+    onActivate(btn);
+  });
+  const tr = el('tr');
+  const th = el('th', undefined, row.label);
+  th.scope = 'row';
+  const td = el('td');
+  td.append(btn);
+  tr.append(th, td);
+  return tr;
+}
+
+function captureStatus(label: string): string {
+  return pads().some((p) => p !== null)
+    ? `Press the new gamepad button for ${label}. Escape cancels.`
+    : `No gamepad detected. Connect one and press any button on it, then press the new button for ${label}. Escape cancels.`;
+}
+
+function boundStatus(label: string, name: string, swappedWith: string | undefined): string {
+  return swappedWith === undefined
+    ? `${label} is now ${name}.`
+    : `${label} is now ${name}; ${swappedWith} took its old button.`;
 }
 
 /**
@@ -120,20 +158,11 @@ export function padBindingsSection(): PadSection {
     body.replaceChildren();
     for (const row of PAD_ROWS) {
       const label = padButtonLabel(padButtonFor(overrides, row.id));
-      const btn = el('button', 'menuButton', label);
-      btn.type = 'button';
-      btn.id = `pad-${row.id}`;
-      btn.setAttribute('aria-label', `${row.label}, gamepad button: ${label}. Activate to change.`);
-      btn.addEventListener('click', () => {
-        startCapture(row.id, row.label, btn);
-      });
-      const tr = el('tr');
-      const th = el('th', undefined, row.label);
-      th.scope = 'row';
-      const td = el('td');
-      td.append(btn);
-      tr.append(th, td);
-      body.append(tr);
+      body.append(
+        padRow(row, label, (btn) => {
+          startCapture(row.id, row.label, btn);
+        }),
+      );
     }
   };
 
@@ -148,10 +177,7 @@ export function padBindingsSection(): PadSection {
     stop?.();
     btn.textContent = 'Press a button...';
     btn.classList.add('keyCapturing');
-    status.textContent =
-      pads().some((p) => p !== null)
-        ? `Press the new gamepad button for ${label}. Escape cancels.`
-        : `No gamepad detected. Connect one and press any button on it, then press the new button for ${label}. Escape cancels.`;
+    status.textContent = captureStatus(label);
     // Buttons already down when capture starts (the one that was just used to confirm) never count.
     const ignore = heldButtons();
     const onKey = (e: KeyboardEvent): void => {
@@ -173,10 +199,7 @@ export function padBindingsSection(): PadSection {
       const r = padBind(overrides, id, hit);
       save(r.overrides);
       const name = padButtonLabel(hit);
-      status.textContent =
-        r.swappedWith === undefined
-          ? `${label} is now ${name}.`
-          : `${label} is now ${name}; ${r.swappedWith} took its old button.`;
+      status.textContent = boundStatus(label, name, r.swappedWith);
       finish(btn.id);
     }, POLL_MS);
     window.addEventListener('keydown', onKey, true);
