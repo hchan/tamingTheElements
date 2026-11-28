@@ -6,9 +6,9 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { cpus } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
-import { loadEnv } from './gate-steps';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 /** Changed paths worth linting: existing source files only; a config change means lint everything (undefined). */
@@ -20,6 +20,11 @@ export function fastLintFiles(changed: readonly string[], exists: (p: string) =>
 /** The repo project holds pin tests that read files by path (docs, tools, assets, fixtures), which `--changed` cannot trace, so any change outside src/ runs it in full (owner, 2026-11-24). */
 export function repoNeedsFull(changed: readonly string[]): boolean {
   return changed.some((p) => !p.startsWith('src/'));
+}
+
+/** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
+export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cpus().length): NodeJS.ProcessEnv {
+  return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
 export function parseBase(argv: readonly string[]): string {
@@ -76,7 +81,7 @@ async function main(): Promise<number> {
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const plan = planSteps(changed, base);
   const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
-  const env = nocap ? process.env : loadEnv();
+  const env = nocap ? process.env : fastEnv();
   const serial = async (): Promise<Result[]> => {
     const out: Result[] = [];
     for (const s of plan.chain) out.push(await run(s, env));
