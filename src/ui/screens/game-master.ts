@@ -84,6 +84,95 @@ async function readStored(store: SaveStore): Promise<string> {
   return r.ok ? r.value : '';
 }
 
+interface Editor {
+  area: HTMLTextAreaElement;
+  status: HTMLElement;
+  /** Marks the editor text as edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
+  touch(): void;
+}
+
+function buildEditor(store: SaveStore): Editor {
+  const area = el('textarea');
+  area.id = 'gameMasterTextArea';
+  area.setAttribute('aria-label', 'Save JSON');
+  area.rows = 24;
+  area.cols = 80;
+  /** Set once the editor text is edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
+  let touched = false;
+  area.addEventListener('input', () => {
+    touched = true;
+  });
+  void readStored(store).then((t) => {
+    if (!touched) area.value = t;
+  });
+  const status = el('div', 'settingsStatus');
+  status.setAttribute('role', 'status');
+  return {
+    area,
+    status,
+    touch() {
+      touched = true;
+    },
+  };
+}
+
+/** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
+async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV1 | null, done: string): Promise<void> {
+  if (save === null) {
+    await store.clear();
+    status.textContent = done;
+    return;
+  }
+  const r = await store.save(save);
+  status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
+}
+
+function menuButton(label: string, onClick: () => void): HTMLButtonElement {
+  const b = el('button', 'menuButton', label);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+
+function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
+  const { area, status } = ed;
+  const write = (save: SaveV1 | null, done: string): Promise<void> => writeSave(store, status, save, done);
+  const buttons: HTMLElement[] = [
+    menuButton('Apply JSON', () => {
+      const r = parseEditorText(area.value);
+      if (!r.ok) {
+        status.textContent = r.message;
+        return;
+      }
+      void write(r.save, r.save === null ? 'Save cleared.' : 'Save written.');
+    }),
+    menuButton('Reload', () => {
+      void readStored(store).then((t) => {
+        area.value = t;
+        status.textContent = 'Reloaded.';
+      });
+    }),
+    menuButton('Clear', () => {
+      ed.touch();
+      area.value = '';
+      void write(null, 'Save cleared.');
+    }),
+  ];
+  for (const p of PRESETS) {
+    const label = p === 'complete' ? 'Chapter complete' : `Chapter ${String(p)}`;
+    buttons.push(
+      menuButton(label, () => {
+        const now = Date.now();
+        const save = buildPreset(p, seedSfc32(now >>> 0, 'meta'), now);
+        ed.touch();
+        area.value = JSON.stringify(save, undefined, 2);
+        void write(save, `${label} preset written.`);
+      }),
+    );
+  }
+  return buttons;
+}
+
 /** Writes go through the SaveStore, so IndexedDB (the source of truth) and the localStorage mirror both change. */
 export function gameMasterScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
   let node: HTMLElement | null = null;
@@ -91,75 +180,10 @@ export function gameMasterScreen(store: SaveStore = createSaveStore(() => Date.n
     mount(container) {
       node = el('div', 'menuPage');
       node.append(el('h1', 'heading', 'Game Master'));
-      const area = el('textarea');
-      area.id = 'gameMasterTextArea';
-      area.setAttribute('aria-label', 'Save JSON');
-      area.rows = 24;
-      area.cols = 80;
-      /** Set once the editor text is edited or replaced, so a slow first read (IndexedDB) cannot overwrite it. */
-      let touched = false;
-      area.addEventListener('input', () => {
-        touched = true;
-      });
-      void readStored(store).then((t) => {
-        if (!touched) area.value = t;
-      });
-      const status = el('div', 'settingsStatus');
-      status.setAttribute('role', 'status');
-
-      /** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
-      const write = async (save: SaveV1 | null, done: string): Promise<void> => {
-        if (save === null) {
-          await store.clear();
-          status.textContent = done;
-          return;
-        }
-        const r = await store.save(save);
-        status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
-      };
-      const button = (label: string, onClick: () => void): HTMLButtonElement => {
-        const b = el('button', 'menuButton', label);
-        b.type = 'button';
-        b.addEventListener('click', onClick);
-        return b;
-      };
-
-      const buttons: HTMLElement[] = [
-        button('Apply JSON', () => {
-          const r = parseEditorText(area.value);
-          if (!r.ok) {
-            status.textContent = r.message;
-            return;
-          }
-          void write(r.save, r.save === null ? 'Save cleared.' : 'Save written.');
-        }),
-        button('Reload', () => {
-          void readStored(store).then((t) => {
-            area.value = t;
-            status.textContent = 'Reloaded.';
-          });
-        }),
-        button('Clear', () => {
-          touched = true;
-          area.value = '';
-          void write(null, 'Save cleared.');
-        }),
-      ];
-      for (const p of PRESETS) {
-        const label = p === 'complete' ? 'Chapter complete' : `Chapter ${String(p)}`;
-        buttons.push(
-          button(label, () => {
-            const now = Date.now();
-            const save = buildPreset(p, seedSfc32(now >>> 0, 'meta'), now);
-            touched = true;
-            area.value = JSON.stringify(save, undefined, 2);
-            void write(save, `${label} preset written.`);
-          }),
-        );
-      }
+      const ed = buildEditor(store);
       const back = el('a', 'menuButton', 'Back');
       back.href = '#main';
-      node.append(area, el('div'), ...buttons, back, status);
+      node.append(ed.area, el('div'), ...buildButtons(store, ed), back, ed.status);
       container.append(node);
     },
     unmount() {
