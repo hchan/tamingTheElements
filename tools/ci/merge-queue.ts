@@ -1,5 +1,5 @@
 /**
- * `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
+ * `pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, flagExists, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, withMergeLockAsync } from './merge-queue-pure';
+import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, staleForkMessage, tail, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -74,21 +74,24 @@ export interface Args {
   cleanup: boolean;
   timeoutSec: number;
   fix: boolean;
+  allowStale: boolean;
 }
 export function parseArgs(argv: readonly string[]): Args | undefined {
   const pos: string[] = [];
   let cleanup = false;
   let fix = false;
+  let allowStale = false;
   let timeoutSec = 1800;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--cleanup') cleanup = true;
     else if (a === '--fix') fix = true;
+    else if (a === '--allow-stale') allowStale = true;
     else if (a === '--timeout') timeoutSec = Number(argv[++i]);
     else pos.push(a);
   }
   if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
-  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix };
+  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix, allowStale };
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
@@ -98,7 +101,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"');
+    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
     return 2;
   }
   const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
@@ -111,6 +114,11 @@ async function main(): Promise<number> {
 }
 
 async function mergeLocked(args: Args): Promise<number> {
+  const stale = args.allowStale ? undefined : staleForkMessage(args.branch, forkBehind(args.branch, process.cwd()));
+  if (stale) {
+    console.error(`merge:queue: ${stale}`);
+    return EXIT_STALE_FORK;
+  }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const t0 = Date.now();
