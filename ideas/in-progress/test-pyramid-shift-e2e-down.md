@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-22
 ---
 
@@ -13,3 +13,8 @@ Ranked:
 3. M moves: combo-anchor + callout-pop-lanes via one pure layout module; hero-scale, sprite-sheets; idle-aura and move-backward (state checks plus one loose pixel smoke per element); stage-hazards timing as a core Node test (no sim change); responsive, tester-mode.
 
 Rules: keep every `@smoke` and at least one e2e per feature; delete or shrink an e2e only after the replacement is shown to fail when the behaviour breaks; src/core changes need an Opus plan; a new e2e spec needs a stated reason; shared files one agent at a time.
+
+## Progress (idea-b108, 2026-11-28)
+
+Done (S moves): playtest-replay and replay-input-display (pyramid-s2), first-run-hint, a11y-features and help-controls text asserts (pyramid-s1), hit-mark palette distinctness (the e2e pixel-colour comparison removed; palette and hue families are pinned by `src/game/fx/hit-mark.test.ts`, the e2e keeps the saturated-pixel smoke), keyboard Enter/Escape/Space routing (`src/ui/menu-keys.test.ts` gained Enter-left-native, Spacebar and Space-on-every-route cases; the keyboard e2e keeps one real Enter/Escape/Space smoke and drops the second Space-on-Back press; fixture `expects` floors lowered in `tests/repo/fixtures/e2e-raw-waits.json`).
+Remaining: item 1 (cheaper hero-portrait-shot or a weekly visual lane) and all M moves (item 3).

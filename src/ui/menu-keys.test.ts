@@ -118,6 +118,30 @@ describe('installMenuKeys', () => {
     expect(button.clicked).toBe(0);
   });
 
+  it('Enter on a focused link is left to the browser: no click, no preventDefault (a second click would open it twice)', () => {
+    const r = rig('main');
+    const link = new FakeHTMLElement('A', true);
+    expect(r.press('Enter', link).prevented).toBe(false);
+    expect(link.clicked).toBe(0);
+    expect(r.navigate).not.toHaveBeenCalled();
+  });
+
+  it('Space (legacy Spacebar key too) clicks a link exactly once', () => {
+    const r = rig('settings');
+    const link = new FakeHTMLElement('A', true);
+    r.press('Spacebar', link);
+    expect(link.clicked).toBe(1);
+    expect(r.navigate).not.toHaveBeenCalled();
+  });
+
+  it('Space on a Back link works on every route, including the battle hosts that ignore Escape', () => {
+    for (const route of ['main', 'arcade', 'tour', 'settings']) {
+      const link = new FakeHTMLElement('A', true);
+      rig(route).press(' ', link);
+      expect(link.clicked, route).toBe(1);
+    }
+  });
+
   it('returns an uninstall function that removes the handler', () => {
     const r = rig('settings');
     expect(r.listeners()).toBe(1);
