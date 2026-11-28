@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-28
 ---
 
@@ -11,3 +11,7 @@ Slice of [crowd-control-animations](../in-progress/crowd-control-animations.md),
 - Caster-side cue for the hidden Ember prime (kindled 15) until it is spent; a stronger loop for superArmour (8).
 - Muted colours and a non-colour icon shape each; reduced motion = static icon pose; tests in `status-fx.test.ts`.
 - Shared file: `status-fx.ts` (one agent); independent of the hard-CC slice.
+
+## Progress (2026-11-28)
+
+Done: STATUS_LOOKS 16-20 (thorns, wound, burning, venom, mending) with loops in `src/game/fx/status-dot-view.ts`, stronger guard (8) shell, reduced-motion static poses, tests in `status-fx.test.ts`, spec `tests/e2e/status-dot-hot.spec.ts` (P2). Remaining: kindled (15) caster cue is coded but unreachable because `src/core/sim/view.ts:415` hides it; see [kindled-prime-view-exposure](../brainstorm/kindled-prime-view-exposure.md).

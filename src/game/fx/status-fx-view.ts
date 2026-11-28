@@ -3,7 +3,8 @@ import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, hash01, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
-import { CueLimiter, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
+import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
+import { CueLimiter, KINDLED_LOOK, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
 import { playSfx } from '../audio/sfx';
 import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-ring-view';
 
@@ -81,13 +82,14 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
     const glow = (glowG ??= arena.add.graphics().setDepth(DEPTH + 0.1));
     glow.clear();
     const pair = glowPair(gfx, glow);
+    const lookOf = (id: number) => STATUS_LOOKS[id] ?? (id === 15 ? KINDLED_LOOK : undefined);
     const current = new Map<string, { payload: Payload; start: number; expire: number }>();
     view.forEachCharacter((c: RenderCharacter) => {
       const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
       lastBody.set(c.id, body);
       if ((c.flags & BENCHED_OR_DEAD) !== 0) return;
       view.forEachStatus(c.id, (st) => {
-        if (!STATUS_LOOKS[st.id]) return;
+        if (!lookOf(st.id)) return;
         current.set(`${String(c.id)}:${String(st.id)}`, { payload: { ...body, id: c.id, status: st.id }, start: st.startTick, expire: st.expireTick });
       });
     });
@@ -98,7 +100,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
 
     for (const t of live) {
       const { id, status } = t.payload;
-      const look = STATUS_LOOKS[status];
+      const look = lookOf(status);
       const b = lastBody.get(id) ?? t.payload;
       if (!look) continue;
       const cx = b.x + b.w / 2;
@@ -116,13 +118,16 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
       const a = loopAlpha(Number.isFinite(t.born) ? age : 99, t.expire - now, reduced);
       if (a <= 0) continue;
       loops.push({ id, status });
-      if (!(RING_BODY_QUIET.has(status) && statusRingDrawn(arena)?.has(`${String(id)}:${String(status)}`))) drawLoop(pair, gfx, glow, status, look.color, b, now, a, reduced, id);
+      if (!(RING_BODY_QUIET.has(status) && statusRingDrawn(arena)?.has(`${String(id)}:${String(status)}`))) {
+          if (status === 8 || !DOT_LOOP_STATUSES.has(status)) drawLoop(pair, gfx, glow, status, look.color, b, now, a, reduced, id);
+          if (DOT_LOOP_STATUSES.has(status)) drawDotLoop(pair, gfx, glow, status, look.color, b, now, a, reduced, id);
+        }
     }
 
     for (const gone of tracker.gone()) {
       const age = now - gone.at;
       const fade = expireLook(age, reduced);
-      const look = STATUS_LOOKS[gone.payload.status];
+      const look = lookOf(gone.payload.status);
       if (!fade || !look) continue;
       fades.push({ id: gone.payload.id, status: gone.payload.status, age });
       cue(now, gone.payload.status, 'expire', `e:${gone.key}:${String(gone.at)}`);
