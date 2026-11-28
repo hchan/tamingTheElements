@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { drawPad } from './terrain-pad';
+import { RUNE_HALO, RUNE_LINE, drawPad } from './terrain-pad';
 
 type Call = { name: string; args: unknown[] };
 
@@ -52,5 +52,13 @@ describe('drawPad', () => {
     const hc = draw(1, 0, true);
     expect(count(hc, 'strokeRect')).toBe(2);
     expect(hc.filter((c) => c.name === 'lineStyle').slice(-2).map((c) => c.args[1])).toEqual([0x000000, 0xffffff]);
+  });
+
+  it.each([1, 2, 4])('stage %i rune is a dark halo under a bright thick line (qa-r40)', (stage) => {
+    const ls = draw(stage).filter((c) => c.name === 'lineStyle');
+    const halo = ls.findIndex((c) => c.args[0] === RUNE_HALO.width && c.args[1] === RUNE_HALO.color);
+    expect(halo).toBeGreaterThanOrEqual(0);
+    expect(ls[halo + 1]?.args[0]).toBe(RUNE_LINE.width);
+    expect(ls[halo + 1]?.args[2]).toBeGreaterThanOrEqual(0.9);
   });
 });

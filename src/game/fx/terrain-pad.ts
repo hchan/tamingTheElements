@@ -45,15 +45,21 @@ function crack(g: Gfx, x0: number, y0: number, x1: number, y1: number, seed: num
   g.lineStyle(1, color, alpha).strokePoints(p, false);
 }
 
-/** The small rune at the centre: a thin outline, bone-muted, never filled. */
+/** Rune legibility (qa-r40): a dark halo under a brighter, thicker line, so the glyph reads on faint patches over any stage floor. */
+export const RUNE_HALO = { width: 5, color: 0x050403, alpha: 0.6 } as const;
+export const RUNE_LINE = { width: 2.5, alpha: 0.9 } as const;
+
+/** The small rune at the centre: a bone-muted line over a dark halo, never filled. */
 function rune(g: Gfx, stage: number, x: number, y: number, color: number): void {
-  g.lineStyle(1.5, color, 0.5);
-  if (stage === 1) g.strokeTriangle(x - 9, y + 10, x + 9, y + 10, x, y - 12).lineBetween(x, y - 2, x, y + 10);
-  else if (stage === 2) g.strokeTriangle(x, y - 12, x - 7, y + 1, x + 7, y + 1).strokeCircle(x, y + 3, 7);
-  else {
-    g.beginPath().moveTo(x, y);
-    for (let a = 0; a <= 11; a += 0.5) g.lineTo(x + Math.cos(a) * (1 + a), y + Math.sin(a) * (1 + a));
-    g.strokePath();
+  for (const [w, c, a] of [[RUNE_HALO.width, RUNE_HALO.color, RUNE_HALO.alpha], [RUNE_LINE.width, color, RUNE_LINE.alpha]] as const) {
+    g.lineStyle(w, c, a);
+    if (stage === 1) g.strokeTriangle(x - 9, y + 10, x + 9, y + 10, x, y - 12).lineBetween(x, y - 2, x, y + 10);
+    else if (stage === 2) g.strokeTriangle(x, y - 12, x - 7, y + 1, x + 7, y + 1).strokeCircle(x, y + 3, 7);
+    else {
+      g.beginPath().moveTo(x, y);
+      for (let k = 0; k <= 11; k += 0.5) g.lineTo(x + Math.cos(k) * (1 + k), y + Math.sin(k) * (1 + k));
+      g.strokePath();
+    }
   }
 }
 
