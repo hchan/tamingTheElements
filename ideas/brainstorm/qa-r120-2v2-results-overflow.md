@@ -12,4 +12,4 @@ Idea: shorten the description (or collapse the team list) and add bottom padding
 
 Code: src/game/app/arcade-versus.ts (results render), results CSS.
 
-Shipped: team result summary shortened ("AI (Normal): ..." replaces "The AI's team (Normal): ...", P1/P2 for local) so the 2v2 description is shorter; CSS bottom padding left to the main.css owner.
+Progress (wt-idea-b69): the team result copy was shortened in src/game/app/arcade-versus.ts ("AI (Normal): ..." for "The AI's team (Normal): ...", P1/P2 for local). Still open: the bottom padding on the results screen in main.css (serialised shared file, a later builder), then a real-game 1280x720 screenshot of the 1v1 and 2v2 results.
