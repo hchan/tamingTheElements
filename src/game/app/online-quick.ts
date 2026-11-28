@@ -11,7 +11,7 @@ import { friendlyMessage, OnlineClient, restingSec, type OnlineEvent, type Onlin
 import type { ArenaLaunch } from '../scenes/launch';
 import { downloadReport } from './download';
 import { destroyGame } from './game-handle';
-import { launchOnlineArena, type OnlineArena } from './online-arena';
+import { launchOnlineArena, type OnlineArena, type OnlineArenaOptions } from './online-arena';
 import {
   checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, netStatusText, OPPONENT_AWAY_TEXT,
   OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, rejectText, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
@@ -78,6 +78,90 @@ function safeStorage(): Storage | undefined {
   } catch {
     return undefined;
   }
+}
+
+type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
+type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
+type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
+
+/** What a `peer` frame does to the screen: nothing, the opponent is away, is back, or has left for good. */
+function peerAction(e: PeerEvent, current: MatchEvent | undefined, state: QuickState, stoppedMatch: number): 'ignore' | 'away' | 'back' | 'left' {
+  if (current === undefined || e.matchId !== current.matchId) return 'ignore';
+  if (state === 'ended' || e.matchId === stoppedMatch) return 'ignore'; // the match is over and its end line stands (a late gone or away must not replace it)
+  if (e.status === 'disconnected') return 'away';
+  return e.status === 'back' ? 'back' : 'left';
+}
+
+/** What a `reconnected` frame asks for: resume quietly, join the queue again, treat our match as lost, or nothing. */
+function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch: boolean): 'note' | 'rejoin' | 'lost' | 'none' {
+  if (e.resumed) return 'note';
+  if (state === 'queued' || state === 'connecting') return 'rejoin';
+  return hasMatch ? 'lost' : 'none'; // lost: the service dropped our match while we were away
+}
+
+/** Whether an `error` frame is surfaced: a duplicate-queue answer after the queue was confirmed, or any error mid-match, is not. */
+function errorShown(e: ErrorEvent, state: QuickState, queueConfirmed: boolean): boolean {
+  if (e.failure.kind === 'server' && e.failure.code === 5 && queueConfirmed) return false;
+  return state !== 'playing';
+}
+
+/** The status line, end state and report button a session status produces; the caller applies the returned flags to its own state. */
+function applyArenaStatus(p: {
+  readonly st: Parameters<typeof netStatusText>[0];
+  readonly sess: Session;
+  readonly rep: MatchReporter;
+  readonly matchId: number;
+  readonly view: QuickView | undefined;
+  readonly set: (s: QuickState, text?: string) => void;
+}): { readonly stopped: boolean } {
+  const { st, sess, rep, view } = p;
+  if (st === 'forfeit') rep.finishForfeit(sess);
+  const stopped = st === 'forfeit' || st === 'desync';
+  const t = netStatusText(st, sess.forfeitReason);
+  if (t !== undefined && stopped) p.set('ended', t); // a stopped match is over: Play again and Back, like a finished one
+  else if (t !== undefined) view?.say(t);
+  if (st === 'desync') view?.reportButton(true);
+  return { stopped };
+}
+
+/** The launch options of the online arena for one match; the end and status callbacks stay with the screen that owns the state. */
+function arenaOptions(p: {
+  readonly node: HTMLElement;
+  readonly setup: MatchSetup;
+  readonly slot: 0 | 1;
+  readonly matchId: number;
+  readonly input: OnlineClient['transport'];
+  readonly inputDelay: number;
+  readonly batchEvery: number;
+  readonly onEnd: OnlineArenaOptions['onEnd'];
+  readonly onStatus: OnlineArenaOptions['onStatus'];
+}): OnlineArenaOptions {
+  return {
+    node: p.node,
+    setup: p.setup,
+    side: p.slot,
+    match: p.matchId,
+    input: p.input,
+    inputDelay: p.inputDelay,
+    batchEvery: p.batchEvery,
+    onEnd: p.onEnd,
+    onStatus: p.onStatus,
+  };
+}
+
+/** Repaint the link-quality line every LINK_MS while `alive()`; `keep` receives each pending timer canceller. */
+function startLinkRefresh(p: {
+  readonly after: QuickDeps['after'];
+  readonly alive: () => boolean;
+  readonly paint: () => void;
+  readonly keep: (cancel: () => void) => void;
+}): void {
+  const refresh = (): void => {
+    if (!p.alive()) return;
+    p.paint();
+    p.keep(p.after(LINK_MS, refresh));
+  };
+  refresh();
 }
 
 export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
@@ -210,11 +294,11 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     lastEnd = undefined;
     set('playing', '');
     view?.fail('');
-    const a = await launchOnlineArena({
+    const a = await launchOnlineArena(arenaOptions({
       node: view?.root ?? document.body,
       setup: s,
-      side: ok.slot,
-      match: m.matchId,
+      slot: ok.slot,
+      matchId: m.matchId,
       input: c.transport,
       inputDelay: ok.inputDelay,
       batchEvery: ok.batchEvery,
@@ -235,25 +319,20 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         session = sess;
         if (first && peerAway) sess.setPeerAway(true);
         rep.update(sess);
-        if (st === 'forfeit') rep.finishForfeit(sess);
-        if (st === 'forfeit' || st === 'desync') stoppedMatch = m.matchId;
-        const t = netStatusText(st, sess.forfeitReason);
-        if (t !== undefined && (st === 'forfeit' || st === 'desync')) set('ended', t); // a stopped match is over: Play again and Back, like a finished one
-        else if (t !== undefined) view?.say(t);
-        if (st === 'desync') view?.reportButton(true);
+        if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view, set }).stopped) stoppedMatch = m.matchId;
       },
-    });
+    }));
     if (g !== gen || current !== m) {
       destroyGame(a.game, a.holder);
       return;
     }
     arena = a;
-    const refresh = (): void => {
-      if (g !== gen || arena !== a) return;
-      view?.link(linkLine(c.rttMs(), session?.stats));
-      linkTimer = deps.after(LINK_MS, refresh);
-    };
-    refresh();
+    startLinkRefresh({
+      after: deps.after,
+      alive: () => g === gen && arena === a,
+      paint: () => { view?.link(linkLine(c.rttMs(), session?.stats)); },
+      keep: (cancel) => { linkTimer = cancel; },
+    });
   };
 
   const onMatch = (e: MatchEvent, g: number): void => {
@@ -294,15 +373,15 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       case 'match':
         onMatch(e, g);
         break;
-      case 'peer':
-        if (current === undefined || e.matchId !== current.matchId) break;
-        if (state === 'ended' || e.matchId === stoppedMatch) break; // the match is over and its end line stands (a late gone or away must not replace it)
+      case 'peer': {
+        const act = peerAction(e, current, state, stoppedMatch);
+        if (act === 'ignore') break;
         chat?.peerAway(e.status !== 'back');
-        if (e.status === 'disconnected') {
+        if (act === 'away') {
           peerAway = true;
           session?.setPeerAway(true);
           view?.say(OPPONENT_AWAY_TEXT);
-        } else if (e.status === 'back') {
+        } else if (act === 'back') {
           peerAway = false;
           session?.setPeerAway(false);
           view?.say(base);
@@ -312,6 +391,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
           set('ended', OPPONENT_LEFT_TEXT);
         }
         break;
+      }
       case 'result-ack':
         // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
         if (current === undefined || e.matchId !== current.matchId || dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
@@ -331,15 +411,20 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         break;
       case 'reconnected':
         chat?.reconnected();
-        if (e.resumed) {
-          view?.say(base);
-        } else if (state === 'queued' || state === 'connecting') {
-          queueConfirmed = false;
-          c.joinQueue();
-          view?.say(base);
-        } else if (current !== undefined) {
-          // The service lost our match while we were away.
-          failWith({ kind: 'network' });
+        switch (reconnectAction(e, state, current !== undefined)) {
+          case 'note':
+            view?.say(base);
+            break;
+          case 'rejoin':
+            queueConfirmed = false;
+            c.joinQueue();
+            view?.say(base);
+            break;
+          case 'lost':
+            failWith({ kind: 'network' });
+            break;
+          default:
+            break;
         }
         break;
       case 'resting':
@@ -348,9 +433,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         else showRest();
         break;
       case 'error':
-        if (e.failure.kind === 'server' && e.failure.code === 5 && queueConfirmed) break;
-        if (state === 'playing') break;
-        failWith(e.failure);
+        if (errorShown(e, state, queueConfirmed)) failWith(e.failure);
         break;
       case 'closed':
         connected = false;
