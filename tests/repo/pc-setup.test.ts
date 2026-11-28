@@ -52,7 +52,7 @@ describe('pc scripts', () => {
     expect(t).toContain('fc-cache');
   });
 
-  it('pc-setup.sh builds the layout and the short clone, and is idempotent', () => {
+  it('pc-setup.sh builds the layout and the short and unit clones, and is idempotent', () => {
     const home = join(root, 'home');
     const origin = join(root, 'origin.git');
     const off = join(home, 'tte-offload');
@@ -78,10 +78,11 @@ describe('pc scripts', () => {
       expect(r.status).toBe(0);
       expect(r.stdout).toContain('layout: ok');
       expect(r.stdout).toContain(i === 0 ? 'short clone: ok (cloned)' : 'short clone: ok (fetched)');
+      expect(r.stdout).toContain(i === 0 ? 'unit clone: ok (cloned)' : 'unit clone: ok (fetched)');
       expect(r.stdout).toContain('WARN: no georgia');
       expect(r.stdout).toContain('instanceIdleTimeout unknown');
     }
-    for (const p of ['locks/full.lock', 'locks/short.lock', 'jobs', 'tmp/short', 'tmp/full', 'results', 'lanes/short/tamingTheElements/a.txt']) {
+    for (const p of ['locks/full.lock', 'locks/short.lock', 'locks/unit.lock', 'jobs', 'tmp/short', 'tmp/unit', 'tmp/full', 'results', 'lanes/short/tamingTheElements/a.txt', 'lanes/unit/tamingTheElements/a.txt']) {
       expect(existsSync(join(off, p)), p).toBe(true);
     }
   });

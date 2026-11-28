@@ -3,8 +3,8 @@
 #
 #   TTE_REMOTE=<ssh-alias> ssh "$TTE_REMOTE" wsl -d Ubuntu --cd '~' -- bash -s < tools/dev/pc-setup.sh
 #
-# Idempotent and sudo-free. It makes ~/tte-offload/{lanes/short,locks,jobs,tmp/short,tmp/full,results}, clones the short-lane
-# checkout from the base clone's origin URL (or fetches it), installs dependencies and Chromium, links the Windows Georgia
+# Idempotent and sudo-free. It makes ~/tte-offload/{lanes/short,lanes/unit,locks,jobs,tmp/short,tmp/unit,tmp/full,results}, clones the short- and unit-lane
+# checkouts from the base clone's origin URL (or fetches it), installs dependencies (Chromium for the short lane only), links the Windows Georgia
 # fonts (the game's text font; without it fontconfig falls back to Noto Serif and text-fit specs can go red on the PC only),
 # and prints the WSL idle-timeout and font status. Nothing about the machine is stored in the repo or printed here.
 # Env: TTE_OFFLOAD (default ~/tte-offload), TTE_WIN_FONTS (default /mnt/c/Windows/Fonts), TTE_WSLCONFIG (path to the Windows
@@ -15,36 +15,42 @@ off=${TTE_OFFLOAD:-$HOME/tte-offload}
 fonts_src=${TTE_WIN_FONTS:-/mnt/c/Windows/Fonts}
 base=$off/tamingTheElements
 short=$off/lanes/short/tamingTheElements
+unit=$off/lanes/unit/tamingTheElements
 warn=0
 note() { printf '%s\n' "$*"; }
 bad() { printf 'WARN: %s\n' "$*"; warn=1; }
 
-mkdir -p "$off"/lanes/short "$off"/locks "$off"/jobs "$off"/tmp/short "$off"/tmp/full "$off"/results
-touch "$off"/locks/full.lock "$off"/locks/short.lock
+mkdir -p "$off"/lanes/short "$off"/lanes/unit "$off"/locks "$off"/jobs "$off"/tmp/short "$off"/tmp/unit "$off"/tmp/full "$off"/results
+touch "$off"/locks/full.lock "$off"/locks/short.lock "$off"/locks/unit.lock
 note "layout: ok ($off)"
 
 export NVM_DIR=${NVM_DIR:-$HOME/.nvm}
 # shellcheck disable=SC1091
 [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh" >/dev/null 2>&1
 
-# Short-lane clone, from the base clone's origin URL.
+# Short- and unit-lane clones, from the base clone's origin URL.
 if [ ! -d "$base/.git" ]; then
   bad "base clone $base is missing; clone the repo there first (full lane and remote-run.sh use it)"
 else
   url=$(git -C "$base" remote get-url origin 2>/dev/null || true)
   if [ -z "$url" ]; then
     bad "base clone has no origin remote"
-  elif [ -d "$short/.git" ]; then
-    git -C "$short" fetch -q origin && note "short clone: ok (fetched)" || bad "short clone fetch failed"
   else
-    git clone -q "$url" "$short" && note "short clone: ok (cloned)" || bad "short clone failed"
+    for lane in short unit; do
+      dir=$off/lanes/$lane/tamingTheElements
+      if [ -d "$dir/.git" ]; then
+        git -C "$dir" fetch -q origin && note "$lane clone: ok (fetched)" || bad "$lane clone fetch failed"
+      else
+        git clone -q "$url" "$dir" && note "$lane clone: ok (cloned)" || bad "$lane clone failed"
+      fi
+    done
   fi
 fi
 
 if [ "${TTE_SETUP_SKIP_INSTALL:-0}" = 1 ]; then
   note "install: skipped (TTE_SETUP_SKIP_INSTALL=1)"
 else
-  for c in "$base" "$short"; do
+  for c in "$base" "$short" "$unit"; do
     [ -d "$c/.git" ] || continue
     if ( cd "$c" && corepack pnpm install --frozen-lockfile >/dev/null 2>&1 ); then note "install ($(basename "$(dirname "$c")")): ok"; else bad "pnpm install failed in a clone"; fi
   done
