@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { stingCastDir, stingFanAngles } from './sting-fx';
+import { STING_HOLD, STING_LIFE_MS, STING_SPEED, stingAlpha, stingCastDir, stingFanAngles, stingSpawnsOn } from './sting-fx';
 
 describe('stingFanAngles', () => {
   it('gives count rays, symmetric about the aim, spread wide in total', () => {
@@ -25,5 +25,22 @@ describe('stingCastDir', () => {
   });
   it('falls back to the facing without an aim', () => {
     expect(stingCastDir(undefined, { id: 3, dir: 4 })).toBe(4);
+  });
+});
+
+describe('fan visibility and spawn tick', () => {
+  it('spawns on the tick the slot readyTick rises, not before the first sample or while it holds', () => {
+    expect(stingSpawnsOn(undefined, 300)).toBe(false);
+    expect(stingSpawnsOn(100, 100)).toBe(false);
+    expect(stingSpawnsOn(100, 145)).toBe(true);
+    expect(stingSpawnsOn(145, 100)).toBe(false);
+  });
+  it('stays at alpha 1.0 for at least 0.3 s, then fades to 0, and travels a readable distance', () => {
+    expect(STING_LIFE_MS * STING_HOLD).toBeGreaterThanOrEqual(300);
+    expect(stingAlpha(0)).toBe(1);
+    expect(stingAlpha(300 / STING_LIFE_MS)).toBe(1);
+    expect(stingAlpha(1)).toBe(0);
+    expect(stingAlpha((1 + STING_HOLD) / 2)).toBeCloseTo(0.5);
+    expect((STING_SPEED.min * STING_LIFE_MS) / 1000).toBeGreaterThan(60);
   });
 });
