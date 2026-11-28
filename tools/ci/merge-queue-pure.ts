@@ -2,6 +2,7 @@
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
  * gate-locks.ts (stale after 30 min or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
+import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
@@ -166,4 +167,19 @@ export function orderQueue(items: readonly QueueItem[]): QueueItem[] {
   const byNewest = (a: QueueItem, b: QueueItem): number => b.readyAt - a.readyAt;
   const real = items.filter((i) => !i.sweep).sort(byNewest);
   return real.length ? real : items.filter((i) => i.sweep).sort(byNewest);
+}
+
+/** Most first-parent commits main may be ahead of a branch's fork point before merge:queue refuses it (override: --allow-stale). */
+export const MAX_FORK_BEHIND = 20;
+export const EXIT_STALE_FORK = 8;
+
+/** First-parent commits on `into` (default HEAD) that the branch does not contain; merges count once, not their side commits. */
+export function forkBehind(branch: string, cwd: string, into = 'HEAD'): number {
+  return Number(execFileSync('git', ['rev-list', '--first-parent', '--count', `${branch}..${into}`], { cwd, encoding: 'utf8' }).trim());
+}
+
+/** Refusal text when the branch is stale (more than `max` behind), else undefined. */
+export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_BEHIND): string | undefined {
+  if (behind <= max) return undefined;
+  return `${branch} forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merging could silently revert newer main work. To rebase: git checkout -B ${branch} main and redo, or git rebase main in its worktree; or pass --allow-stale.`;
 }
