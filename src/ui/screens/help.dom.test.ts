@@ -154,6 +154,9 @@ describe('helpScreen (DOM)', () => {
       expect(h?.parentElement?.tagName).toBe('SUMMARY');
     }
     expect(root.querySelectorAll('button.helpTop')).toHaveLength(6);
+    const names = [...root.querySelectorAll('button.helpTop')].map((b) => b.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(6);
+    for (const n of names) expect(n?.startsWith('Back to top')).toBe(true);
     expect(root.querySelectorAll('a.menuLink')).toHaveLength(2);
   });
 
