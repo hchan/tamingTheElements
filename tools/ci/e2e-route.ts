@@ -40,7 +40,7 @@ export type { Kind, Parsed, Route } from './e2e-route-args';
 export { parseArgs, route, UsageError } from './e2e-route-args';
 export { repeatOf, testsOf, pickLane } from './e2e-route-lanes';
 export type { Counter } from './e2e-route-lanes';
-export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, runPc } from './e2e-route-remote';
+export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
 export type { Summary, Deps, Note, RemoteOpts } from './e2e-route-remote';
 export { redact, remoteAlias };
 
