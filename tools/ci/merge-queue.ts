@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, flagExists, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, tail, withMergeLockAsync } from './merge-queue-pure';
+import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, flagExists, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -188,7 +188,10 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   let failedCmd: string[] | undefined;
   let out = '';
   for (const c of cmds) {
+    const tStep = Date.now();
     const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28 });
+    const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
+    if (slow) console.error(slow);
     process.stdout.write(r.stdout ?? '');
     process.stderr.write(r.stderr ?? '');
     status = r.status ?? 1;
