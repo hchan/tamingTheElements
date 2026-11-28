@@ -54,6 +54,10 @@ export function mountLazyViews(d: LazyViewDeps): void {
     void import('../views/void-stage').then((m) => {
       if (d.hudCurrent()) m.mountVoidStage(scene, view, d.frameAlpha, reduced, d.framePos);
     });
+    // The ambient sky weather (weather-d1-crossfade-view, its own lazy chunk).
+    void import('../fx/ambient-weather-view').then((m) => {
+      if (d.hudCurrent()) m.mountAmbientWeatherView(scene, view, d.seed, reduced);
+    });
     // The trap markers (WP 39b, its own lazy chunk).
     void import('../fx/trap-view').then((m) => {
       if (d.hudCurrent()) m.mountTrapView(scene, view, reduced);

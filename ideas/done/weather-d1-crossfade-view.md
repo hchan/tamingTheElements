@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -26,3 +26,5 @@ Each frame, call `(stage, matchSeed, gameTick) -> {state, blend}` and drive a 3 
 Sim-blocked: no
 
 Size: M (4 to 6 files; touches a shared file).
+
+Shipped 2026-11-28: `src/game/fx/ambient-weather-view.ts` (lazy chunk, mounted with the Arcade views in arena-lazy-views.ts) crossfades the sky tint and particle layer of the stage weather kind; a cast weather ducks it over 3 s (CastDuck); reduced motion is a still tint with no particles. Probe `arena.ambientWeather()`. weather-particles-view.ts untouched (one WeatherParticles instance suffices: every state of a stage shares one kind). Shot: earth stage only (the demo stage).
