@@ -1187,7 +1187,7 @@ for 13 to 14 and Fiara's for 33.
 ### 2.24 Elemental ability (Arcade, sim, SIM_VERSION 39)
 
 One more button for every hero, picked by the hero's element and always there: no meter, just a cooldown (an MMO
-"racial"; idea file `ideas/in-progress/elemental-ability.md`). Numbers in `src/core/data/arcade.ts`, cast in
+"racial"; idea file `ideas/done/elemental-ability.md`). Numbers in `src/core/data/arcade.ts`, cast in
 `src/core/sim/systems/arcade/elemental.ts`, the timed factors in `arcade/elemental-buff.ts`.
 
 | Element | Name | Effect | Cooldown |
@@ -1510,7 +1510,7 @@ How each is measured with existing tools, and what is new:
   through `MatchSetup.flags`. Arcade's `hitConfirmed.ability` removes the approximate `melee-or-status` bucket.
 - New `tools/sim/fun-metrics.ts`: a pure reducer `(events per tick, final state) -> FunMetrics`, used by `run-match`,
   by a new `pnpm fun:report` (writes `out/fun-report.json`) (a planned `pnpm fun:compare` against
-  `tests/fixtures/fun/arcade-baseline.json` with bands is not built yet).
+  `tests/fixtures/balance/arcade-baseline.json` with bands is not built yet).
 - `pnpm balance:compare` stays Classic-only; a new `tests/fixtures/balance/arcade-baseline.json` and
   `balance.ts --ruleset arcade` track Arcade win rates separately.
 - PR gate: new `tests/repo/fun-gate.test.ts`, next to `balance-gate.test.ts`: 66 pairings x 2 seeds 1v1, hard
@@ -1653,7 +1653,7 @@ Packages 26 and 27 hang off 6 and 3 and can go anywhere after them. 28 packages 
 - **Goldens and baselines.** Classic: `tests/fixtures/replays/*.replay.json` and `tests/fixtures/balance/baseline.json`
   are untouched except the header version. Arcade: new `arcade-*.replay.json` files (1v1 from WP 5, 2v2 from WP 19),
   replayed in all three browsers by `tests/browser/determinism.browser.test.ts`; `tests/fixtures/balance/arcade-baseline.json`
-  came with WP 24 (`balance:record --ruleset arcade`); `tests/fixtures/fun/arcade-baseline.json` (`fun:compare`) is planned for WP 25 and does not exist.
+  came with WP 24 (`balance:record --ruleset arcade`); `tests/fixtures/balance/arcade-baseline.json` (`fun:compare`) is planned for WP 25 and does not exist.
 - **Determinism details.** Arcade counters are Int32 (meter, stun, Q4 knockback); damage keeps the Classic float
   arithmetic plus a single `* scalePm / 1000`. No transcendentals (the knockback direction comes from `DIR8_X/Y` or
   signs). No new RNG draws in the sim; AI randomness stays in `AgentRng`. Iteration is in id order (clash pairs `i < j`).
