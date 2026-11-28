@@ -297,3 +297,12 @@
     list-style: none;
   }
 }
+
+/* Practice link: small "Done" tag once the lessons were finished. */
+.helpDoneChip {
+  margin-left: 0.4em;
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.75em;
+}

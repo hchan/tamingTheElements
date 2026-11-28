@@ -1,6 +1,7 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
 import {
@@ -61,6 +62,12 @@ export function helpScreen(): Screen {
         const a = el('a', 'menuButton clickable', l.label);
         a.setAttribute('href', `#${l.route}`);
         li.append(a);
+        // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
+        if (l.route === 'tutorial' && getTutorialDone()) {
+          const chip = el('span', 'helpDoneChip', 'Done');
+          chip.setAttribute('data-testid', 'practiceDone');
+          a.append(' ', chip);
+        }
         list.append(li);
       }
       node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
