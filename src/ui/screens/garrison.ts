@@ -53,6 +53,98 @@ const BUTTONS: readonly { mode: MatchMode; id: string; label: string }[] = [
   { mode: 'portal', id: 'enterPortalContainer', label: 'Enter Portal' },
 ];
 
+type GarrisonRow = ReturnType<typeof displayOrder>[number];
+
+/** The battle-order slot list: one li per slot, filled from the selection. */
+function fillSlots(slots: HTMLElement, rows: readonly GarrisonRow[], sel: Selection, slotCount: number): void {
+  slots.replaceChildren();
+  for (let i = 0; i < slotCount; i++) {
+    const who = rows.find((g) => g.id === sel.order[i]);
+    const li = el('li', who === undefined ? 'teamSlot emptySlot' : 'teamSlot');
+    li.append(el('b', undefined, `Slot ${String(i + 1)}`), el('span', undefined, who?.characterName ?? 'Empty - pick a hero below'));
+    slots.append(li);
+  }
+}
+
+/** One hero row: a keyboard-operable toggle button. */
+function buildRow(entry: GarrisonRow, sel: Selection, d: GarrisonDeps, toggleRow: (id: string) => void): HTMLElement {
+  const v = rowView(entry);
+  const n = orderNumber(sel, v.id);
+  const row = el('div', n === null ? 'garrisonRow' : 'garrisonRow selectedGarrisonRow');
+  row.id = v.id;
+  row.dataset['element'] = v.element;
+  // A keyboard-operable toggle: Tab to focus, Enter or Space to select, named by its visible text (name, level, XP, element, battle order).
+  row.tabIndex = 0;
+  row.setAttribute('role', 'button');
+  row.setAttribute('aria-pressed', String(n !== null));
+  const avatar = el('div', 'garrisonAvatar');
+  avatar.style.backgroundImage = d.avatarUrl(v.sprite);
+  avatar.setAttribute('aria-hidden', 'true');
+  const info = el('div', 'garrisonInfoDiv');
+  info.append(
+    el('div', 'garrisonName', v.name),
+    el('div', undefined, `Level ${String(v.level)}`),
+    el('div', undefined, `XP ${String(v.xp)}`),
+    el('div', `elementBadge element-${v.element}`, v.element),
+  );
+  // The slot number is text, so a selection never depends on the row's colour.
+  const order = el('div', 'battlegroundOrderContainer', n === null ? '' : `Slot ${String(n)}`);
+  if (n === null) order.hidden = true;
+  row.append(avatar, info, order);
+  const toggle = (): void => {
+    toggleRow(v.id);
+  };
+  row.addEventListener('click', toggle);
+  row.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      toggle();
+    }
+  });
+  return row;
+}
+
+/** The Enter-battleground / portal buttons for the current selection. */
+function buildButtons(
+  states: ReturnType<typeof buttonStates>,
+  d: GarrisonDeps,
+  save: SaveV1,
+  sel: Selection,
+  testerTeam: boolean,
+  fxs: PortalFx[],
+): HTMLButtonElement[] {
+  const out: HTMLButtonElement[] = [];
+  for (const b of BUTTONS) {
+    if (b.mode === 'portal' && !states.portalVisible) continue;
+    const s = states[b.mode];
+    const portal = b.mode === 'portal';
+    const ready = s.enabled ? (portal ? 'readyToEnterPortal' : 'readyToEnterBattleground') : undefined;
+    const btn = el('button', ready, b.label);
+    btn.type = 'button';
+    btn.id = b.id;
+    if (portal) {
+      // Legacy ChaoticFire: an ember canvas behind the label, animated while hovered or focused.
+      const canvas = el('canvas');
+      canvas.id = 'enterPortalCanvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      btn.prepend(canvas);
+      fxs.push(createPortalFx({ canvas: canvas, target: btn }));
+    }
+    btn.addEventListener('click', () => {
+      if (s.message !== null) {
+        d.alert(s.message);
+        return;
+      }
+      const setup = buildMatchSetup(b.mode, save, sel, seedSfc32(d.seed(), 'meta'), testerTeam);
+      if (setup === null) return;
+      d.onMatch(setup);
+      d.navigate('loading');
+    });
+    out.push(btn);
+  }
+  return out;
+}
+
 export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
   return () => {
     let node: HTMLElement | null = null;
@@ -88,81 +180,17 @@ export function garrisonScreen(deps?: GarrisonDeps): ScreenFactory {
         const render = (): void => {
           table.replaceChildren();
           slots.replaceChildren();
-          for (let i = 0; i < slotCount; i++) {
-            const who = rows.find((g) => g.id === sel.order[i]);
-            const li = el('li', who === undefined ? 'teamSlot emptySlot' : 'teamSlot');
-            li.append(el('b', undefined, `Slot ${String(i + 1)}`), el('span', undefined, who?.characterName ?? 'Empty - pick a hero below'));
-            slots.append(li);
-          }
-          for (const entry of rows) {
-            const v = rowView(entry);
-            const n = orderNumber(sel, v.id);
-            const row = el('div', n === null ? 'garrisonRow' : 'garrisonRow selectedGarrisonRow');
-            row.id = v.id;
-            row.dataset['element'] = v.element;
-            // A keyboard-operable toggle: Tab to focus, Enter or Space to select, named by its visible text (name, level, XP, element, battle order).
-            row.tabIndex = 0;
-            row.setAttribute('role', 'button');
-            row.setAttribute('aria-pressed', String(n !== null));
-            const avatar = el('div', 'garrisonAvatar');
-            avatar.style.backgroundImage = d.avatarUrl(v.sprite);
-            avatar.setAttribute('aria-hidden', 'true');
-            const info = el('div', 'garrisonInfoDiv');
-            info.append(
-              el('div', 'garrisonName', v.name),
-              el('div', undefined, `Level ${String(v.level)}`),
-              el('div', undefined, `XP ${String(v.xp)}`),
-              el('div', `elementBadge element-${v.element}`, v.element),
-            );
-            // The slot number is text, so a selection never depends on the row's colour.
-            const order = el('div', 'battlegroundOrderContainer', n === null ? '' : `Slot ${String(n)}`);
-            if (n === null) order.hidden = true;
-            row.append(avatar, info, order);
-            const toggle = (): void => {
-              sel = toggleSelection(sel, v.id, save.chapter, testerTeam);
-              refocus = v.id;
-              render();
-            };
-            row.addEventListener('click', toggle);
-            row.addEventListener('keydown', (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                toggle();
-              }
-            });
-            table.append(row);
-          }
+          fillSlots(slots, rows, sel, slotCount);
+          const toggleRow = (id: string): void => {
+            sel = toggleSelection(sel, id, save.chapter, testerTeam);
+            refocus = id;
+            render();
+          };
+          for (const entry of rows) table.append(buildRow(entry, sel, d, toggleRow));
           for (const fx of fxs.splice(0)) fx.dispose();
           buttons.replaceChildren();
           const states = buttonStates(save.chapter, sel.order.length, testerTeam);
-          for (const b of BUTTONS) {
-            if (b.mode === 'portal' && !states.portalVisible) continue;
-            const s = states[b.mode];
-            const portal = b.mode === 'portal';
-            const ready = s.enabled ? (portal ? 'readyToEnterPortal' : 'readyToEnterBattleground') : undefined;
-            const btn = el('button', ready, b.label);
-            btn.type = 'button';
-            btn.id = b.id;
-            if (portal) {
-              // Legacy ChaoticFire: an ember canvas behind the label, animated while hovered or focused.
-              const canvas = el('canvas');
-              canvas.id = 'enterPortalCanvas';
-              canvas.setAttribute('aria-hidden', 'true');
-              btn.prepend(canvas);
-              fxs.push(createPortalFx({ canvas: canvas, target: btn }));
-            }
-            btn.addEventListener('click', () => {
-              if (s.message !== null) {
-                d.alert(s.message);
-                return;
-              }
-              const setup = buildMatchSetup(b.mode, save, sel, seedSfc32(d.seed(), 'meta'), testerTeam);
-              if (setup === null) return;
-              d.onMatch(setup);
-              d.navigate('loading');
-            });
-            buttons.append(btn);
-          }
+          for (const btn of buildButtons(states, d, save, sel, testerTeam, fxs)) buttons.append(btn);
           if (refocus !== null) {
             document.getElementById(refocus)?.focus();
             refocus = null;
