@@ -138,10 +138,7 @@ export function mountRoundView(
     });
   }
 
-  let parts: {
-    main: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text; timer: Phaser.GameObjects.Text; pips: Phaser.GameObjects.Graphics; pipLabels: Phaser.GameObjects.Text[];
-    halo: Phaser.GameObjects.Graphics; cardBands: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics]; band: Phaser.GameObjects.Graphics; cards: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
-  } | undefined;
+  let parts: RoundParts | undefined;
   const cardStrips: BandStrip[] = [];
   const cardBandKeys: [string, string] = ['', ''];
   const cardState: CardFrame = { alpha: 0, offset: 0 };
@@ -157,15 +154,6 @@ export function mountRoundView(
   const shownWon: [number, number] = [-1, -1];
   let shownColor = '';
   let scale = 1;
-
-  /** The words: bone serif under a thick dark stroke, bold (QA r98: the banner was faint at phone sizes; the timer keeps its own stroke). */
-  const text = (size: number, y: number, stroke: number, grim = false): Phaser.GameObjects.Text =>
-    hud.add
-      .text(TIMER_X, y, '', {
-        fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: grim ? '#ece2c8' : TIMER_COLOR, stroke: '#0a0806', strokeThickness: stroke,
-        resolution: resolutionOf(hud),
-      })
-      .setDepth(DEPTH);
 
   /** A soft warm glow behind a KO or FIGHT! call (stacked additive ellipses); redrawn only when its strength changes. */
   function drawHalo(k: number): void {
@@ -194,10 +182,7 @@ export function mountRoundView(
     if (key === shownBand) return;
     shownBand = key;
     parts.band.clear().setVisible(n > 0);
-    for (let i = 0; i < n; i++) {
-      const r = strips[i];
-      if (r) parts.band.fillStyle(BANNER_BAND_COLOR, r.a).fillRect(r.x, r.y, r.w, r.h);
-    }
+    fillStrips(parts.band, strips, n);
   }
 
   /** The active hero of each side, read once per intro. */
@@ -241,10 +226,7 @@ export function mountRoundView(
           cardBandKeys[team] = key;
           const g = parts.cardBands[team];
           g.clear().setVisible(true);
-          for (let i = 0; i < n; i++) {
-            const r = cardStrips[i];
-            if (r) g.fillStyle(BANNER_BAND_COLOR, r.a).fillRect(r.x, r.y, r.w, r.h);
-          }
+          fillStrips(g, cardStrips, n);
         }
       } else if (cardBandKeys[team] !== '') {
         cardBandKeys[team] = '';
@@ -318,22 +300,7 @@ export function mountRoundView(
   }
 
   const build = (): void => {
-    parts = {
-      main: text(MAIN_PX, BANNER_Y, 10, true).setOrigin(0.5),
-      sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
-      timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0),
-      pips: hud.add.graphics().setDepth(DEPTH),
-      // One caption centred under both pip groups (it was one per group: the same word twice, qa-hud-clutter).
-      // One WINS caption centred under each side's pair, so a count is never read as super charge.
-      pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setFontSize(Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100))).setText('WINS')).map((t, team) => placePipLabel(t, team === 0 ? 0 : 1)),
-      halo: hud.add.graphics().setDepth(DEPTH - 1).setBlendMode('ADD').setVisible(false),
-      band: hud.add.graphics().setDepth(DEPTH - 2).setVisible(false),
-      cardBands: [hud.add.graphics().setDepth(DEPTH - 2).setVisible(false), hud.add.graphics().setDepth(DEPTH - 2).setVisible(false)],
-      cards: [
-        text(CARD_PX, CARD_Y, 12, true).setOrigin(0, 0.5).setVisible(false),
-        text(CARD_PX, CARD_Y, 12, true).setOrigin(1, 0.5).setVisible(false),
-      ],
-    };
+    parts = buildParts(hud);
     hud.events.on('update', draw);
     // The probe draws first, so it reads the current tick even between two rendered frames.
     states.set(hud, () => {
@@ -363,6 +330,49 @@ export function mountRoundView(
     announcer.consume(events);
     views(events);
   };
+}
+
+type RoundParts = {
+  main: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text; timer: Phaser.GameObjects.Text; pips: Phaser.GameObjects.Graphics; pipLabels: Phaser.GameObjects.Text[];
+  halo: Phaser.GameObjects.Graphics; cardBands: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics]; band: Phaser.GameObjects.Graphics; cards: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
+};
+
+/** The words: bone serif under a thick dark stroke, bold (QA r98: the banner was faint at phone sizes; the timer keeps its own stroke). */
+function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, grim = false): Phaser.GameObjects.Text {
+  return hud.add
+    .text(TIMER_X, y, '', {
+      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: grim ? '#ece2c8' : TIMER_COLOR, stroke: '#0a0806', strokeThickness: stroke,
+      resolution: resolutionOf(hud),
+    })
+    .setDepth(DEPTH);
+}
+
+/** Creates every round HUD game object in the hud scene. */
+function buildParts(hud: Phaser.Scene): RoundParts {
+  const text = (size: number, y: number, stroke: number, grim = false): Phaser.GameObjects.Text => makeText(hud, size, y, stroke, grim);
+  return {
+    main: text(MAIN_PX, BANNER_Y, 10, true).setOrigin(0.5),
+    sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
+    timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0),
+    pips: hud.add.graphics().setDepth(DEPTH),
+    // One WINS caption centred under each side's pair, so a count is never read as super charge.
+    pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setFontSize(Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100))).setText('WINS')).map((t, team) => placePipLabel(t, team === 0 ? 0 : 1)),
+    halo: hud.add.graphics().setDepth(DEPTH - 1).setBlendMode('ADD').setVisible(false),
+    band: hud.add.graphics().setDepth(DEPTH - 2).setVisible(false),
+    cardBands: [hud.add.graphics().setDepth(DEPTH - 2).setVisible(false), hud.add.graphics().setDepth(DEPTH - 2).setVisible(false)],
+    cards: [
+      text(CARD_PX, CARD_Y, 12, true).setOrigin(0, 0.5).setVisible(false),
+      text(CARD_PX, CARD_Y, 12, true).setOrigin(1, 0.5).setVisible(false),
+    ],
+  };
+}
+
+/** Paints the first `n` feathered strips onto a cleared band graphic. */
+function fillStrips(g: Phaser.GameObjects.Graphics, strips: readonly BandStrip[], n: number): void {
+  for (let i = 0; i < n; i++) {
+    const r = strips[i];
+    if (r) g.fillStyle(BANNER_BAND_COLOR, r.a).fillRect(r.x, r.y, r.w, r.h);
+  }
 }
 
 /** Filled pips are won rounds, hollow ones are still to win: a shape cue, not only colour. */
