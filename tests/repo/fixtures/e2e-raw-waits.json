@@ -279,7 +279,7 @@
     "poll": 1,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 11
+    "expects": 6
   },
   "hud-labels-sf.spec.ts": {
     "poll": 0,
@@ -321,7 +321,7 @@
     "poll": 0,
     "waitForFunction": 3,
     "waitForTimeout": 0,
-    "expects": 33
+    "expects": 32
   },
   "ko-fx-shot.spec.ts": {
     "poll": 3,

@@ -66,7 +66,7 @@ test.describe('keyboard-only menu navigation', () => {
     }
   });
 
-  test('Enter opens a screen, Escape goes back, Space activates a Back link', async ({ page }) => {
+  test('Enter opens a screen, Escape goes back, Space activates a link', async ({ page }) => {
     await seededMenu(page);
     await tabTo(page, 'Help');
     await page.keyboard.press('Enter');
@@ -79,14 +79,12 @@ test.describe('keyboard-only menu navigation', () => {
     expect(await page.evaluate<string>(`document.activeElement.tagName`)).toBe('H1');
     await page.keyboard.press('Escape');
     await expect(page).toHaveTitle('Taming the Elements');
+    // Space on a link and Escape routing rules are pinned in src/ui/menu-keys.test.ts; one real Space press stays as the browser smoke.
     await page.evaluate(`window.location.hash = '#help'`);
     await waitForRoute(page, '#help');
     await tabTo(page, 'About');
     await page.keyboard.press('Space');
     await expect(page).toHaveTitle('About - Taming the Elements');
-    await tabTo(page, 'Back');
-    await page.keyboard.press('Space');
-    await expect(page).toHaveTitle('Taming the Elements');
   });
 
   for (const route of ['settings', 'help', 'keyBindings', 'about', 'wiki', 'garrison', 'race_fiara', 'currentObjectives']) {

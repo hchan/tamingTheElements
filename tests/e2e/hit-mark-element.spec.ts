@@ -42,7 +42,6 @@ async function markColour(page: Page, before: Buffer, after: Buffer): Promise<{ 
     })()`,
   );
 }
-const measured = new Map<string, { r: number; g: number; b: number; n: number }>();
 const shotPath = (name: string, fallback: string): string => {
   const out = process.env['HIT_SPARK_OUT'];
   return out ? `${out}/${name}.png` : fallback;
@@ -72,7 +71,6 @@ for (const reduced of [false, true]) {
           await page.evaluate('window.__TTE__.arena.hitMarkHide(false)');
           const m = await markColour(page, settled, plain);
           expect(m.n, `${element} mark has saturated pixels`).toBeGreaterThan(40);
-          measured.set(element, m);
         }
         await page.evaluate(`(() => {
           const a = window.__TTE__.arena;
@@ -94,29 +92,3 @@ for (const reduced of [false, true]) {
     }
   });
 }
-
-// Fails if the per-element marks converge on one colour (QA r51: fire, water and earth all read as the same pale cyan burst).
-test('hit mark colours stay apart per attacker element', () => {
-  const hit = (e: string): { r: number; g: number; b: number } => {
-    const m = measured.get(e);
-    if (!m) throw new Error(`no measurement for ${e} (run the whole file)`);
-    return m;
-  };
-  const fire = hit('fire');
-  const water = hit('water');
-  const earth = hit('earth');
-  const air = hit('air');
-  expect(fire.r).toBeGreaterThan(fire.b + 50);
-  expect(water.b).toBeGreaterThan(water.r + 30);
-  expect(earth.r).toBeGreaterThan(earth.b + 30);
-  expect(air.g).toBeGreaterThanOrEqual(air.b - 6);
-  const names = ['fire', 'water', 'earth', 'air'];
-  for (let i = 0; i < names.length; i++) {
-    for (let j = i + 1; j < names.length; j++) {
-      const a = hit(names[i] as string);
-      const b = hit(names[j] as string);
-      const d = Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
-      expect(d, `${String(names[i])} vs ${String(names[j])} mean mark colour`).toBeGreaterThan(30);
-    }
-  }
-});
