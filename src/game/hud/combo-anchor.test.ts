@@ -123,10 +123,9 @@ describe('helper parity with defence-callouts', () => {
 });
 
 describe('comboMode', () => {
-  it('is anchored only on a fine-pointer desktop with an anchor', () => {
-    for (const phone of [false, true]) for (const coarse of [false, true]) for (const anchored of [false, true]) {
-      expect(comboMode(phone, coarse, anchored)).toBe(!phone && !coarse && anchored ? 'anchored' : 'band');
-    }
+  it('is anchored only with an anchor', () => {
+    expect(comboMode(true)).toBe('anchored');
+    expect(comboMode(false)).toBe('band');
   });
 });
 

@@ -3,9 +3,8 @@ import type { RenderView } from '@core/index';
 import { mute } from '../fx/grim-fx';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
-import { isPortraitPlay } from '../boot/portrait-play';
 import { BUFF_SLOT, collectBuffs } from './buffs';
-import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, PORTRAIT_CHIP_MAX, collectStatusChips } from './status-icons';
+import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips } from './status-icons';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { dashSegments, type HudCharacter } from './bars';
 import { CHIP_BOTTOM, SLIM_H, getChipDrop } from './slim-hud';
@@ -13,8 +12,6 @@ import { HUD_FONT, type HudFlags } from './hud-ctx';
 import { chipRowTop } from './hud-math';
 import { chipHiddenByCut } from './combo-cut';
 
-/** Portrait phone: the status chips start this far under the HUD bar's fill (SLIM_H + 2), so they never touch it. */
-const PHONE_CHIP_GAP = 6;
 
 /** Where a status chip was and its colour, kept so the expire flash can outline it after it ends. */
 interface ChipLook {
@@ -29,8 +26,6 @@ interface ChipLook {
 export interface HudStatusChipsDeps {
   /** The name/life label of a side (the chips sit under its measured height). */
   readonly label: (team: number) => Phaser.GameObjects.Text | undefined;
-  /** Portrait play: the lowest logical y of the names and the SUPER row (written by the scene's `dropChips`). */
-  readonly portraitBottom: () => number;
 }
 
 /** Arcade status chips (pooled words, published rects) and the Classic buff squares. */
@@ -86,14 +81,12 @@ export class HudStatusChips {
     const scene = this.scene;
     // At least 16 px (times the phone boost), and below the hero's health words as measured (they wrap to several lines when boosted).
     const label = this.deps.label(team);
-    // Portrait phone: the chips stack directly under the name line, beside the big portrait (the bench chips sit further in, so they never meet).
-    const phone = isPortraitPlay(scene.game);
     const px = Math.round(16 * phoneBoost(scene, 2));
-    const top = chipRowTop(phone ? Math.max(SLIM_H + PHONE_CHIP_GAP, Math.ceil(this.deps.portraitBottom()) + 2) : Math.max(CHIP_Y, SLIM_H + 2, benched ? CHIP_BOTTOM + getChipDrop() : 0), label);
+    const top = chipRowTop(Math.max(CHIP_Y, SLIM_H + 2, benched ? CHIP_BOTTOM + getChipDrop() : 0), label);
     // The first stunLeft seen after a calm tick is the stun's length (it drains from there); a re-stun that outlasts it raises it.
     const stunLeft = view.arcade()?.stunLeft(c.id) ?? 0;
     this.stunTotals[team] = stunLeft > 0 ? Math.max(this.stunTotals[team] ?? 0, stunLeft) : 0;
-    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top, ...(phone ? { max: PORTRAIT_CHIP_MAX, perRow: 1, alignRight: team === 1 } : {}) }, this.stunTotals[team]);
+    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team]);
     const now = view.tick;
     const reduced = this.flags.reduceMotion;
     const tracker = (this.chipTrackers[team] ??= new StatusTracker<ChipLook>(12));
@@ -118,9 +111,8 @@ export class HudStatusChips {
       const pop = chipPop(age, reduced);
       const w = chip.w * pop;
       const h = chip.h * pop;
-      // Portrait phone: the swell grows down and inward only, so it never climbs into the HUD bar or under the portrait (qa-r98).
-      const x = phone ? (team === 1 ? chip.x + chip.w - w : chip.x) : chip.x - (w - chip.w) / 2;
-      const y = phone ? chip.y : chip.y - (h - chip.h) / 2;
+      const x = chip.x - (w - chip.w) / 2;
+      const y = chip.y - (h - chip.h) / 2;
       const low = chip.secs !== null && chip.secs <= 1;
       const shown = !low || chipBlink(now % 49, reduced);
       t.setFontSize(px).setText(chip.text).setPosition(chip.x + 4, chip.y + Math.round((chip.h - t.height) / 2)).setVisible(true).setAlpha(shown ? 1 : 0.45);
