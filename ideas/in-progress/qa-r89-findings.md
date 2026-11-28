@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 triaged: c (P3 long-fight damage numbers and combo digits swamp fighters)
 added: 2026-11-16
 ---
