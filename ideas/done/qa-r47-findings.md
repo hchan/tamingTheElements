@@ -1,6 +1,7 @@
 ---
-status: idea
+status: done
 triaged: c (2026-11-21; all fixed or obsolete except Tour card portraits on flat purple, art)
+shipped: code findings verified on main 2026-11-27 (super bursts, picker bar, hit numbers, FIGHT banner, Echo/Fiara, Online page, first-run hint, 2v2 life intended, roster 24); open art item split to brainstorm/qa-r47-tour-card-portrait-art.md
 added: 2026-11-15
 ---
 
