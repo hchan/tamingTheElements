@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ on one per day: metrics, pc-gate, optimistic-merge, agent-pool, red-main. Roll b
 Status: S1-S20 built; nothing enabled yet, rollout switches pending (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+What shipped: the always-N pool is built (S1-S20: pool:check claims, optimistic merge, PC gate S11, red-main fixer S19, metrics, docs/OPTIMISTIC-CI.md) and the builder count is now 10 per .claude/rules/coordinator-loop.md (owner 2026-11-28). Still open, owner-led rollout, not in this commit: the S11 canary (blocked on PC setup), a live pc:gate run, and the per-day switch-ons (.claude/agent-pool.on exists; check the other .on files before assuming any are enabled).
