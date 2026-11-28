@@ -44,7 +44,7 @@ Each WP is also an idea file `ideas/brainstorm/webrtc-NN-*.md` (moved to `done/`
 - **STUN**: Google and Cloudflare public STUN. TURN only if the player enters their own server in Settings (no shared credentials).
 - **Nothing in `src/core/sim` changes.** Core-touching WPs (01, 07) only add read-only accessors or pacing hints to
   `src/core/net/session.ts`; they never change `step`, hashes or goldens. Only one core-touching WP runs at a time.
-- Shared files (`docs/REPO-MAP.md`, `src/core/index.ts`, `tools/ci/size-budget.json`) are edited only by the coordinator in the
+- Shared files (`docs/REPO-MAP.md`, `src/core/index.ts`) are edited only by the coordinator in the
   final commit (WP 12). WPs avoid new `@core/index` exports (methods on exported classes are fine).
 - Player words: never Classic, Arcade, ruleset or Capture on screen.
 
@@ -192,5 +192,5 @@ Goal: a phone player can join without typing.
 
 ### WP 12: Coordinator wrap-up
 
-- `docs/NETCODE.md` readiness checklist ticked, `docs/REPO-MAP.md` entries for new files, `tools/ci/size-budget.json` raised with
+- `docs/NETCODE.md` readiness checklist ticked, `docs/REPO-MAP.md` entries for new files, size-budget.json (since removed, no byte budgets) raised with
   reasons, ideas moved to `done/`, `docs/TESTING.md` lists the new specs.

@@ -49,7 +49,7 @@ jobs:
       - name: Fixtures unchanged by the test run
         run: git diff --exit-code -- tests/fixtures
       - run: corepack pnpm build
-      - name: Bundle size budgets (tools/ci/size-budget.json)
+      - name: Bundle structure (size-check)
         run: corepack pnpm size:check
 
   coverage:

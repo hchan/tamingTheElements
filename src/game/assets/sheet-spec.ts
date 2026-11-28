@@ -45,7 +45,7 @@ export const SOURCE_DIR = 'imgWorkArea/sheets';
 /** Output atlases: `public/assets/img/sheets/<sprite>.png`. */
 export const OUT_DIR = 'public/assets/img/sheets';
 /**
- * Weight budget per atlas file (also enforced, with the total, by tools/ci/size-budget.json). 16 MB: a portrait-rig atlas keeps the
+ * Weight budget per atlas file (the packer enforces it; there is no dist-side budget). 16 MB: a portrait-rig atlas keeps the
  * painted texture at 240 px frames (about 9.5 MB as PNG); the owner ruled download size irrelevant next to art quality (2026-11).
  */
 export const SHEET_MAX_BYTES = 16 * 1024 * 1024;

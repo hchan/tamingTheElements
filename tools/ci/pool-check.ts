@@ -22,7 +22,7 @@ export const POOL_FLAG = '.claude/agent-pool.on';
 /** Files only one builder may edit at a time. */
 export const SHARED_FILES: readonly string[] = [
   'package.json', 'pnpm-lock.yaml', 'src/core/index.ts', 'docs/REPO-MAP.md', 'docs/TESTING.md', 'ideas/README.md',
-  'tools/ci/size-budget.json', 'tools/ci/offload-routes.json', 'tools/ci/known-red.json', 'src/game/assets/manifest.generated.json',
+  'tools/ci/offload-routes.json', 'tools/ci/known-red.json', 'src/game/assets/manifest.generated.json',
 ];
 const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
 
