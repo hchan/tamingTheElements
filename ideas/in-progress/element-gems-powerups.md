@@ -21,7 +21,9 @@ Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on
 
 Water, earth, air and void lists are still to design. They should stay in character: ice shards that split, a boulder that rolls through, a gust that pulls, and so on.
 
-## Open design questions
+Design settled 2026-11-27 (G0): see [element-gems-design](element-gems-design.md). The questions below are answered there.
+
+## Open design questions (answered in the design note)
 
 - Do the gems respawn, or are the 3 gems a one-off per match? Does a power-up last a fixed time or the rest of the round?
 - What if a hero of another element stands on a gem: ignore it, or deny it by touching?
