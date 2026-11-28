@@ -7,7 +7,6 @@ import { readyGlow } from './arcade-hud';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
-import { setPanelTop } from './panel-top';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type GroupedBar, type KeyLabels } from './action-bar';
@@ -140,7 +139,6 @@ export class ActionBarView extends ActionBarSlotArt {
     this.panelTop = top;
     // QA r105 P3: landscape phones name the ability on the Strike circles too (CSS shows the third line only on coarse pointers).
     if (!this.mirror && extras && bar && this.frame % 10 === 1) showStrikeCues(strikeCues(bar.abilities));
-    if (!this.mirror) setPanelTop(this.scene, top);
     const g = this.gfx;
     g.clear();
     this.back.clear();

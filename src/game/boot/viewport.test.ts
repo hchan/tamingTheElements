@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { ACTION_BAR_HEIGHT, BAR_Y, SLOT_SIDE, slotX } from '../hud/action-bar';
 import { HUD_HEIGHT, HUD_WIDTH, benchBar, mainBar, sideOffset } from '../hud/bars';
 import { DEFAULT_RESOLUTION, LOGICAL_HEIGHT, LOGICAL_WIDTH, MAX_RESOLUTION, MAX_TALL_HEIGHT, pickResolution, resolutionOf, tallGameSize, tallResolution, tallViewHeight, viewHeight, wideViewWidth } from './viewport';
-import { PORTRAIT_DECK, PORTRAIT_TOP_STRIP } from './portrait-play';
+const PORTRAIT_TOP_STRIP = 52;
+const PORTRAIT_DECK = 156;
 import type Phaser from 'phaser';
 
 const sceneOf = (width: number, height: number): Phaser.Scene => ({ scale: { width, height } }) as unknown as Phaser.Scene;

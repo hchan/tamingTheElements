@@ -217,7 +217,7 @@ export class Arena extends Phaser.Scene {
       this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
     }
 
-    const stage = mountStage(this, view, arcade, this.cleanups);
+    const stage = mountStage(this, view, arcade);
     this.backdrop = stage.backdrop;
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;

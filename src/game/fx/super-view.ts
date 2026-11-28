@@ -1,8 +1,6 @@
 import type Phaser from 'phaser';
 import { SUPER_NAMES, type Element } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, coreDisplayWidth, resolutionOf, viewHeight } from '../boot/viewport';
-import { PORTRAIT_HUD_BAND } from '../boot/portrait-play';
-import { panelTopOf } from '../hud/panel-top';
 import { HERO_IMAGE_NAME, drawnBox } from '../views/hero-scale';
 import { DOLLY_MAX, DROP_K } from '../views/pose-depth';
 import { applyCamera, holdCamera, viewBox } from './arena-pan';
@@ -12,7 +10,7 @@ import { setCutBand } from '../hud/cut-numbers';
 import { PUNCH_ZOOM, TICK_MS, superFrame, titleAlpha, type SuperFrame } from './super-cinematic';
 import { BURST_COLOR, BURST_REACH, BURST_SHAPE, burstRadius, superBurst } from './super-burst';
 import {
-  AVOID_PAD, BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, bandWindow, sweptSpan,
+  AVOID_PAD, BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan,
   type BandSlot, type BandWindow, type Rect, type Span,
 } from './super-band';
 import { NAME_SAFE_W, PORTRAIT_PX, PORTRAIT_X, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect } from './super-layout';
@@ -51,15 +49,6 @@ const WIDE_SIDE = 320;
 const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
 /** The element burst: over the dim, under the lifted caster. */
 const BURST_DEPTH = DIM_DEPTH + 0.5;
-
-/** The band window of the live scene: the tall view's clear window in portrait play, else the 16:9 rows. */
-function windowOf(scene: Phaser.Scene): BandWindow {
-  const h = viewHeight(scene);
-  if (!(h > LOGICAL_HEIGHT + 0.5)) return LANDSCAPE_WINDOW;
-  const k = coreDisplayWidth(scene) / LOGICAL_WIDTH;
-  const hud = k > 0 ? PORTRAIT_HUD_BAND / k : 0;
-  return bandWindow(h, hud, h - LOGICAL_HEIGHT + panelTopOf(scene, LOGICAL_HEIGHT - 80));
-}
 
 const DOM_AVOID = ['touchStrike1', 'touchStrike2', 'pauseButton', 'touchStick'];
 /** The touch controls over the canvas as core-unit rects (mapped like Hud.pauseLeft), padded; none off a touch screen. */
@@ -326,7 +315,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
         track(o, false);
       }
       const avoid = domAvoid(scene);
-      const win = windowOf(scene);
+      const win = LANDSCAPE_WINDOW;
       const vh = Math.max(LOGICAL_HEIGHT, viewHeight(scene));
       // The dim covers the real view height (it is 720 high only on a 16:9 view).
       parts.dim.setSize(SPAN, vh);
