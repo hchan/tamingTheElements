@@ -28,9 +28,9 @@ export const CC_LOOKS: Readonly<Record<CcKind, CcLook>> = {
   mired: { word: 'MIRED', closed: false, color: mute(0x6a6a52), hostile: true, glyph: [-0.9, 0.7, -0.5, 0.1, -0.1, 0.7, 0.3, 0.1, 0.7, 0.7, 0.9, 0.7] },
   snared: { word: 'SNAGGED', closed: false, color: mute(0x9a8660), hostile: true, glyph: [-0.9, 0, -0.3, -0.7, 0.3, 0.7, 0.9, 0, 0.3, -0.7, -0.3, 0.7] },
   iced: { word: 'ICED', closed: true, color: mute(0x9cc0cc), hostile: true, glyph: [0, -1, 0, 1, -0.87, -0.5, 0.87, 0.5, -0.87, 0.5, 0.87, -0.5] },
-  downed: { word: 'DOWNED', closed: false, color: mute(0x8a7a62), hostile: true, glyph: [-0.9, 0.6, -0.2, 0.6, 0.2, 0.2, 0.9, 0.6, 0.9, 0.9, -0.9, 0.9] },
-  silenced: { word: 'SILENCED', closed: false, color: mute(0x8a7a9a), hostile: true, glyph: [-0.7, -0.7, 0.7, 0.7, 0, 0, 0.7, -0.7, -0.7, 0.7] },
-  dazed: { word: 'DAZED', closed: false, color: mute(0xb0a070), hostile: true, glyph: [-0.9, 0, -0.45, -0.6, 0, 0, 0.45, -0.6, 0.9, 0, 0.45, 0.6, 0, 0, -0.45, 0.6] },
+  downed: { word: 'DOWNED', closed: false, color: mute(0xe0cc9a), hostile: true, glyph: [-0.9, 0.6, -0.2, 0.6, 0.2, 0.2, 0.9, 0.6, 0.9, 0.9, -0.9, 0.9] },
+  silenced: { word: 'SILENCED', closed: false, color: mute(0xc8b0e8), hostile: true, glyph: [-0.7, -0.7, 0.7, 0.7, 0, 0, 0.7, -0.7, -0.7, 0.7] },
+  dazed: { word: 'DAZED', closed: false, color: mute(0xe6cc78), hostile: true, glyph: [-0.9, 0, -0.45, -0.6, 0, 0, 0.45, -0.6, 0.9, 0, 0.45, 0.6, 0, 0, -0.45, 0.6] },
   flung: { word: 'KNOCK', closed: false, color: mute(0x9a9486), hostile: true, glyph: [-0.9, 0.8, 0.1, -0.1, -0.2, -0.1, 0.9, -0.8] },
 };
 

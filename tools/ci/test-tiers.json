@@ -46,6 +46,7 @@
     "cast-tint.spec.ts": "P2",
     "clash-halo-shot.spec.ts": "P2",
     "cc-fx.spec.ts": "P2",
+    "cc-fx-shot.spec.ts": "P2",
     "cinematic-keys.spec.ts": "P1",
     "cinematic-teardown.spec.ts": "P0",
     "classic-bar-inset.spec.ts": "P1",
