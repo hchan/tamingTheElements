@@ -115,6 +115,13 @@ describe('garrison screen in the DOM', () => {
     expect(h.navigate).not.toHaveBeenCalled();
   });
 
+  it('marks a not-ready mode aria-disabled and clears it once a hero is selected', () => {
+    const h = mount(save(1, 2));
+    expect(btn(h, 'enterBattlegroundContainer')?.getAttribute('aria-disabled')).toBe('true');
+    row(h, 'h1').click();
+    expect(btn(h, 'enterBattlegroundContainer')?.hasAttribute('aria-disabled')).toBe(false);
+  });
+
   it('a selected hero starts a battle: hands over the setup then navigates to loading', () => {
     const h = mount(save(1, 2));
     row(h, 'h1').click();
