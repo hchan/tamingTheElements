@@ -1,5 +1,5 @@
 ---
-status: planned
+status: in-progress
 added: 2026-11-27
 ---
 
@@ -15,7 +15,7 @@ Settles the open questions of [dynamic-weather-during-match](dynamic-weather-dur
 ## Decisions
 
 1. **Cast weather wins over ambient weather, always.** While a cast is active, the ambient layer fades to blend 0 (never paused mid-schedule: its clock keeps running, so it resumes at the right place) and the cast's own sky tint and particles show. When the cast ends, ambient fades back in. Reason: casts are player intent and carry gameplay readability (badge, rules); ambient is mood. Two overlapping particle sets would be unreadable and cost frames.
-2. **Ambient never has gameplay effect in phase 1.** In phase 2 (D4) ambient effects use a separate `AMBIENT_EFFECTS` table with small values and are fully replaced (not stacked) by a cast effect while the cast is active. The unread `WEATHER_EFFECTS` rows stay owned by [weather-secondary-effects](weather-secondary-effects.md).
+2. **Ambient never has gameplay effect in phase 1.** In phase 2 (D4) ambient effects use a separate `AMBIENT_EFFECTS` table with small values and are fully replaced (not stacked) by a cast effect while the cast is active. The unread `WEATHER_EFFECTS` rows stay owned by [weather-secondary-effects](../brainstorm/weather-secondary-effects.md).
 3. **States per stage** (each stage also has a calm "clear" state, used first and between events):
    - Fire: clear, heat haze, ash fall.
    - Water: clear, rain, storm (rain plus lightning), fog.

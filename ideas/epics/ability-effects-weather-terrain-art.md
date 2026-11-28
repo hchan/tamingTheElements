@@ -29,7 +29,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [tilemap-environments](../brainstorm/tilemap-environments.md) (in progress): Randomised tilemap environments. Fire, water, air, earth arenas as seeded tile maps with better art.
 - [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md): QA: arena art is flat and terrain labels read as UI stickers. Floors are repeated brick or water tiles with a silhouette crowd, no depth, lighting or parallax.
 - [weather-particle-art](../in-progress/weather-particle-art.md) (in progress): Weather particle art pass (view only). Per element weather (Sun, Rain, Sandstorm, Gale) three grim, desaturated, textured Phaser 4 particle layers (haze behind, flecks in front) over four g
-- [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md): Dynamic weather that changes during a match. Goal: weather that changes mid-match per element arena:
+- [dynamic-weather-during-match](../in-progress/dynamic-weather-during-match.md): Dynamic weather that changes during a match. Goal: weather that changes mid-match per element arena:
 - [weather-secondary-effects](../brainstorm/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [element-gems-powerups](../in-progress/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../in-progress/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
@@ -73,7 +73,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-5 Dynamic weather and pickups (sim side)
 
-- Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../brainstorm/weather-secondary-effects.md), [element-gems-powerups](../in-progress/element-gems-powerups.md)
+- Members: [dynamic-weather-during-match](../in-progress/dynamic-weather-during-match.md), [weather-secondary-effects](../brainstorm/weather-secondary-effects.md), [element-gems-powerups](../in-progress/element-gems-powerups.md)
 - Size: L
 - Shared files: src/core/sim/*, src/core/data/*, plus a small fx view
 - Flags: SIM, needs browser/e2e for the view
