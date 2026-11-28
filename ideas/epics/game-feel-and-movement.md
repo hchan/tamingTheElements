@@ -14,7 +14,7 @@ How fighting feels: movement, corners, spacing, hit weight, pacing and fairness 
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [smoother-fighter-movement](../brainstorm/smoother-fighter-movement.md): Movement can be made smoother (render-side). Goal: smoother fighter movement on screen without touching the sim:
+- [smoother-fighter-movement](../in-progress/smoother-fighter-movement.md): Movement can be made smoother (render-side). Goal: smoother fighter movement on screen without touching the sim:
 - [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md): Plain-hit feel: QA rounds r34 to r40. One file for the repeated "plain hits feel light" finding and its capture tooling.
 - [fading-hit-strength](../brainstorm/fading-hit-strength.md): fading-hit-strength. Let a faded Fire Blast hit with lighter strength (less knockback and stun) at long range;
 - [walk-cancels-lunge](../brainstorm/walk-cancels-lunge.md): Walking cancels a melee lunge. A held walk key cancels the lunge shove visually and in the AI command.
@@ -37,7 +37,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GF-1 Smoother movement and hit feel
 
-- Members: [smoother-fighter-movement](../brainstorm/smoother-fighter-movement.md), [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md), [fading-hit-strength](../brainstorm/fading-hit-strength.md), [tag-in-opacity-frozen-through-hit-stop](../in-progress/tag-in-opacity-frozen-through-hit-stop.md), [round-transition-pacing](../brainstorm/round-transition-pacing.md)
+- Members: [smoother-fighter-movement](../in-progress/smoother-fighter-movement.md), [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md), [fading-hit-strength](../brainstorm/fading-hit-strength.md), [tag-in-opacity-frozen-through-hit-stop](../in-progress/tag-in-opacity-frozen-through-hit-stop.md), [round-transition-pacing](../brainstorm/round-transition-pacing.md)
 - Size: L
 - Shared files: src/game/loop/*, src/game/fx/hit-feel.ts, motion.ts, pose-layer.ts, Arena.ts
 - Flags: needs browser/e2e; presentation only (no SIM bump); smoother-movement agents may already be working: check first

@@ -1,7 +1,9 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
+
+Status: partly built: parallax stage backdrop and the reacting crowd shipped (src/game/fx/terrain-stage*.ts, 63ca7525e); open: stage foreground, fades, arms-up reaction art, hazards.
 
 # Living stage backgrounds
 
