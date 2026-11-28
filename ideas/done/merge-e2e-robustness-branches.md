@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -13,3 +13,5 @@ Finished, unmerged branches (all queued in a chain per the overdue list). None t
 - wt-idea-flakehunt (59e43227): records flake-hunt repo-side audit, idea to in-progress. Duplicate: no.
 
 Next step: merge via merge:queue (all four).
+
+Result (2026-11-28): merged wt-idea-e2e3, e2e4, e2efront, flakehunt (ideas conflicts kept both sides).
