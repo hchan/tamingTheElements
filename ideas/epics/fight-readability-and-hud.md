@@ -29,7 +29,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [hud-numbers-wide-view-projection](../done/hud-numbers-wide-view-projection.md): HUD damage numbers and the TAG! call project with the 1280 frame on wide views. Hud.ts (damage numbers, ~l630) and tag-view.ts (~l258) project world points into HUD_FRAME (0..1280).
 - [tag-call-position-wide-view](../done/tag-call-position-wide-view.md): TAG! call position on the wide view. On the panned wide camera the TAG! call can sit away from the incoming hero.
 - [unified-action-bar](../done/unified-action-bar.md) (in progress): One consistent action bar. Owner: "needs to be consistent ... NO icons on the right please.
-- [qa-action-bar-readability](../brainstorm/qa-action-bar-readability.md) (in progress): QA: action bar labels are tiny and the bar shifts between heroes. In 77 px slots the 'Weather 3%' and 'Super 2%' text is about 9 px, and the Trap and Cleanse icons are murky.
+- [qa-action-bar-readability](../done/qa-action-bar-readability.md) (in progress): QA: action bar labels are tiny and the bar shifts between heroes. In 77 px slots the 'Weather 3%' and 'Super 2%' text is about 9 px, and the Trap and Cleanse icons are murky.
 - [grim-hud-pass](../brainstorm/grim-hud-pass.md) (in progress): Grim pass on the HUD (health bars, action bar, banners, pads). Owner feedback (2026-11-12): "all of your new changes look too cartoony".
 - [street-fighter-hud](../brainstorm/street-fighter-hud.md) (in progress): Street Fighter style HUD. In progress (worktree agent-a93c0396118ec7093).
 - [round-result-banner](../done/round-result-banner.md) (in progress): Round result banner (YOU WIN / YOU LOSE / DRAW). Owner request: after a round, a brief verdict with the score, what happened and a sound.
@@ -76,7 +76,7 @@ Done 2026-11-17: the Strike circle label now uses the Snag name and the portrait
 
 ### FR-4 Action bar and HUD style (finish in-progress)
 
-- Members: [unified-action-bar](../done/unified-action-bar.md), [qa-action-bar-readability](../brainstorm/qa-action-bar-readability.md), [grim-hud-pass](../brainstorm/grim-hud-pass.md), [street-fighter-hud](../brainstorm/street-fighter-hud.md), [qa-r106-findings](../done/qa-r106-findings.md), [qa-r107-findings](../done/qa-r107-findings.md)
+- Members: [unified-action-bar](../done/unified-action-bar.md), [qa-action-bar-readability](../done/qa-action-bar-readability.md), [grim-hud-pass](../brainstorm/grim-hud-pass.md), [street-fighter-hud](../brainstorm/street-fighter-hud.md), [qa-r106-findings](../done/qa-r106-findings.md), [qa-r107-findings](../done/qa-r107-findings.md)
 - Size: M
 - Shared files: action-bar.ts, Hud.ts, arcade-hud.ts, main.css
 - Flags: needs browser/e2e. Some members are in in-progress/: check what is already merged; r106/r107 supply the HUD life-format item
