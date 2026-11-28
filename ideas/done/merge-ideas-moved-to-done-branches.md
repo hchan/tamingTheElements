@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -13,3 +13,5 @@ Docs-only moves under ideas/. No src/core, goldens or shared files (ship2 also e
 - wt-idea-ship2 (3f597b28): rig-gen-shared-palette to done plus epic link update. Unqueued. Duplicate: no.
 
 Next step: merge via merge:queue ship19 (or ship14, not both), ship18, ship2. Drop: ship14 (duplicate of ship19).
+
+Shipped: ship19/ship2 moves were already on main (kept main notes), ship18 has 0 commits ahead, ship14 dropped; fixed tour-tile-name-size-flaky folder (in-progress to brainstorm) so ideas-queue passes.
