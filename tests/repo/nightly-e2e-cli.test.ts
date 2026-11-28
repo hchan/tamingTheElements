@@ -166,6 +166,29 @@ describe('nightly-e2e collect', () => {
     expect(s?.state).toBe('not-run');
     expect(s?.reason).toBe('PC unreachable');
   });
+  it('a failed collect keeps the last 12 stderr lines, redacted, and status prints them', () => {
+    seedPending();
+    const noise = Array.from({ length: 20 }, (_, i) => `line ${String(i + 1)}`).join('\n');
+    collect(deps((cmd) => (cmd === 'corepack' ? { code: 94, stdout: '', stderr: `${noise}\nssh henry@gpu.lan failed to 10.1.2.3 in /Users/henry/x\n` } : ok())));
+    const s = readStatus(join(dir, 'gate'));
+    expect(s?.state).toBe('not-run');
+    expect(s?.collectTail).toHaveLength(12);
+    expect(s?.collectTail?.[0]).toBe('line 10');
+    const raw = readFileSync(join(dir, 'gate', 'nightly-status.json'), 'utf8');
+    expect(raw).not.toMatch(/10\.1\.2\.3|henry@|gpu\.lan|\/Users\/henry/);
+    out = '';
+    status(deps(() => ok()));
+    expect(out).toContain('collect stderr tail');
+    expect(out).toContain('line 20');
+  });
+  it('a status file without collectTail validates; a malformed collectTail does not', () => {
+    seedPending();
+    const p = join(dir, 'gate', 'nightly-status.json');
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
+    const o = JSON.parse(readFileSync(p, 'utf8')) as Record<string, unknown>;
+    writeFileSync(p, JSON.stringify({ ...o, collectTail: [1] }));
+    expect(readStatus(join(dir, 'gate'))).toBeUndefined();
+  });
   it('does nothing without a pending job; status never fails', () => {
     expect(collect(deps(() => ok()))).toBe(0);
     expect(calls).toHaveLength(0);
