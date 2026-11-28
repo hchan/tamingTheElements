@@ -49,7 +49,7 @@ is never merged into a branch to catch up. If `main` moved, rebase the unpublish
 - **Under a day old** from its first commit to its merge. A branch that outgrows either limit is split behind a feature flag: the
   first half lands switched off (default off), the second turns it on. It is never kept open to wait for its neighbours.
 - **Names.** A hand-made branch is `<area>/<slug>`, lowercase and hyphenated (`core/fixed-step-loop`, `docs/branching`). An agent
-  worktree is `worktree-<wp-id>` (`worktree-wp3`), or the name the tool gives it. History never relies on a branch name: the
+  worktree branch is `wt-<slug>` (`wt-docs-drift14`), `worktree-<wp-id>`, or the name the tool gives it. History never relies on a branch name: the
   merge commit's subject says what landed.
 - **Branches stay local** unless a backup push is wanted. Merged branches and their worktrees are deleted.
 
@@ -66,8 +66,7 @@ Unfinished work merges dark. A flag is a plain constant or config entry, off on 
 ## Merging
 
 1. **Run the local check against current `main`.** Merge `main` into a scratch checkout of the branch (or temporarily merge the
-   branch into a scratch copy of `main`) and run the project's checks there: once the toolchain exists, `npm run typecheck`,
-   `npm test` (Vitest) and the build; until then `git diff --check` and a review of the diff. A conflict is resolved by the
+   branch into a scratch copy of `main`) and run the project's checks there: `pnpm gate:fast` per merge (lint of changed files, typecheck, depcruise, dom, affected tests), and the full gate (`pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, ...) for risky changes, see [TESTING.md](TESTING.md). A conflict is resolved by the
    writer rebasing the unpublished branch onto `main`; the check then runs again.
 2. **Review the diff**, sized by risk: a quick read for docs and tests, a closer one for simulation code in `src/core`.
 3. **`git merge --no-ff <branch>`** on `main`, with the subject
@@ -81,9 +80,9 @@ Unfinished work merges dark. A flag is a plain constant or config entry, off on 
    unit (`git revert -m 1`), and its second parent gives the branch's age and size from git alone.
 4. **Delete the merged branch** (`git branch -d <branch>`) and its worktree (`git worktree remove`, then `git worktree prune`).
 
-Writers commit on their branch; the coordinating session runs the check and the merge. Pushing, if any, is the coordinator's.
+Writers commit on their branch; the coordinating session runs the check and the merge. Pushing is not done by hand: the 02:00 nightly job pushes `main` after a green run (`gate:commit`).
 
-GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron) or on manual dispatch, and its deploy job publishes the current `main` to Pages only if that run passes (owner, 2026-11-17, to save minutes). The local check therefore includes `pnpm e2e` (no e2e job exists in Actions); run it before pushing. See [DEPLOYMENT.md](DEPLOYMENT.md).
+GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron) or on manual dispatch, and its deploy job publishes the current `main` to Pages only if that run passes (owner, 2026-11-17, to save minutes). The per-merge check is `pnpm gate:fast`; the full browser suite (`pnpm e2e`, no e2e job in Actions) runs nightly on the GPU PC. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Hotfix and revert
 
@@ -96,7 +95,7 @@ GitHub Actions is not the per-commit check: `ci.yml` runs once a day (cron) or o
 ## Worktrees and scratch
 
 - Agent worktrees live under `<repo>/.claude/worktrees/`, one per branch, removed once merged.
-- Scratch files (logs, rendered images, generated output, test patches) live under `~/claudetmp/`, never `/tmp/`.
+- Scratch files (logs, rendered images, generated output, test patches) live in the worktree's gitignored `.scratch/`; `~/claudetmp/` only for what must outlive a worktree; never `/tmp/`.
 
 ## Measuring it
 
@@ -109,7 +108,7 @@ git log --first-parent --merges --since='14 days ago' --date='format-local:%Y-%m
 git log --first-parent --merges --since='7 days ago' --format='%H %ct' main | while read -r m t; do
   first=$(git log --reverse --format=%at "$m^1..$m^2" | head -1)
   code=$(git diff --numstat "$m^1" "$m" -- . ':(exclude)*.md' ':(exclude,glob)**/tests/**' ':(exclude,glob)**/*.test.*' \
-    ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/generated/**' \
+    ':(exclude,glob)**/*.spec.*' ':(exclude,glob)**/pnpm-lock.yaml' ':(exclude,glob)**/generated/**' \
     | awk '{s += $1 + $2} END {print s + 0}')
   echo "$(git log -1 --format='%h %cs' "$m") age_hours=$(( (t - first) / 3600 )) code_lines=$code"
 done
