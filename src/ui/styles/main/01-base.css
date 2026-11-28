@@ -235,44 +235,7 @@ html[data-high-contrast='true'] #fullscreenToggle {
   border-radius: 10px;
 }
 
-/* Touch devices: every tap target is at least 44 px. */
-@media (pointer: coarse) {
-  #menu button,
-  #menu input[type='button'],
-  #menu select,
-  #menu .back,
-  #menu a.menuLink,
-  #menu .clickable,
-  #menu .settingsOption,
-  #menu .garrisonRow {
-    min-height: 44px;
-    min-width: 44px;
-    box-sizing: border-box;
-  }
-  #menu .clickable,
-  #menu .back,
-  #menu a.menuLink,
-  #menu .notClickableYet {
-    display: inline-flex;
-    align-items: center;
-  }
-  #menu .settingsOption {
-    display: flex;
-    align-items: center;
-    gap: 0.5em;
-  }
-  #menu input[type='radio'],
-  #menu input[type='checkbox'] {
-    width: 1.5em;
-    height: 1.5em;
-  }
-}
 
-@media (max-width: 600px) {
-  .heading {
-    white-space: normal;
-  }
-}
 
 a {
   color: #fff;

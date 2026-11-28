@@ -50,25 +50,6 @@
 .onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y) - 44px);
 }
-@media (max-width: 480px) {
-  .onlineLive .onlineStrip {
-    gap: 0.4em;
-  }
-  .onlineLive .onlineStrip > #onlineLink.onlineChip {
-    max-width: 7em;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    padding-inline: 0.5em;
-  }
-  .onlineLive .onlineStrip > button {
-    padding: 0 0.6em;
-    font-size: 0.9em;
-  }
-  .onlineLive .onlineStrip > #onlineStatus {
-    font-size: 0.65em;
-    -webkit-line-clamp: 3;
-  }
-}
 
 /* Quick match in a match: the arena fills the viewport exactly as in Play (no strip, no black margin). The controls (#quickLink, #quickStatus, #quickLeave)
    fold into the round #quickMenu icon at the top left; it opens a small panel over the arena and closes it again. */

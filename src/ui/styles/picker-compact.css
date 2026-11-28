@@ -99,38 +99,9 @@
 }
 
 /* Play (tour pick) on a phone: the slot label "Hero 1 (lead)" stays on one line (QA r93 P3: it wrapped to "Hero 1 / (lead)"). */
-@media (max-width: 640px) {
-  .heroSlots .heroSlotLabel {
-    white-space: nowrap;
-    font-size: 0.62em;
-    letter-spacing: -0.01em;
-  }
-}
 
 /* QA r94 P3: Play pick on a phone. The corner remove (X) sat inside the tile on top of the hero art, and a long lead name ("Sindarosa") ran into the
    tile's right border. The X now hangs off the tile's top-right corner (clear of the art) and the tile's own padding and name size give the name room. */
-@media (max-width: 640px) {
-  #menu .heroSlots {
-    margin-top: 14px;
-  }
-  #menu .heroSlots li:has(.heroSlotClear) .heroSlot {
-    padding: 4px 6px;
-    box-sizing: border-box;
-    overflow: hidden;
-  }
-  #menu .heroSlots .heroSlotName {
-    font-size: 0.74em;
-    white-space: nowrap;
-  }
-  #menu .heroSlots button.menuButton.heroSlotClear {
-    top: -14px;
-    right: -4px;
-    width: 40px;
-    height: 40px;
-    min-height: 40px;
-    z-index: 1;
-  }
-}
 
 /* "Jump to Fight" (arcade-versus.ts, tour.ts via jumpToFightChip in dom.ts): out of sight until keyboard focus, then a small chip over the top-left of the picker. */
 #menu :is(#arcadePick, #tourPick) .vsJumpFight:not(:focus-visible) {

@@ -219,10 +219,6 @@
   box-sizing: border-box;
   line-height: 36px;
 }
-@media (pointer: coarse) {
-  #menu .guideBack { min-height: 48px; line-height: 40px; }
-  .guideKey { padding: 0.25em 0.6em; }
-}
 @media (max-height: 500px) {
   .guideCards { grid-template-columns: repeat(auto-fill, minmax(13.5em, 1fr)); }
   .guideWheel { flex-basis: min(15em, 54vh); }
