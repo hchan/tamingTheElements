@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+shipped: triaged 2026-11-27 (idea-b44): 4 items fixed, 2 phone items obsolete, Wispera halo tracked in qa-r46 (b), 2 open items filed (tour-card-portrait-consistency, menu-showcase-left-dragon-crop)
 triaged: c (2026-11-21; open items are art only: Wispera/menu matte halo, Tour card portraits, moving Air clouds)
 added: 2026-11-15
 ---
