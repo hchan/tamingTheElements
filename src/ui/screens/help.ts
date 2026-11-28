@@ -127,6 +127,8 @@ function collapsible(cls: string, id: string, title: string, open: boolean, body
   sum.append(h);
   const top = el('button', 'helpTop clickable', 'Back to top');
   top.setAttribute('type', 'button');
+  // Six identical "Back to top" buttons: name each by its section (visible text stays first, WCAG label-in-name).
+  top.setAttribute('aria-label', `Back to top, from ${title}`);
   top.addEventListener('click', () => {
     const t = document.getElementById('helpTitle');
     if (t) focusHeading(t);
