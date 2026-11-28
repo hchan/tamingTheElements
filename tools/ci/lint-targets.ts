@@ -1,4 +1,5 @@
 /** Pure helpers for the changed-files lint in `gate:commit` (full lint stays for `gate:push`, `--full` and config changes). */
+// tools/ is linted since idea-b10 (eslint.config.js tools block: no type info, relaxed rules), so tool files need no special case here.
 const LINT_EXT = /\.(ts|tsx|js|cjs|mjs)$/;
 const FULL_LINT_RE = [/^eslint\.config\.[^/]*$/, /(^|\/)tsconfig[^/]*\.json$/, /^package\.json$/, /^pnpm-lock\.yaml$/];
 

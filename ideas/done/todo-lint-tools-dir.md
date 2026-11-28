@@ -11,3 +11,6 @@ added: 2026-11-27
 - Size: M
 - Sim-blocked: no
 - Shared files: eslint.config.*, package.json (lint script)
+
+- Status: done
+- Shipped: tools/**/*.{ts,mts,mjs,cjs} is now linted (untyped, relaxed rules block in eslint.config.js); 28 findings fixed; docs/TESTING.md and lint-targets.ts note it.

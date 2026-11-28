@@ -2,8 +2,6 @@
 // Run with `pnpm docs:gen`. tests/repo/docs-tables.test.ts fails when the doc is stale.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ABILITIES_A } from '../../src/core/data/abilities-a';
-import { ABILITIES_B } from '../../src/core/data/abilities-b';
 import { ALL_ABILITIES } from '../../src/core/data/abilities-all';
 import { CHAPTERS } from '../../src/core/data/chapters';
 import type { Objective } from '../../src/core/data/chapters';

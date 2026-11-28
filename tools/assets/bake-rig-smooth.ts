@@ -243,7 +243,9 @@ function rasterTri(
   bright: number,
   add: boolean,
 ): void {
-  let [a, b, c] = [i0, i1, i2];
+  const a = i0;
+  let b = i1;
+  let c = i2;
   const E = (p: number, q: number, x: number, y: number): number => ((vx[q] ?? 0) - (vx[p] ?? 0)) * (y - (vy[p] ?? 0)) - ((vy[q] ?? 0) - (vy[p] ?? 0)) * (x - (vx[p] ?? 0));
   let area = E(a, b, vx[c] ?? 0, vy[c] ?? 0);
   if (area === 0) return;
