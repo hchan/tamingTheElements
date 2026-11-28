@@ -37,17 +37,16 @@ function fakeScene(preloaded = false) {
 
 describe('ring art path choice', () => {
   it('uses a plate only for a plated status that is ready', () => {
-    expect(ringPath(5, 'ready')).toBe('texture');
-    expect(ringPath(10, 'ready')).toBe('texture');
+    for (const st of [5, 6, 7, 9, 10]) expect(ringPath(st, 'ready')).toBe('texture');
     for (const s of ['idle', 'loading', 'error', undefined] as const) expect(ringPath(5, s)).toBe('procedural');
-    for (const st of [6, 7, 9]) expect(ringPath(st, 'ready')).toBe('procedural');
+    for (const st of [1, 8]) expect(ringPath(st, 'ready')).toBe('procedural');
   });
 
   it('loads lazily once, falls back until loaded, then switches to the texture', () => {
     const f = fakeScene();
     const art = createRingArt(f.scene, '/base');
     expect(f.queued).toEqual([]);
-    expect(art.path(6)).toBe('procedural');
+    expect(art.path(1)).toBe('procedural');
     expect(f.queued).toEqual([]);
     expect(art.path(5)).toBe('procedural');
     expect(art.path(5)).toBe('procedural');

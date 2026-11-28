@@ -1,12 +1,15 @@
 import type Phaser from 'phaser';
 
 /**
- * Optional painted plates for the feet rings (idea status-effect-ring-art): freeze (status 5) and daze (10). A plate is loaded
+ * Optional painted plates for the feet rings (idea status-effect-ring-art): freeze (5), slow (6), speed (7), tide (9) and daze (10). A plate is loaded
  * lazily the first time its status is on screen; until it is ready, or if it fails to load, the procedural ring (status-ring.ts)
  * is drawn. Presentation only. Art: public/assets/img/fx/status/, tools/assets/status-ring/.
  */
 export const RING_ART: Readonly<Record<number, { readonly key: string; readonly url: string }>> = {
   5: { key: 'status-ring-freeze', url: 'assets/img/fx/status/freeze.png' },
+  6: { key: 'status-ring-slow', url: 'assets/img/fx/status/slow.png' },
+  7: { key: 'status-ring-speed', url: 'assets/img/fx/status/speed.png' },
+  9: { key: 'status-ring-tide', url: 'assets/img/fx/status/tide.png' },
   10: { key: 'status-ring-daze', url: 'assets/img/fx/status/daze.png' },
 };
 
