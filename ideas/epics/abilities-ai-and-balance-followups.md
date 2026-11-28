@@ -30,7 +30,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [void-boss-retune](../brainstorm/void-boss-retune.md): Void boss retune. Hero win rates against the Void on Normal and with partners are too low.
 - [3v3-balance-and-round-length](../brainstorm/3v3-balance-and-round-length.md): 3v3 balance and round length. At SIM_VERSION 77 (measured by the FG-RL planner, legacy 12, 4 seeds, 264 matches, report only) Arcade 3v3 race win rates span 0.114-0.750, the round 
 - [pax-speed-10-vs-5](../done/pax-speed-10-vs-5.md): Pax speed 10 versus 5. data/characters.ts line 27 gives Pax speed 10 while other docs and the legacy data say 5.
-- [dash-parry-weather-usage](../brainstorm/dash-parry-weather-usage.md): Dash, Parry, Weather and Charge usage metrics. ability:usage covers the two ability slots only.
+- [dash-parry-weather-usage](../done/dash-parry-weather-usage.md): Dash, Parry, Weather and Charge usage metrics. ability:usage covers the two ability slots only.
 - [weather-secondary-effects](../brainstorm/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
 - [backline-support-abilities](../brainstorm/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
@@ -82,7 +82,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-5 Weather, parry and support abilities
 
-- Members: [dash-parry-weather-usage](../brainstorm/dash-parry-weather-usage.md), [weather-secondary-effects](../brainstorm/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../brainstorm/backline-support-abilities.md), [run-away-run-towards](../in-progress/run-away-run-towards.md)
+- Members: [dash-parry-weather-usage](../done/dash-parry-weather-usage.md), [weather-secondary-effects](../brainstorm/weather-secondary-effects.md), [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md), [backline-support-abilities](../brainstorm/backline-support-abilities.md), [run-away-run-towards](../in-progress/run-away-run-towards.md)
 - Size: L
 - Shared files: src/core/data/abilities*, src/core/sim/*, ability docs
 - Flags: SIM, PC
