@@ -16,9 +16,10 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
   const arenaBox = await page.locator('#trainingArena').boundingBox();
   const panelBox = await page.locator('#trainingPanel').boundingBox();
   const keysBox = await page.locator('#trainingInput').boundingBox();
-  expect(panelBox!.y + panelBox!.height).toBeLessThanOrEqual(720);
-  expect(keysBox!.y + keysBox!.height).toBeLessThanOrEqual(720);
-  expect(panelBox!.x).toBeGreaterThanOrEqual(arenaBox!.x + arenaBox!.width - 1);
+  if (!arenaBox || !panelBox || !keysBox) throw new Error('training layout boxes missing');
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(720);
+  expect(keysBox.y + keysBox.height).toBeLessThanOrEqual(720);
+  expect(panelBox.x).toBeGreaterThanOrEqual(arenaBox.x + arenaBox.width - 1);
   await page.locator('[data-row=infiniteMeter]').click();
   await expect(page.locator('[data-row=infiniteMeter]')).toHaveText('Infinite meter: On');
   await page.keyboard.down('ArrowRight');
