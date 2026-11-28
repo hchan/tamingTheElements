@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 ---
 
@@ -14,3 +14,5 @@ In 77 px slots the 'Weather 3%' and 'Super 2%' text is about 9 px, and the Trap 
 Partly done 2026-11-13: Charge slot is always present (dimmed when disabled), so slots no longer shift. Open: tiny labels, murky icons, cmd 0 click check.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Done 2026-11-28 (idea-b59): label strip 24% to 30% of the box and label font 12 to 14 px (about 23 px strip). Still open: murky Trap/Cleanse icons (art sheet) and cmd 0 click check (touch overlay handles those keys).
