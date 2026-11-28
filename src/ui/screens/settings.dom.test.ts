@@ -295,6 +295,8 @@ describe('applyUiScale / loadSave', () => {
     await mountWith(fakeStore());
     expect(checked('touchSize')).toBe('auto');
     expect(checked('touchSide')).toBe('right');
+    expect(radios('touchSize')[0]?.closest('[role=radiogroup]')?.getAttribute('aria-label')).toBe('Button size');
+    expect(radios('touchSide')[0]?.closest('[role=radiogroup]')?.getAttribute('aria-label')).toBe('Button side');
     for (const r of [...radios('touchSize'), ...radios('touchSide')])
       expect(r.closest('label')?.textContent.trim()).not.toBe('');
     const set = (name: string, value: string): void => {

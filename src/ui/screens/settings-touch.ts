@@ -5,6 +5,18 @@ import { el } from '../dom';
 export function touchGroup(current: TouchLayout): HTMLElement {
   const set = el('fieldset', 'settingsGroup');
   set.append(el('legend', 'heading', 'On-screen buttons'));
+  const groups = new Map<string, HTMLElement>();
+  const groupFor = (name: string): HTMLElement => {
+    let g = groups.get(name);
+    if (!g) {
+      g = el('div');
+      g.setAttribute('role', 'radiogroup');
+      g.setAttribute('aria-label', name === 'touchSize' ? 'Button size' : 'Button side');
+      groups.set(name, g);
+      set.append(g);
+    }
+    return g;
+  };
   const add = (name: string, value: string, label: string, checked: boolean): void => {
     const row = el('label', 'settingsOption');
     const input = el('input');
@@ -13,7 +25,7 @@ export function touchGroup(current: TouchLayout): HTMLElement {
     input.value = value;
     input.checked = checked;
     row.append(input, ` ${label}`);
-    set.append(row);
+    groupFor(name).append(row);
   };
   add('touchSize', 'auto', 'Size: automatic (large when a touch screen is present)', current.size === 'auto');
   add('touchSize', 'large', 'Size: large', current.size === 'large');
