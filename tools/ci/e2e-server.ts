@@ -63,6 +63,44 @@ async function portHolders(port: string): Promise<string> {
   return parts.join('; ');
 }
 
+/** Runs `vite build` and resolves with its exit code; `setChild` hands the process to the caller so a stop can kill it. */
+function runBuild(viteBin: string, mode: string, outDir: string, base: string, setChild: (c: ChildProcess) => void): Promise<number> {
+  return new Promise<number>((res) => {
+    const b = spawn(process.execPath, [viteBin, 'build', '--mode', mode, '--outDir', outDir, '--base', base, '--emptyOutDir'], {
+      stdio: ['ignore', 'inherit', 'inherit'],
+    });
+    setChild(b);
+    b.on('error', () => res(1));
+    b.on('exit', (code, signal) => res(code ?? (signal ? 1 : 0)));
+  });
+}
+
+/** Moves an oversized supervisor log aside (to `.1`) so it stays bounded. */
+function rotateLog(logFile: string): void {
+  try {
+    if (statSync(logFile).size > LOG_ROTATE_BYTES) renameSync(logFile, `${logFile}.1`);
+  } catch {
+    // no log yet
+  }
+}
+
+/**
+ * Parent gone: Playwright stops the group itself on a normal end, but a SIGKILLed runner leaves nothing to stop us.
+ * Its stdin pipe closes then. /dev/null, files and TTYs are not watched (manual runs keep working).
+ */
+function watchParent(env: Env, stop: (reason: string) => void): void {
+  if (env['TTE_E2E_SERVER_WATCH_PARENT'] === '0') return;
+  try {
+    const st = fstatSync(0);
+    if ((st.isFIFO() || st.isSocket()) && !isatty(0)) {
+      process.stdin.resume();
+      for (const ev of ['end', 'close', 'error'] as const) process.stdin.on(ev, () => stop('parent gone (stdin closed)'));
+    }
+  } catch {
+    // no stdin: nothing to watch
+  }
+}
+
 export async function main(argv: readonly string[], env: Env = process.env): Promise<void> {
   const { port, mode, outDir: outArg, base } = parseServerArgs(argv, env);
   const timing = timingFrom(env);
@@ -70,11 +108,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   const logFile = logPathFor(env);
   const viteBin = viteBinPath(env);
   mkdirSync(dirname(logFile), { recursive: true });
-  try {
-    if (statSync(logFile).size > LOG_ROTATE_BYTES) renameSync(logFile, `${logFile}.1`);
-  } catch {
-    // no log yet
-  }
+  rotateLog(logFile);
   // Playwright may be gone when we write; the log file still gets every line.
   process.stdout.on('error', noop);
   process.stderr.on('error', noop);
@@ -120,29 +154,12 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   };
   for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) process.on(sig, () => stop(sig));
 
-  // Parent gone: Playwright stops the group itself on a normal end, but a SIGKILLed runner leaves nothing to stop us.
-  // Its stdin pipe closes then. /dev/null, files and TTYs are not watched (manual runs keep working).
-  if (env['TTE_E2E_SERVER_WATCH_PARENT'] !== '0') {
-    try {
-      const st = fstatSync(0);
-      if ((st.isFIFO() || st.isSocket()) && !isatty(0)) {
-        process.stdin.resume();
-        for (const ev of ['end', 'close', 'error'] as const) process.stdin.on(ev, () => stop('parent gone (stdin closed)'));
-      }
-    } catch {
-      // no stdin: nothing to watch
-    }
-  }
+  watchParent(env, stop);
 
   // Build once (async, so signals are still handled while it runs).
   const started = Date.now();
-  const buildCode = await new Promise<number>((res) => {
-    const b = spawn(process.execPath, [viteBin, 'build', '--mode', mode, '--outDir', outDir, '--base', base, '--emptyOutDir'], {
-      stdio: ['ignore', 'inherit', 'inherit'],
-    });
+  const buildCode = await runBuild(viteBin, mode, outDir, base, (b) => {
     child = b;
-    b.on('error', () => res(1));
-    b.on('exit', (code, signal) => res(code ?? (signal ? 1 : 0)));
   });
   child = undefined;
   if (stopping) return;
