@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GAMEPAD_ROWS, SYSTEM_ROWS } from './help-controls';
-import { ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
+import { GAMEPAD_NOTE, PRACTICE_COPY, ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
 
 describe('help static copy and tables', () => {
   it('gamepad rows are non-empty with unique actions and keys', () => {
@@ -35,6 +35,11 @@ describe('help static copy and tables', () => {
     const text = MODES_COPY.join(' ');
     for (const w of ['World Tour', 'Versus', 'Online']) expect(text).toContain(w);
     expect(text).not.toMatch(/\b(Classic|Arcade|ruleset|Capture)\b/);
+  });
+
+  it('practice and gamepad copy avoid banned words', () => {
+    expect(`${PRACTICE_COPY} ${GAMEPAD_NOTE}`).not.toMatch(/\b(Classic|Arcade|ruleset|Capture)\b/i);
+    expect(PRACTICE_COPY.startsWith('Practice')).toBe(true);
   });
 
   it('arena copy names all five elements and ends the intro with a colon', () => {

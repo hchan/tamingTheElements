@@ -61,3 +61,14 @@ test('Help at 1280x720: the Jump to label has its own line, then six chips in on
   if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/help-1280.png` });
   await testInfo.attach('help-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
+
+test('Help Ways to play links Practice', async ({ page }) => {
+  await page.goto('/?seed=7#help');
+  await waitForRoute(page, '#help');
+  await page.locator('nav.helpJump').getByRole('button', { name: 'Ways to play', exact: true }).click();
+  const link = page.locator('p.helpPracticeLink a');
+  await expect(link).toBeVisible();
+  await page.screenshot({ path: '.scratch/help-practice.png' });
+  await link.click();
+  await waitForRoute(page, '#tutorial');
+});

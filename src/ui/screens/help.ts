@@ -11,7 +11,9 @@ import {
   ARENA_SHAPES,
   KEY_WORDS,
   LESSONS,
+  GAMEPAD_NOTE,
   MODES_COPY,
+  PRACTICE_COPY,
   PICKER_STEPS,
   actionBarKeys,
 } from './help-guide';
@@ -178,13 +180,18 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
     li.append(` ${k.name}`);
     bar.append(li);
   }
-  body.push(bar);
+  body.push(bar, el('p', 'helpGamepadNote', GAMEPAD_NOTE));
   return collapsible('helpPanel helpLessons', 'helpLessonsHeading', 'How to fight', true, body);
 }
 
 /** The menu entries in words, plus teams and the Snag rope. */
 function modesSection(): HTMLElement {
   const body: Node[] = MODES_COPY.map((t) => el('p', undefined, t));
+  const practice = el('p', 'helpPracticeLink');
+  const pa = el('a', 'clickable', 'Practice');
+  pa.setAttribute('href', '#tutorial');
+  practice.append(pa, PRACTICE_COPY.slice('Practice'.length));
+  body.push(practice);
   body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_DESCRIPTION}`));
   body.push(el('p', undefined, `${FIRE_BLAST_NAME} (Sindarosa): ${FIRE_BLAST_FALLOFF}`));
   return collapsible('helpPanel helpModes', 'helpModesHeading', 'Ways to play', false, body);

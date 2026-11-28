@@ -28,6 +28,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('li[data-route="tutorial"] a')?.contains(chips[0] ?? null)).toBe(true);
   });
 
+  it('Ways to play links Practice, and How to fight points gamepad players at the pad table', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const link = root.querySelector('section.helpModes p.helpPracticeLink a');
+    expect(link?.getAttribute('href')).toBe('#tutorial');
+    expect(root.querySelector('section.helpModes p.helpPracticeLink')?.textContent).toMatch(/idle foe/);
+    expect(root.querySelector('section.helpLessons p.helpGamepadNote')?.textContent).toMatch(/gamepad.*right bumper.*Gamepad table/i);
+  });
+
   it('Tab wraps inside the page', () => {
     const root = document.createElement('div');
     document.body.append(root);

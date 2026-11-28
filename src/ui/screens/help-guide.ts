@@ -83,6 +83,11 @@ export const MODES_COPY: readonly string[] = [
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
 
+/** Practice (Help > Practice, route `tutorial`): lessons over a real fight with an idle foe. The page links it by name. */
+export const PRACTICE_COPY = 'Practice: learn the moves against an idle foe that never hits back.';
+/** Under the action bar: the pad has no numbered boxes, so point at its table. */
+export const GAMEPAD_NOTE = 'On a gamepad: A attacks, right bumper dashes. The Gamepad table in Controls has the rest.';
+
 /** The "Reading the arena" section: shapes, floor patches, badges, weather and meters. */
 export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';
 export const ARENA_PATCH_INTRO = 'Floor tiles help only a hero of the same element:';

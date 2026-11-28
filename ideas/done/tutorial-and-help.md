@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 
@@ -22,3 +22,7 @@ Add: update the tutorial and Help for new abilities as they ship (roster24 inclu
 ## Progress (2026-11-28)
 
 Per-hero move list now shows each move's name, kind, what it does and a Try tip (`help-hero-moves.ts`, rendered by the Moves panel in `help-moves.ts`). Still open: interactive practice dummy, gamepad variants of the first-run card.
+
+## Shipped (2026-11-28)
+
+Help > Ways to play links Practice (route `tutorial`) and How to fight carries a gamepad note pointing at the Gamepad table. Still open: interactive practice steps on Help itself, gamepad variant of the first-run card.
