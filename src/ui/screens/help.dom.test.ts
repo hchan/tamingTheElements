@@ -3,14 +3,31 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
+import { setTutorialDone } from '../../game/platform/tutorial-setting';
 import { expectTabWraps } from '../tab-wrap-kit';
 
 afterEach(() => {
+  localStorage.clear();
   document.body.replaceChildren();
   setBindings(DEFAULT_BINDINGS);
 });
 
 describe('helpScreen (DOM)', () => {
+  it('shows a Done chip on Practice only after the lessons were finished', () => {
+    const mountHelp = (): HTMLElement => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      helpScreen().mount(root);
+      return root;
+    };
+    expect(mountHelp().querySelector('[data-testid="practiceDone"]')).toBeNull();
+    setTutorialDone(true);
+    const root = mountHelp();
+    const chips = root.querySelectorAll('[data-testid="practiceDone"]');
+    expect(chips).toHaveLength(1);
+    expect(root.querySelector('li[data-route="tutorial"] a')?.contains(chips[0] ?? null)).toBe(true);
+  });
+
   it('Tab wraps inside the page', () => {
     const root = document.createElement('div');
     document.body.append(root);

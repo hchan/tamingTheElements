@@ -23,6 +23,4 @@ Owner wants Help to teach by doing: click action 1 and see it hit a dummy, see t
 - Player-facing words follow the menu rules (Snag, never Capture or ruleset).
 - e2e: smoke path through the lessons plus a persistence check after reload.
 
-Status: partly built: slice 1 merged (#tutorial route, src/game/app/tutorial*.ts); persistence, Escape handling, melee ring and per-hero lessons remain.
-
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+Status: partly built: slice 1 and 2 merged (#tutorial route, src/game/app/tutorial*.ts); tutorialDone persists in localStorage (tutorial-setting.ts), Escape on #tutorial returns to Help (leaveOnEscape, tested), Help shows a Done chip on Practice after completion (idea-b107). Remaining: melee reach ring on the dummy lesson, per-hero lessons.
