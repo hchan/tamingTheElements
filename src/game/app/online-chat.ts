@@ -3,6 +3,7 @@
 import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
 import { actionForCode, getBindings } from '../platform/input/bindings';
+import { createChatEmoteRow } from './chat-emote-row';
 import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
@@ -87,6 +88,8 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   let reconnect = false;
   const channel = new ChatChannel({ sendChat: (t) => client?.sendChat(t) }, now);
   parent.append(view.root);
+  const emotes = createChatEmoteRow((t) => { sendText(t); });
+  view.root.querySelector('#chatPanel')?.append(emotes.root);
   const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
 
   const updateInput = (): void => {
@@ -97,6 +100,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
             : away ? CHAT_TEXT.away
               : undefined;
     view.setInputEnabled(off === undefined, off);
+    emotes.setEnabled(off === undefined);
   };
   // Friends-first: a relay without chat (WELCOME caps bit0 = 0, e.g. 1.0.0) gets no dock at all, so the Online screens look unchanged.
   const refreshDock = (): void => {
@@ -109,7 +113,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     log.opened();
   };
   view.root.querySelector('#chatToggle')?.addEventListener('click', () => { if (view.isOpen()) log.opened(); });
-  view.onSend((text) => {
+  const sendText = (text: string): boolean => {
     const r = channel.send(text);
     switch (r.kind) {
       case 'sent':
@@ -122,7 +126,8 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       case 'unavailable': view.setNote(CHAT_TEXT.notSent); return false;
       default: return false;
     }
-  });
+  };
+  view.onSend(sendText);
   view.onMute((m) => { channel.setMuted(m); });
   view.onFilter((on) => { channel.setFilter(on); });
 
