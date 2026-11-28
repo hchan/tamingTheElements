@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # Remove global copy of progress-of-ideas skill
 
 - Goal: Only one copy of progress-of-ideas-getting-done-and-merges exists, the repo one.

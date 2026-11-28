@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # Per-hour progress snapshot for the progress skill
 
 - Goal: A script writes an hourly snapshot (merges, ideas moved to done, folder counts) that the progress-of-ideas skill reads, so history survives and the skill stays fast.

@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # Opus ranking of the ~86 sim-changing ideas
 
 - Goal: A ranked, ordered list of sim-changing ideas so one sim agent at a time works through them.

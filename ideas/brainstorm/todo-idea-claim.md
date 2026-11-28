@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # Atomic idea claim step (pnpm idea:claim)
 
 - Goal: Stop builders duplicating work (size-check-stale-dist shipped four times, qa-stat-mismatch three times).

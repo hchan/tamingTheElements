@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-27
+---
+
 # Auto-queue helper for finished wt-* branches
 
 - Goal: Finished wt-* branches with commits not on main and in no merge chain get appended to the next chain automatically, instead of sitting unmerged.
