@@ -119,6 +119,8 @@ describe('stop-agent-pool hook', () => {
     g('commit', '-q', '--allow-empty', '-m', 'one');
     g('commit', '-q', '--allow-empty', '-m', 'two');
     g('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    mkdirSync(join(repo, '.git/logs/refs/remotes'), { recursive: true });
+    writeFileSync(join(repo, '.git/logs/refs/remotes/origin/main'), `0 0 t <t@t> ${Math.floor(Date.parse('2026-11-27T02:05:00Z') / 1000)} +0000\tfetch: x\n`);
     const now = String(Date.parse('2026-11-28T09:00:00Z'));
     const extra = { CLAUDE_PROJECT_DIR: repo, TTE_NOW_MS: now, TZ: 'UTC' };
     expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('Agent pool low');
