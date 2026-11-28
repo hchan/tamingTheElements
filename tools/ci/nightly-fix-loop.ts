@@ -20,6 +20,26 @@ import { tierOf } from './test-tiers';
 /** Report context of this process's one fix run: the branch name unpushed fixes are kept under (the error tails live in nightly-fix-state.ts). */
 let keptName = '';
 
+/** The collected nightly-results.json, or undefined when missing or unparsable. */
+function readResultsJson(d: FixDeps): unknown {
+  try {
+    return JSON.parse(readFileSync(join(d.statusDir, 'nightly-results.json'), 'utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The dry run's plan printout: nothing is launched or pushed. */
+function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: string, fixWt: string, mergeWt: string): void {
+    d.out(`nightly:fix dry run for ${sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
+    d.out(`  first: ONE retry of all ${String(failures.length)} distinct red(s) via the router (--pc), then tier: flaky-on-retry and P2 reds never block (no real P0/P1 red = clean push); every real red is worked one at a time, P0/P1 first, with no round cap (stops: green, the 07:00 hard stop, no progress, the night spend cap ${String(NIGHT_SPEND_CAP_USD)} USD at ${String(ROUND_BUDGET_USD)} USD per round)\n`);
+    d.out(`  worktree: git worktree add -B ${branch} ${fixWt} ${sha.slice(0, 7)} (the tested commit; then pnpm install --frozen-lockfile --prefer-offline)\n`);
+    for (const f of failures) {
+      d.out(`--- ${f.file}: ${f.title}\n  claude ${claudeArgs('<prompt>').slice(2).join(' ')}\n  re-run: corepack ${rerunArgs(f.file).join(' ')} (PC only)\n${buildPrompt(f, 1, '')}\n`);
+    }
+    d.out(`  verify: per round merge --no-ff ${branch} onto the tested commit in a detached ${mergeWt} ("${mergeSubject('<what>')}"), conflict-marker grep, the fixed specs re-run on the merged commit (--pc, PC only), corepack pnpm gate:commit, and a FULL e2e of the merged tree when the diff leaves those specs (no round cap; loops until green or the 07:00 hard stop); then merge into local main and, only if everything is green and the night is complete, git push origin <merged sha>:main (no force)\n`);
+}
+
 export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: FailureResult[], life: Life): number {
   const st = readStatus(d.statusDir);
   if (!shouldRun(st) || !st) {
@@ -34,12 +54,7 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
     d.out(`nightly:fix: ${st.sha.slice(0, 7)} was already handled (see nightly:status)\n`);
     return 0;
   }
-  let json: unknown;
-  try {
-    json = JSON.parse(readFileSync(join(d.statusDir, 'nightly-results.json'), 'utf8')) as unknown;
-  } catch {
-    json = undefined;
-  }
+  const json = readResultsJson(d);
   const failures = extractFailures(json, dedupeRefs(st.unrecorded));
   const fixWt = resolve(d.repo, FIX_WT);
   const mergeWt = resolve(d.repo, MERGE_WT);
@@ -56,13 +71,7 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
     return 0;
   };
   if (dry) {
-    d.out(`nightly:fix dry run for ${st.sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
-    d.out(`  first: ONE retry of all ${String(failures.length)} distinct red(s) via the router (--pc), then tier: flaky-on-retry and P2 reds never block (no real P0/P1 red = clean push); every real red is worked one at a time, P0/P1 first, with no round cap (stops: green, the 07:00 hard stop, no progress, the night spend cap ${String(NIGHT_SPEND_CAP_USD)} USD at ${String(ROUND_BUDGET_USD)} USD per round)\n`);
-    d.out(`  worktree: git worktree add -B ${branch} ${fixWt} ${st.sha.slice(0, 7)} (the tested commit; then pnpm install --frozen-lockfile --prefer-offline)\n`);
-    for (const f of failures) {
-      d.out(`--- ${f.file}: ${f.title}\n  claude ${claudeArgs('<prompt>').slice(2).join(' ')}\n  re-run: corepack ${rerunArgs(f.file).join(' ')} (PC only)\n${buildPrompt(f, 1, '')}\n`);
-    }
-    d.out(`  verify: per round merge --no-ff ${branch} onto the tested commit in a detached ${mergeWt} ("${mergeSubject('<what>')}"), conflict-marker grep, the fixed specs re-run on the merged commit (--pc, PC only), corepack pnpm gate:commit, and a FULL e2e of the merged tree when the diff leaves those specs (no round cap; loops until green or the 07:00 hard stop); then merge into local main and, only if everything is green and the night is complete, git push origin <merged sha>:main (no force)\n`);
+    printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
     return 0;
   }
   const sh = (cwd: string, cmd: string, args: string[], timeout?: number, env: Env = d.env): FixRun => d.run(cmd, args, cwd, env, timeout);
