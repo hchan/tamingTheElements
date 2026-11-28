@@ -268,7 +268,7 @@ describe('ccParts', () => {
         const o = makeCcOut();
         const n = ccParts('reel', BOX, 4, 40, reduced, 'full', 0, o);
         expect(n).toBe(4);
-        expect(o.nSegs).toBe(8);
+        expect(o.nSegs).toBe(12);
         expect(o.parts[0]?.size ?? 0).toBeGreaterThan(BOX.w * 0.18 * 1.2);
       }
     });
@@ -437,6 +437,17 @@ describe('hard-CC body kinds (iced, downed, silenced, dazed)', () => {
     ccParts('silenced', BOX, 5, 40, false, 'full', 0, s);
     expect(s.nSegs).toBeGreaterThanOrEqual(27); // double ring plus slashes
     expect(Math.max(...s.parts.slice(0, s.nParts).map((p) => p.size))).toBeGreaterThan(BOX.w * 0.5); // filled disc behind the seal
+  });
+  it('the silenced seal ring is round, not a diamond', () => {
+    const s = makeCcOut();
+    ccParts('silenced', BOX, 5, 40, false, 'full', 0, s);
+    const n = 16; // the outer ring is the first band: a circle of radius r
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < n; i++) { cx += s.lines[i * 6] as number; cy += s.lines[i * 6 + 1] as number; }
+    cx /= n; cy /= n;
+    const d = Array.from({ length: n }, (_, i) => Math.hypot((s.lines[i * 6] as number) - cx, (s.lines[i * 6 + 1] as number) - cy));
+    expect((Math.max(...d) - Math.min(...d)) / Math.max(...d)).toBeLessThan(0.04); // a diamond (triangle wave) is ~0.29
   });
   it('iced hides the idle auras like a freeze', () => {
     expect(ccSuppress('iced')).toBe(2);

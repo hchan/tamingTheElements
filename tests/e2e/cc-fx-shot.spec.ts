@@ -45,7 +45,7 @@ for (const c of CASES) {
     const k = box.width / 1280;
     const cx = box.x + (at.x + at.w / 2 - at.cam.scrollX) * at.cam.camZoom * k;
     const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
-    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 160), y: Math.max(0, cy - 150), width: 320, height: 220 } });
+    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 160), y: Math.max(0, cy - 190), width: 320, height: 260 } });
     await test.info().attach(`cc-${c.name}`, { body, contentType: 'image/png' });
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
