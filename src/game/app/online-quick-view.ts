@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { withSub } from '@ui/subline';
 import '@ui/styles/online-screen.css';
+import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
@@ -134,6 +135,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const live = state === 'playing';
       if (live !== root.classList.contains('onlineLive')) setPanel(false);
       root.classList.toggle('onlineLive', live);
+      root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
       intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;

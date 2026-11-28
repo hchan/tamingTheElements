@@ -358,6 +358,19 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
   expect(JSON.stringify(rig.events)).not.toContain('gg from');
   await testInfo.attach('result-a', { body: await a.screenshot(), contentType: 'image/png' });
   await testInfo.attach('result-b', { body: await b.screenshot(), contentType: 'image/png' });
+  // The finished arena sits BELOW the controls row and inside the viewport: Play again and Back never cover it, and the final frame is not pushed off screen.
+  for (const p of [a, b]) {
+    const vh = p.viewportSize()?.height ?? 0;
+    await expect(async () => {
+      const again = await p.locator('#quickAgain').boundingBox();
+      const back = await p.locator('#quickBack').boundingBox();
+      const game = await p.locator('#game canvas').boundingBox();
+      expect(again && back && game, 'controls and arena boxes').toBeTruthy();
+      const controlsBottom = Math.max((again?.y ?? 0) + (again?.height ?? 0), (back?.y ?? 0) + (back?.height ?? 0));
+      expect(game?.y ?? 0, 'arena starts below the controls').toBeGreaterThanOrEqual(controlsBottom - 1);
+      expect((game?.y ?? 0) + (game?.height ?? 0), `arena ends inside the viewport ${JSON.stringify({ again, back, game, vh })}`).toBeLessThanOrEqual(vh + 1);
+    }).toPass();
+  }
 });
 
 // Long gate (two pages, about 1 min, estimate; two browsers). With relay chat off (default, like relay 1.0.0) there is no dock at all, and the match still finishes
