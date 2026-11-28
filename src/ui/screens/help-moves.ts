@@ -1,4 +1,4 @@
-import { CHARACTERS, isLegacyCharacter, isReleased, type CharacterId } from '@core/index';
+import { CHARACTERS, isLegacyCharacter, isReleased, type CharacterId } from '@core/menu-index';
 import { el } from '../dom';
 import { ELEMENT_ORDER, heroProfile, heroesByElement } from './hero-info';
 
