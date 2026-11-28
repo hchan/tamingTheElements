@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ Unmerged finished test-only branches (one new *.test.ts each, no src changes). N
 
 All: no duplicates, no shared files, no src/core or goldens.
 Next step: merge via merge:queue (enqueue game3). Drops: none.
+
+Done 2026-11-28: all listed branches cherry-picked onto wt-merge-gapuf (name collisions with main kept as sibling *-gap<sha>.test.ts files; ui11 kept as dom-nav-ui11.dom.test.ts).

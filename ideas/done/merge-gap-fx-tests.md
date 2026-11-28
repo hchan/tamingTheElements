@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ Unmerged finished test-only branches (one new *.test.ts each, no src changes). N
 - wt-gap-game17 97f035d2: labelHintAlpha tests (terrain-view-hint.test.ts). Queued. Dup: no.
 
 Next step: merge via merge:queue (enqueue fx8 first). Drops: none.
+
+Done 2026-11-28: all listed branches cherry-picked onto wt-merge-gapuf (name collisions with main kept as sibling *-gap<sha>.test.ts files; ui11 kept as dom-nav-ui11.dom.test.ts).
