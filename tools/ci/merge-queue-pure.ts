@@ -72,10 +72,10 @@ export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolea
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));
 
-/** Cheap check commands (as `corepack` args): typecheck, plus eslint on the changed lintable files that still exist. */
+/** Cheap check commands (as `corepack` args): typecheck, depcruise (core-only-via-index slips past typecheck), plus eslint on the changed lintable files that still exist. */
 export function cheapCheckSteps(changed: readonly string[], exists: (p: string) => boolean): string[][] {
   const lint = changed.filter((p) => /\.(ts|tsx|mts|cjs|js|mjs)$/.test(p) && exists(p));
-  const steps = [['pnpm', 'typecheck']];
+  const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
   return steps;
 }
