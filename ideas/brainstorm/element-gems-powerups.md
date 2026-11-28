@@ -21,7 +21,7 @@ Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on
 
 Water, earth, air and void lists are still to design. They should stay in character: ice shards that split, a boulder that rolls through, a gust that pulls, and so on.
 
-Design settled 2026-11-27 (G0): see [element-gems-design](element-gems-design.md). The questions below are answered there.
+Design settled 2026-11-27 (G0): see [element-gems-design](../done/element-gems-design.md). The questions below are answered there.
 
 ## Open design questions (answered in the design note)
 
