@@ -76,6 +76,19 @@ const submit = async (): Promise<void> => {
 };
 
 describe('settingsScreen (DOM)', () => {
+  it('tab order follows the page: sections first, then Back, then Save last', async () => {
+    await mountWith(fakeStore());
+    const order = [...form().querySelectorAll('summary, input, button, a[href]')];
+    const idx = (n: Element | null): number => (n ? order.indexOf(n) : -1);
+    const back = form().querySelector('.settingsBar a.menuLink');
+    const save = form().querySelector('.settingsBar button[type="submit"]');
+    const firstSummary = form().querySelector('summary');
+    expect(idx(firstSummary)).toBeGreaterThanOrEqual(0);
+    expect(idx(back)).toBeGreaterThan(idx(firstSummary));
+    expect(idx(save)).toBe(order.length - 1);
+    expect(idx(save)).toBeGreaterThan(idx(back));
+  });
+
   it('shows Loading, then the form with each radio group at the saved value', async () => {
     const store = fakeStore({
       ...newEmptyState(),
@@ -261,7 +274,7 @@ describe('settings sections', () => {
     expect(document.querySelector('h1 + p.settingsIntro')?.textContent).toContain('Press Save');
     expect(document.getElementById('settingsControls')?.querySelector('a.menuLink[href="#keyBindings"]')).not.toBeNull();
     expect(form().querySelector('.settingsBar a.menuLink')?.textContent).toBe('Back');
-    expect(form().firstElementChild?.className).toBe('settingsBar');
+    expect(form().lastElementChild?.className).toBe('settingsBar');
     expect(form().querySelector('.settingsBar')?.firstElementChild?.textContent).toBe('Back');
     expect(form().querySelector('.settingsBar button[type="submit"]')?.textContent).toBe('Save');
     expect(

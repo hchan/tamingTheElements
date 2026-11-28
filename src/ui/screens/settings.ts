@@ -419,7 +419,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       gameSpeedControls(),
       accessibilityGroup(save),
     );
-    form.append(bar, status, audio, controls, display, advanced);
+    form.append(status, audio, controls, display, advanced, bar);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const values = readForm(form);
