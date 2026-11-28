@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: mired gets three head-height muck drips, long stun gets bigger stars plus a halo ring (cc-fx-parts.ts), static in reduced motion, tests pin both
 added: 2026-11-27
 ---
 

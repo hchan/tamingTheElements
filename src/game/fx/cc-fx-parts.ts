@@ -111,7 +111,9 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
   switch (kind) {
     case 'reel':
       if (ageTicks + leftTicks >= 30) { // spike (36), guard break, Tornado, Ice Blast; not a 12-26 tick flinch (v117)
-        addOrbit(out, caps.parts, cx, headY - b.h * 0.06, b.w * 0.42, b.h * 0.07, b.h * 0.02, 4, t / 60, sz * 0.95, 0.95, 'mote', MOTE_COLOR);
+        addOrbit(out, caps.parts, cx, headY - b.h * 0.06, b.w * 0.5, b.h * 0.08, b.h * 0.02, 4, t / 60, sz * 1.3, 1, 'mote', MOTE_COLOR);
+        // A halo band under the stars: a ring shape over the head that reads in a still (not colour alone).
+        addBand(out, caps.segs, cx, headY - b.h * 0.06, b.w * 0.4, b.h * 0.06, reduced ? 0 : t / 90, b.h * 0.02, 8, 0.75, CcLineKind.gyre);
       }
       break;
     case 'stagger':
@@ -128,6 +130,11 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
       break;
     }
     case 'mired': {
+      // Sagging drips at the head: three globs hang from the head line (static in reduced motion), so the victim reads as mired in a still.
+      for (let i = 0; i < 3; i++) {
+        const u = reduced ? 0.3 : ((t * 0.4 + i * 13) % 40) / 40;
+        addPart(out, caps.parts, cx + (i - 1) * b.w * 0.26, headY + b.h * 0.02 + u * b.h * 0.08, sz * 1.1, 0.9 * (1 - u * 0.4), 0, 'glob', MUCK_COLOR, true);
+      }
       for (let i = 0; i < 4; i++) {
         addPart(out, caps.parts, cx + (hash01(i, salt) - 0.5) * b.w * 0.9, feetY - b.h * 0.02 - hash01(i + 9, salt) * b.h * 0.04, sz * (0.7 + hash01(i + 4, salt) * 0.5), 0.7, 0, 'muck', MUCK_COLOR, false);
       }
