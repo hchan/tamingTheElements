@@ -1,6 +1,7 @@
 ---
-status: idea
-triaged: c (3 real items open, see Triage)
+status: done
+triaged: a (fixed, dropped or split to new brainstorm ideas, see Close-out)
+shipped: no code change; checked against main 2026-11-27, leftovers split to ideas/brainstorm (tour stage chip, tag silent press, Hard vs Normal, Wispera/lava art)
 added: 2026-11-15
 ---
 
@@ -40,3 +41,13 @@ Open (c), carried from r63/r64:
 3. Fighters and hit numbers clipped at the left/right wall and the super punch-in cropping the caster: `src/game/fx/arena-pan.ts` follows the midpoint; wall clamp not verified in code (low confidence, needs a screenshot at x=0). Related: ideas/brainstorm/qa-r125-tag-entry-left-wall-overlap.md.
 4. Hard vs Normal AI feel nearly identical (design question, no change made).
 Art-only, noted: Wispera blob, Fire floor lava lines hiding Fiara.
+
+## Close-out 2026-11-27 (idea-b32, checked against main)
+
+- Wall clamp for fighters and hit numbers: `clampCenter` in `src/game/fx/arena-camera.ts` already keeps the camera inside the walls. Not re-shot at x=0; treat as fixed in code, verify with a screenshot if it recurs.
+- Tag press with no line: the refusal path exists (`swapRefusalLine`, `SWAP_BUSY_LINE`, tested). The healthy-hero case has no sim reason. Split: `ideas/brainstorm/tag-press-with-no-visible-reason.md`.
+- Tour fight stage/continues HUD: missing. Split: `ideas/brainstorm/tour-fight-stage-and-continues-hud.md`.
+- Hard vs Normal feel: design question. Split: `ideas/brainstorm/hard-vs-normal-ai-feel.md`.
+- Wispera blob and Fire floor lava lines: art-only. Split: `ideas/brainstorm/wispera-blob-and-lava-floor-art.md`.
+- Phone/touch items and the fixed r64 items (2v2 life bars, round pips, picker AI level, Help length): dropped or already done per the 2026-11-21 triage.
+- No code changed: no leftover was a tiny fix with a repro.
