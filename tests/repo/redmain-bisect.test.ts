@@ -57,7 +57,7 @@ describe('bisectRedMain on a temp repo with 3 --no-ff merges', () => {
     const { dir, base, merges } = makeRepo();
     const wt = join(dir, '.claude/worktrees/redmain-bisect');
     mkdirSync(join(dir, '.claude/worktrees'), { recursive: true });
-    const r = bisectRedMain({ repo: dir, worktree: wt, lastGreen: base, red: merges[2]!, failingFiles: ['zzz.spec.ts'], run, probe: probeFile('b.txt') });
+    const r = bisectRedMain({ repo: dir, worktree: wt, lastGreen: base, red: merges[2] as string, failingFiles: ['zzz.spec.ts'], run, probe: probeFile('b.txt') });
     expect(r.kind).toBe('culprit');
     if (r.kind !== 'culprit') return;
     expect(r.culprit).toBe(merges[1]);
@@ -71,13 +71,13 @@ describe('bisectRedMain on a temp repo with 3 --no-ff merges', () => {
   it('uses cheap blame when one merge touches the failing file', () => {
     const { dir, base, merges } = makeRepo();
     const wt = join(dir, 'wt');
-    const r = bisectRedMain({ repo: dir, worktree: wt, lastGreen: base, red: merges[2]!, failingFiles: ['c.txt'], run, probe: probeFile('c.txt') });
+    const r = bisectRedMain({ repo: dir, worktree: wt, lastGreen: base, red: merges[2] as string, failingFiles: ['c.txt'], run, probe: probeFile('c.txt') });
     expect(r.kind === 'culprit' && r.confidence === 'blame' && r.culprit === merges[2]).toBe(true);
   });
   it('classifies a probe that passes on the red sha as flaky', () => {
     const { dir, base, merges } = makeRepo();
     let n = 0;
-    const r = bisectRedMain({ repo: dir, worktree: join(dir, 'wt'), lastGreen: base, red: merges[2]!, failingFiles: ['c.txt'], run, probe: () => (n++ === 0 ? 'fail' : 'pass') });
+    const r = bisectRedMain({ repo: dir, worktree: join(dir, 'wt'), lastGreen: base, red: merges[2] as string, failingFiles: ['c.txt'], run, probe: () => (n++ === 0 ? 'fail' : 'pass') });
     expect(r.kind).toBe('flaky');
     expect(existsSync(join(dir, 'wt'))).toBe(false);
   });
@@ -85,7 +85,7 @@ describe('bisectRedMain on a temp repo with 3 --no-ff merges', () => {
     const { dir, base, merges } = makeRepo();
     // fails when both a.txt and b.txt exist: the culprit (m2) alone on last-green is green.
     const probe: Probe = (_s, wt) => (existsSync(join(wt, 'a.txt')) && existsSync(join(wt, 'b.txt')) ? 'fail' : 'pass');
-    const r = bisectRedMain({ repo: dir, worktree: join(dir, 'wt'), lastGreen: base, red: merges[2]!, failingFiles: ['zzz'], run, probe });
+    const r = bisectRedMain({ repo: dir, worktree: join(dir, 'wt'), lastGreen: base, red: merges[2] as string, failingFiles: ['zzz'], run, probe });
     expect(r.kind === 'culprit' && r.culprit === merges[1] && r.interacting).toBe(true);
     expect(readFileSync(join(dir, 'README'), 'utf8')).toBe('x');
   });
