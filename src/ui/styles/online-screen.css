@@ -118,17 +118,6 @@
   border-color: #6fd08a;
 }
 
-@media (max-width: 600px) {
-  #menu .onlineQuick #quickPick {
-    grid-template-columns: 1fr;
-  }
-  #menu .onlineScreen button.onlineRole {
-    padding-inline: 0.3em;
-  }
-  #menu .onlineScreen button.onlineRole::after {
-    font-size: 0.68em;
-  }
-}
 
 /* Phone landscape: no intro, small title, no sublines (still read aloud), selects in a row. */
 @media (orientation: landscape) and (max-height: 500px) {

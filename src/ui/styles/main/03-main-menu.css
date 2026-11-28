@@ -184,11 +184,6 @@ the four element circles as the crest (see docs/VISUAL-QA.md). */
 .menuStatus {
   text-align: center;
 }
-@media (max-width: 600px) {.garrisonAvatar {
-    width: 56px;
-    height: 56px;
-  }
-}
 body:has(#game:not(:empty)) {
   background: var(--color-bg);
 }

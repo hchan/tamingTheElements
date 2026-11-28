@@ -173,66 +173,6 @@
   border-radius: 3px;
   font-weight: bold;
 }
-@media (max-width: 520px) {
-  .helpBar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 0.1em 0.5em;
-  }
-  /* QA r91 P3 and r94 P3: the chips wrap (never scroll sideways) and sit in an even two-column grid, an odd last chip across both columns. */
-  #menu .helpJump {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    justify-content: stretch;
-    gap: 0.4em;
-    margin-bottom: 0.4em;
-  }
-  #menu .helpJumpLabel {
-    grid-column: 1 / -1;
-  }
-  #menu .helpJumpBtn {
-    min-width: 0;
-    padding-inline: 0.2em;
-    letter-spacing: -0.01em;
-    overflow: hidden;
-    /* QA r96 P3: small enough that "Choosing your heroes" and "Reading the arena" stay on one line at 360 px, so every row is 44 px (it was 61 vs 44). */
-    font-size: 0.68em;
-    white-space: nowrap;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-  #menu .helpJumpBtn:last-child:nth-child(even) {
-    grid-column: 1 / -1;
-  }
-  #menu .helpPanel,
-  #menu .helpControls {
-    margin: 0.4em auto;
-  }
-  /* The arrows on the section headers already say they open. */
-  #menu .helpIntro {
-    display: none;
-  }
-  #menu .helpLinks {
-    gap: 0.3em;
-    margin: 0.4em 0;
-  }
-  #menu .helpLinks li {
-    margin: 0;
-  }
-  /* QA r87 P3: compact buttons so the five links take two rows, not four, and "How to fight" starts higher. */
-  #menu .helpLinks li a.menuButton {
-    padding: 0.4em 0.8em;
-    font-size: 0.8em;
-    white-space: nowrap;
-  }
-  #menu ul.helpLinks {
-    justify-content: flex-start;
-    padding-left: 0;
-    gap: 0.4em;
-  }
-}
 @media (max-height: 500px) and (orientation: landscape) {
   #menu .helpIntro {
     display: none;
@@ -355,11 +295,5 @@
     gap: 0.2em 1.2em;
     padding-left: 0;
     list-style: none;
-  }
-}
-@media (max-width: 520px) {
-  /* The one flavour line above the numbered lessons carries no instruction; the header arrow already says the section is open. */
-  #menu .helpLessons .helpFlavor {
-    display: none;
   }
 }

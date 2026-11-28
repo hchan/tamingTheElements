@@ -132,64 +132,6 @@
   font-size: 1.2em;
   font-weight: 700;
 }
-@media (max-width: 480px) {
-  .matchEndName {
-    font-size: 1em;
-    letter-spacing: 0.03em;
-    /* Wrap at spaces only: a long name never splits mid-word ("SINDAROS / A"). */
-    overflow-wrap: normal;
-    word-break: normal;
-    hyphens: none;
-  }
-  .matchEndSide .matchEndName {
-    font-size: 0.9em;
-  }
-  .matchEndCard {
-    min-width: min-content;
-    max-width: 50%;
-  }
-  .matchEndHero {
-    gap: 0.6em;
-    /* Tops of both tiles line up even when one name wraps to two lines. */
-    align-items: flex-start;
-  }
-  .matchEndFace {
-    width: 80px;
-    height: 80px;
-  }
-  .matchEndSide .matchEndFace {
-    width: 80px;
-    height: 80px;
-  }
-  .matchEndActions .menuButton {
-    flex-basis: 100%;
-  }
-}
-/* QA r100 P3: short phones (360x640) keep Main Menu above the fold, even for the P2 card with its double frame. */
-@media (max-width: 480px) and (max-height: 700px) {
-  #arcadeResults.matchEnd {
-    padding-top: 12px;
-    gap: 0.3em;
-  }
-  .matchEndFace,
-  .matchEndSide .matchEndFace {
-    width: 64px;
-    height: 64px;
-  }
-  .matchEndActions {
-    gap: 0.4em;
-    margin-top: 0.2em;
-  }
-  .matchEndActions .menuButton {
-    min-height: 44px;
-  }
-  .matchEndActions .matchEndCta {
-    min-height: 48px;
-  }
-  .matchEndSummary {
-    margin: 0;
-  }
-}
 /* QA r106 P2: landscape phones (844x390, 667x375) are too short for the stacked card. Two columns: heroes left, result and buttons right. */
 @media (orientation: landscape) and (max-height: 480px) {
   #arcadeResults.matchEnd {
@@ -338,12 +280,6 @@
   border-color: #8a7fb8;
   box-shadow: none;
   filter: none;
-}
-@media (max-width: 480px) {
-  .matchEndRibbon {
-    font-size: 0.9em;
-    letter-spacing: 0.14em;
-  }
 }
 
 /* Local Versus: Player 2's win is a diamond icon, a "P2" ribbon and a double frame (shape and text, not only colour). */

@@ -16,46 +16,6 @@
 .heroGrid[data-cols='6'] .heroTileName {
   font-size: 0.8em;
 }
-@media (pointer: coarse) {
-  .heroTile,
-  .heroSlot,
-  .heroActions .menuButton {
-    min-height: 48px;
-  }
-}
-@media (max-width: 640px) {
-  .heroStage {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'grid' 'hero';
-  }
-  .heroGrid[data-cols='6'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .heroTileFace {
-    width: 36px;
-    height: 36px;
-  }
-  /* Three narrow columns: face above the name, and names break only at spaces ("Curomo", "Cyclonius" stay whole). */
-  .heroSelect button.menuButton.heroTile {
-    flex-direction: column;
-    justify-content: center;
-    gap: 2px;
-    padding: 4px 2px;
-    text-align: center;
-  }
-  .heroTileName {
-    overflow-wrap: normal;
-    font-size: 0.8em;
-  }
-  .heroSlotName {
-    font-size: 0.75em;
-    overflow-wrap: normal;
-  }
-  .heroPortrait {
-    width: 72px;
-    height: 72px;
-  }
-}
 #arcadePick .vsCursor1 { border-color: var(--vs-p1); box-shadow: 0 0 0 2px var(--vs-p1); }
 #arcadePick .vsCursor2 { border-color: var(--vs-p2); box-shadow: 0 0 0 2px var(--vs-p2); }
 #arcadePick .vsCursor1.vsCursor2 { box-shadow: 0 0 0 2px var(--vs-p1), inset 0 0 0 2px var(--vs-p2); }
@@ -163,35 +123,6 @@
   #arcadePick .vsStage {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     grid-template-areas: 'side1 side2' 'grid hero';
-  }
-}
-@media (max-width: 640px) {
-  #arcadePick .vsStage {
-    gap: 0.5em;
-  }
-  #arcadePick .vsSide {
-    padding: 0.3em;
-  }
-  #arcadePick .rosterSlot {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.2em;
-  }
-  #arcadePick .vsBigFace {
-    width: 40px;
-    height: 40px;
-  }
-  #arcadePick .vsStats {
-    display: none;
-  }
-  #arcadePick .vsSlotActions {
-    flex-wrap: wrap;
-  }
-  #arcadePick .vsStage {
-    grid-template-areas: 'side1 side2' 'grid grid' 'hero hero';
-  }
-  #arcadePick .vsKeys {
-    grid-template-columns: 1fr;
   }
 }
 
