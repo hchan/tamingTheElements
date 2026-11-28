@@ -15,3 +15,4 @@ Ranked items:
 5. Lobby (pre-match) chat: large, needs a backend ask; skipped for now.
 
 Status: C1 emotes module built (`src/game/net/ws/chat-emotes.ts` plus test); view buttons not wired yet.
+Status: C5 local report log built (`src/game/net/ws/chat-report.ts` plus test, pure, injected storage); not wired into the view yet.
