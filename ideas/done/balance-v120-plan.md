@@ -5,7 +5,7 @@ added: 2026-11-26
 
 # SIM_VERSION 120: Arcade 1v1 life retune (Opus plan, 2026-11-26)
 
-Source: Opus balance analyst plan on the v119 recorded fixtures (seed 1, scripted aiLevel 3) plus ONE measurement (`pnpm sim:match --a pax --b morblass --ruleset arcade --ai-level 3 --agents scripted,scripted --seeds 16`: pax beat morblass 15-1, all KO, mean 3501 ticks, damage share super .508, icicles .207, ground-shock .180, charge .036; so supers are half the damage and `damagePm` does not scale them: life `hpPm` is the lever). Numbers below are ESTIMATES unless marked measurement. Companion evidence: `ideas/brainstorm/balance-retune-candidates-v119.md`.
+Source: Opus balance analyst plan on the v119 recorded fixtures (seed 1, scripted aiLevel 3) plus ONE measurement (`pnpm sim:match --a pax --b morblass --ruleset arcade --ai-level 3 --agents scripted,scripted --seeds 16`: pax beat morblass 15-1, all KO, mean 3501 ticks, damage share super .508, icicles .207, ground-shock .180, charge .036; so supers are half the damage and `damagePm` does not scale them: life `hpPm` is the lever). Numbers below are ESTIMATES unless marked measurement. Companion evidence: `ideas/in-progress/balance-retune-candidates-v119.md`.
 
 ## Corrections to that evidence file
 - vortigal is melee in `HERO_STYLE` (not ranged). The v115 full baseline already had 10 of 24 outside 45-55 ("all inside at v114" was the 40-60 band).
