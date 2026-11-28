@@ -146,6 +146,121 @@ async function startMatch(core: RelayCore, sender: LoopbackSender, ctx: RelayCtx
   return { matchId: ms.matchId, inputDelay: ms.inputDelay, setup };
 }
 
+interface Tally {
+  readonly sentAt: Map<string, number>;
+  readonly seen: Set<string>;
+  readonly latencies: number[];
+  readonly msgs: { up: [number, number]; down: [number, number] };
+  readonly bytes: { up: number; down: number };
+}
+
+const seqOf = (b: Uint8Array): number => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(1);
+
+/** Delivers every due packet in (time, order) sequence: 'up' into the relay, 'down' into the client socket, tallying counts and one-way latency. */
+function makeDrain(core: RelayCore, ctx: RelayCtx, clock: { ms: number }, queue: Due[], sockets: readonly [FakeSocket, FakeSocket], t: Tally): () => Promise<void> {
+  return async () => {
+    for (;;) {
+      let best = -1;
+      for (let i = 0; i < queue.length; i++) {
+        const d = queue[i] as Due;
+        if (d.at > clock.ms) continue;
+        const b = best < 0 ? undefined : (queue[best] as Due);
+        if (b === undefined || d.at < b.at || (d.at === b.at && d.order < b.order)) best = i;
+      }
+      if (best < 0) return;
+      const d = queue.splice(best, 1)[0] as Due;
+      if (d.up) {
+        t.msgs.up[d.slot]++;
+        t.bytes.up += d.bytes.length;
+        await core.handle(SLOT_CONN[d.slot], encodeText(d.bytes), ctx);
+      } else {
+        if (d.bytes[0] === BATCH) {
+          const key = `${String(1 - d.slot)}:${String(seqOf(d.bytes))}`;
+          const t0 = t.sentAt.get(key);
+          if (t0 !== undefined && !t.seen.has(`${String(d.slot)}|${key}`)) {
+            t.seen.add(`${String(d.slot)}|${key}`);
+            t.latencies.push(clock.ms - t0);
+          }
+        }
+        sockets[d.slot].deliver(encodeText(d.bytes));
+      }
+    }
+  };
+}
+
+interface ReportIn {
+  readonly ticks: number;
+  readonly batchEvery: number;
+  readonly inputDelay: number;
+  readonly rollbackWindow: number;
+  readonly profile: LinkProfile;
+  readonly durationSec: number;
+  readonly tally: Tally;
+  readonly transports: readonly [WebSocketTransport, WebSocketTransport];
+  readonly sessions: readonly [LockstepSession, LockstepSession];
+  readonly finalHashes: readonly [number, number];
+  readonly events: readonly RelayEvent[];
+  readonly setup: MatchSetup;
+  readonly script: ReturnType<typeof botScripts>;
+}
+
+function buildReport(r: ReportIn): MeasureReport {
+  const { ticks, batchEvery, inputDelay, rollbackWindow, profile, durationSec, tally, finalHashes } = r;
+  const rate = (count: number): Rate => ({ count, perSec: durationSec > 0 ? Math.round((count / durationSec) * 100) / 100 : 0 });
+  const msgs = tally.msgs;
+  const up = msgs.up[0] + msgs.up[1];
+  const down = msgs.down[0] + msgs.down[1];
+  const rtt = medianRtt([...r.transports[0].rtts, ...r.transports[1].rtts]);
+  const stats = r.sessions.map((s) => ({ ...s.stats, finalInputDelay: s.inputDelay }));
+  const result = r.events.find((e) => e.kind === 'result');
+  return {
+    label: MEASUREMENT_LABEL,
+    options: { ticks, batchEvery, inputDelay, rollbackWindow, profile },
+    durationSec,
+    oneWayMs: dist(tally.latencies),
+    messages: {
+      total: rate(up + down),
+      clientToRelay: rate(up),
+      relayToClient: rate(down),
+      bySlot: [rate(msgs.up[0] + msgs.down[0]), rate(msgs.up[1] + msgs.down[1])],
+    },
+    bytes: { total: rate(tally.bytes.up + tally.bytes.down), clientToRelay: rate(tally.bytes.up), relayToClient: rate(tally.bytes.down) },
+    sessions: stats.map((x) => ({ stalls: x.stalls, rollbacks: x.rollbacks, resimTicks: x.resimTicks, maxRollbackDepth: x.maxRollbackDepth, packetsSent: x.packetsSent, finalInputDelay: x.finalInputDelay })),
+    rollbacks: stats.reduce((n, x) => n + x.rollbacks, 0),
+    stalls: stats.reduce((n, x) => n + x.stalls, 0),
+    finalHashes,
+    finalHashEqual: finalHashes[0] === finalHashes[1],
+    matchesOfflineReference: finalHashes[0] === referenceHash(r.setup, r.script, ticks, inputDelay),
+    relayAgreed: result?.kind === 'result' && result.agreed,
+    link: { medianRttMs: rtt, grade: rtt === undefined ? undefined : linkQuality(rtt, stats[0]) },
+    estimates: ESTIMATES,
+  };
+}
+
+/** Both sides report the result, then the clock runs on until the relay has compared them (bounded). */
+async function settle(
+  clock: { ms: number }, drain: () => Promise<void>, transports: readonly [WebSocketTransport, WebSocketTransport],
+  sessions: readonly [LockstepSession, LockstepSession], finalHashes: readonly [number, number], matchId: string, events: readonly RelayEvent[],
+): Promise<void> {
+  for (const s of sessions) transports[s.side].sendResult(matchId, s.winner ?? 2, 0, s.simTick, finalHashes[s.side]);
+  for (let i = 0; i < 2000 && !events.some((e) => e.kind === 'result'); i++) {
+    clock.ms++;
+    for (const t of transports) t.tick(); // RESULT is resent every RETRY_MS: lossy links need the timers running.
+    await drain();
+  }
+}
+
+/** One sim step for a session (plus a paid catch-up step), then sends any new checkpoint hashes. */
+function stepSession(s: LockstepSession, script: ReturnType<typeof botScripts>, cu: CatchUp, catchUp: boolean, hashed: number[], transport: WebSocketTransport, matchId: string): void {
+  const r = s.update(script[s.side][s.nextStampTick] ?? 0);
+  if (catchUp && cu.tick(r.stepped)) cu.paid(s.update(script[s.side][s.nextStampTick] ?? 0).stepped);
+  const cps = s.checkpoints();
+  for (; (hashed[s.side] as number) < cps.length; hashed[s.side] = (hashed[s.side] as number) + 1) {
+    const [tick, h] = cps[hashed[s.side] as number] as readonly [number, number];
+    transport.sendHash(matchId, tick, h);
+  }
+}
+
 /** Plays one match between two LockstepSessions over WebSocketTransport, RelayCore, InMemoryStore and LoopbackSender on a virtual clock. */
 export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureReport> {
   const ticks = o.ticks ?? 500;
@@ -182,12 +297,8 @@ export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureRepor
   const sockets = [new FakeSocket(), new FakeSocket()] as const;
   const transports = sockets.map((s) => new WebSocketTransport(s, () => clock.ms)) as [WebSocketTransport, WebSocketTransport];
   for (const t of transports) t.startMatch(matchId, false);
-  const sentAt = new Map<string, number>();
-  const seen = new Set<string>();
-  const latencies: number[] = [];
-  const msgs: { up: [number, number]; down: [number, number] } = { up: [0, 0], down: [0, 0] };
-  const bytes = { up: 0, down: 0 };
-  const seqOf = (b: Uint8Array): number => new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(1);
+  const tally: Tally = { sentAt: new Map(), seen: new Set(), latencies: [], msgs: { up: [0, 0], down: [0, 0] }, bytes: { up: 0, down: 0 } };
+  const { msgs, bytes, sentAt } = tally;
 
   SLOT_CONN.forEach((conn, i) => {
     const slot = i as 0 | 1;
@@ -203,34 +314,7 @@ export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureRepor
     });
   });
 
-  const drain = async (): Promise<void> => {
-    for (;;) {
-      let best = -1;
-      for (let i = 0; i < queue.length; i++) {
-        const d = queue[i] as Due;
-        if (d.at > clock.ms) continue;
-        const b = best < 0 ? undefined : (queue[best] as Due);
-        if (b === undefined || d.at < b.at || (d.at === b.at && d.order < b.order)) best = i;
-      }
-      if (best < 0) return;
-      const d = queue.splice(best, 1)[0] as Due;
-      if (d.up) {
-        msgs.up[d.slot]++;
-        bytes.up += d.bytes.length;
-        await core.handle(SLOT_CONN[d.slot], encodeText(d.bytes), ctx);
-      } else {
-        if (d.bytes[0] === BATCH) {
-          const key = `${String(1 - d.slot)}:${String(seqOf(d.bytes))}`;
-          const t0 = sentAt.get(key);
-          if (t0 !== undefined && !seen.has(`${String(d.slot)}|${key}`)) {
-            seen.add(`${String(d.slot)}|${key}`);
-            latencies.push(clock.ms - t0);
-          }
-        }
-        sockets[d.slot].deliver(encodeText(d.bytes));
-      }
-    }
-  };
+  const drain = makeDrain(core, ctx, clock, queue, sockets, tally);
 
   const worlds = [createMatch(setup), createMatch(setup)] as const;
   const sessions = ([0, 1] as const).map(
@@ -241,67 +325,21 @@ export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureRepor
   const done = (): boolean => sessions.every((s) => s.status === 'ended' || s.status === 'desync' || s.status === 'forfeit');
 
   let wall = 0;
-  const maxWall = ticks * 20;
-  while (wall < maxWall && !done()) {
+  while (wall < ticks * 20 && !done()) {
     wall++;
-    const target = wall * TICK_MS;
-    while (clock.ms < target) {
+    for (const target = wall * TICK_MS; clock.ms < target; ) {
       clock.ms++;
       await drain();
     }
     if (clock.ms % PING_MS === 0) for (const t of transports) t.ping();
-    for (const s of sessions) {
-      const r = s.update(script[s.side][s.nextStampTick] ?? 0);
-      const cu = catchUps[s.side];
-      if (o.catchUp !== false && cu.tick(r.stepped)) cu.paid(s.update(script[s.side][s.nextStampTick] ?? 0).stepped);
-      const cps = s.checkpoints();
-      for (; (hashed[s.side] as number) < cps.length; hashed[s.side] = (hashed[s.side] as number) + 1) {
-        const [tick, h] = cps[hashed[s.side] as number] as readonly [number, number];
-        transports[s.side].sendHash(matchId, tick, h);
-      }
-    }
+    for (const s of sessions) stepSession(s, script, catchUps[s.side], o.catchUp !== false, hashed, transports[s.side], matchId);
     o.onFrame?.(sessions[0], worlds[0]);
     await drain();
   }
   const durationSec = (wall * TICK_MS) / 1000;
-
-  // Both sides report the result, then the clock runs on until the relay has compared them (bounded).
   const finalHashes = [hash(worlds[0].state), hash(worlds[1].state)] as const;
-  for (const s of sessions) transports[s.side].sendResult(matchId, s.winner ?? 2, 0, s.simTick, finalHashes[s.side]);
-  for (let i = 0; i < 2000 && !events.some((e) => e.kind === 'result'); i++) {
-    clock.ms++;
-    for (const t of transports) t.tick(); // RESULT is resent every RETRY_MS: lossy links need the timers running.
-    await drain();
-  }
-
-  const rate = (count: number): Rate => ({ count, perSec: durationSec > 0 ? Math.round((count / durationSec) * 100) / 100 : 0 });
-  const up = msgs.up[0] + msgs.up[1];
-  const down = msgs.down[0] + msgs.down[1];
-  const rtt = medianRtt([...transports[0].rtts, ...transports[1].rtts]);
-  const stats = sessions.map((s) => ({ ...s.stats, finalInputDelay: s.inputDelay }));
-  const result = events.find((e) => e.kind === 'result');
-  return {
-    label: MEASUREMENT_LABEL,
-    options: { ticks, batchEvery, inputDelay, rollbackWindow, profile },
-    durationSec,
-    oneWayMs: dist(latencies),
-    messages: {
-      total: rate(up + down),
-      clientToRelay: rate(up),
-      relayToClient: rate(down),
-      bySlot: [rate(msgs.up[0] + msgs.down[0]), rate(msgs.up[1] + msgs.down[1])],
-    },
-    bytes: { total: rate(bytes.up + bytes.down), clientToRelay: rate(bytes.up), relayToClient: rate(bytes.down) },
-    sessions: stats.map((x) => ({ stalls: x.stalls, rollbacks: x.rollbacks, resimTicks: x.resimTicks, maxRollbackDepth: x.maxRollbackDepth, packetsSent: x.packetsSent, finalInputDelay: x.finalInputDelay })),
-    rollbacks: stats.reduce((n, x) => n + x.rollbacks, 0),
-    stalls: stats.reduce((n, x) => n + x.stalls, 0),
-    finalHashes,
-    finalHashEqual: finalHashes[0] === finalHashes[1],
-    matchesOfflineReference: finalHashes[0] === referenceHash(setup, script, ticks, inputDelay),
-    relayAgreed: result?.kind === 'result' && result.agreed,
-    link: { medianRttMs: rtt, grade: rtt === undefined ? undefined : linkQuality(rtt, stats[0]) },
-    estimates: ESTIMATES,
-  };
+  await settle(clock, drain, transports, sessions, finalHashes, matchId, events);
+  return buildReport({ ticks, batchEvery, inputDelay, rollbackWindow, profile, durationSec, tally, transports, sessions, finalHashes, events, setup, script });
 }
 
 /** A short table: every measured figure carries the measurement label, the estimates are marked as such. */
