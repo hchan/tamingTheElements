@@ -1,6 +1,10 @@
-# QA r120 findings (desktop 1280x720, headless, main f1d3ba53)
-status: idea
+---
+status: done
 added: 2026-11-19
+shipped: closed 2026-11-27: N2, N5, N6 and N3 initial focus fixed on main; open leftovers split to ideas/brainstorm/qa-r120-*.md
+---
+
+# QA r120 findings (desktop 1280x720, headless, main f1d3ba53)
 
 Method: dev server (`vite --port 7942`), Playwright headless Chromium (SwiftShader) at 1280x720. Live fights used a key-press bot (walk toward the foe, press Fireball or Snag) with no `manual`; forced KOs and the 2v2/Tour/parry checks used `?manual=1&seed=7` with `step`, `setHp` and a super. Screenshots in `.scratch/qa-r120/` (worktree). Scope was the r118/r119 gaps: match end and rematch, Snag, parry, pause, keyboard-only menus, Settings persistence, all 12 hero tiles, 2v2 to the end, Tour start. Items already in r118/r119 are not repeated.
 Smoke: `e2e ran on: PC (job 20261119-122500-short-f8bf0e, short lane) -> exit 0` (15 passed, 2 m 05 s). Console/page errors: none in any run.
