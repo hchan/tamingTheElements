@@ -4,8 +4,8 @@ import {
   type TrainingPanelAction,
   type TrainingPanelRow,
   type TrainingPanelState,
-} from '../../game/app/training-panel-model';
-import { el } from '../dom';
+} from './training-panel-model';
+import { el } from '../../ui/dom';
 
 export interface TrainingPanelHandle {
   readonly root: HTMLElement;

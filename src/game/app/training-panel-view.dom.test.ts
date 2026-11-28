@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_TRAINING_PANEL } from '../../game/app/training-panel-model';
-import { trainingPanel } from './training-panel';
+import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { trainingPanel } from './training-panel-view';
 
 const btn = (root: HTMLElement, id: string): HTMLButtonElement => {
   const b = root.querySelector<HTMLButtonElement>(`[data-row=${id}]`);
