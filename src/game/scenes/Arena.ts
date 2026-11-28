@@ -28,6 +28,7 @@ import { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { EventFx } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
+import { driverLimits } from '../net/online-tuning';
 import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
@@ -162,7 +163,7 @@ export class Arena extends Phaser.Scene {
     this.driver = new FixedStepDriver({ tick: () => {
       this.advance([undefined, undefined]);
       if (this.session && !this.pacing) this.catchUp.repay(this.lastStepped, () => { this.advance([undefined, undefined]); return this.lastStepped; });
-    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined) });
+    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined), ...driverLimits(net !== undefined && !playback) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
     this.draw.arcadeMatch = arcadeMatch;
