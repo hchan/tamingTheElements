@@ -1,0 +1,35 @@
+import { describe, expect, it } from 'vitest';
+import { elementCue, elementGlyph, fraction, shade } from './bars';
+
+describe('fraction', () => {
+  it('is value over max, clamped to 0..1', () => {
+    expect(fraction(50, 200)).toBe(0.25);
+    expect(fraction(300, 200)).toBe(1);
+    expect(fraction(-5, 200)).toBe(0);
+  });
+
+  it('is 0 when max is not positive', () => {
+    expect(fraction(10, 0)).toBe(0);
+    expect(fraction(10, -4)).toBe(0);
+  });
+});
+
+describe('shade', () => {
+  it('leaves a colour unchanged at factor 1 and blacks it at 0', () => {
+    expect(shade(0x336699, 1)).toBe(0x336699);
+    expect(shade(0x336699, 0)).toBe(0);
+  });
+
+  it('scales each channel and clamps at 255', () => {
+    expect(shade(0x204080, 0.5)).toBe(0x102040);
+    expect(shade(0x80c0ff, 2)).toBe(0xffffff);
+  });
+});
+
+describe('elementGlyph', () => {
+  it('gives each element its own shape and elementCue appends the capitalised name', () => {
+    const els = ['fire', 'air', 'earth', 'water', 'void'] as const;
+    expect(new Set(els.map(elementGlyph)).size).toBe(els.length);
+    for (const e of els) expect(elementCue(e)).toBe(`${elementGlyph(e)} ${e.charAt(0).toUpperCase()}${e.slice(1)}`);
+  });
+});
