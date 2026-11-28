@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 ---
 
@@ -16,3 +16,5 @@ Partly done 2026-11-13: Fight! and Start tour are docked to the bottom of the vi
 PB1 (2026-11-15): the bar now takes its own space under one scroll region; see done/picker-bar-reserved-space.md.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+What shipped (idea-b60, 2026-11-28): six-column tiles lose the 8 px margin, 5 px stripe and side padding so no hero name clips at 1280x720 (Versus and Tour); dark portraits already sit on the lit plate. Test: tests/repo/picker-min-text-css.test.ts plus tour-tile-name-size.spec.ts.
