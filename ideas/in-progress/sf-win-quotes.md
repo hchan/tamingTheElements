@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-12
 ---
 
+Status (2026-11-27 triage): text quotes on results screens shipped; remaining: victory pose and portraits, quotes keyed by opponent, localisation table.
+
 # Win quotes and portraits
 
 Source of the idea: Street Fighter II / Marvel vs Capcom. Each hero has two or three win quotes and a victory pose; the loser reacts. Text only first; data in the character text table (`CHARACTER_TEXT`). Localisation-ready.

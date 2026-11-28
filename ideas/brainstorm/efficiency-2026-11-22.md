@@ -22,7 +22,7 @@ Each idea carries one of three flags:
 
 Related ideas:
 - [run-unit-gate-on-pc](run-unit-gate-on-pc.md)
-- [short-and-long-gate](../in-progress/short-and-long-gate.md)
+- [short-and-long-gate](../done/short-and-long-gate.md)
 - [nightly-fix-loop](../in-progress/nightly-fix-loop.md)
 - [test-pyramid-shift-e2e-down](test-pyramid-shift-e2e-down.md)
 - [flake-hunt-load-testing](flake-hunt-load-testing.md)

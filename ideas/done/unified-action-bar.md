@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
+
+Shipped: one same-sized icon box action bar with shared cooldown renderer, bfb3d152 (follow-ups below: retire touch size/side settings, painted icons).
 
 # One consistent action bar
 

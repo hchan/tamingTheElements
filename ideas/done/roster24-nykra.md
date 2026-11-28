@@ -1,11 +1,13 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-19
 ---
 
+Shipped: released into RELEASED_ROSTER24, d287cc5e (PLAYABLE-24).
+
 # Roster24: Nykra (water, melee), release #6 of 12
 
-Part of [roster-24-heroes](roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 15, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Nykra alone.
+Part of [roster-24-heroes](../in-progress/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 15, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Nykra alone.
 
 - **Element:** water. **Style:** melee (`src/core/data/hero-style.ts`). **Hitbox:** size 110 (`src/core/data/size.ts`).
 - **Release order:** 6 of 12 (base approved (M:R after 9:9)).

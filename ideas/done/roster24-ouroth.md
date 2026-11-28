@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-20
 ---
+
+Shipped: released into RELEASED_ROSTER24, 1d31103f (SIM_VERSION 113, PLAYABLE-24).
 
 # Roster24 hero 3: Ouroth (fire, melee)
 

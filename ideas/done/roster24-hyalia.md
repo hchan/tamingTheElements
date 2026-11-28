@@ -1,11 +1,13 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-19
 ---
 
+Shipped: released into RELEASED_ROSTER24 (menu Versus, Online, World Tour), e2c049b6.
+
 # Roster24: Hyalia (air, ranged), release #11 of 12
 
-Part of [roster-24-heroes](roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 17, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Hyalia alone.
+Part of [roster-24-heroes](../in-progress/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 17, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Hyalia alone.
 
 - **Element:** air. **Style:** ranged (`src/core/data/hero-style.ts`). **Hitbox:** size 100 (`src/core/data/size.ts`).
 - **Release order:** 11 of 12 (air ranged (M:R after 11:12); art-blocked).

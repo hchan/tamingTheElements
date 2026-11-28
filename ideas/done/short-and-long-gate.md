@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-17
 ---
+
+Shipped: short gate (gate:fast, e2e:smoke) plus nightly long gate, d9ec61fec and tools/ci/long-gate-status.ts.
 
 # Short gate on every merge, long gate once a day
 

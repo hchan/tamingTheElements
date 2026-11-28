@@ -148,7 +148,7 @@
  * 41: Arcade only; Classic hashes unchanged, and so is every 1x hero. Giant heroes (ideas/in-progress/giant-heroes-size-for-speed.md, data/size.ts):
  *    a per-character integer size in percent; Rokcore is 200 (2x): a 160 x 160 box spawned on the 1x centre, +45% life, +12% damage,
  *    knockback taken / 1.6 and walk and dash speed x0.72 (Classic ignores size).
- * 42: Arcade only; Classic hashes unchanged. Sudden death (ideas/in-progress/sf-round-timer-draws.md): a draw round that leaves both
+ * 42: Arcade only; Classic hashes unchanged. Sudden death (ideas/done/sf-round-timer-draws.md): a draw round that leaves both
  *    teams on ROUNDS_TO_WIN starts one extra round at 10% life with a 1500-tick timer (new world slot `ArcadeW.sudden`;
  *    the terrain patch table moves up one); the match winner is then the team with more round wins.
  * 43: Arcade only; AI only (Classic hashes unchanged). Combo follow-up: during a hit stun Normal and Hard heroes step onto the stunned foe's
@@ -335,15 +335,15 @@
  *    (no longer the Stoop footprint); Scorch Breath stops being a third wide sweep next to Kelp Lash and Tentacle Lash (box 130x50 -> 110x70, damage and cooldown
  *    unchanged). Same bump: Abyss Flash recovery 250 -> 240 ms (13 -> 12 ticks); Hoof Crash, Kelp Lash and Bristle Stomp stay 250 ms
  *    (250 -> 240 ms for Bristle Stomp pushed Durrok out of band, 55.7 percent). Kindrel's Ember Bite 160 ms is tick-neutral (8 ticks either way). Release set stays empty.
- *    Win rates: see ideas/in-progress/roster24-ouroth.md.
+ *    Win rates: see ideas/done/roster24-ouroth.md.
  *    Re-record reason: a recorded Arcade match with Ouroth or Glimmaw changes; every other golden changes only the simVersion header.
  * 93: Arcade only (Classic hashes unchanged). Roster-24 step S for Hyalia: the kit is already unique (no other ability shares kind, box and damage with
  *    Stinging Filament or Bell Pulse), so only a life retune: Hyalia maxHealth 95 -> 99 (95 gave 42.1 percent 1v1; 105 gave 55.4; 102 gave 54.1 1v1 but 57.4 2v2).
- *    Win rates at 99 (full roster, level 3): 1v1 49.2, 2v2 53.1 percent. Release set stays empty. See ideas/in-progress/roster24-hyalia.md.
+ *    Win rates at 99 (full roster, level 3): 1v1 49.2, 2v2 53.1 percent. Release set stays empty. See ideas/done/roster24-hyalia.md.
  *    Re-record reason: a recorded Arcade match with Hyalia changes; every other golden changes only the simVersion header.
  * 94: Arcade 2v2/3v3 only (Classic and Arcade 1v1 hashes unchanged). Roster-24 step S for Vortigal: the kit is already unique (no other ability shares kind,
  *    box and damage with Stoop or Talon Rake), so only a 2v2 life retune: ARCADE_2V2_LIFE_PM vortigal 665 -> 740 (665 gave 41.6 percent in 2v2).
- *    Win rates (full roster, level 3): 1v1 51.9 (unchanged), 2v2 49.0 percent. Release set stays empty. See ideas/in-progress/roster24-vortigal.md.
+ *    Win rates (full roster, level 3): 1v1 51.9 (unchanged), 2v2 49.0 percent. Release set stays empty. See ideas/done/roster24-vortigal.md.
  *    Re-record reason: a recorded Arcade 2v2 match with Vortigal changes; every other golden changes only the simVersion header.
  * 95: Roster-24 step S for Kindrel, no sim rule or data change: the kit is already unique (Ember Bite and Cinder Spray share no kind, box and damage with any
  *    other ability; the Ember Bite light-strength override and the omni AI rule for Cinder Spray already exist from 90), so no life retune (1v1 45.9, 2v2 46.7 percent,

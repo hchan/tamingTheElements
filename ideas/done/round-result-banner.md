@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
+
+Shipped: round result card, cues and announcer detail, e74376298 (leftover screenshot checks are polish only).
 
 # Round result banner (YOU WIN / YOU LOSE / DRAW)
 

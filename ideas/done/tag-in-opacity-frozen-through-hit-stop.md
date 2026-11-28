@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-16
 ---
+
+Shipped: tag-in fade on the VFX clock, b08fb1ff1.
 
 # The 0.8 tag-in opacity stays frozen through hit-stop
 

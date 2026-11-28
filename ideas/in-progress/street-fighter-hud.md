@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-13
 ---
 
+Status (2026-11-27 triage): slim top bar, action bar and chip-drain shipped; remaining: terrain-owned crowd band, bar fill mirroring, Classic HUD untouched.
+
 # Street Fighter style HUD
 
 In progress (worktree agent-a93c0396118ec7093). Slim 66 px top bar (large life bars, portrait, name, centred round timer, small super meter,
