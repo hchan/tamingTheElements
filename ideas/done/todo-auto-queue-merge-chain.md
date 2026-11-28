@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: 2026-11-27 tools/ci/auto-queue-chain.ts (pure core in auto-queue-chain-pure.ts, tests/repo/auto-queue-chain.test.ts); package.json script and REPO-MAP line pending coordinator
 added: 2026-11-27
 ---
 
