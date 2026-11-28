@@ -51,7 +51,10 @@ function setup(opts: { frames?: number; divergeAt?: number } = {}) {
     () => fed.push(tick),
   );
   pb.attach();
-  return { pb, controls: () => controls!, fed, pauses, statuses };
+  return { pb, controls: (): PlaybackControls => {
+      if (!controls) throw new Error('not attached');
+      return controls;
+    }, fed, pauses, statuses };
 }
 
 describe('ArenaPlayback', () => {
