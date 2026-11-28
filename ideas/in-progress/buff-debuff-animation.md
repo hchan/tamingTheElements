@@ -16,3 +16,5 @@ Owner request (2026-11-13): "I need better animation on the buffs and debuffs on
 Done: `src/game/fx/status-fx.ts` (pure model: looks, curves, tracker), `status-fx-view.ts` (lazy hero view: apply burst, expiry fade for all nine statuses; loops for veil, freeze, slow, fast, guard, tide), HUD chips in `Hud.ts` (apply pop and flash, draining ring, shape icon, low-time blink, expire flash; `CHIP_W` 96). Reduced motion keeps the cues, drops the motion. Rush, Fire and Rock loops stay in ability-aura-view.
 
 Not done / findings: burn and Fire Heal are not sim statuses (fire only burns a Snag rope; Fire Heal is an action-bar pop), so they have no status animation. The Cleanse hand-off waits for the sim work. Audio cues via `playSfx` not added. The Classic buff squares (`drawLegacyBuffs`) are unchanged.
+
+Status: status-fx and HUD chips shipped; open: burn/Fire Heal visuals, Cleanse hand-off, playSfx cues (triaged 2026-11-27)

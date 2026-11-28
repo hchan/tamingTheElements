@@ -35,3 +35,5 @@ or a sculpted mesh), which is a different art job than this pilot.
 Not done: Durrok has no matte in the tree and Quarrak (`quarrak-96214.png`) is an unmatted tortoise with no spec, so the
 coordinator's second pilot used Rokcore (biped, existing spec and shipped bake). Kindrel and Ouroth not attempted. The art-director
 has not judged these sheets; the verdict is mine.
+
+Status: pilot done and judged not worthwhile for flat cards; remains only if genuine 3D/multi-layer assets are wanted, otherwise closeable (triaged 2026-11-27)

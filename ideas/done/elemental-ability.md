@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 # Always-available elemental ability (a WoW-racial style button)
@@ -36,3 +36,5 @@ Follow-ups:
 - The 8-seed 2v2 baseline was already 23.9 to 77.3 %; Fiara gained 15.9 pp there. A 2v2 matrix with more seeds would tell noise
   from a real Ember-in-tag-teams effect.
 - A cast flash or rig pose for each element (view only; today the cue is the HUD slot, the sound and the live line).
+
+Shipped: SIM_VERSION 39 and reload chime (793442fa); watch-items superseded by the v120/v122 balance retunes (f1510e17, b52522b5) (triaged 2026-11-27)

@@ -18,3 +18,5 @@ Today every cue is synthesised in the browser (`src/game/audio/element-sfx.ts`: 
 - Pilot done with MOSS-SoundEffect v2.0 (Apache-2.0, ungated, runs on MPS): 4 hits + 4 Cleanse samples in `public/assets/audio/`, generator and notes in `tools/audio-gen/`, played by `src/game/audio/sample-sfx.ts` with the synth as fallback.
 - Quality was judged by numbers only (see tools/audio-gen/README.md). **Owner: listen to the eight files** and say which to regenerate.
 - Not done: the other cue kinds (click, confirm, cast), void element, music (MusicGen or similar), loudness against the battle music.
+
+Status: pilot shipped (tools/audio-gen, sample-sfx.ts); remaining: owner listening verdict, other cue kinds, music, loudness (triaged 2026-11-27)

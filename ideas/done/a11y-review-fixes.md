@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 
@@ -15,3 +15,5 @@ Findings (code reading only; axe-core not yet run):
 Done 2026-11-12 (uncommitted): HUD element glyph+word line (`elementCue` in hud/bars.ts, ▲ fire, ≈ air, ■ earth, ● water, ◆ void); touch buttons restyled in main.css (14 px, `--touch-row`, high-contrast); action buttons focusable, Enter/Space hold the key like a finger; `.versionStamp`/`.rosterElement` 16 px, opacity .75/.8. Still open: `--color-water` contrast, bench-portrait element cue, hit-flash Hz check, Escape routes, aria-hidden hero selects.
 Done 2026-11-12 (second pass, committed): `--color-water` contrast already pinned by tests/repo/ui-contrast.test.ts (>= 4.5:1 on both menu backgrounds), nothing to change; bench lines now carry the hero's element glyph (`BENCH Pax ■ 100%`, `benchLabel`, short on purpose so it fits beside the round pips); hit flash is capped at 3 per second per target by `FlashGate` (flash-gate.test.ts, used by event-fx for both Classic and Arcade hits); Escape owners pinned by `escapeOwner` in src/ui/keyboard.ts (router / self / none) with a test; hidden hero selects wrapped in `aria-hidden` (dom test). Axe e2e (a11y.spec.ts), keyboard, responsive, arcade-tag and arcade-local specs pass. All items closed except the axe full-matrix rerun on other viewports.
 Follow-up: run axe-core and `tests/e2e/responsive.spec.ts`.
+
+Shipped: 9c94548f; the remaining touch-button items are phone work, dropped by the owner; axe run is optional (triaged 2026-11-27)
