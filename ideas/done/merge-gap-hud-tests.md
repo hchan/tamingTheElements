@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -13,3 +13,7 @@ Unmerged finished test-only branches (one new *.test.ts each, no src changes). N
 
 Duplicates: none. Possible overlap with merged "bars collectSide tests (gap-hud6)" is a different symbol set.
 Next step: merge via merge:queue. Drops: none.
+
+## What shipped
+
+hud7 (action-bar-gap.test.ts) and hud10 (place-state-groups.test.ts, frame-names.test.ts) applied as net diffs, test-only. hud8 was already on main.
