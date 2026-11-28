@@ -312,3 +312,13 @@
   border-radius: 999px;
   font-size: 0.75em;
 }
+#menu .helpPanel .helpMoveList {
+  margin: 0.2em 0 0.4em;
+}
+#menu .helpPanel .helpMoveName {
+  font-weight: bold;
+  margin-top: 0.35em;
+}
+#menu .helpPanel .helpMoveNote {
+  margin: 0 0 0 1.2em;
+}

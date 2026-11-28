@@ -1,9 +1,9 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
-Status (2026-11-27 triage): Help sections and first-run card shipped; remaining: interactive practice dummy, per-hero move list, gamepad variants.
+Status (2026-11-27 triage): Help sections and first-run card shipped; remaining: interactive practice dummy, gamepad variants (move list: see 2026-11-28).
 
 # Tutorial and Help
 
@@ -19,4 +19,6 @@ Still open: a real interactive practice dummy (guided steps that react to the pl
 
 Add: update the tutorial and Help for new abilities as they ship (roster24 included). Size S per release. GPU-suitable: no. Owner-gated: no. No Classic, Arcade, ruleset or Capture wording.
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+## Progress (2026-11-28)
+
+Per-hero move list now shows each move's name, kind, what it does and a Try tip (`help-hero-moves.ts`, rendered by the Moves panel in `help-moves.ts`). Still open: interactive practice dummy, gamepad variants of the first-run card.
