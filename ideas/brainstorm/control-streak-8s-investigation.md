@@ -55,3 +55,25 @@ One control window across all sources, per fighter:
 ## Blocked: sim (2026-11-27)
 
 The proposed fix (one control window across all sources, or a Snag root counted into `comboStunTotal`) changes `src/core`: it needs a SIM_VERSION bump, golden and balance re-record with a stated reason, and an owner decision on whether a 6.6 s lock is acceptable. The findings above still hold; no `src/core` change was made. Stays in brainstorm until the owner decides.
+
+## Findings (2026-11-28, SIM_VERSION 122; measurement, analysis only, no src/core change)
+
+Harness: `tools/sim/control-streaks.mts` now takes `--level=N` (scripted AI level of both sides) and prints time at the wall; run as
+`tsx tools/sim/control-streaks.mts 24 120 0 --level=L` (1584 Arcade 1v1 matches per level, streak threshold 120 wall ticks). Constants now:
+combo stun cap 72, Snag root 60, Snag immune 75.
+
+| level | streaks / all | >=120 with Snag root | longest wall (ticks) | longest game (ticks) | mean game, Snag / no Snag |
+|---|---|---|---|---|---|
+| 1 Easy | 4 / 151 144 | 4 of 4 | 133 | 73 | 62.5 / - |
+| 3 Normal | 1047 / 67 377 | 214 (20 %) | 262 | 128 | 77.5 / 67.1 |
+| 5 Hard | 1312 / 40 178 | 429 (33 %) | 295 | 131 | 75.8 / 65.3 |
+
+- The 6.6 s figure (v85, 329 wall ticks) is now 295 wall ticks (5.9 s, Hard) and 262 (5.2 s, Normal). In game ticks (hit-stop frozen) the longest is
+  131 (2.6 s). The extra wall time over game time is hit-stop (mean 11-12 ticks per streak).
+- The longest game streaks are a full combo budget plus a Snag root: 72 (cap) + 60 (root) = 132 matches the 128-131 maxima. Streaks without a Snag
+  root top out at 79 game ticks (the cap plus one step). So the stacking is Snag-after-stun, not a loop.
+- `recovered` (cap) events: 42 of 1047 streaks (Normal), 56 of 1312 (Hard).
+- Fix direction unchanged: count root ticks in the combo stun total, or refuse Snag once the stun total passes a threshold. Recommended
+  threshold: **36 ticks** (half the cap). It bounds a streak to about 36 + 60 = 96 game ticks (-27 % from 132). A threshold of about 20 would
+  also bring the Snag streaks down to the 79 of non-Snag streaks, at the cost of denying most Snags after a hit chain; start at 36, tune after
+  the S2 re-measure with this harness.
