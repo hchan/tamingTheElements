@@ -93,7 +93,7 @@ corepack pnpm e2e:itch     # unzips the artifact, serves it at a subpath-less or
 
 Size limits. itch.io HTML5 zips (<https://itch.io/docs/creators/html5>): at most 1,000 files, 500 MB extracted in total,
 200 MB per file, 240 characters per path, UTF-8 case-sensitive names, `index.html` required. Our budget (fails `build:itch`)
-is tighter: 500 files, 40 MB extracted total, 20 MB per file, 200 characters per path, no root-absolute URLs in `index.html`.
+is tighter: 500 files, 150 MB extracted total, 20 MB per file, 200 characters per path, no root-absolute URLs in `index.html`.
 Current build: about 154 files, 24.5 MiB extracted, 23.5 MiB zipped (Phaser dominates). Raise `BUDGET` in the script
 deliberately, never to silence a regression.
 
