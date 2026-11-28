@@ -1,12 +1,13 @@
 /**
  * `pnpm gate:fast [--base <ref>]`: the per-merge check (owner, 2026-11-21). Lint of the changed files, typecheck, depcruise,
- * the dom project and the core tests affected by the change (`vitest --changed <base>`, default HEAD~1) and, when any changed path is outside src/, the whole repo project (pin tests read files by path). It writes no
- * stamp: the full `gate:commit` (all tests, legacy, build, size) runs nightly before the 02:00 push job, which keeps its own
+ * the dom project and the core tests affected by the change (`vitest --changed <base>`, default HEAD~1) and, when any changed path is outside src/, the whole repo project (pin tests read files by path). It stamps a green run per (tree, base tree) and skips an identical rerun (gate-cache.ts, `--force` bypasses); it writes no
+ * gate:commit stamp: the full `gate:commit` (all tests, legacy, build, size) runs nightly before the 02:00 push job, which keeps its own
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -66,6 +67,12 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
 
 async function main(): Promise<number> {
   const base = parseBase(process.argv.slice(2));
+  const ctx = cacheDisabled(process.argv.slice(2), process.env) ? undefined : makeCtx(process.cwd(), base);
+  const hit = ctx && lookup(ctx, 'fast');
+  if (hit) {
+    console.log(hitLine('gate:fast', hit));
+    return 0;
+  }
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const plan = planSteps(changed, base);
   const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
@@ -88,6 +95,7 @@ async function main(): Promise<number> {
     }
     console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(13)} ${r.sec} s`);
   }
+  if (ctx && !bad) record(ctx, 'fast');
   console.log(`gate:fast (changed vs ${base}): ${bad ? 'FAIL' : 'pass'}; full gate:commit runs nightly`);
   return bad ? 1 : 0;
 }

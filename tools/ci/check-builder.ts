@@ -6,6 +6,7 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
 
@@ -44,13 +45,23 @@ function changedFiles(base: string): string[] {
 }
 
 function main(): number {
-  const plan = planBuilder(changedFiles(parseBase(process.argv.slice(2))));
+  const argv = process.argv.slice(2);
+  const base = parseBase(argv);
+  const plan = planBuilder(changedFiles(base));
   if (plan.risky) console.log(`risky: run full gate:fast (${plan.reason})`);
+  // The risky path delegates to gate:fast, which has its own cache; the builder stamp is only for the targeted run.
+  const ctx = plan.risky || cacheDisabled(argv, process.env) ? undefined : makeCtx(process.cwd(), base);
+  const hit = ctx && lookup(ctx, 'builder');
+  if (hit) {
+    console.log(hitLine('check:builder', hit));
+    return 0;
+  }
   const env = loadEnv();
   for (const args of plan.steps) {
-    const r = spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit', env });
+    const r = spawnSync('corepack', ['pnpm', ...(plan.risky ? [...args, '--base', base, ...argv.filter((a) => a === '--force')] : args)], { stdio: 'inherit', env });
     if (r.status !== 0) { console.log(`check:builder FAIL: pnpm ${args.slice(0, 3).join(' ')}`); return r.status ?? 1; }
   }
+  if (ctx) record(ctx, 'builder');
   console.log('check:builder pass (the merger still runs gate:fast)');
   return 0;
 }

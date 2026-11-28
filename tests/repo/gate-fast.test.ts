@@ -31,3 +31,11 @@ describe('gate-fast planSteps', () => {
     }
   });
 });
+
+describe('gate-fast cache wiring', () => {
+  it('imports gate-cache and honours --force', () => {
+    const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
+    expect(src).toContain("from './gate-cache'");
+    expect(src).toContain('cacheDisabled(process.argv');
+  });
+});

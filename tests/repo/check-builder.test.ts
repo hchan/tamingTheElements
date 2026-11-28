@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseBase, planBuilder } from '../../tools/ci/check-builder';
 
@@ -27,5 +28,14 @@ describe('check-builder planner', () => {
   it('parses --base', () => {
     expect(parseBase([])).toBe('main');
     expect(parseBase(['--base', 'HEAD~2'])).toBe('HEAD~2');
+  });
+});
+
+describe('check-builder cache wiring', () => {
+  it('uses gate-cache, bypasses on --force and passes its base to the risky gate:fast', () => {
+    const src = readFileSync('tools/ci/check-builder.ts', 'utf8');
+    expect(src).toContain("from './gate-cache'");
+    expect(src).toContain('cacheDisabled(argv');
+    expect(src).toContain("'--base', base");
   });
 });
