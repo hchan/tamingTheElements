@@ -3,7 +3,7 @@ import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/in
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { mute, toPts } from './grim-fx';
 import { StatusTracker, expireLook, loopAlpha, ringFraction } from './status-fx';
-import { RING_ART, createRingArt } from './status-ring-art';
+import { RING_ART, createRingArt, plateStyle } from './status-ring-art';
 import { RING_STATUSES, ringFrame, stackRings, type RingArgs, type RingBody, type RingFrame } from './status-ring';
 
 /**
@@ -36,6 +36,40 @@ interface Payload extends RingBody {
   element: RenderCharacter['element'];
 }
 
+type ImageMap = Map<string, Phaser.GameObjects.Image>;
+
+function placePlate(arena: Phaser.Scene, plates: ImageMap, outlines: ImageMap, key: string, status: number, stage: number, f: RingFrame, alpha: number): void {
+  const def = RING_ART[status];
+  if (!def) return;
+  let im = plates.get(key);
+  if (!im) {
+    im = arena.add.image(0, 0, def.key).setDepth(BACK_DEPTH + 0.05);
+    plates.set(key, im);
+  }
+  const style = plateStyle(status, stage);
+  const w = f.rx * 2.5;
+  const h = f.ry * 2.5;
+  if (style.tint === undefined) {
+    im.clearTint();
+    im.setTintMode(0); // Phaser.TintModes.MULTIPLY
+  } else {
+    im.setTint(style.tint).setTintMode(1); // FILL: a flat amber silhouette (multiply on the blue-grey plate went muddy)
+  }
+  im.setVisible(true).setPosition(f.cx, f.cy).setDisplaySize(w, h).setAlpha(Math.min(style.alpha, alpha));
+  const old = outlines.get(key);
+  if (style.outlineAlpha === undefined) {
+    old?.setVisible(false);
+    return;
+  }
+  let ol = old;
+  if (!ol) {
+    ol = arena.add.image(0, 0, def.key).setDepth(BACK_DEPTH + 0.04);
+    ol.setTint(0x000000).setTintMode(1); // Phaser.TintModes.FILL
+    outlines.set(key, ol);
+  }
+  ol.setVisible(true).setPosition(f.cx, f.cy).setDisplaySize(w * style.outlineScale, h * style.outlineScale).setAlpha(Math.min(style.outlineAlpha, alpha));
+}
+
 export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, highContrast: () => boolean): void {
   const back = arena.add.graphics().setDepth(BACK_DEPTH);
   const front = arena.add.graphics().setDepth(FRONT_DEPTH);
@@ -44,6 +78,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
   const lastScale = new Map<string, number>();
   const art = createRingArt(arena, import.meta.env.BASE_URL);
   const plates = new Map<string, Phaser.GameObjects.Image>();
+  const outlines = new Map<string, Phaser.GameObjects.Image>();
   const usedPlates = new Set<string>();
   const moteColor = mute(0xe8e4d8, 0.5, 1);
   let probe: StatusRingProbe = { rings: [] };
@@ -64,15 +99,8 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
 
   /** The painted plate for a ring (a flattened ellipse at the feet); the caller then draws only the timer arc. */
   const plate = (key: string, status: number, f: RingFrame, alpha: number): void => {
-    const def = RING_ART[status];
-    if (!def) return;
-    let im = plates.get(key);
-    if (!im) {
-      im = arena.add.image(0, 0, def.key).setDepth(BACK_DEPTH + 0.05);
-      plates.set(key, im);
-    }
     usedPlates.add(key);
-    im.setVisible(true).setPosition(f.cx, f.cy).setDisplaySize(f.rx * 2.5, f.ry * 2.5).setAlpha(Math.min(0.85, alpha));
+    placePlate(arena, plates, outlines, key, status, view.arcade()?.stage ?? 0, f, alpha);
   };
 
   const draw = (): void => {
@@ -132,6 +160,7 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
       paint(frame);
     }
     for (const [k, im] of plates) if (!usedPlates.has(k)) im.setVisible(false);
+    for (const [k, im] of outlines) if (!usedPlates.has(k)) im.setVisible(false);
     probe = { rings };
     drawn.set(arena, keys);
   };
@@ -145,6 +174,8 @@ export function mountStatusRingView(arena: Phaser.Scene, view: RenderView, reduc
     glow.destroy();
     for (const im of plates.values()) im.destroy();
     plates.clear();
+    for (const im of outlines.values()) im.destroy();
+    outlines.clear();
     art.dispose();
     tracker.clear();
   };

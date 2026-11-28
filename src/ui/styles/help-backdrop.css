@@ -1,0 +1,8 @@
+/* Help header splash backdrop (idea split-splash-screens, S5): art under a dark scrim so the title and Back link stay readable. */
+#menu .helpHead[data-splash] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.62), rgb(8 8 14 / 0.82)),
+    var(--splash-bg) center / cover no-repeat;
+  border-radius: 8px;
+  padding: 10px 14px;
+}

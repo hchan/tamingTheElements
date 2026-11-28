@@ -53,18 +53,18 @@ The Arcade `RANGED` flag (`systems/arcade/meter.ts`) now follows `HERO_STYLE`: f
 
 ## Per-hero files (2026-11-19)
 
-- [Kindrel (fire, melee, #1)](roster24-kindrel.md)
+- [Kindrel (fire, melee, #1)](../done/roster24-kindrel.md)
 - [Brazgor (fire, melee, #2)](roster24-brazgor.md)
-- [Ouroth (fire, melee, #3)](roster24-ouroth.md)
-- [Quarrak (earth, ranged, #4)](roster24-quarrak.md)
-- [Umbrel (earth, ranged, #5)](roster24-umbrel.md)
-- [Nykra (water, melee, #6)](roster24-nykra.md)
+- [Ouroth (fire, melee, #3)](../done/roster24-ouroth.md)
+- [Quarrak (earth, ranged, #4)](../done/roster24-quarrak.md)
+- [Umbrel (earth, ranged, #5)](../done/roster24-umbrel.md)
+- [Nykra (water, melee, #6)](../done/roster24-nykra.md)
 - [Abyssor (water, melee, #7)](roster24-abyssor.md)
 - [Glimmaw (water, ranged, #8)](roster24-glimmaw.md)
 - [Durrok (earth, melee, #9)](roster24-durrok.md)
-- [Zephra (air, ranged, #10)](roster24-zephra.md)
-- [Hyalia (air, ranged, #11)](roster24-hyalia.md)
-- [Vortigal (air, melee, #12)](roster24-vortigal.md)
+- [Zephra (air, ranged, #10)](../done/roster24-zephra.md)
+- [Hyalia (air, ranged, #11)](../done/roster24-hyalia.md)
+- [Vortigal (air, melee, #12)](../done/roster24-vortigal.md)
 
 ## Progress note (2026-11-22): proposed roster24 audit gate (7 items)
 

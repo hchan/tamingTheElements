@@ -1,14 +1,36 @@
 import type Phaser from 'phaser';
 
 /**
- * Optional painted plates for the feet rings (idea status-effect-ring-art): freeze (status 5) and daze (10). A plate is loaded
+ * Optional painted plates for the feet rings (idea status-effect-ring-art): freeze (5), slow (6), speed (7), tide (9) and daze (10). A plate is loaded
  * lazily the first time its status is on screen; until it is ready, or if it fails to load, the procedural ring (status-ring.ts)
  * is drawn. Presentation only. Art: public/assets/img/fx/status/, tools/assets/status-ring/.
  */
 export const RING_ART: Readonly<Record<number, { readonly key: string; readonly url: string }>> = {
   5: { key: 'status-ring-freeze', url: 'assets/img/fx/status/freeze.png' },
+  6: { key: 'status-ring-slow', url: 'assets/img/fx/status/slow.png' },
+  7: { key: 'status-ring-speed', url: 'assets/img/fx/status/speed.png' },
+  9: { key: 'status-ring-tide', url: 'assets/img/fx/status/tide.png' },
   10: { key: 'status-ring-daze', url: 'assets/img/fx/status/daze.png' },
 };
+
+/** Arena stage kind of a water floor (RenderView.arcade().stage: 1 fire, 2 water, 3 earth, 4 air). */
+export const WATER_STAGE = 2;
+export const SLOW_STATUS = 6;
+
+export interface PlateStyle {
+  readonly tint: number | undefined;
+  /** Alpha cap for the plate. */
+  readonly alpha: number;
+  /** Dark copy drawn behind the plate (black, `outlineAlpha`, scaled by `outlineScale`), or undefined. */
+  readonly outlineAlpha: number | undefined;
+  readonly outlineScale: number;
+}
+
+/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn amber with a dark outline copy behind it. */
+export function plateStyle(status: number, stage: number): PlateStyle {
+  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 };
+  return { tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 };
+}
 
 export type ArtState = 'idle' | 'loading' | 'ready' | 'error';
 

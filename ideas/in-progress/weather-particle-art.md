@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-13
 ---
 
+Status (2026-11-27 triage): three-layer weather particles shipped; remaining: Phaser filters on haze, freeze emitters while paused, painted fx sheets, tuning on the pan camera.
+
 # Weather particle art pass (view only)
 
 Per element weather (Sun, Rain, Sandstorm, Gale) three grim, desaturated, textured Phaser 4 particle layers (haze behind, flecks in front) over four generated grey textures; they ride the sky-tint fade and are absent under reduced motion. Eclipse keeps its old motes. Code in `src/game/fx/weather-particles*.ts`.

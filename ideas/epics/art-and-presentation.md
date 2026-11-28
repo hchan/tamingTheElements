@@ -16,7 +16,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [rig-gen-shared-palette](../brainstorm/rig-gen-shared-palette.md)
 - [phaser4-effects](../in-progress/phaser4-effects.md)
 - [free-sprite-research](../done/free-sprite-research.md)
-- [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md)
+- [sf-stage-backgrounds-crowds](../in-progress/sf-stage-backgrounds-crowds.md)
 - [stage-selection-hazards](../in-progress/stage-selection-hazards.md)
 - [curomo-ability-visibility](../done/curomo-ability-visibility.md)
 - [audio-and-music](../in-progress/audio-and-music.md)
@@ -42,7 +42,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-2 Stage backgrounds and hazards
 
-- Members: [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../in-progress/stage-selection-hazards.md), [grim-arena-environments](../done/grim-arena-environments.md)
+- Members: [sf-stage-backgrounds-crowds](../in-progress/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../in-progress/stage-selection-hazards.md), [grim-arena-environments](../done/grim-arena-environments.md)
 - Size: M
 - Shared files: Arena.ts, src/game/fx/terrain-*, asset manifest
 - Flags: needs browser/e2e, owner art review

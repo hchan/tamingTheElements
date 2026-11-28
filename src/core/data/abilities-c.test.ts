@@ -47,7 +47,7 @@ describe('abilities-c tick values', () => {
     expect([mend?.heal, mend?.cooldownTicks]).toEqual([8, 1500]);
   });
 
-  it('pins the Nykra kit: Hoof Crash 20 damage, 50 cooldown ticks, 70x50 box; Kelp Lash 14 damage, 125 cooldown ticks, 130x30 box (no other ability shares box and damage; damage 18 or 17 and 13 pushed 1v1 or 2v2 out of band, see ideas/in-progress/roster24-nykra.md)', () => {
+  it('pins the Nykra kit: Hoof Crash 20 damage, 50 cooldown ticks, 70x50 box; Kelp Lash 14 damage, 125 cooldown ticks, 130x30 box (no other ability shares box and damage; damage 18 or 17 and 13 pushed 1v1 or 2v2 out of band, see ideas/done/roster24-nykra.md)', () => {
     const hoof = get('hoof-crash');
     expect([hoof?.damage, hoof?.cooldownTicks]).toEqual([20, 50]);
     expect([hoof?.w, hoof?.h]).toEqual([70, 50]);

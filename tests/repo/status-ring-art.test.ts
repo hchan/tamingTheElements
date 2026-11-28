@@ -6,6 +6,10 @@ import { RING_ART } from '../../src/game/fx/status-ring-art';
 const root = resolve(import.meta.dirname, '../..');
 
 describe('status ring plates', () => {
+  it('plates cover freeze, slow, speed, tide and daze', () => {
+    expect(Object.keys(RING_ART).map(Number).sort((a, b) => a - b)).toEqual([5, 6, 7, 9, 10]);
+  });
+
   it('each plate exists as a 128x128 RGBA PNG and is named in approval.json', () => {
     const approval = readFileSync(resolve(root, 'public/assets/img/fx/status/approval.json'), 'utf8');
     for (const art of Object.values(RING_ART)) {

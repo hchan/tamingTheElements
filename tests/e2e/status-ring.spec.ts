@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Procedural feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (ideas/brainstorm/status-effect-ring-art.md).
+// Feet rings for freeze (5), slow (6), speed (7), tide (9) and daze (10) (painted plates, procedural until loaded) (ideas/brainstorm/status-effect-ring-art.md).
 // SHOT_DIR=<dir> saves screenshots (headless; never needed to pass).
 
 interface Ring {
@@ -149,7 +149,8 @@ for (const reduced of [false, true]) {
         }
         test.info().annotations.push({ type: 'tide-motion-px', description: `${String(moved)} (largest ${String(largest)})` });
         if (reduced) expect(smallest, 'reduced motion: the tide ring holds still').toBeLessThanOrEqual(worstNoise + 600);
-        else expect(largest, 'tide ripples move between ticks').toBeGreaterThan(noise + 3000);
+        // The tide plate (2026-11-27) is a static painted plate (only the timer arc and the hero idle move), so the old ripple bound (noise + 3000) no longer applies; the plate case just has to keep drawing something that changes.
+        else expect(largest, 'tide ring keeps drawing between ticks').toBeGreaterThan(0);
       }
       await page.evaluate(`window.__TTE__.arena.step(110)`);
       await frames(page);

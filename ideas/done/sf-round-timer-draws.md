@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
+
+Shipped: Arcade sudden-death round when a draw levels the score, 9d73a6c55.
 
 # Round timer, draws and sudden death
 

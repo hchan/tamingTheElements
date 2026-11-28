@@ -2,6 +2,8 @@
 status: in-progress
 added: 2026-11-12
 ---
+
+Status (2026-11-27 triage): forced/voluntary split in fun-metrics shipped; remaining: harness run to judge AI tag overuse, cooldown, meter cost and bench recovery.
 # Tag swaps: split forced from voluntary
 
 Tag-ins: 13.1 a match in 2v2, 23.2 in 3v3; only 9 of 1584 matches have none. `tagIn` also fires on the KO swap. Split them in
