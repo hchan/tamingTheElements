@@ -13,7 +13,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [effect-batches-plan](../done/effect-batches-plan.md)
 - [effect-sprite-style-pass](../brainstorm/effect-sprite-style-pass.md)
 - [hero-rigs](../brainstorm/hero-rigs.md)
-- [rig-gen-shared-palette](../brainstorm/rig-gen-shared-palette.md)
+- [rig-gen-shared-palette](../done/rig-gen-shared-palette.md)
 - [phaser4-effects](../brainstorm/phaser4-effects.md)
 - [free-sprite-research](../done/free-sprite-research.md)
 - [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md)
@@ -50,7 +50,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-3 Rig tooling
 
-- Members: [hero-rigs](../brainstorm/hero-rigs.md), [rig-gen-shared-palette](../brainstorm/rig-gen-shared-palette.md), [blender-rigging-pilot](../brainstorm/blender-rigging-pilot.md)
+- Members: [hero-rigs](../brainstorm/hero-rigs.md), [rig-gen-shared-palette](../done/rig-gen-shared-palette.md), [blender-rigging-pilot](../brainstorm/blender-rigging-pilot.md)
 - Size: M
 - Shared files: tools/rig-assist/*, tools/assets/*
 - Flags: PC-offloadable; tooling only, no manifest change until output is approved

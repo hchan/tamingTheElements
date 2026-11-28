@@ -1,10 +1,12 @@
 ---
-status: idea
+status: done
 triaged: c (2026-11-21; mostly fixed or obsolete; open: Tour card art, matte halo, air moving clouds)
 added: 2026-11-15
 ---
 
 # QA r48 findings (ranked)
+
+What shipped (verified 2026-11-27): entrance motion, picker bar and partner, FIGHT banner 0.6 s, per-element hit marks and super bursts, Online page, Air floor colour; phone items and the hint strip obsolete. Still open, covered elsewhere: showcase matte halo (qa-r46 b, qa-r49 #3), Tour card portraits (qa-r47 #10), Air clouds (qa-r49). New: `ideas/brainstorm/life-asymmetry-confirm.md` (#14).
 
 Screenshots under `~/claudetmp/qa-r48/s/`. Scores in qa-r48-scorecard.md.
 
