@@ -7,13 +7,7 @@ import { tagEntryOf } from './tag-entry';
 import { CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
 import { FX_ELEMENTS } from './pose-vfx-math';
 import { createFrameResolver, generatedSheets, walkTime, type FrameResolver, type SheetFrame } from '../assets/sheet-frames';
-import type { Action, SheetsManifest } from '../assets/sheet-spec';
-declare global {
-  interface Window {
-    /** Dev and test builds: a sheets manifest that replaces the shipped one for the next match (e2e fixture). */
-    __TTE_SHEETS__?: SheetsManifest;
-  }
-}
+import type { Action } from '../assets/sheet-spec';
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
 import { idleLookOf } from '../platform/idle-look';
@@ -22,10 +16,7 @@ import { applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, l
 import { gradedHeroTexture } from '../fx/hero-grade';
 import { MAP_SPRITES, flipForDir, frameName, frameSetFor, framesOf, type CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
-import {
-  POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf,
-  leanFor, resetPose, walkFrame, type Pose,
-} from './pose-math';
+import { POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, walkFrame, type Pose } from './pose-math';
 import { SLOTS, PoseClock, posePivot, type PoseState, type SheetDrawn } from './pose-layer-types';
 import { GhostPool } from './pose-ghosts';
 import { PoseProjectiles } from './pose-projectiles';
