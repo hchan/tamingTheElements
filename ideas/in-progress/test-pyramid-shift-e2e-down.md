@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-22
 ---
 
@@ -18,3 +18,8 @@ Rules: keep every `@smoke` and at least one e2e per feature; delete or shrink an
 
 Done (S moves): playtest-replay and replay-input-display (pyramid-s2), first-run-hint, a11y-features and help-controls text asserts (pyramid-s1), hit-mark palette distinctness (the e2e pixel-colour comparison removed; palette and hue families are pinned by `src/game/fx/hit-mark.test.ts`, the e2e keeps the saturated-pixel smoke), keyboard Enter/Escape/Space routing (`src/ui/menu-keys.test.ts` gained Enter-left-native, Spacebar and Space-on-every-route cases; the keyboard e2e keeps one real Enter/Escape/Space smoke and drops the second Space-on-Back press; fixture `expects` floors lowered in `tests/repo/fixtures/e2e-raw-waits.json`).
 Remaining: item 1 (cheaper hero-portrait-shot or a weekly visual lane) and all M moves (item 3).
+
+## Slice 2 (test-pyramid-shift-e2e-down, 2026-11-28)
+
+Moved: guide.spec count, heading, x1.25 and banned-word asserts to `src/ui/screens/guide.dom.test.ts` (e2e kept for the Help -> Guide -> Back navigation); menu-team-radio assertions (one radio named "2v2 tag team", no button with that name) to `src/ui/screens/arcade-versus-radio-name.dom.test.ts` (happy-dom needs an HTMLOptionElement.label shim). `menu-team-radio.spec.ts` is kept for now: deleting it also needs edits to tools/ci/e2e-durations.json, test-tiers.json and touched-specs.json (a tools/ci slice).
+Remaining: delete menu-team-radio.spec.ts plus its three tools/ci entries; versus-abilities (needs a roster-view dom test with real hero data), settings-sections, key-bindings-top (layout, stay e2e); item 1 and the M moves.
