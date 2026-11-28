@@ -59,6 +59,7 @@
     "flake:hunt": "tsx tools/ci/flake-hunt.ts",
     "flake:ledger": "tsx tools/ci/flake-ledger.ts",
     "idea:claim": "tsx tools/ci/idea-claim.ts",
+    "idea:audit": "tsx tools/coord/idea-audit.ts",
     "progress:snapshot": "tsx tools/ci/progress-snapshot.ts",
     "queue:chain": "tsx tools/ci/auto-queue-chain.ts",
     "push:nudge": "tsx tools/ci/push-nudge.ts",
