@@ -170,7 +170,7 @@ Goal: a phone player can join without typing.
 - Ping/pong over the control mux (wall clock is fine outside core): RTT; with session stats (stalls, input delay, rollbacks) a small
   "Link: good/fair/poor, 48 ms" line under the HUD in online matches (words, not colour alone).
 - On desync: a "Save report" button downloading JSON `{ setup, side, commands (replay format), localCheckpoints, desync }` that
-  `pnpm replay` can re-run.
+  `pnpm replay:verify` can re-run.
 - Tests: unit tests for the quality words; DOM test for the report; e2e asserts the readout appears.
 - Done: the report is `{ kind, setup, side, desync, stats, localCheckpoints, replay }`; extract `replay` to its own file for `pnpm replay:verify`
   (it stops at the last consecutive checkpoint). The readout sits above the status line, pinged every second over the mux.
