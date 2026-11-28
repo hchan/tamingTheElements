@@ -167,7 +167,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
 | 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`); stage hazards (`arcade/hazard.ts`) run at its end |
-| 5 | abilities | no-op (planned) |
+| 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
 | 8 | capture (`systems/capture.ts`) | implemented |
