@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-15
 ---
+
+Shipped: TourRun.roster pinned in save v2, 074bf08c4.
 
 # Pin the roster in a saved Tour run
 

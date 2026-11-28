@@ -1726,4 +1726,4 @@ Update (SIM_VERSION 78): the 2v2 round median had slipped to 44.3 s at v77 (nigh
 
 `Cmd.run` (bit 16, `CMD_MAX` 0x1ffff) is reserved for the Run key. This round only widens the command, the press buffer (`Press` bits move so
 `pressUsed` bit 10 is Run's) and adds `ArcadeT.dirRise`; there is no Run behaviour yet and no key is bound. Classic goldens change only in the header.
-Plan: `ideas/in-progress/run-away-run-towards.md`.
+Plan: `ideas/done/run-away-run-towards.md`.

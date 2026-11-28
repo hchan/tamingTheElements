@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
+
+Shipped: painted stage tiles, opponent portraits, pips, stamps, locked silhouettes, 35e3aa7e.
 
 # Tour screen redesign: Marvel vs Capcom style select, dark fantasy
 

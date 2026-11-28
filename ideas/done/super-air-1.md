@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-16
 ---
+
+Shipped: super title opaque-or-gone via titleAlpha, 12f8d5575.
 
 # SUPER-AIR-1: super title contrast at the cut-out
 

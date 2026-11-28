@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-17
 ---
+
+Shipped: Run Away / Run Towards sim rules (SIM_VERSION 88), a4409f420 (RUN-2); see FUN-DESIGN 2.29.
 
 # Run Away / Run Towards (auto-run ability, Tab)
 

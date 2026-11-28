@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-12
 ---
 
+Status (2026-11-27 triage): dummy and trainingLaunch wiring merged (train-a2, 0c2a284c); remaining: input display, frame data, hitbox viewer, combo trainer.
+
 # Training mode
 
 Status: A1 dummy merged (src/game/app/training-dummy.ts); A2 wiring (trainingLaunch in training-setup.ts) in progress.
