@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -14,3 +14,5 @@ Split from `ideas/done/qa-r46-findings.md` (triage 2026-11-21). Everything else 
 Result 2026-11-28: reduced-motion hit verified by code read and existing hit-mark-element spec; 1920x1080 picker screenshot not obtained (PC busy, cancelled). Stays in brainstorm; art halo bullet left to art session.
 
 Result 2026-11-28 (idea-b113): 1920x1080 picker verified. `tests/e2e/picker-1920.spec.ts` screenshots the real Versus picker and asserts no tile is clipped, overflows its box or the page, and all tiles sit above the Fight bar; PNG viewed, layout is clean, no CSS change needed. e2e ran on: PC (job 20261128-081800-short-3ebed5, short lane). Remaining: art halo bullet (art session) only.
+
+What shipped (2026-11-28, qa-r46-leftover-halo-1920-reduced-motion): closed with no code change. Reduced motion and the 1920x1080 picker were already verified (above). The remaining halo bullet is baked into the Wispera and Rokcore sprite art (DISPLAY_SCALE is the only presentation lever and is already tuned, see qa-r127); there is no CSS or fx fix in scope, so a redo belongs to the art session with art-director approval. No screenshot: nothing visual changed.
