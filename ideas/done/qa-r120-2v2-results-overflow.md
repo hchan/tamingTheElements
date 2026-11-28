@@ -11,3 +11,5 @@ From QA r120 N1 (medium), still open on main. The 2v2 results description is thr
 Idea: shorten the description (or collapse the team list) and add bottom padding to the results screen. Verify with a real-game screenshot at 1280x720 for both 1v1 and 2v2 results.
 
 Code: src/game/app/arcade-versus.ts (results render), results CSS.
+
+Shipped: team result summary shortened ("AI (Normal): ..." replaces "The AI's team (Normal): ...", P1/P2 for local) so the 2v2 description is shorter; CSS bottom padding left to the main.css owner.

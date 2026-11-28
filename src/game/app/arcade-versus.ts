@@ -95,10 +95,10 @@ function pickCurrent(p: ArcadePick): Parameters<typeof arcadePickView>[0]['curre
 function resultSummary(r: ArcadeResult): string {
   return (r.pick.local
     ? r.heroes
-      ? `Player 1's team: ${team(r.heroes, 0)}. Player 2's team: ${team(r.heroes, 1)}. `
+      ? `P1: ${team(r.heroes, 0)}. P2: ${team(r.heroes, 1)}. `
       : `Player 1 (${raceLabel(r.pick.player)}) against Player 2 (${raceLabel(r.pick.enemy)}). `
     : r.heroes
-    ? `Your team: ${team(r.heroes, 0)}. The AI's team (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
+    ? `Your team: ${team(r.heroes, 0)}. AI (${LEVEL_LABELS[r.pick.level]}): ${team(r.heroes, 1)}. `
     : `${raceLabel(r.pick.player)} against the AI's ${raceLabel(r.pick.enemy)}, AI ${LEVEL_LABELS[r.pick.level]}.`).trim();
 }
 

@@ -170,6 +170,9 @@ describe('arcade versus screen', () => {
     );
     expect(host.textContent).toContain('Your team: Sindarosa (fire) 45% left');
     expect(host.textContent).toContain('knocked out');
+    // QA r120 N1: the team summary stays short so the buttons fit 720 px.
+    expect(host.textContent).toContain('AI (');
+    expect(host.textContent).not.toContain("The AI's team");
     (host.querySelector('#downloadReplay') as HTMLElement).click();
     expect(h.downloads).toEqual([replay]);
     expect(document.activeElement?.id).toBe('arcadeRematch');
@@ -226,7 +229,7 @@ describe('arcade versus screen', () => {
       result({ pick: { local: true, player: 'sindarosa', enemy: 'pax' } as never, outcome: 'win', heroes: [{ race: 'sindarosa', team: 0, pct: 10 }, { race: 'pax', team: 1, pct: 20 }] as never }),
     );
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 1 wins!');
-    expect(host.textContent).toContain("Player 1's team: Sindarosa (fire) 10% left. Player 2's team: Pax (earth) 20% left.");
+    expect(host.textContent).toContain("P1: Sindarosa (fire) 10% left. P2: Pax (earth) 20% left.");
   });
 
   it('builds the picked team and rematches with the same pick', async () => {
