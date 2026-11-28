@@ -188,3 +188,14 @@ body:has(#game:not(:empty)) {
   background: var(--color-bg);
 }
 
+
+/* Title screen backdrop: the approved splash plate (1344 wide, so cover-scaled and softened by the vignette), key art stays as the second layer
+and the fallback while the plate loads. The scrim keeps the crest and the buttons legible. Only the main menu has .mainMenuList. */
+body:has(.mainMenuList) {
+  background:
+    radial-gradient(ellipse 75% 70% at 50% 45%, rgba(10, 8, 30, 0.35) 0%, rgba(10, 8, 30, 0.7) 70%, rgba(6, 5, 20, 0.92) 100%) fixed no-repeat,
+    linear-gradient(rgba(14, 12, 40, 0.38), rgba(14, 12, 40, 0.38)) fixed no-repeat,
+    url(/assets/img/arena-art/splash.webp) center / cover fixed no-repeat,
+    url(/assets/img/menu/keyart-hires.webp) center bottom / cover fixed no-repeat #1e1a4a;
+  background-size: 100% 100%, 100% 100%, cover, cover;
+}
