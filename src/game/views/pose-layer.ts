@@ -12,7 +12,7 @@ import { fitToBox } from './hero-scale';
 import { idleLookOf } from '../platform/idle-look';
 import { applyIdleMotif, echoGhostDue } from './idle-motif';
 import { FlashGate } from '../fx/flash-gate';
-import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf } from './locomotion';
+import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf, settlePhase, WALK_FRAMES } from './locomotion';
 import type { CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
 import { POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
@@ -249,7 +249,9 @@ export class PoseLayer {
     }
     const m = (this.s.move[i] ?? 0) + ((walking ? 1 : 0) - (this.s.move[i] ?? 0)) * follow(dt, walking ? 60 : 140);
     this.s.move[i] = m;
-    this.s.phase[i] = !walking && m < 0.05 ? 0 : (this.s.phase[i] ?? 0) + dist;
+    // Stopped: ease the stride to the nearest cycle start (no mid-stride pop), then zero once the move cue has faded.
+    const ph = walking ? (this.s.phase[i] ?? 0) + dist : settlePhase(this.s.phase[i] ?? 0, dt, this.clk.reduced);
+    this.s.phase[i] = !walking && m < 0.05 && ph % (WALK_FRAMES * STRIDE_PX) === 0 ? 0 : ph;
     const ar = this.deps.view.arcade();
     const face = ar ? ar.aim(c.id) : c.dir;
     this.s.face[i] = face;

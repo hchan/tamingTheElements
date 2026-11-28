@@ -235,3 +235,19 @@ export function gaitSlideRatio(sprite: string): number {
 /** Widest ratio a hero's back gait may have before its feet visibly slide (a unit test checks every hero against it). */
 export const SLIDE_RATIO_MAX = 1.4;
 export const SLIDE_RATIO_MIN = 0.85;
+
+/** Walked px per ms at which a stopped fighter's walk phase eases to the nearest cycle start (max 60 px, so about 150 ms). */
+export const SETTLE_PX_PER_MS = 0.4;
+
+/**
+ * Stop easing (idea smoother-fighter-movement): a walker that stops mid-stride used to snap its phase to 0 (a frame pop).
+ * Moves `phase` toward the nearest multiple of one full walk cycle (frame 0 of the row) by at most `SETTLE_PX_PER_MS * dt`,
+ * so the last strides finish before the idle pose. Reduced motion (or no time) snaps at once, as before. Pure, view only.
+ */
+export function settlePhase(phase: number, dt: number, reduced: boolean, cyclePx: number = WALK_FRAMES * STRIDE_PX): number {
+  if (reduced || cyclePx <= 0) return 0;
+  const target = Math.round(phase / cyclePx) * cyclePx;
+  const gap = target - phase;
+  const step = SETTLE_PX_PER_MS * Math.max(0, dt);
+  return Math.abs(gap) <= step ? target : phase + Math.sign(gap) * step;
+}
