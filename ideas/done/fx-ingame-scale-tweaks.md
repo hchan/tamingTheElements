@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-26
 ---
 
@@ -24,3 +24,5 @@ Note the melee fx sprite is stretched over the sim hit box (70x80 for forge-gore
 - Still open from this idea: brazgor forgeGore rotation/offset, abyssor abyssalPull contrast, hyalia stingingFilament diagnosis.
 
 Status: partly built: cinderSpray 1.5x, abyssFlash 1.8x and abyssalPull fx merged (19349816f, 3128ac841); emberBite parked; forgeGore and stingingFilament unverified.
+
+Shipped (2026-11-28): forgeGore now drawn at the attack heading (no west mirror), 20 px ahead, 0.85x (`FX_DRAW_TWEAKS.forgeGore`, `headingOffset`, unit-tested); real-game capture in .scratch/fx-ingame-scale-tweaks/. emberBite and stingingFilament remain open as filed above.
