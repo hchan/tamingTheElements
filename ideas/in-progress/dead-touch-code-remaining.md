@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-20
 ---
 
@@ -36,3 +36,10 @@ Update 2026-11-26 (phone-css-2): removed the remaining phone-only media blocks (
 Status: partly built: touch-stick/strike, portrait-play.css, phone CSS blocks removed; remains: src/game/boot/portrait-play.ts (imported by 10 files), touch-controls/touch-overlay (still wired to desktop flows), coarse-pointer branches.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Audit 2026-11-28 (wt-idea-b3, no removal made): every listed file that is still present has a live importer or a desktop e2e dependency, so no verifiably unused batch exists yet.
+- Already gone (list is stale): src/game/boot/portrait-play.ts, touch-stick, touch-strike, touch-strike-gutter.css, portrait-play.css, main/12, 13, 20, 21 partials; no importers of portrait-play remain.
+- Live: touch-controls.ts (arcade-versus, online-arena, tour); touch-overlay.ts (action-bar-view); touch-layout.ts (main.ts, settings.ts); settings-touch.ts (settings.ts); first-run-hint isTouchFirst (tour.ts, first-run-hint.ts); fx tier coarse flag; main/18-touch-targets.css (main.css); tests/repo/touch-css.test.ts pins the touch overlay CSS.
+- Blocked on owner call: whether desktop click-to-use ability buttons (touchBtn) go. Removing them means rewriting the arcade-local and arcade-* e2e specs that drive button.touchBtn.
+- Needs edits outside this idea: docs/REPO-MAP.md line 136 (settings-touch.ts entry) once settings-touch goes; tools/ci/split-main-css.ts entries for 18-touch-targets.css.
+- Test-name drift only: first-run-hint-phone.dom.test.ts tests live settle/removal behaviour (not phone-only); rename, do not delete.
