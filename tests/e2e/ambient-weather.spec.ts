@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Ambient stage weather crossfade (weather-d1-crossfade-view, view only): stepping a manual Arcade demo until the schedule is
@@ -75,3 +75,26 @@ test('reduced motion: the state shows as a still tint with no emitters and no cr
   await shot(page, 'reduced');
   expect(errors).toEqual([]);
 });
+
+// One shot per stage mid-crossfade: the Versus Arena pick steers the seed to the stage (as versus-stage-pick.spec.ts).
+const STAGES: ReadonlyArray<readonly [string, number]> = [['Fire', 1], ['Water', 2], ['Earth', 3], ['Air', 4]];
+
+for (const [label, stage] of STAGES) {
+  test(`${label} stage: mid-crossfade shows a partial tint and particles`, async ({ page }) => {
+    test.setTimeout(240_000);
+    const errors = collectErrors(page);
+    await page.goto(`${START}&ff=arcade#arcade`);
+    await page.getByRole('radio', { name: new RegExp(`^✓?${label}$`) }).click();
+    await page.getByRole('button', { name: 'Fight!' }).click();
+    await waitForArena(page);
+    await step(page, INTRO);
+    const a = await toMidCrossfade(page);
+    expect(a.tint).toBeGreaterThan(0);
+    expect(a.emitters).toBeGreaterThan(0);
+    const t = await page.evaluate<{ stage: number } | undefined>(`window.__TTE__.arena.terrain()`);
+    expect(t?.stage).toBe(stage);
+    await frames(page, 20);
+    await shot(page, `stage-${label.toLowerCase()}`);
+    expect(errors).toEqual([]);
+  });
+}
