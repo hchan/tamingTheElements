@@ -15,6 +15,7 @@ import {
 } from './terrain-view-consts';
 import { mountAmbient } from './terrain-ambient';
 import { mountTileFloor, type TileFloor } from './terrain-floor';
+import { mountVoidFloor, type VoidFloor } from './void-floor';
 import { mountEarthLight, type EarthLight } from './earth-light';
 import { mountStageShade, type StageShade } from './stage-shade';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
@@ -66,6 +67,7 @@ export function mountTerrainView(
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
   const tiles: TileFloor = mountTileFloor(arena, base, seed, TILES_DEPTH);
+  const voidFloor: VoidFloor = mountVoidFloor(arena, ARENA_W, ARENA_H, TILES_DEPTH);
   const stageArt: StageBackdrop = mountStageBackdrop(arena, base);
   const earthLight: EarthLight = mountEarthLight(arena);
   const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H, TILES_DEPTH + 0.05);
@@ -290,6 +292,7 @@ export function mountTerrainView(
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
     tiles.update(scenery, drawn.alpha);
+    voidFloor.update(voidFight && stage > 0, drawn.alpha, clock * TICK_MS, reduced);
     earthLight.update(scenery, drawn.alpha, clock * TICK_MS, reduced, highContrast);
     stageArt.update(scenery, arena.cameras.main.midPoint.x, clock * TICK_MS, reduced);
     p.ambient.update(scenery, (clock * TICK_MS) / 1000, reduced, drawn.alpha);
@@ -343,6 +346,7 @@ export function mountTerrainView(
     states.delete(arena);
     publishAvoid(hud, undefined);
     tiles.destroy();
+    voidFloor.destroy();
     stageArt.destroy();
     earthLight.destroy();
     shade.destroy();

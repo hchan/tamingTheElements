@@ -31,7 +31,7 @@ function checkFight(run: TourRun): number {
   if (run.stage === TOUR_STAGES - 1) {
     expect(stage.location).toBe('void');
     expect(stage.opponents).toEqual(['eternal-void']);
-    // the sim has no void floor yet, so it is a random element (ideas/brainstorm/tour-void-floor.md)
+    // the sim has no void floor kind: it draws a random element and the view paints the Void's own floor over it (src/game/fx/void-floor.ts)
     expect(kind).toBeGreaterThanOrEqual(1);
     expect(kind).toBeLessThanOrEqual(4);
   } else {
