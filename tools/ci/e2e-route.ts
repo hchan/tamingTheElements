@@ -15,6 +15,7 @@
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane) -> exit N` or `e2e ran on: Mac (fallback: <reason>) -> exit N`.
+ * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
  * Output is redacted (addresses, user@host, home paths). Plan: ~/claudetmp/plans/pc-first-fallback-plan.md (F3).
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -33,6 +34,7 @@ import { parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, runQueued } from './e2e-route-remote';
+import { retryOn89, retryOpts } from './e2e-retry';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
 export { parseArgs, route, UsageError } from './e2e-route-args';
@@ -256,7 +258,8 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
         }),
       local: (pp, reason, load) => runLocal(pp, env, reason, load),
     };
-    return await runRouted(p, env, cwd, d, io, ctl.signal);
+    const ro = retryOpts(env, (sec) => io.sleep(sec, ctl.signal), (l) => process.stderr.write(`${l}\n`));
+    return await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
     return e instanceof PcError ? e.code : 2;
