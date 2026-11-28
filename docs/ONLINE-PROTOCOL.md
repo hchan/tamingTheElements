@@ -91,6 +91,10 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | `0x21` | ROOM_CREATED | S to C | `code 6 x ASCII`, `ttlSec u16` | 9 |
 | `0x22` | ROOM_JOIN | C to S | `code 6 x ASCII` (case-insensitive, server upper-cases) | 7 |
 | `0x23` | ROOM_PEER | S to C | `event u8` (0 = peer joined, 1 = peer left) | 2 |
+| `0x24` | LOBBY_LIST | C to S | `filter u8` (0 = all, others reserved and answered as 0), `flags u16` | 4 |
+| `0x25` | LOBBY_ROWS | S to C | `n u8` (0 to 20), then `n` rows: `code 6 x ASCII`, `element u8`, `pingHint u8`, `ageSec u16`, `nameLen u8`, `name` (UTF-8) | 2 to 542 |
+| `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `pingHint u8`, `nameLen u8` (1 to 16), `name` | 6 + `nameLen` (max 22) |
+| `0x27` | ROOM_LEAVE | C to S | none | 1 |
 | `0x30` | MATCH_START | S to C | `matchId u8` (relay-assigned, from 1, see section 2), `slot u8` (0 or 1), `seed u32`, `inputDelay u8`, `simVersion u16`, `batchEvery u8` (ticks between batches) | 11 |
 | `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY, REJECT or REMATCH, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
 | `0x40` | BATCH | both | `seq u32`, then **exactly one `Packet`** as `encodePacket` writes it | 1 + 4 + 300 = 305 |
@@ -149,6 +153,16 @@ Layout (both directions): `0x70 | matchId u8 | chatSeq u8 | n u8 | n bytes`, `n`
 - **Rate (token bucket).** Per sender per match, kept in integer milli-tokens: cap 3000, cost 1000 per line, refill 1000 per second, starts full. That is a burst of 3 and 1 line/s [estimate]. The rate check comes first and a refused line costs nothing; a line past it is charged even if it then fails as bad, cap or away. `retryAfterSec = max(1, ceil((1000 - tokens) / 1000))`, so it is 1. A burst of 5 lines 50 ms apart sends 3 and refuses 2 [fact: computed].
 - **Fallbacks** if a host cannot add the new codes: `0x000D` becomes `0x0009` with `retryAfterSec` 3600 (a client shows the limit text when `retryAfterSec` is 600 or more); `0x000E` becomes a silent drop.
 - **Logging is counts only.** A relay or host records outcome counts (`sent`, `rate`, `bad`, `cap`, `away`, `stale`) per match and slot, never the text or its length.
+
+### 4b. Online lobby (`0x24`-`0x27`)
+
+Client codec: `src/game/net/ws/lobby-protocol.ts` (layouts match the relay codec at tag `relay-v1.2.0`). Capability-gated: WELCOME `caps` bit 1 (value 2) is set only when the relay's lobby is on; `PROTOCOL_VERSION` stays 3. With the lobby off, `0x24`-`0x27` are `0x0001` bad-frame and the socket closes (4001).
+
+- **Open.** `ROOM_OPEN` makes a public room and is answered by `ROOM_CREATED` as `0x20` is; the host is slot 0. A frame length other than `6 + nameLen`, or `nameLen` outside 1 to 16, closes with 4001. A bad name text (empty, all blank, bad UTF-8, controls) is a tagged `0x0001` ERROR, `detail 0x2600`, link stays up. About 200 public rooms at once; over it `0x0008`.
+- **List.** `LOBBY_LIST` is answered by `LOBBY_ROWS` (same `simVersion` and `flags`, newest first, at most 20, no paging). Limited to 1 per 2 s per connection: `0x0009` rate-limited with `retryAfterSec`, no close. Clients poll no faster than every 5 s.
+- **Join.** `ROOM_JOIN` with a row's code, unchanged.
+- **Leave.** `ROOM_LEAVE` by the host closes its open room (no reply); with no open room the answer is `0x0006` no-room, link stays up.
+- **Chat** is the existing `0x70` (4a).
 
 ## 5. Error codes (`0x7F` and the HTTP body)
 

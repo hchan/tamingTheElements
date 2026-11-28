@@ -3,7 +3,7 @@ status: idea
 added: 2026-11-19
 ---
 
-Status: items 1 (503 only resting with code 0x000B), the retryAfterSec wait and 1006 backoff/unstable-link shipped (53b640e10, 58e031d5, 30929c8d, 20489aa8); items 5-8 and 10 not verified.
+Status: items 1 (503 only resting with code 0x000B), the retryAfterSec wait and 1006 backoff/unstable-link shipped (53b640e10, 58e031d5, 30929c8d, 20489aa8); item 5 (gatewayEvent in inbound.ts, d1d4ab7fd), item 7 for HTTP (403 without a code reads as wrong Origin in failure-text.ts) and item 6 (a resume never re-mints the guest subject; a 401 on /ticket then ends with the server failure) shipped. Open: item 7 for the WebSocket upgrade (a refused Origin is a bare 1006, indistinguishable client-side), item 8 (backend sweep), item 10 (clock-skew margin).
 
 # WS client fixes from the backend session's review
 
