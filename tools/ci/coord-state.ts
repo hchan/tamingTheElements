@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -129,7 +130,23 @@ function rawNightlyLine(common: string, nowMs: number): string {
   return `NOT PUSHED: ${why} (${short})`;
 }
 
-export function showCoord(common: string, nowMs = Date.now()): string {
+/** `== flake ==` body: the 3 specs with the lowest pass rate (ties: more runs first), `spec  pass/runs  last-run date`. */
+export function flakeBlock(ledger: Ledger): string {
+  const last = new Map<string, string>();
+  for (const [k, e] of Object.entries(ledger)) {
+    const s = specOf(k);
+    if (e.lastRun > (last.get(s) ?? '')) last.set(s, e.lastRun);
+  }
+  const rows = rollUp(ledger).filter((r) => r.runs > 0).sort((a, b) => a.passes / a.runs - b.passes / b.runs || b.runs - a.runs || (a.spec < b.spec ? -1 : 1));
+  if (rows.length === 0) return 'no flake data';
+  return rows.slice(0, 3).map((r) => `${r.spec}  ${String(r.passes)}/${String(r.runs)}  ${(last.get(r.spec) ?? '').slice(0, 10)}`).join('\n');
+}
+
+function flakeText(ledgerPath: string): string {
+  try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch { return 'no flake data'; }
+}
+
+export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH): string {
   const dir = coordDir(common);
   const parts = COORD_FILES.map((n) => `== ${n} ==\n${readCoord(dir, n).trimEnd() || '(empty)'}`);
   const pc = join(common, 'tte-gate', 'pc-gate-status.json');
@@ -137,7 +154,7 @@ export function showCoord(common: string, nowMs = Date.now()): string {
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n`;
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n`;
 }
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
