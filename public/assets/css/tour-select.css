@@ -431,3 +431,19 @@ html[data-high-contrast='true'] #tourSplash .vsCard .vsFighter .heroFace { filte
   #tourStage .tsInfo { column-gap: 0.5em; }
   #tourStage .tsInfo .tourFactLabel { letter-spacing: 0.04em; }
 }
+
+/* idea tour-card-portrait-consistency: every Tour face is the painted portrait (Large), whole, over an element-tinted pool, so Wispera and Echo
+   no longer show the blurry scaled-up baked strip beside painted Sindarosa. */
+#tourStage .tsFoe .tsFace.tsPainted {
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-color: #2a2250;
+}
+#tourStage .tsFace.tsPainted[data-element='fire'] { background-color: #4a2018; border-color: #e8905a; }
+#tourStage .tsFace.tsPainted[data-element='water'] { background-color: #16345a; border-color: #7fc4f0; }
+#tourStage .tsFace.tsPainted[data-element='air'] { background-color: #2c4a5a; border-color: #bfe6f0; }
+#tourStage .tsFace.tsPainted[data-element='earth'] { background-color: #3a3018; border-color: #c8a860; }
+#tourStage .tsFace.tsPainted.tsVoid { background-color: #1d1236; border-color: #b98cff; }
+#tourStage .tsMine .tsFace.tsPainted { border-color: #8fd0ff; }
+#tourStage .tsMine.tsLead .tsFace.tsPainted { border-color: #ffe48a; }
