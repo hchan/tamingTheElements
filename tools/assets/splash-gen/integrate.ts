@@ -11,7 +11,7 @@ import { basename, dirname, resolve } from 'node:path';
 export const SPLASH_SLOTS = ['plate', 'team', 'vs', 'win', 'lose', 'hero', 'help'] as const;
 export const SPLASH_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
 export type SplashIndex = Record<string, Record<string, string>>;
-export interface SplashJob { key: string; slot: string; element: string; src: string; url: string; width: number; height: number }
+export interface SplashJob { key: string; slot: string; element: string; src: string; url: string; width: number; height: number; options?: Record<string, unknown> }
 
 const root = resolve(import.meta.dirname, '../../..');
 const OUT_URL_DIR = 'img/splash';
@@ -27,15 +27,18 @@ export function planJobs(approval: unknown, pngDir: string, exists: (p: string) 
     if (!(SPLASH_SLOTS as readonly string[]).includes(slot) || !(SPLASH_ELEMENTS as readonly string[]).includes(element)) {
       throw new Error(`unsupported approval key "${key}" (want bd_<slot>_<element>)`);
     }
-    const e = v as { approved?: unknown; reviewer?: unknown; beats_shipped?: unknown };
+    const e = v as { approved?: unknown; reviewer?: unknown; beats_shipped?: unknown; darken?: unknown; heal?: unknown };
     if (typeof e?.approved !== 'string' || e.reviewer !== 'art-director' || e.beats_shipped !== true) {
       throw new Error(`"${key}" is not an art-director approval with beats_shipped`);
     }
-    const f = /^(bd_[a-z]+_[a-z]+)_(?:r\d+[a-z]?|i2i\d*)_\d+(?:_d[0-9.]+)?_(\d+)x(\d+)\.png$/.exec(e.approved);
+    const f = /^(bd_[a-z]+_[a-z]+)_(?:r\d+[a-z]?|i2i\d*|t2i)_\d+(?:_d[0-9.]+)?_(\d+)x(\d+)\.png$/.exec(e.approved);
     if (f === null || f[1] !== key) throw new Error(`"${key}": approved file "${e.approved}" does not match the naming scheme`);
     const src = resolve(pngDir, basename(e.approved));
     if (!exists(src)) throw new Error(`"${key}": ${src} not found`);
-    jobs.push({ key, slot, element, src, url: `${OUT_URL_DIR}/${slot}-${element}.webp`, width: Number(f[2]), height: Number(f[3]) });
+    const options: Record<string, unknown> = {};
+    if (e.darken !== undefined) options.darken = e.darken;
+    if (e.heal !== undefined) options.heal = e.heal;
+    jobs.push({ key, slot, element, src, url: `${OUT_URL_DIR}/${slot}-${element}.webp`, width: Number(f[2]), height: Number(f[3]), ...(Object.keys(options).length > 0 ? { options } : {}) });
   }
   if (jobs.length === 0) throw new Error('approval.json has no entries');
   return jobs;
@@ -62,7 +65,7 @@ if (import.meta.main) {
   const outDir = resolve(root, 'public/assets', OUT_URL_DIR);
   mkdirSync(outDir, { recursive: true });
   for (const j of jobs) {
-    execFileSync('python3', ['-I', resolve(import.meta.dirname, 'convert.py'), j.src, resolve(root, 'public/assets', j.url), String(j.width), String(j.height)]);
+    execFileSync('python3', ['-I', resolve(import.meta.dirname, 'convert.py'), j.src, resolve(root, 'public/assets', j.url), String(j.width), String(j.height), ...(j.options ? [JSON.stringify(j.options)] : [])]);
     console.log(`${basename(j.src)} -> ${j.url}`);
   }
   const indexPath = resolve(outDir, 'splash.json');
