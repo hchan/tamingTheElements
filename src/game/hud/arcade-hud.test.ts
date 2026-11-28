@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
   SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
-  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, hudFrame, viewOfCamera,
+  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, NUMBER_CALL_HOLD_MS, numberHeld, hudFrame, viewOfCamera,
 } from './arcade-hud';
 import { dashSegments } from './bars';
 import { CHIP_Y, SLIM_BAR_Y, SLIM_LINE_MAX, SLIM_H, chipRect, slimBar } from './slim-hud';
@@ -373,5 +373,31 @@ describe('hudFrame', () => {
     const q = projectToHud(p.x, p.y, b, a, { x: 0, y: 0 });
     expect(q.x).toBeCloseTo(321, 9);
     expect(q.y).toBeCloseTo(77, 9);
+  });
+});
+
+describe('damage numbers during the TAG! call', () => {
+  it('waits up to NUMBER_CALL_HOLD_MS while the call shows, then plays its full life', () => {
+    const m = new ArcadeHudModel();
+    m.callUp = true;
+    m.spawn(100, 200, 122, false, false);
+    const n = m.numbers.find((x) => x.live);
+    if (!n) throw new Error('no number');
+    expect(numberHeld(n, m.callUp)).toBe(true);
+    m.update(NUMBER_CALL_HOLD_MS - 20, [0, 0], [0, 0]);
+    expect(n.age).toBe(0);
+    expect(numberHeld(n, true)).toBe(true);
+    m.update(40, [0, 0], [0, 0]);
+    expect(numberHeld(n, true)).toBe(false);
+    m.update(NUMBER_MS, [0, 0], [0, 0]);
+    expect(n.live).toBe(false);
+  });
+  it('is unchanged with no call up', () => {
+    const m = new ArcadeHudModel();
+    m.spawn(100, 200, 5, false, false);
+    const n = m.numbers.find((x) => x.live);
+    m.update(100, [0, 0], [0, 0]);
+    expect(n?.age).toBe(100);
+    expect(numberHeld({ age: 0, held: 0 }, false)).toBe(false);
   });
 });

@@ -68,7 +68,7 @@ type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'su
 
 type SetterProbeKeys = 'setMeter' | 'setRoundsWon' | 'setWeatherCharge' | 'setWeather' | 'grantStatus';
 
-type DriveProbeKeys = 'ccFx' | 'statusFx' | 'cleanse' | 'audio' | 'arcadeAudio' | 'boundCodes' | 'step' | 'ageFx' | 'sweepDrawn' | 'stepLive';
+type DriveProbeKeys = 'ccFx' | 'statusFx' | 'cleanse' | 'audio' | 'arcadeAudio' | 'boundCodes' | 'step' | 'ageFx' | 'hudNumber' | 'sweepDrawn' | 'stepLive';
 
 function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
   const { scene, world, view } = c;
@@ -262,6 +262,9 @@ function driveProbe(c: ArenaProbeContext): Pick<ArenaProbe, DriveProbeKeys> {
     },
     ageFx: (on) => {
       c.setFxAges(on);
+    },
+    hudNumber: (x, y, amount) => {
+      c.arcadeHud()?.spawn(x, y, amount, false, false);
     },
     sweepDrawn: (id, n, cmds, frames) => {
       driver.pause();
