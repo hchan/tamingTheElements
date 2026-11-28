@@ -132,19 +132,23 @@ for (const reduced of [false, true]) {
         await frames(page);
         const moved = await pixelDiff(page, settled, await shot(page, `${name}-later-${mode}`, id));
         // One 5-tick window can land on a quiet ripple phase (bimodal: 5.4k vs 21k px), so with motion on take the largest of three consecutive windows.
+        // Reduced motion: the sprite's idle frame change can land in one window (16k px seen once), so a held ring is judged by the smallest of three windows; a moving ring would be large in all of them.
         let largest = moved;
-        if (!reduced) {
+        let smallest = moved;
+        {
           let prev = await shot(page, `${name}-w1-${mode}`, id);
           for (let w = 2; w <= 3; w++) {
             await page.evaluate(`window.__TTE__.arena.step(5)`);
             await frames(page);
             const next = await shot(page, `${name}-w${String(w)}-${mode}`, id);
-            largest = Math.max(largest, await pixelDiff(page, prev, next));
+            const d = await pixelDiff(page, prev, next);
+            largest = Math.max(largest, d);
+            smallest = Math.min(smallest, d);
             prev = next;
           }
         }
         test.info().annotations.push({ type: 'tide-motion-px', description: `${String(moved)} (largest ${String(largest)})` });
-        if (reduced) expect(moved, 'reduced motion: the tide ring holds still').toBeLessThanOrEqual(worstNoise + 600);
+        if (reduced) expect(smallest, 'reduced motion: the tide ring holds still').toBeLessThanOrEqual(worstNoise + 600);
         else expect(largest, 'tide ripples move between ticks').toBeGreaterThan(noise + 3000);
       }
       await page.evaluate(`window.__TTE__.arena.step(110)`);
