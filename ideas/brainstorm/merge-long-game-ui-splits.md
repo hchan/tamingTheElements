@@ -1,0 +1,18 @@
+---
+status: idea
+added: 2026-11-27
+---
+
+# Merge: long-function splits in src/game, src/ui, src/testing (6 branches)
+
+Unmerged finished branches. None touch src/core, goldens or shared files. Next step: merge via merge:queue unless noted.
+
+- wt-long-audio (2c57e2a8, queued): src/game/audio/arcade-audio.ts, split addArcadeLayer.
+- wt-long-fn (c02eea7d, UNQUEUED): src/ui/screens/garrison.ts mount split, plus tools/ci/size-grandfather.json (drops garrison from longFunctionFiles; a shared-ish list, expect a conflict if other splits edit it).
+- wt-long-game12 (c76d8fa6, queued): views/projectile-view.ts, split apply into loadArt/drawGlow.
+- wt-long-game13 (9472c2d3, queued): testing/net/online-measure.ts, startMatch prelude.
+- wt-long-game14 (43b126ba + 9472c2d3, queued): same file, contains game13's commit plus drain/settle/step/report split.
+- wt-long-game15 (7856bf17, queued): a11y/pause-dialog.ts, createPauseDialog helpers.
+
+Duplicate: game13 is fully contained in game14 (shared commit 9472c2d3). Drop game13 as redundant once game14 lands (or merge game13 first, then game14 is 1 commit).
+Unqueued: wt-long-fn needs queuing.
