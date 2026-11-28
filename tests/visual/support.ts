@@ -11,11 +11,10 @@ export interface Vp {
   readonly key: string;
   readonly width: number;
   readonly height: number;
-  readonly mobile: boolean;
 }
 
 export const VIEWPORTS: readonly Vp[] = [
-  { key: '1280x720', width: 1280, height: 720, mobile: false },
+  { key: '1280x720', width: 1280, height: 720 },
 ];
 
 export const OUT_DIR = join(process.cwd(), 'test-results', 'visual');
