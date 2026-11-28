@@ -20,7 +20,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md): Phantom double-tap dash in the AI. The scripted AI can emit a dash command that the sim reads as a double tap while the hero is pinned at a wall.
 - [ai-fire-blast-growth-prediction](../brainstorm/ai-fire-blast-growth-prediction.md): ai-fire-blast-growth-prediction. Teach the Arcade AI that Fire Blast grows (75 x 15 to 115 x 55) so it dodges and aims using the grown box.
 - [cc-ai-observation-and-retune](../brainstorm/cc-ai-observation-and-retune.md): Crowd control: AI reads CC, then retune before default-on. CB0-CB5 are merged with withCrowdControl off by default (?ff=cc turns it on in dev).
-- [qa-r20-ai-hazard-dodge-not-observed](../brainstorm/qa-r20-ai-hazard-dodge-not-observed.md): QA r20: AI hazard dodging not observed in real-time play. Real-time play (no manual=1), seed 7, Pax as AI, hero vs Pax on each stage, weather super fired once per stage.
+- [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md): QA r20: AI hazard dodging not observed in real-time play. Real-time play (no manual=1), seed 7, Pax as AI, hero vs Pax on each stage, weather super fired once per stage.
 - [classic-ai-personality-axis](../brainstorm/classic-ai-personality-axis.md) (in progress): Classic AI personality axis. docs/ABILITY-AUDIT.md finding 9: Classic scripted results are identical at 2 and 6 seeds, so Classic usage numbers (ability:usage --ruleset classic) a
 - [arcade-ai-combo-chaining](../brainstorm/arcade-ai-combo-chaining.md) (in progress): Arcade AI combo chaining (fun-gate: median combo hits 1, target 2). SIM_VERSION 43, Arcade AI only (src/core/agents/scripted-ai/arcade.ts).
 - [2v2-time-over-regression](../done/2v2-time-over-regression.md) (in progress): 2v2 time-over rate regression. After giant heroes slice 2 (SIM_VERSION 45) the Arcade 2v2 time-over rate was 0.101 against about 0.02 earlier.
@@ -50,7 +50,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-1 AI overlap and stand-off fixes
 
-- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../brainstorm/qa-r20-ai-hazard-dodge-not-observed.md)
+- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../done/qa-r20-ai-hazard-dodge-not-observed.md)
 - Size: M
 - Shared files: src/core/agents/*, AI tests
 - Flags: SIM, PC (tournament balance runs)
