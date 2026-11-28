@@ -13,7 +13,7 @@ import { unfinishedText } from './coord-worktrees';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
 import { lockRootFor } from './merge-queue-pure';
-import { readClaims, type Claim } from './pool-check';
+import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -73,11 +73,16 @@ export function abandonedClaims(claims: readonly Claim[], live: readonly LiveRow
   }
   return out;
 }
+/** The sim claim held longer than SIM_CLAIM_MAX_MS, whatever its agent is doing. */
+export function overtimeSimClaims(claims: readonly Claim[], now: number): AbandonedClaim[] {
+  return claims.filter((c) => c.key === 'sim' && now - c.since > SIM_CLAIM_MAX_MS).map((c) => ({ slug: c.slug, reason: `sim claim held ${claimAgeText(now - c.since)}, over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit` }));
+}
 export const formatAbandoned = (rows: readonly AbandonedClaim[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.slug}  ${r.reason}  (release: pnpm pool:check --release ${r.slug})`).join('\n');
 
 function abandonedText(common: string, nowMs: number): string {
   try {
-    return formatAbandoned(abandonedClaims([...readClaims(lockRootFor(common), nowMs).values()], parseLive(readCoord(coordDir(common), 'live.md')), nowMs));
+    const claims = [...readClaims(lockRootFor(common), nowMs).values()];
+    return formatAbandoned([...overtimeSimClaims(claims, nowMs), ...abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), nowMs)]);
   } catch { return '(unavailable)'; }
 }
 

@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { abandonedClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
+import { abandonedClaims, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -40,6 +41,19 @@ describe('coord-state', () => {
     const live: LiveRow[] = [{ ...l[0] as LiveRow, idea: 'quiet.md', lastOutput: '2026-11-27T10:00:00Z' }, { ...l[0] as LiveRow, idea: 'busy.md', lastOutput: '2026-11-27T10:29:00Z' }];
     const got = abandonedClaims([c('quiet', old), c('busy', old), c('ghost', old), c('fresh', now - 60_000)], live, now);
     expect(got.map((g) => g.slug)).toEqual(['quiet', 'ghost']);
+  });
+  it('flags a sim claim past SIM_CLAIM_MAX_MS and exit 12 shows holder and age', () => {
+    const now = 10 * 3600_000;
+    const sim = (age: number) => ({ key: 'sim', slug: 'slowpoke', worktree: '/w', since: now - age });
+    expect(overtimeSimClaims([sim(SIM_CLAIM_MAX_MS - 1)], now)).toEqual([]);
+    const over = overtimeSimClaims([sim(SIM_CLAIM_MAX_MS + 60_000), { key: 'x.ts', slug: 'o', worktree: '/w', since: 0 }], now);
+    expect(over.map((o) => o.slug)).toEqual(['slowpoke']);
+    expect(over[0]?.reason).toContain('limit');
+    const v = lockVerdict({ slug: 'other', files: [], shared: [], sim: true }, new Map([['sim', sim(SIM_CLAIM_MAX_MS + 60_000)]]), now);
+    expect(v.code).toBe(EXIT_SIM_BUSY);
+    expect(v.busy).toContain('slowpoke');
+    expect(v.busy).toContain(claimAgeText(SIM_CLAIM_MAX_MS + 60_000));
+    expect(v.busy).toContain('over the');
   });
   it('writes atomically (no tmp left) and shows all files plus the gate status', () => {
     const common = tmp();

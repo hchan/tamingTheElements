@@ -22,6 +22,9 @@ export const EXIT_SIM_BUSY = 12;
 export const EXIT_NO_IDEA = 13;
 export const EXIT_SIM_BLOCKED = 14;
 export const CLAIM_STALE_MS = 6 * 3600_000;
+/** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
+export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
+export const claimAgeText = (ms: number): string => `${String(Math.floor(ms / 3600_000))}h${String(Math.floor(ms / 60_000) % 60).padStart(2, '0')}m`;
 export const POOL_FLAG = '.claude/agent-pool.on';
 /** Files only one builder may edit at a time. */
 export const SHARED_FILES: readonly string[] = [
@@ -30,7 +33,7 @@ export const SHARED_FILES: readonly string[] = [
 ];
 const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
 
-export interface Claim { slug: string; worktree: string; since: number }
+export interface Claim { slug: string; worktree: string; since: number; key?: string }
 export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean }
 
 export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boolean => b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
@@ -58,12 +61,16 @@ export function neededKeys(b: Brief): string[] {
 }
 
 /** Pure: exit code for the lock rules (0 free, 11 shared busy, 12 sim busy). Own claims never block. */
-export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>): { code: number; busy?: string } {
+export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: number): { code: number; busy?: string } {
   let busy: string | undefined;
   for (const k of neededKeys(b)) {
     const c = claims.get(k);
     if (!c || c.slug === b.slug) continue;
-    if (k === 'sim') return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}` };
+    if (k === 'sim') {
+      const age = now === undefined ? undefined : now - c.since;
+      const tail = age === undefined ? '' : ` for ${claimAgeText(age)}${age > SIM_CLAIM_MAX_MS ? ` (over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit)` : ''}`;
+      return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}${tail}` };
+    }
     busy ??= `${k} held by ${c.slug}`;
   }
   return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
@@ -204,7 +211,7 @@ function main(): number {
   const root = lockRootFor(common);
   const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
   const gate = !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
-  const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()));
+  const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
