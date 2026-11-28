@@ -84,12 +84,22 @@ const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
 
 export interface IdeaFile { slug: string; text: string }
 
-/** Brainstorm ideas a tick could launch: not in-progress/done under the same slug, not claimed, not held. */
+/** Plan-only ideas need a builder brief, not a launch. */
+const PLAN_SECTION = /^## Plan\b/m;
+/** Needs the GPU PC, the art session or the backend session: a coordinator builder cannot run it. */
+const BLOCKED_ON = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\b(PC|GPU|art session|art-gpu|backend)\b|^status:\s*blocked/im;
+const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
+/** Sim hold marker (gitignored `.claude/*.on`) or env `TTE_SIM_HOLD=1`: no sim-touching idea is launchable. */
+export const simHoldActive = (top: string, env: NodeJS.ProcessEnv = process.env): boolean =>
+  env.TTE_SIM_HOLD === '1' || existsSync(join(top, '.claude', 'sim-hold.on'));
+
+/** Brainstorm ideas a tick could launch: not taken/claimed/held, no `## Plan` yet, not blocked on PC/GPU/art/backend, no sim under a sim hold. */
 export function launchableIdeas(
-  brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>,
+  brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>, simHold = false,
 ): string[] {
   return brainstorm
-    .filter((i) => !taken.has(i.slug) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text))
+    .filter((i) => !taken.has(i.slug) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text)
+      && !PLAN_SECTION.test(i.text) && !BLOCKED_ON.test(i.text) && !(simHold && TOUCHES_SIM.test(i.text)))
     .map((i) => i.slug);
 }
 
