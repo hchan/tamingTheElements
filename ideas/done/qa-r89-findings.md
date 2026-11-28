@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+shipped: r88 HUD text and Help link sizes fixed; phone items dropped; desktop damage-number pile-up split to brainstorm/qa-r89-damage-number-pileup.md (idea-b37)
 triaged: c (P3 long-fight damage numbers and combo digits swamp fighters)
 added: 2026-11-16
 ---
