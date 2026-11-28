@@ -14,4 +14,4 @@ Ranked items:
 4. Chat prefs persistence (filter, mute all) in localStorage; per-player mute needs a relay peer token.
 5. Lobby (pre-match) chat: large, needs a backend ask; skipped for now.
 
-Status: C1 emotes module built (`src/game/net/ws/chat-emotes.ts` plus test); view buttons not wired yet.
+Status: C1 emotes module built (`chat-emotes.ts`); C7 chat prefs module built (`src/game/net/ws/chat-prefs.ts` plus test, not wired; per-player mute ids need a relay peer token). View buttons not wired yet.
