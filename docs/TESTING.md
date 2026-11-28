@@ -299,7 +299,7 @@ with `unset DISPLAY WAYLAND_DISPLAY`.
 force local. `pnpm e2e:remote` forces the PC; `e2e:local` is refused while a remote is configured unless `TTE_ALLOW_MAC_E2E=1`.
 
 - **Lanes:** a short lane (port 7970) and a full lane (port 7960); more than 150 tests times the repeat count picks full
-  (`--pc-lane`, `--full` override). A busy lock exits 95.
+  (`--pc-lane`, `--full` override). A busy lock exits 95. `tools/dev/pc-setup.sh` also creates the `unit` lane (clone `lanes/unit/tamingTheElements`, `locks/unit.lock`, `tmp/unit`, no Chromium) that `pc-job.ts` uses; without it `pc:probe` exits 97.
 - **Jobs:** the source is bundled from git, uploaded, and run detached under `~/tte-offload/jobs/<id>/`; results are fetched to
   `.scratch/remote-e2e/<id>/` (report, results.json, test-results, output.log, health.csv, e2e-server.log). Ctrl-C cancels the PC job (exit 130) unless `--pc-detach`; use `--pc-attach` / `--pc-status` later.
 - **Exit codes:** 92 bundle verify, 93 lost/reboot, 94 unreachable, 95 lock busy, 96 frames stall, 3 upload/fetch failure, 2 usage.
