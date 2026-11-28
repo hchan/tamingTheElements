@@ -132,6 +132,7 @@ describe('dressed bar parts (key badge, icon, label strip)', () => {
         expect(overlap(p.badge, p.strip)).toBe(false);
         expect(p.strip.y + p.strip.h).toBeLessThanOrEqual(600 + size);
         expect(p.strip.h).toBeGreaterThanOrEqual(14);
+        if (size === SLOT_SIDE) expect(p.strip.h).toBeGreaterThanOrEqual(22); // label text readable (idea-b59)
       }
     }
   });

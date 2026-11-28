@@ -136,7 +136,7 @@ export abstract class ActionBarSlotArt {
     }
     let note = this.notes[i];
     if (!note) {
-      note = this.scene.add.text(0, 0, '', style(12, '#e0d8c6')).setOrigin(0.5, 0.5).setDepth(101);
+      note = this.scene.add.text(0, 0, '', style(14, '#e0d8c6')).setOrigin(0.5, 0.5).setDepth(101);
       this.notes[i] = note;
     }
     const p = slotParts(s.x, s.y, s.size, s.label.length);

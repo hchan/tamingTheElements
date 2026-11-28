@@ -145,8 +145,10 @@ export interface SlotParts {
   readonly icon: { x: number; y: number; w: number; h: number };
   readonly strip: { x: number; y: number; w: number; h: number };
 }
+/** Label strip height as a share of the box: tall enough for 14 px label text at the legacy 77 px box (was 0.24, about 9 px on screen). */
+export const STRIP_RATIO = 0.3;
 export function slotParts(x: number, y: number, size: number, keyLen: number): SlotParts {
-  const stripH = Math.round(size * 0.24);
+  const stripH = Math.round(size * STRIP_RATIO);
   const pad = Math.max(2, Math.round(size * 0.04));
   const badgeH = Math.round(size * 0.2);
   const iconH = size - stripH - pad * 2 - 1;
