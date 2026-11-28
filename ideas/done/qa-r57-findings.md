@@ -1,6 +1,7 @@
 ---
 status: done
 triaged: c (small leftovers; phone and art items dropped or noted)
+shipped: "Void tint and Kindrel spark on main (64a0cd82, merged 6eb64657); CC chips, overlay, tester panel and first-run card were already fixed. Open items split: qa-r57-pickup-label-size, qa-r57-tag-slot-stub, qa-r57-cc-body-cue, qa-r57-lava-void-floor-readability (all status idea).
 added: 2026-11-15
 shipped: CC chips, CC overlay and body cue, first-run card, tester panel (r57 fixes); open low items carried to new ideas or existing in-progress files (see triage 2026-11-27)
 ---
