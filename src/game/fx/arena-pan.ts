@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, enableWideView, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { isPortraitPlay, panelTopOf } from '../boot/portrait-play';
+import { isPortraitPlay } from '../boot/portrait-play';
+import { panelTopOf } from '../hud/panel-top';
 import { arcadeHeroScale, portraitHeroBoost, setHeroBoost } from '../views/hero-scale';
 import { CAMERA_MARGIN_PORTRAIT, PORTRAIT_DRAWN_OVERSCAN, cameraTarget, portraitZoomMax, punchAnchor, verticalFrame, type CameraFraming } from './arena-camera';
 import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
