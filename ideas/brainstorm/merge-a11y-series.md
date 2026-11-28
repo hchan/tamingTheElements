@@ -1,0 +1,18 @@
+---
+status: idea
+added: 2026-11-27
+---
+
+# Unmerged branches: a11y series (wt-a11y3..11)
+
+Nine finished one-commit branches, all queued in a chain, each touching one `src/ui/screens/*` file plus its dom test. None touches src/core, goldens or shared files (main.css, Hud.ts etc.). No duplicates. Next step for all: merge via merge:queue.
+
+- wt-a11y3 `dd2ee08f`: About, label new-tab link, credits as list.
+- wt-a11y4 `75f24e20`: Results, label region, announce objectives banner.
+- wt-a11y5 `2c0d21b1`: Objectives, aria-busy until save loaded.
+- wt-a11y6 `dfde3a31`: Race screen, label stats table, row headers.
+- wt-a11y7 `8e4b668e`: Garrison, aria-disabled on not-ready mode buttons.
+- wt-a11y8 `4f8965de`: Replay viewer (src/game/app), label file input.
+- wt-a11y9 `a0017e1a`: Help, name each Back to top button.
+- wt-a11y10 `f0a76c02`: Wiki, element matchups as labelled list.
+- wt-a11y11 `7e2398f9`: Settings, name button size and side radio groups.
