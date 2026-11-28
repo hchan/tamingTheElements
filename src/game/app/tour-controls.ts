@@ -54,7 +54,7 @@ export function tourKeysTouch(snag: boolean): readonly (readonly TourKeyChip[])[
   return [
     [
       { keys: ['Stick'], action: 'Move' },
-      { keys: ['1', '2'], action: 'Strike' },
+      { keys: ['1', '2'], action: 'Attack' },
     ],
     [
       { keys: [], action: 'Bar:' },
