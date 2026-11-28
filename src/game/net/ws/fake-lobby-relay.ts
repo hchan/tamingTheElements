@@ -2,6 +2,7 @@
  * In-memory lobby relay double for tests (docs/ONLINE-PROTOCOL.md 4b): frames 0x24-0x27 with the relay's rules, no sockets.
  * Time comes from an injected clock (ms), never `Date`. Room codes are deterministic ('AAAAA2', 'AAAAA3', ...).
  */
+import { SIM_VERSION } from '@core/index';
 import { ROOM_CODE_RE } from '../relay';
 import {
   LOBBY_LIST_TYPE, LOBBY_MAX_ROWS, LOBBY_NAME_DETAIL, LOBBY_NAME_MAX, LOBBY_RATE_LIMITED, LOBBY_ROWS_TYPE, LOBBY_CAP_BIT, MAX_PUBLIC_ROOMS,
@@ -20,7 +21,12 @@ export interface FakeLobbyOptions {
   /** WELCOME caps bit 1: the lobby is on. Default true. */
   readonly lobby?: boolean;
   readonly maxRooms?: number;
+  /** A ROOM_JOIN that takes a room sends MATCH_START to host (slot 0) and guest (slot 1), as the real relay does. Default false (join only records the guest). */
+  readonly matchOnJoin?: boolean;
 }
+
+export const FAKE_MATCH_START_TYPE = 0x30;
+export const FAKE_SIM_VERSION = SIM_VERSION;
 
 interface Room { readonly code: string; readonly element: number; readonly flags: number; readonly pingHint: number; readonly name: Uint8Array; readonly openedMs: number; readonly host: FakeLobbyConnection; guest?: FakeLobbyConnection }
 
@@ -49,6 +55,8 @@ export class FakeLobbyRelay {
   private readonly now: () => number;
   private readonly lobby: boolean;
   private readonly maxRooms: number;
+  private readonly matchOnJoin: boolean;
+  private nextMatch = 1;
   private readonly rooms: Room[] = [];
   private nextCode = 0;
 
@@ -56,6 +64,7 @@ export class FakeLobbyRelay {
     this.now = o.now ?? ((): number => 0);
     this.lobby = o.lobby ?? true;
     this.maxRooms = o.maxRooms ?? MAX_PUBLIC_ROOMS;
+    this.matchOnJoin = o.matchOnJoin ?? false;
   }
 
   /** The `caps` a WELCOME carries. */
@@ -91,7 +100,7 @@ export class FakeLobbyRelay {
     for (const r of [...this.rooms]) if (t - r.openedMs >= FAKE_ROOM_TTL_SEC * 1000) this.remove(r);
   }
 
-  /** ROOM_JOIN: unknown or expired code is ERROR 6, a room that already has its guest is ERROR 7. The fake sends no MATCH. */
+  /** ROOM_JOIN: unknown or expired code is ERROR 6, a room that already has its guest is ERROR 7. MATCH_START follows only with `matchOnJoin`. */
   private join(c: FakeLobbyConnection, b: Uint8Array): void {
     const code = decodeRoomJoin(b);
     if (!code) { this.close(c, 4001); return; }
@@ -99,6 +108,20 @@ export class FakeLobbyRelay {
     if (!r) { this.error(c, 6, 0, 0); return; }
     if (r.guest || r.host === c) { this.error(c, r.guest ? 7 : 5, 0, 0); return; }
     r.guest = c;
+    if (this.matchOnJoin) this.start(r, c);
+  }
+
+  /** MATCH_START to both sides (slot 0 host, 1 guest); the room leaves the list. Input delay 2, sim version 86, batch every tick. */
+  private start(r: Room, guest: FakeLobbyConnection): void {
+    const id = this.nextMatch++ & 0xff;
+    [r.host, guest].forEach((side, slot) => {
+      const b = new Uint8Array(11);
+      b[0] = FAKE_MATCH_START_TYPE; b[1] = id; b[2] = slot;
+      new DataView(b.buffer).setUint32(3, 0xabcdef01);
+      b[7] = 2; new DataView(b.buffer).setUint16(8, FAKE_SIM_VERSION); b[10] = 1;
+      side.sent.push(b);
+    });
+    this.remove(r);
   }
 
   private list(c: FakeLobbyConnection, b: Uint8Array): void {
