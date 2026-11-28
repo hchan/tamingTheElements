@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: 2026-11-28 cut-out portrait with no backing box (qa-r27) and fitInBox aspect-fit (cfa86983); edge feather split to brainstorm/super-portrait-edge-feather.md; damage payoff tracked in super-damage-share
 added: 2026-11-14
 ---
 
