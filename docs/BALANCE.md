@@ -232,7 +232,7 @@ from the giant-adjusted 2100 / 650 to 2060 / 640; Echo 6200 / 1600 and Treenoc 6
 | lavax, ishimi | unchanged | | 50.0%, 49.4% | 50.0%, 46.6% |
 
 Spread 46.6-52.8% (was 37.5-63.6%). The 2v2 baseline was re-recorded too (it moves with the 1v1 numbers; its spread is unchanged in character, see
-above). 2v2 time-over rate 10.6% (1v1 2.0%): ideas/in-progress/2v2-time-over-regression.md.
+above). 2v2 time-over rate 10.6% (1v1 2.0%): ideas/done/2v2-time-over-regression.md.
 
 ## Arcade movement feel (SIM_VERSION 66)
 
@@ -264,7 +264,7 @@ per race): roughly 37.5-60.2%, no stalemates or timeouts; `ARCADE_2V2_LIFE_PM` w
 
 ## Arcade style-align (SIM_VERSION 69)
 
-Roster WP 0.4, owner-approved 2026-11-14 (ideas/brainstorm/roster-24-heroes.md): the Arcade `RANGED` flag (`src/core/sim/systems/arcade/meter.ts`) follows
+Roster WP 0.4, owner-approved 2026-11-14 (ideas/done/roster-24-heroes.md): the Arcade `RANGED` flag (`src/core/sim/systems/arcade/meter.ts`) follows
 `HERO_STYLE` (`src/core/data/hero-style.ts`) instead of the primary ability's kind. Fiara, Morblass and Rokcore became ranged (no Charge, weather charge by
 casting), Wispera melee (Charge, weather charge by walking), and the AI's spacing flips with them, so the HUD's "Ranged heroes have no charge" is now true for
 every hero. Classic is unchanged. Reason for the re-record: the Arcade goldens and both Arcade baselines (Charge, weather charge and AI spacing change for
@@ -665,7 +665,7 @@ Standard-seed win rates (1v1 16 seeds, 2v2 8 seeds): 1v1 37.5-63.0%, 2v2 42.4-58
 
 ## Arcade 1v1 life retune (SIM_VERSION 120)
 
-Cause: after the v117/v118 stun nerf 18 of 24 heroes were outside 45-55 in the 1v1 baseline and the melee-vs-ranged cross was .402 (v119). Supers are about half of the damage and `damagePm` does not scale them, so life `hpPm` is the lever. Plan: `ideas/brainstorm/balance-v120-plan.md`. Data only (`src/core/sim/arcade-numbers.ts`), Classic unchanged.
+Cause: after the v117/v118 stun nerf 18 of 24 heroes were outside 45-55 in the 1v1 baseline and the melee-vs-ranged cross was .402 (v119). Supers are about half of the damage and `damagePm` does not scale them, so life `hpPm` is the lever. Plan: `ideas/done/balance-v120-plan.md`. Data only (`src/core/sim/arcade-numbers.ts`), Classic unchanged.
 
 Retune (hpPm old -> new, 2v2 factor old -> new, team life unchanged; `arcade-numbers-team-life.test.ts` pins all 24 team lives):
 
