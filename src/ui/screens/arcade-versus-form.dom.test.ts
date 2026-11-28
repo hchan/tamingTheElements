@@ -158,6 +158,14 @@ describe('arcadePickView (DOM)', () => {
     expect(page.textContent).not.toMatch(/Classic|Arcade|ruleset|Capture/);
   });
 
+  it('says the arena is kept from last time only while it is still the remembered one', () => {
+    mount(vi.fn(), { stage: 'air' });
+    const hint = (): string => document.getElementById('arcadeStageHint')?.textContent ?? '';
+    expect(hint()).toMatch(/Kept from last time/);
+    change(sel('arcadeStage'), 'fire');
+    expect(hint()).not.toMatch(/Kept from last time/);
+  });
+
   it('submit with 3v3 carries both partners', () => {
     const onStart = vi.fn();
     const page = mount(onStart);
