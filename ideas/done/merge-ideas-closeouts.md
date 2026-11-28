@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ Finished unmerged branches (chunk 06). Markdown only under ideas/; no src/core, 
 | wt-ideas-hygiene | c8aad5a7 | queued | two unstarted ideas back to brainstorm, stun-bar status, epic links (7 files) | no | merge via merge:queue |
 
 Notes: all idea-file moves; low conflict risk, but the epics/ files may collide between ui5, ship8 and hygiene (rename/link edits). Merge sequentially.
+
+What shipped (2026-11-28): ship7 and ship8 were already in main; ui5 epic link repoint (tutorial-and-help to done) applied here; hygiene branch superseded by main's own hygiene (conflicts resolved to main). Branches can be deleted.
