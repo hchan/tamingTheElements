@@ -1,0 +1,47 @@
+// NOT PUSHED line for the coordinator hooks (stop-agent-pool.sh at 0 builders, prompt-push-alarm.sh at each turn start). One line
+// when main is ahead of origin/main and the newest tte-gate/nightly-{fix,push}-status.json says pushed:false (< 30 h old, origin/main
+// not moved since), or origin/main has not moved since the last local 02:00 and that was >= 6 h ago. Read-only, never fetches, prints
+// nothing on any error, exit 0. Inputs: CLAUDE_PROJECT_DIR, TTE_NOW_MS, TZ. Tests: tests/repo/push-alarm-hook.test.ts.
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+const H = 3600_000;
+const LOG = '~/Library/Logs/dev.tte.nightly-e2e-collect.log';
+/** Most recent local 02:00 at or before `now`. */
+export function lastSlot(now) {
+  const d = new Date(now);
+  d.setHours(2, 0, 0, 0);
+  if (d.getTime() > now) d.setDate(d.getDate() - 1);
+  return d.getTime();
+}
+/** Pure: the alarm line or ''. `status` is the newest fix/push status, `movedMs` the last origin/main move. */
+export function alarmLine({ now, ahead, movedMs, status, file }) {
+  if (!(ahead > 0)) return '';
+  const fin = Date.parse(status?.finishedAt ?? '');
+  const failed = status?.pushed === false && now - fin < 30 * H && movedMs < fin;
+  const slot = lastSlot(now);
+  if (!failed && !(movedMs < slot && now - slot >= 6 * H)) return '';
+  const why = failed ? `${file} at ${status.finishedAt}: ${(status.blockers ?? []).slice(0, 2).join(' | ').slice(0, 200) || 'no blocker text'}` : 'no push since the 02:00 slot';
+  return `NOT PUSHED: main is ${ahead} ahead of origin/main, which last moved ${Math.round((now - movedMs) / H)} h ago; ${why}. Unless its fix is already merged or in flight, in THIS turn: tail -n 80 ${LOG}, pnpm nightly:status, name the cause, start the fix (worktree + merge:queue, or idea + builder). Never push by hand.`;
+}
+function main() {
+  const dir = process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  const now = Number(process.env.TTE_NOW_MS) || Date.now();
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim();
+  const common = resolve(dir, git('rev-parse', '--git-common-dir'));
+  const ahead = Number(git('rev-list', '--count', 'origin/main..main'));
+  let movedMs = Number(git('log', '-1', '--format=%ct', 'origin/main')) * 1000;
+  try {
+    const m = / (\d{9,}) [+-]\d{4}\t/.exec(readFileSync(join(common, 'logs/refs/remotes/origin/main'), 'utf8').trimEnd().split('\n').pop() ?? '');
+    if (m) movedMs = Number(m[1]) * 1000;
+  } catch { /* no reflog: keep the tip's commit time */ }
+  const read = (file) => { try { return { file, s: JSON.parse(readFileSync(join(common, 'tte-gate', file), 'utf8')) }; } catch { return undefined; } };
+  const newest = [read('nightly-fix-status.json'), read('nightly-push-status.json')].filter(Boolean)
+    .sort((a, b) => (Date.parse(b.s.finishedAt) || 0) - (Date.parse(a.s.finishedAt) || 0))[0];
+  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '' });
+  if (line) process.stdout.write(`${line}\n`);
+}
+if (process.argv[1]?.endsWith('push-alarm.mjs')) {
+  try { main(); } catch { /* fail open: print nothing */ }
+}
