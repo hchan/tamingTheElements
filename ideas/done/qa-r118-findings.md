@@ -1,7 +1,21 @@
 # QA r118 findings (desktop 1280x720, headless, main 43a2899d)
-status: idea
+status: done
 triaged: c (most items fixed or dropped; one real left, see plan at end)
 added: 2026-11-19
+shipped: closed 2026-11-27 (main 31311397): fixed items checked in code; leftovers split into ideas/brainstorm/qa-r118-*.md (5 files)
+
+## Close-out 2026-11-27 (code-checked against main)
+
+- r117 items 1, 7 and N6, N7, banned-word scan: closed (no code change).
+- r117 item 2 (help chip wrap), item 3 (picker life), item 6 (More below pill), N4 (phone help text, `help-guide.test.ts`): fixed (`help.css`, `arcade-versus.ts` / `roster-view.ts` heroLife, `10-picker-layout.css`).
+- Item 5 (combo chip over cut-in): fixed (`src/game/hud/combo-cut.ts`, qa-r124 6).
+- Open (c) hit numbers over the cut-in band: fixed (`src/game/hud/cut-numbers.ts`, used by `hud-numbers.ts`; qa-r119 3).
+- N1 pacing: leftover, `ideas/brainstorm/qa-r118-ai-wall-pin-pacing.md`.
+- N2 ROCKFALL label over foe: leftover, `ideas/brainstorm/qa-r118-rockfall-label-over-foe.md`.
+- N3 "Strike" / "C Snag" on Tour card: partly fixed; leftover, `ideas/brainstorm/qa-r118-tour-card-strike-vocab.md`.
+- Item 4 hazard glyphs on foe lane: leftover, `ideas/brainstorm/qa-r118-hazard-glyphs-on-foe-lane.md`.
+- First-run hint contrast: leftover, unmeasured, `ideas/brainstorm/qa-r118-first-run-hint-contrast.md`.
+- Item 7 (FIGHT! banner, low confidence) and N5: dropped, no action.
 
 Method: test build, Playwright headless Chromium (SwiftShader) at 1280x720. Fights run with `stepLive` in 50-tick chunks, AI active, about 20 s of sim (1000 ticks) per 1v1 arena; hit-stop judged with the sim running. Screenshots in `.scratch/qa-r118/`. Mac load was 15-22 during the work (above the brief's 10; only screenshots, no timing claims).
 Smoke: `e2e ran on: PC (job 20261119-103817-short-75970c, short lane) -> exit 0` (15 passed). Console/page errors: none in any run.
