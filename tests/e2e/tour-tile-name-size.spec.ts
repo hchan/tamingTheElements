@@ -12,6 +12,7 @@ for (const [name, width, height] of [
     await page.setViewportSize({ width, height });
     await page.goto(`${START}&ff=arcade#tour`);
     await expect(page.locator('#tourPick .heroTile').first()).toBeVisible();
+    await page.evaluate('document.fonts.ready'); // measure with the web font, not the fallback
     const rows = await page.evaluate<Array<{ text: string; size: number; clipped: boolean }>>(
       `[...document.querySelectorAll('#tourPick .heroTileName')].filter(e => e.getClientRects().length).map(e => ({ text: e.textContent, size: parseFloat(getComputedStyle(e).fontSize), clipped: e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1 || e.getBoundingClientRect().right > e.closest('.heroTile').getBoundingClientRect().right + 1 }))`,
     );
@@ -24,6 +25,7 @@ for (const [name, width, height] of [
     for (const hash of ['#tour', '#arcade']) {
       await page.goto(`${START}&ff=arcade${hash}`);
       await expect(page.locator('.heroTile').first()).toBeVisible();
+      await page.evaluate('document.fonts.ready');
       const over = await page.evaluate<string[]>(
         `[...document.querySelectorAll('.heroTileName')].filter(e => e.getClientRects().length).filter(e => { const t = e.closest('.heroTile').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return q.left < t.left || q.right > t.right; }).map(e => e.textContent)`,
       );
