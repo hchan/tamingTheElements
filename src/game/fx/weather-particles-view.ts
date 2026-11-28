@@ -62,7 +62,8 @@ function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, strength: n
     if (typeof o.enableFilters !== 'function') return;
     o.enableFilters();
     o.filters?.internal?.addBlur?.(0, 2, 2, strength);
-  } catch {
+  } catch (err) {
+    console.debug('haze blur unavailable', err);
     /* no filter support: keep the unfiltered haze */
   }
 }
