@@ -228,6 +228,9 @@ export function tourSplashView(
 }
 
 
+/** The one plain line under the Play heading (MENU-D); the dom test caps it at 100 characters. */
+export const TOUR_INTRO = 'Pick three heroes, then fight through nine stages. Your run is saved in this browser.';
+
 export interface TourPickOptions {
   readonly races: readonly CharacterId[];
   readonly current: readonly [string, string, string];
@@ -247,7 +250,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = 'tourPick';
   page.append(el('h1', 'heading', 'World Tour'));
-  const intro = el('p', 'tourIntro', 'Pick three heroes, then fight through nine stages. Your run is saved in this browser.');
+  const intro = el('p', 'tourIntro', TOUR_INTRO);
   const races = [{ value: '', label: 'Empty' }, ...o.races.map((r) => ({ value: r, label: raceLabel(r) }))];
   const form = el('form', 'settingsForm heroSelect');
   const hidden = el('fieldset', 'settingsGroup srOnly');
