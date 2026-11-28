@@ -21,6 +21,7 @@ import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
+import { tourHour } from './tour-hour';
 import { runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
@@ -46,7 +47,8 @@ const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice
 function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void): HTMLElement {
   const foe = stage.opponents.map(raceLabel).join(', ');
   const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
-  return tourCardView({
+  const hour = tourHour(stage.index, stage.location);
+  const card = tourCardView({
     id: 'tourStage',
     heading: n,
     extra: tourMapView(
@@ -57,6 +59,7 @@ function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void)
     facts: [
       { key: 'location', label: 'Location', value: locationName(stage) },
       { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
+      { key: 'hour', label: 'Hour', value: hour.hint },
       { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
       { key: 'continues', label: 'Continues', value: leftStage },
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
@@ -66,6 +69,9 @@ function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void)
     ],
     actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
   });
+  card.dataset['hour'] = hour.label.toLowerCase().replace(/ /g, '-');
+  card.style.setProperty('--hourTint', hour.tint);
+  return card;
 }
 
 /** The versus splash view for a stage (pure view; the timer and keys stay in `showSplash`). */
