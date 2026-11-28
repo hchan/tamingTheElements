@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { coordDir, readCoord } from './coord-state';
-import { dedupeQueue, queueBranch, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, dedupeQueue, isStaleBase, staleBaseArgs, queueBranch, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -34,7 +34,9 @@ async function main(): Promise<void> {
       drop();
       continue;
     }
-    const rc = spawnSync('corepack', ['pnpm', 'merge:queue', branch, subject], { stdio: 'inherit' }).status ?? 1;
+    const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
+    if (stale) console.log(`mq: refuse ${branch}: stale base`);
+    const rc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', ['pnpm', 'merge:queue', branch, subject], { stdio: 'inherit' }).status ?? 1);
     if (rc === 6) {
       await sleep(30000);
       continue;
