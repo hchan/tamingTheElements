@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-14
 ---
 
@@ -14,3 +14,5 @@ Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snag
 - Sim part queues behind other sim work (one sim agent at a time); the animation part can ship first for statuses that already exist.
 
 Status: animation audit and new CC abilities not confirmed shipped; sim part queues behind other sim work (triaged 2026-11-27)
+
+Audit done 2026-11-28: [docs/CC-ANIMATION-AUDIT.md](../../docs/CC-ANIMATION-AUDIT.md). Renderer slices: [cc-animations-hard-cc-bodies](../brainstorm/cc-animations-hard-cc-bodies.md), [cc-animations-dot-hot-overlays](../brainstorm/cc-animations-dot-hot-overlays.md). New CC abilities (sim) still open.
