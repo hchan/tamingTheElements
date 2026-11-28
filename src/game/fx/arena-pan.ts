@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, enableWideView, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { arcadeHeroScale, setHeroBoost } from '../views/hero-scale';
+import { arcadeHeroScale } from '../views/hero-scale';
 import { cameraTarget, punchAnchor, type CameraFraming } from './arena-camera';
 import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
 
@@ -153,7 +153,6 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   scene.events.on('update', update);
   const off = (): void => {
     scene.events.off('update', update).off('shutdown', off).off('destroy', off);
-    setHeroBoost(1);
     states.delete(scene);
   };
   scene.events.once('shutdown', off);

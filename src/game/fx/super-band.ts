@@ -1,4 +1,3 @@
-import { LOGICAL_HEIGHT } from '../boot/viewport';
 
 /** Band window maths of the super cinematic (pure, split out of super-view.ts): the rows the band may use, its scale steps and the fighters' swept spans. */
 
@@ -14,14 +13,10 @@ export interface BandWindow {
   readonly bottom: number;
   /** The preferred band centre. */
   readonly high: number;
-  /** Band scale steps to try (largest first); the phone-portrait window adds bigger steps so the cut reads at a phone's 0.3 px per unit. */
-  readonly scales?: readonly number[];
 }
 export const LANDSCAPE_WINDOW: BandWindow = { top: BAND_TOP, bottom: BAND_BOTTOM, high: BAND_HIGH_Y };
 /** Band scale steps, tried largest first: a smaller band fits between two fighters. */
 export const BAND_K = [1, 0.85, 0.7, 0.6] as const;
-/** Tall view only: bigger steps (the 1280-wide box shows at about 0.3 CSS px per unit on a 390 px phone, so the 160 unit band is a 50 px strip). */
-const TALL_K = [1.8, 1.5, 1.25] as const;
 const HEAD_PAD = 12;
 const FEET_PAD = 24;
 /** The caster counts this much against the foe when the band cannot clear both (it then crosses the foe). */
@@ -29,22 +24,6 @@ export const CASTER_WEIGHT = 3;
 export const AVOID_PAD = 8;
 /** The weather badge row's lower edge: a band reaching above it hides the badge (`tte.band`). */
 const WEATHER_LINE_Y = 240;
-/** Tall view: the band's preferred centre sits this far under the window's top (the 16:9 preference is 200 under a 117 top). */
-const TALL_HIGH_DROP = 100;
-/** Tall view: gap kept between the band's lower edge and the action bar's top. */
-const TALL_BAR_GAP = 8;
-
-/**
- * The rows (screen units, 0 at the top of the view) the band may use. A view no taller than 16:9 keeps `LANDSCAPE_WINDOW`; a tall view
- * (portrait play, `viewH` > 720) uses the clear arena window: under the HUD band (`hudBottom`, which holds the health bars and the SAFE and
- * status chips, and never above the weather badge row) down to the action bar's top (`barTop`). Pure, for tests.
- */
-export function bandWindow(viewH: number, hudBottom: number, barTop: number): BandWindow {
-  if (!(viewH > LOGICAL_HEIGHT + 0.5)) return LANDSCAPE_WINDOW;
-  const top = Math.max(hudBottom, WEATHER_LINE_Y);
-  const bottom = Math.max(top + 2 * bandExt(BAND_K[BAND_K.length - 1] ?? 1), barTop - TALL_BAR_GAP);
-  return { top, bottom, high: Math.min(top + TALL_HIGH_DROP, (top + bottom) / 2), scales: [...TALL_K, ...BAND_K] };
-}
 
 /** A rectangle in core (1280x720) units. */
 export interface Rect {

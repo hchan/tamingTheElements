@@ -1,17 +1,15 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   COMBO_CLEAR_MS, COMBO_FAN_UP, COMBO_FAN_X, COMBO_GAP, COMBO_POP_MAX, COMBO_STUCK_ALPHA, COMBO_STUCK_RECOVER_MS, NUMBER_H_MIN, comboCeil, comboMode, drop, easeTo, lift, newPlaceOut, newPlaceState,
   numberLane, overlapsAny, placeCombo, popCap, slide, stuckAlpha, stuckMix, victimAnchor, type NumberLane, type PlaceInput, type PlaceState,
 } from './combo-anchor';
 import { NUMBER_FAN, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, type HudRect } from './arcade-hud';
-import { arcadeHeroScale, setHeroBoost } from '../views/hero-scale';
+import { arcadeHeroScale } from '../views/hero-scale';
 import { POP_NUMBER_CLEAR_PX, popCeil } from '../fx/pop-lanes';
 import { clearAbove, dropBelow, easeTo as calloutEase, overlapsAny as calloutOverlapsAny, slideClear } from '../fx/defence-callouts';
 
 const FRAME: HudRect = { x: 0, y: 0, w: 1280, h: 720 };
 const WIDE: HudRect = { x: -200, y: 0, w: 1680, h: 720 };
-
-afterEach(() => { setHeroBoost(1); });
 
 /** A small seeded LCG so the parity cases repeat. */
 function lcg(seed: number): () => number {
@@ -40,13 +38,6 @@ describe('victimAnchor', () => {
     victimAnchor(0, 0, 300, 300, 40, 80, 1, 3000, box, out);
     expect(out.headX).toBeCloseTo(40 * arcadeHeroScale(80) / 2);
     expect(out.laneX).toBe(20);
-  });
-  it('follows the hero boost', () => {
-    victimAnchor(500, 500, 300, 300, 40, 80, 1, 3000, box, out);
-    const a = out.headY;
-    setHeroBoost(1.6);
-    victimAnchor(500, 500, 300, 300, 40, 80, 1, 3000, box, out);
-    expect(out.headY).toBeLessThan(a);
   });
 });
 
