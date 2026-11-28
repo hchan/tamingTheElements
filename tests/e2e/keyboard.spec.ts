@@ -118,12 +118,14 @@ test.describe('keyboard-only menu navigation', () => {
       await page.keyboard.press('Shift+Tab');
       for (let i = 0; i < stops; i++) await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
-      const probe = `(() => { const bar = document.querySelector('.settingsBar').getBoundingClientRect(); const r = document.activeElement.getBoundingClientRect(); return { bar: bar.bottom, top: r.top, inBar: !!document.activeElement.closest('.settingsBar') || document.activeElement === document.body, stuck: bar.top <= 0 }; })()`;
+      // Settings keeps Back/Save last in tab order (idea-b72), so its bar sits at the page end instead of pinning to the top; either way the focused control must never overlap the bar while the bar is on screen.
+      const probe = `(() => { const bar = document.querySelector('.settingsBar').getBoundingClientRect(); const r = document.activeElement.getBoundingClientRect(); return { barTop: bar.top, barBottom: bar.bottom, top: r.top, bottom: r.bottom, inBar: !!document.activeElement.closest('.settingsBar') || document.activeElement === document.body, onScreen: bar.bottom > 0 && bar.top < window.innerHeight }; })()`;
       let checked = 0;
       for (let i = 0; i < stops; i++) {
-        const m = await page.evaluate<{ bar: number; top: number; inBar: boolean; stuck: boolean }>(probe);
-        if (!m.inBar && m.stuck) { // only while the bar is pinned can it cover anything
-          expect(m.top, `focused control top ${String(m.top)} vs bar bottom ${String(m.bar)} (step ${String(i)})`).toBeGreaterThanOrEqual(m.bar);
+        const m = await page.evaluate<{ barTop: number; barBottom: number; top: number; bottom: number; inBar: boolean; onScreen: boolean }>(probe);
+        if (!m.inBar && m.onScreen) { // only while the bar is on screen can it cover anything
+          const clear = m.top >= m.barBottom || m.bottom <= m.barTop;
+          expect(clear, `focused control ${String(m.top)}-${String(m.bottom)} overlaps bar ${String(m.barTop)}-${String(m.barBottom)} (step ${String(i)})`).toBe(true);
           checked++;
         }
         await page.keyboard.press('Shift+Tab');
