@@ -1,7 +1,8 @@
 ---
-status: idea
+status: done
 triaged: c (2026-11-21; fixed or obsolete except desktop picker tile scale at 1920 and the Wispera/menu matte halo, both art/CSS polish)
 added: 2026-11-14
+shipped: r46 items fixed or obsolete on main (checked 2026-11-27); leftovers split to ideas/brainstorm/qa-r46-leftover-halo-1920-reduced-motion.md
 ---
 
 # QA r46 findings (headless Chromium SwiftShader, dev server of eb1c44c0)
