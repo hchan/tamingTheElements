@@ -20,6 +20,7 @@ import {
 } from './online-quick-logic';
 import { QuickSetup } from './online-quick-setup';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
+import { createChatSetting } from './online-chat-setting';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -216,7 +217,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     }
     if (client === undefined) return;
     current = e;
-    chat?.newMatch();
+    chat?.newMatch(e.matchId);
     side = ok.slot;
     qs = new QuickSetup(client.transport.control, ok.slot, e.seed);
     queueConfirmed = false;
@@ -406,6 +407,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       container.append(view.root);
       offTab = installTabWrap(() => view?.root ?? null);
       chat = mountOnlineChat(view.root, deps.now);
+      view.root.querySelector('#quickPick')?.after(createChatSetting(chat));
       set('idle', IDLE_TEXT);
       if (store.remainingMs(deps.wallNow()) > 0) showRest();
       onPageHide = () => {
