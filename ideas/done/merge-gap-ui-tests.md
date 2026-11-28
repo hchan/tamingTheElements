@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ All: touches src/core, goldens or shared files: no.
 - wt-gap-ui15 (d46ae107) slotRole, WHEEL_ORDER, movesBody, tileDoneChip tests. Queued. Duplicate: no. Next: merge via merge:queue.
 - wt-gap-ui16 (47a558cd) mulberry32, ELEMENT_FACTOR, ABOUT_LINES tests. Queued. Duplicate: no. Next: merge via merge:queue.
 - wt-gap-ui6 (9346c621) roster-view helper tests. Queued. Duplicate: no. Next: merge via merge:queue.
+
+Done 2026-11-28: all listed branches cherry-picked onto wt-merge-gapuf (name collisions with main kept as sibling *-gap<sha>.test.ts files; ui11 kept as dom-nav-ui11.dom.test.ts).
