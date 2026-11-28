@@ -21,7 +21,7 @@ export function windupLook(left: number, reduced = false): { alpha: number; radi
 }
 
 /** Mounts the cue in the Arena `scene` for the foe `rush` drives; removes itself on shutdown. */
-export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () => number, windupLeft: () => number, reduced: () => boolean): void {
+export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () => number, windupLeft: () => number, reduced: () => boolean, onStart?: () => void): void {
   const g = scene.add.graphics().setName(WINDUP_NAME).setDepth(WINDUP_DEPTH).setVisible(false);
   const pos = { x: 0, y: 0, shown: false };
   const visit = (c: RenderCharacter): void => {
@@ -32,11 +32,19 @@ export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () 
     pos.x = c.px + (c.x - c.px) * a + c.w / 2;
     pos.y = c.py + (c.y - c.py) * a + c.h - (c.h * k) / 2;
   };
+  let prev = 0;
   const draw = (): void => {
-    const look = windupLook(windupLeft(), reduced());
+    const left = windupLeft();
+    if (left > 0 && prev === 0) onStart?.(); // the wind-up began this frame: one cue
+    prev = left;
+    const look = windupLook(left, reduced());
     pos.shown = false;
     if (look.alpha > 0) view.forEachCharacter(visit);
     g.clear().setVisible(pos.shown);
+    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+      const hook = (window as { __TTE__?: { windup?: { visible: boolean; radius: number; alpha: number } } }).__TTE__;
+      if (hook) hook.windup = { visible: pos.shown, radius: look.radius, alpha: look.alpha }; // test builds only: e2e reads the ring
+    }
     if (!(pos.shown as boolean)) return;
     g.lineStyle(5, COLOUR, look.alpha).strokeCircle(pos.x, pos.y, look.radius);
     g.fillStyle(COLOUR, look.alpha * 0.25).fillCircle(pos.x, pos.y, look.radius);
