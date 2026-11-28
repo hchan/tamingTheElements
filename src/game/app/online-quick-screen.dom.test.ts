@@ -126,6 +126,7 @@ describe('quick match screen', () => {
     const page = a.matches('.onlineQuick') ? a : (a.querySelector('.onlineQuick') as HTMLElement);
     const icon = q(a, 'quickMenu') as HTMLButtonElement;
     expect(icon.hidden).toBe(false);
+    expect(page.querySelector('.onlineIntro')?.hasAttribute('hidden')).toBe(true); // nothing above the arena
     expect(page.classList.contains('panelOpen')).toBe(false);
     icon.click();
     expect(page.classList.contains('panelOpen')).toBe(true);

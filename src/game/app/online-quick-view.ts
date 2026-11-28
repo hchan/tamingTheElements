@@ -135,6 +135,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
       if (live !== root.classList.contains('onlineLive')) setPanel(false);
       root.classList.toggle('onlineLive', live);
       menu.hidden = !live;
+      intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;
       const lead = on[0];
