@@ -1,6 +1,7 @@
 ---
 status: in-progress
 added: 2026-11-15
+sim: yes (AI levers; TERRAIN_GAP layout rule affects all levels) | size: large | blocked-by: owner design call (S4)
 ---
 
 # Hard skew still 0.92; rocks wall off big heroes

@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-16
+sim: no (src/game HUD) | size: small | blocked-by: none (only chip rows over edge strips remain)
 ---
 
 # HUD damage numbers and the TAG! call project with the 1280 frame on wide views

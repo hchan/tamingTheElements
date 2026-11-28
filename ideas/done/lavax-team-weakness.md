@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-12
+sim: maybe (AI first, kit data if weak; goldens/balance) | size: medium | blocked-by: none (investigation first)
 ---
 # Lavax is the weakest team race
 

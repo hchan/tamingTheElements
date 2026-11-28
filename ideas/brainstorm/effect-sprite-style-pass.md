@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: no (fx gen, src/game/fx) | size: medium | blocked-by: none (loops and impacts shipped; glow filter and weather open)
 ---
 
 # Effect sprite style pass (shards, teardrops, tintable greys)
