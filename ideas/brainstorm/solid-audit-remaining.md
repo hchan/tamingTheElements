@@ -50,4 +50,6 @@ onShutdown shrinks as each owner gets `destroy()`; `create()` shrinks to composi
 - `arcade-versus.ts`
 - then the `src/core` files: an Opus max-effort planner first (sim and golden risk), Sonnet builds.
 
+Audit 2026-11-28: Arena steps 1, 2, 4, 5 are already done (arena-input.ts, arena-lazy-views.ts, arena-draw.ts, arena-playback.ts exist, Arena.ts 491 lines). Only step 3 (arena-sim-feed, L, high risk, touches src/core event order) remains for Arena and needs an Opus planner; every remaining Hud item edits Hud.ts, so no small step was open for a builder (the Hud list above may also be partly stale: hud-life-row, hud-status-chips, hud-portraits exist, recheck before building).
+
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
