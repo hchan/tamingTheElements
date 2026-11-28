@@ -407,5 +407,7 @@
  *    Re-record reason: Hard AI melee wall hold now adds a per-hero drawn-overhang allowance (Arcade only, Hard AI only; Classic bit-identical; Normal-level baselines unchanged: balance:compare +0.0 pp for all 24 races); goldens re-recorded for the simVersion header.
  * 122: Arcade only (Classic hashes unchanged). Morblass-only Arcade super scale: ARCADE_SUPER_PM morblass 800 (Hailstorm wave damage x0.8).
  *    Re-record reason: morblass-only Arcade super scale (Hailstorm wave damage x0.8; the unscaled super is about half its damage; life and damagePm are weak levers); Classic bit-identical; goldens that include a morblass super and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
+ * 123: Arcade only (Classic hashes unchanged). Weather side effects: a projectile spawned under Sandstorm flies at SANDSTORM_SHOT_SPEED_PM 900 of its speed; every knockback set under Gale is GALE_KNOCKBACK_PM 1100 of its speed, before the size weight. Both teams. The unread weather effects table and its switch are removed.
+ *    Re-record reason: v123: Sandstorm shots 900 pm, Gale knockback 1100 pm (weather-secondary-effects); Classic bit-identical; goldens with a Sandstorm or Gale window and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  */
-export const SIM_VERSION = 122;
+export const SIM_VERSION = 123;

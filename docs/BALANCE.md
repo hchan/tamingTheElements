@@ -731,3 +731,9 @@ Lever: `ARCADE_SUPER_PM` morblass 800 (Arcade only; Classic bit-identical). Morb
 All cells are MEASUREMENT (~/claudetmp/morblass/measure.md). At 800 no other hero is outside .40-.60, cross seed 1 is .480, stalemates 5 (900: 3).
 
 2v2 note: at 800 `balance:compare --team-size 2` flagged durrok 56.5 -> 43.5 (-13 pp; the re-recorded baseline reads durrok .565 -> .435). This is not run-to-run noise: the sim is deterministic (a self-compare against the new baseline is +0.0 pp for every hero). It is a real change in the deterministic outcome of the fixed 2v2 sample (8 seeds per pairing): the morblass change altered RNG consumption and timelines in matches involving morblass, and on a small fixed sample that shifts outcomes chaotically (a butterfly effect), not as a causal durrok nerf. Durrok .435 is inside the 35-65 band; fiara +3.8 pp and hyalia +3.2 pp moved the same way in 2v2. Watch durrok in 2v2; if a durrok change is ever wanted, first take a larger-seed 2v2 measurement (a larger `--seeds` value) before touching it. The baselines were re-recorded after this note.
+
+## Weather side effects (SIM_VERSION 123)
+
+Levers: `SANDSTORM_SHOT_SPEED_PM` 900 (shots spawned under Sandstorm) and `GALE_KNOCKBACK_PM` 1100 (every knockback set under Gale, before the size weight). Arcade only, both teams; Classic bit-identical.
+
+MEASUREMENT (`balance:compare --ruleset arcade`, 1v1): largest deltas ouroth -2.5 pp, pax +1.4, wispera +1.4, cyclonius -1.1, sindarosa +1.1; stalemates 3 -> 3. 2v2 (`--team-size 2`, small fixed sample, chaotic as noted under v122): kindrel +4.4, pax +4.4, echo -4.3, sindarosa -3.9, vortigal +3.3; stalemates 1 -> 1. Baselines re-recorded.
