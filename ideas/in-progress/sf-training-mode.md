@@ -1,9 +1,11 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
 # Training mode
+
+Status: A1 dummy merged (src/game/app/training-dummy.ts); A2 wiring (trainingLaunch in training-setup.ts) in progress.
 
 Source of the idea: Street Fighter II / Marvel vs Capcom. Dummy that can be set to stand, guard, jump, counter; input display, frame data, reset position, infinite meter. Pairs with replays-and-training.
 
