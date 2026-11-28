@@ -17,7 +17,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [qa-r22-phone-joystick-covers-hero](../brainstorm/qa-r22-phone-joystick-covers-hero.md): Phone: virtual joystick covers the hero at the left edge. At 844x390 the roughly 130 px joystick sits over the bottom-left of the arena.
 - [qa-r22-phone-versus-fight-button-offscreen](../brainstorm/qa-r22-phone-versus-fight-button-offscreen.md): Phone: Versus Fight button below the fold. At 844x390 the Versus page (p-02-versus.png) shows the options and the You/Computer cards, but the hero grid and Fight! are far below, so a player mus
 - [qa-r21-phone-hud-and-card-overlap](../brainstorm/qa-r21-phone-hud-and-card-overlap.md): Phone (844x390): HUD still small, joystick covers the play field. p-fire-b-fightbanner.png: Life and SUPER text is readable but small (about 9 px effective);
-- [a11y-review-fixes](../in-progress/a11y-review-fixes.md) (in progress): A11y review fixes (from the 2026-11-12 reviewer pass). Findings (code reading only; axe-core not yet run):
+- [a11y-review-fixes](../done/a11y-review-fixes.md) (in progress): A11y review fixes (from the 2026-11-12 reviewer pass). Findings (code reading only; axe-core not yet run):
 - [performance-pass](../brainstorm/performance-pass.md): Performance pass (frame time, memory, mobile). Goal: measure and cut frame time, per-tick allocation and memory on desktop and mid-range phones;
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
@@ -57,7 +57,7 @@ Done 2026-11-17: Strike circle label uses Snag and the portrait 2v2 label fixes 
 
 ### PT-3 Review fixes and performance
 
-- Members: [a11y-review-fixes](../in-progress/a11y-review-fixes.md), [performance-pass](../brainstorm/performance-pass.md), [qa-r102-findings](../done/qa-r102-findings.md)
+- Members: [a11y-review-fixes](../done/a11y-review-fixes.md), [performance-pass](../brainstorm/performance-pass.md), [qa-r102-findings](../done/qa-r102-findings.md)
 - Size: M
 - Shared files: src/game/*, tools/bench/*, vite config
 - Flags: PC-offloadable (bench), needs browser/e2e; check what a11y-review-fixes already shipped

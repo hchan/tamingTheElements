@@ -12,3 +12,5 @@ Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snag
 - New abilities to cause the missing states (sim change, Arcade only), for example: air daze/gust stun, water freeze or soak (slows, extra damage from lightning), earth root/entomb, fire blind/smoulder. Each with duration, cooldown, counter, cleanse interaction and diminishing returns so nobody gets chain-locked.
 - Coordinate with [hot-dot-abilities](hot-dot-abilities.md) and [backline-support-abilities](backline-support-abilities.md) (shared status code and cleanse), [backward-walk-animation](backward-walk-animation.md) and the locomotion/pose-layer hooks.
 - Sim part queues behind other sim work (one sim agent at a time); the animation part can ship first for statuses that already exist.
+
+Status: animation audit and new CC abilities not confirmed shipped; sim part queues behind other sim work (triaged 2026-11-27)

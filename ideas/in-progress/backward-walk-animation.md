@@ -35,3 +35,5 @@ Owner idea (2026-11-14): heroes need a real animation for walking backwards. Mov
 - Size: large and risky. It needs the rig/bake pipeline (tools/), a change to `assets/sheet-spec.ts` (WALK_FRAMES pin), regenerated sheets and atlas manifest, size-budget edits, and art-director approval of new art, i.e. art generation plus shared files. More than 8 files.
 - The other open item (per-hero tuning by eye with screenshot strips) is subjective art tuning; the earlier strips were not informative, so it needs a better capture method first.
 - Decision: no build in this pass, nothing small left to implement. Next step is an Opus planner for Phase 2 (rig/bake plan, sheet-spec change, manifest and budget impact).
+
+Status: phase 1 pose-layer BACK_GAIT shipped; phase 2 baked walk-back rows remain (large, needs Opus plan) (triaged 2026-11-27)

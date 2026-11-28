@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 
@@ -17,3 +17,5 @@ Full gamepad rebinding and a button-layout screen, haptics, on-screen button pos
 ## Follow-up (2026-11-16)
 
 Add: gamepad support and remappable controls, plus colour-blind and large-text options (see accessibility-pass.md). Size M. GPU-suitable: no. Owner-gated: no.
+
+Shipped: haptics, gamepad rebinding (src/ui/screens/pad-bindings-section.ts) and deadzone; remaining items are phone/real-device checks, dropped by the owner (triaged 2026-11-27)

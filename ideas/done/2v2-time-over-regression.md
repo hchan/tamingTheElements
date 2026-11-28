@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
 
@@ -23,3 +23,5 @@ round runs to the timer. Fix: zoning is off while a living tag partner exists (`
 (no partner). Regression test in `src/core/agents/scripted-ai/arcade.test.ts`.
 
 Still open: the 2v2 race win-rate spread is wide (Cyclonius 13.6 percent, Morblass 86.4), and time-over rounds still cluster in lavax-wispera.
+
+Shipped: zoning fix in SIM_VERSION 48 (arcade.test.ts regression test); remaining spread superseded by the v120/v122 retunes (f1510e17, b52522b5) (triaged 2026-11-27)
