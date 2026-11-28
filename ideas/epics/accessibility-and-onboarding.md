@@ -35,3 +35,6 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - Shared files: src/ui/*, src/game/input/*, src/game/a11y/*, main.css, first-run hint code
 - Flags: needs browser/e2e (first-run-hint specs)
 - Parallel: HUD/UI lane: serial with bundles touching main.css, Hud.ts or action-bar.ts.
+- [tutorial-and-help](../done/tutorial-and-help.md)
+- [sf-training-mode](../in-progress/sf-training-mode.md)
+- Members: [accessibility-pass](../done/accessibility-pass.md), [controller-and-touch](../done/controller-and-touch.md), [tutorial-and-help](../done/tutorial-and-help.md), [qa-r104-findings](../done/qa-r104-findings.md), [qa-r105-findings](../done/qa-r105-findings.md), [qa-r106-findings](../done/qa-r106-findings.md)
