@@ -61,6 +61,19 @@
 }
 .chat-mute[aria-pressed="true"] { background: #6b3a2a; }
 .chat-send:disabled, .chat-input:disabled { opacity: 0.5; cursor: not-allowed; }
+.chat-emotes { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.4rem; }
+.chat-emote {
+  min-height: 32px;
+  padding: 0 0.6rem;
+  border: 1px solid #8a7a58;
+  border-radius: 6px;
+  background: #2b261f;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.chat-emote:focus-visible { outline: 2px solid #ffd36b; outline-offset: 2px; }
+.chat-emote:disabled { opacity: 0.5; cursor: not-allowed; }
 .chat-log { max-height: 40vh; min-height: 4rem; overflow-y: auto; overflow-wrap: anywhere; }
 .chat-line { margin: 0.15rem 0; }
 .chat-who { font-weight: 700; }

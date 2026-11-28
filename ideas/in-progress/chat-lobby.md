@@ -18,3 +18,4 @@ Status: C1 emotes module built (`src/game/net/ws/chat-emotes.ts` plus test); vie
 
 Status update: C4 built: the dock now shows during the pick phase (chatVisibleIn) and only T opens it there (chatKeyOpens), in online-chat.ts; DOM test in online-chat.dom.test.ts.
 Status: C6 button model built (`src/game/app/chat-emote-buttons-model.ts` plus test); view buttons not wired yet.
+Status: C9 emote styles added (.chat-emotes, .chat-emote in src/ui/styles/online-chat.css); matches the send/mute button look.
