@@ -27,3 +27,16 @@ export function leadBackdrop(node: HTMLElement, lead: string): void {
   node.dataset['splashLead'] = element;
   elementBackdrop(node, element);
 }
+
+/** Match-end screen (S4): win art for a win, lose art otherwise, keyed to the player's lead hero. Unknown ids clear it. */
+export function resultBackdrop(node: HTMLElement, tone: 'win' | 'loss' | 'draw' | undefined, hero: string | undefined): void {
+  const element = ((): string => {
+    try {
+      return hero === undefined ? '' : getCharacter(hero as CharacterId).element;
+    } catch {
+      return '';
+    }
+  })();
+  if (element === '' || element === 'void') return;
+  void applyBackdrop(node, tone === 'win' ? 'win' : 'lose', element);
+}

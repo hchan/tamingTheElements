@@ -2,11 +2,12 @@ import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { faceUrl } from './hero-panel';
-import { leadBackdrop } from './select-backdrop';
+import { leadBackdrop, resultBackdrop } from './select-backdrop';
 import { heroLife, raceLabel, rosterView } from './roster-view';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
 import '../styles/match-end.css';
+import '../styles/match-end-backdrop.css';
 
 // Moved to roster-view.ts (shared with the tour); callers keep importing them from here.
 export { heroLife, raceLabel };
@@ -392,5 +393,6 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   menu.href = '#main';
   actions.append(menu);
   page.append(actions);
+  resultBackdrop(page, o.tone, o.winner?.id);
   return page;
 }
