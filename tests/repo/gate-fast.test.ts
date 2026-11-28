@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { planSteps } from '../../tools/ci/gate-fast';
+import { fastEnv, planSteps } from '../../tools/ci/gate-fast';
 
 describe('gate-fast planSteps', () => {
   it('runs lint/typecheck/depcruise in parallel and vitest steps in a serial chain', () => {
@@ -37,5 +37,17 @@ describe('gate-fast cache wiring', () => {
     const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
     expect(src).toContain("from './gate-cache'");
     expect(src).toContain('cacheDisabled(process.argv');
+  });
+});
+
+describe('gate-fast worker cap and cpu slot', () => {
+  it('always caps vitest workers at max(2, cores/4) and keeps an explicit value', () => {
+    expect(fastEnv({}, 14)['VITEST_MAX_WORKERS']).toBe('3');
+    expect(fastEnv({}, 4)['VITEST_MAX_WORKERS']).toBe('2');
+    expect(fastEnv({ VITEST_MAX_WORKERS: '7' }, 14)['VITEST_MAX_WORKERS']).toBe('7');
+  });
+  it('runs the gate:fast script under the cpu slot', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['gate:fast']).toBe('tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate-fast.ts');
   });
 });
