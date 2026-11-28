@@ -24,3 +24,4 @@ Goal: wire the finished chat modules into the view.
 Next step: the chain12 conflict blocks branches wt-chat-c5..c9 (c6 emote model, c7 prefs, c8 dock wiring, c9 styles; c5 only merged main so far). Details of chain12 are only in the coordinator's notes: resolve by merging main into the chain tip and rerunning online-chat.dom.test.ts. Then wire the report button (chat-report.ts) and chat-prefs into online-chat.ts.
 Files: src/game/net/ws/online-chat.ts, chat-report.ts, chat prefs module, chat CSS. Size M. Sim-blocked: no. Shared files: none known.
 Status: C6 button model built (`src/game/app/chat-emote-buttons-model.ts` plus test); view buttons not wired yet.
+Status: C9 emote styles added (.chat-emotes, .chat-emote in src/ui/styles/online-chat.css); matches the send/mute button look.
