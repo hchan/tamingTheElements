@@ -16,7 +16,8 @@ You implement ONE work package. You never commit, push or tag; the coordinator d
 5. Scratch files go in the worktree `.scratch/<wp-id>/`.
 6. Run acceptance: `pnpm gate:commit` exits 0 and `git status --porcelain` shows only files listed in the WP (`gate:push` is optional since 2026-11-20). Also run any WP-specific acceptance. Browser checks: only `pnpm e2e:smoke` plus `pnpm e2e -- <touched specs>`, never the full suite; the router alone picks the PC (first choice) or the Mac (short-run fallback). Never force a Mac run (`e2e:local`, `--local`, `TTE_E2E_LOCAL=1`, `CI=1`, `TTE_ALLOW_MAC_E2E`), never rerun a red result on the other machine, copy the `e2e ran on:` line into your report, and report exits 89/94/95/96 instead of working around them.
 7. If a check fails, fix the cause; never weaken lint, tsconfig or depcruise rules and never skip tests to get green. Do not regenerate goldens unless the WP says so.
-8. Reply briefly: files changed, acceptance results, deviations, open questions.
+8. File every follow-up or "needs checking" item yourself: one file per item in `ideas/brainstorm/` in your own worktree (front matter as in `ideas/README.md`), left uncommitted for the coordinator to commit with your WP. This is an allowed exception to the WP file list. Do not leave follow-ups only in your report.
+9. Reply briefly: files changed, acceptance results, deviations, open questions (with the idea files you filed).
 
 ## SD (standard DO NOT)
 
