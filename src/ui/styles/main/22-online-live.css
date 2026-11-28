@@ -58,6 +58,11 @@
   /* The panel sits under the top HUD (about 11.5% of the viewport height, an estimate read off 1280x720 and 1920x1080 shots), not over the names. */
   --panel-drop: max(46px, 12vh);
 }
+/* The intro line and the Chat setting row belong to the lobby; in a match they sat above the arena and under the menu icon (screenshot 2026-11-28). */
+#menu .menuPage.onlineQuick.onlineLive > .onlineIntro,
+#menu .menuPage.onlineQuick.onlineLive > #quickChatSetting {
+  display: none;
+}
 #menu .menuPage.onlineQuick.onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y));
 }
