@@ -23,7 +23,7 @@ import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
-import { nightVerdict, pushCleanNight, readPushStatus } from './nightly-push';
+import { nightVerdict, pushCleanNight, pushLastGreen, readPushStatus } from './nightly-push';
 import { pendingStatus } from './nightly-status';
 import { redact } from './redact';
 
@@ -131,7 +131,11 @@ export function main(argv: readonly string[], d: FixDeps): number {
       const st = readStatus(d.statusDir);
       const v = nightVerdict(st);
       if (st && (v === 'green' || v === 'known-red') && statusUsable(st, d.now().getTime(), notBefore)) return pushCleanNight(d, st, start.getTime());
-      return fix(d, false, { notBefore, startMs: start.getTime(), lockHeld: true });
+      const rc = fix(d, false, { notBefore, startMs: start.getTime(), lockHeld: true });
+      // The fix loop pushed nothing (for example claude failed): second chance for the last sha whose full run had no new reds.
+      const fx = readFixStatus(d.statusDir);
+      if (st && !(fx?.sha === st.sha && (fx.pushed || fx.pushedSha))) pushLastGreen(d, st.sha, start.getTime());
+      return rc;
     } catch (e) {
       const st = readStatus(d.statusDir);
       writeFixStatus(d, st?.sha ?? '', [], false, [`error: ${redact(e instanceof Error ? e.message : String(e)).slice(0, 300)}`], 'needs-human');

@@ -15,7 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
-import type { NightlyStatus } from './nightly-status';
+import { validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** Structural subset of FixDeps (nightly-fix.ts), so this module does not import it back. */
@@ -189,4 +189,39 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
   // 14:00 UTC cron is the fallback. GITHUB_TOKEN is stripped because a stale one breaks gh.
   dispatchPages(d);
   return finish(true, []);
+}
+
+/**
+ * The newest recorded full run (history is newest-last JSONL, nightly-history.jsonl) with no new reds (pass, or red with only
+ * known-red tests), skipping `exceptSha` (tonight's red run). That sha is the `lastGreenSha` of the push second chance. Corrupt lines are skipped.
+ */
+export function lastCleanRun(lines: readonly string[], exceptSha: string): NightlyStatus | undefined {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let v: NightlyStatus | undefined;
+    try {
+      v = validateStatus(JSON.parse(lines[i] ?? '') as unknown);
+    } catch {
+      continue;
+    }
+    if (v && v.sha !== exceptSha && /^[0-9a-f]{40}$/.test(v.sha) && ['green', 'known-red'].includes(nightVerdict(v))) return v;
+  }
+  return undefined;
+}
+
+/**
+ * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
+ * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. Returns false when there is no such run.
+ */
+export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number): boolean {
+  let text = '';
+  try {
+    text = readFileSync(join(d.statusDir, 'nightly-history.jsonl'), 'utf8');
+  } catch {
+    return false;
+  }
+  const last = lastCleanRun(text.split('\n').filter(Boolean), tonightSha);
+  if (!last) return false;
+  d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
+  pushCleanNight(d, last, startMs);
+  return true;
 }

@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
 export type CoordFile = (typeof COORD_FILES)[number];
@@ -83,7 +84,24 @@ export function writeCoord(dir: string, name: CoordFile, content: string): void 
   renameSync(tmp, join(dir, name));
 }
 
-export function showCoord(common: string): string {
+/** `NOT PUSHED: <reason>` when the latest nightly ended without a push (same reasons as the morning report); one line, never throws. */
+export function nightlyLine(common: string, nowMs: number): string {
+  const gate = join(common, 'tte-gate');
+  const read = (f: string): unknown => { try { return JSON.parse(readFileSync(join(gate, f), 'utf8')) as unknown; } catch { return undefined; } };
+  const st = validateStatus(read('nightly-status.json'));
+  if (!st) return '(no nightly status)';
+  const push = read('nightly-push-status.json') as { sha?: string; pushed?: boolean; blockers?: string[] } | undefined;
+  const fix = read('nightly-fix-status.json') as { sha?: string; pushed?: boolean; pushedSha?: string; state?: string; blockers?: string[] } | undefined;
+  const p = push && push.sha === st.sha ? push : undefined;
+  const f = fix && fix.sha === st.sha ? fix : undefined;
+  const short = st.sha.slice(0, 7);
+  if (p?.pushed || f?.pushed || f?.pushedSha) return `pushed ${short} to origin/main`;
+  if (st.state === 'pending') return describeStatus(st, nowMs)[0] ?? '';
+  const why = p?.blockers?.[0] ?? f?.blockers?.[0] ?? (f ? `fix loop ended ${String(f.state)}` : st.state === 'pass' ? 'push not recorded yet' : st.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${st.state}`);
+  return `NOT PUSHED: ${why} (${short})`;
+}
+
+export function showCoord(common: string, nowMs = Date.now()): string {
   const dir = coordDir(common);
   const parts = COORD_FILES.map((n) => `== ${n} ==\n${readCoord(dir, n).trimEnd() || '(empty)'}`);
   const pc = join(common, 'tte-gate', 'pc-gate-status.json');
@@ -91,7 +109,7 @@ export function showCoord(common: string): string {
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n`;
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n`;
 }
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
