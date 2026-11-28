@@ -56,6 +56,10 @@ of the changed files instead of `gate:fast`, when all hold: no freeze in `pc-gat
 is a risk path. Otherwise (and always without the switch) it runs the full `gate:fast`; it prints which and why. The PC gate is the proof
 for what the cheap check skipped.
 
+**Chain of finished branches** (`tools/ci/auto-queue-chain.ts`, `pnpm queue:chain [--out <file>] [--skip <chain-or-queue-file>]...`): writes a
+chain script for the `wt-*` branches with commits not on main, dropping merged branches and names already in the given files. The chain's `m`
+retries `merge:queue` only on exit 6 (merge lock held) and stops on any other failure. The script never merges; run the written file yourself.
+
 ## Risk paths still get the full gate
 
 `tools/ci/risk-paths.ts` classifies the diff. `src/core`, goldens and fixtures, balance baselines, sim data, vitest, eslint, tsconfig and
