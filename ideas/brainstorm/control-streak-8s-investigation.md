@@ -51,3 +51,7 @@ One control window across all sources, per fighter:
   wispera) are the ones whose win rate will move. Pair it with a Known-Bugs-free note: this is a balance rule, not legacy parity.
 - Open question for the owner: is a 6.6 s lock acceptable as a payoff for landing a Snag plus a full combo? If yes, the only change worth making is
   showing the remaining control window on the HUD (no sim change).
+
+## Blocked: sim (2026-11-27)
+
+The proposed fix (one control window across all sources, or a Snag root counted into `comboStunTotal`) changes `src/core`: it needs a SIM_VERSION bump, golden and balance re-record with a stated reason, and an owner decision on whether a 6.6 s lock is acceptable. The findings above still hold; no `src/core` change was made. Stays in brainstorm until the owner decides.
