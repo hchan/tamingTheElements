@@ -5,7 +5,7 @@ import {
   CALL_KO_PX, CALL_TICKS, FLASH_TICKS, GLINT_ALPHA, RED_COLOR, RED_COLOR_HC, RED_DASH, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose,
   callText, dashes, pillFrame, flashPose, mainBarOf, placeCall, redSpan, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
 } from './tag-fx';
-import { PILL_BAR_H, PILL_W, pillWord, tagPill } from './slim-hud';
+import { PILL_BAR_H, PILL_W, pillFontPx, pillWord, tagPill } from './slim-hud';
 import { coreDisplayWidth, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
 import { styleCombatText } from './combat-text';
@@ -273,7 +273,7 @@ export function mountTagView(
       g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : 0x6b6558, 1).strokeRect(bx, tagY, PILL_W, PILL_BAR_H);
       const prev = lines[team] ?? line;
       line.forEach((l, i) => {
-        if (prev[i] !== l) texts[team]?.[i]?.setText(i === line.length - 1 ? pillWord(l) : l).setColor(i === line.length - 1 && tag.fill >= 1 ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
+        if (prev[i] !== l) texts[team]?.[i]?.setText(i === line.length - 1 ? pillWord(l) : l).setFontSize(i === line.length - 1 ? pillFontPx(pillWord(l), boost) : LINE_PX * boost).setColor(i === line.length - 1 && tag.fill >= 1 ? '#c9b27a' : i ? '#e0e0e0' : '#ffffff');
       });
       lines[team] = line;
     });

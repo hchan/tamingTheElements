@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, shortName, mirrorX, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
+  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, shortName, mirrorX, pillFontPx, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
 } from './slim-hud';
 import { PIP_R, pips } from './round-announcer';
 
@@ -116,5 +116,13 @@ describe('lifeFill', () => {
     expect(lifeFill(0x3366cc, 0.2)).not.toBe(lifeFill(0x3366cc, 0.2, 1));
     expect(lifeFill(0x3366cc, 0.2, 1)).toBe(0xe0402e);
     expect(lifeFill(0x3366cc, Number.NaN)).toBe(0x3366cc);
+  });
+});
+
+describe('pillFontPx (idea-b86)', () => {
+  it('draws the counting seconds larger than the TAG and NO TAG words, scaled by boost', () => {
+    expect(pillFontPx('2.4s')).toBeGreaterThan(pillFontPx('TAG'));
+    expect(pillFontPx('NO TAG')).toBe(pillFontPx('TAG'));
+    expect(pillFontPx('2.4s', 1.5)).toBe(Math.round(17 * 1.5));
   });
 });
