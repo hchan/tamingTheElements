@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-23
 ---
 
@@ -101,3 +101,16 @@ Labels: (M) = measurement, (E) = estimate, (I) = inference from evidence. Flags:
 3. Pin tests in gate:fast (item 3).
 4. Machine-wide gate slot (item 4).
 5. hero-artist approval fix (item 5).
+
+## Plan (scoped 2026-11-28, not built)
+
+Re-checked against main on 2026-11-28. Already shipped since this note: item 2 pipeline part (nightly-push.ts now records a gate tail and the precheck result), item 4 (tools/ci/cpu-slot.ts), item 5 (hero-artist.md defers to the art-director), item 6 (tools/dev/worktree-prune.ts, `pnpm worktree:prune`), and `paths:` scoping on art-efficiency.md and art-autonomy.md.
+
+Remaining, and why no builder slice was taken (each needs a shared file, a coordinator-owned `.claude/` file, or gate/test-selection logic):
+
+1. Step 0 fast-forward to local main in `.claude/agents/wp-implementer.md` and the brief template, plus a merge-queue check that the branch fork point is not older than main at launch. `.claude/` edit by the coordinator; the merge-queue check is `tools/ci/merge-queue*.ts` (merge logic, list only).
+2. gate:fast always runs the tree-wide pin tests (REPO-MAP pin, size, ideas-queue): tools/ci/gate-fast.ts plus test. Measure the repo project time first; if under about 10 s, run it whole. Gate logic, so coordinator-approved.
+3. Item 7 (cheap probe and stop rule in small-planner.md) and item 8 (brief preflight with `ls` of inputs): `.claude/` text edits by the coordinator.
+4. Item 9 quiet-agent script: new tools/dev file needs a REPO-MAP line (shared file), and agent output paths are unverified. Build when REPO-MAP is free.
+5. Item 10: confirm responsive.spec.ts cases are phone-only (owner order 2026-11-19), then delete them.
+6. List-only leftovers: refresh e2e-durations.json after green runs, auto-close needs-human nightly reports after a later green run, vitest `isolate: false` for core, slow-tier ranking.
