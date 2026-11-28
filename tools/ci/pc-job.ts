@@ -50,7 +50,7 @@ export const LANES: Record<LaneName, Lane> = {
 export type JobKind = 'e2e' | 'gate';
 
 /** The command a gate job runs (argv is ignored for kind 'gate'; one fixed, quoted-free line). */
-export const GATE_COMMAND = 'VITEST_MAX_WORKERS=4 corepack pnpm gate:commit';
+export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 corepack pnpm gate:commit';
 
 export interface JobSpec {
   id: string;

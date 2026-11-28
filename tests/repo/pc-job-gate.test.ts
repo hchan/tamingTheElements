@@ -38,8 +38,8 @@ describe('unit lane gate job', () => {
     const f = join(root, 'j.sh');
     writeFileSync(f, jobSh);
     expect(spawnSync('bash', ['-n', f], { encoding: 'utf8' }).status).toBe(0);
-    expect(GATE_COMMAND).toBe('VITEST_MAX_WORKERS=4 corepack pnpm gate:commit');
-    expect(jobSh).toContain('timeout -k 30 1500 VITEST_MAX_WORKERS=4 corepack pnpm gate:commit');
+    expect(GATE_COMMAND).toBe('env VITEST_MAX_WORKERS=4 corepack pnpm gate:commit');
+    expect(jobSh).toContain('timeout -k 30 1500 env VITEST_MAX_WORKERS=4 corepack pnpm gate:commit');
     expect(jobSh).toContain('locks/unit.lock');
     for (const banned of ['browser-slot', 'playwright', 'PLAYWRIGHT', 'E2E_PORT', 'TTE_E2E_LOCAL', 'pc-frame-check', 'DISPLAY', 'e2e-reporter']) {
       expect(jobSh).not.toContain(banned);
