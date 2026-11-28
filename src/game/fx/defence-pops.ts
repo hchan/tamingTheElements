@@ -33,9 +33,154 @@ export interface PopBoard {
   destroy(): void;
 }
 
+/** Per-board placement state: the typed per-pop arrays plus the per-frame camera/HUD scratch, reused so placement allocates nothing. */
+interface PlaceState {
+  texts: Phaser.GameObjects.Text[];
+  /** Pops: x, y, from, flat per text. */
+  popData: Float64Array;
+  /** Per text: the TARGET lift (px), a ratchet that never drops while the call-out lives; `shownLift` is what is drawn, eased toward it. */
+  lift: Float64Array;
+  shownLift: Float64Array;
+  /** The target x it slides to (NaN = not slid) and the drawn x. */
+  slideX: Float64Array;
+  shownX: Float64Array;
+  /** The bottom (NaN = none) it was dropped to under an obstacle when no room was left above (a ratchet too), the drawn head top, and 0 until the first visible frame. */
+  dropY: Float64Array;
+  headTop: Float64Array;
+  held: Uint8Array;
+  obst: Box[];
+  coBox: Box[];
+  camView: { x: number; y: number; w: number; h: number };
+  hudView: { x: number; y: number; w: number; h: number };
+  hudPt: { x: number; y: number };
+  bench: ReturnType<typeof createBench>;
+  chips: readonly (readonly HudRect[])[] | undefined;
+  // Per-frame values set by place().
+  placed: number;
+  nObst: number;
+  s: number;
+  proj: boolean;
+  xLo: number;
+  xHi: number;
+  isReduced: boolean;
+  delta: number;
+  clampX(x: number, hw: number): number;
+  ceilAt(cx: number, halfW: number): number;
+}
+
+function newPlaceState(): PlaceState {
+  const c: PlaceState = {
+    texts: [],
+    popData: new Float64Array(POP_POOL * 4).fill(HIDDEN),
+    lift: new Float64Array(POP_POOL),
+    shownLift: new Float64Array(POP_POOL),
+    slideX: new Float64Array(POP_POOL).fill(Number.NaN),
+    shownX: new Float64Array(POP_POOL).fill(Number.NaN),
+    dropY: new Float64Array(POP_POOL).fill(Number.NaN),
+    headTop: new Float64Array(POP_POOL),
+    held: new Uint8Array(POP_POOL),
+    obst: [],
+    coBox: Array.from({ length: POP_POOL }, () => ({ x: 0, y: 0, w: 0, h: 0 })),
+    camView: { x: 0, y: 0, w: 1, h: 1 },
+    hudView: { x: 0, y: 0, w: 1, h: 1 },
+    hudPt: { x: 0, y: 0 },
+    bench: createBench(), // the bench row under the scrim is a ceiling obstacle too
+    chips: undefined,
+    placed: 0,
+    nObst: 0,
+    s: 1,
+    proj: false,
+    xLo: 0,
+    xHi: 0,
+    isReduced: false,
+    delta: 0,
+    clampX: (x, hw) => (c.proj ? Math.min(Math.max(x, c.xLo + hw), c.xHi - hw) : x),
+    // World y of the lowest line a call-out centred on cx may reach: the HUD ceiling (scrim and chips) mapped back to the world.
+    ceilAt: (cx, halfW) => {
+      const hx = projectToHud(cx, 0, c.camView, c.hudView, c.hudPt).x;
+      const top = Math.max(popCeil(c.chips, hx - halfW / c.s, hx + halfW / c.s), c.bench.ceil(hx - halfW / c.s, hx + halfW / c.s));
+      return projectToHud(hx, top, c.hudView, c.camView, c.hudPt).y;
+    },
+  };
+  return c;
+}
+
+/** Places pop `i` (its Text `t0`, progress `p` < 1): lift, slide, drop, ease, dim; then adds its box to the obstacles. */
+function placeOne(c: PlaceState, i: number, t0: Phaser.GameObjects.Text, p: number): void {
+  const storedX = c.popData[i * 4] ?? 0;
+  const storedY = c.popData[i * 4 + 1] ?? 0;
+  const natural = storedY - popRise(p, c.popData[i * 4 + 3] === 1);
+  const halfW = t0.displayWidth / 2;
+  const h = t0.displayHeight;
+  const first = c.held[i] === 0;
+  const hold = c.isReduced && !first;
+  const snap = c.isReduced || first;
+  const slid = c.slideX[i] ?? Number.NaN;
+  const dropped = c.dropY[i] ?? Number.NaN;
+  let cx = storedX; // the drawn x
+  let bottom: number; // the drawn bottom
+  let tx = storedX; // the target x and bottom: what the others avoid and what is judged for overlap
+  let tb: number;
+  if (hold) {
+    const sx = c.shownX[i] ?? Number.NaN;
+    cx = Number.isFinite(sx) ? c.clampX(sx, halfW) : storedX;
+    bottom = Number.isFinite(dropped) ? dropped : natural - (c.shownLift[i] ?? 0);
+    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW) + h);
+    tx = cx;
+    tb = bottom;
+  } else {
+    // A younger call-out stays a lane above an older one that was lifted.
+    let lf = c.lift[i] ?? 0;
+    for (let j = 0; j < POP_POOL; j++) {
+      if (j === i || (c.placed & (1 << j)) === 0 || !c.texts[j]?.visible) continue;
+      if (Math.abs((c.popData[j * 4] ?? 0) - storedX) < POP_NEAR_X && Math.abs((c.popData[j * 4 + 1] ?? 0) - storedY) < POP_NEAR_Y) lf = Math.max(lf, c.lift[j] ?? 0);
+    }
+    if (c.proj && Number.isFinite(slid)) tx = c.clampX(slid, halfW);
+    if (Number.isFinite(dropped)) tb = dropped;
+    else {
+      tb = clearAbove(tx, natural - lf, halfW, h, c.obst, NUMBER_POP_GAP);
+      c.lift[i] = natural - tb;
+      if (c.proj) {
+        tb = Math.max(tb, c.ceilAt(tx, halfW) + h);
+        if (overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP)) {
+          const nx = slideClear(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP, c.xLo, c.xHi, NUMBER_MAX_SLIDE * c.s, c.camView.x + c.camView.w / 2, storedX);
+          if (nx !== tx) {
+            c.slideX[i] = tx = nx;
+            tb = Math.max(clearAbove(tx, natural - lf, halfW, h, c.obst, NUMBER_POP_GAP), c.ceilAt(tx, halfW) + h);
+          }
+        }
+        if (overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP)) {
+          const nb = dropBelow(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP, c.headTop[i] ?? tb);
+          if (nb !== tb) c.dropY[i] = tb = nb;
+        }
+      }
+    }
+    // Drawn: the lift and the slide ease toward their targets; a drop is instant (down moves do not ease).
+    const sl = easeUp(c.shownLift[i] ?? 0, c.lift[i] ?? 0, c.delta, snap);
+    c.shownLift[i] = sl;
+    bottom = Number.isFinite(c.dropY[i]) ? tb : natural - sl;
+    if (c.proj && Number.isFinite(c.slideX[i])) {
+      const sx = c.shownX[i] ?? Number.NaN;
+      c.shownX[i] = easeTo(Number.isFinite(sx) ? sx : storedX, tx, c.delta, snap);
+      cx = c.clampX(c.shownX[i] ?? tx, halfW);
+    }
+    if (c.proj) bottom = Math.max(bottom, c.ceilAt(cx, halfW) + h);
+  }
+  c.held[i] = 1;
+  const dim = overlapsAny(tx, tb, halfW, h, c.obst, NUMBER_POP_GAP);
+  const box = c.coBox[i] as Box;
+  box.x = tx - halfW;
+  box.y = tb - h;
+  box.w = 2 * halfW;
+  box.h = h;
+  c.obst[c.nObst++] = box;
+  t0.setPosition(cx, bottom).setAlpha(dim ? Math.min(popAlpha(p), NUMBER_BANNER_ALPHA) : popAlpha(p));
+}
+
 /** `reduced()` is read on every placement (the view refreshes it once a second). */
 export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: () => boolean): PopBoard {
-  const texts: Phaser.GameObjects.Text[] = [];
+  const c = newPlaceState();
+  const texts = c.texts;
   // Call-out rects in WORLD px (one reused array under CALLOUT_RECTS_KEY), so the HUD's damage numbers move clear of the words.
   let calloutRects: { x: number; y: number; w: number; h: number }[] | undefined;
   const publish = (): void => {
@@ -54,22 +199,7 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
     }
     calloutRects.length = k;
   };
-  // Pops: x, y, from, reduced per text.
-  const popData = new Float64Array(POP_POOL * 4).fill(HIDDEN);
-  // Per text: the TARGET lift (px) it must be pushed up to clear a white pop or an earlier call-out (a ratchet, it never drops while
-  // the call-out lives) and the target x it slides to (NaN = not slid); `shownLift` / `shownX` are what is drawn, eased toward them
-  // (easeUp / easeTo). `dropY` is the bottom (NaN = none) it was dropped to under an obstacle when no room was left above (a ratchet
-  // too, so nothing bobs), `headTop` the drawn head top (a drop never goes lower) and `held` is 0 until its first visible frame.
-  // Scratch for the camera / HUD maps and the obstacle list is reused so placement allocates nothing.
-  const lift = new Float64Array(POP_POOL);
-  const shownLift = new Float64Array(POP_POOL);
-  const slideX = new Float64Array(POP_POOL).fill(Number.NaN);
-  const shownX = new Float64Array(POP_POOL).fill(Number.NaN);
-  const dropY = new Float64Array(POP_POOL).fill(Number.NaN);
-  const headTop = new Float64Array(POP_POOL);
-  const held = new Uint8Array(POP_POOL);
-  const obst: Box[] = [];
-  const coBox: Box[] = Array.from({ length: POP_POOL }, () => ({ x: 0, y: 0, w: 0, h: 0 }));
+  const { popData, lift, shownLift, slideX, shownX, dropY, headTop, held } = c;
   const resetEased = (i: number): void => {
     lift[i] = 0;
     shownLift[i] = 0;
@@ -77,18 +207,6 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
     shownX[i] = Number.NaN;
     dropY[i] = Number.NaN;
     held[i] = 0;
-  };
-  const camView = { x: 0, y: 0, w: 1, h: 1 };
-  const hudView = { x: 0, y: 0, w: 1, h: 1 };
-  const hudPt = { x: 0, y: 0 };
-  let placed = 0;
-  let s = 1;
-  let chips: readonly (readonly HudRect[])[] | undefined;
-  const bench = createBench(); // the bench row under the scrim is a ceiling obstacle too
-  // World y of the lowest line a call-out centred on cx may reach: the HUD ceiling (scrim and chips) mapped back to the world.
-  const ceilAt = (cx: number, halfW: number): number => {
-    const hx = projectToHud(cx, 0, camView, hudView, hudPt).x;
-    return projectToHud(hx, Math.max(popCeil(chips, hx - halfW / s, hx + halfW / s), bench.ceil(hx - halfW / s, hx + halfW / s)), hudView, camView, hudPt).y;
   };
 
   function text(slot: number): Phaser.GameObjects.Text {
@@ -132,118 +250,52 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
    * a later gold number never does, it dims the call-out while they overlap.
    */
   function place(clock: number, delta: number): void {
-    const isReduced = reduced();
     const reg = scene.registry as Phaser.Data.DataManager | undefined;
     const pops = (reg?.get(POP_RECTS_KEY) as readonly HudRect[] | undefined) ?? NO_RECTS;
     const cam = (scene.cameras as Phaser.Cameras.Scene2D.CameraManager | undefined)?.main;
     const vw = viewWidth(scene);
     const vh = viewHeight(scene);
-    const proj = cam !== undefined && Number.isFinite(vw) && Number.isFinite(vh);
-    let xLo = 0;
-    let xHi = 0;
-    chips = undefined;
-    if (proj) {
-      viewOfCamera(cam, camView);
-      hudFrame(vw, hudView, vh);
-      s = camView.w / hudView.w; // world px per HUD px
-      xLo = camView.x + NUMBER_MARGIN * s;
-      xHi = camView.x + camView.w - NUMBER_MARGIN * s;
-      chips = reg?.get(CHIP_RECTS_KEY) as (readonly (readonly HudRect[])[]) | undefined;
-      bench.refresh((cb) => { view.forEachCharacter(cb); });
+    c.isReduced = reduced();
+    c.delta = delta;
+    c.proj = cam !== undefined && Number.isFinite(vw) && Number.isFinite(vh);
+    c.xLo = 0;
+    c.xHi = 0;
+    c.chips = undefined;
+    if (c.proj) {
+      viewOfCamera(cam, c.camView);
+      hudFrame(vw, c.hudView, vh);
+      c.s = c.camView.w / c.hudView.w; // world px per HUD px
+      c.xLo = c.camView.x + NUMBER_MARGIN * c.s;
+      c.xHi = c.camView.x + c.camView.w - NUMBER_MARGIN * c.s;
+      c.chips = reg?.get(CHIP_RECTS_KEY) as (readonly (readonly HudRect[])[]) | undefined;
+      c.bench.refresh((cb) => { view.forEachCharacter(cb); });
     }
-    const clampX = (x: number, hw: number): number => (proj ? Math.min(Math.max(x, xLo + hw), xHi - hw) : x);
-    let nObst = pops.length;
-    for (let k = 0; k < nObst; k++) obst[k] = pops[k] as Box;
-    placed = 0;
+    c.nObst = pops.length;
+    for (let k = 0; k < c.nObst; k++) c.obst[k] = pops[k] as Box;
+    c.placed = 0;
     for (let n = 0; n < POP_POOL; n++) {
       let i = -1;
       let oldest = Infinity;
       for (let k = 0; k < POP_POOL; k++) {
-        const from = popData[k * 4 + 2] ?? 0;
-        if ((placed & (1 << k)) === 0 && texts[k]?.visible && from < oldest) {
+        const from = c.popData[k * 4 + 2] ?? 0;
+        if ((c.placed & (1 << k)) === 0 && c.texts[k]?.visible && from < oldest) {
           oldest = from;
           i = k;
         }
       }
-      const t0 = texts[i];
+      const t0 = c.texts[i];
       if (!t0) break;
-      placed |= 1 << i;
+      c.placed |= 1 << i;
       const p = progress(clock, oldest, POP_TICKS);
       if (p >= 1) {
         t0.setVisible(false);
         continue;
       }
-      obst.length = nObst;
-      const storedX = popData[i * 4] ?? 0;
-      const storedY = popData[i * 4 + 1] ?? 0;
-      const natural = storedY - popRise(p, popData[i * 4 + 3] === 1);
-      const halfW = t0.displayWidth / 2;
-      const h = t0.displayHeight;
-      const first = held[i] === 0;
-      const hold = isReduced && !first;
-      const snap = isReduced || first;
-      const slid = slideX[i] ?? Number.NaN;
-      const dropped = dropY[i] ?? Number.NaN;
-      let cx = storedX; // the drawn x
-      let bottom: number; // the drawn bottom
-      let tx = storedX; // the target x and bottom: what the others avoid and what is judged for overlap
-      let tb: number;
-      if (hold) {
-        const sx = shownX[i] ?? Number.NaN;
-        cx = Number.isFinite(sx) ? clampX(sx, halfW) : storedX;
-        bottom = Number.isFinite(dropped) ? dropped : natural - (shownLift[i] ?? 0);
-        if (proj) bottom = Math.max(bottom, ceilAt(cx, halfW) + h);
-        tx = cx;
-        tb = bottom;
-      } else {
-        // A younger call-out stays a lane above an older one that was lifted.
-        let lf = lift[i] ?? 0;
-        for (let j = 0; j < POP_POOL; j++) {
-          if (j === i || (placed & (1 << j)) === 0 || !texts[j]?.visible) continue;
-          if (Math.abs((popData[j * 4] ?? 0) - storedX) < POP_NEAR_X && Math.abs((popData[j * 4 + 1] ?? 0) - storedY) < POP_NEAR_Y) lf = Math.max(lf, lift[j] ?? 0);
-        }
-        if (proj && Number.isFinite(slid)) tx = clampX(slid, halfW);
-        if (Number.isFinite(dropped)) tb = dropped;
-        else {
-          tb = clearAbove(tx, natural - lf, halfW, h, obst, NUMBER_POP_GAP);
-          lift[i] = natural - tb;
-          if (proj) {
-            tb = Math.max(tb, ceilAt(tx, halfW) + h);
-            if (overlapsAny(tx, tb, halfW, h, obst, NUMBER_POP_GAP)) {
-              const nx = slideClear(tx, tb, halfW, h, obst, NUMBER_POP_GAP, xLo, xHi, NUMBER_MAX_SLIDE * s, camView.x + camView.w / 2, storedX);
-              if (nx !== tx) {
-                slideX[i] = tx = nx;
-                tb = Math.max(clearAbove(tx, natural - lf, halfW, h, obst, NUMBER_POP_GAP), ceilAt(tx, halfW) + h);
-              }
-            }
-            if (overlapsAny(tx, tb, halfW, h, obst, NUMBER_POP_GAP)) {
-              const nb = dropBelow(tx, tb, halfW, h, obst, NUMBER_POP_GAP, headTop[i] ?? tb);
-              if (nb !== tb) dropY[i] = tb = nb;
-            }
-          }
-        }
-        // Drawn: the lift and the slide ease toward their targets; a drop is instant (down moves do not ease).
-        const sl = easeUp(shownLift[i] ?? 0, lift[i] ?? 0, delta, snap);
-        shownLift[i] = sl;
-        bottom = Number.isFinite(dropY[i]) ? tb : natural - sl;
-        if (proj && Number.isFinite(slideX[i])) {
-          const sx = shownX[i] ?? Number.NaN;
-          shownX[i] = easeTo(Number.isFinite(sx) ? sx : storedX, tx, delta, snap);
-          cx = clampX(shownX[i] ?? tx, halfW);
-        }
-        if (proj) bottom = Math.max(bottom, ceilAt(cx, halfW) + h);
-      }
-      held[i] = 1;
-      const dim = overlapsAny(tx, tb, halfW, h, obst, NUMBER_POP_GAP);
-      const box = coBox[i] as Box;
-      box.x = tx - halfW;
-      box.y = tb - h;
-      box.w = 2 * halfW;
-      box.h = h;
-      obst[nObst++] = box;
-      t0.setPosition(cx, bottom).setAlpha(dim ? Math.min(popAlpha(p), NUMBER_BANNER_ALPHA) : popAlpha(p));
+      c.obst.length = c.nObst;
+      placeOne(c, i, t0, p);
     }
   }
+
 
   return {
     spawn,
