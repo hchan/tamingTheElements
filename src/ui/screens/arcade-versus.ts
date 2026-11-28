@@ -268,7 +268,8 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       if (!start.disabled) form.requestSubmit();
     },
   });
-  const stageHint = el('p', 'heroHint', 'The arena starts on this element and follows the Weather.');
+  const stageBase = 'The arena starts on this element and follows the Weather.';
+  const stageHint = el('p', 'heroHint', stageBase);
   stageHint.id = 'arcadeStageHint';
   const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight and the bench heals. Life shown is for this team size.');
   teamHint.id = 'arcadeTeamHint';
@@ -299,6 +300,9 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       ? 'Two players, same screen: both of you play on this computer. To play someone on another computer, use Online.'
       : 'Fight the computer. To play someone on another computer, use Online.';
     teamHint.hidden = size === '1';
+    // qa-r124 new 1: say so when the arena is the one kept from the last visit.
+    const kept = o.current.stage ?? '';
+    stageHint.textContent = kept !== '' && sel(f, 'stage').value === kept ? `${stageBase} Kept from last time.` : stageBase;
     for (const r of refreshers) r();
     roster.refresh();
     const empty = roster.empties();
