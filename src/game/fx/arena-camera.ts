@@ -34,32 +34,6 @@ export interface CameraInput {
   readonly margin?: number;
 }
 
-/** Narrower margin of the portrait tall view (world px). */
-export const CAMERA_MARGIN_PORTRAIT = 64;
-/**
- * The painted rigs draw wider than the sim box (wings, tails, a lean or lunge: QA r100, Pax half off the left edge after a tag), so the
- * portrait view keeps this multiple of the box half-width clear of the edge, not the box itself.
- */
-export const PORTRAIT_DRAWN_OVERSCAN = 1.3;
-
-/**
- * World y the camera looks at so world y 720 (the floor's bottom edge) lands on screen y `barTop` (logical px of the view `viewH`
- * high) at total zoom `zoom`. A 720-high view (landscape, normal) always looks at 360, whatever the zoom: today's framing.
- */
-export function verticalFrame(viewH: number, barTop: number, zoom: number): number {
-  if (!(viewH > 720) || !(zoom > 0)) return 360;
-  return 720 - (barTop - viewH / 2) / zoom;
-}
-
-/**
- * Highest zoom of the portrait tall view: the spare height allows a closer camera, up to 2.6 (and 1 on a view no taller than 16:9).
- * About 1.9 on 360x640 (view 1514 high), 2.58 on 390x844 (view 2066 high): the view then shows about 800 world px of height, so the
- * sky above the 720-high backdrop is a thin band, not half the screen (QA r98, r101 P2: closer fights fill the tall view).
- */
-export function portraitZoomMax(viewH: number): number {
-  return Math.min(2.6, Math.max(1, viewH / 800));
-}
-
 /** Keep the view inside [0, worldWidth]; a view wider than the world centres on it. */
 export function clampCenter(centerX: number, zoom: number, worldWidth: number, viewWidth: number): number {
   const half = viewWidth / zoom / 2;

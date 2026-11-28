@@ -167,7 +167,7 @@ characters 1% of max HP every 10 game ticks up to the rest cap (the red life), a
 | 2 | swap (`systems/swap.ts`) | implemented; Arcade: the tag and its entrance (`systems/arcade/tag.ts`, `tagIn`) |
 | 3 | movement (`systems/movement.ts`) | implemented |
 | 4 | traps (`systems/arcade/trap.ts`) | Arcade only (returns at once in Classic): plant, fuse, overlap and timeout (`trapPlaced`, `trapArmed`, `trapTriggered`); stage hazards (`arcade/hazard.ts`) run at its end |
-| 5 | abilities | no-op (planned) |
+| 5 | abilities (`systems/abilities.ts`) | implemented: primary and secondary self-casts from the (buffered) command |
 | 6 | melee (`systems/melee.ts`) | implemented |
 | 7 | projectiles (`systems/projectile.ts`) | implemented |
 | 8 | capture (`systems/capture.ts`) | implemented |
@@ -424,11 +424,3 @@ the imports and put a new rule in its area's partial):
   1280x720 layout keeps its size and sits centred: `fitScene` re-centres on resize, `screenBox` returns the central box,
   `resolutionOf` is read from the height, and text boosts use `coreDisplayWidth` (the CSS width of that central box).
   Online Arcade has no pan camera and keeps the plain fit.
-- **Tall view (portrait play).** (Phone support dropped 2026-11-19: no e2e covers this or the rotate hint any more; the code stays until the owner removes it.) With `html[data-portrait-play]` set, `enableWideView` (the only code that sets the game size)
-  makes the game 1280 x H logical (`tallViewHeight`, `tallResolution`), so the canvas fills the width and the height from the 52 px
-  top strip down to a 156 px control deck (`deckFor` grows the deck if the stick sits lower; the 44 px touch skirt of the one-row bar grows UP over the canvas, invisible). Everything laid out in 1280x720 is
-  bottom-anchored (`screenBox`, `boxPoint`, touch overlays) except the `Hud` scene, which is top-anchored (`fitScene(scene, 'top')`).
-  The camera takes its vertical centre from `verticalFrame` so the floor's bottom edge lands on the action bar's top (the bar
-  records its panel top via `setPanelTop`); zoom may reach `portraitZoomMax` (1.6, about 1.37 on 360x640) with a narrower margin (60), and the
-  KO punch-in is capped at a total zoom of 1.8. Portrait-only sky (a gradient from the backdrop's sampled top colour, so no hard seam) and ground fills (and the weather tint's vertical extent) cover the
-  area above and below the 720 px arena. Landscape and normal views are unchanged (tests pin the defaults); the sim is untouched.

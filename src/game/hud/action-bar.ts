@@ -198,53 +198,6 @@ export function barTop(n: number, k?: number): number {
   return Math.min(BAR_Y, LOGICAL_HEIGHT - size - 1) - (rows - 1) * size;
 }
 
-/** Smallest a one-row bar box may be on screen in CSS px; under it the bar keeps its wrapped rows. */
-export const ONE_ROW_MIN_CSS = 24;
-
-/** Box side (logical px) when `n` boxes share ONE row across the 1280 box, or undefined when that would be under ONE_ROW_MIN_CSS on screen. */
-export function oneRowSide(n: number, k: number): number | undefined {
-  if (!(k > 0) || n < 1) return undefined;
-  const side = Math.min(slotSide(k), Math.floor((LOGICAL_W - SLOT_BORDER / 2) / n));
-  return side * k < ONE_ROW_MIN_CSS ? undefined : side;
-}
-
-/** The boxes re-laid in a single row at the bottom of the canvas (portrait phones), or undefined when they would be too small. */
-export function oneRowSlots<T extends { x: number; y: number; size: number }>(slots: readonly T[], k: number): { slots: T[]; top: number } | undefined {
-  const side = oneRowSide(slots.length, k);
-  if (side === undefined) return undefined;
-  const y = LOGICAL_HEIGHT - side - 1;
-  return { slots: slots.map((s, i) => ({ ...s, x: SLOT_BORDER / 2 + i * side, y, size: side })), top: y };
-}
-
-/** Smallest a touch box may be on screen in CSS px in the portrait bar, both ways (WCAG 2.5.8 target size; the one-row bar's 28-39 px boxes were under it). */
-export const PORTRAIT_MIN_TOUCH_CSS = 44;
-/** Tight-fit rung (QA r105/r106 P2): a box a hair under 44 wide (the 2v2 bar's nine boxes are 43 at 390, 39.4 at 360; the touch skirt keeps each 44 tall) still beats a second row. Never below this. */
-export const PORTRAIT_TIGHT_TOUCH_CSS = 39;
-/** Largest a tile of the wrapped (two-row) portrait bar grows on screen, CSS px: 64 px rows covered the floor at 360 wide (QA r101 P2); 48 keeps a comfortable tap and frees about 32 px. */
-export const PORTRAIT_ROW_TILE_MAX_CSS = 48;
-
-/**
- * The portrait phone bar: ONE row when its boxes are at least PORTRAIT_MIN_TOUCH_CSS wide on screen (`ext` 44: the touch overlays reach 44 CSS px
- * up over the floor), else tiles of at least that size wrapped into rows (the bottom row full, the rest above it, `ext` 0: every box is already
- * a 44 px square, so no skirt). Undefined when not even one tile fits across (a tiny window): the caller keeps the plain bar. Pure, for tests.
- */
-export function portraitBarSlots<T extends { x: number; y: number; size: number }>(slots: readonly T[], k: number): { slots: T[]; top: number; ext: number } | undefined {
-  const row = oneRowSlots(slots, k);
-  if (row !== undefined && (row.slots[0]?.size ?? 0) * k >= PORTRAIT_TIGHT_TOUCH_CSS - 1e-9) return { ...row, ext: 44 };
-  if (!(k > 0) || slots.length === 0) return undefined;
-  const min = Math.ceil(PORTRAIT_MIN_TOUCH_CSS / k);
-  const perRow = Math.floor((LOGICAL_W - SLOT_BORDER / 2) / min);
-  if (perRow < 1) return undefined;
-  const rows = Math.ceil(slots.length / perRow);
-  // Balanced rows (9 -> 5+4, 10 -> 5+5, never one orphan tile above a full row), tiles capped at 64 CSS px, each row centred.
-  const per = Math.ceil(slots.length / rows);
-  const side = Math.max(min, Math.min(Math.floor((LOGICAL_W - SLOT_BORDER / 2) / per), Math.floor(PORTRAIT_ROW_TILE_MAX_CSS / k)));
-  const y0 = LOGICAL_HEIGHT - side - 1;
-  const left = (r: number): number => Math.floor((LOGICAL_W - Math.min(per, slots.length - r * per) * side) / 2);
-  return { slots: slots.map((s, i) => { const r = Math.floor(i / per); return { ...s, x: left(r) + (i % per) * side, y: y0 - (rows - 1 - r) * side, size: side }; }), top: y0 - (rows - 1) * side, ext: 0 };
-}
-
-
 const PUNCTUATION: Readonly<Record<string, string>> = { Semicolon: ';', Period: '.', Comma: ',', Slash: '/', Quote: "'", Minus: '-', Equal: '=' };
 
 /** The key labels of a binding set for the small mirror slots: punctuation keys as their symbol (a word would not fit). */

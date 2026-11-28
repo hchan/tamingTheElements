@@ -25,6 +25,7 @@ export * from './data/types';
 export * from './data/hero-style';
 export { SIZE_ONE, sizeOfSlug } from './data/size';
 export * from './data/characters';
+export * from './data/release';
 export * from './data/text-ids';
 export * from './rules/new-game';
 export { ARCADE_SNAG_SLOT, METER_BAR, METER_BARS, METER_MAX } from './data/arcade';

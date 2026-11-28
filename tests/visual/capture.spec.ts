@@ -34,8 +34,6 @@ for (const vp of VIEWPORTS) {
     test.use({
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
-      isMobile: vp.mobile,
-      hasTouch: vp.mobile,
     });
 
     test('menu screens', async ({ page }) => {
@@ -144,7 +142,6 @@ for (const vp of VIEWPORTS) {
       const errors = collectErrors(page);
       await seed(page, fixture('v0-ch4'));
       await startBattle(page, 'enterPracticeContainer', 3);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(STEP(5, 0, 0));
       await shoot(page, vp, 'arena', 'hud-bench-classic', 'Classic HUD: a portrait beside the active bar and beside each bench bar');
       expect(errors).toEqual([]);
@@ -155,7 +152,6 @@ for (const vp of VIEWPORTS) {
       await page.emulateMedia({ contrast: 'more' });
       await seed(page, fixture('v0-ch4'));
       await startBattle(page, 'enterPracticeContainer', 3);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(STEP(5, 0, 0));
       await shoot(page, vp, 'arena', 'hud-bench-contrast', 'High-contrast HUD: bars with portraits beside the bench bars');
       expect(errors).toEqual([]);
@@ -165,7 +161,6 @@ for (const vp of VIEWPORTS) {
       const errors = collectErrors(page);
       await seed(page, fixture('v0-ch4'));
       await startBattle(page, 'enterBattlegroundContainer', 3);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(STEP(5, 0, 0));
       await shoot(page, vp, 'arena', 'hud-battleground', 'Classic HUD in a battleground match: enemy side portraits');
       expect(errors).toEqual([]);

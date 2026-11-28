@@ -90,6 +90,7 @@
     "responsive.spec.ts": { "sec": 139, "tests": 18 },
     "roster24-pick.spec.ts": { "sec": 45, "tests": 12 },
     "round-end-panel.spec.ts": { "sec": 19, "tests": 2 },
+    "round-gap.spec.ts": { "sec": 10, "tests": 1 },
     "round-result-real-fight.spec.ts": { "sec": 9, "tests": 1 },
     "round-result.spec.ts": { "sec": 18, "tests": 2 },
     "settings-save.spec.ts": { "sec": 7, "tests": 3 },

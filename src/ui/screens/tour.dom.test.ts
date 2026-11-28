@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CharacterId } from '@core/index';
-import { tourCardView, tourPickView, tourSplashView, tourStageChip } from './tour';
+import { tourCardView, tourPickView, tourSplashView, tourStageChip, TOUR_INTRO } from './tour';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -346,5 +346,16 @@ describe('tourPickView', () => {
     expect(startBtn().type).toBe('submit');
     expect(startBtn().textContent).toBe('Start tour');
     expect(document.querySelector('a.menuButton')?.getAttribute('href')).toBe('#main');
+  });
+});
+
+describe('MENU-D Play intro', () => {
+  it('shows one plain line under the heading, short and free of mode words', () => {
+    const page = tourPickView({ races: RACES, current: ['sindarosa', 'rokcore', 'lavax'], onStart: vi.fn() });
+    expect(page.querySelector('h1')?.textContent).toBe('World Tour');
+    const intro = page.querySelector('p.tourIntro')?.textContent ?? '';
+    expect(intro).toBe(TOUR_INTRO);
+    expect(intro.length).toBeLessThanOrEqual(100);
+    expect(intro).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });

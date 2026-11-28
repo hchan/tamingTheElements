@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { criticalPulse, regenLabel, regenPerSec, regenState, restCapPct, shade } from './bars';
 import { fitIcon } from './action-bar';
+import { fitPortrait } from './hud-math';
 import { meleeLook } from '../views/projectile-view';
 
 const c = (o: Partial<{ dead: boolean; benched: boolean; hp: number; restCap: number; maxHp: number }> = {}) =>
@@ -49,5 +50,14 @@ describe('meleeLook', () => {
     expect(meleeLook(4, 240, 40).flip).toBe(true);
     expect(meleeLook(2, 40, 240)).toEqual({ angle: 270, w: 240, h: 40, flip: false });
     expect(meleeLook(6, 40, 240).angle).toBe(90);
+  });
+});
+
+describe('fitPortrait', () => {
+  it('keeps a wide frame\'s aspect and centres it in the box', () => {
+    expect(fitPortrait(80, 40, 10, 20, 60)).toEqual({ x: 10, y: 35, w: 60, h: 30 });
+  });
+  it('leaves a square frame filling the box', () => {
+    expect(fitPortrait(80, 80, 10, 20, 60)).toEqual({ x: 10, y: 20, w: 60, h: 60 });
   });
 });

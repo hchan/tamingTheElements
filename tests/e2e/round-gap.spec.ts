@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Round-gap measurement (ideas/brainstorm/round-transition-pacing.md): per-phase presentation durations between round 1's KO and
 // round 2's FIGHT!, in ms, attached as a test annotation and JSON. Read-only: it asserts only that the phases appear in order.
@@ -12,8 +13,8 @@ test('round gap: K.O. gap, result card and intro durations in ms', async ({ page
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
-  await expect.poll(() => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`)).toBe('ROUND 1');
+  await waitForArena(page);
+  await expect.poll(() => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`), { message: 'round 1 banner shows' }).toBe('ROUND 1');
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO + 40)})`);
   const [foe] = await characters(page, 1);
   // Drop the foe, then step one tick at a time and log the first tick each banner/card shows.

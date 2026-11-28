@@ -1,5 +1,4 @@
 import type Phaser from 'phaser';
-import { PORTRAIT_PLAY as PORTRAIT_PLAY_KEY, PORTRAIT_TOP_STRIP, isPortraitPlay, measureDeck } from './portrait-play';
 
 /** Logical arena size. The simulation and every scene lay out in these units, whatever the window or DPR. */
 export const LOGICAL_WIDTH = 1280;
@@ -32,36 +31,6 @@ export function resolutionOf(scene: Phaser.Scene): number {
 /** Visible logical height of the game: 720, or more while the tall view (portrait play) is on. */
 export function viewHeight(scene: Phaser.Scene): number {
   return scene.scale.height / resolutionOf(scene);
-}
-
-/** Tallest tall view (logical px): keeps a very narrow, very tall window from asking for an absurd canvas. */
-export const MAX_TALL_HEIGHT = 2400;
-
-/**
- * Logical height of the tall view for a `parentW` x `parentH` CSS box with `strip` px above the canvas and `deck` px below:
- * the canvas is 1280 logical px wide, drawn at parentW, and fills what is left (`parentH - strip - deck`). Even, clamped to
- * 720..2400; 720 means "no tall view" (the box is not taller than 16:9, so the normal layout stays). Pure, for tests.
- */
-export function tallViewHeight(parentW: number, parentH: number, strip: number, deck: number): number {
-  if (!(parentW > 0 && parentH > 0)) return LOGICAL_HEIGHT;
-  const avail = parentH - strip - deck;
-  const h = (LOGICAL_WIDTH * avail) / parentW;
-  if (!(h >= LOGICAL_HEIGHT)) return LOGICAL_HEIGHT;
-  return Math.min(MAX_TALL_HEIGHT, 2 * Math.floor(h / 2));
-}
-
-/**
- * Render multiplier for a tall view of `height` logical px: res*sqrt(720/height), so the backing store keeps (at most) the
- * pixel count of the normal 1280x720*res one (never above 2560x1440), but never under 1 (a phone's canvas is only about 400 CSS px wide anyway).
- */
-export function tallResolution(res: number, height: number): number {
-  return Math.max(1, res * Math.sqrt(LOGICAL_HEIGHT / Math.max(LOGICAL_HEIGHT, height)));
-}
-
-/** Backing-store size (whole pixels) of the tall view of `height` logical px at base resolution `res`. */
-export function tallGameSize(res: number, height: number): { w: number; h: number } {
-  const r = tallResolution(res, height);
-  return { w: Math.floor(LOGICAL_WIDTH * r), h: Math.floor(height * r) };
 }
 
 /** Visible logical width of the game: 1280, or more while the wide view is on. */
@@ -103,31 +72,19 @@ function baseSize(scene: Phaser.Scene): { w: number; h: number; res: number } {
  * bars (QA r19). View only: the height stays 720 logical px, so every 1280x720 layout keeps its size and sits in the centre
  * of the wider canvas (`fitScene` re-centres the cameras). Follows window resizes and rotation until the scene shuts down.
  *
- * In portrait play (`html[data-portrait-play]`) it instead makes the game TALL: 1280 logical px wide and as high as the box
- * allows between the 52 px top strip and the control deck (`tallViewHeight`), at a lower multiplier (`tallResolution`) that keeps the pixel
- * budget. Leaving portrait play restores the 16:9 base size. This is the only code that sets the game size.
+ * This is the only code that sets the game size.
  */
 export function enableWideView(scene: Phaser.Scene, max: number): () => void {
   const scale = scene.scale;
   const fit = (): void => {
     const base = baseSize(scene);
-    let w = Math.round(wideViewWidth(scale.parentSize.width, scale.parentSize.height, max) * base.res);
-    let h = base.h;
-    if (isPortraitPlay(scene.game)) {
-      const tall = tallViewHeight(scale.parentSize.width, scale.parentSize.height, PORTRAIT_TOP_STRIP, measureDeck(scene.game));
-      if (tall > LOGICAL_HEIGHT) {
-        const size = tallGameSize(base.res, tall);
-        w = size.w;
-        h = size.h;
-      }
-    }
+    const w = Math.round(wideViewWidth(scale.parentSize.width, scale.parentSize.height, max) * base.res);
+    const h = base.h;
     if (w !== scale.width || h !== scale.height) scale.setGameSize(w, h);
   };
   scale.on('resize', fit);
-  scene.game.registry.events.on(`changedata-${PORTRAIT_PLAY_KEY}`, fit);
   const off = (): void => {
     scale.off('resize', fit);
-    scene.game.registry.events.off(`changedata-${PORTRAIT_PLAY_KEY}`, fit);
   };
   scene.events.once('shutdown', () => {
     off();

@@ -51,7 +51,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 ## Optimistic merge
 
 `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
-merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `tsc -b` plus lint
+merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `typecheck`, `depcruise` and eslint
 of the changed files instead of `gate:fast`, when all hold: no freeze in `pc-gate-status.json`, not a `--fix` merge, and no changed path
 is a risk path. Otherwise (and always without the switch) it runs the full `gate:fast`; it prints which and why. The PC gate is the proof
 for what the cheap check skipped.

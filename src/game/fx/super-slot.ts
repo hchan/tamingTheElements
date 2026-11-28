@@ -18,7 +18,7 @@ function better(a: BandSlot, b: BandSlot, high: number): boolean {
  */
 export function superBandSlot(spans: readonly Span[], avoid: readonly Rect[], casterSide: -1 | 1, win: BandWindow = LANDSCAPE_WINDOW): BandSlot {
   let best: BandSlot | undefined;
-  for (const k of win.scales ?? BAND_K) {
+  for (const k of BAND_K) {
     const ext = bandExt(k);
     for (let y = win.top + Math.ceil(ext); y + ext <= win.bottom; y++) {
       let cost = 0;

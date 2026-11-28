@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  PHONE_CHIP_SIZE, PHONE_PORTRAIT, setPhoneHud, PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, portraitLifeCandidates, devowelled, shortName, mirrorX, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
+  PILL_W, SLIM_H, TRAIL_HOLD_MS, chipBar, lifeFill, chipRect, compactLabel, shortName, mirrorX, pillWord, slimBar, slimPortrait, stepTrail, tagPill,
 } from './slim-hud';
 import { PIP_R, pips } from './round-announcer';
 
@@ -116,88 +116,5 @@ describe('lifeFill', () => {
     expect(lifeFill(0x3366cc, 0.2)).not.toBe(lifeFill(0x3366cc, 0.2, 1));
     expect(lifeFill(0x3366cc, 0.2, 1)).toBe(0xe0402e);
     expect(lifeFill(0x3366cc, Number.NaN)).toBe(0x3366cc);
-  });
-});
-
-describe('portrait life line wording (qa-r88 P3)', () => {
-  const ranged = { hp: 286, maxHp: 286, restCap: 286, element: 'fire' } as Parameters<typeof compactLabel>[1];
-  const melee = { hp: 542, maxHp: 542, restCap: 542, element: 'earth' } as Parameters<typeof compactLabel>[1];
-  it('is current life only for every hero: no "Life", no "/max"', () => {
-    for (const [n, c] of [['Sindarosa', ranged], ['Curomo', melee], ['Rokcore', melee]] as const) {
-      for (const t of portraitLifeCandidates(n, c)) {
-        expect(t).not.toMatch(/Life|\//);
-        expect(t).toMatch(new RegExp(`${String(c.hp)}$`));
-      }
-      expect(portraitLifeCandidates(n, c)[0]).toContain(n.toUpperCase());
-    }
-  });
-  it('shortens only the name, longest first, down to 3 letters', () => {
-    const l = portraitLifeCandidates('Sindarosa', ranged);
-    expect(l[1]).toBe('SINDAROSA 286');
-    expect(l).toContain('SINDRSA 286');
-    expect(l.some((t) => t.startsWith('SINDARO…'))).toBe(true);
-    expect(l[l.length - 1]).toContain('SI…');
-  });
-});
-
-describe('portrait life line: longest hero names (qa-r89 P1)', () => {
-  const c = { hp: 1234, maxHp: 1234, restCap: 1234, element: 'air' } as Parameters<typeof compactLabel>[1];
-  it('lists the whole name first for every roster hero, and the cut forms only after it', () => {
-    for (const n of ['Sindarosa', 'Cyclonius', 'Morblass', 'Wispera', 'Rokcore', 'Treenoc']) {
-      const l = portraitLifeCandidates(n, c);
-      expect(l[0], n).toMatch(new RegExp(`^${n.toUpperCase()} \\S \\d+$`));
-      expect(l[0]).not.toContain('…');
-      expect(l[1], n).toBe(`${n.toUpperCase()} 1234`);
-      const firstCut = l.findIndex((t) => t.includes('…'));
-      for (const t of l.slice(2, firstCut)) expect(t).not.toContain(n.toUpperCase());
-      for (const t of l.slice(firstCut)) expect(t).toContain('…');
-    }
-  });
-});
-
-describe('devowelled', () => {
-  it('drops interior vowels from the right, keeping the first and last letter', () => {
-    expect(devowelled('Sindarosa')).toEqual(['Sindarsa', 'Sindrsa', 'Sndrsa']);
-    expect(devowelled('Pax')).toEqual([]);
-  });
-});
-
-describe('portrait life line: the whole name beats the status word (qa-r90 P1)', () => {
-  it('drops the HURT/LOW word before any letter of the name, for every roster hero', () => {
-    for (const hp of [60, 120, 200]) {
-      const c = { hp, maxHp: 560, restCap: 560, element: 'air' } as Parameters<typeof compactLabel>[1];
-      for (const n of ['Sindarosa', 'Cyclonius', 'Morblass', 'Wispera', 'Rokcore', 'Treenoc']) {
-        const l = portraitLifeCandidates(n, c);
-        const firstCut = l.findIndex((t) => t.includes('…'));
-        expect(firstCut, n).toBeGreaterThan(0);
-        // Every form that keeps the whole name comes before every cut form, and the last whole-name forms carry no word.
-        expect(l.indexOf(`${n.toUpperCase()} ${String(hp)}`), n).toBeGreaterThan(0);
-        expect(l.indexOf(`${n.toUpperCase()} ${String(hp)}`), n).toBeLessThan(firstCut);
-        for (const t of l.slice(firstCut)) expect(t).not.toMatch(/HURT|LOW/);
-        expect(l[0]).toMatch(/ (HURT|LOW)$/);
-      }
-    }
-  });
-});
-
-describe('portrait phone HUD (render only)', () => {
-  it('is larger, keeps the portrait clear of the bar and the bench chip clear of its pill', () => {
-    setPhoneHud(true);
-    try {
-      for (const team of [0, 1]) {
-        const p = slimPortrait(team);
-        expect(p.size).toBe(PHONE_PORTRAIT);
-        if (team === 0) expect(p.x + p.size).toBeLessThan(slimBar(0).minX);
-        else expect(p.x).toBeGreaterThan(slimBar(1).maxX);
-        const c = chipRect(team, 0);
-        expect(c.size).toBe(PHONE_CHIP_SIZE);
-        expect(c.y + c.size).toBeLessThanOrEqual(chipBar(team, 0).y);
-        const pill = tagPill(team);
-        expect(team === 0 ? c.x + c.size < pill.x : c.x > pill.x + pill.w).toBe(true);
-      }
-    } finally {
-      setPhoneHud(false);
-    }
-    expect(slimPortrait(0).size).toBe(48);
   });
 });

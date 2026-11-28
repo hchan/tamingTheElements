@@ -38,16 +38,8 @@ export function setChipDrop(px: number): void {
 }
 export const getChipDrop = (): number => chipDrop;
 
-/** Portrait phone play (render only, set by the Hud scene): the HUD is drawn about 0.3x, so the hero portraits and bench chips are larger. */
-export const PHONE_PORTRAIT = 92;
-export const PHONE_CHIP_SIZE = 84;
-let phoneHud = false;
-export function setPhoneHud(on: boolean): void {
-  phoneHud = on;
-}
-export const isPhoneHud = (): boolean => phoneHud;
-/** Side of a bench chip's portrait now (CHIP_SIZE, or PHONE_CHIP_SIZE on a portrait phone). */
-export const chipSize = (): number => (phoneHud ? PHONE_CHIP_SIZE : CHIP_SIZE);
+/** Side of a bench chip's portrait. */
+export const chipSize = (): number => CHIP_SIZE;
 
 export interface SlimBar {
   readonly minX: number;
@@ -69,7 +61,6 @@ export function slimBar(team: number): SlimBar {
 /** The active hero's portrait square at the outer end of the bar (the right one clears the fullscreen button). */
 export function slimPortrait(team: number): { readonly x: number; readonly y: number; readonly size: number } {
   // Portrait phone: a big square in the left margin (14 px in), top nearly at the edge; it reaches under the band, beside the name line.
-  if (phoneHud) return { x: team === 0 ? 14 : 1280 - 14 - PHONE_PORTRAIT, y: 4, size: PHONE_PORTRAIT };
   return { x: team === 0 ? 62 : 1170, y: SLIM_PORTRAIT_Y, size: SLIM_PORTRAIT };
 }
 
@@ -109,40 +100,6 @@ export function compactLabel(name: string, c: Pick<HudCharacter, 'hp' | 'maxHp' 
   // `'nomark'`: drops only the glyph and keeps "217/217" (2v2 phones: the whole name beats the mark, which the portrait corner repeats).
   const life = terse === 'bare' || terse === 'min' ? terseLife.replace(/\/\d+$/, '') : terse ? terseLife : lifeReadout(c);
   return `${noName ? '' : `${name.toUpperCase()} `}${terse === 'nomark' ? '' : `${glyph} `}${life}${word}`;
-}
-
-/**
- * Portrait phones: one wording for both sides (qa-r88 P3). Current life only (no "Life", no "/max") beside an always-named
- * "SUPER n%", so a bare percentage never reads as a life percentage. Longest first: the whole name, the whole name without the element mark (qa-r89 P1), then without the status word (qa-r90 P1), then ever shorter names (3+ letters, no word).
- */
-export function portraitLifeCandidates(name: string, c: Pick<HudCharacter, 'hp' | 'maxHp' | 'restCap' | 'element'>): string[] {
-  const whole = compactLabel(name, c, false, 'bare');
-  // qa-r89 P1: the whole name beats the element mark when the room is short (the "▲ SAFE" line under it repeats the mark): second candidate.
-  const mark = `${elementCue(c.element).charAt(0)} `;
-  // qa-r90 P1: the whole name also beats the status word (HURT/LOW; the bar colour and the "▲ SAFE" line still say it): after the mark goes, the word goes, before any letter of the name does.
-  const word = healthCue(c.hp / Math.max(1, c.maxHp)).label;
-  const noWord = (t: string): string => (word === 'OK' ? t : t.slice(0, t.length - word.length - 1));
-  const bare = noWord(whole);
-  const out = [...new Set([whole, whole.replace(mark, ''), bare, bare.replace(mark, '')])];
-  // qa-r113 P3: before any letter is cut ("SINDA…"), drop interior vowels from the right ("SINDRSA", "SNDRSA"): still a whole, readable name.
-  for (const n of devowelled(name)) {
-    const t = noWord(compactLabel(n, c, false, 'bare'));
-    out.push(t, t.replace(mark, ''));
-  }
-  for (let max = name.length - 1; max >= 3; max--) out.push(noWord(compactLabel(shortName(name, max), c, false, 'bare')));
-  return [...new Set(out)];
-}
-
-/** `name` with interior vowels removed one at a time from the right (first and last letter stay); each step is one candidate, longest first. */
-export function devowelled(name: string): string[] {
-  const out: string[] = [];
-  let cur = name;
-  for (let i = cur.length - 2; i > 0; i--) {
-    if (!/[aeiouAEIOU]/.test(cur.charAt(i))) continue;
-    cur = cur.slice(0, i) + cur.slice(i + 1);
-    if (cur.length >= 4) out.push(cur);
-  }
-  return out;
 }
 
 /** `name` cut to at most `max` letters with an ellipsis (a phone's narrow life line keeps a short name instead of none); '' when `max` < 3. */

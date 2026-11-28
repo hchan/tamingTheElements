@@ -6,7 +6,7 @@ import { heroName } from '../hud/tag-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { hudFrame, HUD_AVOID_KEY, gapLabel, type HudRect, NUMBER_BANNER_ALPHA, type ArcadeHudModel } from '../hud/arcade-hud';
 import { benchBar, collectSide, activeHeroText, mainBar, sideOffset } from '../hud/bars';
-import { setChipDrop, setPhoneHud, isPhoneHud, slimBar } from '../hud/slim-hud';
+import { setChipDrop, slimBar } from '../hud/slim-hud';
 import { HudChrome } from '../hud/hud-chrome';
 import { newHudFlags } from '../hud/hud-ctx';
 import { HudNumbers } from '../hud/hud-numbers';
@@ -46,7 +46,7 @@ export class Hud extends Phaser.Scene {
   private readonly bars = new HudBarPainter(this, this.flags);
   private readonly portraitView = new HudPortraits(this, this.flags, this.bars, () => this.back);
   private readonly classicRow = new HudClassicRow(this, this.flags);
-  private readonly statusChips = new HudStatusChips(this, this.flags, { label: (team) => this.lifeRow.labels[team], portraitBottom: () => this.lifeRow.portraitBottom });
+  private readonly statusChips = new HudStatusChips(this, this.flags, { label: (team) => this.lifeRow.labels[team] });
   private arcade: ArcadeHudModel | undefined;
   private readonly lifeRow = new HudLifeRow(this, this.flags, () => this.arcade);
   private readonly foeTray = new FoeTray(this);
@@ -81,7 +81,6 @@ export class Hud extends Phaser.Scene {
 
   create(): void {
     fitScene(this, 'top');
-    this.combo.coarse = (window.matchMedia as typeof window.matchMedia | undefined)?.('(pointer: coarse)').matches ?? false;
     if (this.arcade) this.chrome.drawScrim();
     this.back = this.add.graphics().setDepth(98);
     this.gfx = this.add.graphics().setDepth(100);
@@ -96,7 +95,6 @@ export class Hud extends Phaser.Scene {
       this.back = undefined;
       this.bars.reset();
       setChipDrop(0);
-      setPhoneHud(false);
       this.lastActive = [];
       this.chrome.destroy();
       this.portraitView.destroy();
@@ -166,7 +164,7 @@ export class Hud extends Phaser.Scene {
           this.bars.drawBar(gfx, bar, side.active, true);
           this.bars.drawTrail(gfx, bar, side.active);
           if (this.arcade.meters[team].full > 0 && !side.active.dead) this.bars.drawSuperRim(gfx, bar);
-          if (label) this.lifeRow.setSlimLabel(label, team, heroName(side.active.sprite), side.active, true, side.bench.length > 0); // QA r105 P2: every fight keeps "cur/max" on a tight phone (was 2v2 only: 1v1 fell to a bare number)
+          if (label) this.lifeRow.setSlimLabel(label, team, heroName(side.active.sprite), side.active, true); // QA r105 P2: every fight keeps "cur/max" on a tight phone (was 2v2 only: 1v1 fell to a bare number)
         } else {
           this.bars.drawBar(gfx, mainBar(x), side.active, true);
           label?.setText(activeHeroText(heroName(side.active.sprite), side.active, this.classic));
@@ -228,7 +226,7 @@ export class Hud extends Phaser.Scene {
     const hudAvoid = this.registry.get(HUD_AVOID_KEY) as HudRect[][] | undefined;
     if (this.gfx) for (const team of TEAMS) this.lifeRow.drawMeter(this.gfx, model, team);
     this.foeTray.draw(model.foe, this.flags.highContrast);
-    if (from && !isPhoneHud() && !this.combo.coarse && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
+    if (from && model.combos.some((c) => c.hits > 0 && c.anchored)) this.combo.buildCeil();
     this.combo.placeAll(model, from, frame, hudAvoid, dim, reduced);
     this.numbers.draw(model, from, frame, dim, this.combo.texts);
     this.combo.publishRects();

@@ -1,9 +1,8 @@
 import type Phaser from 'phaser';
 import { EntityFlag, arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH, enableWideView, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
-import { isPortraitPlay, panelTopOf } from '../boot/portrait-play';
-import { arcadeHeroScale, portraitHeroBoost, setHeroBoost } from '../views/hero-scale';
-import { CAMERA_MARGIN_PORTRAIT, PORTRAIT_DRAWN_OVERSCAN, cameraTarget, portraitZoomMax, punchAnchor, verticalFrame, type CameraFraming } from './arena-camera';
+import { arcadeHeroScale } from '../views/hero-scale';
+import { cameraTarget, punchAnchor, type CameraFraming } from './arena-camera';
 import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
 
 /**
@@ -14,8 +13,6 @@ import { KO_PUNCH_ZOOM, koPunchZoom, KO_PUNCH_MS } from './hit-feel';
 
 /** A frame-to-frame jump of the fighters' midpoint this big is a round reset or a swap, not movement: snap instead of easing. */
 const SNAP_JUMP_PX = 400;
-/** Highest total zoom (pan zoom times KO punch-in) on the tall view (above the 2.6 pan zoom cap, so a KO punch-in still has room). */
-const TALL_TOTAL_ZOOM_CAP = 2.9;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
 interface PanState {
@@ -38,16 +35,6 @@ const state = (scene: Phaser.Scene): PanState => {
   }
   return s;
 };
-
-/** Bottom of the arena's floor on screen: the one-row bar's top in the 720 box (720 - side - 1) when it has not drawn yet. */
-const FALLBACK_PANEL_TOP = LOGICAL_HEIGHT - 80;
-
-/** World y the camera looks at for total zoom `total`: 360 on a 16:9 view, else the floor sits on the bar's top edge (tall view). */
-function centerY(scene: Phaser.Scene, total: number): number {
-  const h = viewHeight(scene);
-  if (!(h > LOGICAL_HEIGHT + 0.5)) return LOGICAL_HEIGHT / 2;
-  return verticalFrame(h, h - LOGICAL_HEIGHT + panelTopOf(scene, FALLBACK_PANEL_TOP), total);
-}
 
 /** The pan framing now (centre x in world px; zoom over the fit zoom). */
 export function panFraming(scene: Phaser.Scene): CameraFraming {
@@ -85,7 +72,7 @@ export function holdCamera(scene: Phaser.Scene, hold: boolean): void {
 export function applyCamera(scene: Phaser.Scene, z = 1, px = LOGICAL_WIDTH / 2, py = LOGICAL_HEIGHT / 2): void {
   const s = state(scene);
   const res = resolutionOf(scene);
-  const vc = centerY(scene, s.zoom);
+  const vc = LOGICAL_HEIGHT / 2;
   scene.cameras.main.setZoom(res * s.zoom * z).centerOn(px - (px - s.centerX) / z, py - (py - vc) / z);
 }
 
@@ -97,7 +84,7 @@ export function viewBox(scene: Phaser.Scene, z = 1, px = LOGICAL_WIDTH / 2, py =
   const s = state(scene);
   const total = s.zoom * z;
   const cx = px - (px - s.centerX) / z;
-  const cy = py - (py - centerY(scene, s.zoom)) / z;
+  const cy = py - (py - LOGICAL_HEIGHT / 2) / z;
   return { x: cx - LOGICAL_WIDTH / 2 / total, y: cy - viewHeight(scene) / 2 / total, scale: 1 / total };
 }
 
@@ -126,8 +113,7 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
       return 1;
     }
     const p = koPunchZoom(s.punchAge, reducedMotion());
-    // The tall view already runs close: the punch-in never takes the total zoom past 2.3 there.
-    return viewHeight(scene) > LOGICAL_HEIGHT ? Math.min(p, Math.max(1, TALL_TOTAL_ZOOM_CAP / s.zoom)) : p;
+    return p;
   };
   let lastMid = Number.NaN;
   let lastTick = -1;
@@ -135,8 +121,6 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   let lastH = viewHeight(scene);
   const update = (_time: number, delta: number): void => {
     if (s.hold) return;
-    // Portrait tall view: heroes are drawn bigger (view only), set before the reach below reads the drawn width.
-    setHeroBoost(portraitHeroBoost(viewHeight(scene) > LOGICAL_HEIGHT + 0.5 && isPortraitPlay(scene.game)));
     mid.n1 = mid.n2 = 0;
     mid.reach = 40;
     view.forEachCharacter(visit);
@@ -151,13 +135,12 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
     const h = viewHeight(scene);
     const resized = Math.abs(h - lastH) >= 2;
     lastH = h;
-    const tall = h > LOGICAL_HEIGHT + 0.5 && isPortraitPlay(scene.game);
     const snap = first || resized || view.tick < lastTick || Math.abs(midpoint - lastMid) > SNAP_JUMP_PX;
     first = false;
     lastMid = midpoint;
     lastTick = view.tick;
     const next = cameraTarget(
-      { x1: mid.x1, x2: mid.x2, worldWidth: arcadePlayfield().w, reach: tall ? mid.reach * PORTRAIT_DRAWN_OVERSCAN : mid.reach, viewWidth: viewWidth(scene), reducedMotion: reducedMotion(), ...(tall ? { zoomMax: portraitZoomMax(h), margin: CAMERA_MARGIN_PORTRAIT } : {}) },
+      { x1: mid.x1, x2: mid.x2, worldWidth: arcadePlayfield().w, reach: mid.reach, viewWidth: viewWidth(scene), reducedMotion: reducedMotion() },
       s,
       delta / 1000,
       snap,
@@ -170,7 +153,6 @@ export function mountArenaPan(scene: Phaser.Scene, view: RenderView, alpha: () =
   scene.events.on('update', update);
   const off = (): void => {
     scene.events.off('update', update).off('shutdown', off).off('destroy', off);
-    setHeroBoost(1);
     states.delete(scene);
   };
   scene.events.once('shutdown', off);

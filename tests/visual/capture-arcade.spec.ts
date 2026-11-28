@@ -8,8 +8,6 @@ for (const vp of VIEWPORTS) {
     test.use({
       viewport: { width: vp.width, height: vp.height },
       deviceScaleFactor: 1,
-      isMobile: vp.mobile,
-      hasTouch: vp.mobile,
     });
 
     test('arcade hit feedback (demo, Arcade ruleset)', async ({ page }) => {
@@ -17,7 +15,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       // Round 1's intro first (nobody acts until tick 91). Curomo 80 px from Pax, facing: Shards of Ice land within a few
       // ticks. Paused effects hold their frame.
       await page.evaluate(`(() => { const a = window.__TTE__.arena; a.step(${String(ARCADE_INTRO)}); const [me, foe] = a.characters(); a.place(me.id, 100, 380, 0); a.place(foe.id, 180, 380, 4); })()`);
@@ -28,7 +25,7 @@ for (const vp of VIEWPORTS) {
       // Keep firing until the next volley lands (the numbers of the first one stay: paused effects do not age).
       await page.evaluate(`(() => { const a = window.__TTE__.arena; const n = a.fx().numbers.length; for (let i = 0; i < 60 && a.fx().numbers.length <= n; i++) a.step(1, [${String(CMD.secondary)}, 0]); })()`);
       await page.waitForFunction(`window.__TTE__.arena.fx().combo[0] >= 2`);
-      await shoot(page, vp, 'arena', 'arena-arcade-combo', `Arcade: a later volley (combo counter ${vp.mobile ? 'top left' : 'above the foe'}; greyed smaller numbers are combo-scaled)`);
+      await shoot(page, vp, 'arena', 'arena-arcade-combo', `Arcade: a later volley (combo counter above the foe; greyed smaller numbers are combo-scaled)`);
       // Out of reach, Curomo casts Ice Shock (+20 meter per cast) until its first bar is full and the second fills.
       await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 100, 360, 4); a.place(foe.id, 1100, 360, 4); a.step(2600, [${String(CMD.primary)}, 0]); })()`);
       await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
@@ -46,7 +43,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       const frame = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       // One tick per rendered frame, so the pose layer sees real movement and its animation clock runs (manual mode
       // otherwise holds the sim and the clock between steps). The shots are timing-dependent: not pinned.
@@ -85,7 +81,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       // Pax (the demo's melee hero, team 1) charges Curomo from across the arena, a few ticks in.
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
@@ -101,7 +96,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       const frames = `new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`;
       const pops = (): Promise<string[]> => page.evaluate<string[]>(`window.__TTE__.arena.defence().then((d) => d ? d.pops : [])`);
       // Curomo 80 px from Pax; Pax guards past the parry window, then Curomo's Shards of Ice land on the shield.
@@ -162,7 +156,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       // Past the intro and the 1 s FIGHT! banner.
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await cast(STEP(1, CMD.weather, 0), 'arena-arcade-weather-rain', `Arcade Rain (Curomo's cast): blue-grey sky tint, rain streaks slanting down, "Rain!" and ${badge} RAIN 10`);
@@ -174,7 +167,6 @@ for (const vp of VIEWPORTS) {
       await page.getByLabel('AI race').selectOption('cyclonius');
       await page.getByRole('button', { name: 'Fight!' }).click();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await cast(STEP(1, CMD.weather, 0), 'arcade-weather-sun', `Arcade Versus Sunshine (Sindarosa's cast): warm tint, five sun rays from the top-left corner, "Sunshine!" and ${badge} SUN 10; the touch Weather button above Dash`);
       await cast(STEP(1, 0, CMD.weather), 'arcade-weather-gale', `Arcade Versus Gale (Cyclonius replaces the Sunshine): pale tint, long wind streaks, "Gale!" and ${badge} GALE 10`);
@@ -195,7 +187,6 @@ for (const vp of VIEWPORTS) {
       await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-water', 'Arcade stage water (Curomo calls Rain, 70 ticks on): the water backdrop and blue wave-pattern patches labelled WATER +HP, with their glow, droplets and the Rain weather tint');
       await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-earth-telegraph', 'Arcade stage swap telegraph (Pax calls Sandstorm, 15 ticks on): the old water patches half faded, the earth backdrop fading in', 15);
@@ -208,7 +199,6 @@ for (const vp of VIEWPORTS) {
       await page.getByLabel('AI race').selectOption('cyclonius');
       await page.getByRole('button', { name: 'Fight!' }).click();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-air', 'Arcade stage air (Cyclonius calls Gale): the air backdrop and pale swirl-pattern patches labelled AIR x2, with wind streaks');
       await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-fire', 'Arcade stage fire (Sindarosa calls Sunshine): the fire backdrop and orange flame-pattern patches labelled FIRE x2, with embers');
@@ -241,7 +231,6 @@ for (const vp of VIEWPORTS) {
       await shoot(page, vp, 'arcade', 'arcade-pick', 'Arcade Versus picker: your race, AI race, AI level (labelled selects), Fight! and Back');
       await page.getByRole('button', { name: 'Fight!' }).click();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       await expect.poll(() => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r && r.main)`)).toBe('ROUND 1');
       await page.evaluate(`window.__TTE__.arena.step(40)`);
       await shoot(page, vp, 'arena', 'arcade-battle', 'Arcade Versus round 1 intro (tick 40): ROUND 1 banner, timer 90 and empty round pips top centre, hyper meters, the touch Super, Guard, Dash and Weather buttons bottom right');
@@ -282,7 +271,6 @@ for (const vp of VIEWPORTS) {
       await shoot(page, vp, 'arcade', 'arcade-tag-pick', 'Arcade Versus picker in 2v2: Team 2v2 tag team, your race and partner (enabled), AI race and level');
       await page.getByRole('button', { name: 'Fight!' }).click();
       await page.waitForFunction(ARENA_READY);
-      if (vp.mobile) await page.locator('#rotateDismiss').click();
       // Past the intro and FIGHT!; the lead hurt to 45%, so the red life shows on its bar.
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
       const [lead] = await characters(page, 0);
