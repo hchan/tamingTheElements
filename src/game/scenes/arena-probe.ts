@@ -64,7 +64,7 @@ export interface ArenaProbeContext {
 
 type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
 
-type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'weather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim';
+type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim';
 
 type SetterProbeKeys = 'setMeter' | 'setRoundsWon' | 'setWeatherCharge' | 'setWeather' | 'grantStatus';
 
@@ -186,6 +186,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     overlays: overlaysProbe(scene),
     stageAmbient: () => c.ambient()?.state() ?? { emitters: 0, particles: 0 },
     weather: () => import('../fx/weather-view').then((m) => m.weatherState(scene)),
+    ambientWeather: () => import('../fx/ambient-weather-view').then((m) => m.ambientState(scene)),
     viewsReady: () => (!c.arcadeHud() || c.rounds() !== undefined) && scene.scene.isActive(HUD_SCENE),
     tag: () => import('../hud/tag-view').then((m) => m.tagState(scene)),
     terrain: () => import('../fx/terrain-view').then((m) => m.terrainState(scene)),

@@ -144,7 +144,8 @@
     "versus-stage-pick.spec.ts": "P1",
     "victory-still.spec.ts": "P2",
     "roster24-pick.spec.ts": "P2",
-    "weather-particles.spec.ts": "P2"
+    "weather-particles.spec.ts": "P2",
+    "ambient-weather.spec.ts": "P2"
   },
   "overrides": [
     {

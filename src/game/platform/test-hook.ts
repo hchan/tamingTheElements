@@ -172,6 +172,8 @@ export interface ArenaProbe {
    * none) with its scale; undefined in Classic.
    */
   weather(): Promise<{ kind: number; label: string; fill: number; tint: number; particles: number; call: string; callScale: number } | undefined>;
+  /** Arcade only (async: a lazy chunk): the ambient sky weather's last frame (state, crossfade blend and cast duck per mille, strength, tint, emitters). */
+  ambientWeather(): Promise<{ state: string; blend: number; duck: number; weight: number; tint: number; emitters: number } | undefined>;
   /** True once the lazy Arcade views (round, weather, tag, defence) are mounted and the Hud runs; events before it are not drawn. */
   viewsReady(): boolean;
   /**
