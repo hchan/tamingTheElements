@@ -9,7 +9,7 @@
  * Mac after a PC exit 0 or 1. Policy: `--pc-fallback <mac|wait|fail>` or TTE_E2E_FALLBACK (default mac; --pc/--pc-detach force fail).
  * Without a remote, or with CI or `--list`, the old local behaviour runs unchanged. `--local` and TTE_E2E_LOCAL=1 are refused while
  * a remote is configured unless TTE_ALLOW_MAC_E2E=1. Env: TTE_MAC_LOAD_MAX (14), TTE_MAC_LOAD_WAIT_SEC (900), TTE_PC_BUSY_WAIT_SEC
- * (600), TTE_PC_WAIT_MAX_SEC (1800), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
+ * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_MAX_SEC (1800), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
  * --pc-status --pc-fallback <p>.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
@@ -107,6 +107,8 @@ export function policyOf(p: Parsed, env: Env): Policy {
 }
 
 /** After these PC exits the call is over; no fresh probe is needed. */
+const RETRY_89_SEC = 300;
+const RETRY_89_SLICE_SEC = 30;
 const FINAL_EXITS = [0, 1, 2, 124, 130];
 
 /** The queue branch of runRouted: no probe, no wait, no Mac. */
@@ -142,6 +144,7 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
   let waited = 0;
+  let retry89Left = num(env['TTE_E2E_RETRY_89_SEC'], RETRY_89_SEC);
   let fresh = false;
   let view: PcView | undefined;
   let lastId: string | undefined;
@@ -158,6 +161,15 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
     fresh = false;
     const load = io.macLoad();
     const step: Step = decide(ask, view, h, load, waited, limits);
+    if (step.do === 'fail' && step.code === 89 && retry89Left > 0 && !signal?.aborted) {
+      // Bounded retry: give the Mac guard another 30 s slice (decide then emits its usual wait step). Same machine rules, no forcing.
+      const slice = Math.min(RETRY_89_SLICE_SEC, retry89Left);
+      retry89Left -= slice;
+      waited = Math.max(0, waited - slice);
+      d.err.write(`no runner (exit 89); retrying for up to ${String(retry89Left + slice)} s more\n`);
+      fresh = true;
+      continue;
+    }
     if (step.do === 'fail') {
       code = step.code;
       if (step.reason !== 'final' && step.reason !== 'Mac run finished') d.err.write(`${redact(step.reason)}\n`);
