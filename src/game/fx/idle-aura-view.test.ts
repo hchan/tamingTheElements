@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type { RenderCharacter, RenderView } from '@core/index';
 import { describe, expect, it } from 'vitest';
-import { mountIdleAuraView } from './idle-aura-view';
+import { haloAlpha, mountIdleAuraView } from './idle-aura-view';
 
 /** A scene whose Images log every setPosition (the halo is the first image placed: the hero's box centre). */
 function recordingScene(log: number[][]): { scene: Phaser.Scene; draw: () => void } {
@@ -54,5 +54,14 @@ describe('idle aura position fraction', () => {
   });
   it('defaults pos to alpha', () => {
     expect(firstAnchor(0.5)).toEqual(firstAnchor(0.5, 0.5));
+  });
+});
+
+describe('halo alpha per element', () => {
+  it('earth halo is well under the other elements (amber disc ghosted brown bodies)', () => {
+    const earth = haloAlpha('earth', 1, 1, 1, false);
+    expect(earth).toBeLessThan(haloAlpha('fire', 1, 1, 1, false) * 0.5);
+    expect(earth).toBeGreaterThan(0);
+    expect(haloAlpha('earth', 1, 1, 1, true)).toBe(earth * 0.5);
   });
 });

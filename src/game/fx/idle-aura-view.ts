@@ -44,6 +44,12 @@ const HALO_W = 2.1;
 const HALO_H = 1.6;
 const HALO_ALPHA = 0.9;
 const HALO_COLOR: Readonly<Record<string, number>> = { fire: 0xff8a2c, air: 0xa8d0ff, earth: 0xe0b050, water: 0x3f8cff, void: 0x9a6bff };
+/** Per-element scale on the halo alpha: the amber earth disc blends with the brown bodies (Treenoc, Rokcore) and reads as a ghost, so it is under half. */
+export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.45 };
+/** Peak alpha of one hero's halo. Pure. */
+export function haloAlpha(element: string, pulse: number, amount: number, dim: number, highContrast: boolean): number {
+  return HALO_ALPHA * (HALO_SCALE[element] ?? 1) * pulse * amount * dim * (highContrast ? 0.5 : 1);
+}
 const MAX_HALOS = 4;
 /** Per-tick movement (px) under which a hero counts as standing (pose-math STAND_SPEED 20 px/s at 50 Hz). */
 const STAND_STEP = 0.4;
@@ -304,7 +310,7 @@ export function mountIdleAuraView(
       haloData[o + 1] = box.y + box.h * 0.55;
       haloData[o + 2] = box.w * HALO_W;
       haloData[o + 3] = box.h * HALO_H;
-      haloData[o + 4] = HALO_ALPHA * pulse * look.amount * ctx.dim * (contrastNow ? 0.5 : 1);
+      haloData[o + 4] = haloAlpha(look.element, pulse, look.amount, ctx.dim, contrastNow);
       haloColor[nHalo] = HALO_COLOR[look.element] ?? 0xffffff;
       nHalo++;
     }
