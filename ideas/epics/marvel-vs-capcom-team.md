@@ -15,7 +15,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [mvc-team-meter-and-dhc](../brainstorm/mvc-team-meter-and-dhc.md)
 - [mvc-delayed-hyper](../brainstorm/mvc-delayed-hyper.md)
 - [mvc-snapback](../brainstorm/mvc-snapback.md)
-- [mvc-air-launchers](../brainstorm/mvc-air-launchers.md)
+- [mvc-air-launchers](../in-progress/mvc-air-launchers.md)
 - [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md)
 - [mvc-3v3-select-and-regen](../brainstorm/mvc-3v3-select-and-regen.md)
 - [mvc-match-end-rules](../brainstorm/mvc-match-end-rules.md)
@@ -51,7 +51,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MV-3 Air launchers and cancels
 
-- Members: [mvc-air-launchers](../brainstorm/mvc-air-launchers.md), [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md)
+- Members: [mvc-air-launchers](../in-progress/mvc-air-launchers.md), [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md)
 - Size: M
 - Shared files: src/core/sim/* (jump, dash)
 - Flags: SIM

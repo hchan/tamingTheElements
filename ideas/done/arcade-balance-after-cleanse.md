@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
 
@@ -13,3 +13,5 @@ SIM_VERSION 49: data-only `ARCADE_2V2_LIFE_PM` retune (team-level pass with a da
 (8-seed noise is about 5 pp). Fun report 2v2: time over 1.8 percent, round median 77.6 s, every band ok.
 
 Next (optional): a 16-seed 2v2 run to separate noise from the remaining Morblass (42.0) and Fiara/Lavax (58.0) skew.
+
+Closed as stale: SIM_VERSION 49 retune shipped; the optional 16-seed rerun is superseded by the v120/v122 Arcade retunes (f1510e17, b52522b5) (triaged 2026-11-27)

@@ -1,5 +1,6 @@
 import { getCharacter, type CharacterId } from '@core/index';
 import { el } from '../dom';
+import { elementBackdrop } from './select-backdrop';
 
 /**
  * The grim select-screen dressing of the Tour stage card (WP tour-select-screen-redesign), its own lazy chunk. The plain card from
@@ -39,6 +40,7 @@ export function enhanceStage(
 ): void {
   loadCss();
   card.classList.add('tsGrim');
+  elementBackdrop(card, stage.location);
   const lines = Array.from(card.querySelectorAll(':scope > p'));
   const panel = el('section', 'tsPanel');
   panel.dataset.element = stage.location;

@@ -41,3 +41,5 @@ persistence, pause dialog, round flow and HUD, input remapping and replays all h
 ## Follow-up (2026-11-16)
 
 Add: cross-browser (Firefox and WebKit) e2e coverage and repeated full e2e runs several times in a row, headless only. Size M. GPU-suitable: no. Owner-gated: no.
+
+Status: extra unit coverage passes done; remaining: Arena/Hud wiring specs, Firefox/WebKit e2e, coverage tooling decision (triaged 2026-11-27)

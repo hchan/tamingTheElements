@@ -5,7 +5,7 @@ added: 2026-11-17
 
 # Triage: the 16 e2e failures on the 4060 PC
 
-Follow-up to [gpu-vs-mac-bakeoff](gpu-vs-mac-bakeoff.md) ("Full e2e on the PC"). Method: `tools/dev/remote-run.sh` on origin/main `53608d0b`, 1 worker, nothing else on the PC (load 0.3). Run 1: the nine failing specs once (18 failed, 55 passed, 22.7 min). Run 2: the failing tests with `--repeat-each=2`. Runs 3 to 6: diagnostic specs (scratch, not committed). No Mac browser run (Mac load was 25 to 70 throughout, over the limit of 12), so nothing below is Mac-verified.
+Follow-up to [gpu-vs-mac-bakeoff](../in-progress/gpu-vs-mac-bakeoff.md) ("Full e2e on the PC"). Method: `tools/dev/remote-run.sh` on origin/main `53608d0b`, 1 worker, nothing else on the PC (load 0.3). Run 1: the nine failing specs once (18 failed, 55 passed, 22.7 min). Run 2: the failing tests with `--repeat-each=2`. Runs 3 to 6: diagnostic specs (scratch, not committed). No Mac browser run (Mac load was 25 to 70 throughout, over the limit of 12), so nothing below is Mac-verified.
 
 ## Update 2026-11-17: cause found and fixed (WP pc-frames)
 

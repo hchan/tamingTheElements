@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 
@@ -26,3 +26,5 @@ Update 2026-11-12 (HUD layout fixes): all but the 12 px touch-button text are fi
 - Status chips scale with `16 * phoneBoost`, wrap inside the bar and start below the measured hero label (`status-icons.test.ts`).
 - Action bar: Trap glyph is a ring with four spikes (`trapGlyph`), unstyled slot text is white with a stroke, and `fitTextScale` squeezes a note to its slot so Trap and Element notes no longer run together (`action-bar-slots.test.ts`).
 Still open: touch-button text stays 12 px (14 px overflows the 68 px content with three lines); below about 272 px `#game` height (Smallest display size on a short phone) three rows of buttons can still reach the fullscreen corner.
+
+Closed as stale: HUD layout fixes shipped; the only open items are 12 px touch-button text and phone-height overlap, phone/touch work dropped by the owner (triaged 2026-11-27)

@@ -1,5 +1,5 @@
 ---
-status: planned
+status: done
 ---
 
 # Effect sprite batches (A-D)
@@ -12,3 +12,5 @@ Redraw the 54 static effect sprites in the style of the iceShock redo (commit e9
 - D air/water/chaos: windCone, air, hurricane, sonarBlast, water, waterCircle, waterCorner, chaosBolt, chaosOrb, slimeBlast, stealHealth, voidCircle
 
 Rules: only the coordinator edits `manifest.generated.json`, the size budget and REPO-MAP (agents report the manifest entries). Multi-frame sprites are a later step (needs a `build-assets.ts` schema change, one owner).
+
+Shipped: tools/assets/fx-gen/batch-a-ice.py .. batch-d-air-water-chaos.py, grim pass 60381467e (triaged 2026-11-27)

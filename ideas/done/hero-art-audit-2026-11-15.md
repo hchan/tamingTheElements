@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-15
 ---
 
@@ -40,3 +40,5 @@ Counts: PASS 6 (kindrel, hyalia, glimmaw, abyssor, vortigal, umbrel), REDO 6 (ny
 
 1. Ouroth (broken silhouette), 2. Brazgor/Durrok/Quarrak as a set (three distinct silhouettes), 3. Zephra, 4. Nykra, then a
 sharpening/glow pass on the PASS heroes.
+
+Closed as stale: static audit of roster24 art that the owner scrapped and is redoing (feedback 2026-11-16) (triaged 2026-11-27)

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-14
 ---
 
@@ -21,3 +21,5 @@ Owner idea (2026-11-14): even when standing still, every elemental should animat
 ## Follow-up (2026-11-16)
 
 Owner request: "idle life for every hero". Applies to all 24 heroes: slight rigged movement even when standing still (breathing and sway, cloth and hair) plus automated per-element ambient effects (fire glow and embers, Wispera lightning crackle while still, water ripple, air swirl, earth dust). Uses the rig (the 12 roster24 heroes need their rigs first, see hero-rigs.md) plus procedural particles and shaders (Phaser 4 particles and filters skills). Render-only, no sim change; keep it cheap on phones (cap particle counts, share emitters, skip when off-screen). Size L. GPU-suitable: no (procedural). Owner-gated: no for effects; yes for any new art. Part of the standing rigging-refinement backlog in hero-rigs.md.
+
+Status: partly built: element idle auras in src/game/fx/idle-aura.ts and idle-aura.css (IA8, IA9); per-hero idle motion beyond the element aura unverified.

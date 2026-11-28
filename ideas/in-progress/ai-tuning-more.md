@@ -10,3 +10,5 @@ After 38a2295 the Arcade AI is smarter but Hard 1v1 stalemates. Ideas: personali
 ## Follow-up (2026-11-16)
 
 Add: a smarter CPU opponent with selectable difficulty levels. AI changes alter goldens and balance; one agent at a time. Size M. GPU-suitable: no. Owner-gated: no.
+
+Status: Arcade personalities and levels exist (a2b848e5); remaining: habit reading, World Tour difficulty ladder, AI trap use; goldens-affecting (triaged 2026-11-27)
