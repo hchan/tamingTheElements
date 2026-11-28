@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+shipped: tools/ci/progress-snapshot.ts + tests/repo/progress-snapshot.test.ts (hourly JSONL under .scratch/; not wired to cron or package.json)
 added: 2026-11-27
 ---
 
