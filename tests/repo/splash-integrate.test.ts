@@ -10,6 +10,15 @@ describe('splash integrate', () => {
     expect(j).toMatchObject({ slot: 'plate', element: 'fire', url: 'img/splash/plate-fire.webp', width: 1536, height: 640 });
     expect(j?.src).toBe('/x/bd_plate_fire_r2_45153_1536x640.png');
   });
+  it('accepts image-to-image filenames (i2i prefix, _d<strength> suffix)', () => {
+    for (const name of ['bd_help_earth_i2i2_45803_1536x640.png', 'bd_lose_fire_i2i_48500_d0.45_1536x640.png', 'bd_win_air_i2i3_48420_d0.4_1536x640.png']) {
+      const key = name.replace(/_(?:i2i\d*)_.*$/, '');
+      const [j] = planJobs({ [key]: { ...ok, approved: name } }, '/x', yes);
+      expect(j).toMatchObject({ key, width: 1536, height: 640 });
+      expect(j?.src).toBe(`/x/${name}`);
+    }
+    expect(() => planJobs({ bd_plate_fire: { ...ok, approved: 'bd_plate_fire_i2ix_45153_1536x640.png' } }, '/x', yes)).toThrow(/naming/);
+  });
   it('refuses empty, unapproved, mismatched or missing input', () => {
     expect(() => planJobs({}, '/x', yes)).toThrow(/no entries/);
     expect(() => planJobs({ bd_plate_fire: { ...ok, reviewer: 'me' } }, '/x', yes)).toThrow(/art-director/);
