@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 # Lavax vs Morblass and the Lavax / Wispera team gap: mechanics and a ready fix
@@ -74,3 +74,16 @@ effect (1v1 uses hpPm unchanged). Needs:
   all-race spread about 27 pp (2v2). Remaining outliers can be tuned the same way, one life number per race.
 
 Open: the numbers are tuned against the Normal AI only; re-check with a harder AI level before shipping.
+
+## Findings (2026-11-28, measurement only, SIM_VERSION 122, no src/core edits)
+
+Re-measured with `tools/sim/team-weakness/trace.mts lavax morblass 24` and `pnpm sim:match --a lavax --b morblass --seeds 24 --ruleset arcade --json` (raw output in worktree `.scratch/lavax-morb/`, not committed).
+
+- 1v1 lavax vs morblass is still 0/24 (95% CI 0 to 13.8%), all 24 ended by KO, 50.8 s per match, 2.1 rounds. The hard counter section 1 describes still holds.
+- Mechanism changed in degree, same in kind: lavax shots fired 35.7 per match (was about 24 eaten of 24), clashes lost 51.2 and won 0 (morblass icicles 73 fired, 51.2 clash wins); lavax damage 104 vs morblass 837 (was 205 / 873). Lavax is stunned 7.0 s of 38.8 s in fight (18%), morblass 1.1 s (3%), a smaller stun-lock than the 57% / 26% at SIM_VERSION 38 (arcade stun changes since). Lavax fires from about 530 px (was 156), so the old close-range cadence picture no longer applies. Damage by ability over 24 matches: super 67.6%, icicles 18.8%, crimson-fire 1.2%: Morblass's super (with its 800 pm scale, SIM_VERSION 122) does most of the work, and lavax's crimson-fire contributes almost nothing.
+- Section 3 "Recommended WP" is OBSOLETE and must not be applied: `ARCADE_2V2_LIFE_PM` is now lavax 826, wispera 577, morblass 842 (the table was re-fitted at SIM_VERSION 108/118/120, and 2v2 also multiplies by `ARCADE_2V2_LIFE_SCALE_PM` 1300). Setting lavax 900 / wispera 700 would raise wispera above today's 577. The team gap it fixed is gone: see [lavax-team-weakness](../in-progress/lavax-team-weakness.md) (lavax 44.7% 2v2, 46.6% 3v3, within noise of the field mean). Section 2 conclusion stands: do not chase the 1v1 pairing with kit tweaks.
+- Not re-run: the section 2 what-if table (mods.mts) and the harder-AI recheck; neither is needed once the team fix is dropped.
+
+Follow-ups (for an Opus planner, sim data, so not built here):
+1. Optional: give lavax a clash-immune damage source in 1v1 (heavy attack or super tweak; water-beats-fire clash is why 0 of 51 shots win), only if the owner wants the 0% pairing softened; needs SIM_VERSION bump, goldens and baselines, `balance:compare`.
+2. Check morblass super share (67.6% of all damage in this pairing) against its 800 pm super scale at SIM_VERSION 122; a lavax-specific counter may be cheaper there.
