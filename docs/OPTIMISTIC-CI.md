@@ -1,6 +1,6 @@
 # Optimistic CI and the always-5 agent pool
 
-Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
+Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate every
 30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
 is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
 
@@ -14,7 +14,7 @@ and the pre-push hook stays. A buggy local main costs at most one day without a 
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
 | 2 | `.claude/pc-gate.on` | The ~30 min `gate:commit` on local main, run on the PC |
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
-| 4 | `.claude/agent-pool.on` | Stop hook keeps 5 builders alive; `pool:check` claims |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps 10 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
 
 Enable one step per day and compare the metrics before the next. Rollback rule: if nights pushed drops below 5 of 7, or Mac load median
@@ -35,7 +35,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   3 or more files fail; a pass clears it. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than 5 (`TTE_POOL_TARGET`) of this session's agents are active, unless load is above 20 or the battery is under 10 %.
+  when fewer than 10 (`TTE_POOL_TARGET`, default 10) of this session's agents are active, unless load is above 20 or the battery is under 10 %.
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
   10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
