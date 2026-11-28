@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-22
 ---
 
@@ -12,3 +12,5 @@ Ranked steps:
 2. Ledger: `tools/ci/flake-ledger.ts` + `.json` merged from `--summary-json`, with a repo test (S, Sonnet).
 3. `tools/ci/flake-hunt.ts`: slice = lowest pass rate, then slowest; PC only, refuses CI/Mac, `--budget-min`, `--dry-run`. Touches package.json and offload-routes.json (one agent at a time).
 4. Nightly slice after the 23:00 full run (about 00:30, estimate), hard stop 06:30; skip on unhealthy probe, 80 C, free RAM under 4 GB, or a GPU job. Written behind `--dry-run`; coordinator enables it and adds the CLAUDE.md etiquette line.
+
+Status: partly built: tools/ci/flake-ledger.ts and tools/ci/flake-hunt.ts exist (b861b78d); remains: the 20x repeat on current reds and the nightly slice after the 23:00 full run.
