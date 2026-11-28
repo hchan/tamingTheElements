@@ -15,6 +15,8 @@ Split from `ideas/done/qa-r40-hit-feel-and-stages.md`. Terrain chip contrast was
 
 Real game, PC job 20261128-075919-short-d3a828 (arcade-stage-floors.spec.ts, 4 passed, `-trap` shots): fire, water and air pads show a dark halo under the rune and the glyph reads on the busy floor (fire rune lit orange, water drop and air spiral readable, small tick marks around each). The halo is subtle on the pale air floor but legible. The earth shot shows only the crystal trap, no pad rune in frame, so earth was not judged. No defect.
 
+Earth follow-up (b109): earth patches are not drawn by `drawPad` at all (`terrain-view-draw.ts` sends stage 3 to `drawRock` in `terrain-props.ts`), so there is no rune or halo to judge by design. The spec now also takes an `-patch` shot with the hero placed on the first patch (PC job 20261128-081424-short-4ef9b7): the earth patch reads as a warm sand glow with the "SAND +20%" chip and "SAND 8" banner carrying the meaning; no rune, no defect found. If an earth glyph is wanted, that is a new idea in terrain-props.ts, not a halo fix.
+
 ## b86 tag pill cooldown at 17 px
 
 Skipped: no existing spec reaches a tag cooldown cheaply (not attempted within the effort budget).
