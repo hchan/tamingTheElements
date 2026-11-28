@@ -24,3 +24,29 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
   o.onDummy?.(dummy);
   return { ...base, enemy: dummy };
 }
+
+export interface TrainingSession {
+  /** Starts the first match. */
+  start(): void;
+  /** The panel's dummy-mode choice: applied to the live dummy now and kept for every restart. */
+  setMode(mode: DummyMode): void;
+  /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
+  reset(): void;
+}
+
+/** Keeps the dummy and chosen mode between matches; `run` mounts each launch (the page destroys the previous one first). */
+export function trainingSession(run: (l: ArenaLaunch) => void, seed: number, pick: ArcadePick = DEFAULT_PICK): TrainingSession {
+  let dummy: TrainingDummy | undefined;
+  let mode = DEFAULT_DUMMY_MODE;
+  const launch = (): void => {
+    run(trainingLaunch(pick, seed, { mode, onDummy: (d) => { dummy = d; }, onResult: launch, onRestart: launch }));
+  };
+  return {
+    start: launch,
+    setMode: (m) => {
+      mode = m;
+      dummy?.setMode(m);
+    },
+    reset: launch,
+  };
+}
