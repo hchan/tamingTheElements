@@ -28,8 +28,12 @@ for (const race of HEROES) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 800, 360, 4); })()`);
     await page.evaluate(`window.__TTE__.arena.step(20)`);
     await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-    const sheets = await page.evaluate<{ characters: { texture: string }[] } | undefined>('window.__TTE__.arena.sheets()');
-    expect(sheets?.characters.some((c) => c.texture.endsWith(`:${race}`)), JSON.stringify(sheets)).toBe(true);
+    // The hero atlas loads lazily after the arena is up (pose-layer sheet fetch), so wait on the probe state instead of sampling it once.
+    type Sheets = { characters: { texture: string }[] } | undefined;
+    const sheetsNow = (): Promise<Sheets> => page.evaluate<Sheets>('window.__TTE__.arena.sheets()');
+    await expect
+      .poll(async () => (await sheetsNow())?.characters.some((c) => c.texture.endsWith(`:${race}`)) ?? false, { message: `${race} sheet drawn`, timeout: 15_000 })
+      .toBe(true);
     // Attached too, so a remote PC run returns the shot in test-results.
     await testInfo.attach(`${race}-vs-fiara`, { body: await page.locator('#game canvas').screenshot(), contentType: 'image/png' });
     if (SHOT_DIR) {
