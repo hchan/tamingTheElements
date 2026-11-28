@@ -42,7 +42,9 @@ export abstract class RelayLobby extends RelayPairing {
     );
     if (prev === undefined || prev.room === null) return this.sendError(conn, ErrorCode.noRoom);
     const room = await this.getJson<RoomRec>(`room:${prev.room}`);
-    if (room?.host === conn) await this.store.delete(`room:${prev.room}`);
+    if (room === undefined) return this.sendError(conn, ErrorCode.noRoom);
+    if (room.host !== conn) return;
+    await this.store.delete(`room:${prev.room}`);
     await this.dropLobbyRow(prev.room);
   }
 

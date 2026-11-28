@@ -16,9 +16,21 @@ async function lobbyPeer(c: Ctx, sim = c.env.sim): Promise<Peer> {
   if ((w.frame.caps & LOBBY_CAP_BIT) === 0) return skip('relay has the lobby off (WELCOME caps bit1 is 0)');
   return p;
 }
-async function listed(p: Peer, flags = 0): Promise<readonly { code: string; name: Uint8Array }[]> {
+// Each case lists under its own random flags value, so rows of other runs against a shared live relay never match and a case looks for its own code.
+let flagSeq = 0;
+const randomFlags = (c: Ctx): number => 1 + (c.env.hooks.randomInt?.(0xfffe) ?? (flagSeq++ * 7919) % 0xfffe);
+async function listed(p: Peer, flags: number): Promise<readonly { code: string; name: Uint8Array }[]> {
   await p.send({ t: 'lobbyList', filter: 0, flags });
   return (await p.take('lobbyRows')).frame.rows;
+}
+/** Lists until `code` is (or is not) among the rows; a row's removal has no reply to wait on. */
+async function codeListed(c: Ctx, p: Peer, flags: number, code: string, want: boolean): Promise<boolean> {
+  let has = !want;
+  for (let i = 0; i < 50 && has !== want; i++) {
+    if (i > 0) await c.env.sleep(10);
+    has = (await listed(p, flags)).some((r) => r.code === code);
+  }
+  return has;
 }
 const lobbyCase = (id: string, title: string, run: (c: Ctx) => Promise<void>): ConformanceCase => ({
   id: `lobby.${id}`,
@@ -48,60 +60,59 @@ export const lobbyCases: readonly ConformanceCase[] = [
     await expectBadFrame(q);
   }),
   lobbyCase('open-list', 'an open room is listed for the same simVersion and flags only, with its name', async (c) => {
+    const flags = randomFlags(c);
     const host = await lobbyPeer(c);
-    await host.send(open('Fire duel', 5));
+    await host.send(open('Fire duel', flags));
     const code = (await host.take('roomCreated')).frame.code;
     const guest = await lobbyPeer(c);
-    const rows = await listed(guest, 5);
-    eq(rows.map((r) => r.code), [code], 'listed code');
-    eq(Array.from(rows[0]?.name ?? []), Array.from(utf8('Fire duel')), 'name');
-    eq((await listed(guest, 4)).length, 0, 'other flags');
+    const row = (await listed(guest, flags)).find((r) => r.code === code);
+    check(row !== undefined, 'own code listed');
+    eq(Array.from(row?.name ?? []), Array.from(utf8('Fire duel')), 'name');
+    check(!(await listed(guest, flags === 1 ? 2 : flags - 1)).some((r) => r.code === code), 'other flags');
     const other = await lobbyPeer(c, c.env.sim + 1);
-    eq((await listed(other, 5)).length, 0, 'other simVersion');
+    check(!(await listed(other, flags)).some((r) => r.code === code), 'other simVersion');
   }),
   lobbyCase('private-not-listed', 'a room made with ROOM_CREATE is never listed', async (c) => {
     const host = await lobbyPeer(c);
     await host.send({ t: 'roomCreate' });
-    await host.take('roomCreated');
-    eq((await listed(await lobbyPeer(c))).length, 0, 'rows');
+    const code = (await host.take('roomCreated')).frame.code;
+    check(!(await listed(await lobbyPeer(c), 0)).some((r) => r.code === code), 'private code listed');
   }),
   lobbyCase('join', 'a join by a row code starts the match at once and removes the row', async (c) => {
+    const flags = randomFlags(c);
     const host = await lobbyPeer(c);
-    await host.send(open('Duel'));
+    await host.send(open('Duel', flags));
     const code = (await host.take('roomCreated')).frame.code;
     const guest = await lobbyPeer(c);
     await guest.send({ t: 'roomJoin', code });
     await host.take('roomPeer');
     await host.take('matchStart');
     await guest.take('matchStart');
-    eq((await listed(await lobbyPeer(c))).length, 0, 'rows after join');
+    check(!(await codeListed(c, await lobbyPeer(c), flags, code, false)), 'row after join');
   }),
   lobbyCase('leave', 'ROOM_LEAVE closes the open room and its row; a connection with no room gets no-room and stays up', async (c) => {
+    const flags = randomFlags(c);
     const host = await lobbyPeer(c);
-    await host.send(open('Duel'));
+    await host.send(open('Duel', flags));
     const code = (await host.take('roomCreated')).frame.code;
     const guest = await lobbyPeer(c);
     await guest.send({ t: 'roomLeave' });
     await guest.take('error', (e) => e.code === ErrorCode.noRoom);
     await guest.open();
     await host.send({ t: 'roomLeave' });
-    eq((await listed(guest)).length, 0, 'rows after leave');
+    check(!(await codeListed(c, guest, flags, code, false)), 'row after leave');
     await guest.send({ t: 'roomJoin', code });
     await guest.take('error', (e) => e.code === ErrorCode.noRoom);
   }),
   lobbyCase('close', 'a host that disconnects takes its row with it', async (c) => {
+    const flags = randomFlags(c);
     const host = await lobbyPeer(c);
-    await host.send(open('Duel'));
-    await host.take('roomCreated');
+    await host.send(open('Duel', flags));
+    const code = (await host.take('roomCreated')).frame.code;
     const guest = await lobbyPeer(c);
-    eq((await listed(guest)).length, 1, 'rows before close');
+    check(await codeListed(c, guest, flags, code, true), 'row before close');
     await host.client.close();
-    let n = 1;
-    for (let i = 0; i < 50 && n > 0; i++) {
-      await c.env.sleep(10);
-      n = (await listed(guest)).length;
-    }
-    eq(n, 0, 'rows after close');
+    check(!(await codeListed(c, guest, flags, code, false)), 'row after close');
   }),
   lobbyCase('busy', 'a second ROOM_OPEN, ROOM_CREATE or ROOM_JOIN while hosting is busy', async (c) => {
     const host = await lobbyPeer(c);
@@ -128,16 +139,15 @@ export const lobbyCases: readonly ConformanceCase[] = [
     await expectBadFrame(other);
   }),
   lobbyCase('list-limits', 'a list holds at most 20 rows, newest first', async (c) => {
-    const first = await lobbyPeer(c);
-    await first.send(open('Row 0'));
-    const codes = [(await first.take('roomCreated')).frame.code];
-    for (let i = 1; i < 22; i++) {
+    const flags = randomFlags(c);
+    const codes: string[] = [];
+    for (let i = 0; i < 22; i++) {
       const h = await lobbyPeer(c);
-      await h.send(open(`Row ${String(i)}`));
+      await h.send(open(`Row ${String(i)}`, flags));
       codes.push((await h.take('roomCreated')).frame.code);
       await c.env.hooks.advanceTime?.(1000);
     }
-    const rows = await listed(await lobbyPeer(c));
+    const rows = await listed(await lobbyPeer(c), flags);
     eq(rows.length, 20, 'row count');
     if (c.env.hooks.advanceTime !== undefined) eq(rows[0]?.code, codes[21], 'newest first');
   }),

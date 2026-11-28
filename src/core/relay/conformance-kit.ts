@@ -42,6 +42,8 @@ export interface ConformanceHooks {
   settleMs?: number;
   /** The simVersion sent in HELLO (default 1). */
   simVersion?: number;
+  /** A random integer in [0, n): the lobby cases pick their own flags value with it, so runs against a shared live relay never see each other's rows. Without it a per-process counter is used. */
+  randomInt?(n: number): number;
 }
 
 export interface ConformanceCase {

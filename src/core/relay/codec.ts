@@ -214,8 +214,7 @@ function maxFrameSize(name: FrameName): number {
   if (name === 'setup') return MAX_SETUP_FRAME;
   if (name === 'chat') return CHAT_FRAME_MAX;
   if (name === 'roomJoin') return 1 + CODE_LENGTH;
-  // The name length is checked structurally (a nameLen outside 1 to 16 is bad-frame, not too-big), so the size cap is the u8's.
-  if (name === 'roomOpen') return 6 + 0xff;
+  if (name === 'roomOpen') return 6 + LOBBY_NAME_MAX;
   if (name === 'lobbyRows') return 2 + LOBBY_MAX_ROWS * (LOBBY_ROW_FIXED + LOBBY_NAME_MAX);
   if (name === 'roomCreated') return 1 + CODE_LENGTH + 2;
   return fixedSize(FIXED[name] ?? []);
@@ -252,7 +251,8 @@ export function decodeFrame(buf: Uint8Array, dir?: 'c2s' | 's2c'): DecodeResult 
   if (name === undefined) return fail(ErrorCode.badFrame, 'unknown type');
   if (dir !== undefined && !(dir === 'c2s' ? C2S : S2C).has(name))
     return fail(ErrorCode.badFrame, 'type not allowed in this direction');
-  if (buf.length > maxFrameSize(name)) return fail(ErrorCode.tooBig, 'frame too big');
+  // A ROOM_OPEN of any wrong length is bad-frame (spec 4.6), decided structurally below, never too-big.
+  if (name !== 'roomOpen' && buf.length > maxFrameSize(name)) return fail(ErrorCode.tooBig, 'frame too big');
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   const fixed = FIXED[name];
   if (fixed !== undefined) {

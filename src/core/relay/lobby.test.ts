@@ -84,6 +84,8 @@ describe('lobby codec', () => {
     };
     expect(bad([0x24, 0, 0], 'c2s')).toBe(ErrorCode.badFrame);
     expect(bad([0x27, 0], 'c2s')).toBe(ErrorCode.tooBig);
+    expect(bad([0x26, 1, 0, 0, 0, 1, 0x41, 0x41], 'c2s')).toBe(ErrorCode.badFrame);
+    expect(bad([0x26, 1, 0, 0, 0, 3, ...new Array<number>(300).fill(0x41)], 'c2s')).toBe(ErrorCode.badFrame);
     expect(bad([0x26, 1, 0, 0, 0, 0], 'c2s')).toBe(ErrorCode.badFrame);
     expect(bad([0x26, 1, 0, 0, 0, 17, ...new Array<number>(17).fill(65)], 'c2s')).toBe(ErrorCode.badFrame);
     expect(bad([0x26, 1, 0, 0, 0, 2, 65], 'c2s')).toBe(ErrorCode.badFrame);
@@ -165,13 +167,32 @@ describe('lobby relay', () => {
     expect(await h.list('g')).toHaveLength(1);
   });
 
-  it('never re-creates a deleted row on a refresh', async () => {
+  it('never re-creates a row deleted between the refresh read and its write', async () => {
     const h = harness();
     const code = await h.open('a');
-    await h.store.delete(`lobby:${code}`);
+    const inner = h.store;
+    const racing: Store = {
+      get: async (k) => {
+        const item = await inner.get(k);
+        if (k === `lobby:${code}`) await inner.delete(k);
+        return item;
+      },
+      put: (k, v, o) => inner.put(k, v, o),
+      delete: (k) => inner.delete(k),
+      keys: (p) => inner.keys(p),
+    };
+    const racer = new RelayCore(racing, h.sender, { lobby: true });
     h.clock.t += LOBBY_SEEN_REFRESH_MS + 1;
-    await h.send('a', { t: 'ping', nonce: 1 });
+    await racer.handle('a', encodeText(encodeFrame({ t: 'ping', nonce: 1 })), h.ctx);
     expect(await h.rowOf(code)).toBeUndefined();
+  });
+
+  it('a host leaving after its room record expired gets no-room', async () => {
+    const h = harness();
+    const code = await h.open('a');
+    await h.store.delete(`room:${code}`);
+    await h.send('a', { t: 'roomLeave' });
+    expect(h.last('a', 'error').code).toBe(ErrorCode.noRoom);
   });
 
   it('deletes the row on join (both get MATCH_START), leave and close; a private room never has one', async () => {
