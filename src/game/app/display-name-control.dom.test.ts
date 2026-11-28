@@ -1,0 +1,36 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { createDisplayNameControl } from './display-name-control';
+import { DISPLAY_NAME_KEY } from './display-name';
+import { rot13 } from '../net/ws/chat-filter';
+import words from '../net/ws/chat-words.json';
+
+function setup() {
+  const data = new Map<string, string>();
+  const storage = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+  const saved: string[] = [];
+  const c = createDisplayNameControl(storage, 'Start', (n) => saved.push(n));
+  document.body.append(c.root);
+  const input = c.root.querySelector('#displayName') as HTMLInputElement;
+  const msg = c.root.querySelector('.display-name-msg') as HTMLElement;
+  const type = (v: string) => { input.value = v; input.dispatchEvent(new Event('change')); };
+  return { data, saved, input, msg, type };
+}
+
+describe('display name control', () => {
+  it('shows the current name and saves a valid edit', () => {
+    const t = setup();
+    expect(t.input.value).toBe('Start');
+    t.type(' New Name ');
+    expect(t.data.get(DISPLAY_NAME_KEY)).toBe('New Name');
+    expect(t.saved).toEqual(['New Name']);
+    expect(t.input.value).toBe('New Name');
+  });
+  it('refuses a rude name with a message and keeps storage untouched', () => {
+    const t = setup();
+    t.type(rot13(words[0] as string));
+    expect(t.data.size).toBe(0);
+    expect(t.saved).toEqual([]);
+    expect(t.msg.textContent).toContain('friendlier');
+  });
+});
