@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { DUMMY_MODES } from './training-dummy';
+import {
+  DEFAULT_TRAINING_PANEL,
+  DUMMY_MODE_LABELS,
+  applyTrainingPanelAction,
+  trainingPanelRows,
+} from './training-panel-model';
+
+describe('training panel model', () => {
+  it('lists reset, infinite meter, dummy in order', () => {
+    const rows = trainingPanelRows(DEFAULT_TRAINING_PANEL);
+    expect(rows.map((r) => r.id)).toEqual(['reset', 'infiniteMeter', 'dummyMode']);
+    expect(rows[2]).toMatchObject({ value: 'stand', valueLabel: 'Stand' });
+  });
+
+  it('has a label for every dummy mode', () => {
+    for (const m of DUMMY_MODES) expect(DUMMY_MODE_LABELS[m].length).toBeGreaterThan(0);
+  });
+
+  it('reset requests a reset and keeps options', () => {
+    const s = { dummyMode: 'guard', infiniteMeter: true } as const;
+    expect(applyTrainingPanelAction(s, { type: 'reset' })).toEqual({
+      state: s,
+      resetRequested: true,
+    });
+  });
+
+  it('toggles infinite meter', () => {
+    const r = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'toggleInfiniteMeter' });
+    expect(r.state.infiniteMeter).toBe(true);
+    expect(trainingPanelRows(r.state)[1]).toMatchObject({ on: true });
+    expect(r.resetRequested).toBe(false);
+  });
+
+  it('cycles dummy modes forwards and backwards with wrap', () => {
+    let s = DEFAULT_TRAINING_PANEL;
+    s = applyTrainingPanelAction(s, { type: 'cycleDummyMode', step: -1 }).state;
+    expect(s.dummyMode).toBe('playback');
+    s = applyTrainingPanelAction(s, { type: 'cycleDummyMode' }).state;
+    expect(s.dummyMode).toBe('stand');
+    s = applyTrainingPanelAction(s, { type: 'cycleDummyMode' }).state;
+    expect(s.dummyMode).toBe('guard');
+  });
+
+  it('sets a dummy mode directly', () => {
+    expect(
+      applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'setDummyMode', mode: 'counter' })
+        .state.dummyMode,
+    ).toBe('counter');
+  });
+});

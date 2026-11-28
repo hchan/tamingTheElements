@@ -4,6 +4,7 @@ added: 2026-11-12
 ---
 
 Status (2026-11-27 triage): dummy and trainingLaunch wiring merged (train-a2, 0c2a284c); remaining: input display, frame data, hitbox viewer, combo trainer.
+Status (2026-11-27 train-a3): pure panel model (reset, infinite meter, dummy behaviour rows) in src/game/app/training-panel-model.ts; menu wiring not started.
 
 # Training mode
 
