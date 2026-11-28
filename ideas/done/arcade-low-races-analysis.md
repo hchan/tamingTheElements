@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 ---
 # Why Cyclonius, Lavax and Rokcore are low in Arcade (analysis, SIM_VERSION 35)
@@ -75,3 +75,5 @@ Lavax overall 40.5% to 44.7% (24 seeds, Normal); no race became extreme. Lavax v
 | wispera | 7300 | 53.4 | 52.3 |
 
 All races 45.1-54.9%. Stats are steep: a first try (Cyclonius 5300, Rokcore 2800, Lavax 3900) overshot (Cyclonius 54.9, Rokcore 52.7) and pushed Curomo to 45.1 and Lavax to 43.9, so Lavax got +100 to stay above 45. Lavax and Curomo sit close to the 45% line (24-seed noise is about 2 pp). Arcade goldens and both Arcade baselines re-recorded (max HP changes every Arcade hash); Classic goldens changed only in the simVersion header.
+
+Closed as stale: SIM_VERSION 35 analysis, superseded by the SIM 108 low-band life retune (see docs/BALANCE.md) (triaged 2026-11-27)

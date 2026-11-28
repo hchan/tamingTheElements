@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-15
 ---
 
@@ -14,3 +14,5 @@ Builder variants (branch worktree-footsies-n, unmerged, numbers in its .scratch/
 
 ## Progress 2026-11-23 (sim agent): low-band retune shipped (SIM_VERSION 108)
 Data-only 1v1 life re-fit (pax 4351 -> 4540, echo 6750 -> 7250, treenoc 5998 -> 6540, lavax 4000 -> 3680, 2v2 factors offset so team life is identical); two-block means pax .438 -> .500, echo .407 -> .469, treenoc .449 -> .506, lavax .617 -> .517 (measurements, docs/BALANCE.md). This is the retune the footsies-n step-apart variants needed (treenoc/pax); revisit them on top of v108 numbers.
+
+Shipped: ed59b451d, 0579e3a91 (Normal AI footsies with step-apart, SIM 108) (triaged 2026-11-27)

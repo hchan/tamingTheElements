@@ -21,7 +21,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [ai-trap-use](../done/ai-trap-use.md)
 - [ai-tuning-more](../in-progress/ai-tuning-more.md)
 - [tornado-combo-ai](../brainstorm/tornado-combo-ai.md)
-- [arcade-low-races-analysis](../brainstorm/arcade-low-races-analysis.md)
+- [arcade-low-races-analysis](../done/arcade-low-races-analysis.md)
 - [arcade-stalemate-lavax-ishimi](../done/arcade-stalemate-lavax-ishimi.md)
 - [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md)
 - [super-damage-share](../brainstorm/super-damage-share.md)
@@ -54,7 +54,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-3 Race outliers and super damage share
 
-- Members: [balance-outliers](../brainstorm/balance-outliers.md), [arcade-low-races-analysis](../brainstorm/arcade-low-races-analysis.md), [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md), [super-damage-share](../brainstorm/super-damage-share.md)
+- Members: [balance-outliers](../brainstorm/balance-outliers.md), [arcade-low-races-analysis](../done/arcade-low-races-analysis.md), [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md), [super-damage-share](../brainstorm/super-damage-share.md)
 - Size: M
 - Shared files: src/core/sim/*, src/core/data/*, goldens, tests/fixtures/balance/baseline.json
 - Flags: SIM, PC

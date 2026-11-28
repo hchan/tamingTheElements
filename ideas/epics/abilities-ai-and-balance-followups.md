@@ -15,7 +15,7 @@ Open AI behaviour bugs, ability mechanics and balance outliers not covered by th
 Member ideas, in suggested priority order (work them as separate small work packages):
 
 - [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md): AI leaves a stunned foe overlapped in open field. Hard AI no longer leaves a stunned foe alone at the wall (WALL-3b), but in the open field it still stands inside a stunned foe.
-- [ai-step-apart-normal](../brainstorm/ai-step-apart-normal.md): Never stand inside the foe, at Normal too. WALL-2 limits the "step apart when boxes overlap" AI rule to Hard.
+- [ai-step-apart-normal](../done/ai-step-apart-normal.md): Never stand inside the foe, at Normal too. WALL-2 limits the "step apart when boxes overlap" AI rule to Hard.
 - [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md): AI "toward" uses a half-sum of centres. The AI direction towards the foe is built from a half-sum of box centres, which loses a pixel on odd widths and differs from the sim centre-distance.
 - [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md): Phantom double-tap dash in the AI. The scripted AI can emit a dash command that the sim reads as a double tap while the hero is pinned at a wall.
 - [ai-fire-blast-growth-prediction](../brainstorm/ai-fire-blast-growth-prediction.md): ai-fire-blast-growth-prediction. Teach the Arcade AI that Fire Blast grows (75 x 15 to 115 x 55) so it dodges and aims using the grown box.
@@ -50,7 +50,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-1 AI overlap and stand-off fixes
 
-- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../brainstorm/ai-step-apart-normal.md), [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../brainstorm/qa-r20-ai-hazard-dodge-not-observed.md)
+- Members: [ai-stunned-overlap-open-field](../brainstorm/ai-stunned-overlap-open-field.md), [ai-step-apart-normal](../done/ai-step-apart-normal.md), [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md), [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md), [qa-r20-ai-hazard-dodge-not-observed](../brainstorm/qa-r20-ai-hazard-dodge-not-observed.md)
 - Size: M
 - Shared files: src/core/agents/*, AI tests
 - Flags: SIM, PC (tournament balance runs)
