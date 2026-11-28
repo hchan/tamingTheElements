@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import { publishAvoid } from './terrain-view-util';
 import { resolutionOf } from '../boot/viewport';
-import { CHIP_PLATE_ALPHA, LABEL_COLOR, LABEL_FONT, icon, m } from './terrain-chip-icons';
+import { drawChipPlate } from './terrain-plate';
+import { LABEL_COLOR, LABEL_FONT, icon, m } from './terrain-chip-icons';
 import { ARENA_H, ARENA_W, BADGE_X, BADGE_Y, GLOW_RINGS, ICON } from './terrain-view-consts';
 import { drawPad } from './terrain-pad';
 import { drawRock } from './terrain-props';
@@ -50,12 +51,11 @@ export const drawFloorArt = (p: TerrainParts, stage: number, count: number, rect
   }
 };
 
-/** A small chip: dark plate with a rim in the stage's colour, so the word reads over any floor and never looks like loose type. */
-export const paintChip = (chip: Phaser.GameObjects.Graphics | undefined, w: number, h: number, rim: number, highContrast: boolean, cx: number, cy: number): void => {
-  chip?.clear().fillStyle(0x0e0b14, CHIP_PLATE_ALPHA).fillRoundedRect(-w / 2, -h, w, h, h / 2)
-    .lineStyle(highContrast ? 2 : 1.5, rim, 0.9).strokeRoundedRect(-w / 2, -h, w, h, h / 2)
-    // qa-r38: a thin dark halo outside the rim keeps the pill's edge crisp over pale floors (water, air).
-    .lineStyle(1.5, 0x0e0b14, 0.85).strokeRoundedRect(-w / 2 - 1.5, -h - 1.5, w + 3, h + 3, h / 2 + 1.5).setPosition(cx, cy);
+/** A small chip: an element-themed stone slab (terrain-plate.ts) with a rim in the stage's colour, so the word reads over any floor; `seed` is the chip index. */
+export const paintChip = (chip: Phaser.GameObjects.Graphics | undefined, stage: number, w: number, h: number, rim: number, seed: number, highContrast: boolean, cx: number, cy: number): void => {
+  if (!chip) return;
+  drawChipPlate(chip, stage, w, h, rim, seed, highContrast);
+  chip.setPosition(cx, cy);
 };
 
 /** Slot 0 of HUD_AVOID_KEY: the badge's plate (with the 1.15 heal pulse) for the anchored combo counter to stay clear of; empty when hidden. */
