@@ -122,8 +122,8 @@ describe('stop-agent-pool hook', () => {
     const now = String(Date.parse('2026-11-28T09:00:00Z'));
     const extra = { CLAUDE_PROJECT_DIR: repo, TTE_NOW_MS: now, TZ: 'UTC' };
     expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('Agent pool low');
-    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).not.toContain('NOT PUSHED');
+    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).not.toContain('ahead of origin/main');
     rmSync(join(outRoot, 'proj', 's1', 'tasks', 'agent-a.output'));
-    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('NOT PUSHED');
+    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('ahead of origin/main');
   });
 });
