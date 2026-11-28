@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FakeLobbyRelay } from './fake-lobby-relay';
 import {
-  LOBBY_CAP_BIT, LOBBY_NAME_DETAIL, LOBBY_RATE_LIMITED, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomOpen, lobbySupported, nameBytes, nameText,
+  LOBBY_CAP_BIT, LOBBY_NAME_DETAIL, LOBBY_RATE_LIMITED, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomJoin, encodeRoomOpen, lobbySupported, nameBytes, nameText,
 } from './lobby-protocol';
 
 const open = (name: string, flags = 1): Uint8Array => encodeRoomOpen({ element: 2, flags, pingHint: 3, name: nameBytes(name) }) as Uint8Array;
@@ -121,5 +121,20 @@ describe('fake lobby relay', () => {
     const codes = r.roomCodes();
     expect(new Set(codes).size).toBe(60);
     for (const c of codes) expect(c).toMatch(/^[A-HJ-NP-Z2-9]{6}$/);
+  });
+
+  it('matchOnJoin: a join sends MATCH_START to host (slot 0) and guest (slot 1) and unlists the room', () => {
+    const r = new FakeLobbyRelay({ matchOnJoin: true });
+    const host = r.connect(); const guest = r.connect();
+    host.send(open('Ashe'));
+    const code = r.roomCodes()[0] as string;
+    guest.send(encodeRoomJoin(code) as Uint8Array);
+    expect(host.sent.at(-1)).toMatchObject({ 0: 0x30, 2: 0 });
+    expect(guest.sent.at(-1)).toMatchObject({ 0: 0x30, 2: 1 });
+    expect(host.sent.at(-1)?.[1]).toBe(guest.sent.at(-1)?.[1]);
+    expect(r.roomCount).toBe(0);
+    const plain = new FakeLobbyRelay(); const h2 = plain.connect(); const g2 = plain.connect();
+    h2.send(open('Ashe')); g2.send(encodeRoomJoin(plain.roomCodes()[0] as string) as Uint8Array);
+    expect(h2.sent.some((b) => b[0] === 0x30)).toBe(false);
   });
 });
