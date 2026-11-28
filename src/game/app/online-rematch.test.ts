@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_TEXT, RematchFlow, rematchLine,
+  REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_TEXT, RematchFlow, RematchWire, rematchLine,
   type RematchState, type RematchTransport,
 } from './online-rematch';
 
@@ -80,5 +80,69 @@ describe('online rematch state machine', () => {
     expect(log).toEqual(['offer', 'withdraw']);
     expect(REMATCH_TEXT.again).toBe('Play again');
     for (const t of Object.values(REMATCH_TEXT)) expect(t).not.toMatch(/classic|arcade|ruleset|capture|room|friend/i);
+  });
+});
+
+describe('RematchWire (fake socket)', () => {
+  function wire(caps = 4, sendOk = true) {
+    const sent: number[][] = [];
+    let t = 0;
+    const w = new RematchWire({ send: (f) => { sent.push([...f]); return sendOk; } }, caps, () => undefined, () => t);
+    return { w, sent, at: (ms: number) => { t = ms; } };
+  }
+  it('offer then peer offer then MATCH_START', () => {
+    const { w, sent, at } = wire();
+    w.again();
+    expect(sent).toEqual([[0x28, 1]]);
+    at(500);
+    expect(w.onFrame(Uint8Array.of(0x29, 0))).toBe(true);
+    expect(w.flow.state.phase).toBe('pairing');
+    w.onMatchStart();
+    expect(w.flow.state.phase).toBe('started');
+  });
+  it('peer offers first, my accept sends one offer', () => {
+    const { w, sent } = wire();
+    w.onFrame(Uint8Array.of(0x29, 0));
+    expect(w.flow.state.phase).toBe('peer-offered');
+    w.again();
+    expect(sent).toEqual([[0x28, 1]]);
+  });
+  it('peer withdrew ends as declined; peer left ends as peer-left', () => {
+    const a = wire();
+    a.w.again(); a.w.onFrame(Uint8Array.of(0x29, 1));
+    expect(a.w.flow.state.reason).toBe('declined');
+    const b = wire();
+    b.w.again(); b.w.onFrame(Uint8Array.of(0x29, 2));
+    expect(b.w.flow.state.reason).toBe('peer-left');
+  });
+  it('own timeout withdraws and re-queues', () => {
+    const { w, sent, at } = wire();
+    w.again();
+    at(REMATCH_OFFER_TIMEOUT_MS);
+    w.tick();
+    expect(w.flow.state.reason).toBe('timeout');
+    expect(sent).toEqual([[0x28, 1], [0x28, 0]]);
+  });
+  it('ERROR 0x000F ends the offer without a send; other codes are not handled', () => {
+    const { w, sent } = wire();
+    w.again();
+    expect(w.onError(9)).toBe(false);
+    expect(w.flow.state.phase).toBe('offered');
+    expect(w.onError(0x000f)).toBe(true);
+    expect(w.flow.state.phase).toBe('requeue');
+    expect(sent).toEqual([[0x28, 1]]);
+  });
+  it('caps clear: nothing is ever sent and the flow re-queues', () => {
+    const { w, sent } = wire(3);
+    expect(w.available).toBe(false);
+    w.again();
+    expect(sent).toEqual([]);
+    expect(w.flow.state.reason).toBe('send-failed');
+  });
+  it('a dead link ends as send-failed; unrelated frames are ignored', () => {
+    const { w } = wire(4, false);
+    expect(w.onFrame(Uint8Array.of(0x70, 0))).toBe(false);
+    w.again();
+    expect(w.flow.state.reason).toBe('send-failed');
   });
 });
