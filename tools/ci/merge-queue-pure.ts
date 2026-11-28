@@ -136,3 +136,34 @@ export function mergeIdeaSides(path: string, ours: string, theirs: string): stri
   const text = [...body, ...extra].join('\n') + '\n';
   return fm.length ? `---\n${fm.join('\n')}\n---\n${text}` : text;
 }
+
+export const SLOW_CHECK_MS = 5 * 60 * 1000;
+
+const fmtSecs = (s: number): string => (s >= 60 ? `${String(Math.floor(s / 60))}m${String(s % 60).padStart(2, '0')}s` : `${String(s)}s`);
+
+/** Log line for a check that ran longer than the threshold (default 5 min); undefined when it was fast enough. */
+export function slowCheckLine(slug: string, step: string, ms: number, thresholdMs = SLOW_CHECK_MS): string | undefined {
+  if (ms <= thresholdMs) return undefined;
+  return `merge:queue: SLOW check ${slug} step "${step}" took ${String(Math.round(ms / 1000))}s (over ${String(Math.round(thresholdMs / 1000))}s) while holding the merge lock`;
+}
+
+/** For coord:show: "pid 123 (merge:queue x) held 3m05s", or undefined when no lock is held. */
+export function lockHolderSummary(holder: { pid: number; cmd: string; startedAt: number } | undefined, now: number): string | undefined {
+  if (!holder) return undefined;
+  return `pid ${String(holder.pid)} (${holder.cmd}) held ${fmtSecs(Math.max(0, Math.round((now - holder.startedAt) / 1000)))}`;
+}
+
+export interface QueueItem {
+  branch: string;
+  /** Epoch ms the branch became ready (e.g. its tip commit time). */
+  readyAt: number;
+  /** Sweep merges (bulk housekeeping such as ideas-only moves) wait for an idle queue. */
+  sweep?: boolean;
+}
+
+/** Newest-ready first; a sweep item is served only when no non-sweep item is waiting. Ties keep input order. */
+export function orderQueue(items: readonly QueueItem[]): QueueItem[] {
+  const byNewest = (a: QueueItem, b: QueueItem): number => b.readyAt - a.readyAt;
+  const real = items.filter((i) => !i.sweep).sort(byNewest);
+  return real.length ? real : items.filter((i) => i.sweep).sort(byNewest);
+}
