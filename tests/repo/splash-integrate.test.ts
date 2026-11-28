@@ -19,6 +19,14 @@ describe('splash integrate', () => {
     }
     expect(() => planJobs({ bd_plate_fire: { ...ok, approved: 'bd_plate_fire_i2ix_45153_1536x640.png' } }, '/x', yes)).toThrow(/naming/);
   });
+  it('accepts text-to-image names, i2i72 tags and carries darken/heal options', () => {
+    for (const name of ['bd_lose_air_t2i_48632_1344x768.png', 'bd_win_fire_i2i72_48501_d0.72_1344x768.png']) {
+      const key = name.replace(/_(?:t2i|i2i72)_.*$/, '');
+      expect(planJobs({ [key]: { ...ok, approved: name } }, '/x', yes)[0]).toMatchObject({ key, width: 1344, height: 768 });
+    }
+    const [j] = planJobs({ bd_plate_air: { ...ok, approved: 'bd_plate_air_t2i_48620_1536x640.png', darken: 0.12 } }, '/x', yes);
+    expect(j?.options).toEqual({ darken: 0.12 });
+  });
   it('refuses empty, unapproved, mismatched or missing input', () => {
     expect(() => planJobs({}, '/x', yes)).toThrow(/no entries/);
     expect(() => planJobs({ bd_plate_fire: { ...ok, reviewer: 'me' } }, '/x', yes)).toThrow(/art-director/);

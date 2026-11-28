@@ -29,3 +29,6 @@ In progress: splash-art helper (S1) merged; select-screen element backdrops (S3,
 Goal: S6 (remaining step after S4, S5).
 Next step: read the S6 brief in .scratch/plans/splash-next-queue.json and build it; verify with real-game screenshots.
 Files: src/ui/screens, splash CSS, assets. Size M. Sim-blocked: no. Shared files: asset manifest.
+
+## Integration 2026-11-27 (b27)
+Integrated 13 art-director-approved backdrops (team fire/water/air, help fire/water, plate air/earth, win and lose fire/water/air) via tools/assets/splash-gen/integrate.ts (t2i names accepted; convert.py gained darken and heal options: plate air centre darkened 12%, speck healed at the bottom-right of lose air). Void and never integrated: team r1 45432/45436/45439, plate earth 45193. Help earth 45803 stays as shipped (no splash cell; falls back to arena art). Help header screenshot with fire art checked.
