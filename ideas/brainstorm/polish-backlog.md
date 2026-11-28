@@ -5,7 +5,7 @@ added: 2026-11-11
 
 # Polish backlog (small items, split out when started)
 
-- Hidden event-log box in the Arcade battle: make it visible or remove it.
+- [x] Hidden event-log box in the Arcade battle: make it visible or remove it. Shipped 2026-11-28: nothing to remove; the box existed only in the retired legacy `war/` (tag `legacy-crafty-1.0`). `git grep` finds no event-log DOM, id, CSS or reader in the current tree, so no code change and no test (none can fail).
 - Hard AI stalemates: some Hard matches never end; find the cause and add a test.
 - Wipe transitions between scenes (Phaser 4 filters; see `phaser4-effects.md`).
 - Delete duplicate project memory files now that `ideas/` holds the content (owner has not answered).
