@@ -1,9 +1,11 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
 # Stage choice and hazards
+
+Status: ambient motion, telegraphed hazards (SIM_VERSION 54) and AI dodging (55) shipped; open: tuning and painted per-hazard art (checked 2026-11-27).
 
 The Versus stage picker shipped (see [versus-stage-picker](../done/versus-stage-picker.md)). Still open: per-stage hazards and ambient motion (wind, lava, tides) that stay deterministic in the sim. Pairs with tilemap-environments and arena-panning.
 

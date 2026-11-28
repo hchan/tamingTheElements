@@ -1,9 +1,11 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-19
 ---
 
 # SOLID refactor audit: what is done and what remains
+
+Status: Arena.ts is down to 491 lines and Hud.ts to 240 (from 1288 and 1245) via f43cf3ee and earlier splits; Arena stays in size-grandfather.json, so the remaining Arena steps below are still open (checked 2026-11-27).
 
 Source: the planners' audits in `.scratch/plans/solid-arena.md` (`src/game/scenes/Arena.ts`, 1288 lines) and `.scratch/plans/solid-hud.md` (`src/game/scenes/Hud.ts`, 1245 lines). Each step is one work package, ranked and independent.
 
