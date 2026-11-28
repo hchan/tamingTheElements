@@ -32,6 +32,8 @@ describe('limitTextureBatch', () => {
 
   it('is a no-op on the Canvas renderer', () => {
     const scene = { game: { renderer: {} } } as unknown as Phaser.Scene;
-    expect(() => limitTextureBatch(scene)).not.toThrow();
+    expect(() => {
+      limitTextureBatch(scene);
+    }).not.toThrow();
   });
 });
