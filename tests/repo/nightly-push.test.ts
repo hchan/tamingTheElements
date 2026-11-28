@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
+import { lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
 import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
@@ -271,5 +272,38 @@ describe('pushArgsFor hex guard and dispatchPages', () => {
     expect(calls[0]?.env).not.toHaveProperty('GITHUB_TOKEN');
     expect(dispatchPages(mk(1))).toBe(false);
     expect(out).toEqual(['Pages build dispatched\n', 'Pages dispatch failed (the daily cron will deploy)\n']);
+  });
+});
+
+describe('push second chance: the last sha whose full run had no new reds', () => {
+  const A = 'a'.repeat(40);
+  const B = 'b'.repeat(40);
+  const green = (sha: string): string => JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
+  const newRed = (sha: string): string => JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
+  it('picks the newest clean run, skipping tonight, new-red nights and corrupt lines', () => {
+    expect(lastCleanRun([green(A), 'junk', newRed(B), green(SHA)], SHA)?.sha).toBe(A);
+    expect(lastCleanRun([green(A), newRed(B)], B)?.sha).toBe(A);
+    expect(lastCleanRun([newRed(A)], B)).toBeUndefined();
+    expect(lastCleanRun([], B)).toBeUndefined();
+  });
+  it('pushes exactly that sha (plain fast-forward), never HEAD or main; false without a clean run', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-second-'));
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    try {
+      const calls: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 20, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+        if (args[0] === 'rev-list') return ok('2\n');
+        if (args.join(' ') === 'rev-parse HEAD') return ok(`${A}\n`);
+        return ok();
+      } };
+      expect(pushLastGreen(d, B, Date.now())).toBe(false);
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green(A)}\n${newRed(B)}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(true);
+      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([`git push origin ${A}:main`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -1,7 +1,8 @@
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { pendingStatus } from '../../tools/ci/nightly-status';
 import { coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
@@ -44,5 +45,24 @@ describe('coord-state', () => {
     expect(out).toContain('wt-a');
     expect(out).toContain('== ready.md ==\n(empty)');
     expect(out).toContain('== pc-gate-status ==\n(none)');
+  });
+});
+
+describe('coord:show nightly line', () => {
+  const sha = 'a'.repeat(40);
+  const write = (common: string, f: string, v: unknown): void => { mkdirSync(join(common, 'tte-gate'), { recursive: true }); writeFileSync(join(common, 'tte-gate', f), JSON.stringify(v)); };
+  const st = (state: 'pass' | 'red'): unknown => ({ ...pendingStatus(sha, 'raw-1', 't'), state, finishedAt: 't', reason: '' });
+  it('says NOT PUSHED with the reason when the night ended without a push', () => {
+    const common = tmp();
+    write(common, 'nightly-status.json', st('red'));
+    write(common, 'nightly-fix-status.json', { schema: 1, sha, state: 'unfixed', pushed: false, blockers: ['claude failed (exit 1)'] });
+    expect(showCoord(common)).toContain(`== nightly ==\nNOT PUSHED: claude failed (exit 1) (${sha.slice(0, 7)})`);
+  });
+  it('says pushed, not NOT PUSHED, after a push; and has no status line content without a status', () => {
+    const common = tmp();
+    write(common, 'nightly-status.json', st('pass'));
+    write(common, 'nightly-push-status.json', { schema: 1, sha, pushed: true, blockers: [] });
+    expect(showCoord(common)).toContain(`pushed ${sha.slice(0, 7)} to origin/main`);
+    expect(showCoord(tmp())).toContain('== nightly ==\n(no nightly status)');
   });
 });
