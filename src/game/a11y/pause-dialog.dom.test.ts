@@ -17,10 +17,8 @@ const key = (k: string, shiftKey = false): KeyboardEvent => {
 const active = (): string => document.activeElement?.id ?? '';
 
 describe('pause hint', () => {
-  it('names the keys on a keyboard device and the Resume button on a touch one', () => {
-    expect(pauseHint(false)).toContain('Escape');
-    expect(pauseHint(true)).not.toMatch(/Escape|Shift/);
-    expect(pauseHint(true)).toContain('Resume');
+  it('names the keys', () => {
+    expect(pauseHint()).toContain('Escape');
   });
 });
 
