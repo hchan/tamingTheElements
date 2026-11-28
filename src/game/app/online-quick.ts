@@ -1,21 +1,22 @@
-import { SIM_VERSION, type MatchSetup } from '@core/index';
-import { guestTokenStore } from '../platform/guest-token-store';
+import type { MatchSetup } from '@core/index';
 import { navigateHash } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { buildDesyncReport } from '../net/desync-report';
 import { linkLine } from '../net/link-quality';
 import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
-import { onlineConfig } from '../net/ws/config';
-import { friendlyMessage, OnlineClient, restingSec, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
-import type { ArenaLaunch } from '../scenes/launch';
+import { friendlyMessage, restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { destroyGame } from './game-handle';
-import { launchOnlineArena, type OnlineArena, type OnlineArenaOptions } from './online-arena';
+import { launchOnlineArena, type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, netStatusText, OPPONENT_AWAY_TEXT,
+  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
   OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, rejectText, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
+import { browserDeps, type QuickDeps } from './online-quick-deps';
+import {
+  applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
+} from './online-quick-logic';
 import { QuickSetup } from './online-quick-setup';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
 import { createQuickView, type QuickView } from './online-quick-view';
@@ -25,144 +26,7 @@ import { createQuickView, type QuickView } from './online-quick-view';
  * Find an opponent, pick three heroes, play. One `gen` counter guards every async continuation, so a screen that was left
  * (or a client that was replaced) never touches the page again. Network, clocks and storage come in through `QuickDeps`.
  */
-export interface QuickDeps {
-  readonly client: () => OnlineClient;
-  readonly simVersion: number;
-  /** Monotonic milliseconds. */
-  readonly now: () => number;
-  /** Wall-clock milliseconds (the resting deadline survives a reload). */
-  readonly wallNow: () => number;
-  /** One-shot timer; returns its canceller. */
-  readonly after: (ms: number, fn: () => void) => () => void;
-  readonly storage: Storage | undefined;
-}
-
-/** The slice of a session `onStatus` reports (the same one the desync report is built from). */
-type Session = Parameters<NonNullable<NonNullable<ArenaLaunch['net']>['onStatus']>>[1];
-type MatchEvent = Extract<OnlineEvent, { t: 'match' }>;
-
-/** Poll period of the hero pick and the setup handshake. */
-const TICK_MS = 50;
-const LINK_MS = 1000;
-
-function browserDeps(): QuickDeps {
-  const config = onlineConfig();
-  return {
-    client: () => new OnlineClient({
-      config,
-      fetch: (u, i) => fetch(u, i),
-      WebSocket,
-      simVersion: SIM_VERSION,
-      now: () => performance.now(),
-      after: (ms, fn) => {
-        const id = setTimeout(fn, ms);
-        return () => { clearTimeout(id); };
-      },
-      random: () => Math.random(),
-      guestStore: guestTokenStore(safeStorage(), () => Date.now()),
-    }),
-    simVersion: SIM_VERSION,
-    now: () => performance.now(),
-    wallNow: () => Date.now(),
-    after: (ms, fn) => {
-      const id = setTimeout(fn, ms);
-      return () => { clearTimeout(id); };
-    },
-    storage: safeStorage(),
-  };
-}
-
-function safeStorage(): Storage | undefined {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
-type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
-type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
-type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
-
-/** What a `peer` frame does to the screen: nothing, the opponent is away, is back, or has left for good. */
-function peerAction(e: PeerEvent, current: MatchEvent | undefined, state: QuickState, stoppedMatch: number): 'ignore' | 'away' | 'back' | 'left' {
-  if (current === undefined || e.matchId !== current.matchId) return 'ignore';
-  if (state === 'ended' || e.matchId === stoppedMatch) return 'ignore'; // the match is over and its end line stands (a late gone or away must not replace it)
-  if (e.status === 'disconnected') return 'away';
-  return e.status === 'back' ? 'back' : 'left';
-}
-
-/** What a `reconnected` frame asks for: resume quietly, join the queue again, treat our match as lost, or nothing. */
-function reconnectAction(e: ReconnectedEvent, state: QuickState, hasMatch: boolean): 'note' | 'rejoin' | 'lost' | 'none' {
-  if (e.resumed) return 'note';
-  if (state === 'queued' || state === 'connecting') return 'rejoin';
-  return hasMatch ? 'lost' : 'none'; // lost: the service dropped our match while we were away
-}
-
-/** Whether an `error` frame is surfaced: a duplicate-queue answer after the queue was confirmed, or any error mid-match, is not. */
-function errorShown(e: ErrorEvent, state: QuickState, queueConfirmed: boolean): boolean {
-  if (e.failure.kind === 'server' && e.failure.code === 5 && queueConfirmed) return false;
-  return state !== 'playing';
-}
-
-/** The status line, end state and report button a session status produces; the caller applies the returned flags to its own state. */
-function applyArenaStatus(p: {
-  readonly st: Parameters<typeof netStatusText>[0];
-  readonly sess: Session;
-  readonly rep: MatchReporter;
-  readonly matchId: number;
-  readonly view: QuickView | undefined;
-  readonly set: (s: QuickState, text?: string) => void;
-}): { readonly stopped: boolean } {
-  const { st, sess, rep, view } = p;
-  if (st === 'forfeit') rep.finishForfeit(sess);
-  const stopped = st === 'forfeit' || st === 'desync';
-  const t = netStatusText(st, sess.forfeitReason);
-  if (t !== undefined && stopped) p.set('ended', t); // a stopped match is over: Play again and Back, like a finished one
-  else if (t !== undefined) view?.say(t);
-  if (st === 'desync') view?.reportButton(true);
-  return { stopped };
-}
-
-/** The launch options of the online arena for one match; the end and status callbacks stay with the screen that owns the state. */
-function arenaOptions(p: {
-  readonly node: HTMLElement;
-  readonly setup: MatchSetup;
-  readonly slot: 0 | 1;
-  readonly matchId: number;
-  readonly input: OnlineClient['transport'];
-  readonly inputDelay: number;
-  readonly batchEvery: number;
-  readonly onEnd: OnlineArenaOptions['onEnd'];
-  readonly onStatus: OnlineArenaOptions['onStatus'];
-}): OnlineArenaOptions {
-  return {
-    node: p.node,
-    setup: p.setup,
-    side: p.slot,
-    match: p.matchId,
-    input: p.input,
-    inputDelay: p.inputDelay,
-    batchEvery: p.batchEvery,
-    onEnd: p.onEnd,
-    onStatus: p.onStatus,
-  };
-}
-
-/** Repaint the link-quality line every LINK_MS while `alive()`; `keep` receives each pending timer canceller. */
-function startLinkRefresh(p: {
-  readonly after: QuickDeps['after'];
-  readonly alive: () => boolean;
-  readonly paint: () => void;
-  readonly keep: (cancel: () => void) => void;
-}): void {
-  const refresh = (): void => {
-    if (!p.alive()) return;
-    p.paint();
-    p.keep(p.after(LINK_MS, refresh));
-  };
-  refresh();
-}
+export type { QuickDeps };
 
 export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let gen = 0;

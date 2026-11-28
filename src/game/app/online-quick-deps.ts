@@ -1,0 +1,51 @@
+import { SIM_VERSION } from '@core/index';
+import { guestTokenStore } from '../platform/guest-token-store';
+import { onlineConfig } from '../net/ws/config';
+import { OnlineClient } from '../net/ws/online-client';
+
+export interface QuickDeps {
+  readonly client: () => OnlineClient;
+  readonly simVersion: number;
+  /** Monotonic milliseconds. */
+  readonly now: () => number;
+  /** Wall-clock milliseconds (the resting deadline survives a reload). */
+  readonly wallNow: () => number;
+  /** One-shot timer; returns its canceller. */
+  readonly after: (ms: number, fn: () => void) => () => void;
+  readonly storage: Storage | undefined;
+}
+
+export function browserDeps(): QuickDeps {
+  const config = onlineConfig();
+  return {
+    client: () => new OnlineClient({
+      config,
+      fetch: (u, i) => fetch(u, i),
+      WebSocket,
+      simVersion: SIM_VERSION,
+      now: () => performance.now(),
+      after: (ms, fn) => {
+        const id = setTimeout(fn, ms);
+        return () => { clearTimeout(id); };
+      },
+      random: () => Math.random(),
+      guestStore: guestTokenStore(safeStorage(), () => Date.now()),
+    }),
+    simVersion: SIM_VERSION,
+    now: () => performance.now(),
+    wallNow: () => Date.now(),
+    after: (ms, fn) => {
+      const id = setTimeout(fn, ms);
+      return () => { clearTimeout(id); };
+    },
+    storage: safeStorage(),
+  };
+}
+
+export function safeStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
