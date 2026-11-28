@@ -1,12 +1,13 @@
+import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, collectErrors } from './parity/helpers';
 
-// Weather particle art pass (view only): each element weather runs its grim textured emitter layers (headless
-// screenshots go to ~/claudetmp/weather-art-<kind>.png for a visual check); reduced motion runs none; Eclipse has none.
+// Weather particle art pass (view only): each element weather runs its grim textured emitter layers (set SHOT_DIR=<dir>
+// to save weather-art-<kind>.png there for a visual check; no screenshot is taken otherwise, so stalled frames cannot time the test out); reduced motion runs none; Eclipse has none.
 // Page-side code is passed as strings because tsconfig.node has no DOM lib. Manual stepping, effects on view ticks.
 
 const INTRO = 91;
-const HOME = process.env['HOME'] ?? '';
+const SHOT_DIR = process.env['SHOT_DIR'];
 const frames = (page: Page, n = 2): Promise<unknown> =>
   page.evaluate(`new Promise((r) => { let n = ${String(n)}; const f = () => (--n <= 0 ? r() : requestAnimationFrame(f)); requestAnimationFrame(f); })`);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)}, [0, 0])`);
@@ -35,7 +36,10 @@ test('each element weather runs its textured particle layers and fades out with 
     const s = await state(page);
     expect(s).toMatchObject({ kind, emitters: 3 });
     expect(s.tint).toBeGreaterThan(0);
-    await page.screenshot({ path: `${HOME}/claudetmp/weather-art-${NAMES[kind - 1] ?? 'x'}.png` });
+    if (SHOT_DIR) {
+      mkdirSync(SHOT_DIR, { recursive: true });
+      await page.screenshot({ path: `${SHOT_DIR}/weather-art-${NAMES[kind - 1] ?? 'x'}.png` });
+    }
   }
   await page.evaluate(`window.__TTE__.arena.setWeather(5, 0)`);
   await step(page, 5);
@@ -54,6 +58,9 @@ test('reduced motion: no particle emitters, the tint stays', async ({ page }) =>
   const s = await state(page);
   expect(s).toMatchObject({ kind: 3, emitters: 0 });
   expect(s.tint).toBeGreaterThan(0);
-  await page.screenshot({ path: `${HOME}/claudetmp/weather-art-reduced.png` });
+  if (SHOT_DIR) {
+    mkdirSync(SHOT_DIR, { recursive: true });
+    await page.screenshot({ path: `${SHOT_DIR}/weather-art-reduced.png` });
+  }
   expect(errors).toEqual([]);
 });

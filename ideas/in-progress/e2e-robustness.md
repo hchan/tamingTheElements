@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-18
 ---
 
@@ -49,3 +49,7 @@ Run `20261118-170005-short-361290` (`.scratch/pc-smoke-r5.log`): the job had no 
 ## browser-slot SIGTERM flake
 
 `tests/repo/browser-slot.test.ts` "forwards SIGTERM to the child and releases its locks" spawned `tsx/dist/cli.mjs`, which spawns the real process and relays signals. The test resolved on the launcher's `close` and read the lock directory once; at low load the launcher can exit a moment before the inner process has released the locks (`finally { releaseAll() }` after the child's `close`). Fixed test-side by polling for the release (10 s cap). Not reproduced in 3+ runs, so the cause is inferred from the code, not observed.
+
+## Progress 2026-11-27
+
+- Item 6 done for weather-particles and arcade-weather: screenshots are taken only when `SHOT_DIR` is set (same convention as ability-fx), so a frame stall can no longer time them out. Item 8 already exists as `pnpm e2e:durations` (tools/ci/e2e-durations.ts). Other specs that write to `~/claudetmp` (action-bar-groups, hud-labels-sf, slot-tooltip) still do, not changed. Items 1-5 and 7 open.

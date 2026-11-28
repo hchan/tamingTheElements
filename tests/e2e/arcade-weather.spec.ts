@@ -1,3 +1,4 @@
+import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
@@ -7,6 +8,9 @@ import { ARENA_READY, START, collectErrors } from './parity/helpers';
 // motion keeps the badge, tint and line and drops the particles and the scale-in; the R key and the touch Weather
 // button; live-region lines; Classic never loads the chunk; 0 listeners after leaving. Page-side code is passed as
 // strings because tsconfig.node has no DOM lib. Manual stepping: effects run on the view tick, so they hold between steps.
+
+const SHOT_DIR = process.env['SHOT_DIR']; // optional human-look screenshots; none taken (and none can stall) otherwise
+if (SHOT_DIR) mkdirSync(SHOT_DIR, { recursive: true });
 
 interface Weather {
   kind: number;
@@ -144,7 +148,7 @@ test('Arcade Versus: the AI calls Gale, R calls Sunshine, the touch Weather butt
   await charge(page, 1);
   await page.evaluate(`window.__TTE__.arena.stepLive(3)`);
   expect(await weather(page), 'AI calls Gale on its first free tick: badge GALE 10, 12 particles').toMatchObject({ kind: 4, label: 'GALE 10', call: 'Gale!', particles: 12 });
-  await page.screenshot({ path: `${process.env['HOME'] ?? ''}/claudetmp/wv-gale.png` });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/wv-gale.png` });
   // QA r110: the badge (and charge chip) never sit on a status chip such as "GALE +20%"; chips[0..1] are the teams' status chips, chips[2] the weather boxes.
   await expect.poll(async () => (await page.evaluate<{ chips: Box[][] }>(`window.__TTE__.arena.overlays()`)).chips[2]?.length ?? 0, { message: 'weather boxes (overlays().chips[2]) are drawn while Gale is up' }).toBeGreaterThan(0);
   const { chips } = await page.evaluate<{ chips: Box[][] }>(`window.__TTE__.arena.overlays()`);
@@ -161,7 +165,7 @@ test('Arcade Versus: the AI calls Gale, R calls Sunshine, the touch Weather butt
   await page.keyboard.up('KeyR');
   await page.evaluate(`window.__TTE__.arena.stepLive(2)`);
   expect(await weather(page), 'R key replaces Gale with Sunshine: badge SUN 10, 5 particles').toMatchObject({ kind: 1, label: 'SUN 10', call: 'Sunshine!', particles: 5 });
-  await page.screenshot({ path: `${process.env['HOME'] ?? ''}/claudetmp/wv-sun.png` });
+  if (SHOT_DIR) await page.screenshot({ path: `${SHOT_DIR}/wv-sun.png` });
   // Charged again, the AI (cast first) calls Gale again, then the touch button calls Sunshine again.
   await step(page, 100);
   await charge(page, 0);
