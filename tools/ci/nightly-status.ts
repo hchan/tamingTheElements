@@ -211,15 +211,21 @@ export function prevTotalFromHistory(lines: readonly string[]): number | undefin
   return undefined;
 }
 
+/** `N h old` from finishedAt (startedAt while unfinished); `age unknown` when unparseable. */
+export function ageText(s: NightlyStatus, nowMs: number): string {
+  const t = Date.parse(s.finishedAt || s.startedAt);
+  return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+}
+
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
 export function describeStatus(s: NightlyStatus | undefined, nowMs: number): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
   const short = s.sha.slice(0, 7);
   const out: string[] = [];
   if (s.state === 'pending') out.push(`nightly e2e: pending for ${short} (job ${s.rawId}); \`pnpm nightly:collect\` fetches it`);
-  else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt})`);
+  else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt}, ${ageText(s, nowMs)})`);
   else if (s.state === 'red') {
-    out.push(`nightly e2e: RED at ${short}: ${String(s.failed.length)} failed, ${String(s.unrecorded.length)} not recorded as known-red`);
+    out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(s.failed.length)} failed, ${String(s.unrecorded.length)} not recorded as known-red`);
     for (const t of s.failed) out.push(`  ${t.file}: ${t.title}`);
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
   const sum = summaryLine(s);
