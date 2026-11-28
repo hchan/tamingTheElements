@@ -384,25 +384,7 @@ export function mountDefenceView(
       highContrast = p.highContrast;
     }
   };
-  function draw(_time: number, delta: number): void {
-    if (drawnTick !== tick) sub = 0;
-    else sub = Math.min(TICK_MS - 1, sub + delta);
-    drawnTick = tick;
-    const clock = now();
-    under.clear();
-    ropeBack.clear();
-    over.clear();
-    drawn.trails = 0;
-    drawn.shields = 0;
-    drawn.roots = 0;
-    drawn.rootBack = 0;
-    drawn.rootFront = 0;
-    drawn.nBars = 0;
-    ar = view.arcade();
-    view.forEachCharacter(drawFighter);
-    echo.frame();
-    // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
-    if (!reduced) view.forEachProjectile(drawProjectile);
+  const drawGhosts = (clock: number): void => {
     drawn.ghosts = 0;
     for (let i = 0; i < DASH_POOL; i++) {
       const until = dashes[i * DS + 2] ?? HIDDEN;
@@ -415,6 +397,8 @@ export function mountDefenceView(
         else drawn.ghosts++;
       }
     }
+  };
+  const drawSparks = (clock: number): void => {
     for (let i = liveSparks - 1; i >= 0; i--) {
       const o = i * SP;
       const p = progress(clock, sparks[o + 4] ?? 0, sparks[o + 5] ?? 1);
@@ -434,6 +418,8 @@ export function mountDefenceView(
       else if (sparks[o + 7] === 1) over.fillTriangle(x, y - 6, x + 5, y + 4, x - 5, y + 4);
       else over.fillCircle(x, y, 3);
     }
+  };
+  const drawRings = (clock: number): void => {
     for (let i = liveRings - 1; i >= 0; i--) {
       const o = i * RG;
       const p = progress(clock, rings[o + 3] ?? 0, rings[o + 4] ?? 1);
@@ -452,6 +438,29 @@ export function mountDefenceView(
         over.lineStyle(flat ? 4 : 5, color, (flat ? 1 : 1 - p) * clash.dim(clock)).strokeCircle(x, y, ringRadius(p, size, flat));
       }
     }
+  };
+  function draw(_time: number, delta: number): void {
+    if (drawnTick !== tick) sub = 0;
+    else sub = Math.min(TICK_MS - 1, sub + delta);
+    drawnTick = tick;
+    const clock = now();
+    under.clear();
+    ropeBack.clear();
+    over.clear();
+    drawn.trails = 0;
+    drawn.shields = 0;
+    drawn.roots = 0;
+    drawn.rootBack = 0;
+    drawn.rootFront = 0;
+    drawn.nBars = 0;
+    ar = view.arcade();
+    view.forEachCharacter(drawFighter);
+    echo.frame();
+    // Trails (FUN-DESIGN section 3, V10): motion only, so none with reduced motion (the projectile glow stays).
+    if (!reduced) view.forEachProjectile(drawProjectile);
+    drawGhosts(clock);
+    drawSparks(clock);
+    drawRings(clock);
     pops.place(clock, delta);
     pops.publish();
   }
