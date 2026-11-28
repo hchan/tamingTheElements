@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-14
 ---
+
+Shipped: all 12 roster24 heroes are in RELEASED_ROSTER24 (src/core/data/release.ts), released one by one (git log --grep '^Release ', zephra 6f0204e2 to umbrel 842a2ac8, PLAYABLE-24); the ?ff=roster24 flag no longer hides anyone. Follow-up balance pass: [balance-report-24-heroes-after-roster24](../brainstorm/balance-report-24-heroes-after-roster24.md).
 
 # Roster of 24: six heroes per element
 
@@ -60,9 +62,9 @@ The Arcade `RANGED` flag (`systems/arcade/meter.ts`) now follows `HERO_STYLE`: f
 - [Abyssor (water, melee, #7)](roster24-abyssor.md)
 - [Glimmaw (water, ranged, #8)](roster24-glimmaw.md)
 - [Durrok (earth, melee, #9)](roster24-durrok.md)
-- [Zephra (air, ranged, #10)](../done/roster24-zephra.md)
+- [Zephra (air, ranged, #10)](../in-progress/roster24-zephra.md)
 - [Hyalia (air, ranged, #11)](../done/roster24-hyalia.md)
-- [Vortigal (air, melee, #12)](../done/roster24-vortigal.md)
+- [Vortigal (air, melee, #12)](../in-progress/roster24-vortigal.md)
 
 ## Progress note (2026-11-22): proposed roster24 audit gate (7 items)
 

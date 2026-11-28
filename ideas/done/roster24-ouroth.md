@@ -3,7 +3,7 @@ status: done
 added: 2026-11-20
 ---
 
-Shipped: released into RELEASED_ROSTER24, 1d31103f (SIM_VERSION 113, PLAYABLE-24).
+Shipped: released (ouroth is in RELEASED_ROSTER24, src/core/data/release.ts; release commit 1d31103f). Open leftovers noted below (AI rule, hit-strength rows, anim polish) are follow-ups, not release blockers.
 
 # Roster24 hero 3: Ouroth (fire, melee)
 

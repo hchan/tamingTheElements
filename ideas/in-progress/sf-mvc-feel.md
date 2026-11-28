@@ -1,7 +1,9 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
+
+Status: partly built: hit-stop, combo, meter, supers, tag, walk inertia and dash curve shipped (SIM_VERSION 66); open: 2v2 balance pass, air moves, KO slow-mo, super freeze frames.
 
 # Street Fighter / Marvel vs Capcom feel
 

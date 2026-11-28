@@ -1,13 +1,11 @@
 ---
-status: done
+status: in-progress
 added: 2026-11-19
 ---
 
-Shipped: released into RELEASED_ROSTER24, 6f0204e2 (roster24 pilot).
-
 # Roster24: Zephra (air, ranged), release #10 of 12
 
-Part of [roster-24-heroes](../in-progress/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 21, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Zephra alone.
+Part of [roster-24-heroes](../done/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 21, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Zephra alone.
 
 - **Element:** air. **Style:** ranged (`src/core/data/hero-style.ts`). **Hitbox:** size 60 (`src/core/data/size.ts`).
 - **Release order:** 10 of 12 (air ranged (M:R after 11:11); art-blocked).

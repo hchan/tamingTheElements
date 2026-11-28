@@ -1,0 +1,13 @@
+/* Match-end splash backdrop (idea split-splash-screens, S4): win/lose art under the tone glow and a dark scrim; absent art = no rule. */
+#arcadeResults[data-splash] {
+  background:
+    radial-gradient(ellipse at 50% 18%, var(--matchEndGlow, rgb(0 0 0 / 0)), rgb(0 0 0 / 0) 65%),
+    linear-gradient(rgb(8 8 14 / 0.72), rgb(8 8 14 / 0.88)),
+    var(--splash-bg) center / cover no-repeat;
+}
+#arcadeResults[data-splash][data-tone='win'] {
+  --matchEndGlow: rgb(255 214 64 / 0.3);
+}
+#arcadeResults[data-splash][data-tone='loss'] {
+  --matchEndGlow: rgb(190 30 40 / 0.38);
+}

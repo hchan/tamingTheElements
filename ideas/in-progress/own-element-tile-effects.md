@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-13
 ---
 
+Status: WP 1 (view fx for all four elements, own-element-fx.ts, e2e own-element-fx.spec.ts) is done. Remains: WP 2, the earth +25% armour sim rule (no earth armour constant exists in src/core), with SIM_VERSION bump, goldens and docs.
+
 # Hero standing on a tile of its own element
 
 Owner request (2026-11-13): when a hero stands on a stage patch of its own element, show an animation, and one for each element:
@@ -17,3 +19,5 @@ Progress: WP 1 DONE (2026-11-13: `src/game/fx/own-element-fx.ts` + `own-element-
 Split in two work packages:
 1. View only (no sim change): the four own-element-on-patch animations, driven by the existing in-patch state in `RenderView`. Grim, desaturated, painterly; respect reduced motion.
 2. Sim (queue after the balance retune merges, only one sim-changing agent at a time): earth armour +25% (damage taken x0.75 or the armour stat x1.25, decide from docs/FUN-DESIGN 2.15 and mitigation), expose it to the view, SIM_VERSION bump, goldens/baselines re-recorded with a stated reason, ability/terrain docs and the Guide updated.
+
+Status: WP1 view effects done (own-element-fx.ts); remaining: WP2 sim earth +25% armour rule (SIM_VERSION bump, goldens). (triaged 2026-11-27)

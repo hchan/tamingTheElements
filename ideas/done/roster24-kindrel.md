@@ -3,11 +3,11 @@ status: done
 added: 2026-11-19
 ---
 
-Shipped: released into RELEASED_ROSTER24, df832f54 (PLAYABLE-24).
+Shipped: released (kindrel is in RELEASED_ROSTER24, src/core/data/release.ts; release commit df832f54). Open leftovers noted below (AI rule, hit-strength rows, anim polish) are follow-ups, not release blockers.
 
 # Roster24: Kindrel (fire, melee), release #1 of 12
 
-Part of [roster-24-heroes](../in-progress/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 14, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Kindrel alone.
+Part of [roster-24-heroes](roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 14, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Kindrel alone.
 
 - **Element:** fire. **Style:** melee (`src/core/data/hero-style.ts`). **Hitbox:** size 70 (`src/core/data/size.ts`).
 - **Release order:** 1 of 12 (fire has no released melee yet; pilot hero (M:R after flip 6:7)).

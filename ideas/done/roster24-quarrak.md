@@ -3,11 +3,11 @@ status: done
 added: 2026-11-19
 ---
 
-Shipped: released into RELEASED_ROSTER24, 3663728f (PLAYABLE-24).
+Shipped: released (quarrak is in RELEASED_ROSTER24, src/core/data/release.ts; release commit 3663728f). Open leftovers noted below (AI rule, hit-strength rows, anim polish) are follow-ups, not release blockers.
 
 # Roster24: Quarrak (earth, ranged), release #4 of 12
 
-Part of [roster-24-heroes](../in-progress/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 16, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Quarrak alone.
+Part of [roster-24-heroes](roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 16, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Quarrak alone.
 
 - **Element:** earth. **Style:** ranged (`src/core/data/hero-style.ts`). **Hitbox:** size 170 (`src/core/data/size.ts`).
 - **Release order:** 4 of 12 (base approved (M:R after 8:8)).

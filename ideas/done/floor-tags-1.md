@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-16
 ---
 
@@ -13,3 +13,5 @@ Status: built on the worktree branch, not merged. View only (`src/game/fx/terrai
 - `near` fade now also counts the drawn boxes.
 - Probe: `terrain().view`, `.bodies`, per-chip `slot`.
 - Not done: keeping chips off the HUD bars during the super punch zoom; chips under phone touch controls.
+
+Shipped: 0c4b4ea00 (chipCentreX in src/game/fx/terrain-fx.ts; verified in QA r74 504039695). Leftover (chips vs super zoom) is minor (triaged 2026-11-27)

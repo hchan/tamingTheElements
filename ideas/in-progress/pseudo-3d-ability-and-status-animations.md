@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-15
 ---
 
+Status: not started as a dedicated work package; a design call (which pseudo-3D tricks fit the art budget) is still needed. Related fx exist (status-fx.ts, status-ring*.ts, ability-smooth.ts, hit-feel.ts) but none implement the squash, card-flip or per-part depth ideas listed here.
+
 # Pseudo-3D animations for abilities, specials and status effects
 
 Owner, 2026-11-15: "maybe we can have SOME 3d ... like animations when they do their ability and special and/or stun, rooted, etc".

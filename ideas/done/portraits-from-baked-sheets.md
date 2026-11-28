@@ -1,6 +1,8 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
+
+Shipped: tools/assets/portrait-rig/map-strips.py rebuilds every hero's map strip from the baked sheets (frame rects from the sheet manifest); Wispera/Echo glow in character-view.ts. Only leftover is the unread legacy <hero>Large.png art, which nothing in src uses.
 ---
 
 # Portraits and icons from the baked hero sheets

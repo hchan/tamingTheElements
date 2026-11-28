@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-20
 ---
 
+Status: built (tools/ci/nightly-fix.ts and nightly-fix-logic.ts, 02:00 collect-and-fix, two review rounds, tests in tests/repo/nightly-fix-*.test.ts). Remains: proof on a real night (90 min full-run budget, --pc-detach/--pc-attach, exits 94/95) and dropping individual commits whose spec is still red.
+
 # Nightly fix loop (run, review, fix, retest, push)
 
 Owner request 2026-11-20: the nightly full e2e on the PC should not only report; it should review the errors, fix, retest, loop, and push to origin when good.
@@ -32,3 +34,5 @@ Owner wants everything stable by about 07:00. Schedule: submit 23:00, collect-an
 - A cycle-2 fix without time for its full run is not pushed: the branch is kept after the cycle-1 push and the results say "not pushed". The no-time text stays as a warning.
 - Retry window is min(04:30, hard stop minus one round); the lock is taken before the collect wait; the merge worktree and `-merge` branch are cleaned in finally; the kept branch is never overwritten (-2, -3 suffix) and an exception keeps a branch that is ahead of origin/main; gate:push has a 15 min budget in canStartFullRun.
 - Not done: dropping individual commits whose target spec is still red (they are reported unfixed instead).
+
+Status: built and unit-tested (tools/ci/nightly-fix*.ts); remaining: live verification of claude -p flags and PC re-run copy. (triaged 2026-11-27)

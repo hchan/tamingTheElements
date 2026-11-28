@@ -22,3 +22,5 @@ Done: `src/ui/screens/hero-info.ts` (descriptions from data), `hero-panel.ts` (g
 ## Progress (2026-11-20)
 
 Done: the hero panel now has a Size stat (`1x`, `1.5x`, `0.7x`) from `data/size` (`sizeOfSlug`, `SIZE_ONE` exported from both core barrels; `sizeWord` in hero-info.ts, tested). Still not done: lock-in animation and sound, random pick, online-versus selects.
+
+Status: grid, ability panel and Size stat shipped; remaining: lock-in animation and sound, random pick, online-versus selects. (triaged 2026-11-27)

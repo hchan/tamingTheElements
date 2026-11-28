@@ -1,7 +1,9 @@
 # "Swap ready in 2.2s" refusal line hugs the left screen edge
 
-status: in-progress
+status: done
 added: 2026-11-19
+
+Shipped: NOTICE_INSET_X = 24 design px in src/game/hud/swap-notice.ts, pinned in src/game/hud/swap-notice.test.ts.
 
 Severity: cosmetic
 Size: S
