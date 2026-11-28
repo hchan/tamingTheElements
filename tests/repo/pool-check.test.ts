@@ -1,9 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CLAIM_STALE_MS, doneReason, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -58,6 +58,21 @@ describe('pool-check', () => {
     const g = (a: string[]) => (a.includes('-S') && a.includes('camZoom') ? 'abc x' : '');
     expect(doneReason('s', ['camZoom'], g, () => false)).toMatch(/probe/);
     expect(EXIT_DONE).toBe(10);
+  });
+
+  it('--next with empty ready.md lists launchable brainstorm ideas, skipping claimed; none when nothing', () => {
+    const top = join(root, 'repo');
+    mkdirSync(join(top, 'ideas/brainstorm'), { recursive: true });
+    for (const s of ['free-one', 'held-one']) writeFileSync(join(top, 'ideas/brainstorm', `${s}.md`), `# ${s}\n\nsmall idea\n`);
+    writeClaims(root, brief('held-one', { shared: ['package.json'] }), '/w1', T0);
+    const cands = brainstormCandidates(top, readClaims(root, T0), false);
+    expect(cands).toEqual(['free-one']);
+    expect(nextOutput(undefined, cands)).toBe('candidate free-one');
+    expect(nextOutput('ready-slug', cands)).toBe('ready-slug');
+    writeClaims(root, brief('free-one', { shared: ['docs/REPO-MAP.md'] }), '/w2', T0);
+    const none = brainstormCandidates(top, readClaims(root, T0), false);
+    expect(none).toEqual([]);
+    expect(nextOutput(undefined, none)).toBe('none');
   });
 
   it('parseArgs', () => {
