@@ -79,6 +79,8 @@ export function setPendingResult(ctx: ResultsContext | null): void {
 }
 
 function renderView(page: HTMLElement, view: ResultsView, victory: boolean): void {
+  page.setAttribute('role', 'region');
+  page.setAttribute('aria-label', view.heading);
   page.append(el('h1', victory ? 'heading victory' : 'heading defeat', view.heading));
   if (view.avatarName !== null) {
     const avatar = el('div', 'resultAvatar', view.avatarName);
@@ -91,7 +93,11 @@ function renderView(page: HTMLElement, view: ResultsView, victory: boolean): voi
     page.append(el('p', 'resultCapturedHeading', 'Captured:'));
     for (const c of view.captured) page.append(el('p', 'resultCaptured', c.text));
   }
-  if (view.banner !== null) page.append(el('p', 'resultBanner', view.banner));
+  if (view.banner !== null) {
+    const banner = el('p', 'resultBanner', view.banner);
+    banner.setAttribute('role', 'status');
+    page.append(banner);
+  }
   const cont = el('a', 'menuLink', 'Continue');
   cont.setAttribute('href', view.continueHref);
   page.append(cont);
