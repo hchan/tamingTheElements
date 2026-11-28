@@ -32,6 +32,13 @@ for (const [element, hero, stage] of CASES) {
     const t = await page.evaluate<{ stage: number; backdrop: string } | undefined>('window.__TTE__.arena.terrain()');
     expect(t).toMatchObject({ stage, backdrop: element });
     await snap('');
+    // Frame the first terrain patch (the pan follows the hero) so its rune or rock is in the shot.
+    const rects = (await page.evaluate<{ rects: readonly number[] } | undefined>('window.__TTE__.arena.terrain()'))?.rects ?? [];
+    if (rects.length >= 4) {
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me] = a.characters(); a.place(me.id, ${String((rects[0] ?? 0) + (rects[2] ?? 0) / 2)}, 360, 0); })()`);
+      await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+      await snap('-patch');
+    }
     // Lay a trap (Z) beside the hero so the pad is seen on this floor.
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 500, 360, 0); a.place(foe.id, 1500, 360, 4); })()`);
     // Forced commands, not the live keyboard (the foe stays idle, so nothing can stun the hero or hit the pad). The sim finds the
