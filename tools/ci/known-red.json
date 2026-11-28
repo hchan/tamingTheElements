@@ -18,14 +18,6 @@
       "status": "open"
     },
     {
-      "file": "tests/e2e/responsive.spec.ts",
-      "titleIncludes": "responsive",
-      "tier": "P2",
-      "firstSeen": "2026-11-28",
-      "idea": "ideas/done/responsive-spec-flaky-under-load.md",
-      "status": "open"
-    },
-    {
       "file": "tests/e2e/roster24-shot.spec.ts",
       "titleIncludes": "ouroth",
       "tier": "P2",
