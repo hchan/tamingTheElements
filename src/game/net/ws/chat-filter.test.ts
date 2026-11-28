@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskRude, rot13 } from './chat-filter';
+import { maskRude, rot13, WORD_COUNT } from './chat-filter';
 
 // The rude words are written ROT13 here too, so grep output stays clean.
 const W = (s: string): string => rot13(s);
@@ -36,5 +36,11 @@ describe('chat-filter', () => {
   it('leaves clean text and empty text alone', () => {
     expect(maskRude('')).toBe('');
     expect(maskRude('good fight, well played')).toBe('good fight, well played');
+  });
+});
+
+describe('chat-words.json', () => {
+  it('loads the encoded list with the expected count', () => {
+    expect(WORD_COUNT).toBe(21);
   });
 });
