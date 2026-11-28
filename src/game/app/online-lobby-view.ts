@@ -35,6 +35,7 @@ const ISSUES: Record<LobbyIssue, string> = {
   'rate-limited': 'Slow down a moment, then try again.',
   full: 'No more open games can be listed right now.',
   'already-open': 'You already have a game open.',
+  'room-full': 'That game is already full. Pick another.',
 };
 
 export function lobbyElementName(e: number): string {
