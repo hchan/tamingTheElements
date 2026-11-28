@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-16
 ---
 
@@ -16,4 +16,4 @@ Why: movement reads steppy on high-refresh displays and feet slide against the g
 - GPU-suitable: no.
 - Owner-gated: no.
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+2026-11-28: camera follow smoothing and easing on stops turned out to be built already (`arena-camera.ts` exponential ease, `pose-layer.ts` `move` follow); built the foot-slide check (`gaitSlideRatio` in `views/locomotion.ts`, every back gait within 0.85..1.4 of the forward stride, test pinned). Open: cycle blending, and a real-game stride-versus-speed check for the forward walk.
