@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { mute } from './grim-fx';
+import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 
@@ -340,12 +341,10 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
       announcedKind = kind;
       announce(kind);
     }
-    const reduced = reduceMotion();
+    const [reduced, onFighter] = [reduceMotion(), overlapsFighter((fn) => { view.forEachCharacter(fn); }, (f) => (f & (EntityFlag.benched | EntityFlag.dead)) === 0, { x, y, w, h })];
     const col = HAZARD_COLORS[kind] ?? 0xffffff;
-    const tick = view.tick;
-    const lane = kind === 2 || kind === 4;
-    let alpha: number;
-    let drawn = 0;
+    const [tick, lane] = [view.tick, kind === 2 || kind === 4];
+    let alpha: number, drawn = 0;
     if (wasWarn && warnLeft <= 0) strikeTick = tick;
     wasWarn = warnLeft > 0;
     if (warnLeft > 0) {
@@ -366,13 +365,14 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
         tideCountdown(g, x, y, w, h, dir, warnProgress(warnLeft, warnTotal), light, alpha);
         const shift = chevronShift(tick, dir, 72, reduced);
         edgeArrows(g, x, y, w, h, dir, light, gale ? 0.75 * alpha : alpha, gale);
-        drawn = chevrons(g, x, y, w, h, dir, shift, light, (gale ? 0.32 : 0.5) * alpha, false);
+        drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? 0.32 : 0.5) * alpha, onFighter), false);
       } else {
         // Fire and earth warnings (r21): the fire tint firms with the countdown, the earth ring grows with it, so neither reads as a thin outline on a busy floor.
         const pr = warnProgress(warnLeft, warnTotal);
         if (kind === 1) {
           const core = WARN_CORE[kind] ?? 0xffffff;
           const ga = dangerGlyphAlpha(alpha);
+          const va = foeOverlapAlpha(Math.min(1, ga * 1.1), onFighter);
           // The chevrons point up, so they scroll up (dir -1).
           const shift = chevronShift(tick, -1, 64, reduced);
           g.fillStyle(0x3a0c06, (0.3 + 0.3 * pr) * alpha).fillRect(x, y, w, h);
@@ -380,7 +380,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
           for (const [lw, c, a] of [[9, 0x0a0806, 0.5 * ga], [4, core, 0.9 * ga]] as const) g.lineStyle(lw, c, a).strokeRect(x + 4, y + 4, w - 8, h - 8);
           g.fillStyle(0x0a0806, 0.5 * alpha).fillRect(x + w / 2 - 6, y + 10, 12, h - 20);
           g.fillStyle(core, 0.9 * ga).fillRect(x + w / 2 - 4, y + h - 10 - (h - 20) * pr, 8, (h - 20) * pr);
-          drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, Math.min(1, ga * 1.1)) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, Math.min(1, ga * 1.1));
+          drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, va) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, va);
           // A lane that runs off the camera edge: chevrons on the border point at the hidden part (steady, so safe under reduced motion).
           const cam = arena.cameras.main.worldView;
           for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, core, Math.max(alpha, 0.8));
