@@ -6,12 +6,14 @@
  */
 import { decodeLobby } from './lobby-codec';
 import {
-  LOBBY_NAME_DETAIL, LOBBY_POLL_MIN_MS, LOBBY_RATE_LIMITED, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomOpen, lobbySupported, nameBytes,
+  LOBBY_NAME_DETAIL, LOBBY_POLL_MIN_MS, LOBBY_RATE_LIMITED, ROOM_JOIN_TYPE, ROOM_LIFE_SEC, decodeLobbyRows, encodeLobbyList, encodeRoomJoin, encodeRoomLeave, encodeRoomOpen, lobbySupported, nameBytes,
   type LobbyRow,
 } from './lobby-protocol';
 import { decodeFrame } from './wire';
 
-export const ROOM_JOIN_TYPE = 0x22;
+export { ROOM_JOIN_TYPE };
+const ERR_BUSY = 5;
+const ERR_FULL = 7;
 const ERR_NO_ROOM = 6;
 const ERR_VERSION = 3;
 const ERR_SIM = 10;
@@ -25,8 +27,9 @@ export interface LobbyConfig {
 }
 
 export type LobbyMismatch = 'protocol' | 'sim';
-export type LobbyIssue = 'name-rejected' | 'no-room' | 'rate-limited' | 'full' | 'already-open';
+export type LobbyIssue = 'name-rejected' | 'no-room' | 'room-full' | 'rate-limited' | 'full' | 'already-open';
 
+export interface HostRequest { readonly name: string; readonly element: number; readonly pingHint: number }
 export interface HostedGame { readonly code: string; readonly expiresMs: number; readonly peerJoined: boolean }
 export interface LobbyMatch { readonly matchId: number; readonly slot: number; readonly seed: number }
 
@@ -38,6 +41,10 @@ export interface LobbyState {
   readonly mismatch: LobbyMismatch | undefined;
   /** Rows of the last LOBBY_ROWS, newest first, including my own room. */
   readonly rows: readonly LobbyRow[];
+  /** `nowMs` when `rows` arrived; a row's age now is `ageSec` plus the time since. */
+  readonly rowsAtMs: number;
+  /** My last ROOM_OPEN request, kept so `rehost` can reopen after expiry. */
+  readonly lastHost: HostRequest | undefined;
   readonly hosted: HostedGame | undefined;
   /** ROOM_OPEN sent, ROOM_CREATED not yet seen. */
   readonly opening: boolean;
@@ -55,18 +62,26 @@ export type LobbyEvent =
   | { readonly t: 'frame'; readonly nowMs: number; readonly bytes: Uint8Array }
   | { readonly t: 'tick'; readonly nowMs: number }
   | { readonly t: 'host'; readonly nowMs: number; readonly name: string; readonly element: number; readonly pingHint: number }
+  | { readonly t: 'rehost'; readonly nowMs: number }
   | { readonly t: 'leave'; readonly nowMs: number }
   | { readonly t: 'join'; readonly nowMs: number; readonly code: string };
 
 export interface LobbyStep { readonly state: LobbyState; readonly send: readonly Uint8Array[] }
 
 export function initialLobbyState(): LobbyState {
-  return { connected: false, supported: false, mismatch: undefined, rows: [], hosted: undefined, opening: false, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
+  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
 }
 
 /** Rows to show: everyone's open games except my own. */
-export function openGames(s: LobbyState): readonly LobbyRow[] {
-  return s.hosted ? s.rows.filter((r) => r.code !== s.hosted?.code) : s.rows;
+export function openGames(s: LobbyState, nowMs?: number): readonly LobbyRow[] {
+  const mine = s.hosted?.code;
+  const fresh = nowMs === undefined ? s.rows : s.rows.filter((r) => !staleRow(s, r, nowMs));
+  return mine ? fresh.filter((r) => r.code !== mine) : fresh;
+}
+
+/** A row whose age (as listed plus time since the list) reached the room life: the relay has dropped it. */
+function staleRow(s: LobbyState, r: LobbyRow, nowMs: number): boolean {
+  return r.ageSec + Math.max(0, nowMs - s.rowsAtMs) / 1000 >= ROOM_LIFE_SEC;
 }
 
 export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): LobbyStep {
@@ -74,21 +89,25 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
   switch (e.t) {
     case 'frame': return onFrame(s, e.bytes, e.nowMs, cfg);
     case 'tick': return onTick(s, e.nowMs, cfg);
-    case 'host': {
-      if (!live(s) || s.hosted || s.opening) return { state: s, send: [] };
-      const f = encodeRoomOpen({ element: e.element, flags: cfg.flags, pingHint: e.pingHint, name: nameBytes(e.name) });
-      return f ? { state: { ...s, opening: true, expired: false, issue: undefined }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
-    }
+    case 'host': return host(s, { name: e.name, element: e.element, pingHint: e.pingHint }, cfg);
+    case 'rehost': return s.lastHost && s.expired ? host(s, s.lastHost, cfg) : { state: s, send: [] };
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
       return { state: { ...s, hosted: undefined, opening: false, expired: false }, send: [encodeRoomLeave()] };
     }
     default: {
       const code = e.code.toUpperCase();
-      if (!live(s) || s.joining || s.hosted || code.length !== 6) return { state: s, send: [] };
-      return { state: { ...s, joining: code, issue: undefined }, send: [Uint8Array.of(ROOM_JOIN_TYPE, ...Array.from(code, (c) => c.charCodeAt(0)))] };
+      const f = encodeRoomJoin(code);
+      if (!live(s) || s.joining || s.hosted || s.opening || s.match || !f) return { state: s, send: [] };
+      return { state: { ...s, joining: code, issue: undefined }, send: [f] };
     }
   }
+}
+
+function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
+  if (!live(s) || s.hosted || s.opening || s.joining) return { state: s, send: [] };
+  const f = encodeRoomOpen({ element: h.element, flags: cfg.flags, pingHint: h.pingHint, name: nameBytes(h.name) });
+  return f ? { state: { ...s, opening: true, expired: false, issue: undefined, lastHost: h }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
 }
 
 const live = (s: LobbyState): boolean => s.connected && s.supported;
@@ -96,6 +115,7 @@ const live = (s: LobbyState): boolean => s.connected && s.supported;
 function onTick(s: LobbyState, nowMs: number, cfg: LobbyConfig): LobbyStep {
   let st = s;
   if (st.hosted && nowMs >= st.hosted.expiresMs) st = { ...st, hosted: undefined, expired: true };
+  if (st.rows.some((r) => staleRow(st, r, nowMs))) st = { ...st, rows: st.rows.filter((r) => !staleRow(st, r, nowMs)) };
   if (!live(st) || st.match || nowMs < st.nextPollMs) return { state: st, send: [] };
   const f = encodeLobbyList(cfg.flags);
   return f ? { state: { ...st, nextPollMs: nowMs + LOBBY_POLL_MIN_MS }, send: [f] } : { state: st, send: [] };
@@ -104,7 +124,7 @@ function onTick(s: LobbyState, nowMs: number, cfg: LobbyConfig): LobbyStep {
 function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig): LobbyStep {
   const none = (state: LobbyState): LobbyStep => ({ state, send: [] });
   const rows = decodeLobbyRows(b);
-  if (rows) return none({ ...s, rows });
+  if (rows) return none({ ...s, rows, rowsAtMs: nowMs });
   const err = decodeFrame(b);
   if (err?.t === 'error') return none(onError(s, err.code, err.retryAfterSec, err.detail, nowMs));
   const l = decodeLobby(b);
@@ -131,8 +151,11 @@ function onError(s: LobbyState, code: number, retryAfterSec: number, detail: num
       // Unknown or expired code: a failed join drops that row; with no join pending it was my own room that went.
       if (s.joining) return { ...s, joining: undefined, issue: 'no-room', rows: s.rows.filter((r) => r.code !== s.joining) };
       return s.hosted ? { ...s, hosted: undefined, expired: true } : s;
+    case ERR_FULL:
+      // The room filled between the list and my join: drop the row, the player may pick another.
+      return s.joining ? { ...s, joining: undefined, issue: 'room-full', rows: s.rows.filter((r) => r.code !== s.joining) } : s;
     case 8: return { ...s, opening: false, issue: 'full' };
-    case 5: return { ...s, issue: 'already-open' };
+    case ERR_BUSY: return { ...s, joining: undefined, issue: 'already-open' };
     case 1: return detail === LOBBY_NAME_DETAIL ? { ...s, opening: false, issue: 'name-rejected' } : s;
     default: return s;
   }

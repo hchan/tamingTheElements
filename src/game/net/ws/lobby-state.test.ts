@@ -76,9 +76,6 @@ describe('lobby state', () => {
     const relay = new FakeLobbyRelay({ now: () => clock.t });
     const c = rig(relay, clock);
     c.push({ t: 'join', nowMs: 0, code: 'zzzzzz' });
-    // The fake relay ignores 0x22; answer as the real one does.
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }));
-    c.push({ t: 'tick', nowMs: 0 });
     expect(c.state.joining).toBeUndefined();
     expect(c.state.issue).toBe('no-room');
   });
@@ -114,5 +111,71 @@ describe('lobby state', () => {
     const s = lobbyStep(initialLobbyState(), { t: 'frame', nowMs: 0, bytes: welcome(PROTOCOL_VERSION, 0) }, cfg).state;
     expect(lobbyStep(s, { t: 'tick', nowMs: 0 }, cfg).send).toEqual([]);
     expect(lobbyStep(s, { t: 'host', nowMs: 0, name: 'x', element: 1, pingHint: 0 }, cfg).send).toEqual([]);
+  });
+
+  it('a join that lands on a just-filled room is room-full, drops the row and allows another join', () => {
+    const clock = { t: 0 };
+    const relay = new FakeLobbyRelay({ now: () => clock.t });
+    const host = rig(relay, clock); host.push({ t: 'host', nowMs: 0, name: 'duel', element: 1, pingHint: 0 });
+    const c = rig(relay, clock);
+    c.push({ t: 'tick', nowMs: 0 });
+    const code = c.state.rows[0]?.code as string;
+    c.push({ t: 'join', nowMs: 0, code: code.toLowerCase() });
+    expect(c.state.joining).toBe(code);
+    c.push({ t: 'join', nowMs: 0, code: 'ABCDEF' });
+    expect(c.state.joining).toBe(code);
+    // A second guest wins the race for the same room: the relay answers 7.
+    relay.connect().send(Uint8Array.of(0x22, ...Array.from(code, (ch) => ch.charCodeAt(0))));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: 7, retryAfterSec: 0, detail: 0 }));
+    c.push({ t: 'tick', nowMs: 0 });
+    expect(c.state.joining).toBeUndefined();
+    expect(c.state.issue).toBe('room-full');
+    expect(c.state.rows).toHaveLength(0);
+    expect(lobbyStep(c.state, { t: 'join', nowMs: 1, code: 'ABCDEF' }, cfg).send).toHaveLength(1);
+  });
+
+  it('stale rows age out by the room life, without a new list', () => {
+    const clock = { t: 0 };
+    const relay = new FakeLobbyRelay({ now: () => clock.t });
+    const host = rig(relay, clock); host.push({ t: 'host', nowMs: 0, name: 'old', element: 1, pingHint: 0 });
+    clock.t = 400_000;
+    const c = rig(relay, clock);
+    c.push({ t: 'tick', nowMs: clock.t });
+    expect(c.state.rows[0]?.ageSec).toBe(400);
+    expect(openGames(c.state, clock.t + 199_999)).toHaveLength(1);
+    expect(openGames(c.state, clock.t + 200_000)).toHaveLength(0);
+    expect(openGames(c.state)).toHaveLength(1);
+    const r = lobbyStep({ ...c.state, nextPollMs: 1e9 }, { t: 'tick', nowMs: clock.t + 200_000 }, cfg);
+    expect(r.state.rows).toHaveLength(0);
+  });
+
+  it('rehost after expiry reopens with the last request; a plain rehost is a no-op', () => {
+    const clock = { t: 0 };
+    const relay = new FakeLobbyRelay({ now: () => clock.t });
+    const h = rig(relay, clock);
+    h.push({ t: 'rehost', nowMs: 0 });
+    expect(h.conn.sent).toHaveLength(0);
+    h.push({ t: 'host', nowMs: 0, name: 'mine', element: 2, pingHint: 3 });
+    h.push({ t: 'rehost', nowMs: 0 });
+    clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
+    expect(h.state.expired).toBe(true);
+    h.push({ t: 'rehost', nowMs: clock.t });
+    expect(h.state.expired).toBe(false);
+    expect(h.state.hosted).toBeDefined();
+    expect(relay.roomCodes()).toContain(h.state.hosted?.code);
+    expect(h.state.hosted?.expiresMs).toBe(1_200_000);
+  });
+
+  it('ERROR 6 for my own room (relay expired it first) marks expired; busy clears a pending join', () => {
+    const clock = { t: 0 };
+    const h = rig(new FakeLobbyRelay({ now: () => clock.t }), clock);
+    h.push({ t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 });
+    h.conn.sent.push(encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }));
+    h.push({ t: 'tick', nowMs: 0 });
+    expect(h.state.expired).toBe(true);
+    h.push({ t: 'join', nowMs: 0, code: 'ABCDEF' });
+    h.conn.sent.push(encodeFrame({ t: 'error', code: 5, retryAfterSec: 0, detail: 0 }));
+    h.push({ t: 'tick', nowMs: 0 });
+    expect(h.state.joining).toBeUndefined();
   });
 });
