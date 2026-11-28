@@ -1,9 +1,11 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
 
-Status: TAG caption lift, 400 ms damage numbers, no empty status chips and P1/P2-free trap labels are done. Remains: hero push-apart in melee (needs a sim change; no separation logic in src/core) and a check of the remaining prop names.
+Status: TAG caption lift, 400 ms damage numbers, no empty status chips and P1/P2-free trap labels are done. Hero push-apart in melee is split out to ideas/brainstorm/qa-r3-hero-push-apart.md (sim change, no separation logic in src/core).
+
+What shipped: TAG caption lifted clear of slot text, damage numbers expire in 400 ms, empty status chips hidden, trap labels player-facing (src/game/fx/trap-fx.ts `trapLabel`: "Spike" / "Foe Spike"). Hero push-apart was split out.
 
 # Action-bar TAG label overlaps slot text; prop labels read as debug; heroes stack
 
@@ -15,4 +17,4 @@ Done 2026-11-13: TAG caption lifted clear of slot text, damage numbers expire in
 
 ## Progress
 
-- Trap labels no longer carry the "P1"/"P2" prefix: the first side's trap reads "Spike", the other's "Foe Spike" (trap-fx.ts `trapLabel`; unit and arcade-trap e2e updated). Push-apart stays open (sim).
+- Trap labels no longer carry the "P1"/"P2" prefix: the first side's trap reads "Spike", the other's "Foe Spike" (trap-fx.ts `trapLabel`; unit and arcade-trap e2e updated). Push-apart stays open (sim), now tracked in ideas/brainstorm/qa-r3-hero-push-apart.md.
