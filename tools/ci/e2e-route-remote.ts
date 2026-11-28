@@ -12,6 +12,8 @@ import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
 
 const FLAKE_SUMMARY = '.scratch/pc-flake-summary.json';
+/** Where specs write screenshots on the PC when the caller set SHOT_DIR; fetched into out/fetch and copied to the local SHOT_DIR. */
+export const PC_SHOT_DIR = '.scratch/pc-shots';
 
 const TROUBLE = /EXITED|unresponsive|gave up|port in use|parent gone/;
 /** The preview-server log lines (tools/ci/e2e-server.ts) from this run that say the server itself had trouble: at most 10. */
@@ -83,7 +85,7 @@ export const newId = (lane: LaneName, now = new Date()): string =>
   `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
 /** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan): JobSpec {
+export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
   const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
@@ -93,13 +95,29 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {},
-    fetch: flake ? [...p.fetch, FLAKE_SUMMARY] : p.fetch,
+    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}) },
+    fetch: [...p.fetch, ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
     preflight: true,
     direct: !flake,
   };
   if (p.workers !== undefined) spec.workers = p.workers;
   return spec;
+}
+
+/** Copy screenshots the job saved (fetched under fetch/<PC_SHOT_DIR>) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
+export function copyShots(dir: string, env: Env): number {
+  const want = env['SHOT_DIR']?.trim();
+  const src = join(dir, 'fetch', PC_SHOT_DIR);
+  if (!want || !existsSync(src)) return 0;
+  const dest = resolve(resolve(dir, '..', '..', '..'), want);
+  mkdirSync(dest, { recursive: true });
+  let n = 0;
+  for (const f of readdirSync(src)) {
+    if (!statSync(join(src, f)).isFile()) continue;
+    copyFileSync(join(src, f), join(dest, f));
+    n++;
+  }
+  return n;
 }
 
 function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env): void {
@@ -116,6 +134,8 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
       copyFileSync(jsonPath, to);
     }
   } else w(`PC e2e ${id} ${sha.slice(0, 7)} ${lane} x${String(workers)}: no results.json (state ${st.state}, rc ${String(st.rc)})\n`);
+  const shots = copyShots(dir, env);
+  if (shots > 0) w(`screenshots: ${String(shots)} copied to ${env['SHOT_DIR'] ?? ''}\n`);
   const rp = join(dir, 'report.md');
   if (existsSync(rp)) w(`${readFileSync(rp, 'utf8').split('\n')[0] ?? ''}\nreport: .scratch/remote-e2e/${id}/report.md\n`);
   const hp = join(dir, 'health.csv');
@@ -144,7 +164,7 @@ const refuseInteractive = (p: Parsed): void => {
 };
 
 /** Build the job dir (snapshot, spec, scripts, meta.json) shared by the direct and the queue path. */
-function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
+function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number, shots = false): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
   const dir = resolve(cwd, '.scratch', 'remote-e2e', id);
   const jobDir = join(dir, 'job');
   mkdirSync(jobDir, { recursive: true });
@@ -154,7 +174,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec(p, id, lane, source);
+  const spec = buildSpec(p, id, lane, source, shots);
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);
@@ -172,7 +192,7 @@ export async function runRemote(p: Parsed, env: Env, cwd: string, d: Deps, signa
   const note = o.note ?? {};
   note.id = id;
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec);
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec, !!env['SHOT_DIR']?.trim());
   note.stage = 'upload';
   const sub = await pc.submit(d.remote, id, jobDir);
   delete note.stage;
@@ -231,7 +251,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   const lane: LaneName = 'full';
   const id = newId(lane);
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id);
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim());
   const mb = dirBytes(jobDir) / 1048576;
   const cap = d.rawCapMb ?? 1024;
   if (mb > cap) throw new UsageError(`job dir is ${mb.toFixed(0)} MB, over the ${String(cap)} MB cap`);
