@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 source: qa-r120-findings
 ---
