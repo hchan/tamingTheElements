@@ -1,6 +1,7 @@
 # QA r117 findings (ranked)
 
-status: in-progress
+status: done
+shipped: triage 2026-11-27 (idea-b49): items 1, 2, 4, 5, 7, 8 fixed on main; 3 tracked in qa-r118 N1; 11 tracked in qa-r123 and qa-r124; 9 superseded by qa-r124 (water reads with ice and hazard marks); no new idea files
 triaged: c (2026-11-21; fixed: help chips, first-run hint, More-below pill, hit-stop exists. Plan in order: 1 view-only: smaller hit burst + target flash (pose-vfx.ts:232), super cut-in damage number depth vs sub-label, FIGHT banner offset when close; 2 HUD vs picker life scale (bars.ts:279 vs hero-info.ts:193); 3 water stage props (terrain-ambient.ts, needs art-director); 4 AI footsies approach, src/core/agents, sim+golden+balance impact, Opus plan first)
 added: 2026-11-19
 
@@ -43,4 +44,4 @@ Checked against main (b4d6873a): all three view-only items of the triage plan ar
 - Smaller hit burst (item 5): `IMPACT_SIZE = 72` in `src/game/fx/impact-view.ts`, alpha fade; target flash/recoil in `character-view.ts`.
 - Super cut-in damage number depth (item 7): ac684905c (`tte.cutBand`, `cutNumberFadeOf`, test `cut-numbers.test.ts`), also recorded in qa-r119-findings.md; status chips skip the band (6e425efe).
 - FIGHT banner offset when close (item 8): 66a1708e (banner dims while a fighter sits under it), c483d098 (banner ends shortly after the first hit), e2e settle fix f513281f.
-Item 4 (HUD vs picker life scale) is already fixed, see above. Still open: water stage props (3, needs art-director), AI footsies (4, sim work, Opus plan first). File stays in brainstorm.
+Item 4 (HUD vs picker life scale) is already fixed, see above. Still open: water stage props (3, needs art-director), AI footsies (4, sim work, Opus plan first). File moved to done (idea-b49, 2026-11-27).
