@@ -37,6 +37,60 @@ function heldButtons(): Set<number> {
   return held;
 }
 
+function buildTable(): { table: HTMLElement; body: HTMLElement } {
+  const table = el('table', 'keyBindingTable');
+  const caption = el('caption', undefined, 'Gamepad controls');
+  caption.className = 'srOnly';
+  table.append(caption);
+  const head = el('tr');
+  for (const h of ['Action', 'Button']) {
+    const th = el('th', undefined, h);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const thead = el('thead');
+  thead.append(head);
+  const body = el('tbody');
+  table.append(thead, body);
+  return { table, body };
+}
+
+/** The stick-deadzone slider, its help text and its reset button; announces the reset through `status`. */
+function deadzoneBox(status: HTMLElement): HTMLElement {
+  const dzLabel = el('label', 'settingsOption', 'Stick deadzone: ');
+  const dz = el('input');
+  dz.type = 'range';
+  dz.id = 'padDeadzone';
+  dz.min = String(PAD_DEADZONE_MIN);
+  dz.max = String(PAD_DEADZONE_MAX);
+  dz.step = '0.05';
+  const dzText = el('span');
+  const showDz = (v: number): void => {
+    dz.value = String(v);
+    const pct = `${String(Math.round(v * 100))} percent`;
+    dz.setAttribute('aria-valuetext', pct);
+    dzText.textContent = ` ${pct}`;
+  };
+  showDz(getPadDeadzone());
+  dz.addEventListener('input', () => {
+    setPadDeadzone(Number(dz.value), true);
+    showDz(getPadDeadzone());
+  });
+  const dzHelp = el('p', undefined, 'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.');
+  const dzReset = el('button', 'menuButton', 'Reset stick deadzone');
+  dzReset.type = 'button';
+  dzReset.id = 'resetPadDeadzone';
+  dzReset.addEventListener('click', () => {
+    setPadDeadzone(PAD_DEADZONE_DEFAULT, true);
+    showDz(getPadDeadzone());
+    status.textContent = 'Stick deadzone reset to 40 percent.';
+  });
+  dzLabel.append(dz, dzText);
+  const dzBox = el('div');
+  dzBox.append(dzLabel, dzHelp, dzReset);
+  return dzBox;
+}
+
 /**
  * The gamepad part of the controls screen: one button per action; activate it (Enter or Space or a click), then press the
  * new button on the pad. Everything is announced in words through its own status region; Escape cancels, Tab leaves.
@@ -55,20 +109,7 @@ export function padBindingsSection(): PadSection {
   );
   const status = el('div', 'menuStatus');
   status.setAttribute('role', 'status');
-  const table = el('table', 'keyBindingTable');
-  const caption = el('caption', undefined, 'Gamepad controls');
-  caption.className = 'srOnly';
-  table.append(caption);
-  const head = el('tr');
-  for (const h of ['Action', 'Button']) {
-    const th = el('th', undefined, h);
-    th.scope = 'col';
-    head.append(th);
-  }
-  const thead = el('thead');
-  thead.append(head);
-  const body = el('tbody');
-  table.append(thead, body);
+  const { table, body } = buildTable();
 
   const save = (next: PadOverrides): void => {
     overrides = next;
@@ -155,37 +196,7 @@ export function padBindingsSection(): PadSection {
   });
 
   render();
-  const dzLabel = el('label', 'settingsOption', 'Stick deadzone: ');
-  const dz = el('input');
-  dz.type = 'range';
-  dz.id = 'padDeadzone';
-  dz.min = String(PAD_DEADZONE_MIN);
-  dz.max = String(PAD_DEADZONE_MAX);
-  dz.step = '0.05';
-  const dzText = el('span');
-  const showDz = (v: number): void => {
-    dz.value = String(v);
-    const pct = `${String(Math.round(v * 100))} percent`;
-    dz.setAttribute('aria-valuetext', pct);
-    dzText.textContent = ` ${pct}`;
-  };
-  showDz(getPadDeadzone());
-  dz.addEventListener('input', () => {
-    setPadDeadzone(Number(dz.value), true);
-    showDz(getPadDeadzone());
-  });
-  const dzHelp = el('p', undefined, 'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.');
-  const dzReset = el('button', 'menuButton', 'Reset stick deadzone');
-  dzReset.type = 'button';
-  dzReset.id = 'resetPadDeadzone';
-  dzReset.addEventListener('click', () => {
-    setPadDeadzone(PAD_DEADZONE_DEFAULT, true);
-    showDz(getPadDeadzone());
-    status.textContent = 'Stick deadzone reset to 40 percent.';
-  });
-  dzLabel.append(dz, dzText);
-  const dzBox = el('div');
-  dzBox.append(dzLabel, dzHelp, dzReset);
+  const dzBox = deadzoneBox(status);
   node.append(heading, help, table, reset, dzBox, status);
   return {
     node,
