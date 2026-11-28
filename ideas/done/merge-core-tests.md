@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -15,3 +15,5 @@ Test-only files added under src/core, no sim code or goldens changed. Touches sr
 - wt-gap-data2 (8ef9ce12, queued): quakeRingSide, SUPER_SPECS, superOf.
 
 Next step: merge via merge:queue (gate:fast after).
+
+What shipped: cherry-picked the six gap-core/gap-data2 test-only commits (7 test files, 43 tests); gap-core8 file renamed to agent-state-rng.test.ts because main already had agent-state.test.ts.
