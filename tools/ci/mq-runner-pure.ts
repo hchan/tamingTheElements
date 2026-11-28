@@ -6,6 +6,16 @@
 import { EXIT_NEW_RED } from './merge-queue-pure';
 
 export const EXIT_CONFLICT = 4;
+/** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
+export const EXIT_STALE_BASE = 8;
+/** A branch whose base is more than this many first-parent commits behind main is refused (estimate, not measured). */
+export const MAX_BASE_BEHIND = 100;
+
+/** Git args for the stale check: exit 0 when `main~MAX` is an ancestor of the branch (base fresh enough), 1 when stale. */
+export const staleBaseArgs = (branch: string, max: number = MAX_BASE_BEHIND): string[] => ['merge-base', '--is-ancestor', `main~${String(max)}`, branch];
+
+/** `git merge-base --is-ancestor` status: 0 fresh, 1 stale; any other status (e.g. main shorter than max) is treated as fresh. */
+export const isStaleBase = (status: number | null): boolean => status === 1;
 
 export const queueBranch = (line: string): string => line.split('\t')[0] as string;
 
@@ -25,7 +35,7 @@ export function dedupeQueue(lines: readonly string[]): string[] {
 
 export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
 
-const WHY: Record<number, string> = { [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge' };
+const WHY: Record<number, string> = { [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main`, [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge' };
 
 /**
  * ready.md text to append for a failed merge (rc 4 or 7), or '' when rc needs no brief or the slug is already listed.
