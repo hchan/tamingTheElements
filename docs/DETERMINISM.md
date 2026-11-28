@@ -110,7 +110,7 @@ never KOs and skips invulnerable fighters; tide and gust move a fighter by whole
 no block (`SimState.arcade` is empty), so its hashes are unchanged (header only); the Arcade goldens and both Arcade
 balance baselines were re-recorded.
 
-SIM_VERSION 98 (stun immunity, `stunImmune` in `arcade/stun.ts`, gated in `arcade/hit.ts`) adds no state: for `STUN_IMMUNE_TICKS` (20) game ticks
+SIM_VERSION 98 (stun immunity, `stunImmune` in `arcade/stun.ts`, gated in `arcade/hit.ts`) adds no state: for `STUN_IMMUNE_TICKS` (30; 20 when added in 98, retuned in 117) game ticks
 after a stun ends (natural end or cap recovery, read from the stored `stunUntil`) a plain hit keeps its damage and knockback but starts no stun;
 parry, guard break and supers keep theirs. Classic is untouched; the Arcade goldens and both Arcade balance baselines were re-recorded.
 SIM_VERSION 55 (AI only) lets the scripted AI see the hazard (`ArcadeView.hazard`) and step out of its box during the
