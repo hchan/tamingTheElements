@@ -322,17 +322,14 @@ export const WEATHER_RANGED_KINDS: readonly string[] = ['range', 'omni'];
 export const WEATHER_RECOVERY_TICKS = 16;
 export const METER_WEATHER = 50;
 /**
- * Secondary effects by weather kind - 1 (FUN-DESIGN 2.14). No system reads these rows (WEATHER_EFFECTS_ON is false);
- * weather-rules.test.ts pins them. Sun and Rain are covered elsewhere: the Sun cast frees every Snag rope (snag.ts
- * freeAllRoots) and, with withCrowdControl, blocks and thaws Iced (cc.ts) instead of a faster melt; the Rain cast
- * douses burning with withOverTime (over-time.ts douseAllBurn). Sandstorm (projectiles 900 pm) and Gale (knockback
- * 1100 pm) are not wired: idea weather-secondary-effects. Eclipse has none.
+ * Secondary effects by weather kind (FUN-DESIGN 2.14). Sun and Rain act elsewhere: the Sun cast frees every Snag rope
+ * (snag.ts freeAllRoots) and, with withCrowdControl, blocks and thaws Iced (cc.ts); the Rain cast douses burning with
+ * withOverTime (over-time.ts douseAllBurn). Sandstorm: a projectile spawned while it is up flies at this share of its
+ * speed (per mille; shots already in flight keep theirs). Gale: every knockback set while it is up is this share
+ * stronger (per mille, applied before the size weight). Both teams, Arcade only (SIM_VERSION 123). Eclipse has none.
  */
-export const WEATHER_EFFECTS_ON = false;
-export const WEATHER_EFFECTS = [
-  { effect: 'meltFreezeTicks', value: 10 }, { effect: 'extinguishBurn', value: 1 },
-  { effect: 'projectileSpeedPm', value: 900 }, { effect: 'knockbackPm', value: 1100 }, { effect: 'none', value: 0 },
-] as const;
+export const SANDSTORM_SHOT_SPEED_PM = 900;
+export const GALE_KNOCKBACK_PM = 1100;
 
 /**
  * Tag team (FUN-DESIGN 2.6, WP 19), in game ticks. A tag (the swap keys) needs the active character free (`isFree`, and

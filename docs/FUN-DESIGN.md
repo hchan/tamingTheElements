@@ -629,8 +629,8 @@ matchup becomes something to play around instead of a fixed loss.
   air down; Gale air up / earth down; Eclipse void up and every other element x1.0 (void stays neutral, it only
   rewards the void side). Side effects as built: the Sun cast frees every Snag rope (2.20) and, with flag
   withCrowdControl, no hero can be Iced under Sun and the Sun thaws Iced (in place of the planned faster melt); the
-  Rain cast puts out burning with flag withOverTime. Sandstorm slowing projectiles by 10 percent and Gale pushing
-  knockback 10 percent further are still unread `WEATHER_EFFECTS` rows (idea weather-secondary-effects).
+  Rain cast puts out burning with flag withOverTime. Sandstorm slows projectiles spawned under it to 900 pm of their speed and Gale
+  makes every knockback 1100 pm (before the size weight) from SIM_VERSION 123 (`SANDSTORM_SHOT_SPEED_PM`, `GALE_KNOCKBACK_PM`).
 - **Fairness:** both teams feel the weather; the favoured side is whoever matches it, so counter-weather is a real
   answer (the weak side can swap weather with its own cast once off cooldown). Weather never changes who wins a
   mirror match.
@@ -653,9 +653,9 @@ matchup becomes something to play around instead of a fixed loss.
   attacker's element (favoured `* 1200 / 1000`, counter `* 1000 / 1200`, which is exactly /1.2 up to one IEEE rounding,
   not an 833 pm approximation; anything else untouched), then the combo or chip scale; it covers every Arcade hit
   (projectiles, melee, supers, guarded chip), not damage over time or heals. The round reset ends the weather
-  (`weatherEnded` before `roundStarted`) and clears every weather cooldown (the entity block reset). Secondary effects
-  are `WEATHER_EFFECTS` rows with `WEATHER_EFFECTS_ON = false`: no system reads them yet (2026-11-17: the Sun and
-  Rain extras were built in other systems instead, see the Effect bullet above).
+  (`weatherEnded` before `roundStarted`) and clears every weather cooldown (the entity block reset). Secondary effects:
+  the Sun and Rain extras live in other systems (Effect bullet above); Sandstorm (spawn-time shot speed 900 pm,
+  `projectile.ts`) and Gale (`setKnockback` 1100 pm, `knockback.ts`) are read from the cast weather slot (v123).
 - Measured (scratch run of `funReport --all`, 8 seeds, 528 Arcade matches, scripted vs scripted, the AI wrapped to
   press weather whenever it can): with no weather the per-race win-rate spread is 82.9 pp (Ishimi 10.2%, Pax 8.0%,
   Sindarosa 90.9%); with both sides casting it is 85.2 pp (4.4 casts per match, median match 29.4 s vs 29.7 s). With

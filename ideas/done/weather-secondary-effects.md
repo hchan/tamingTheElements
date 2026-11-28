@@ -1,7 +1,9 @@
 ---
-status: idea
+status: done
 added: 2026-11-17
 ---
+
+Result (2026-11-28, SIM_VERSION 123): Sandstorm shots 900 pm at spawn and Gale knockback 1100 pm before size weight, both teams, Arcade only; WEATHER_EFFECTS table replaced by two constants; Classic bit-identical.
 
 # Weather secondary effects: Sandstorm and Gale
 

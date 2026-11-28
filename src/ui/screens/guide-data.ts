@@ -180,7 +180,7 @@ export interface WeatherCard {
 
 /** Weather names by `Weather` kind - 1 (sun, rain, sandstorm, gale, eclipse), index-matched to WEATHER_ELEMENTS. */
 const WEATHER_NAMES: readonly string[] = ['Sun', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'];
-const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', '', '', '', 'Only Void fighters are touched.'];
+const WEATHER_EXTRA: readonly string[] = ['Burns every Snag rope.', '', 'Shots fly slower.', 'Hits knock fighters farther.', 'Only Void fighters are touched.'];
 
 /** One card per weather, favoured and countered elements and multipliers from WEATHER_ELEMENTS and WEATHER_PM. */
 export function weatherCards(): readonly WeatherCard[] {

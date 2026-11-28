@@ -260,6 +260,8 @@ SIM_VERSION 121 (Arcade only; Classic bit-identical): the Hard AI melee wall hol
 
 SIM_VERSION 122 (Arcade only; Classic bit-identical): morblass-only super damage scale, `ARCADE_SUPER_PM` morblass 800 (`src/core/sim/arcade-numbers.ts`; Hailstorm wave damage x0.8, every other hero keeps 1000, `damagePm` and life untouched). Goldens that include a morblass super and the Arcade 1v1/full-roster/2v2 baselines are re-recorded because Arcade behaviour changed on purpose; Classic goldens change only in the simVersion header. Details: docs/BALANCE.md "Morblass super scale (SIM_VERSION 122)".
 
+SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A projectile spawned while the cast weather is Sandstorm gets `speed * SANDSTORM_SHOT_SPEED_PM / 1000` (900; `spawnBulletId`, spawn time only, exact float like `damagePm`, `vx`/`vy` follow the scaled speed). `setKnockback` under Gale uses `Math.trunc(speedQ4 * GALE_KNOCKBACK_PM / 1000)` (1100) before the size weight; `setLunge` is untouched. Both teams. The unread weather effects table and its switch are removed. Goldens `arcade-weather` and `arcade-roster24-b2` change; every other golden changes only in the simVersion header; the three Arcade baselines are re-recorded. Details: docs/BALANCE.md "Weather side effects (SIM_VERSION 123)".
+
 ## Changing the contract or data
 
 Any change to this contract, to a system or its order in `src/core/sim/step.ts`, to a state layout, or to any sim data value
