@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-20
 ---
 
@@ -32,3 +32,5 @@ Update 2026-11-20 (phone-drop-2): the touch-button overlay was NOT removed. touc
 Update 2026-11-20 (phone-css): main/12-phone-landscape.css and 18-phone-targets.css are gone: kept blocks (720p menu, Help cards, pointer:coarse targets, 1v1 heroAdd) moved to 12-short-window-help.css and 18-touch-targets.css; all max-height:500px phone blocks deleted.
 
 Update 2026-11-26 (phone-css-2): removed the remaining phone-only media blocks (coarse+landscape fullscreen toggle in 01-base, first-run landscape strip and portrait cards in 09, portrait Fight pin in 19, landscape Tour stage chip in 22). Still open: portrait-play.ts viewport rework (10 importers), touch-overlay/touch-controls (needs owner call), coarse JS branches (Hud, main, first-run-hint, pause-dialog), other coarse CSS (guide, help, 02, 08, 18).
+
+Status: partly built: touch-stick/strike, portrait-play.css, phone CSS blocks removed; remains: src/game/boot/portrait-play.ts (imported by 10 files), touch-controls/touch-overlay (still wired to desktop flows), coarse-pointer branches.

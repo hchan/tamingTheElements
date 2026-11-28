@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -26,3 +26,5 @@ Source finding: `ideas/brainstorm/melee-wall-hold-drawn-overlap.md`. Plan notes 
 3. Balance (one at a time, load1 < 15, estimates): wallpin 1-3 min; `pnpm sim:match --ruleset arcade --ai-level 4 --tournament --seeds 16 --json` on main then the worktree, 10-20 min each (paired seeds; seed noise ~5 pp per race); `fun:report` if it supports level 4; `balance:compare --ruleset arcade` expecting +0.0 pp. Accept: no hero leaves 35-65, mean |delta| < 1.5 pp, wide-melee `overlapAtWall48` ~0, median KO moves < 1 s, stalemates do not rise. `TTE_MODS` cannot set the wall-hold constants (module-level consts): A/B needs two worktrees.
 4. Builder split: B1 code + tests (`arcade-ai.ts`, `arcade.ts`, `size.ts`, `step-apart.test.ts`, `arcade-wall.test.ts`, repo pin test, probe), gate:fast only; B2 read-only measurement; B3 `version.ts` bump + `docs/DETERMINISM.md` + `docs/BALANCE.md` (one agent owns the shared files); B4 night re-record (`golden:record`, only if some fixture uses Hard: `git grep AI_HARD tests/fixtures`; header-only for the rest) with the stated reason; B5 band tests only if numbers moved.
 - Commit reason draft: "SIM_VERSION 121, Arcade only (Classic hashes unchanged): Hard AI melee wall-hold distance now includes a per-hero drawn-overhang allowance so wide sprites no longer visibly overlap at walls; Normal-level baselines untouched; goldens re-recorded for the simVersion header; Hard-only pins re-pinned if moved."
+
+Shipped: cdd689df8 (SIM_VERSION 121, CHARACTER_DRAWN_EXTRA_PX in src/core/data/size.ts; goldens re-recorded) (triaged 2026-11-27)

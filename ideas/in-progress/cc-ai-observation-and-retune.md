@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-15
 ---
 
@@ -12,3 +12,5 @@ CB0-CB5 are merged with `withCrowdControl` off by default (`?ff=cc` turns it on 
 - Add a `ccResisted` (DR) case to the `arcade-cc` golden.
 - Only then flip the default: SIM_VERSION bump, re-record goldens and baselines with the reason.
 - View lane CA3-CA7 still to do (poses, overlay, strips).
+
+Status: partly built: selfCc/foeCc observation fields and src/core/agents/scripted-ai/arcade-ai-cc.ts exist; remains: retune DAZE_TICKS/DR, ccResisted golden case, default-on flip, view lane CA3-CA7.
