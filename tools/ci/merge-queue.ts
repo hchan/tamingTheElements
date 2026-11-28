@@ -7,6 +7,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { releaseClaims } from './pool-check';
 import { cheapCheckSteps, EXIT_MERGE_LOCKED, flagExists, isFrozen, lockRootFor, postMergeMode, riskLaneLine, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -155,6 +156,7 @@ async function mergeLocked(args: Args): Promise<number> {
   }
   const g = { status };
   console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? 'pass' : 'FAIL'}; not pushed`);
+  if (g.status === 0) releaseClaims(lockRootFor(common), args.branch); // S15: free this branch's shared-file/sim claims
   if (g.status === 0 && args.cleanup) {
     const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
     const path = wt?.match(/^worktree (.+)$/m)?.[1];

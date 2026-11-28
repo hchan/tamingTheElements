@@ -1,0 +1,140 @@
+/**
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
+ * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
+ * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
+ * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
+ * 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { lockRootFor } from './merge-queue-pure';
+
+export const EXIT_DONE = 10;
+export const EXIT_SHARED_BUSY = 11;
+export const EXIT_SIM_BUSY = 12;
+export const CLAIM_STALE_MS = 6 * 3600_000;
+export const POOL_FLAG = '.claude/agent-pool.on';
+/** Files only one builder may edit at a time. */
+export const SHARED_FILES: readonly string[] = [
+  'package.json', 'pnpm-lock.yaml', 'src/core/index.ts', 'docs/REPO-MAP.md', 'docs/TESTING.md', 'ideas/README.md',
+  'tools/ci/size-budget.json', 'tools/ci/offload-routes.json', 'tools/ci/known-red.json', 'src/game/assets/manifest.generated.json',
+];
+const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
+
+export interface Claim { slug: string; worktree: string; since: number }
+export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean }
+
+export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boolean => b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
+const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
+const claimsDir = (root: string): string => join(root, 'claims');
+
+export function readClaims(root: string, now: number): Map<string, Claim> {
+  const out = new Map<string, Claim>();
+  const dir = claimsDir(root);
+  if (!existsSync(dir)) return out;
+  for (const f of readdirSync(dir)) {
+    try {
+      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim & { key: string };
+      if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
+      else rmSync(join(dir, f), { force: true });
+    } catch { /* unreadable claim: ignore */ }
+  }
+  return out;
+}
+
+/** Keys a brief needs: its shared files (explicit plus any SHARED_FILES in `files`) and `sim`. */
+export function neededKeys(b: Brief): string[] {
+  const shared = new Set([...b.shared, ...b.files.filter((f) => SHARED_FILES.includes(f))]);
+  return [...shared, ...(isSimBrief(b) ? ['sim'] : [])];
+}
+
+/** Pure: exit code for the lock rules (0 free, 11 shared busy, 12 sim busy). Own claims never block. */
+export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>): { code: number; busy?: string } {
+  let busy: string | undefined;
+  for (const k of neededKeys(b)) {
+    const c = claims.get(k);
+    if (!c || c.slug === b.slug) continue;
+    if (k === 'sim') return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}` };
+    busy ??= `${k} held by ${c.slug}`;
+  }
+  return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
+}
+
+export function writeClaims(root: string, b: Brief, worktree: string, now: number): void {
+  mkdirSync(claimsDir(root), { recursive: true });
+  for (const k of neededKeys(b)) {
+    writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
+  }
+}
+
+/** Releases every claim held by `slug` (a branch name with a `wt-` prefix matches too). Used by merge:queue. */
+export function releaseClaims(root: string, slug: string): void {
+  const dir = claimsDir(root);
+  if (!existsSync(dir)) return;
+  for (const f of readdirSync(dir)) {
+    try {
+      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim;
+      if (c.slug === slug || `wt-${c.slug}` === slug) rmSync(join(dir, f), { force: true });
+    } catch { /* ignore */ }
+  }
+}
+
+export type Git = (args: string[]) => string;
+
+/** Pure-ish done check through an injected git runner and fs probe. Returns the reason, or undefined when not done. */
+export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean): string | undefined {
+  if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
+  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l));
+  if (merges.length) return `merge on main: ${merges[0]}`;
+  for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
+  return undefined;
+}
+
+export interface Parsed { brief: Brief; probes: string[]; claim: boolean; force: boolean }
+export function parseArgs(argv: readonly string[]): Parsed | undefined {
+  const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  let slug: string | undefined;
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, claim: false, force: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    if (a === '--files') o.files = list(argv[++i]);
+    else if (a === '--shared') o.shared = list(argv[++i]);
+    else if (a === '--probe') o.probes = list(argv[++i]);
+    else if (a === '--sim') o.sim = argv[++i] === 'yes';
+    else if (a === '--claim') o.claim = true;
+    else if (a === '--force') o.force = true;
+    else if (!a.startsWith('--') && !slug) slug = a;
+    else return undefined;
+  }
+  if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
+  return { brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
+}
+
+const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
+
+function main(): number {
+  const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
+    console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
+    return 0;
+  }
+  if (process.argv[2] === '--locks') {
+    console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
+    return 0;
+  }
+  const p = parseArgs(process.argv.slice(2));
+  if (!p) {
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks');
+    return 2;
+  }
+  const root = lockRootFor(common);
+  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
+  const v = done ? { code: EXIT_DONE, busy: undefined } : lockVerdict(p.brief, readClaims(root, Date.now()));
+  if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
+  console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
+  return v.code;
+}
+
+if (process.argv[1]?.endsWith('pool-check.ts')) process.exit(main());
