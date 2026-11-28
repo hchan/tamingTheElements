@@ -44,6 +44,7 @@
     "battle-teardown.spec.ts": "P0",
     "callout-pop-lanes.spec.ts": "P2",
     "cast-tint.spec.ts": "P2",
+    "clash-halo-shot.spec.ts": "P2",
     "cc-fx.spec.ts": "P2",
     "cinematic-keys.spec.ts": "P1",
     "cinematic-teardown.spec.ts": "P0",

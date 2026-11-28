@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -18,3 +18,7 @@ Run: e2e router, `tests/e2e/zz-clash-shot.spec.ts` (throwaway, not committed), 2
 - Earth pair (Rokcore vs Cyclonius): Rokcore reads clearly. Cyclonius is a tornado, so his silhouette is the vortex by design. Rokcore threw Pellet, Cyclonius had a live tornado, but no clash burst appeared.
 
 So no clash was actually captured; the clash-halo question is still unverified. Next: pick projectile pairs that overlap on the same tick (e.g. both primaries at a short gap) and retake the pair.
+
+## Shipped 2026-11-28 (qa-r109-clash-halo-check)
+
+Captured real clashes (the projectile count drops after two were live) in Arcade for Sindarosa vs Rokcore, Rokcore vs Cyclonius and Sindarosa vs Cyclonius, via `tests/e2e/clash-halo-shot.spec.ts` (long gate: visual; it fails if no clash burst is captured). Screenshots in `.scratch/clash-shots/` (gitignored). Both silhouettes read in every pair: the burst ring is 36 px, the damage numbers sit above the heads, not on the bodies, and the defence rings are dimmed by `CLASH_DIM`. Cyclonius is a vortex by design. No vortex fade needed, no code change. Idea closed.
