@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: "Already on main before this pass (64a0cd82: ELEMENT_TINT[0] void violet drives the action-bar chip edge, pinned in action-bar.test.ts); no separate cast bar exists in src, so nothing further to build."
 added: 2026-11-27
 ---
 
