@@ -1,7 +1,7 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
- * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0) or `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
+ * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug>` lines for launchable brainstorm ideas (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
@@ -112,7 +112,22 @@ export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (re
   return undefined;
 }
 
-const readOnMain = (rel: string): string | undefined => {
+/** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
+export function nextOutput(ready: string | undefined, candidates: readonly string[]): string {
+  if (ready) return ready;
+  return candidates.length ? candidates.map((s) => `candidate ${s}`).join('\n') : 'none';
+}
+
+/** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
+export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean): string[] {
+  const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
+  const bs = names(join(top, 'ideas/brainstorm')).map((slug) => ({ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }));
+  const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
+  const claimed = new Set([...claims.values()].map((c) => c.slug));
+  return launchableIdeas(bs, taken, claimed, simHold);
+}
+
+const readOnMain =(rel: string): string | undefined => {
   try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
 };
 
@@ -166,8 +181,11 @@ function main(): number {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
       return doneReason(r.slug, r.probe, git, existsSync) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
-    console.log(next ? next.slug : 'none');
-    return next ? 0 : 1;
+    if (next) { console.log(next.slug); return 0; }
+    const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
+    const cands = brainstormCandidates(top, claims, simHoldActive(top));
+    console.log(nextOutput(undefined, cands));
+    return cands.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
     const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
