@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-18
+sim: no (protocol frame, src/core/net, fake service) | size: medium | blocked-by: backend service support for rematch pairing
 ---
 
 # Online quick match: rematch with the same opponent

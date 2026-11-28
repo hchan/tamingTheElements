@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: no (training UI and replay tooling) | size: medium | blocked-by: mvc-variable-assist
 ---
 
 # Assist and team training

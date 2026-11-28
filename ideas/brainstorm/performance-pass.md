@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-16
+sim: no (profiling; sim changes unlikely) | size: medium | blocked-by: none
 ---
 
 # Performance pass (frame time, memory, mobile)

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (new guard action; SIM_VERSION bump; goldens/balance) | size: medium | blocked-by: design pass; hard-corner-release.md
 ---
 
 # MvC pushblock / corner escape
