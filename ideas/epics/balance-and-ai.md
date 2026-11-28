@@ -11,7 +11,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 - [balance-outliers](../brainstorm/balance-outliers.md)
 - [lavax-morblass-and-team-findings](../brainstorm/lavax-morblass-and-team-findings.md)
-- [lavax-team-weakness](../brainstorm/lavax-team-weakness.md)
+- [lavax-team-weakness](../in-progress/lavax-team-weakness.md)
 - [wispera-team-dominance](../done/wispera-team-dominance.md)
 - [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md)
 - [team-harness-random-partners](../done/team-harness-random-partners.md)
@@ -38,7 +38,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-1 Team synergy harness and findings
 
-- Members: [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md), [team-harness-random-partners](../done/team-harness-random-partners.md), [lavax-morblass-and-team-findings](../brainstorm/lavax-morblass-and-team-findings.md), [lavax-team-weakness](../brainstorm/lavax-team-weakness.md)
+- Members: [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md), [team-harness-random-partners](../done/team-harness-random-partners.md), [lavax-morblass-and-team-findings](../brainstorm/lavax-morblass-and-team-findings.md), [lavax-team-weakness](../in-progress/lavax-team-weakness.md)
 - Size: M
 - Shared files: tools/sim/*, tests/ (harness only)
 - Flags: PC-offloadable; not sim-changing until a data tweak follows (that tweak is a separate SIM bundle)
