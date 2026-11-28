@@ -107,6 +107,23 @@ function fixedKeysTable(): HTMLTableElement {
 
 type Capture = { action: GameAction; slot: number } | null;
 
+function appendHeader(page: HTMLElement): void {
+  page.append(el('h1', 'heading', 'Key Bindings'));
+  // Back first, in the sticky top bar (as on Settings): 60 controls follow, so Back must not be the last Tab stop.
+  const back = el('a', 'menuLink', 'Back');
+  back.setAttribute('href', '#main');
+  const bar = el('div', 'settingsBar');
+  bar.append(back);
+  page.append(bar);
+  page.append(
+    el(
+      'p',
+      undefined,
+      'Choose an action key to change it, then press the new key. Escape cancels; Backspace clears an alternate key.',
+    ),
+  );
+}
+
 export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
@@ -118,20 +135,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       let capture: Capture = null;
       const page = el('div', 'menuPage');
       node = page;
-      page.append(el('h1', 'heading', 'Key Bindings'));
-      // Back first, in the sticky top bar (as on Settings): 60 controls follow, so Back must not be the last Tab stop.
-      const back = el('a', 'menuLink', 'Back');
-      back.setAttribute('href', '#main');
-      const bar = el('div', 'settingsBar');
-      bar.append(back);
-      page.append(bar);
-      page.append(
-        el(
-          'p',
-          undefined,
-          'Choose an action key to change it, then press the new key. Escape cancels; Backspace clears an alternate key.',
-        ),
-      );
+      appendHeader(page);
       const status = el('div', 'menuStatus');
       status.setAttribute('role', 'status');
       const table = bindingTableShell();

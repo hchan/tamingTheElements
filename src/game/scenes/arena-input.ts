@@ -45,13 +45,17 @@ export interface ArenaInput {
   readonly announcer: Announcer;
 }
 
-/** Live (not replay) play: Player 1's keyboard and pad, Player 2 in local two-player, the action bars, pause dialog and announcer. */
-export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
-  const { scene, launch, world, view, arcade, cleanups } = ctx;
-  const keyboard = new KeyboardAgent({
+function padsOrNull(): ReturnType<typeof navigator.getGamepads> | null {
+  return typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null;
+}
+
+/** Player 1's keyboard and pad; pause, mute and cheats route through the context. */
+function createPlayerOne(ctx: ArenaInputContext): KeyboardAgent {
+  const { launch, view, arcade } = ctx;
+  return new KeyboardAgent({
     capturable: () => true,
     bindings: getBindings(),
-    gamepad: () => firstPad(typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null),
+    gamepad: () => firstPad(padsOrNull()),
     // Legacy Shift-Q / X / C cheats exist only in tester mode (docs/TESTER-MODE.md).
     cheatsEnabled: launch.tester !== undefined,
     arcade,
@@ -66,42 +70,40 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
       else ctx.cheat(CHEAT_KEYS[e]);
     },
   });
+}
+
+function createPause(ctx: ArenaInputContext): PauseDialog {
+  const { launch } = ctx;
   const tester = launch.tester;
-  const pauseDialog = createPauseDialog({
+  return createPauseDialog({
     onResume: () => { ctx.togglePause(); },
     // A shared online match cannot be paused by one side: no Escape pause, no button.
     ...(ctx.online ? {} : { onPause: () => { ctx.togglePause(); } }),
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
-  if (tester) {
-    cleanups.push(
-      tester.session.attachArena({ cheat: (c) => { ctx.cheat(c); }, bench: () => benchRows(world, 0), arcade: world.state.arcade.length > 0 }),
-    );
-  }
-  const live = createLiveRegion();
-  const announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
-  cleanups.push(() => { pauseDialog.destroy(); live.destroy(); });
-  announcer.say(MATCH_START);
-  let second: KeyboardAgent | undefined;
-  if (launch.local2) {
-    // Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off).
-    second = new KeyboardAgent({
-      capturable: () => true,
-      bindings: P2_BINDINGS,
-      gamepad: () => nthPad(typeof navigator.getGamepads === 'function' ? navigator.getGamepads() : null, 1),
-      cheatsEnabled: false,
-      arcade,
-    });
-    cleanups.push(second.attach(counted(window)));
-  }
+}
+
+/** Player 2: its own keys and the second pad; pause, mute and cheats stay Player 1's (no onEffect, cheats off). */
+function createSecondPlayer(arcade: boolean): KeyboardAgent {
+  return new KeyboardAgent({
+    capturable: () => true,
+    bindings: P2_BINDINGS,
+    gamepad: () => nthPad(padsOrNull(), 1),
+    cheatsEnabled: false,
+    arcade,
+  });
+}
+
+function createActionBar(ctx: ArenaInputContext, keyboard: KeyboardAgent): ActionBarView {
+  const { scene, view, arcade } = ctx;
   let labelled: { bindings: Bindings; labels: KeyLabels } | undefined;
   const labels = (): KeyLabels => {
     const b = keyboard.currentBindings();
     if (labelled?.bindings !== b) labelled = { bindings: b, labels: labelsFromBindings(b) };
     return labelled.labels;
   };
-  const actionBar = new ActionBarView(
+  return new ActionBarView(
     scene,
     view,
     (cmd) => {
@@ -115,11 +117,36 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
     false,
     wantsGroupedBar(window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test') ? groupSlots : undefined,
   );
-  let actionBar2: ActionBarView | undefined;
-  if (second) {
-    const p2Labels = shortLabels(labelsFromBindings(P2_BINDINGS));
-    actionBar2 = new ActionBarView(scene, view, () => undefined, 1, () => p2Labels, true, arcade ? () => screenBox(scene) : undefined, true);
+}
+
+function createActionBar2(ctx: ArenaInputContext): ActionBarView {
+  const { scene, view, arcade } = ctx;
+  const p2Labels = shortLabels(labelsFromBindings(P2_BINDINGS));
+  return new ActionBarView(scene, view, () => undefined, 1, () => p2Labels, true, arcade ? () => screenBox(scene) : undefined, true);
+}
+
+/** Live (not replay) play: Player 1's keyboard and pad, Player 2 in local two-player, the action bars, pause dialog and announcer. */
+export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
+  const { launch, world, arcade, cleanups } = ctx;
+  const keyboard = createPlayerOne(ctx);
+  const tester = launch.tester;
+  const pauseDialog = createPause(ctx);
+  if (tester) {
+    cleanups.push(
+      tester.session.attachArena({ cheat: (c) => { ctx.cheat(c); }, bench: () => benchRows(world, 0), arcade: world.state.arcade.length > 0 }),
+    );
   }
+  const live = createLiveRegion();
+  const announcer = new Announcer((text, assertive) => { live.speak(text, assertive); }, () => performance.now());
+  cleanups.push(() => { pauseDialog.destroy(); live.destroy(); });
+  announcer.say(MATCH_START);
+  let second: KeyboardAgent | undefined;
+  if (launch.local2) {
+    second = createSecondPlayer(arcade);
+    cleanups.push(second.attach(counted(window)));
+  }
+  const actionBar = createActionBar(ctx, keyboard);
+  const actionBar2 = second ? createActionBar2(ctx) : undefined;
   cleanups.push(keyboard.attach(counted(window)));
   return { keyboard, second, actionBar, actionBar2, pauseDialog, announcer };
 }
