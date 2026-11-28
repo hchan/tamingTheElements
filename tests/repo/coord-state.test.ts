@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -89,5 +89,18 @@ describe('coord:show nightly line after a push', () => {
       expect(out).toContain('was red');
       expect(out).not.toMatch(/== nightly ==\nNOT PUSHED/);
     } finally { rmSync(repo, { recursive: true, force: true }); }
+  });
+});
+
+describe('flake block', () => {
+  const e = (runs: number, passes: number, lastRun: string) => ({ runs, passes, lastRun, p90Ms: 1 });
+  it('prints the three lowest pass rates in order', () => {
+    const out = flakeBlock({ 'a.spec.ts: x': e(10, 9, '2026-11-01T00:00:00Z'), 'b.spec.ts: x': e(10, 5, '2026-11-02T00:00:00Z'), 'c.spec.ts: x': e(4, 1, '2026-11-03T00:00:00Z'), 'd.spec.ts: x': e(10, 1, '2026-11-04T00:00:00Z') });
+    expect(out.split('\n')).toEqual(['d.spec.ts  1/10  2026-11-04', 'c.spec.ts  1/4  2026-11-03', 'b.spec.ts  5/10  2026-11-02']);
+  });
+  it('says no flake data for an empty or missing ledger', () => {
+    expect(flakeBlock({})).toBe('no flake data');
+    const d = tmp();
+    expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== flake ==\nno flake data');
   });
 });

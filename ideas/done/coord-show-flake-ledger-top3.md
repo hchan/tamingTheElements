@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: coord:show prints a `== flake ==` block (3 lowest-pass-rate specs) from the flake ledger
 added: 2026-11-28
 ---
 
