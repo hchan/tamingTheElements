@@ -1,7 +1,8 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 triaged: c (items 1,2,3,4,5,7,8,10 fixed or obsolete; open: #11 shorter intro banners and #12 Easy AI opening damage, both design or balance; plan: Opus plan for #12 with balance:compare, #11 a small scene-timing work package; #6 and phone parts of #9 obsolete, #9 desktop text is the Help landing page and is intended)
+shipped: QA r110 closed 2026-11-27 (idea-b47): #1,4,5,6 phone-only, dropped per owner; #2,3-wall-stop,7,8,9,10 fixed or obsolete; #11 shorter intro (SIM 51), #12 easy grace (SIM 97); open items filed as run-away-start-invulnerable, round-ready-cue-after-intro, tour-stage-opening-damage-remeasure.
 ---
 
 # QA r110 findings
