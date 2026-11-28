@@ -9,7 +9,7 @@ import type { HudCharacter } from './bars';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
-import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, portraitX } from './hud-math';
+import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
 const PORTRAIT_FRAME = 'portrait';
 const TEAMS = [0, 1] as const;
@@ -141,7 +141,8 @@ export class HudPortraits {
         if (!gtex.has(PORTRAIT_FRAME)) gtex.add(PORTRAIT_FRAME, 0, fx, fy, fw, fh);
       }
       if (im.texture.key !== shown || im.frame.name !== PORTRAIT_FRAME) im.setTexture(shown, PORTRAIT_FRAME);
-      im.setPosition(x, y).setDisplaySize(size, size).setFlipX(flip).setAlpha(1).setVisible(true);
+      const fit = fitPortrait(fw, fh, x, y, size);
+      im.setPosition(fit.x, fit.y).setDisplaySize(fit.w, fit.h).setFlipX(flip).setAlpha(1).setVisible(true);
     } else im?.setVisible(false);
   }
 }
