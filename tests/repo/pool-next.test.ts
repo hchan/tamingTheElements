@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, DRY_THRESHOLD, dryReport, launchableIdeas, parseLogArgs, pickNext, poolReport, readPoolLog } from '../../tools/ci/pool-check-next';
+import { appendPoolLog, DRY_THRESHOLD, dryReport, launchableIdeas, parseLogArgs, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -55,6 +55,23 @@ describe('pool:check --ideas (running dry)', () => {
   it('counts only unclaimed, untaken, unheld brainstorm ideas', () => {
     const bs = [idea('a'), idea('b'), idea('c'), idea('d', 'held'), idea('roster24-x'), idea('e')];
     expect(launchableIdeas(bs, new Set(['b']), new Set(['c']))).toEqual(['a', 'e']);
+  });
+  it('drops plan-only ideas and ideas blocked on PC/GPU/art/backend', () => {
+    const bs = [idea('a'), { slug: 'p', text: '---\nstatus: idea\n---\n# x\n## Plan\n1. do' }, { slug: 'g', text: '# x\nBlocked on the GPU PC queue' },
+      { slug: 'b', text: '# x\nneeds the backend session' }, { slug: 'n', text: '# x\nthe plan below mentions nothing' }];
+    expect(launchableIdeas(bs, new Set(), new Set())).toEqual(['a', 'n']);
+  });
+  it('drops sim-touching ideas only while a sim hold is on', () => {
+    const bs = [idea('a'), { slug: 's', text: '# x\nbumps SIM_VERSION' }, { slug: 'c', text: '# x\nedit src/core/sim' }, { slug: 'g', text: '# x\nre-record golden' }];
+    expect(launchableIdeas(bs, new Set(), new Set())).toEqual(['a', 's', 'c', 'g']);
+    expect(launchableIdeas(bs, new Set(), new Set(), true)).toEqual(['a']);
+  });
+  it('simHoldActive reads the env or the marker file', () => {
+    expect(simHoldActive(root, {})).toBe(false);
+    expect(simHoldActive(root, { TTE_SIM_HOLD: '1' })).toBe(true);
+    mkdirSync(join(root, '.claude'), { recursive: true });
+    writeFileSync(join(root, '.claude', 'sim-hold.on'), '');
+    expect(simHoldActive(root, {})).toBe(true);
   });
   it('prints RUNNING DRY only under the threshold', () => {
     expect(dryReport(4)).toEqual(['launchable ideas left: 4', expect.stringContaining('RUNNING DRY: file follow-ups')]);
