@@ -88,6 +88,15 @@ describe('results screens in the DOM', () => {
     expect(v.querySelector('.resultXp')).toBeNull();
   });
 
+  it('labels the page region and announces the objectives banner', () => {
+    setPendingResult({ report: win, chapter: 1, objectivesMet: true });
+    const h = mount(victoryScreen());
+    const page = h.querySelector('.menuPage');
+    expect(page?.getAttribute('role')).toBe('region');
+    expect(page?.getAttribute('aria-label')).toBe('Victory!');
+    expect(h.querySelector('.resultBanner')?.getAttribute('role')).toBe('status');
+  });
+
   it('unmount removes the page', () => {
     const s = victoryScreen();
     const h = mount(s);
