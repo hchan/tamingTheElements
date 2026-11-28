@@ -1,6 +1,6 @@
 # Optimistic CI and the always-5 agent pool
 
-Plan: `ideas/in-progress/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
+Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
 30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
 is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
 
