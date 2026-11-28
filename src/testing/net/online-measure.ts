@@ -120,6 +120,32 @@ interface Due {
   readonly bytes: Uint8Array;
 }
 
+interface Started {
+  readonly matchId: string;
+  readonly inputDelay: number;
+  readonly setup: MatchSetup;
+}
+
+/** Prelude (no impairment, not measured): HELLO and the queue until MATCH_START. */
+async function startMatch(core: RelayCore, sender: LoopbackSender, ctx: RelayCtx): Promise<Started> {
+  const send = (conn: string, f: Frame): Promise<void> => core.handle(conn, encodeText(encodeFrame(f)), ctx);
+  for (const c of SLOT_CONN) await send(c, { t: 'hello', ver: PROTOCOL_VERSION, simVersion: SIM_VERSION, resumeSession: 0 });
+  for (const c of SLOT_CONN) await send(c, { t: 'queueJoin', mode: 0 });
+  const starts = SLOT_CONN.map((c) => sender.framesFor(c).find((f) => f.t === 'matchStart'));
+  const ms = starts[0];
+  if (ms?.t !== 'matchStart' || starts[1]?.t !== 'matchStart') throw new Error('relay did not start a match');
+  const setup: MatchSetup = {
+    simVersion: SIM_VERSION,
+    seed: ms.seed,
+    flags: DEFAULT_SIM_FLAGS,
+    chapter: 1,
+    difficulty: 1,
+    p1: [{ character: characterId('lavax'), xp: 20 }],
+    p2: [{ character: characterId('pax'), xp: 20 }],
+  };
+  return { matchId: ms.matchId, inputDelay: ms.inputDelay, setup };
+}
+
 /** Plays one match between two LockstepSessions over WebSocketTransport, RelayCore, InMemoryStore and LoopbackSender on a virtual clock. */
 export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureReport> {
   const ticks = o.ticks ?? 500;
@@ -138,24 +164,7 @@ export async function measureMatch(o: MeasureOptions = {}): Promise<MeasureRepor
     onEvent: (e) => events.push(e),
   });
 
-  // Prelude (no impairment, not measured): HELLO and the queue until MATCH_START.
-  const send = (conn: string, f: Frame): Promise<void> => core.handle(conn, encodeText(encodeFrame(f)), ctx);
-  for (const c of SLOT_CONN) await send(c, { t: 'hello', ver: PROTOCOL_VERSION, simVersion: SIM_VERSION, resumeSession: 0 });
-  for (const c of SLOT_CONN) await send(c, { t: 'queueJoin', mode: 0 });
-  const starts = SLOT_CONN.map((c) => sender.framesFor(c).find((f) => f.t === 'matchStart'));
-  const ms = starts[0];
-  if (ms?.t !== 'matchStart' || starts[1]?.t !== 'matchStart') throw new Error('relay did not start a match');
-  const setup: MatchSetup = {
-    simVersion: SIM_VERSION,
-    seed: ms.seed,
-    flags: DEFAULT_SIM_FLAGS,
-    chapter: 1,
-    difficulty: 1,
-    p1: [{ character: characterId('lavax'), xp: 20 }],
-    p2: [{ character: characterId('pax'), xp: 20 }],
-  };
-  const matchId = ms.matchId;
-  const inputDelay = ms.inputDelay;
+  const { matchId, inputDelay, setup } = await startMatch(core, sender, ctx);
   const script = botScripts(setup, ticks + 200);
 
   // Network: every frame becomes a Due entry after the profile's leg delay.
