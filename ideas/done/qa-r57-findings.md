@@ -1,7 +1,8 @@
 ---
-status: idea
+status: done
 triaged: c (small leftovers; phone and art items dropped or noted)
 added: 2026-11-15
+shipped: CC chips, CC overlay and body cue, first-run card, tester panel (r57 fixes); open low items carried to new ideas or existing in-progress files (see triage 2026-11-27)
 ---
 
 # QA r57 findings (HEAD fe84ba90)
@@ -37,3 +38,9 @@ Menu at 1280x720, 667x375, 390x844; Versus picker (1v1) at 1280x720 and 667x375;
 Fixed since: CC chips and overlay, first-run card, tester panel, TESTER-MODE doc. Dropped: phone portrait (owner 2026-11-18), 667x375 hero picker, demo HUD debug text (`?ff=arenaDemo` is a dev demo only). Art-only, noted: Wispera halo, Nykra translucent on Void floor, Kindrel sprite blends into lava.
 
 Open (c, all low, render-only): (1) Void has no element tint on the cast bar or chip (r52 #2); (2) Kindrel's basic hit shows no spark (r56/r57); (3) repeated WATER +HP pickup labels at the same size compete with fighters (r55); (4) the second TAG slot beside the bench portraits reads as an empty stub (r55). The CC chip sitting far from the victim (r57) is by design: the lane is under the life bars.
+
+## Close-out 2026-11-27 (code-checked against main)
+
+- Already fixed (kept as is): CC chips and overlay, first-run card (harness artifact), tester panel. Dropped per owner: phone portrait, 667x375 picker, demo HUD text.
+- Still open, now filed: Void cast-bar and chip tint, `ideas/brainstorm/void-cast-bar-element-tint.md`; second TAG slot stub, `ideas/brainstorm/tag-second-slot-empty-stub.md`.
+- Already tracked elsewhere, not refiled: Kindrel basic hit spark (`ideas/in-progress/fx-ingame-scale-tweaks.md`); CC body cue and daze pose (`ideas/in-progress/crowd-control-animations.md`, `sf-stun-dizzy-bar.md`); repeated WATER +HP pickup labels (`ideas/brainstorm/grim-hud-pass.md`); Nykra on Void floor and Wispera halo (`ideas/brainstorm/roster24-redo-candidates.md`).
