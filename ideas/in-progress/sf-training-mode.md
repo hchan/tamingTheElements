@@ -15,3 +15,8 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. Dummy that can be set 
 ## Follow-up (2026-11-16)
 
 Add: hitbox viewer, frame data display and a combo trainer. Hitbox viewer and frame data are render-only reads of sim state; a combo trainer may need new sim-side dummy options (SIM_VERSION bump if so). Size L. GPU-suitable: no. Owner-gated: no.
+
+## Remaining (2026-11-27)
+Goal: A4 wiring (the A4 brief is only in the coordinator's notes).
+Next step: wire the already-built training pieces into the training scene; confirm scope against the A4 brief before building.
+Files: training scene and HUD under src/game. Size M. Sim-blocked: no unless dummy options are added. Shared files: none known.

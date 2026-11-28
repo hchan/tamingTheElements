@@ -18,3 +18,8 @@ Status: C1 emotes module built (`src/game/net/ws/chat-emotes.ts` plus test); vie
 
 Status update: C4 built: the dock now shows during the pick phase (chatVisibleIn) and only T opens it there (chatKeyOpens), in online-chat.ts; DOM test in online-chat.dom.test.ts.
 Status: C5 local report log built (`src/game/net/ws/chat-report.ts` plus test, pure, injected storage); not wired into the view yet.
+
+## Remaining (2026-11-27)
+Goal: wire the finished chat modules into the view.
+Next step: the chain12 conflict blocks branches wt-chat-c5..c9 (c6 emote model, c7 prefs, c8 dock wiring, c9 styles; c5 only merged main so far). Details of chain12 are only in the coordinator's notes: resolve by merging main into the chain tip and rerunning online-chat.dom.test.ts. Then wire the report button (chat-report.ts) and chat-prefs into online-chat.ts.
+Files: src/game/net/ws/online-chat.ts, chat-report.ts, chat prefs module, chat CSS. Size M. Sim-blocked: no. Shared files: none known.
