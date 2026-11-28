@@ -93,6 +93,8 @@ export class FakeService {
   httpStatus = 200;
   httpRetry = 0;
   refuseSockets = 0;
+  /** Close code of a refused socket open (1006 = no close frame, as a dead link). */
+  refuseCode = 1006;
   /** false: every HELLO is a fresh session (a client that was only queued has nothing to resume). */
   resumeSessions = true;
   serverVer = PROTOCOL_VERSION;
@@ -137,8 +139,8 @@ export class FakeService {
 
   accept(ws: TestWs): void {
     if (!this.admit(ws.url)) {
+      ws.drop(this.refuseCode); // the close code reaches the client before its error handler can close the socket itself
       ws.emit('error');
-      ws.drop(1006);
       return;
     }
     ws.readyState = 1;

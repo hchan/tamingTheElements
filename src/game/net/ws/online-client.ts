@@ -81,6 +81,8 @@ export class OnlineClient {
   private resting: OnlineFailure | undefined;
   /** The latest ERROR frame of this connection: the authority for what a following close means (the close code is a hint). */
   private abnormalStreak = 0;
+  /** 1006 closes seen on redial sockets of the current reconnect; counts toward `unstable-link` only, never the backoff. */
+  private redialAbnormal = 0;
   private lastError: { code: number; retryAfterSec: number } | undefined;
   private sessionId = 0;
   /** The last WELCOME said resumed: a MATCH_START with the running matchId is then the same match again (spec section 7). */
@@ -267,6 +269,7 @@ export class OnlineClient {
       });
       ws.addEventListener('error', () => { finish(fail(NET)); });
       ws.addEventListener('close', (ev) => {
+        if (this.reconnecting && ev.code === ABNORMAL_CLOSE && ws !== this.hub.cur) this.redialAbnormal++;
         if (done) this.onClose(ws, ev.code);
         else finish(fail(closeFailure(ev.code))); // No ERROR frame arrived: the close code is only a hint.
       });
@@ -400,6 +403,7 @@ export class OnlineClient {
   private async reconnect(): Promise<void> {
     if (this.reconnecting) return;
     this.reconnecting = true;
+    this.redialAbnormal = 0;
     const start = this.d.now(), budget = this.inMatch ? MATCH_GRACE_MS : IDLE_GRACE_MS;
     let hintSec = 0; // retryAfterSec of the last failure: a floor for the next wait
     for (let n = 0; !this.over(); n++) {
@@ -428,7 +432,7 @@ export class OnlineClient {
       }
     }
     this.reconnecting = false;
-    this.end(this.abnormalStreak >= 2 ? { kind: 'unstable-link' } : NET); // Repeated 1006 gets its own words.
+    this.end(this.abnormalStreak + this.redialAbnormal >= 2 ? { kind: 'unstable-link' } : NET); // Repeated 1006 gets its own words.
   }
 
   private schedulePing(): void {
