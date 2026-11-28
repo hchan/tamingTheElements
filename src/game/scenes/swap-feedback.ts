@@ -48,8 +48,12 @@ export class SwapFeedback {
     const arcade = view?.arcade();
     const bar = view?.actionBar(0);
     if (!view || !arcade || !bar) return;
-    // A hit-stop skips the swap on this tick but the press is sent again, so it is not a refusal.
-    if (arcade.frozen) return;
+    // A hit-stop skips the swap on this tick but the press is sent again (without another noteSwap), so it is not a refusal
+    // yet; arm the busy line anyway (the game tick stands still, so the grace only runs once play resumes).
+    if (arcade.frozen) {
+      if (this.pendingSwap < 0) this.pendingSwap = arcade.gameTick;
+      return;
+    }
     const line = swapRefusalLine(arcade.swapBlock(0, swapSlotOf(swaps)), bar.swapReadyTick - bar.tick);
     if (line !== undefined) {
       this.notice.show(line, this.ctx.scene.time.now);
