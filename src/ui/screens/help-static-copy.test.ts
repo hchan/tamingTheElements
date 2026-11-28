@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { GAMEPAD_ROWS, SYSTEM_ROWS } from './help-controls';
+import { ARENA_PATCH_INTRO, ARENA_SHAPES, KEY_WORDS, MODES_COPY } from './help-guide';
+
+describe('help static copy and tables', () => {
+  it('gamepad rows are non-empty with unique actions and keys', () => {
+    expect(GAMEPAD_ROWS.length).toBeGreaterThan(0);
+    for (const rows of [GAMEPAD_ROWS, SYSTEM_ROWS]) {
+      expect(new Set(rows.map((r) => r.action)).size).toBe(rows.length);
+      for (const r of rows) {
+        expect(r.action.trim()).not.toBe('');
+        expect(r.keys.trim()).not.toBe('');
+      }
+    }
+  });
+
+  it('gamepad rows cover move, attack and pause', () => {
+    const actions = GAMEPAD_ROWS.map((r) => r.action);
+    expect(actions).toEqual(expect.arrayContaining(['Move', 'Attack', 'Pause']));
+  });
+
+  it('system rows list the global shortcuts', () => {
+    expect(SYSTEM_ROWS.map((r) => r.action)).toEqual(['Pause', 'Mute', 'Fullscreen', 'Back (menus)']);
+  });
+
+  it('KEY_WORDS gives every symbol key a non-empty single-char key and a word', () => {
+    for (const [k, w] of Object.entries(KEY_WORDS)) {
+      expect(k).toHaveLength(1);
+      expect(w.trim()).not.toBe('');
+    }
+    expect(KEY_WORDS['-']).toBe('minus');
+  });
+
+  it('MODES_COPY uses player-facing menu words and avoids banned ones', () => {
+    const text = MODES_COPY.join(' ');
+    for (const w of ['World Tour', 'Versus', 'Online']) expect(text).toContain(w);
+    expect(text).not.toMatch(/\b(Classic|Arcade|ruleset|Capture)\b/);
+  });
+
+  it('arena copy names all five elements and ends the intro with a colon', () => {
+    for (const w of ['Fire', 'water', 'earth', 'air', 'Eternal Void']) expect(ARENA_SHAPES).toContain(w);
+    expect(ARENA_PATCH_INTRO.endsWith(':')).toBe(true);
+  });
+});
