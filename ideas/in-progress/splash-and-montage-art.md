@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-16
 ---
 
@@ -17,3 +17,6 @@ Why: the menu and select screens are the first thing players see and read bland 
 
 ## Progress note (2026-11-19)
 Missing element variants (earth first) queued from .scratch/plans/splash-next-queue.json (11 prompts x 4 seeds, round 2 of 2).
+
+## Status (2026-11-27)
+In progress: splash-art helper (S1) merged; select-screen element backdrops (S3, branch wt-splash-s3) built; S4-S6 pending.

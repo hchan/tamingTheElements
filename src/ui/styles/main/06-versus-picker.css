@@ -179,3 +179,11 @@
   gap: 0.25em;
   font-size: 0.85em;
 }
+/* Element backdrop (applyBackdrop sets --splash-bg and data-splash): art under a dark scrim so text stays readable; absent art = no rule. */
+#arcadePick[data-splash],
+#tourStage[data-splash] {
+  background:
+    linear-gradient(rgb(8 8 14 / 0.78), rgb(8 8 14 / 0.88)),
+    var(--splash-bg) center / cover no-repeat;
+  border-radius: 0.6em;
+}
