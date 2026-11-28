@@ -42,8 +42,8 @@ describe('optimistic merge switch', () => {
     expect(isFrozen(d)).toBe(true);
   });
   it('cheap check is typecheck plus eslint of existing changed source files', () => {
-    expect(cheapCheckSteps(['a.ts', 'gone.ts', 'b.md'], (p) => p !== 'gone.ts')).toEqual([['pnpm', 'typecheck'], ['pnpm', 'exec', 'eslint', 'a.ts']]);
-    expect(cheapCheckSteps(['b.md'], () => true)).toEqual([['pnpm', 'typecheck']]);
+    expect(cheapCheckSteps(['a.ts', 'gone.ts', 'b.md'], (p) => p !== 'gone.ts')).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'a.ts']]);
+    expect(cheapCheckSteps(['b.md'], () => true)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise']]);
   });
   it('parses --fix', () => {
     expect(parseArgs(['--fix', 'b', 's'])?.fix).toBe(true);
