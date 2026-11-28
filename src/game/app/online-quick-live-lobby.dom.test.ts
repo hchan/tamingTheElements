@@ -1,0 +1,59 @@
+// @vitest-environment happy-dom
+import { afterEach, describe, expect, it } from 'vitest';
+import { matchStart, type TestWs } from '../../testing/net/fake-online-service';
+import { click, frames, q, rig, run, shown } from './online-quick-kit';
+import { pingBucket, pingHintFromRtt } from './lobby-ping';
+import { heroElementByte } from './online-lobby-link';
+
+const OPEN = 0x26;
+const rows = (name: string): Uint8Array => {
+  const n = new TextEncoder().encode(name);
+  return Uint8Array.of(0x25, 1, ...new TextEncoder().encode('QWE234'), 3, 2, 0, 5, n.length, ...n);
+};
+
+afterEach(() => { document.body.replaceChildren(); });
+
+describe('live open games list on the Online screen', () => {
+  it('lists games from the real client socket, hosts with the saved name and starts the pick on a match', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 2;
+    const n = r.mount();
+    await run(r, 1500);
+    expect(r.clients).toHaveLength(1);
+    const ws = r.h.svc.sockets[0] as TestWs;
+    expect(frames(ws, 0x24)).toBeGreaterThan(0); // LOBBY_LIST polled once WELCOME was replayed
+    ws.serve(rows('Ashe'));
+    await run(r, 50);
+    expect(q(n, 'lobbyList').textContent).toContain('Ashe');
+    click(n, 'lobbyHost');
+    const open = ws.sent.find((b) => b[0] === OPEN);
+    expect(open && new TextDecoder().decode(open.slice(6))).toBe('Wren');
+    ws.serve(matchStart(0, 7, r.h.svc));
+    await run(r, 100);
+    expect(shown(n, 'quickReady')).toBe(true);
+    expect(n.querySelector('#lobbyList')).toBeNull();
+    expect(r.clients).toHaveLength(1);
+    expect(frames(ws, 0x27)).toBe(0); // no ROOM_LEAVE into a running match
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('Find an opponent closes the list socket and queues on a fresh one', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    const n = r.mount();
+    await run(r, 500);
+    click(n, 'quickFind');
+    await run(r, 200);
+    expect(n.querySelector('#lobbyList')).toBeNull();
+    expect(r.clients).toHaveLength(2);
+    expect(frames(r.h.svc.sockets[1] as TestWs, 0x10)).toBe(1);
+    r.unmounts.forEach((u) => { u(); });
+  });
+
+  it('pins the ping hint unit and the hero element byte', () => {
+    expect(pingHintFromRtt(undefined)).toBe(0);
+    expect(pingHintFromRtt(41)).toBe(5);
+    expect(pingHintFromRtt(99999)).toBe(255);
+    expect([pingBucket(0), pingBucket(6), pingBucket(7), pingBucket(15), pingBucket(16)]).toEqual(['', 'Near', 'Fair', 'Fair', 'Far']);
+    expect(heroElementByte('nobody' as never)).toBe(4);
+  });
+});

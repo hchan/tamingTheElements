@@ -2,6 +2,7 @@ import { el } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
 import { nameText } from '../net/ws/lobby-protocol';
+import { pingBucket } from './lobby-ping';
 import { openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
 /**
@@ -23,10 +24,10 @@ export interface LobbyView {
 /** Index = element byte on the wire (ELEMENTS order in src/core/data/elements.ts). */
 export const LOBBY_ELEMENTS: readonly string[] = ['Fire', 'Air', 'Earth', 'Water', 'Void'];
 
-/** pingHint is an estimate bucket (0 = unknown); its unit is not pinned yet (follow-up lobby-10-ping-hint-units). */
+/** pingHint is the host's round trip in 10 ms units (0 = unknown); see lobby-ping.ts. */
 export function pingWord(hint: number): string {
   if (hint === 0) return '';
-  return hint <= 3 ? 'Near' : hint <= 8 ? 'Fair' : 'Far';
+  return pingBucket(hint);
 }
 
 const ISSUES: Record<LobbyIssue, string> = {
