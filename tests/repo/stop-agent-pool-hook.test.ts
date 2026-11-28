@@ -16,6 +16,17 @@ function run(root: string, input: string, env: Record<string, string> = { TTE_AG
   return r.status ?? -1;
 }
 
+const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+
+function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
+  const r = spawnSync('bash', [hook], {
+    input,
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', ...env },
+    encoding: 'utf8',
+  });
+  return { status: r.status ?? -1, stderr: r.stderr };
+}
+
 function makeRoot(files: Array<{ session: string; name: string; ageSec: number }>): string {
   const root = mkdtempSync(join(tmpdir(), 'tte-pool-'));
   dirs.push(root);
@@ -77,5 +88,42 @@ describe('stop-agent-pool hook', () => {
     expect(run(makeRoot([]), '{"session_id":"s1","stop_hook_active": true}')).toBe(0);
     expect(run(root, '{}')).toBe(0);
     expect(run(join(root, 'nope'), '{"session_id":"s1"}')).toBe(0);
+  });
+  it('no longer offers "say so and stop" as a way out', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const r = runFull(root, '{"session_id":"s1"}');
+    expect(r.status).toBe(2);
+    expect(r.stderr).not.toContain('say so and stop');
+    expect(r.stderr).toContain('rule 8');
+  });
+  it('prints ESCALATE on the third idle turn in a row and resets when an agent appears', () => {
+    const root = makeRoot([]);
+    mkdirSync(join(root, 'proj', 's1', 'tasks'), { recursive: true });
+    const input = '{"session_id":"s1"}';
+    expect(runFull(root, input).stderr).not.toContain('ESCALATE');
+    expect(runFull(root, input).stderr).not.toContain('ESCALATE');
+    expect(runFull(root, input).stderr).toContain('ESCALATE');
+    const p = join(root, 'proj', 's1', 'tasks', 'agent-a.output');
+    writeFileSync(p, 'x');
+    expect(runFull(root, input).stderr).not.toContain('ESCALATE');
+    rmSync(p);
+    expect(runFull(root, input).stderr).not.toContain('ESCALATE');
+  });
+  it('appends the NOT PUSHED line at 0 builders only', () => {
+    const outRoot = makeRoot([fresh('s1', 'agent-a.output')]);
+    mkdirSync(join(outRoot, 'proj', 's1', 'tasks'), { recursive: true });
+    const repo = mkdtempSync(join(tmpdir(), 'tte-pool-repo-'));
+    dirs.push(repo);
+    const g = (...a: string[]) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { env: cleanEnv() });
+    g('init', '-q', '-b', 'main');
+    g('commit', '-q', '--allow-empty', '-m', 'one');
+    g('commit', '-q', '--allow-empty', '-m', 'two');
+    g('update-ref', 'refs/remotes/origin/main', 'HEAD~1');
+    const now = String(Date.parse('2026-11-28T09:00:00Z'));
+    const extra = { CLAUDE_PROJECT_DIR: repo, TTE_NOW_MS: now, TZ: 'UTC' };
+    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('Agent pool low');
+    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).not.toContain('NOT PUSHED');
+    rmSync(join(outRoot, 'proj', 's1', 'tasks', 'agent-a.output'));
+    expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('NOT PUSHED');
   });
 });

@@ -5,6 +5,7 @@
 # Root: $TTE_AGENT_OUTPUT_ROOT, else ${TMPDIR:-/tmp}/claude-<uid>. Unknown root or session -> allow the stop.
 # Never blocks when 1-min load > 20 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # Blocks the stop once per turn (stop_hook_active honoured).
+# At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
 if [ "${TTE_AGENT_POOL:-}" != 1 ] && [ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/agent-pool.on" ]; then exit 0; fi
@@ -33,8 +34,16 @@ for d in "$root"/*/"$sid"/tasks; do
     tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' || n=$((n+1))
   done
 done
+idle="$root/tte-idle-$sid"; s=$(cat "$idle" 2>/dev/null); case "$s" in ''|*[!0-9]*) s=0;; esac
+if [ "$n" -eq 0 ]; then s=$((s+1)); else s=0; fi
+printf '%s\n' "$s" > "$idle" 2>/dev/null
 if [ "$n" -lt "$target" ]; then
-  echo "Agent pool looks low (~$n of $target of this session's agents still writing; planners do not count). Run pnpm pool:check --next and launch the top entry (Sonnet builder, own worktree + E2E_PORT); if the ready queue is empty, scope new ideas from ideas/brainstorm by size per CLAUDE.md. If ideas are genuinely exhausted or blocked, say so and stop." >&2
+  {
+    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Run pnpm pool:check --next and launch the top entry now (Sonnet builder, own worktree + E2E_PORT)."
+    echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
+    [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
+    [ "$s" -ge 3 ] && echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
+  } >&2
   exit 2
 fi
 exit 0
