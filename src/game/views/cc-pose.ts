@@ -84,11 +84,12 @@ function sway(kind: CcKindOrNone): { deg: number; ms: number } {
     case 'gust': return { deg: 5, ms: 600 };
     case 'snared': return { deg: 1.5, ms: 125 };
     case 'flung': return { deg: 4, ms: 1000 };
+    case 'dazed': return { deg: 6, ms: 1100 };
     default: return { deg: 0, ms: 1000 };
   }
 }
 /** Static tilt (deg) of the reduced-motion hold. */
-const REDUCED_TILT: Readonly<Record<string, number>> = { reel: 3, stagger: 6, recoil: 3, gust: 4, snared: 2, flung: 3 };
+const REDUCED_TILT: Readonly<Record<string, number>> = { reel: 3, stagger: 6, recoil: 3, gust: 4, snared: 2, flung: 3, dazed: 4 };
 
 /**
  * Add the hold of `kind` to `p`. `hold` is the eased-in strength 0..1, `ageMs` the time since it began, `side` is
@@ -110,7 +111,14 @@ export function applyCcPose(p: Pose, kind: CcKindOrNone, family: CcFamily, style
     commit(p, d);
     return;
   }
-  if (kind === 'locked') {
+  if (kind === 'locked' || kind === 'iced' || kind === 'silenced') {
+    commit(p, d);
+    return;
+  }
+  if (kind === 'downed') {
+    // Down on the ground: sunk and tipped to the clamp, held still.
+    d.oy = CC_OFFSET_MAX * h;
+    d.rot = CC_ROT_MAX * s * h;
     commit(p, d);
     return;
   }
@@ -200,6 +208,10 @@ export function applyCcRelease(p: Pose, release: CcRelease, family: CcFamily, st
       break;
     case 'glob':
       d.oy = 0.8 * fade;
+      break;
+    case 'rise':
+      d.oy = 4 * fade;
+      d.rot = 5 * s * fade;
       break;
     default:
       break;

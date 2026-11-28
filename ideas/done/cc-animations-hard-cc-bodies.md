@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -11,3 +11,7 @@ Slice of [crowd-control-animations](../in-progress/crowd-control-animations.md),
 - Start / hold / release beat for each, glyph codes it without colour, reduced motion keeps the static pose.
 - Tests in `cc-fx.test.ts` and `cc-view.test.ts` (kinds resolve, release fires once); real-game screenshots per the visual-work rule.
 - Shared files: `cc-fx-look.ts`, `cc-fx.ts`, `cc-view.ts` (one agent).
+
+## Shipped (2026-11-28)
+
+Renderer only: `CcKind` iced, downed, silenced, dazed read from statuses 11, 12, 13, 10 in `cc-view.ts`; kinds, priority, glyphs, releases (crack, rise, dissolve, shake) in `cc-fx-look.ts` / `cc-fx.ts`; overlays in `cc-fx-parts.ts` (frost crust, ground scuff plus dust, struck-through ring, orbiting motes; static under reduced motion); pose maths in `views/cc-pose.ts`. Tests in `cc-fx.test.ts`, `cc-view.test.ts`, `tests/e2e/cc-fx.spec.ts` (long gate). Body pose and tint are not yet applied to the hero sprite: see [cc-pose-wiring](../brainstorm/cc-pose-wiring.md).
