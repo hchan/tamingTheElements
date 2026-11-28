@@ -241,7 +241,7 @@ export function mountTerrainView(
       chipClear[i] = 0;
       chipX[i] = Number.NaN;
       t.setColor(highContrast ? hex(0xffffff) : LABEL_COLOR).setPosition(cx, cy);
-      paintChip(p.chips[i], t.width, t.height, PATCH_COLORS[stage - 1] ?? 0xffffff, highContrast, cx, cy);
+      paintChip(p.chips[i], stage, t.width, t.height, PATCH_COLORS[stage - 1] ?? 0xffffff, i, highContrast, cx, cy);
       chipBox[i * 4] = cx - t.width / 2;
       chipBox[i * 4 + 1] = cy - t.height;
       chipBox[i * 4 + 2] = t.width;
