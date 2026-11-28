@@ -1,0 +1,66 @@
+import http from 'node:http';
+import net from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { startHoldFront, type HoldFront } from '../../tools/ci/e2e-hold-front';
+
+const closers: Array<() => Promise<void>> = [];
+afterEach(async () => {
+  for (const close of closers.splice(0).reverse()) await close();
+});
+
+async function freePort(): Promise<number> {
+  const s = net.createServer();
+  await new Promise<void>((r) => s.listen(0, '127.0.0.1', () => { r(); }));
+  const p = (s.address() as net.AddressInfo).port;
+  await new Promise<void>((r) => s.close(() => { r(); }));
+  return p;
+}
+
+function startUpstream(port: number): Promise<void> {
+  const srv = http.createServer((_q, res) => { res.end('ok'); });
+  closers.push(() => new Promise<void>((r) => { srv.closeAllConnections(); srv.close(() => { r(); }); }));
+  return new Promise((r) => srv.listen(port, '127.0.0.1', () => { r(); }));
+}
+
+function get(port: number): Promise<string> {
+  return new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, agent: false }, (res) => {
+      let b = '';
+      res.on('data', (d: Buffer) => { b += d.toString(); });
+      res.on('end', () => { resolve(b); });
+    }).on('error', reject);
+  });
+}
+
+async function front(upstreamPort: number, holdMs: number): Promise<HoldFront> {
+  const f = await startHoldFront({ listenPort: 0, upstreamPort, holdMs, retryMs: 20 });
+  closers.push(async () => { await f.close(); });
+  return f;
+}
+
+describe('e2e hold front', () => {
+  it('proxies when the upstream is up', async () => {
+    const up = await freePort();
+    await startUpstream(up);
+    const f = await front(up, 2000);
+    expect(await get(f.port)).toBe('ok');
+  });
+
+  it('holds a request while the upstream is down and serves it once it returns', async () => {
+    const up = await freePort();
+    const f = await front(up, 5000);
+    const pending = get(f.port);
+    await new Promise((r) => setTimeout(r, 150));
+    expect(f.held()).toBe(1);
+    await startUpstream(up);
+    expect(await pending).toBe('ok');
+    expect(f.held()).toBe(0);
+  });
+
+  it('drops the connection after holdMs when the upstream never returns', async () => {
+    const up = await freePort();
+    const f = await front(up, 150);
+    await expect(get(f.port)).rejects.toThrow();
+    expect(f.held()).toBe(0);
+  });
+});
