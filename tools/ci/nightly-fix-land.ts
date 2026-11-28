@@ -61,6 +61,68 @@ export function integrateMain(d: LandDeps, M: string, tested: string, date: stri
   return r.locked ? { how: 'refused', refusals: [r.message], main: '', postFailures: [], changed: [] } : r.value;
 }
 
+type GitResult = { code: number; stdout: string; stderr: string };
+type GitRun = (...a: string[]) => GitResult;
+
+function mainWorktree(g: GitRun): { blocks: string[]; wtPath: string } {
+  const wt = g('worktree', 'list', '--porcelain');
+  const blocks = wt.code !== 0 ? [] : wt.stdout.split(/\n\s*\n/).filter((b) => b.split('\n').includes(`branch ${MAIN_REF}`));
+  const wtPath = blocks.length === 1 ? ((blocks[0] ?? '').split('\n').find((l) => l.startsWith('worktree '))?.slice('worktree '.length) ?? '') : '';
+  return { blocks, wtPath };
+}
+
+function probeMergeTree(g: GitRun, o: string, M: string) {
+  const mt = g('merge-tree', '--write-tree', '--name-only', '--no-messages', o, M);
+  const lines = mt.stdout.split('\n').filter(Boolean);
+  const p = mt.code === 0 ? (lines[0] ?? '') : '';
+  const conflicts = mt.code === 1 ? lines.slice(1) : [];
+  const markersClean = p === '' ? undefined : g('grep', '-nE', MARKERS, p).code === 1;
+  const df = p === '' ? undefined : g('diff', '--name-only', '--no-renames', '-z', o, p);
+  const forbidden = df === undefined || df.code !== 0 ? [] : forbiddenTouched(parseNulList(df.stdout));
+  const extra: string[] = [];
+  if (mt.code !== 0 && mt.code !== 1) extra.push(`merge-tree failed (exit ${String(mt.code)})`);
+  if (df !== undefined && df.code !== 0) extra.push(`diff of the merged tree failed (exit ${String(df.code)})`);
+  return { mt, p, conflicts, markersClean, df, forbidden, extra };
+}
+
+function mergeFailureDetail(
+  d: LandDeps, g: GitRun, out: (r: { stdout: string }) => string, readMain: () => string, tracked: () => boolean,
+  mg: GitResult, M: string, o: string,
+): { clean: string; extras: string[]; now: string } {
+    const extras: string[] = [];
+    // Only undo a merge this call started (a signing failure leaves MERGE_HEAD == M and a merged index).
+    if (out(g('rev-parse', '-q', '--verify', 'MERGE_HEAD')) === M) {
+      g('merge', '--abort');
+      if (g('rev-parse', '-q', '--verify', 'MERGE_HEAD').code === 0) extras.push('MERGE_HEAD still present after merge --abort; run git merge --abort by hand');
+    }
+    const now = readMain();
+    const why = (mg.stderr || mg.stdout).split('\n').find((l) => l.trim() !== '') ?? 'git merge failed';
+    if (now !== o) extras.push('main moved after the failed merge');
+    if (!tracked()) extras.push('tracked changes remain after the failed merge');
+    let clean = why;
+    const home = homedir();
+    for (const [secret, label] of [[real(d.repo), '<repo>'], [d.repo, '<repo>'], [home, '~']] as const) if (secret.length > 1) clean = clean.split(secret).join(label);
+  return { clean, extras, now };
+}
+
+function postMergeChecks(
+  g: GitRun, out: (r: { stdout: string }) => string, readMain: () => string, tracked: () => boolean,
+  isAnc: (a: string, b: string) => boolean, M: string, o: string, p: string,
+): { n: string; post: string[]; dn: GitResult } {
+  const n = readMain();
+  const post: string[] = [];
+  if (!isAnc(o, n)) post.push('previous main is not an ancestor of main after the merge');
+  if (!isAnc(M, n)) post.push('M is not an ancestor of main after the merge');
+  const nt = out(g('rev-parse', `${n}^{tree}`));
+  const pt = out(g('rev-parse', `${p}^{tree}`));
+  if (nt === '' || pt === '' || nt !== pt) post.push('main tree differs from the predicted merge tree');
+  if (g('grep', '-nE', MARKERS, n).code !== 1) post.push('conflict markers in main after the merge');
+  if (!tracked()) post.push('tracked changes in main after the merge');
+  const dn = g('diff', '--name-only', '--no-renames', '-z', o, n);
+  if (dn.code !== 0) post.push('could not list the files changed in main');
+  return { n, post, dn };
+}
+
 function integrateMainLocked(d: LandDeps, M: string, tested: string, date: string, startMs: number): IntegrateResult {
   const g = (...a: string[]): { code: number; stdout: string; stderr: string } => d.run('git', ['--no-optional-locks', ...a], d.repo, d.env);
   const out = (r: { stdout: string }): string => r.stdout.trim();
@@ -89,9 +151,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   };
 
   if (!isAnc(tested, M)) return refused(['the tested commit is not an ancestor of the merge commit; not integrating']);
-  const wt = g('worktree', 'list', '--porcelain');
-  const blocks = wt.code !== 0 ? [] : wt.stdout.split(/\n\s*\n/).filter((b) => b.split('\n').includes(`branch ${MAIN_REF}`));
-  const wtPath = blocks.length === 1 ? ((blocks[0] ?? '').split('\n').find((l) => l.startsWith('worktree '))?.slice('worktree '.length) ?? '') : '';
+  const { blocks, wtPath } = mainWorktree(g);
   const lsv = g('ls-files', '-v');
   const hidden = lsv.stdout.split('\n').filter((l) => /^[a-zS] /.test(l));
   const o = readMain();
@@ -112,16 +172,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   if (first.length || o === '') return refused(first.length ? first : ['main ref unreadable'], o);
   if (isAnc(M, o)) return { how: 'already', refusals: [], main: o, postFailures: [], changed: [] };
 
-  const mt = g('merge-tree', '--write-tree', '--name-only', '--no-messages', o, M);
-  const lines = mt.stdout.split('\n').filter(Boolean);
-  const p = mt.code === 0 ? (lines[0] ?? '') : '';
-  const conflicts = mt.code === 1 ? lines.slice(1) : [];
-  const markersClean = p === '' ? undefined : g('grep', '-nE', MARKERS, p).code === 1;
-  const df = p === '' ? undefined : g('diff', '--name-only', '--no-renames', '-z', o, p);
-  const forbidden = df === undefined || df.code !== 0 ? [] : forbiddenTouched(parseNulList(df.stdout));
-  const extra: string[] = [];
-  if (mt.code !== 0 && mt.code !== 1) extra.push(`merge-tree failed (exit ${String(mt.code)})`);
-  if (df !== undefined && df.code !== 0) extra.push(`diff of the merged tree failed (exit ${String(df.code)})`);
+  const { mt, p, conflicts, markersClean, df, forbidden, extra } = probeMergeTree(g, o, M);
   const second = [...integrationRefusals({ ...base, mergeTreeClean: mt.code === 0 ? p !== '' : mt.code === 1 ? false : undefined, markersClean, forbidden }), ...extra];
   if (second.length) return refused(conflicts.length ? [...second, `conflicting paths: ${conflicts.join(', ')}`] : second, o);
   // Re-check everything another process could have changed since the first look, right before writing.
@@ -135,32 +186,10 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   const mergeArgs = ff ? ['merge', '--ff-only', ...flags, M] : ['merge', '--no-ff', ...flags, '--no-edit', '-m', mergeSubject(`nightly fixes ${date}`), M];
   const mg = d.run('git', ['--no-optional-locks', ...mergeArgs], d.repo, d.env, capTimeout(MERGE_TIMEOUT_MS, startMs, d.now()));
   if (mg.code !== 0) {
-    const extras: string[] = [];
-    // Only undo a merge this call started (a signing failure leaves MERGE_HEAD == M and a merged index).
-    if (out(g('rev-parse', '-q', '--verify', 'MERGE_HEAD')) === M) {
-      g('merge', '--abort');
-      if (g('rev-parse', '-q', '--verify', 'MERGE_HEAD').code === 0) extras.push('MERGE_HEAD still present after merge --abort; run git merge --abort by hand');
-    }
-    const now = readMain();
-    const why = (mg.stderr || mg.stdout).split('\n').find((l) => l.trim() !== '') ?? 'git merge failed';
-    if (now !== o) extras.push('main moved after the failed merge');
-    if (!tracked()) extras.push('tracked changes remain after the failed merge');
-    let clean = why;
-    const home = homedir();
-    for (const [secret, label] of [[real(d.repo), '<repo>'], [d.repo, '<repo>'], [home, '~']] as const) if (secret.length > 1) clean = clean.split(secret).join(label);
+    const { clean, extras, now } = mergeFailureDetail(d, g, out, readMain, tracked, mg, M, o);
     return refused([`git merge failed: ${clean.slice(0, 200)}`, ...extras], now);
   }
-  const n = readMain();
-  const post: string[] = [];
-  if (!isAnc(o, n)) post.push('previous main is not an ancestor of main after the merge');
-  if (!isAnc(M, n)) post.push('M is not an ancestor of main after the merge');
-  const nt = out(g('rev-parse', `${n}^{tree}`));
-  const pt = out(g('rev-parse', `${p}^{tree}`));
-  if (nt === '' || pt === '' || nt !== pt) post.push('main tree differs from the predicted merge tree');
-  if (g('grep', '-nE', MARKERS, n).code !== 1) post.push('conflict markers in main after the merge');
-  if (!tracked()) post.push('tracked changes in main after the merge');
-  const dn = g('diff', '--name-only', '--no-renames', '-z', o, n);
-  if (dn.code !== 0) post.push('could not list the files changed in main');
+  const { n, post, dn } = postMergeChecks(g, out, readMain, tracked, isAnc, M, o, p);
   return { how: ff ? 'ff' : 'merge', refusals: [], main: n, postFailures: post, changed: dn.code === 0 ? parseNulList(dn.stdout) : [] };
 }
 
