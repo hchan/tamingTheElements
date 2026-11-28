@@ -26,6 +26,13 @@ export { PAINT_TEXTURE };
 /** One painted floor per stage, stacked in stage order: from the wall to the bottom of the arena. */
 const PAINT_H = 720 - WALL_Y;
 const paintFrame = (stage: number): string => `floor${String(stage)}`;
+/**
+ * The zoomed-out camera (down to 0.667 on the 1920 world) sees below the arena's 720: a flat strip in each stage's own bottom
+ * floor colour (the mean of the painted floor's last 24 rows) fills it, instead of the clear colour (qa-r84 P7).
+ */
+export const EDGE_EXTRA_H = 400;
+export const EDGE_COLORS: readonly number[] = [0x211716, 0x2d4952, 0x383123, 0x3b425a];
+export const edgeColor = (stage: number): number => EDGE_COLORS[stage - 1] ?? 0x211716;
 
 export interface TileFloor {
   /** Draws the floor of `stage` (0 none) at `alpha`; builds it the first frame the atlas is loaded. */
@@ -40,6 +47,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
   let layer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
   let map: Phaser.Tilemaps.Tilemap | undefined;
   let paint: Phaser.GameObjects.Image | undefined;
+  let edge: Phaser.GameObjects.Rectangle | undefined;
   let painted = 0;
   let built = 0;
   const root = `${base.endsWith('/') ? base : `${base}/`}assets/`;
@@ -67,6 +75,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
   const buildPaint = (): void => {
     const tex = scene.textures.get(PAINT_TEXTURE);
     for (let k = 1; k <= 4; k++) if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, arcadePlayfield().w, PAINT_H);
+    edge = scene.add.rectangle(0, 720, arcadePlayfield().w, EDGE_EXTRA_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.006);
     paint = scene.add.image(0, WALL_Y, PAINT_TEXTURE, paintFrame(1)).setOrigin(0, 0).setDepth(depth - 0.005);
     painted = 1;
   };
@@ -78,9 +87,11 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       layer?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
         paint.setFrame(paintFrame(stage));
+        edge?.setFillStyle(edgeColor(stage));
         painted = stage;
       }
       paint?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
+      edge?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
     },
     get stage(): number {
       return built;
@@ -89,7 +100,9 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       layer?.destroy();
       map?.destroy();
       paint?.destroy();
+      edge?.destroy();
       paint = undefined;
+      edge = undefined;
       layer = undefined;
       map = undefined;
     },
