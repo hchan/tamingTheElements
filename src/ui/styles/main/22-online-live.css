@@ -58,6 +58,10 @@
   /* The panel sits under the top HUD (about 11.5% of the viewport height, an estimate read off 1280x720 and 1920x1080 shots), not over the names. */
   --panel-drop: max(46px, 12vh);
 }
+/* The Chat picker row sits between the hero picker and the buttons and is not a hidden-by-state control; in a match it would push the arena down 32 px. */
+#menu .menuPage.onlineQuick.onlineLive > #quickChatSetting {
+  display: none;
+}
 #menu .menuPage.onlineQuick.onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y));
 }
