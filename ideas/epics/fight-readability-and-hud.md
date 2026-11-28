@@ -15,7 +15,7 @@ Numbers, callouts, banners, labels, action bar and HUD clarity during a fight.
 Member ideas, in suggested priority order (work them as separate small work packages):
 
 - [qa-stale-damage-numbers](../done/qa-stale-damage-numbers.md): QA: damage numbers and banners linger. After a KO the floating damage numbers (12, 12, 11, 10, 8, 27) are still on screen 100 ticks later and clutter the K.O.
-- [qa-stat-mismatch](../brainstorm/qa-stat-mismatch.md): QA: picker stats do not match in-match stats. Sindarosa has 272 HP against Pax 765 in 1v1 (210 vs 445 in 2v2);
+- [qa-stat-mismatch](../done/qa-stat-mismatch.md): QA: picker stats do not match in-match stats. Sindarosa has 272 HP against Pax 765 in 1v1 (210 vs 445 in 2v2);
 - [qa-r3-label-clutter](../in-progress/qa-r3-label-clutter.md): Action-bar TAG label overlaps slot text; prop labels read as debug; heroes stack. Fix: move the TAG cue, use player-facing prop names or icons only, add a soft push-apart, hide empty status boxes, expire damage numbers faster.
 - [qa-r6-floor-label-clutter-and-hud-pips](../done/qa-r6-floor-label-clutter-and-hud-pips.md): QA r6: cryptic floor labels, unlabeled HUD pips, flat life bars. Evidence: tourfight-1.png, tourfight-4.png, fight-a-1280.png, fight-a-1920.png (~/claudetmp/qa6/).
 - [callouts-collide-with-pops](../done/callouts-collide-with-pops.md): Defence call-outs (ROOTED, FREED, PARRY ...) can still print over white damage pops. DMGNUM-1 moves the grey HUD damage numbers clear of pops and call-outs, but the white pops (shock-view.ts) and the call-outs (defence-view.ts) are sti
@@ -68,7 +68,7 @@ Done 2026-11-17: the Strike circle label now uses the Snag name and the portrait
 
 ### FR-3 Round banner and stat mismatch
 
-- Members: [qa-r30-round-banner-contrast](../done/qa-r30-round-banner-contrast.md), [fight-banner-contact-cut](../done/fight-banner-contact-cut.md), [round-result-banner](../done/round-result-banner.md), [qa-stat-mismatch](../brainstorm/qa-stat-mismatch.md)
+- Members: [qa-r30-round-banner-contrast](../done/qa-r30-round-banner-contrast.md), [fight-banner-contact-cut](../done/fight-banner-contact-cut.md), [round-result-banner](../done/round-result-banner.md), [qa-stat-mismatch](../done/qa-stat-mismatch.md)
 - Size: S
 - Shared files: round banner view, Hud.ts
 - Flags: needs browser/e2e
