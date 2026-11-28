@@ -66,6 +66,7 @@
     "cpu:slot": "tsx tools/ci/cpu-slot.ts --",
     "merge:queue": "tsx tools/ci/merge-queue.ts",
     "pool:check": "tsx tools/ci/pool-check.ts",
+    "coord:show": "tsx tools/ci/coord-state.ts",
     "load:check": "tsx tools/ci/load-check.ts",
     "nightly:submit": "tsx tools/ci/nightly-e2e.ts submit",
     "nightly:collect": "tsx tools/ci/nightly-e2e.ts collect",

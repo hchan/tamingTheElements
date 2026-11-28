@@ -10,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -45,13 +45,23 @@ describe('stop-agent-pool hook', () => {
     writeFileSync(join(root, '.claude/agent-pool.on'), '');
     expect(run(root, '{"session_id":"s1"}', {})).toBe(2);
   });
-  it('blocks when fewer than 2 of this session agents are growing', () => {
+  it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
-  it('allows when 2 agents of this session are growing', () => {
-    const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('s1', 'agent-b.output')]);
-    expect(run(root, '{"session_id":"s1"}')).toBe(0);
+  it('defaults the target to 5 and honours TTE_POOL_TARGET', () => {
+    const names = ['a', 'b', 'c', 'd', 'e'].map((x) => fresh('s1', `agent-${x}.output`));
+    const four = makeRoot(names.slice(0, 4));
+    expect(run(four, '{"session_id":"s1"}')).toBe(2);
+    expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
+    expect(run(makeRoot(names), '{"session_id":"s1"}')).toBe(0);
+  });
+  it('never blocks when load1 > 20 or battery < 10%', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '21.5' })).toBe(0);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '20' })).toBe(2);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '9' })).toBe(0);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '10' })).toBe(2);
   });
   it('ignores stale outputs and non-agent task outputs', () => {
     const root = makeRoot([
@@ -64,6 +74,7 @@ describe('stop-agent-pool hook', () => {
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);
     expect(run(root, '{"session_id":"s1","stop_hook_active":true}')).toBe(0);
+    expect(run(makeRoot([]), '{"session_id":"s1","stop_hook_active": true}')).toBe(0);
     expect(run(root, '{}')).toBe(0);
     expect(run(join(root, 'nope'), '{"session_id":"s1"}')).toBe(0);
   });

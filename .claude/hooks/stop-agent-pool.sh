@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Stop hook: before the coordinator ends a turn, check that 2-5 builder agents of THIS session are still running.
-# "Running" = this session's agent-*.output files (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
+# Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
+# Target = $TTE_POOL_TARGET (default 5). "Running" = this session's agent-*.output files
+# (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else ${TMPDIR:-/tmp}/claude-<uid>. Unknown root or session -> allow the stop.
+# Never blocks when 1-min load > 20 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # Blocks the stop once per turn (stop_hook_active honoured).
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
@@ -11,14 +13,26 @@ sid=$(printf '%s' "$in" | sed -n 's/.*"session_id" *: *"\([A-Za-z0-9_-]*\)".*/\1
 [ -n "$sid" ] || exit 0
 root="${TTE_AGENT_OUTPUT_ROOT:-${TMPDIR:-/tmp}/claude-$(id -u)}"
 [ -d "$root" ] || exit 0
+target="${TTE_POOL_TARGET:-5}"
+case "$target" in ''|*[!0-9]*) target=5;; esac
+load="${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}"
+load="${load%%.*}"
+case "$load" in ''|*[!0-9]*) load=0;; esac
+[ "$load" -gt 20 ] && exit 0
+batt="${TTE_POOL_BATTERY:-}"
+if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
+  b=$(pmset -g batt 2>/dev/null)
+  case "$b" in *"AC Power"*) ;; *) batt=$(printf '%s' "$b" | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1);; esac
+fi
+case "$batt" in ''|*[!0-9]*) ;; *) [ "$batt" -lt 10 ] && exit 0;; esac
 n=0
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   c=$(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -3 2>/dev/null | wc -l)
   n=$((n+c))
 done
-if [ "$n" -lt 2 ]; then
-  echo "Agent pool looks low (~$n of this session's agents still writing; CLAUDE.md wants 2-5 builders, planners do not count). Run ListAgents; if fewer than 2 builders are running, start Sonnet builders (own worktree + E2E_PORT) from existing plans or scope new ideas from ideas/brainstorm by size (small: coordinator brief; medium: Sonnet small-planner; large or risky: Opus max planner) first. If ideas are genuinely exhausted or blocked, say so and stop." >&2
+if [ "$n" -lt "$target" ]; then
+  echo "Agent pool looks low (~$n of $target of this session's agents still writing; planners do not count). Run pnpm pool:check --next and launch the top entry (Sonnet builder, own worktree + E2E_PORT); if the ready queue is empty, scope new ideas from ideas/brainstorm by size per CLAUDE.md. If ideas are genuinely exhausted or blocked, say so and stop." >&2
   exit 2
 fi
 exit 0

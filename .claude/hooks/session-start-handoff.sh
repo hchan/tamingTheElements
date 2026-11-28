@@ -1,9 +1,9 @@
 #!/bin/bash
-# SessionStart hook: prints the newest ~/claudetmp/handoff/*.md, if any, then tells the coordinator to start new parallel agents. Never fails.
-latest=$(ls -t "$HOME"/claudetmp/handoff/*.md 2>/dev/null | head -n 1)
-if [ -n "$latest" ] && [ -f "$latest" ]; then
-  echo "Latest handoff ($latest):"
-  head -n 200 "$latest"
+# SessionStart hook: prints `pnpm coord:show` (queue, live agents, ready briefs, PC gate status), then tells the coordinator to start new parallel agents. Never fails.
+out=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && corepack pnpm --silent coord:show 2>/dev/null | head -n 120)
+if [ -n "$out" ]; then
+  echo "Coordinator state (pnpm coord:show):"
+  echo "$out"
 fi
 echo
 echo "E2E: PC first, Mac fallback for short runs (pnpm e2e routes when tte.remote is configured; check pnpm pc:probe; forcing the Mac needs TTE_ALLOW_MAC_E2E=1, coordinator only; agents report the 'e2e ran on:' line). Job placement: tools/ci/offload-routes.json."
