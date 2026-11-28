@@ -50,14 +50,27 @@ afterEach(() => {
 });
 
 describe('online chat glue', () => {
-  it('shows only in playing and ended', () => {
+  it('shows from the pick phase through ended', () => {
     expect(q('chatDock').hidden).toBe(false);
     chat.show('ended');
     expect(q('chatDock').hidden).toBe(false);
-    for (const s of ['idle', 'queued', 'matched', 'connecting'] as const) {
+    for (const s of ['idle', 'queued', 'connecting'] as const) {
       chat.show(s);
       expect(q('chatDock').hidden).toBe(true);
     }
+  });
+
+  it('shows during the pick phase and only T opens it there', () => {
+    const key = (init: KeyboardEventInit): void => { document.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init })); };
+    for (const s of ['matched', 'waiting-pick', 'checking'] as const) {
+      chat.show(s);
+      expect(q('chatDock').hidden).toBe(false);
+    }
+    chat.show('waiting-pick');
+    key({ key: 'Enter', code: 'Enter' });
+    expect(document.activeElement).not.toBe(q('chatInput'));
+    key({ key: 't', code: 'KeyT' });
+    expect(document.activeElement).toBe(q('chatInput'));
   });
 
   it('sends a line and echoes it', () => {

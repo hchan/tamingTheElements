@@ -1,9 +1,10 @@
 // Glue between OnlineClient chat frames, the pure ChatChannel and the DOM dock (docs/ONLINE-PROTOCOL.md 4a).
-// The dock shows in 'playing' and 'ended'; a new match (not a resume) clears it; leaving online removes it.
+// The dock shows from the hero pick ('matched'..'checking') through 'playing' and 'ended' (online-chat-model.ts); a new match (not a resume) clears it; leaving online removes it.
 import { ChatChannel, type ChatLine } from '../net/ws/chat-channel';
 import type { ChatIn, ChatRefused, OnlineClient } from '../net/ws/online-client';
 import { actionForCode, getBindings } from '../platform/input/bindings';
 import { createChatView, type ChatView } from './online-chat-view';
+import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
 
 export const CHAT_TEXT = {
@@ -99,7 +100,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   };
   // Friends-first: a relay without chat (WELCOME caps bit0 = 0, e.g. 1.0.0) gets no dock at all, so the Online screens look unchanged.
   const refreshDock = (): void => {
-    if ((state === 'playing' || state === 'ended') && client?.chatSupported() === true) view.show();
+    if (chatVisibleIn(state) && client?.chatSupported() === true) view.show();
     else view.hide();
   };
   const log = createLogRenderer(view, channel);
@@ -131,7 +132,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   };
   const onDocKey = (e: KeyboardEvent): void => {
     if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
-    if (e.key !== 'Enter' && e.code !== 'KeyT') return;
+    if (!chatKeyOpens(state, e)) return;
     if (actionForCode(getBindings(), e.code) !== undefined) return;
     e.preventDefault();
     open();
