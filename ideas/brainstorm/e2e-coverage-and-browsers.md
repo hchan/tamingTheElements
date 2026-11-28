@@ -45,3 +45,17 @@ Add: cross-browser (Firefox and WebKit) e2e coverage and repeated full e2e runs 
 Status: extra unit coverage passes done; remaining: Arena/Hud wiring specs, Firefox/WebKit e2e, coverage tooling decision (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+## Progress (2026-11-28, idea-h4)
+
+- Done: `src/game/boot/phaser-config.dom.test.ts` pins `createGameConfig` (backing store = 1280x720 x resolution, WebGL, roundPixels off,
+  banner and context menu off, FIT + CENTER_BOTH, scene order Boot, Preload, Arena, Hud, Cinematic). Phaser is stubbed in that test because
+  real Phaser's module-load canvas work breaks under happy-dom. Other `bars.ts` exports were already covered by `bars-collect` and `hud` tests.
+
+## Remaining
+
+- Arena/Hud drawing and scene wiring: browser or screenshot only (needs e2e or a real-game screenshot, not unit-testable).
+- `terrainRound` / `terrainTick` live in `src/core/sim/systems/arcade/terrain-layout.ts`: no direct unit test by name; core work needs its own WP.
+- Firefox and WebKit e2e: Firefox still does not launch on this macOS host; CI only. Not run here (no browser runs in this task).
+- Coverage tooling: owner decision needed for a new `@vitest/coverage-v8` devDependency.
+- Repeated full e2e runs and `e2e:pages` / `e2e:itch`: PC or CI runs, not done.
