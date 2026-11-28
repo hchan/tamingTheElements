@@ -33,7 +33,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [menu-cleanup](../brainstorm/menu-cleanup.md): Menu cleanup (big)
+- [menu-cleanup](../in-progress/menu-cleanup.md): Menu cleanup (big)
 - [qa-r100-findings](../done/qa-r100-findings.md): QA round 100 findings
 - [qa-r106-findings](../done/qa-r106-findings.md): QA r106 findings
 - [qa-r107-findings](../done/qa-r107-findings.md): QA r107 findings
@@ -44,7 +44,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MT-1 Picker and menu cleanup
 
-- Members: [picker-followups](../done/picker-followups.md), [picker-bar-reserved-space](../in-progress/picker-bar-reserved-space.md), [mvc-character-select-with-ability-info](../in-progress/mvc-character-select-with-ability-info.md), [qa-menu-fold-and-tiles](../in-progress/qa-menu-fold-and-tiles.md), [menu-cleanup](../brainstorm/menu-cleanup.md)
+- Members: [picker-followups](../done/picker-followups.md), [picker-bar-reserved-space](../in-progress/picker-bar-reserved-space.md), [mvc-character-select-with-ability-info](../in-progress/mvc-character-select-with-ability-info.md), [qa-menu-fold-and-tiles](../in-progress/qa-menu-fold-and-tiles.md), [menu-cleanup](../in-progress/menu-cleanup.md)
 - Size: M
 - Shared files: src/ui/* (menu, versus picker), main.css
 - Flags: needs browser/e2e; menu stays five entries (menu-cleanup comes after the online flow per the owner)
