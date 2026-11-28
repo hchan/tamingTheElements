@@ -5,7 +5,7 @@ import { SHOWCASE_HEROES } from '../../src/ui/screens/showcase-data';
 const DIR = 'tools/assets/portrait-rig/provenance';
 type Rec = { approved?: string; verdict?: string; overall?: number; beats_shipped?: boolean; reviewer?: string };
 const read = (f: string): Record<string, Rec> => JSON.parse(readFileSync(`${DIR}/${f}`, 'utf8')) as Record<string, Rec>;
-const idea = (hero: string): string => readFileSync(`ideas/in-progress/roster24-${hero}.md`, 'utf8');
+const idea = (hero: string): string => readFileSync(`ideas/done/roster24-${hero}.md`, 'utf8');
 const R24 = ['vortigal', 'kindrel', 'nykra', 'ouroth', 'brazgor', 'umbrel', 'hyalia', 'quarrak', 'glimmaw', 'zephra', 'abyssor', 'durrok'];
 
 describe('roster24 approval records', () => {

@@ -16,7 +16,7 @@ describe('subagent-stop-next-idea.sh', () => {
   it.each(['wp-implementer', 'hero-artist', ''])('nudges for builder type "%s"', (t) => {
     const r = run(JSON.stringify({ agent_type: t }));
     expect(r.status).toBe(0);
-    expect(r.stdout).toContain('An agent just finished');
+    expect(r.stdout).toContain('REFILL NOW');
   });
 });
 
