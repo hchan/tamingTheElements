@@ -6,7 +6,7 @@
       "titleIncludes": "stepped battle frame time under SwiftShader",
       "tier": "P2",
       "firstSeen": "2026-11-20",
-      "idea": "ideas/brainstorm/perf-spec-frame-time-flaky-under-load.md",
+      "idea": "ideas/done/perf-spec-frame-time-flaky-under-load.md",
       "status": "open"
     },
     {
@@ -14,7 +14,47 @@
       "titleIncludes": "status rings draw, stack and clear",
       "tier": "P2",
       "firstSeen": "2026-11-24",
-      "idea": "ideas/brainstorm/status-ring-reduced-motion-tide-flaky.md",
+      "idea": "ideas/done/status-ring-reduced-motion-tide-flaky.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/responsive.spec.ts",
+      "titleIncludes": "responsive",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/responsive-spec-flaky-under-load.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/roster24-shot.spec.ts",
+      "titleIncludes": "ouroth",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/roster24-shot-ouroth-flaky.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/tour-tile-name-size.spec.ts",
+      "titleIncludes": "tour tile names are 16 px",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/tour-tile-name-size-flaky.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/combo-anchor.spec.ts",
+      "titleIncludes": "in 2v2 a victim",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/combo-anchor-2v2-flaky.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/pseudo3d-orbit.spec.ts",
+      "titleIncludes": "orbit",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/pseudo3d-orbit-three-flaky.md",
       "status": "open"
     }
   ]
