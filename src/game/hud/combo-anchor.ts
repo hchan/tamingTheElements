@@ -20,7 +20,7 @@ export const COMBO_STUCK_ALPHA = 0.4;
 /** A counter that stops being stuck brightens back to full over this long (it still goes faint at once when it becomes stuck). */
 export const COMBO_STUCK_RECOVER_MS = 160;
 /** A slide may go this far past the number lane's edge. */
-export const COMBO_SLIDE_EXTRA = 40;
+const COMBO_SLIDE_EXTRA = 40;
 /** Damage-number lane: horizontal and upward fan reach (from NUMBER_FAN, in HUD px at s = 1) and half the width of one number. */
 export const COMBO_FAN_X = Math.max(...NUMBER_FAN.map(([x]) => Math.abs(x)));
 export const COMBO_FAN_UP = Math.max(...NUMBER_FAN.map(([, y]) => Math.abs(y)));
