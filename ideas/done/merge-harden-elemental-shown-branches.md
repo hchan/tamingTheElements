@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -13,3 +13,7 @@ Same change (cleanse-info.ts own-key check plus a cleanse-clock test) built by f
 - wt-idea-ship12 (6992ec14): same fix with a cleanse-info.test.ts, plus moves harden-elemental-shown and refactor-split-Arena ideas to done; unqueued. Duplicate: yes for the code; the idea moves are not elsewhere.
 
 Next step: merge misc13 via merge:queue. Drop misc14 and ship15 (duplicate). For ship12, cherry-pick only the idea-file moves (or drop if main already has them).
+
+## What shipped
+
+Already on main as 2396a8f88 (Harden elementalShown against inherited keys): cleanse-info.ts uses a Map lookup, so inherited keys cannot leak. harden-elemental-shown and the split-Arena idea already sit in ideas/done. The four duplicate branches need no merge.
