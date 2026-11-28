@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: closed 2026-11-27 as obsolete (phone work dropped by owner); no desktop items in this file, so nothing re-filed.
 added: 2026-11-14
 ---
 

@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: closed 2026-11-27 as obsolete (phone work dropped by owner); the one desktop Tour item is re-filed as ideas/brainstorm/tour-splash-name-layout-desktop.md.
 added: 2026-11-14
 ---
 
