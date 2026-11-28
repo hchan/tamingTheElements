@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 # Snag-then-trap lockdown and 2v2 / 3v3 Arcade: measurements (SIM_VERSION 36)
@@ -100,11 +100,44 @@ rokcore 41.3, cyclonius 35.2, lavax 22.0.
   pair synergy is noisy and only the extremes above are read. The scripted agent is the same Normal AI for every roster.
 
 ## Follow-up ideas (each its own file)
-- [snag-trap-ai-combo](snag-trap-ai-combo.md): teach the AI to Snag into its own trap (or lay a trap, then rope the foe over it).
-- [control-streak-8s-investigation](control-streak-8s-investigation.md): longest no-control streak is 8.4 s; find what stacks past the 3 s cap.
-- [team-mode-3v3-spread](team-mode-3v3-spread.md): re-measured with random partners: still about 50 pp, from two outlier races.
+- [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md): teach the AI to Snag into its own trap (or lay a trap, then rope the foe over it).
+- [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md): longest no-control streak is 8.4 s; find what stacks past the 3 s cap.
+- [team-mode-3v3-spread](../brainstorm/team-mode-3v3-spread.md): re-measured with random partners: still about 50 pp, from two outlier races.
 - [team-harness-random-partners](../done/team-harness-random-partners.md): done (mode `partners`); the pair-synergy table needs more seeds.
 - [tag-swap-forced-vs-voluntary](../brainstorm/tag-swap-forced-vs-voluntary.md): split tag-ins in fun-metrics and judge whether tag is overused.
 - [wispera-team-dominance](../done/wispera-team-dominance.md): wispera is on the winning roster 71 to 77% of the time in teams.
 - [lavax-team-weakness](../in-progress/lavax-team-weakness.md): lavax is 21 to 22% in teams and sinks any roster it joins.
-- [team-pair-synergy-more-seeds](team-pair-synergy-more-seeds.md): rerun `partners` at 200+ seeds to make the pair table readable.
+- [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md): rerun `partners` at 200+ seeds to make the pair table readable.
+
+## Findings: re-measure at SIM_VERSION 122 (2026-11-28, no src/core change)
+Harness unchanged: `tsx tools/sim/snag-trap-teams.mts snag 8 out.json` (66 pairings x 8 seeds = 528 matches, 2.2 M ticks, Arcade, Normal AI; 24 seeds
+not run, so rates carry about 2x the noise of section 1). Teams sections 2 and 3 were not re-run (see the lavax-team-weakness idea, which re-measured
+teams at v122). Scratch output: `.scratch/snag/snag.json` (not committed).
+
+| Measure | v36 (1584 matches) | v122 (528 matches) |
+|---|---|---|
+| Snag hits that rooted, per match | 5.8 | 4.5 (2389) |
+| Root outcome: expired / freed by fire / guard | 94% / 0.9% / 0.1% | 30% / **65%** / 0.3% |
+| Matches with a Snag | 57% | 57% (303) |
+| Rooted foe takes a trap hit during root | 13 (0.14% of roots) | 22 (0.92% of roots) in 20 matches (3.8% of all) |
+| Snag-then-trap team wins | 5 of 13 | 8 of 20 |
+| Damage while foe rooted | 14.2% of all | 12.4% (149 k of 1.20 M) |
+| Trap damage during root | 0.4% of trap damage | 2.6% (531 of 20 239) |
+| Snagging team wins | 52.4% | 57.5% (202 of 351) |
+| Longest control streak | 419 ticks (8.4 s) | **209 ticks (4.2 s)** |
+| Streaks over 3.6 s (180 ticks) | 2908 of 47 070 (6.2%) | 48 of 2763 (1.7%) |
+| Control streak p50 / p99 | 2.04 s / 4.32 s (streaks of 1.2 s or more only) | 1.74 s / 3.84 s (streaks over 1.2 s; counts not comparable) |
+| Stalemates | 0.9% (teams) | 0 of 528 |
+
+- Snag-then-trap is still accidental (22 of 2389 roots) but 6x more frequent per root than at v36; still 3.8% of matches and 8/20 wins, so it decides
+  nothing. snag-trap-ai-combo stays a nice-to-have, not a balance need.
+- The 8.4 s streak is gone: the longest is 4.2 s, near the 3 s combo cap plus a root. The stacking investigation (control-streak-8s-investigation)
+  is largely resolved by later sim changes; a one-seed-set check at 24 seeds would close it. Caveat: the v36 streak table kept only streaks of 1.2 s or
+  more; v122 counts differ in scale, so only the maximum and the share over 3.6 s are compared.
+- The root outcome flipped: 65% of roots now end "freed" (reason 2, labelled "freed by fire" at v36) against 0.9% then. Either fire/burn damage now frees
+  a root far more often, or the event reason was widened (for example any damage or a new break rule). Not resolved here: needs a read of the Snag
+  resolve code in src/core, which is out of scope for this pass.
+
+## Follow-up ideas (new)
+- [snag-freed-rate-shift](../brainstorm/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
+- Reuse existing [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md): rerun at 24 seeds and close it if the maximum stays near 4 s.
