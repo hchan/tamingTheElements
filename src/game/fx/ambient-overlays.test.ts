@@ -24,6 +24,15 @@ describe('overlay layers', () => {
     expect(OVERLAY_LAYERS.wind).toBe(LAYERS[3]);
     expect(OVERLAY_LAYERS.fog).toContain(AMBIENT_LAYERS.fogBank);
   });
+  it('every ambient state has its own look: no two states share a layer set, ash and dust are not the cast sun/sand', () => {
+    const keys = (Object.keys(OVERLAY_LAYERS) as AmbientState[]).filter((st) => st !== 'clear').map((st) => OVERLAY_LAYERS[st].map((l) => l.id).sort().join('+'));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(OVERLAY_LAYERS.ashFall.map((l) => l.id)).not.toContain('ash');
+    expect(OVERLAY_LAYERS.dust.map((l) => l.id)).not.toContain('dustCloud');
+  });
+  it('fog and dust veils are visible, not faint (start alpha at least 0.35)', () => {
+    for (const l of [AMBIENT_LAYERS.fogBank, AMBIENT_LAYERS.dustVeil]) expect(l.alpha.start).toBeGreaterThanOrEqual(0.35);
+  });
   it('reduced motion yields no particles for any state', () => {
     for (const st of Object.keys(OVERLAY_LAYERS) as AmbientState[]) expect(overlayLayers(st, true)).toEqual([]);
   });

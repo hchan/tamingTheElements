@@ -5,7 +5,7 @@ import type { AmbientState } from './ambient-weather';
 /**
  * Pure rules of the ambient sky overlays (weather-d2-overlays-view, design note D2): which particle layers each ambient
  * state draws, and the lightning strike schedule. View only, no Phaser, no sim state. Rain, dust, sandstorm and wind
- * reuse the cast weather's layers by reference (same textures and presets); fog, storm rain and the heat shimmer are the
+ * reuse the cast weather's layers by reference (same textures and presets); fog, storm rain, heat shimmer, ash fall and dust are the
  * additive `AMBIENT_LAYERS`. Lightning is an event inside a state: one strike per window at most, every strike goes
  * through `FlashGate`, and reduced motion gets no layers and no flash (decision 8).
  */
@@ -17,11 +17,11 @@ const pick = (from: readonly WeatherLayer[], ...ids: string[]): readonly Weather
 export const OVERLAY_LAYERS: Readonly<Record<AmbientState, readonly WeatherLayer[]>> = {
   clear: [],
   heatHaze: [AMBIENT_LAYERS.heatShimmer, ...pick(SUN, 'sunHaze')],
-  ashFall: pick(SUN, 'ash', 'embers', 'sunHaze'),
+  ashFall: [AMBIENT_LAYERS.ashPall, AMBIENT_LAYERS.ashFlakes, ...pick(SUN, 'embers')],
   rain: RAIN,
   storm: [AMBIENT_LAYERS.stormRain, ...pick(RAIN, 'rainFog', 'splash')],
   fog: [AMBIENT_LAYERS.fogBank, AMBIENT_LAYERS.fogDrift],
-  dust: pick(SAND, 'dustCloud', 'grit'),
+  dust: [AMBIENT_LAYERS.dustVeil, AMBIENT_LAYERS.dustMotes],
   sandstorm: SAND,
   wind: GALE,
   // Dry lightning: wind-blown haze and dust only, no rain.
