@@ -96,6 +96,7 @@ describe('replay viewer screen', () => {
     expect($('replayStatus').textContent).toBe('Choose a .replay.json file.');
     expect($('replayStatus').getAttribute('role')).toBe('status');
     expect($<HTMLInputElement>('replayFile').accept).toContain('.json');
+    expect($<HTMLInputElement>('replayFile').getAttribute('aria-label')).toBe('Replay file');
     expect(host.querySelector('a[href="#main"]')).not.toBeNull();
   });
 
