@@ -79,3 +79,61 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
   return steps;
 }
+
+/** Exit code when the cheap check failed on the merge but passes on the pre-merge parent: the merge was undone (`git reset --hard`). */
+export const EXIT_NEW_RED = 7;
+
+export interface RedVerdict {
+  action: 'revert' | 'keep';
+  /** Steps that fail after the merge but pass on the parent (introduced by the merge). */
+  newRed: string[];
+  /** Steps that fail on the parent too (known / pre-existing). */
+  preexisting: string[];
+}
+
+/** `parentPassed[step]` is true when the failing step passes on the pre-merge parent. Any new red reverts; all-pre-existing keeps the merge. */
+export function redVerdict(failed: readonly string[], parentPassed: Readonly<Record<string, boolean>>): RedVerdict {
+  const newRed = failed.filter((s) => parentPassed[s] === true);
+  return { action: newRed.length ? 'revert' : 'keep', newRed, preexisting: failed.filter((s) => parentPassed[s] !== true) };
+}
+
+/** Undo is safe only when HEAD is still the merge commit we made and its first parent is the sha recorded before the merge. */
+export function canRevert(i: { pre: string; head: string; merge: string; firstParent: string }): boolean {
+  return i.pre !== i.merge && i.head === i.merge && i.firstParent === i.pre;
+}
+
+export const tail = (text: string, n = 40): string => text.split('\n').slice(-n).join('\n');
+
+export const isIdeasOnly = (files: readonly string[]): boolean => files.length > 0 && files.every((f) => f.startsWith('ideas/'));
+
+const FOLDER_STATUS: Record<string, string[]> = { brainstorm: ['idea', 'planned'], 'in-progress': ['in-progress'], done: ['done'], epics: ['epic'] };
+const splitFm = (t: string): { fm: string[]; body: string[] } => {
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(t);
+  return m ? { fm: (m[1] as string).split('\n'), body: (m[2] as string).split('\n') } : { fm: [], body: t.split('\n') };
+};
+
+/**
+ * Union of two sides of a conflicted ideas/ file: our front matter (plus keys only theirs has), `status:` forced to match the
+ * destination folder, our body followed by every non-blank line of theirs that ours lacks. `path` is e.g. `ideas/done/x.md`.
+ */
+export function mergeIdeaSides(path: string, ours: string, theirs: string): string {
+  const o = splitFm(ours);
+  const t = splitFm(theirs);
+  const allowed = FOLDER_STATUS[path.split('/')[1] ?? ''];
+  const key = (l: string): string => l.split(':')[0] as string;
+  const fm = [...o.fm];
+  for (const l of t.fm) if (!fm.some((x) => key(x) === key(l))) fm.push(l);
+  if (allowed && fm.length) {
+    const i = fm.findIndex((l) => l.startsWith('status:'));
+    const cur = /^status: (\S+)$/.exec(fm[i] ?? '')?.[1] ?? '';
+    const want = allowed.includes(cur) ? cur : (allowed[0] as string);
+    if (i >= 0) fm[i] = `status: ${want}`;
+    else fm.unshift(`status: ${want}`);
+  }
+  const have = new Set(o.body.map((l) => l.trim()));
+  const extra = t.body.filter((l) => l.trim() && !have.has(l.trim()));
+  const body = [...o.body];
+  while (body.length && body[body.length - 1] === '') body.pop();
+  const text = [...body, ...extra].join('\n') + '\n';
+  return fm.length ? `---\n${fm.join('\n')}\n---\n${text}` : text;
+}
