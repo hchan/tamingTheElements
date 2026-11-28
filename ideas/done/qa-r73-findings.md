@@ -1,10 +1,12 @@
 ---
-status: idea
+status: done
 triaged: c (floor chips unmerged; Treenoc Earth art open)
 added: 2026-11-16
 ---
 
 # QA r73: findings (main 8bbac0cc)
+
+shipped: items 1, 3, 7 fixed on main; items 2, 6 dropped (phone); item 4 and 5 split to brainstorm files (2026-11-27, idea-b33).
 
 Screenshots: ~/claudetmp/qa-r73/ (f-*, sup-d-*, sup-p667-*, sup-p844-*, tag-*, tour-*, nav-*, port-*, menu.png). Scripts: sup2.cjs, fight.cjs, tag.cjs, tour.cjs in the same folder.
 
@@ -32,3 +34,15 @@ Super meter reads 0% in band shots because the test script calls setMeter(0,1000
 Fixed: the super band never covers a head or feet (verdict); hint card over the band (`ideas/done/hint-card-waits-for-super-band.md`); the "P2 Fire Bomb (arming)" debug prefix is gone (`src/game/fx/trap-fx.ts:18`, no "P1/P2", qa-r3). Dropped (phone): items 2 and 6. Not a bug: super meter 0% in band shots.
 Open (c): floor chips clipped at the view edge or under a head: built but not merged, see `ideas/done/floor-tags-1.md`. Open (low): super name text pale-on-pale while fading on the Air stage (no code check made; needs a screenshot).
 Art only, noted: Treenoc pale with a halo on the Earth floor (`src/game/fx/hero-grade.ts` leaves alpha untouched, so it is the sheet art); Wispera orb and Echo/Cyclonius icons (`ideas/brainstorm/qa-r127-tour-foe-scale-wispera.md`).
+
+## Close-out 2026-11-27 (idea-b33, checked against main)
+
+1. Hint card over the super band: fixed (HINT-CUT-1, `ideas/done/hint-card-waits-for-super-band.md`).
+2. Phone pause button over the band: dropped (phone).
+3. Floor chips clipped or under a head: fixed (FLOOR-TAGS-1, 0c4b4ea00, merged eadf19493, verified QA r74). Minor leftover (chips vs super punch zoom) is recorded in `ideas/done/floor-tags-1.md`.
+4. Super name pale-on-pale on Air fade: open, low. Split to `ideas/brainstorm/qa-r73-super-name-fade-air-contrast.md`.
+5. Earth intro Treenoc pale with halo: still open (r74: "still ghosted"). Art. Split to `ideas/brainstorm/qa-r73-treenoc-earth-intro-ghosted.md`.
+6. Portrait Rotate overlay: dropped (phone).
+7. "P2 Fire Bomb (arming)" debug prefix: fixed (`src/game/fx/trap-fx.ts` uses no P1/P2 prefix, qa-r3).
+8. Wispera orb, Echo/Cyclonius icons: already tracked in `ideas/brainstorm/qa-r127-tour-foe-scale-wispera.md`.
+Super meter 0% in band shots: not a bug (test script).
