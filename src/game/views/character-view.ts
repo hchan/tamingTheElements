@@ -6,7 +6,7 @@ import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type
 import { displayScaleOf } from './display-scale';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import {
-  AURA_ALPHA, AURA_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -36,6 +36,8 @@ export class CharacterView {
   private shadowW = 0;
   private shadowA = 0;
   private spriteName = '';
+  /** The character is on the opposing team: its aura and shadow take the foe tint so a same-silhouette mirror stays readable. */
+  private foe = false;
   private sprite: MapSprite | undefined;
   /** Element of the character shown (hit colour of its attacks). */
   element: Element = 'void';
@@ -119,6 +121,7 @@ export class CharacterView {
 
   apply(c: RenderCharacter, tick: number, alpha: number, live = true, frozenTint = (c.flags & EntityFlag.frozen) !== 0, pos = alpha, shift?: { readonly dx: number; readonly dy: number }): void {
     this.element = c.element;
+    this.foe = c.team !== 0;
     const hidden = (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0;
     this.image.setVisible(!hidden);
     if (hidden) {
@@ -293,15 +296,16 @@ export class CharacterView {
     if (!this.aura) {
       const key = glowTexture(this.scene);
       if (!key) return;
-      this.aura = this.scene.add.image(0, 0, key).setTint(AURA_TINT);
+      this.aura = this.scene.add.image(0, 0, key);
     }
+    this.aura.setTint(this.foe ? FOE_AURA_TINT : AURA_TINT);
     const pale = brightFloor && BRIGHT_PALE.has(this.spriteName);
     // Wispera is a small translucent mist: a wider, denser dark pool so it holds a silhouette on the pale ice (QA r22); Echo, a near-white tornado, gets a milder version (QA r129).
     const wisp = pale && this.spriteName === 'wispera';
     this.aura
       .setVisible(true)
       .setDepth(this.image.depth - 0.3)
-      .setAlpha(pale ? Math.min(1, BRIGHT_AURA_ALPHA * (wisp ? 1.4 : 1.25)) * (ghost ? 0.8 : 1) : ghost ? AURA_ALPHA * 0.5 : AURA_ALPHA)
+      .setAlpha(pale ? Math.min(1, BRIGHT_AURA_ALPHA * (wisp ? 1.4 : 1.25)) * (ghost ? 0.8 : 1) : ghost ? AURA_ALPHA * 0.5 : AURA_ALPHA * (this.foe ? FOE_AURA_BOOST : 1))
       .setPosition(x + w / 2, y + h * 0.52)
       .setDisplaySize(w * (pale ? (wisp ? 1.7 : 1.6) : 1.3), h * (pale ? (wisp ? 1.55 : 1.45) : 1.22));
   }
@@ -315,13 +319,14 @@ export class CharacterView {
     if (!this.shadow) {
       const key = glowTexture(this.scene);
       if (!key) return;
-      this.shadow = this.scene.add.image(0, 0, key).setTint(0x000000);
+      this.shadow = this.scene.add.image(0, 0, key);
     }
-    const sw = w * k * 0.95;
+    this.shadow.setTint(this.foe ? FOE_SHADOW_TINT : 0x000000);
+    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1);
     this.shadowX = cx;
     this.shadowY = feetY - 2;
     this.shadowW = sw;
-    this.shadowA = ghost ? 0.25 : 0.55;
+    this.shadowA = ghost ? 0.25 : this.foe ? 0.95 : 0.55;
     this.shadow
       .setVisible(true)
       .setDepth(this.image.depth - 0.6)

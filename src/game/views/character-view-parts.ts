@@ -121,6 +121,10 @@ export const HALO_ALPHA = 0.4;
 /** Normal-blend deep-indigo aura behind every hero: a pale or stony body keeps a dark edge on the bright air floor (display only). */
 export const AURA_TINT = 0x120c28;
 export const AURA_ALPHA = 0.42;
+/** Foe-side aura and ground shadow (presentation only): a dark crimson so a mirror matchup tells the two bodies apart. */
+export const FOE_AURA_TINT = 0x8a1020;
+export const FOE_AURA_BOOST = 1.6;
+export const FOE_SHADOW_TINT = 0x4a0508;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
 export const BRIGHT_AURA_ALPHA = 0.7;
 export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo']);
