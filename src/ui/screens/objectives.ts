@@ -92,6 +92,8 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
       const d = deps ?? browserDeps();
       const page = el('div', 'menuPage');
       node = page;
+      // Content is filled in after the async save load: tell assistive tech it is not final yet.
+      page.setAttribute('aria-busy', 'true');
       // The heading exists before the router focuses it; its text is filled in once the save has loaded.
       const heading = el('h1', 'heading', 'Current Objectives');
       page.append(heading);
@@ -101,6 +103,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         // Keep the heading node itself: the router may already have focused it, and re-attaching it would drop focus.
         for (const child of [...page.children]) if (child !== heading) child.remove();
         heading.textContent = view.title;
+        page.setAttribute('aria-busy', 'false');
         for (const line of view.lines) page.append(el('p', 'objectiveLine', line));
         const notice = captureNotice(save?.chapter ?? 0, (d.captureKey ?? liveCaptureKey)());
         if (notice) page.append(noticeBox(notice));
