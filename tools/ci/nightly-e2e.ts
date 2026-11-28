@@ -6,10 +6,11 @@
  *   status   print the recorded status (exit 0 always: stale or not-run only warns).
  * Status: `<git common dir>/tte-gate/nightly-status.json` (+ nightly-history.jsonl). The PC is never bypassed: no Mac fallback.
  * After queuing, submit also runs `gate:commit` on that tip (nightly-precheck.ts; result in tte-gate/nightly-precheck.json, shown by status; never affects the exit code).
+ * Submit also starts the detached result watcher (nightly-watch.ts: collect when the PC job ends; 15 min launchd backstop).
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
-import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readPushStatus } from './nightly-push';
@@ -34,6 +35,8 @@ export interface Deps {
   run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => RunResult;
   out: (s: string) => void;
   err: (s: string) => void;
+  /** Start a long-lived child that outlives this process (the result watcher). Optional so older fakes keep working. */
+  spawnDetached?: (cmd: string, args: readonly string[], cwd: string, env: Env) => void;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -94,8 +97,18 @@ export function submit(d: Deps): number {
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
+  startWatcher(d);
   precheck(d, wt, sha);
   return 0;
+}
+
+/** Collect when the PC job ends (nightly-watch.ts), not only at 02:00; started before the long precheck. Never throws. */
+function startWatcher(d: Deps): void {
+  try {
+    d.spawnDetached?.('corepack', ['pnpm', 'exec', 'tsx', join(d.repo, 'tools/ci/nightly-watch.ts'), 'watch'], d.repo, d.env);
+  } catch (e) {
+    d.err(`nightly: watcher not started (${e instanceof Error ? e.message : String(e)}); the 02:00 collect still runs\n`);
+  }
 }
 
 /** After the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. Never throws, never changes the submit exit code. */
@@ -176,6 +189,10 @@ function realDeps(): Deps {
     statusDir: join(common, 'tte-gate'),
     now: () => new Date(),
     run,
+    spawnDetached: (cmd, args, cwd, env) => {
+      const log = openSync(join(common, 'tte-gate', 'nightly-watch.log'), 'a');
+      spawn(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: ['ignore', log, log] }).unref();
+    },
     out: (s) => process.stdout.write(s),
     err: (s) => process.stderr.write(s),
   };
