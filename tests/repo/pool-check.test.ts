@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  CLAIM_STALE_MS, doneReason, EXIT_DONE, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  CLAIM_STALE_MS, doneReason, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -65,5 +65,20 @@ describe('pool-check', () => {
     expect(p?.brief).toEqual({ slug: 's', files: ['a', 'b'], shared: [], sim: true });
     expect(p?.claim).toBe(true);
     expect(parseArgs([])).toBeUndefined();
+  });
+
+  it('claim gate: missing idea file gives 13; sim-blocked idea under hold gives 14; otherwise allowed', () => {
+    const files: Record<string, string> = {
+      'ideas/brainstorm/a.md': '# a\n\n## Sim-blocked\nyes\n',
+      'ideas/in-progress/b.md': '# b\n\n## Sim-blocked\nno\n',
+    };
+    const read = (p: string) => files[p];
+    expect(ideaGate('ghost', false, false, read)?.code).toBe(EXIT_NO_IDEA);
+    expect(ideaGate('a', false, true, read)?.code).toBe(EXIT_SIM_BLOCKED);
+    expect(ideaGate('a', false, false, read)).toBeUndefined();
+    expect(ideaGate('b', false, true, read)).toBeUndefined();
+    expect(ideaGate('b', true, true, read)?.code).toBe(EXIT_SIM_BLOCKED);
+    expect(isSimBlocked('Sim-blocked: yes')).toBe(true);
+    expect(isSimBlocked('## Sim-blocked\nno')).toBe(false);
   });
 });
