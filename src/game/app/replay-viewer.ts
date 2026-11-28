@@ -93,6 +93,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       input.type = 'file';
       input.id = 'replayFile';
       input.accept = 'application/json,.json';
+      input.setAttribute('aria-label', 'Replay file');
       const status = el('span');
       status.id = 'replayStatus';
       status.setAttribute('role', 'status');
