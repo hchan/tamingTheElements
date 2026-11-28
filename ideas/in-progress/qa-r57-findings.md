@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 triaged: c (small leftovers; phone and art items dropped or noted)
 added: 2026-11-15
 ---
