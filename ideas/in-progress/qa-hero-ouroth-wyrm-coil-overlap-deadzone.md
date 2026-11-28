@@ -27,3 +27,9 @@ Screenshot `.scratch/qa-heroes-2/ouroth-primary120-R-t8.png` shows the coil fx b
 ## Other notes from the same pass (no defect)
 
 Nykra, Brazgor, Durrok, Abyssor, Vortigal and Ouroth: no console or page errors and no 404s (only a Chromium "GPU stall due to ReadPixels" driver warning); the HUD action bar shows names and cooldown seconds for every slot; the results panel for win and loss drew correctly; Ouroth at the left wall is not clipped.
+
+## Plan note (idea-b62): needs Opus plan
+
+Not fixed: every fix is a src/core/data change (sim data, SIM_VERSION bump, golden and balance re-record).
+Candidate: give `wyrm-coil` (`src/core/data/abilities-c.ts:25`) `centred: true` like `abyss-flash` (centred melee burst, read with the explosion reach by scripted-ai `index.ts:55`), with w about 200+80 so it covers the body overlap and the old reach. Alternative: a backward-extended box or body pushout (core sim change, larger).
+Plan must cover: where the sim resolves `centred` melee (grab/throw direction when the foe is inside the box), the Ouroth AI reach read, a sim test (foe at gaps 60/120/150/220 all take 22 and are thrown), SIM_VERSION entry, golden:record and balance:record with a stated reason, then a headless screenshot.
