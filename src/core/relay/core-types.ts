@@ -33,6 +33,8 @@ export interface RelayOptions {
   readonly batchEvery?: number;
   /** Relay chat (0x70, WELCOME caps bit0). Off by default: a 0x70 frame is then a bad frame. */
   readonly chat?: boolean;
+  /** Online lobby (0x24-0x27, WELCOME caps bit1). Off by default: those frames are then bad frames. The host rate-limits LOBBY_LIST (1 per 2 s per connection). */
+  readonly lobby?: boolean;
   readonly onEvent?: (e: RelayEvent) => void;
 }
 

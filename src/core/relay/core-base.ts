@@ -1,8 +1,9 @@
 import type { ChatDeps } from './chat';
 import { encodeFrame, type Frame } from './codec';
+import { LOBBY_PREFIX, type LobbyRow } from './lobby-rules';
 import { encodeText } from './text-codec';
 import { closeCodeFor, DEFAULT_BATCH_EVERY, DEFAULT_INPUT_DELAY } from './constants';
-import type { RelayCtx, Sender, Store } from './store';
+import type { Json, RelayCtx, Sender, Store } from './store';
 import {
   asJson,
   CONN_TTL_MS,
@@ -48,6 +49,34 @@ export abstract class RelayBase {
     if (rec.st !== 'match' || rec.match === null) return undefined;
     const m = await this.getMatch(rec.match);
     return m?.conns[rec.slot] === conn ? m : undefined;
+  }
+
+  // ---- lobby rows (`lobby:<code>`) ---------------------------------------------------------------------------------------------
+
+  /** Every stored lobby row with its code and version: one `Store.list` when the store has it, else `keys()` plus `get()`. */
+  protected async lobbyItems(): Promise<{ code: string; row: LobbyRow; version: number }[]> {
+    const out: { code: string; row: LobbyRow; version: number }[] = [];
+    if (this.store.list !== undefined) {
+      for (const it of await this.store.list(LOBBY_PREFIX))
+        out.push({ code: it.key.slice(LOBBY_PREFIX.length), row: it.value as unknown as LobbyRow, version: it.version });
+      return out;
+    }
+    for (const key of await this.store.keys(LOBBY_PREFIX)) {
+      const it = await this.store.get(key);
+      if (it !== undefined)
+        out.push({ code: key.slice(LOBBY_PREFIX.length), row: it.value as unknown as LobbyRow, version: it.version });
+    }
+    return out;
+  }
+  /** Public rooms that are open now (rows past their `expMs` do not count, the store's own TTL may lag). */
+  protected async livePublicRooms(ctx: RelayCtx): Promise<number> {
+    return (await this.lobbyItems()).filter((i) => i.row.expMs > ctx.now()).length;
+  }
+  protected writeLobbyRow(code: string, row: LobbyRow): Promise<boolean> {
+    return this.store.put(`${LOBBY_PREFIX}${code}`, row as unknown as Json, { expiresAtMs: row.expMs });
+  }
+  protected async dropLobbyRow(code: string): Promise<void> {
+    await this.store.delete(`${LOBBY_PREFIX}${code}`);
   }
 
   // ---- storage and sending helpers --------------------------------------------------------------------------------------------

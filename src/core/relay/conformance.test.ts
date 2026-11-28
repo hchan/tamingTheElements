@@ -11,17 +11,18 @@ describe('relay wire-spec conformance (RelayCore + InMemoryStore + LoopbackSende
   });
   for (const c of conformanceCases) {
     it(`${c.id} (spec ${c.spec}): ${c.title}`, async () => {
-      const t = createLoopbackConformance({ chat: true });
+      const t = createLoopbackConformance({ chat: true, lobby: c.id !== 'lobby.off' });
       const r = await runAll(t.adapter, t.hooks, { cases: [c] });
       expect(r.results[0]?.message ?? '', c.id).toBe('');
       expect(r.results[0]?.status).toBe('pass');
     });
   }
-  it('passes as one run against a single shared relay with chat on, with no skips', async () => {
-    const t = createLoopbackConformance({ chat: true });
+  it('passes as one run against a single shared relay with chat and the lobby on, skipping only lobby.off', async () => {
+    const t = createLoopbackConformance({ chat: true, lobby: true });
     const r = await runAll(t.adapter, t.hooks);
-    expect(r.results.filter((x) => x.status !== 'pass')).toEqual([]);
-    expect(r.ok && r.skipped === 0).toBe(true);
+    expect(r.results.filter((x) => x.status === 'fail')).toEqual([]);
+    expect(r.ok).toBe(true);
+    expect(r.results.filter((x) => x.status === 'skip').map((x) => x.id)).toEqual(['lobby.off']);
   });
   it('has the chat cases, none order-sensitive', () => {
     const chat = conformanceCases.filter((c) => c.id.startsWith('chat.'));
@@ -33,13 +34,25 @@ describe('relay wire-spec conformance (RelayCore + InMemoryStore + LoopbackSende
   it('skips every chat case (and nothing else) when the relay has chat off', async () => {
     const t = createLoopbackConformance();
     const n = conformanceCases.filter((c) => c.id.startsWith('chat.')).length;
+    const lobby = conformanceCases.filter((c) => c.id.startsWith('lobby.') && c.id !== 'lobby.off').length;
     const all = await runAll(t.adapter, t.hooks);
     expect(all.failed).toBe(0);
-    expect(all.skipped).toBe(n);
+    expect(all.skipped).toBe(n + lobby);
     expect(n).toBeGreaterThanOrEqual(8);
     const only = await runAll(t.adapter, t.hooks, { only: ['chat'] });
     expect(only.results).toHaveLength(n);
     expect(only.results.every((r) => r.status === 'skip' && /chat/.test(r.message ?? ''))).toBe(true);
+  });
+  it('has the lobby cases and skips them (except lobby.off) when the lobby is off; lobby.off passes only then', async () => {
+    const ids = conformanceCases.filter((c) => c.id.startsWith('lobby.')).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(['lobby.off', 'lobby.open-list', 'lobby.join', 'lobby.leave', 'lobby.bad-name']));
+    const off = createLoopbackConformance({ chat: true });
+    const r = await runAll(off.adapter, off.hooks, { only: ['lobby.'] });
+    expect(r.failed).toBe(0);
+    expect(r.results.filter((x) => x.status === 'pass').map((x) => x.id)).toEqual(['lobby.off']);
+    const on = createLoopbackConformance({ lobby: true });
+    const r2 = await runAll(on.adapter, on.hooks, { only: ['lobby.off'] });
+    expect(r2.results[0]?.status).toBe('skip');
   });
   it('skips (not fails) the hook-dependent cases without hooks', async () => {
     const t = createLoopbackConformance();

@@ -8,6 +8,7 @@ import {
   MAX_SETUP_BYTES,
   MAX_SETUP_FRAME,
 } from './constants';
+import { LOBBY_MAX_ROWS, LOBBY_NAME_MAX, LOBBY_ROW_FIXED } from './lobby-rules';
 import { CODE_LENGTH } from './rooms-rules';
 
 /** Decoded fields per frame (docs/ONLINE-PROTOCOL.md section 4). Integers are big-endian on the wire. */
@@ -22,6 +23,13 @@ export interface FrameFields {
   roomCreated: { code: string; ttlSec: number };
   roomJoin: { code: string };
   roomPeer: { event: number };
+  /** `filter` 0 = all (others reserved, answered as 0); `flags` must equal the host's. */
+  lobbyList: { filter: number; flags: number };
+  /** One row per public room, newest first; `name` = 1-16 bytes of UTF-8. */
+  lobbyRows: { rows: readonly LobbyRowFrame[] };
+  /** Opens a public room; `name` = 1-16 bytes (UTF-8 validity is the relay's check, a tagged error, not structural). */
+  roomOpen: { element: number; flags: number; pingHint: number; name: Uint8Array };
+  roomLeave: object;
   matchStart: {
     matchId: number;
     slot: number;
@@ -52,6 +60,14 @@ export interface FrameFields {
   error: { code: number; retryAfterSec: number; detail: number };
   /** `bytes` = the UTF-8 text (1-120 bytes to encode; decode also yields n = 0 so the relay can answer it as bad text). */
   chat: { match: number; seq: number; bytes: Uint8Array };
+}
+
+export interface LobbyRowFrame {
+  code: string;
+  element: number;
+  pingHint: number;
+  ageSec: number;
+  name: Uint8Array;
 }
 
 export type FrameName = keyof FrameFields;
@@ -88,6 +104,11 @@ const FIXED: Partial<Record<FrameName, readonly Field[]>> = {
   queueState: [['waitingSec', 'u16']],
   roomCreate: [],
   roomPeer: [['event', 'u8', 1]],
+  lobbyList: [
+    ['filter', 'u8'],
+    ['flags', 'u16'],
+  ],
+  roomLeave: [],
   matchStart: [
     ['matchId', 'u8'],
     ['slot', 'u8', 1],
@@ -153,6 +174,9 @@ const C2S = new Set<FrameName>([
   'queueLeave',
   'roomCreate',
   'roomJoin',
+  'lobbyList',
+  'roomOpen',
+  'roomLeave',
   'setup',
   'batch',
   'hash',
@@ -167,6 +191,7 @@ const S2C = new Set<FrameName>([
   'queueState',
   'roomCreated',
   'roomPeer',
+  'lobbyRows',
   'matchStart',
   'setup',
   'batch',
@@ -189,6 +214,9 @@ function maxFrameSize(name: FrameName): number {
   if (name === 'setup') return MAX_SETUP_FRAME;
   if (name === 'chat') return CHAT_FRAME_MAX;
   if (name === 'roomJoin') return 1 + CODE_LENGTH;
+  // The name length is checked structurally (a nameLen outside 1 to 16 is bad-frame, not too-big), so the size cap is the u8's.
+  if (name === 'roomOpen') return 6 + 0xff;
+  if (name === 'lobbyRows') return 2 + LOBBY_MAX_ROWS * (LOBBY_ROW_FIXED + LOBBY_NAME_MAX);
   if (name === 'roomCreated') return 1 + CODE_LENGTH + 2;
   return fixedSize(FIXED[name] ?? []);
 }
@@ -249,6 +277,44 @@ export function decodeFrame(buf: Uint8Array, dir?: 'c2s' | 's2c'): DecodeResult 
         : { t: name, code, ttlSec: dv.getUint16(1 + CODE_LENGTH) },
     );
   }
+  if (name === 'roomOpen') {
+    if (buf.length < 6) return fail(ErrorCode.badFrame, 'short room open');
+    const n = buf[5] as number;
+    if (n < 1 || n > LOBBY_NAME_MAX) return fail(ErrorCode.badFrame, 'name length out of range');
+    if (buf.length !== 6 + n) return fail(ErrorCode.badFrame, 'wrong length');
+    return ok({
+      t: 'roomOpen',
+      element: buf[1] as number,
+      flags: dv.getUint16(2),
+      pingHint: buf[4] as number,
+      name: buf.slice(6),
+    });
+  }
+  if (name === 'lobbyRows') {
+    if (buf.length < 2) return fail(ErrorCode.badFrame, 'short rows');
+    const count = buf[1] as number;
+    if (count > LOBBY_MAX_ROWS) return fail(ErrorCode.badFrame, 'too many rows');
+    const rows: LobbyRowFrame[] = [];
+    let at = 2;
+    for (let i = 0; i < count; i++) {
+      if (at + LOBBY_ROW_FIXED > buf.length) return fail(ErrorCode.badFrame, 'short row');
+      const code = readCode(dv, at);
+      if (code === undefined) return fail(ErrorCode.badFrame, 'bad code characters');
+      const n = buf[at + LOBBY_ROW_FIXED - 1] as number;
+      if (n < 1 || n > LOBBY_NAME_MAX) return fail(ErrorCode.badFrame, 'name length out of range');
+      if (at + LOBBY_ROW_FIXED + n > buf.length) return fail(ErrorCode.badFrame, 'short row');
+      rows.push({
+        code,
+        element: buf[at + CODE_LENGTH] as number,
+        pingHint: buf[at + CODE_LENGTH + 1] as number,
+        ageSec: dv.getUint16(at + CODE_LENGTH + 2),
+        name: buf.slice(at + LOBBY_ROW_FIXED, at + LOBBY_ROW_FIXED + n),
+      });
+      at += LOBBY_ROW_FIXED + n;
+    }
+    if (at !== buf.length) return fail(ErrorCode.badFrame, 'wrong length');
+    return ok({ t: 'lobbyRows', rows });
+  }
   if (name === 'setup') {
     if (buf.length < 9) return fail(ErrorCode.badFrame, 'short setup');
     const n = dv.getUint16(7);
@@ -303,6 +369,44 @@ export function encodeFrame(frame: Frame): Uint8Array {
     for (let i = 0; i < CODE_LENGTH; i++) buf[1 + i] = code.charCodeAt(i) & 0x7f;
     if (f.t === 'roomCreated')
       new DataView(buf.buffer).setUint16(1 + CODE_LENGTH, f['ttlSec'] as number);
+    return buf;
+  }
+  if (f.t === 'roomOpen') {
+    const name = f['name'] as Uint8Array;
+    if (name.length < 1 || name.length > LOBBY_NAME_MAX) throw new RangeError('room name length');
+    const buf = new Uint8Array(6 + name.length);
+    const dv = new DataView(buf.buffer);
+    buf[0] = type;
+    buf[1] = f['element'] as number;
+    dv.setUint16(2, f['flags'] as number);
+    buf[4] = f['pingHint'] as number;
+    buf[5] = name.length;
+    buf.set(name, 6);
+    return buf;
+  }
+  if (f.t === 'lobbyRows') {
+    const rows = f['rows'] as readonly LobbyRowFrame[];
+    if (rows.length > LOBBY_MAX_ROWS) throw new RangeError('too many lobby rows');
+    let size = 2;
+    for (const r of rows) {
+      if (r.code.length !== CODE_LENGTH) throw new RangeError('room code length');
+      if (r.name.length < 1 || r.name.length > LOBBY_NAME_MAX) throw new RangeError('room name length');
+      size += LOBBY_ROW_FIXED + r.name.length;
+    }
+    const buf = new Uint8Array(size);
+    const dv = new DataView(buf.buffer);
+    buf[0] = type;
+    buf[1] = rows.length;
+    let at = 2;
+    for (const r of rows) {
+      for (let i = 0; i < CODE_LENGTH; i++) buf[at + i] = r.code.charCodeAt(i) & 0x7f;
+      buf[at + CODE_LENGTH] = r.element;
+      buf[at + CODE_LENGTH + 1] = r.pingHint;
+      dv.setUint16(at + CODE_LENGTH + 2, r.ageSec);
+      buf[at + LOBBY_ROW_FIXED - 1] = r.name.length;
+      buf.set(r.name, at + LOBBY_ROW_FIXED);
+      at += LOBBY_ROW_FIXED + r.name.length;
+    }
     return buf;
   }
   if (f.t === 'setup') {

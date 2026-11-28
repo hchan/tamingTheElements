@@ -1,5 +1,6 @@
 import { CHAT_CAP_BIT } from './chat-rules';
 import type { FrameFields } from './codec';
+import { LOBBY_CAP_BIT } from './lobby-rules';
 import {
   CLOSE_NORMAL,
   DISCONNECT_GRACE_MS,
@@ -37,7 +38,10 @@ export abstract class RelaySession extends RelayMatchPhase {
     );
     if (rec === undefined) return;
     if (rec.st === 'queued') await this.unqueue(conn);
-    else if (rec.st === 'room' && rec.room !== null) await this.store.delete(`room:${rec.room}`);
+    else if (rec.st === 'room' && rec.room !== null) {
+      await this.store.delete(`room:${rec.room}`);
+      await this.dropLobbyRow(rec.room);
+    }
     else if (rec.st === 'match' && rec.match !== null) {
       const r = await this.mutate<MatchRec, { peer: string; matchId: number } | undefined>(
         `match:${rec.match}`,
@@ -62,6 +66,7 @@ export abstract class RelaySession extends RelayMatchPhase {
 
   /** Housekeeping, call every few seconds: ends the grace of dropped players (PEER_STATUS gone to the peer). */
   async sweep(ctx: RelayCtx): Promise<void> {
+    await this.sweepLobby(ctx);
     for (const key of await this.store.keys('match:')) {
       const r = await this.mutate<
         MatchRec,
@@ -149,7 +154,7 @@ export abstract class RelaySession extends RelayMatchPhase {
       ver: PROTOCOL_VERSION,
       sessionId: rec.sid,
       resumed: resumed === undefined ? 0 : 1,
-      caps: this.options.chat === true ? CHAT_CAP_BIT : 0,
+      caps: (this.options.chat === true ? CHAT_CAP_BIT : 0) | (this.options.lobby === true ? LOBBY_CAP_BIT : 0),
       serverHint: MAX_INPUTS_PER_BATCH,
     });
     if (resumed !== undefined) {

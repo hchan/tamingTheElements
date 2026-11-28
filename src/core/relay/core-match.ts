@@ -2,10 +2,10 @@ import type { Frame, FrameFields } from './codec';
 import { encodeText } from './text-codec';
 import { ErrorCode, MATCH_RECORD_TTL_MS, ResultStatus } from './constants';
 import type { RelayCtx } from './store';
-import { RelayPairing } from './core-pairing';
+import { RelayLobby } from './core-lobby';
 import { KEEP, MAX_PENDING_HASHES, type ConnRec, type MatchRec, type Res } from './core-types';
 
-export abstract class RelayMatchPhase extends RelayPairing {
+export abstract class RelayMatchPhase extends RelayLobby {
   /** BATCH, PAUSE and SETUP go to the peer byte for byte (the server never renumbers `seq`); a stale matchId or an absent peer drops them. */
   protected async onRelayFrame(
     conn: string,

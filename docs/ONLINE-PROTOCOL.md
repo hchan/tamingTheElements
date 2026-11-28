@@ -83,7 +83,7 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | Type | Name | Dir | Fields after `type` | Bytes (max) |
 | --- | --- | --- | --- | --- |
 | `0x01` | HELLO | C to S | `ver u8`, `simVersion u16`, `resumeSession u32` (0 = new; see 7) | 8 |
-| `0x02` | WELCOME | S to C | `ver u8`, `sessionId u32`, `resumed u8` (0/1), `caps u8` (bit0 = chat, 0 when chat is off), `serverHint u8` (max inputs per batch the server accepts, 64 [fact: `MAX_INPUTS_PER_PACKET`]; fits a u8) | 9 |
+| `0x02` | WELCOME | S to C | `ver u8`, `sessionId u32`, `resumed u8` (0/1), `caps u8` (bit0 = chat, bit1 = lobby; each 0 when that feature is off), `serverHint u8` (max inputs per batch the server accepts, 64 [fact: `MAX_INPUTS_PER_PACKET`]; fits a u8) | 9 |
 | `0x10` | QUEUE_JOIN | C to S | `mode u8` (0 = quick match) | 2 |
 | `0x11` | QUEUE_LEAVE | C to S | none | 1 |
 | `0x12` | QUEUE_STATE | S to C | `waitingSec u16` (time in queue, 0xFFFF = unknown) | 3 |
@@ -91,6 +91,10 @@ and the socket is closed. Match-phase frames (`0x40`-`0x5F`) carry `seq` right a
 | `0x21` | ROOM_CREATED | S to C | `code 6 x ASCII`, `ttlSec u16` | 9 |
 | `0x22` | ROOM_JOIN | C to S | `code 6 x ASCII` (case-insensitive, server upper-cases) | 7 |
 | `0x23` | ROOM_PEER | S to C | `event u8` (0 = peer joined, 1 = peer left) | 2 |
+| `0x24` | LOBBY_LIST | C to S | `filter u8` (0 = all, others reserved and answered as 0), `flags u16` | 4 |
+| `0x25` | LOBBY_ROWS | S to C | `n u8` (0 to 20), then `n` rows: `code 6 x ASCII`, `element u8`, `pingHint u8`, `ageSec u16`, `nameLen u8`, `name` (UTF-8) | 2 to 542 |
+| `0x26` | ROOM_OPEN | C to S | `element u8`, `flags u16`, `pingHint u8`, `nameLen u8` (1 to 16), `name` | 6 + `nameLen` (max 22) |
+| `0x27` | ROOM_LEAVE | C to S | none | 1 |
 | `0x30` | MATCH_START | S to C | `matchId u8` (relay-assigned, from 1, see section 2), `slot u8` (0 or 1), `seed u32`, `inputDelay u8`, `simVersion u16`, `batchEvery u8` (ticks between batches) | 11 |
 | `0x31` | SETUP | both | `seq u32`, `ctlSeq u8`, `ackCtl u8`, `n u16`, `n` bytes: ONE control message of the existing setup handshake (a type byte for HELLO, READY, REJECT or REMATCH, then its blob; HELLO carries the `encodeHello` rosters and flags) | 5 + 2 + 2 + 401 = 410 |
 | `0x40` | BATCH | both | `seq u32`, then **exactly one `Packet`** as `encodePacket` writes it | 1 + 4 + 300 = 305 |
@@ -149,6 +153,19 @@ Layout (both directions): `0x70 | matchId u8 | chatSeq u8 | n u8 | n bytes`, `n`
 - **Rate (token bucket).** Per sender per match, kept in integer milli-tokens: cap 3000, cost 1000 per line, refill 1000 per second, starts full. That is a burst of 3 and 1 line/s [estimate]. The rate check comes first and a refused line costs nothing; a line past it is charged even if it then fails as bad, cap or away. `retryAfterSec = max(1, ceil((1000 - tokens) / 1000))`, so it is 1. A burst of 5 lines 50 ms apart sends 3 and refuses 2 [fact: computed].
 - **Fallbacks** if a host cannot add the new codes: `0x000D` becomes `0x0009` with `retryAfterSec` 3600 (a client shows the limit text when `retryAfterSec` is 600 or more); `0x000E` becomes a silent drop.
 - **Logging is counts only.** A relay or host records outcome counts (`sent`, `rate`, `bad`, `cap`, `away`, `stale`) per match and slot, never the text or its length.
+
+### 4b. Online lobby (`0x24`-`0x27`)
+
+Capability-gated and off by default: WELCOME `caps` bit1 is set only when the relay's `lobby` option is on (`RelayOptions.lobby`). `PROTOCOL_VERSION` stays 3. With the lobby off, `0x24`-`0x27` are `0x0001 bad-frame` and the socket closes (4001), as an unknown type. `0x20`-`0x23` and the private room code are unchanged.
+
+- **Open.** `ROOM_OPEN` makes a public room for an idle connection and is answered by `ROOM_CREATED` exactly as `0x20` is; the host is slot 0. `0x20` still makes a private room that is never listed. A second `ROOM_OPEN`, `ROOM_CREATE` or `ROOM_JOIN` on a connection that holds an open or joined room is `0x0005 busy`. At 200 open public rooms (`MAX_PUBLIC_ROOMS`, inside the global `MAX_ROOMS`) `ROOM_OPEN` is `0x0008 full-house`.
+- **List.** `LOBBY_LIST` is answered by `LOBBY_ROWS`: only rooms whose host's `simVersion` (from its HELLO) and `flags` equal the requester's, newest first by open time, at most 20, no paging. A row whose host has not been heard from for 90 s, or whose room expired, is not listed. `ageSec` is seconds since the room opened (capped at 65535). `element`, `flags` and `pingHint` are opaque to the relay: it stores and returns them and filters only on `flags` equality. `pingHint` is the host client's own report (0 unknown, 1 under 50 ms, 2 under 100 ms, 3 under 200 ms, 4 slower), not trusted.
+- **Join.** `ROOM_JOIN` with a row's code, as today: the room compare-and-set admits one guest, the row is deleted, the host gets `ROOM_PEER` (joined) and both get `MATCH_START` at once. A room that already has its guest is `0x0007 full`; an unknown, expired or just-closed code is `0x0006 no-room`; a room of another `simVersion` is `0x000A`. No error code is added.
+- **Leave.** `ROOM_LEAVE` by the host closes its open, unjoined room and deletes its row; it has no reply. A connection with no open room gets `0x0006 no-room` and the link stays up. There is no guest leave: a guest's join starts the match. A host that disconnects takes its room and row with it.
+- **Names.** 1 to 16 UTF-8 bytes. A `nameLen` outside 1 to 16, or a frame length other than `6 + nameLen`, is `0x0001 bad-frame` (close 4001). The relay applies the chat text rules of 4a (strict UTF-8, no controls or C1 controls) and rejects an empty or all-blank name, or any other bad text, with a tagged `0x0001` ERROR of `detail 0x2600` (the link stays up, like a chat error); no room is opened. It does not filter words and keeps the name only as long as the row.
+- **Store.** A public room has the usual `room:<code>` record plus a row `lobby:<code>` = `{simVersion, flags, element, pingHint, name, openedMs, seenMs, expMs}` (`name` is the base64 text of its UTF-8 bytes), expiring with the room. The row is deleted on join, leave, close and disconnect; `sweep` also deletes rows whose `expMs` has passed (a backend's own TTL deletion can lag). A host frame rewrites `seenMs` only when the stored value is more than 30 s old, by compare-and-set on the row's version, so it never re-creates a deleted row. The core reads the rows through the optional `Store.list(prefix)` (key, value, version), or `keys()` plus `get()` when the store has none.
+- **Rate limit is the host's.** `LOBBY_LIST` is limited to 1 per 2 s per connection (`0x0009 rate-limited`, link stays up; clients poll no faster than every 5 s) by the host's per-connection frame limiter (hosting design 4.4), not by the core, which keeps no per-connection counters. The 200 frames a second per connection and the stage throttle apply unchanged.
+- **Pre-match chat** is the existing `0x70` under the real `matchId` after `MATCH_START`: no `matchId 0`, no new chat frame, no guest leave.
 
 ## 5. Error codes (`0x7F` and the HTTP body)
 

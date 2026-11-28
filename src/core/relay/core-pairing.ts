@@ -2,6 +2,7 @@ import { generateRoomCode, isRoomCode, MAX_ROOMS, ROOM_TTL_MS } from './rooms-ru
 import { ErrorCode, MATCH_RECORD_TTL_MS, MAX_QUEUE, RoomPeerEvent } from './constants';
 import type { RelayCtx } from './store';
 import { RelayBase } from './core-base';
+import { MAX_PUBLIC_ROOMS, type PublicRoomInfo } from './lobby-rules';
 import {
   asJson,
   CONN_TTL_MS,
@@ -122,9 +123,17 @@ export abstract class RelayPairing extends RelayBase {
     );
   }
 
-  protected async onRoomCreate(conn: string, ctx: RelayCtx): Promise<void> {
+  protected onRoomCreate(conn: string, ctx: RelayCtx): Promise<void> {
+    return this.openRoom(conn, ctx);
+  }
+
+  /** Opens a room for `conn`; with `pub` it is public: a `lobby:<code>` row is written with it, and `MAX_PUBLIC_ROOMS` applies. */
+  protected async openRoom(conn: string, ctx: RelayCtx, pub?: PublicRoomInfo): Promise<void> {
     if (!(await this.idleRec(conn, ctx))) return this.sendError(conn, ErrorCode.busy);
-    if ((await this.store.keys('room:')).length >= MAX_ROOMS)
+    if (
+      (await this.store.keys('room:')).length >= MAX_ROOMS ||
+      (pub !== undefined && (await this.livePublicRooms(ctx)) >= MAX_PUBLIC_ROOMS)
+    )
       return this.sendError(conn, ErrorCode.fullHouse, 30);
     const me = await this.getConn(conn);
     if (me === undefined) return;
@@ -139,6 +148,14 @@ export abstract class RelayPairing extends RelayBase {
         }))
       )
         continue;
+      if (pub !== undefined)
+        await this.writeLobbyRow(code, {
+          ...pub,
+          simVersion: me.sim,
+          openedMs: ctx.now(),
+          seenMs: ctx.now(),
+          expMs: exp,
+        });
       const prev = await this.claim(
         conn,
         ctx,
@@ -147,6 +164,7 @@ export abstract class RelayPairing extends RelayBase {
       );
       if (prev === undefined) {
         await this.store.delete(`room:${code}`);
+        await this.dropLobbyRow(code);
         return this.sendError(conn, ErrorCode.busy);
       }
       return this.tx(conn, { t: 'roomCreated', code, ttlSec: ROOM_TTL_MS / 1000 });
@@ -188,6 +206,7 @@ export abstract class RelayPairing extends RelayBase {
       return this.sendError(conn, started === 'a' ? ErrorCode.noRoom : ErrorCode.busy);
     }
     await this.store.delete(key);
+    await this.dropLobbyRow(code);
     await this.tx(r.host, { t: 'roomPeer', event: RoomPeerEvent.joined });
     await this.announce(started.m, started.id);
   }

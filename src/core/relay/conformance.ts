@@ -6,6 +6,7 @@
  */
 import { conformanceCases as coreCases } from './conformance-cases';
 import { chatCases } from './conformance-chat';
+import { lobbyCases } from './conformance-lobby';
 import {
   ConformanceSkip,
   type CaseResult,
@@ -16,8 +17,8 @@ import {
 } from './conformance-kit';
 
 export * from './conformance-kit';
-/** Every case, in run order: the core wire cases, then the chat cases (they skip unless WELCOME caps bit0 is set). */
-export const conformanceCases: readonly ConformanceCase[] = [...coreCases, ...chatCases];
+/** Every case, in run order: the core wire cases, then the chat cases (they skip unless WELCOME caps bit0 is set), then the lobby cases (they skip unless caps bit1 is set; `lobby.off` runs only when it is clear). */
+export const conformanceCases: readonly ConformanceCase[] = [...coreCases, ...chatCases, ...lobbyCases];
 
 export interface RunOptions {
   /** Run only cases whose id starts with one of these prefixes. */
