@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -12,3 +12,5 @@ At desktop, the left dragon in the main menu hero showcase is still cut by the v
 Next step: reposition or scale the left figure in the showcase layout so it sits fully inside the frame at 1280 and 1920 widths. Layout and CSS only (not main.css; the showcase module is the target).
 
 Acceptance: real-game screenshots at 1280x720 and 1920x1080 show the full left dragon.
+
+Shipped: flank heroes in menu-showcase.css are capped to the room beside the menu column (--sc-room), so the left dragon fits at 1280 and 1920 (dom test pins it).

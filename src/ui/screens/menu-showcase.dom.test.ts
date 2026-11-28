@@ -52,3 +52,12 @@ describe('menu showcase', () => {
     expect(host.children.length).toBe(0);
   });
 });
+
+describe('menu showcase flank fit (idea-b65)', () => {
+  it('caps flank height so the figure fits between the viewport edge and the menu column', async () => {
+    const { readFileSync } = await import('node:fs');
+    const css = readFileSync('public/assets/css/menu-showcase.css', 'utf8');
+    expect(css).toMatch(/--sc-room:\s*calc\(\(50vw - 13em\)/);
+    expect(css).toMatch(/\.scSlot-left,\s*\.scSlot-right\s*\{[^}]*--sc-h:\s*min\(/);
+  });
+});
