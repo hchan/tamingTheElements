@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // QA r89 P3: a long exchange must not pile damage numbers into an unreadable stack. Shots go to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -15,7 +16,7 @@ test('long exchange: live damage numbers stay capped and the fight stays readabl
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
