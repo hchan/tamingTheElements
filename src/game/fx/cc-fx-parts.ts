@@ -53,6 +53,8 @@ const CHIP_COLOR = mute(0xa89a82);
 const MUCK_COLOR = mute(0x4a4638, 0.5, 0.8);
 const GYRE_COLOR = mute(0x9ab0b8);
 const FROST_COLOR = mute(0xb4d4de, 0.8, 1);
+const DOWN_COLOR = mute(0xe0cc9a, 0.9, 1);
+const SILENCE_COLOR = mute(0xc8b0e8, 0.9, 1);
 const DAZE_COLOR = mute(0xe0c070, 0.85, 1);
 
 function addPart(out: CcOut, cap: number, x: number, y: number, size: number, alpha: number, rot: number, frame: string, color: number, front: boolean, behind = false): void {
@@ -159,21 +161,36 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
       break;
     }
     case 'downed': {
-      // Lying on the ground: a flat scuff line under the body and dust puffs that settle (still in reduced motion).
-      for (let i = 0; i < 2; i++) {
-        addSeg(out, caps.segs, cx - b.w * 0.55, feetY - b.h * (0.01 + i * 0.03), cx + b.w * 0.55, feetY - b.h * (0.01 + i * 0.03), 0.6, CcLineKind.scuff);
+      // Ground impact: a wide ring round the fallen body, a star burst of scuff rays, chunky dust and chip stars. Settles; still when reduced.
+      const gy = feetY - b.h * 0.03;
+      const grow = reduced ? 1 : Math.min(1, 0.7 + t / 40);
+      addBand(out, caps.segs, cx, gy, b.w * 0.8 * grow, b.h * 0.07 * grow, 0, 0, 12, 0.9, CcLineKind.gyre);
+      addBand(out, caps.segs, cx, gy, b.w * 0.5 * grow, b.h * 0.045 * grow, 0, 0, 8, 0.7, CcLineKind.gyre);
+      for (let i = 0; i < 8; i++) { // star burst: eight rays out of the impact point, flat to the floor (x wider than y)
+        const dx = wave(i / 8 + 0.25);
+        const dy = wave(i / 8);
+        addSeg(out, caps.segs, cx + dx * b.w * 0.2, gy + dy * b.h * 0.025, cx + dx * b.w * 0.95, gy + dy * b.h * 0.1, 0.85, CcLineKind.scuff);
       }
       for (let i = 0; i < 3; i++) {
         const u = reduced ? 0.4 : ((t * 0.5 + i * 12) % 36) / 36;
-        addPart(out, caps.parts, cx + (i - 1) * b.w * 0.34, feetY - b.h * (0.04 + u * 0.06), sz * 0.9, 0.6 * (1 - u * 0.6), 0, 'puff', CHIP_COLOR, true);
+        addPart(out, caps.parts, cx + (i - 1) * b.w * 0.4, feetY - b.h * (0.05 + u * 0.08), sz * 1.6, 0.75 * (1 - u * 0.5), 0, 'puff', CHIP_COLOR, true);
+      }
+      for (let i = 0; i < 4; i++) {
+        addPart(out, caps.parts, cx + (i - 1.5) * b.w * 0.3, feetY - b.h * (0.12 + (i & 1) * 0.06), sz * 1.2, 0.95, i * 0.5, 'chip', DOWN_COLOR, true);
       }
       break;
     }
     case 'silenced': {
-      // A struck-through ring over the head: reads as a muffled voice in a still, and the hero keeps moving.
-      const hy = headY + b.h * 0.02;
-      addBand(out, caps.segs, cx, hy, b.w * 0.26, b.w * 0.26, 0, 0, 8, 0.8, CcLineKind.gyre);
-      addSeg(out, caps.segs, cx - b.w * 0.22, hy + b.w * 0.22, cx + b.w * 0.22, hy - b.w * 0.22, 0.9, CcLineKind.scuff);
+      // A bold crossed-out seal over the head: a glowing disc, a double ring and a double slash read as "no voice" in a still; the hero keeps moving.
+      const hy = headY;
+      const r = b.w * 0.3;
+      addPart(out, caps.parts, cx, hy, r * 2.6, 0.7, 0, 'mote', SILENCE_COLOR, true);
+      addBand(out, caps.segs, cx, hy, r, r, 0, 0, 12, 1, CcLineKind.gyre);
+      addBand(out, caps.segs, cx, hy, r * 0.82, r * 0.82, 0, 0, 12, 0.8, CcLineKind.gyre);
+      for (let i = -1; i <= 1; i += 2) {
+        addSeg(out, caps.segs, cx - r * 0.75, hy + r * 0.75 + i * 2, cx + r * 0.75, hy - r * 0.75 + i * 2, 1, CcLineKind.scuff);
+      }
+      addSeg(out, caps.segs, cx - r * 0.75, hy + r * 0.75, cx + r * 0.75, hy - r * 0.75, 1, CcLineKind.gyre);
       break;
     }
     case 'dazed':
