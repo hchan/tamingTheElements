@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -10,3 +10,5 @@ Problem: `tools/ci/flake-hunt.ts` merges its run into `tools/ci/flake-ledger.jso
 Proposed fix: `flake-hunt.ts` writes its own summary (pass table per spec, runs, budget used) into the ledger on exit, including on a failed or interrupted run, and prints the ledger path it wrote. The router's summary becomes an optional extra source.
 
 Acceptance: a test with a stubbed router that produces no summary still adds one ledger entry per spec in the slice; `pnpm flake:hunt --dry-run` writes nothing; the ledger file gains entries after a real run on the PC.
+
+Shipped: flake-hunt.ts now always merges one ledger entry per spec (router summary preferred, own fallback summary otherwise, also on a failed run) and prints the ledger path.
