@@ -14,6 +14,16 @@ describe('stepApart (stale overlapped fight; nightly fun-gates stalemates)', () 
     expect(stepApart(box(300, 100), box(290, 100), pf)).toBe(Cmd.right);
     expect(stepApart(box(300, 100), box(310, 100), pf)).toBe(Cmd.left);
   });
+  it('ties on both axes (equal centres) go right when there is room, mirrored at the right wall', () => {
+    expect(stepApart(box(300, 100), box(300, 100), pf)).toBe(Cmd.right);
+    // Right-wall mirror: no room to the right, so the tie falls to the down axis, then left when that is walled too.
+    expect(stepApart(box(760, 100), box(760, 100), pf)).toBe(Cmd.down);
+    expect(stepApart(box(760, 340), box(760, 340), pf)).toBe(Cmd.left);
+  });
+  it('a tie on x only resolves on the y axis by the sign of dy, and is the same for either argument order', () => {
+    expect(stepApart(box(300, 100), box(300, 110), pf)).toBe(Cmd.up);
+    expect(stepApart(box(300, 110), box(300, 100), pf)).toBe(Cmd.down);
+  });
   it('turns to the other axis when the wall is in the way (wall corner)', () => {
     // Top-left corner, self left of the foe: away is left (walled), so it goes down instead.
     expect(stepApart(box(0, 10), box(5, 0), pf)).toBe(Cmd.down);
