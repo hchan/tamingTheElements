@@ -13,9 +13,11 @@ import {
   PICKER_STEPS,
   actionBarKeys,
 } from './help-guide';
+import { helpBackdrop } from './help-backdrop';
 import { movesBody } from './help-moves';
 import type { Screen } from './screen';
 import '../styles/help.css';
+import '../styles/help-backdrop.css';
 
 export interface HelpLink {
   readonly label: string;
@@ -48,6 +50,7 @@ export function helpScreen(): Screen {
       // Back and the title share one header row (the Back link used to sit orphaned on its own row under the title).
       const head = el('header', 'helpHead');
       head.append(backTop, title);
+      helpBackdrop(head);
       node.append(head);
       const list = el('ul', 'helpLinks');
       for (const l of HELP_LINKS) {
