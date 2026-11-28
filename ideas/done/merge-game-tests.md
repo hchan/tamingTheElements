@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -16,3 +16,5 @@ Test-only unit tests under src/game, no production code. Touches src/core or gol
 - wt-gap-data (deb1905f, UNQUEUED): sheet-spec entryFrame and entryBox.
 
 Next step: merge via merge:queue; enqueue the two unqueued ones first.
+
+Shipped: cherry-picked 5 gap test commits (app12, app14, aud5, aud6, fx10) onto wt-merge-game; app7 and data were already on main (gap-plat2 covers entryFrame/entryBox).
