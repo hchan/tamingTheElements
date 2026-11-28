@@ -1,3 +1,7 @@
+---
+status: idea
+added: 2026-11-28
+---
 # Nightly claude auth follow-ups
 
 - Run the same preflight in redmain-fix.ts before its first round (it uses claudeEnv too, so it gets the env file but no early clear blocker).
