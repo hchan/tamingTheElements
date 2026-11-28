@@ -5,7 +5,7 @@ added: 2026-11-14
 
 # Arcade 2v2: do the Echo / Pax outliers survive random partners? (r37)
 
-Follow-up to [balance-outliers.md](balance-outliers.md). Analysis only: no sim, data or baseline change. SIM_VERSION as of main at 8667a05b.
+Follow-up to [balance-outliers.md](../in-progress/balance-outliers.md). Analysis only: no sim, data or baseline change. SIM_VERSION as of main at 8667a05b.
 Both runs: 16 seeds, 66 pairings, 1056 matches each, Arcade 2v2, scripted AI level 3, difficulty 1, all KO (no stalemates, no timeouts, 0 draws),
 median 103 s. Tools: `tools/sim/snag-trap-teams.mts teams 2 16` and `... partners 2 16`. Raw JSON was in `~/claudetmp/b2v2/`.
 

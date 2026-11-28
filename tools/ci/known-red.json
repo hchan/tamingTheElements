@@ -6,7 +6,7 @@
       "titleIncludes": "status rings draw, stack and clear",
       "tier": "P2",
       "firstSeen": "2026-11-24",
-      "idea": "ideas/brainstorm/status-ring-draw-stack-timeout.md",
+      "idea": "ideas/in-progress/status-ring-draw-stack-timeout.md",
       "status": "open"
     },
     {
@@ -14,7 +14,7 @@
       "titleIncludes": "cast shots, no page errors",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/roster24-shot-ouroth-flaky.md",
+      "idea": "ideas/in-progress/roster24-shot-ouroth-flaky.md",
       "status": "open"
     }
   ]

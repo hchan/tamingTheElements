@@ -8,7 +8,7 @@ sim: no (profiling; sim changes unlikely) | size: medium | blocked-by: none
 
 Goal: measure and cut frame time, per-tick allocation and memory on desktop and mid-range phones; budget per scene; profile particle and filter use.
 
-Why: more art, weather layers and filters are landing; phones are a target (see [qa-phone-landscape-touch](qa-phone-landscape-touch.md)).
+Why: more art, weather layers and filters are landing; phones are a target (see qa-phone-landscape-touch (idea removed)).
 
 - Size: M.
 - Dependencies: headless profiling only (no visible browsers); the per-tick allocation test and perf-budget-reviewer already exist. Sim changes unlikely.

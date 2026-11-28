@@ -26,13 +26,13 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md): Fiara slot 3: Ember Moth (minion, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md): Treenoc slot 3: Gnarlroot (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md): Cyclonius slot 3: Dust Devil (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
-- [signature-slot3-wispera](../brainstorm/signature-slot3-wispera.md): Wispera slot 3: Mote Swarm (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-wispera](../in-progress/signature-slot3-wispera.md): Wispera slot 3: Mote Swarm (minion, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-lavax](../brainstorm/signature-slot3-lavax.md): Lavax slot 3: Magma Vent (trap, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-pax](../brainstorm/signature-slot3-pax.md): Pax slot 3: Grave Tusks (trap, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-echo](../brainstorm/signature-slot3-echo.md): Echo slot 3: Resonance Chime (trap, air). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-curomo](../brainstorm/signature-slot3-curomo.md): Curomo slot 3: Brine Leech (minion, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-ishimi](../brainstorm/signature-slot3-ishimi.md): Ishimi slot 3: Bloat Slime (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
-- [signature-slot3-morblass](../brainstorm/signature-slot3-morblass.md): Morblass slot 3: Rime Urchin (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
+- [signature-slot3-morblass](../in-progress/signature-slot3-morblass.md): Morblass slot 3: Rime Urchin (trap, water). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md): Rokcore slot 3: Stone Husk (minion, earth). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 - [signature-slot3-sindarosa](../brainstorm/signature-slot3-sindarosa.md): Sindarosa slot 3: Ashen Maw (trap, fire). Part of action-bar-rethink-hero-kits; design row in docs/design/signature-traps.md.
 
@@ -65,7 +65,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-3 Signature slot 3, batch A
 
-- Members: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../brainstorm/signature-slot3-wispera.md)
+- Members: [signature-slot3-fiara](../brainstorm/signature-slot3-fiara.md), [signature-slot3-treenoc](../brainstorm/signature-slot3-treenoc.md), [signature-slot3-cyclonius](../brainstorm/signature-slot3-cyclonius.md), [signature-slot3-wispera](../in-progress/signature-slot3-wispera.md)
 - Size: L
 - Shared files: src/core/data/*, abilities sim, action-bar.ts, signature-view.ts, goldens
 - Flags: SIM (Opus plan, one hero per merge, balance:compare each), PC
@@ -81,7 +81,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SC-5 Signature slot 3, batch C
 
-- Members: [signature-slot3-ishimi](../brainstorm/signature-slot3-ishimi.md), [signature-slot3-morblass](../brainstorm/signature-slot3-morblass.md), [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md), [signature-slot3-sindarosa](../brainstorm/signature-slot3-sindarosa.md)
+- Members: [signature-slot3-ishimi](../brainstorm/signature-slot3-ishimi.md), [signature-slot3-morblass](../in-progress/signature-slot3-morblass.md), [signature-slot3-rokcore](../brainstorm/signature-slot3-rokcore.md), [signature-slot3-sindarosa](../brainstorm/signature-slot3-sindarosa.md)
 - Size: L
 - Shared files: same as SC-3
 - Flags: SIM, PC

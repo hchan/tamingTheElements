@@ -9,7 +9,7 @@ Per-fighter streaks of root or hit-stun reach 419 ticks (8.4 s; 2908 of 47 070 s
 Log the event sequence of the longest streaks (the harness keeps only the maximum). Possible fix: one control-window cap across all sources, or
 control immunity after any capped control.
 
-Source: [snag-trap-and-team-modes-findings.md](snag-trap-and-team-modes-findings.md).
+Source: [snag-trap-and-team-modes-findings.md](../in-progress/snag-trap-and-team-modes-findings.md).
 
 ## Findings (2026-11-16, SIM_VERSION 85; analysis only, no src/core change)
 

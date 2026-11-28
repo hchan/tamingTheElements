@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,5 @@ no
 
 ## Shared files
 ideas/ tooling; the ideas-queue test.
+
+Shipped 2026-11-28: tools/ci/idea-relink.ts (`tsx tools/ci/idea-relink.ts [--check]`, rewrites stale idea links in ideas/ and known-red.json "idea" paths; not wired into package.json or the claim script) with tests/repo/idea-relink.test.ts (fails on dangling idea links). Fixed 86 stale links and 2 dead ones.
