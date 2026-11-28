@@ -9,6 +9,7 @@ import {
   MAX_INPUTS_PER_BATCH,
   PeerStatusEvent,
   PROTOCOL_VERSION,
+  REMATCH_CAP_BIT,
   ResultStatus,
 } from './constants';
 import type { RelayCtx } from './store';
@@ -61,6 +62,7 @@ export abstract class RelaySession extends RelayMatchPhase {
           graceMs: DISCONNECT_GRACE_MS,
         });
     }
+    if (rec.st === 'match') await this.notifyRematchLeft(conn, rec, ctx);
     await this.store.delete(`conn:${conn}`);
   }
 
@@ -154,7 +156,8 @@ export abstract class RelaySession extends RelayMatchPhase {
       ver: PROTOCOL_VERSION,
       sessionId: rec.sid,
       resumed: resumed === undefined ? 0 : 1,
-      caps: (this.options.chat === true ? CHAT_CAP_BIT : 0) | (this.options.lobby === true ? LOBBY_CAP_BIT : 0),
+      caps: (this.options.chat === true ? CHAT_CAP_BIT : 0) | (this.options.lobby === true ? LOBBY_CAP_BIT : 0) |
+        (this.options.rematch === true ? REMATCH_CAP_BIT : 0),
       serverHint: MAX_INPUTS_PER_BATCH,
     });
     if (resumed !== undefined) {

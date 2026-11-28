@@ -37,14 +37,14 @@ export abstract class RelayPairing extends RelayBase {
         m === undefined || !m.live || m.gone[1 - rec.slot] === 1 || m.conns[rec.slot] !== conn;
     }
     if (!stale) return false;
-    return (
-      (await this.claim(
-        conn,
-        ctx,
-        (r) => r.st === rec.st && r.room === rec.room && r.match === rec.match,
-        (r) => Object.assign(r, { st: 'idle', room: null, match: null }),
-      )) !== undefined || (await this.getConn(conn))?.st === 'idle'
+    const prev = await this.claim(
+      conn,
+      ctx,
+      (r) => r.st === rec.st && r.room === rec.room && r.match === rec.match,
+      (r) => Object.assign(r, { st: 'idle', room: null, match: null }),
     );
+    if (prev !== undefined) await this.notifyRematchLeft(conn, prev, ctx);
+    return prev !== undefined || (await this.getConn(conn))?.st === 'idle';
   }
 
   protected async onQueueJoin(conn: string, ctx: RelayCtx): Promise<void> {
@@ -238,6 +238,9 @@ export abstract class RelayPairing extends RelayBase {
       hashes: [],
       results: [null, null],
       live: true,
+      endedMs: -1,
+      offers: [0, 0],
+      first: -1,
     };
     let id: string;
     do id = `${ctx.randomInt(0x100000000).toString(16)}${ctx.randomInt(0x100000000).toString(16)}`;

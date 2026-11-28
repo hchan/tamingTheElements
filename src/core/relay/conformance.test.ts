@@ -11,18 +11,18 @@ describe('relay wire-spec conformance (RelayCore + InMemoryStore + LoopbackSende
   });
   for (const c of conformanceCases) {
     it(`${c.id} (spec ${c.spec}): ${c.title}`, async () => {
-      const t = createLoopbackConformance({ chat: true, lobby: c.id !== 'lobby.off' });
+      const t = createLoopbackConformance({ chat: true, lobby: c.id !== 'lobby.off', rematch: c.id !== 'rematch.off' });
       const r = await runAll(t.adapter, t.hooks, { cases: [c] });
       expect(r.results[0]?.message ?? '', c.id).toBe('');
       expect(r.results[0]?.status).toBe('pass');
     });
   }
-  it('passes as one run against a single shared relay with chat and the lobby on, skipping only lobby.off', async () => {
-    const t = createLoopbackConformance({ chat: true, lobby: true });
+  it('passes as one run against a single shared relay with chat, the lobby and rematch on, skipping only lobby.off and rematch.off', async () => {
+    const t = createLoopbackConformance({ chat: true, lobby: true, rematch: true });
     const r = await runAll(t.adapter, t.hooks);
     expect(r.results.filter((x) => x.status === 'fail')).toEqual([]);
     expect(r.ok).toBe(true);
-    expect(r.results.filter((x) => x.status === 'skip').map((x) => x.id)).toEqual(['lobby.off']);
+    expect(r.results.filter((x) => x.status === 'skip').map((x) => x.id)).toEqual(['lobby.off', 'rematch.off']);
   });
   it('has the chat cases, none order-sensitive', () => {
     const chat = conformanceCases.filter((c) => c.id.startsWith('chat.'));
@@ -37,7 +37,8 @@ describe('relay wire-spec conformance (RelayCore + InMemoryStore + LoopbackSende
     const lobby = conformanceCases.filter((c) => c.id.startsWith('lobby.') && c.id !== 'lobby.off').length;
     const all = await runAll(t.adapter, t.hooks);
     expect(all.failed).toBe(0);
-    expect(all.skipped).toBe(n + lobby);
+    const rematch = conformanceCases.filter((c) => c.id.startsWith('rematch.') && c.id !== 'rematch.off').length;
+    expect(all.skipped).toBe(n + lobby + rematch);
     expect(n).toBeGreaterThanOrEqual(8);
     const only = await runAll(t.adapter, t.hooks, { only: ['chat'] });
     expect(only.results).toHaveLength(n);
@@ -52,6 +53,17 @@ describe('relay wire-spec conformance (RelayCore + InMemoryStore + LoopbackSende
     expect(r.results.filter((x) => x.status === 'pass').map((x) => x.id)).toEqual(['lobby.off']);
     const on = createLoopbackConformance({ lobby: true });
     const r2 = await runAll(on.adapter, on.hooks, { only: ['lobby.off'] });
+    expect(r2.results[0]?.status).toBe('skip');
+  });
+  it('has the rematch cases and skips them (except rematch.off) when rematch is off; rematch.off passes only then', async () => {
+    const ids = conformanceCases.filter((c) => c.id.startsWith('rematch.')).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(['rematch.off', 'rematch.both-offer', 'rematch.withdraw', 'rematch.peer-closed']));
+    const off = createLoopbackConformance({ chat: true });
+    const r = await runAll(off.adapter, off.hooks, { only: ['rematch.'] });
+    expect(r.failed).toBe(0);
+    expect(r.results.filter((x) => x.status === 'pass').map((x) => x.id)).toEqual(['rematch.off']);
+    const on = createLoopbackConformance({ rematch: true });
+    const r2 = await runAll(on.adapter, on.hooks, { only: ['rematch.off'] });
     expect(r2.results[0]?.status).toBe('skip');
   });
   it('skips (not fails) the hook-dependent cases without hooks', async () => {

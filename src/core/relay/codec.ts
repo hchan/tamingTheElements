@@ -14,7 +14,7 @@ import { CODE_LENGTH } from './rooms-rules';
 /** Decoded fields per frame (docs/ONLINE-PROTOCOL.md section 4). Integers are big-endian on the wire. */
 export interface FrameFields {
   hello: { ver: number; simVersion: number; resumeSession: number };
-  /** `caps` (byte 7): bit0 = chat. */
+  /** `caps` (byte 7): bit0 = chat, bit1 = lobby, bit2 = rematch. */
   welcome: { ver: number; sessionId: number; resumed: number; caps: number; serverHint: number };
   queueJoin: { mode: number };
   queueLeave: object;
@@ -30,6 +30,10 @@ export interface FrameFields {
   /** Opens a public room; `name` = 1-16 bytes (UTF-8 validity is the relay's check, a tagged error, not structural). */
   roomOpen: { element: number; flags: number; pingHint: number; name: Uint8Array };
   roomLeave: object;
+  /** 1 = offer, 0 = withdraw; any other value is bad-frame. */
+  rematchOffer: { offer: number };
+  /** 0 = peer offered, 1 = peer withdrew, 2 = peer left. */
+  rematchNotice: { event: number };
   matchStart: {
     matchId: number;
     slot: number;
@@ -109,6 +113,8 @@ const FIXED: Partial<Record<FrameName, readonly Field[]>> = {
     ['flags', 'u16'],
   ],
   roomLeave: [],
+  rematchOffer: [['offer', 'u8', 1]],
+  rematchNotice: [['event', 'u8', 2]],
   matchStart: [
     ['matchId', 'u8'],
     ['slot', 'u8', 1],
@@ -177,6 +183,7 @@ const C2S = new Set<FrameName>([
   'lobbyList',
   'roomOpen',
   'roomLeave',
+  'rematchOffer',
   'setup',
   'batch',
   'hash',
@@ -192,6 +199,7 @@ const S2C = new Set<FrameName>([
   'roomCreated',
   'roomPeer',
   'lobbyRows',
+  'rematchNotice',
   'matchStart',
   'setup',
   'batch',

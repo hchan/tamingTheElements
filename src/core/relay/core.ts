@@ -2,7 +2,7 @@ import { handleChat } from './chat';
 import { CHAT_TYPE } from './chat-rules';
 import { decodeFrame, type Frame } from './codec';
 import { decodeText } from './text-codec';
-import { ErrorCode, RESTING_CLOSE_MS, ResultReason } from './constants';
+import { ErrorCode, FrameType, RESTING_CLOSE_MS, ResultReason } from './constants';
 import type { RelayCtx } from './store';
 import { RelaySession } from './core-session';
 import type { ConnRec } from './core-types';
@@ -26,7 +26,8 @@ export class RelayCore extends RelaySession {
       const bytes = typeof data === 'string' ? decodeText(data) : undefined;
       const chatOff = bytes?.[0] === CHAT_TYPE && this.options.chat !== true;
       const lobbyOff = bytes !== undefined && (bytes[0] as number) >= 0x24 && (bytes[0] as number) <= 0x27 && this.options.lobby !== true;
-      const d = bytes === undefined || chatOff || lobbyOff ? undefined : decodeFrame(bytes, 'c2s');
+      const rematchOff = bytes?.[0] === FrameType.rematchOffer && this.options.rematch !== true;
+      const d = bytes === undefined || chatOff || lobbyOff || rematchOff ? undefined : decodeFrame(bytes, 'c2s');
       if (bytes === undefined || d === undefined) await this.fail(conn, ErrorCode.badFrame, true);
       else if (!d.ok) await this.fail(conn, d.code, true);
       else await this.dispatch(conn, d.frame, bytes, ctx);
@@ -71,6 +72,8 @@ export class RelayCore extends RelaySession {
       case 'batch':
       case 'pause':
         return this.onRelayFrame(conn, rec, f, raw);
+      case 'rematchOffer':
+        return this.onRematchOffer(conn, rec, f.offer, ctx);
       case 'chat':
         return handleChat(this.chatDeps(), conn, rec, f, raw, ctx.now());
       case 'hash':
