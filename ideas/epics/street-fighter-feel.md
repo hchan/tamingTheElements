@@ -15,7 +15,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-combo-links-cancels](../brainstorm/sf-combo-links-cancels.md)
 - [sf-special-move-inputs](../brainstorm/sf-special-move-inputs.md)
 - [sf-chip-and-hitstun-tuning](../brainstorm/sf-chip-and-hitstun-tuning.md)
-- [sf-stun-dizzy-bar](../in-progress/sf-stun-dizzy-bar.md)
+- [sf-stun-dizzy-bar](../brainstorm/sf-stun-dizzy-bar.md)
 - [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md)
 - [sf-throws](../brainstorm/sf-throws.md)
 - [sf-super-cinematics](../brainstorm/sf-super-cinematics.md)
@@ -38,7 +38,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SF-2 Dizzy, throws, jumps and status icons
 
-- Members: [sf-stun-dizzy-bar](../in-progress/sf-stun-dizzy-bar.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md), [sf-throws](../brainstorm/sf-throws.md), [health-bar-status-icons](../done/health-bar-status-icons.md)
+- Members: [sf-stun-dizzy-bar](../brainstorm/sf-stun-dizzy-bar.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md), [sf-throws](../brainstorm/sf-throws.md), [health-bar-status-icons](../done/health-bar-status-icons.md)
 - Size: L
 - Shared files: src/core/sim/*, Hud.ts (icons)
 - Flags: SIM, needs browser/e2e for the icons

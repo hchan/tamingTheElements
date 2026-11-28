@@ -25,7 +25,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [arcade-stalemate-lavax-ishimi](../done/arcade-stalemate-lavax-ishimi.md)
 - [classic-sindarosa-ishimi-gap](../brainstorm/classic-sindarosa-ishimi-gap.md)
 - [super-damage-share](../brainstorm/super-damage-share.md)
-- [ability-audit](../in-progress/ability-audit.md)
+- [ability-audit](../done/ability-audit.md)
 - [ability-usage-metrics](../done/ability-usage-metrics.md)
 - [dead-ability-cleanup](../done/dead-ability-cleanup.md)
 - [ice-blast-rework](../brainstorm/ice-blast-rework.md)
@@ -62,7 +62,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-4 Ability rework candidates
 
-- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../brainstorm/fire-heal-buff.md), [ability-audit](../in-progress/ability-audit.md), [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
+- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../brainstorm/fire-heal-buff.md), [ability-audit](../done/ability-audit.md), [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
 - Size: M
 - Shared files: src/core/data/abilities*, src/core/sim/*
 - Flags: SIM, PC. The control-streak investigation is read-only first
