@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { launchdEnv } from '../../tools/ci/nightly-claude-check';
+
+describe('nightly claude-check env', () => {
+  it('keeps only launchd-like vars and drops provider keys and tokens', () => {
+    const e = launchdEnv({ HOME: '/h', USER: 'u', ANTHROPIC_API_KEY: 'k', GITHUB_TOKEN: 't', SSH_AUTH_SOCK: 's', PATH: '/custom', TTE_CLAUDE_ENV_FILE: '/f' });
+    expect(e['HOME']).toBe('/h');
+    expect(e['PATH']).not.toContain('/custom');
+    expect(e).not.toHaveProperty('ANTHROPIC_API_KEY');
+    expect(e).not.toHaveProperty('GITHUB_TOKEN');
+    expect(e).not.toHaveProperty('SSH_AUTH_SOCK');
+    expect(e['TTE_CLAUDE_ENV_FILE']).toBe('/f');
+  });
+});
