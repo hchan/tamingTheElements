@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -17,3 +17,5 @@ Finished one-commit refactor branches not yet on main. None touch src/core or go
 
 ## Next step
 All 5: merge via merge:queue. wt-long-scenes2 must be added to the queue first (it is unqueued); merge it after wt-long-scenes16 and re-run gate:fast.
+
+Shipped: all five splits cherry-picked as one commit; key-bindings reused main's existing helpers and added only appendHeader.

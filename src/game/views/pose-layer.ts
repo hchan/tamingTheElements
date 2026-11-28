@@ -275,32 +275,10 @@ export class PoseLayer {
     // cycle by distance walked (all views), the facing, and the procedural lean and bob for 8-way movement and aim.
     this.s.bakedBack[i] = 0;
     const sheet = this.book.has(c.sprite) ? this.sheetFrame(c, i, face, walking || m > 0.05) : undefined;
-    const sprite = MAP_SPRITES[c.sprite];
-    if (sheet) {
-      const shown = this.book.texture(c.sprite, sheet.texture);
-      if (img.texture.key === shown) img.setFrame(sheet.frame);
-      else img.setTexture(shown, sheet.frame);
-      // N and S of a big-frame sheet are side views (baked from NE / SE): keep the last horizontal facing.
-      const vertical = face === 2 || face === 6;
-      const flip = vertical && sheet.box.w !== sheet.rect.w ? this.s.hflip[i] === 1 : sheet.flipX;
-      if (!vertical) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
-      img.setFlipX(flip);
-      this.s.lean[i] = 0;
-    } else {
-      if (sprite) {
-        const set = frameSetFor(face);
-        const count = framesOf(sprite, set).length;
-        const name = frameName(set, m > 0.05 || walking ? (b > 0.5 && gait.reverse ? walkFrameBack(this.s.phase[i] ?? 0, count, gait.stridePx) : walkFrame(this.s.phase[i] ?? 0, count)) : 0);
-        if (img.texture.key.startsWith('sheet:')) img.setTexture(gradedHeroTexture(this.deps.scene, `map:${c.sprite}`), name);
-        else img.setFrame(name);
-      }
-      img.setFlipX(flipForDir(face));
-      if (face !== 2 && face !== 6) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
-    }
+    this.showFrame(img, c, i, face, sheet, m, walking, b, gait);
     fitToBox(img, bx, by, bw, bh);
 
     const p = resetPose(this.pose);
-    let lungeTrail = false;
     if (!this.clk.reduced && !sheet) {
       const heading = walking ? headingOf(ddx, ddy) : -1;
       const target = (heading >= 0 ? leanFor(heading) * m * (1 - b) : 0) + (walking || (face & 1) === 0 ? 0 : leanFor(face) * 0.4);
@@ -327,28 +305,7 @@ export class PoseLayer {
       const e = this.s.edge[i] ?? 0;
       if (e !== 0 && !edgeSquash(p, e, this.clk.animMs - (this.s.edgeAt[i] ?? 0))) this.s.edge[i] = 0;
     }
-    if (ar) {
-      const g = (this.s.guard[i] ?? 0) + ((ar.guarding(c.id) ? 1 : 0) - (this.s.guard[i] ?? 0)) * follow(dt, 70);
-      this.s.guard[i] = g;
-      if (!this.clk.reduced) {
-        p.sy *= 1 - 0.1 * g;
-        p.sx *= 1 + 0.04 * g;
-      }
-      const k = this.s.kind[i] ?? 0;
-      if (k !== 0) {
-        if (this.clk.animMs - (this.s.kindAt[i] ?? 0) >= (POSE_MS[k] ?? 0)) this.s.kind[i] = 0;
-        else applyPose(p, k, this.clk.animMs - (this.s.kindAt[i] ?? 0), this.s.kindDir[i] ?? 1, this.s.kindPower[i] ?? 0, this.clk.reduced, this.clk.fxMs - (this.s.kindFxAt[i] ?? 0));
-      }
-      if (this.victoryTeam === c.team) applyPose(p, PoseKind.victory, this.clk.animMs - this.victoryAt, 1, 0, this.clk.reduced);
-      const m = this.motion;
-      m.fxMs = this.clk.fxMs;
-      m.reduced = this.clk.reduced;
-      m.settleAt = this.abil.settleAt[i] ?? -1e9;
-      m.lunging = this.abil.lungeOn[i] === 1;
-      m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
-      m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
-      lungeTrail = abilityMotion(p, m, ddx, ddy, dist, dt);
-    }
+    const lungeTrail = ar ? this.arcadePose(p, c, i, ar, dt, ddx, ddy, dist) : false;
     // Portrait rigs (boxed frames, ADR-0020) bake their own weighty motion: no runtime squash and stretch on top (owner: no
     // bouncy squash; it also made the painted body jump ~5% in height). Lean, offsets and fades still apply.
     if (sheet && sheet.box.w !== sheet.rect.w) {
@@ -368,6 +325,56 @@ export class PoseLayer {
     if (this.clk.arcade && (this.depth.z[i] ?? 0) > 0.001) {
       const o2 = shadowFor(this.depth.z[i] ?? 0, bh, this.shadowOut);
       v.shadowPose(o2.dx, o2.dy, o2.scaleMul, o2.alphaMul);
+    }
+  }
+
+  /** Arcade-only pose layers: guard squash, event pose, victory and ability motion. True when a lunge should leave afterimages. */
+  private arcadePose(p: Pose, c: RenderCharacter, i: number, ar: NonNullable<ReturnType<PoseLayer['deps']['view']['arcade']>>, dt: number, ddx: number, ddy: number, dist: number): boolean {
+    const g = (this.s.guard[i] ?? 0) + ((ar.guarding(c.id) ? 1 : 0) - (this.s.guard[i] ?? 0)) * follow(dt, 70);
+    this.s.guard[i] = g;
+    if (!this.clk.reduced) {
+      p.sy *= 1 - 0.1 * g;
+      p.sx *= 1 + 0.04 * g;
+    }
+    const k = this.s.kind[i] ?? 0;
+    if (k !== 0) {
+      if (this.clk.animMs - (this.s.kindAt[i] ?? 0) >= (POSE_MS[k] ?? 0)) this.s.kind[i] = 0;
+      else applyPose(p, k, this.clk.animMs - (this.s.kindAt[i] ?? 0), this.s.kindDir[i] ?? 1, this.s.kindPower[i] ?? 0, this.clk.reduced, this.clk.fxMs - (this.s.kindFxAt[i] ?? 0));
+    }
+    if (this.victoryTeam === c.team) applyPose(p, PoseKind.victory, this.clk.animMs - this.victoryAt, 1, 0, this.clk.reduced);
+    const m = this.motion;
+    m.fxMs = this.clk.fxMs;
+    m.reduced = this.clk.reduced;
+    m.settleAt = this.abil.settleAt[i] ?? -1e9;
+    m.lunging = this.abil.lungeOn[i] === 1;
+    m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
+    m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
+    return abilityMotion(p, m, ddx, ddy, dist, dt);
+  }
+
+  /** Pick the texture, frame and flip: the sheet row when there is one, else the legacy walk-cycle art. */
+  private showFrame(img: Phaser.GameObjects.Image, c: RenderCharacter, i: number, face: number, sheet: SheetFrame | undefined, m: number, walking: boolean, b: number, gait: ReturnType<typeof backGaitOf>): void {
+    const sprite = MAP_SPRITES[c.sprite];
+    if (sheet) {
+      const shown = this.book.texture(c.sprite, sheet.texture);
+      if (img.texture.key === shown) img.setFrame(sheet.frame);
+      else img.setTexture(shown, sheet.frame);
+      // N and S of a big-frame sheet are side views (baked from NE / SE): keep the last horizontal facing.
+      const vertical = face === 2 || face === 6;
+      const flip = vertical && sheet.box.w !== sheet.rect.w ? this.s.hflip[i] === 1 : sheet.flipX;
+      if (!vertical) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
+      img.setFlipX(flip);
+      this.s.lean[i] = 0;
+    } else {
+      if (sprite) {
+        const set = frameSetFor(face);
+        const count = framesOf(sprite, set).length;
+        const name = frameName(set, m > 0.05 || walking ? (b > 0.5 && gait.reverse ? walkFrameBack(this.s.phase[i] ?? 0, count, gait.stridePx) : walkFrame(this.s.phase[i] ?? 0, count)) : 0);
+        if (img.texture.key.startsWith('sheet:')) img.setTexture(gradedHeroTexture(this.deps.scene, `map:${c.sprite}`), name);
+        else img.setFrame(name);
+      }
+      img.setFlipX(flipForDir(face));
+      if (face !== 2 && face !== 6) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
     }
   }
 

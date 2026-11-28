@@ -119,6 +119,50 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
   };
 }
 
+function fxProbe(c: ArenaProbeContext): ArenaProbe['fx'] {
+  const { scene, view } = c;
+  return () => {
+    const hud = c.arcadeHud();
+    const tints: { id: number; tint: number; mode: number; wash: number }[] = [];
+    view.forEachCharacter((ch) => {
+      const v = c.pool()?.peek(ch.id);
+      const img = v?.image;
+      if (img?.visible) tints.push({ id: ch.id, tint: img.tintTopLeft, mode: img.tintMode, wash: v?.washAlpha ?? 0 });
+    });
+    return {
+      tints,
+      numbers: hud?.numbers.filter((n) => n.live).map((n) => numberLabel(n.amount, n.counter)) ?? [],
+      numberBoxes: (scene.scene.get(HUD_SCENE) as unknown as { numberBoxes?(): { x: number; y: number; w: number; h: number }[] }).numberBoxes?.() ?? [],
+      popBoxes: (scene.scene.get(HUD_SCENE) as unknown as { popBoxes?(): { x: number; y: number; w: number; h: number }[] }).popBoxes?.() ?? [],
+      comboBoxes: (scene.scene.get(HUD_SCENE) as unknown as { comboBoxes?(): ComboProbe[] }).comboBoxes?.() ?? [],
+      combo: [hud?.combos[0].hits ?? 0, hud?.combos[1].hits ?? 0],
+      meter: [hud?.meters[0].value ?? 0, hud?.meters[1].value ?? 0],
+    };
+  };
+}
+
+function overlaysProbe(scene: Phaser.Scene): ArenaProbe['overlays'] {
+  return () => {
+    const box = (r: HudRect): { x: number; y: number; w: number; h: number } => ({ x: r.x, y: r.y, w: r.w, h: r.h });
+    const from = viewOfCamera(scene.cameras.main, { x: 0, y: 0, w: 0, h: 0 });
+    const frame = hudFrame(viewWidth(scene), undefined, viewHeight(scene));
+    const sx = frame.w / from.w;
+    const sy = frame.h / from.h;
+    const corner = { x: 0, y: 0 };
+    const callouts = ((scene.registry.get(CALLOUT_RECTS_KEY) as HudRect[] | undefined) ?? []).map(box);
+    return {
+      pops: ((scene.registry.get(POP_RECTS_KEY) as HudRect[] | undefined) ?? []).map(box),
+      callouts,
+      hudCallouts: callouts.map((r) => {
+        const c = projectToHud(r.x, r.y, from, frame, corner);
+        return { x: c.x, y: c.y, w: r.w * sx, h: r.h * sy };
+      }),
+      chips: ((scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? [[], []]).map((team) => team.map(box)),
+      frame: box(frame),
+    };
+  };
+}
+
 function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
   const { scene, view } = c;
   return {
@@ -127,24 +171,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
       view.forEachCharacter((ch) => { out.push({ id: ch.id, team: ch.team, simX: ch.x, drawnX: c.pool()?.peek(ch.id)?.drawnX ?? Number.NaN }); });
       return out;
     },
-    fx: () => {
-      const hud = c.arcadeHud();
-      const tints: { id: number; tint: number; mode: number; wash: number }[] = [];
-      view.forEachCharacter((ch) => {
-        const v = c.pool()?.peek(ch.id);
-        const img = v?.image;
-        if (img?.visible) tints.push({ id: ch.id, tint: img.tintTopLeft, mode: img.tintMode, wash: v?.washAlpha ?? 0 });
-      });
-      return {
-        tints,
-        numbers: hud?.numbers.filter((n) => n.live).map((n) => numberLabel(n.amount, n.counter)) ?? [],
-        numberBoxes: (scene.scene.get(HUD_SCENE) as unknown as { numberBoxes?(): { x: number; y: number; w: number; h: number }[] }).numberBoxes?.() ?? [],
-        popBoxes: (scene.scene.get(HUD_SCENE) as unknown as { popBoxes?(): { x: number; y: number; w: number; h: number }[] }).popBoxes?.() ?? [],
-        comboBoxes: (scene.scene.get(HUD_SCENE) as unknown as { comboBoxes?(): ComboProbe[] }).comboBoxes?.() ?? [],
-        combo: [hud?.combos[0].hits ?? 0, hud?.combos[1].hits ?? 0],
-        meter: [hud?.meters[0].value ?? 0, hud?.meters[1].value ?? 0],
-      };
-    },
+    fx: fxProbe(c),
     camera: () => import('../fx/arena-pan').then((m) => ({ ...m.panFraming(scene), camZoom: scene.cameras.main.zoom / resolutionOf(scene), scrollX: scene.cameras.main.worldView.x, centerY: scene.cameras.main.worldView.centerY, viewHeight: viewHeight(scene), floorScreenY: (LOGICAL_HEIGHT - scene.cameras.main.worldView.y) * scene.cameras.main.zoom / resolutionOf(scene) })),
     shockFx: () => Promise.resolve(shockState(scene)),
     shockSeek: (ms) => {
@@ -156,25 +183,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     sheets: () => import('../views/pose-layer').then((m) => m.sheetState(scene)),
     rounds: () => import('../hud/round-view').then((m) => m.roundState(scene.scene.get(HUD_SCENE))),
     defence: () => import('../fx/defence-view').then((m) => m.defenceState(scene)),
-    overlays: () => {
-      const box = (r: HudRect): { x: number; y: number; w: number; h: number } => ({ x: r.x, y: r.y, w: r.w, h: r.h });
-      const from = viewOfCamera(scene.cameras.main, { x: 0, y: 0, w: 0, h: 0 });
-      const frame = hudFrame(viewWidth(scene), undefined, viewHeight(scene));
-      const sx = frame.w / from.w;
-      const sy = frame.h / from.h;
-      const corner = { x: 0, y: 0 };
-      const callouts = ((scene.registry.get(CALLOUT_RECTS_KEY) as HudRect[] | undefined) ?? []).map(box);
-      return {
-        pops: ((scene.registry.get(POP_RECTS_KEY) as HudRect[] | undefined) ?? []).map(box),
-        callouts,
-        hudCallouts: callouts.map((r) => {
-          const c = projectToHud(r.x, r.y, from, frame, corner);
-          return { x: c.x, y: c.y, w: r.w * sx, h: r.h * sy };
-        }),
-        chips: ((scene.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined) ?? [[], []]).map((team) => team.map(box)),
-        frame: box(frame),
-      };
-    },
+    overlays: overlaysProbe(scene),
     stageAmbient: () => c.ambient()?.state() ?? { emitters: 0, particles: 0 },
     weather: () => import('../fx/weather-view').then((m) => m.weatherState(scene)),
     viewsReady: () => (!c.arcadeHud() || c.rounds() !== undefined) && scene.scene.isActive(HUD_SCENE),

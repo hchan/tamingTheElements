@@ -177,45 +177,7 @@ export class Arena extends Phaser.Scene {
     this.arcadeHud = hud;
     this.fx = createArenaFx({ scene: this, world, view, pool, hud, arcade, held: () => effectsHeld(driver.isPaused, this.fxAges, this.ended) });
 
-    if (this.launch && !playback) {
-      const input = mountArenaInput({
-        scene: this, launch: this.launch, world, view, arcade,
-        online: this.session !== undefined || this.launch.net !== undefined,
-        swapNotice: () => this.swapNotice,
-        audio: () => this.audio,
-        togglePause: () => { this.togglePause(); },
-        cheat: (c) => { this.arenaCheat(c); },
-        clicks: this.clicks,
-        cleanups: this.cleanups,
-      });
-      this.keyboard = input.keyboard;
-      this.second = input.second;
-      this.pauseDialog = input.pauseDialog;
-      this.announcer = input.announcer;
-      this.agents = [this.launch.net?.agent ?? input.keyboard, input.second ?? this.launch.enemy ?? (this.session ? undefined : new RandomBot('p2'))];
-      this.actionBar = input.actionBar;
-      this.actionBar2 = input.actionBar2;
-    }
-    if (this.session) {
-      const session = this.session;
-      const onVis = (): void => { session.setHidden(document.hidden); };
-      document.addEventListener('visibilitychange', onVis);
-      this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
-    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
-    const audio = createSceneAudio(this);
-    this.audio = audio;
-    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
-    if (arcade && this.launch && !playback) {
-      const notice = new SwapFeedback({
-        scene: this,
-        view: () => this.view,
-        audio: () => this.audio,
-        announcer: () => this.announcer,
-        inputDelay: () => this.session?.inputDelay ?? 0,
-      });
-      this.swapNotice = notice;
-      this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
-    }
+    this.mountInputAndAudio(world, view, arcade, driver, playback !== undefined);
 
     const stage = mountStage(this, view, arcade);
     this.backdrop = stage.backdrop;
@@ -258,6 +220,49 @@ export class Arena extends Phaser.Scene {
     // Game destroy (exit-to-menu) emits DESTROY rather than SHUTDOWN on a running scene; handle both once.
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
+  }
+
+  /** Mounts keyboard/pause input, visibility handling, audio and the swap notice (the part of `create` that depends on how the match was launched). */
+  private mountInputAndAudio(world: SimWorld, view: RenderView, arcade: boolean, driver: FixedStepDriver, isPlayback: boolean): void {
+    if (this.launch && !isPlayback) {
+      const input = mountArenaInput({
+        scene: this, launch: this.launch, world, view, arcade,
+        online: this.session !== undefined || this.launch.net !== undefined,
+        swapNotice: () => this.swapNotice,
+        audio: () => this.audio,
+        togglePause: () => { this.togglePause(); },
+        cheat: (c) => { this.arenaCheat(c); },
+        clicks: this.clicks,
+        cleanups: this.cleanups,
+      });
+      this.keyboard = input.keyboard;
+      this.second = input.second;
+      this.pauseDialog = input.pauseDialog;
+      this.announcer = input.announcer;
+      this.agents = [this.launch.net?.agent ?? input.keyboard, input.second ?? this.launch.enemy ?? (this.session ? undefined : new RandomBot('p2'))];
+      this.actionBar = input.actionBar;
+      this.actionBar2 = input.actionBar2;
+    }
+    if (this.session) {
+      const session = this.session;
+      const onVis = (): void => { session.setHidden(document.hidden); };
+      document.addEventListener('visibilitychange', onVis);
+      this.cleanups.push(() => { document.removeEventListener('visibilitychange', onVis); });
+    } else this.cleanups.push(pauseOnHidden(counted(document), driver));
+    const audio = createSceneAudio(this);
+    this.audio = audio;
+    if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
+    if (arcade && this.launch && !isPlayback) {
+      const notice = new SwapFeedback({
+        scene: this,
+        view: () => this.view,
+        audio: () => this.audio,
+        announcer: () => this.announcer,
+        inputDelay: () => this.session?.inputDelay ?? 0,
+      });
+      this.swapNotice = notice;
+      this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
+    }
   }
 
   /** Test-build-only hook (statically removed from production builds). */
