@@ -7,8 +7,10 @@ import { Cmd, type Command } from '../src/core/sim/commands';
 import { encodePacket } from '../src/core/net/packet';
 import { decodeFrame } from '../src/core/relay/codec';
 import { decodeText } from '../src/core/relay/text-codec';
+import { encodeText as encodeWsText, decodeText as decodeWsText } from '../src/game/net/ws/text-codec';
+import { runLobbyPass, type LobbyLink } from './live-lobby-smoke';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
-import { BATCH_GAP_MS, DRAIN_MAX_MS, INPUT_GAP_MS, STEP_TIMEOUT_MS } from './live-match-constants';
+import { BATCH_GAP_MS, DRAIN_MAX_MS, INPUT_GAP_MS, LOBBY_PASS_RUNS, STEP_TIMEOUT_MS } from './live-match-constants';
 import { badVersion, HELP, runPaired, SCENARIOS, type Peer, type Rig, type Scenario } from './live-match-scenarios';
 import { OnlineClient, type FetchLike, type OnlineEvent, type WsCtor } from '../src/game/net/ws/online-client';
 
@@ -109,6 +111,15 @@ function side(name: string, httpUrl: string, simVersion = SIM_VERSION): Side {
   return { name, c, events, get ws() { return me.ws; } };
 }
 
+/** Raw lobby frames over the side's current socket (the client's own handler ignores frames it does not know). */
+function linkOf(s: Side): LobbyLink {
+  const inbox: Uint8Array[] = [];
+  const ws = s.ws;
+  if (ws === undefined) throw new Error(`${s.name} has no socket`);
+  ws.addEventListener('message', (e) => { const bytes = typeof e.data === 'string' ? decodeWsText(e.data) : undefined; if (bytes) inbox.push(bytes); });
+  return { send: (f) => { ws.send(encodeWsText(f)); }, take: () => inbox.splice(0) };
+}
+
 async function waitFor<T>(label: string, f: () => T | undefined): Promise<T> {
   const end = Date.now() + STEP_TIMEOUT_MS;
   for (;;) {
@@ -123,10 +134,11 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
   const argv = process.argv.slice(2);
   const scripted = argv.includes('--inputs');
   const flags = argv.filter((x) => x.startsWith('--'));
+  const traceFlag = flags.includes('--trace');
   const scenarios = flags.filter((x) => (SCENARIOS as readonly string[]).includes(x.slice(2)));
-  const known = new Set(['--inputs', '--trace', '--help', ...SCENARIOS.map((x) => `--${x}`)]);
+  const known = new Set(['--inputs', '--trace', '--help', '--lobby', ...SCENARIOS.map((x) => `--${x}`)]);
   if (flags.includes('--help')) { out(HELP); return 0; }
-  if (flags.some((x) => !known.has(x)) || scenarios.length > 1 || (scenarios.length === 1 && scripted)) { out(`bad flags (see --help): ${redact(flags.join(' '))}`); return 2; }
+  if (flags.some((x) => !known.has(x)) || scenarios.length > 1 || ((scenarios.length === 1 || flags.includes('--lobby')) && (scripted || flags.length > 1 + Number(traceFlag)))) { out(`bad flags (see --help): ${redact(flags.join(' '))}`); return 2; }
   const scenario = scenarios[0]?.slice(2) as Scenario | undefined;
   traceOn = process.argv.includes('--trace') || env['TTE_TRACE'] === '1';
   const cfg = parseOnlineUrl(env['TTE_RELAY_URL']);
@@ -145,6 +157,15 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
   };
   if (scenario === 'bad-version') {
     try { const ok = await badVersion(rig, SIM_VERSION); step(ok ? 'OK' : 'FAIL: bad-version'); return ok ? 0 : 1; } catch (e) { step(`FAIL: ${redact(e instanceof Error ? e.message : String(e))}`); return 1; } finally { for (const s of spawned) s.c.close(); }
+  }
+  if (flags.includes('--lobby')) {
+    try {
+      for (const s of [a, b]) {
+        const r = await s.c.connect();
+        if (!r.ok) throw new Error(`${s.name} connect: ${r.failure.kind}`);
+      }
+      return await runLobbyPass({ sleep, now: () => performance.now(), step }, LOBBY_PASS_RUNS, () => ({ host: linkOf(a), guest: linkOf(b) }));
+    } catch (e) { step(`FAIL: ${redact(e instanceof Error ? e.message : String(e))}`); return 1; } finally { a.c.close(); b.c.close(); }
   }
   try {
     for (const s of [a, b]) {
