@@ -127,6 +127,60 @@ export function isE2eRelevant(file: string, rules: Rules): boolean {
   return !matches(rules.noE2e, file) || matches(rules.areas.flatMap((a) => a.globs), file);
 }
 
+/** Broad run: the always-specs plus the cheapest spec of each area, within `broadCapSec`. */
+function addBroadSpecs(
+  rules: Rules,
+  durations: Durations,
+  opts: SelectOpts,
+  known: Set<string>,
+  prio: Map<string, number>,
+  add: (spec: string, p: number, why: string) => void,
+): void {
+  for (const s of rules.broadAlways) add(s, 3, 'broad');
+  const byCheap = (x: { spec: string; sec: number }, y: { spec: string; sec: number }): number => x.sec - y.sec || (x.spec < y.spec ? -1 : 1);
+  const cheapest: { spec: string; sec: number }[] = [];
+  for (const a of rules.areas) {
+    const cands = a.specs.filter((s) => known.has(s)).map((spec) => ({ spec, sec: costOf(spec, durations, opts).sec }));
+    if (cands.length > 0) cheapest.push([...cands].sort(byCheap)[0] as { spec: string; sec: number });
+  }
+  cheapest.sort(byCheap);
+  let spent = rules.broadAlways.filter((s) => known.has(s)).reduce((n, s) => n + costOf(s, durations, opts).sec, 0);
+  for (const c of cheapest) {
+    if (prio.has(c.spec) || spent + c.sec > rules.broadCapSec) continue;
+    spent += c.sec;
+    add(c.spec, 3, 'broad');
+  }
+}
+
+/** Fill specs in priority order (0 always runs; later ones only within the budget), the rest are deferred. */
+function packByBudget(
+  prio: Map<string, number>,
+  reasons: Record<string, string>,
+  durations: Durations,
+  opts: SelectOpts,
+): { specs: string[]; deferred: string[]; estSec: number; estTests: number } {
+  let estSec = durations.smoke.sec;
+  let estTests = durations.smoke.tests;
+  const specs: string[] = [];
+  const deferred: string[] = [];
+  const byCost = (a: string, b: string): number => costOf(a, durations, opts).sec - costOf(b, durations, opts).sec || (a < b ? -1 : 1);
+  for (let p = 0; p <= 3; p++) {
+    const group = [...prio.entries()].filter(([, q]) => q === p).map(([s]) => s).sort(byCost);
+    for (const s of group) {
+      const c = costOf(s, durations, opts);
+      if (p === 0 || (estSec + c.sec <= opts.budgetSec && estTests + c.tests <= opts.maxTests)) {
+        specs.push(s);
+        estSec += c.sec;
+        estTests += c.tests;
+      } else {
+        deferred.push(s);
+        reasons[s] = `${reasons[s] as string}; deferred to nightly (budget)`;
+      }
+    }
+  }
+  return { specs, deferred, estSec, estTests };
+}
+
 export function selectSpecs(changed: string[], rules: Rules, durations: Durations, allSpecs: string[], opts: SelectOpts): Selection {
   const known = new Set(allSpecs);
   const prio = new Map<string, number>();
@@ -179,42 +233,9 @@ export function selectSpecs(changed: string[], rules: Rules, durations: Duration
     return { specs: [], deferred: [], removed, reasons: {}, broad: false, noE2e: true, estSec: 0, estTests: 0 };
   }
 
-  if (broad) {
-    for (const s of rules.broadAlways) add(s, 3, 'broad');
-    const byCheap = (x: { spec: string; sec: number }, y: { spec: string; sec: number }): number => x.sec - y.sec || (x.spec < y.spec ? -1 : 1);
-    const cheapest: { spec: string; sec: number }[] = [];
-    for (const a of rules.areas) {
-      const cands = a.specs.filter((s) => known.has(s)).map((spec) => ({ spec, sec: costOf(spec, durations, opts).sec }));
-      if (cands.length > 0) cheapest.push([...cands].sort(byCheap)[0] as { spec: string; sec: number });
-    }
-    cheapest.sort(byCheap);
-    let spent = rules.broadAlways.filter((s) => known.has(s)).reduce((n, s) => n + costOf(s, durations, opts).sec, 0);
-    for (const c of cheapest) {
-      if (prio.has(c.spec) || spent + c.sec > rules.broadCapSec) continue;
-      spent += c.sec;
-      add(c.spec, 3, 'broad');
-    }
-  }
+  if (broad) addBroadSpecs(rules, durations, opts, known, prio, add);
 
-  let estSec = durations.smoke.sec;
-  let estTests = durations.smoke.tests;
-  const specs: string[] = [];
-  const deferred: string[] = [];
-  const byCost = (a: string, b: string): number => costOf(a, durations, opts).sec - costOf(b, durations, opts).sec || (a < b ? -1 : 1);
-  for (let p = 0; p <= 3; p++) {
-    const group = [...prio.entries()].filter(([, q]) => q === p).map(([s]) => s).sort(byCost);
-    for (const s of group) {
-      const c = costOf(s, durations, opts);
-      if (p === 0 || (estSec + c.sec <= opts.budgetSec && estTests + c.tests <= opts.maxTests)) {
-        specs.push(s);
-        estSec += c.sec;
-        estTests += c.tests;
-      } else {
-        deferred.push(s);
-        reasons[s] = `${reasons[s] as string}; deferred to nightly (budget)`;
-      }
-    }
-  }
+  const { specs, deferred, estSec, estTests } = packByBudget(prio, reasons, durations, opts);
   return { specs: specs.sort(), deferred: deferred.sort(), removed, reasons, broad, noE2e: false, estSec, estTests };
 }
 
