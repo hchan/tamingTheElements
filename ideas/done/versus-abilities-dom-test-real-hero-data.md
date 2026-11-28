@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 None.
+
+## Shipped
+2026-11-28: src/ui/screens/arcade-versus-abilities.dom.test.ts renders the Versus picker for every real non-void hero (CHARACTERS) and checks the slot card chips against the roster ability ids, ABILITY_NAMES and ALL_ABILITIES kinds, plus no Classic/Arcade/ruleset/Capture words.
