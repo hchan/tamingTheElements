@@ -123,22 +123,8 @@ function watcher(g: Ctx2D, x: number, base: number, s: number, shade: number, li
   }
 }
 
-/** Paints the whole band into `g` (w x h), wall at the bottom row. */
-export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
-  // Sky: transparent at the top (it melts into the backdrop under the Hud), a deep violet then a pale afterglow at the horizon.
-  const sky = g.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, 'rgba(20,12,44,0)');
-  sky.addColorStop(0.35, 'rgba(30,18,64,0.72)');
-  sky.addColorStop(0.75, 'rgba(62,36,108,0.9)');
-  sky.addColorStop(1, 'rgba(118,80,170,0.95)');
-  g.fillStyle = sky;
-  g.fillRect(0, 0, w, h);
-  g.globalCompositeOperation = 'lighter';
-  for (let x = 0; x < w + 400; x += 360) {
-    glowAt(g, x + (voidHash(x, 7) - 0.5) * 160, h - 8, 300, 70, '150,100,220', 0.5);
-    glowAt(g, x + 170, h - 4, 160, 40, '236,200,255', 0.2);
-  }
-  g.globalCompositeOperation = 'source-over';
+/** Far monoliths, floating broken gates and their glow rings. */
+function paintFarStructure(g: Ctx2D, w: number, h: number): void {
   // Far monoliths, floating broken gates: the structure on the horizon.
   const FAR_BASE = h - 22;
   for (let x = -40, i = 0; x < w + 40; x += 62 + Math.round(voidHash(i, 11) * 58), i++) {
@@ -165,25 +151,10 @@ export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
     g.arc(x, cy, r + 1.8, Math.PI * 1.1, Math.PI * 1.75);
     g.stroke();
   }
-  // Haze between the far structure and the terraces.
-  const haze = g.createLinearGradient(0, h - 70, 0, h - 14);
-  haze.addColorStop(0, 'rgba(120,84,180,0)');
-  haze.addColorStop(1, 'rgba(120,84,180,0.38)');
-  g.fillStyle = haze;
-  g.fillRect(0, h - 70, w, 56);
-  // Three terraces of watchers, back to front: higher, dimmer, smaller at the back; a lit charm here and there.
-  const TIERS = [{ base: h - 36, s: 0.62, shade: 0.9, step: 15 }, { base: h - 26, s: 0.78, shade: 0.55, step: 18 }, { base: h - 15, s: 0.95, shade: 0.2, step: 22 }];
-  TIERS.forEach((t, ti) => {
-    g.fillStyle = `rgb(${String(26 + (2 - ti) * 3)},${String(16 + (2 - ti) * 2)},${String(46 + (2 - ti) * 6)})`;
-    g.fillRect(0, t.base, w, h - t.base);
-    g.fillStyle = 'rgba(176,138,232,0.34)';
-    g.fillRect(0, t.base, w, 1);
-    for (let x = 6 + ti * 5, i = 0; x < w; x += t.step + Math.round(voidHash(i + ti * 997, 31) * 7), i++) {
-      if (voidHash(i + ti * 997, 32) < 0.14) continue; // gaps in the rows
-      watcher(g, x, t.base + 1, t.s, t.shade, voidHash(i + ti * 997, 33) > 0.9);
-    }
-  });
-  // Parapet at the wall, braziers' pedestals, and the rim light along its lip.
+}
+
+/** Parapet at the wall, braziers' pedestals, and the rim light along its lip. */
+function paintParapet(g: Ctx2D, w: number, h: number): void {
   const par = g.createLinearGradient(0, h - 12, 0, h);
   par.addColorStop(0, 'rgb(46,30,78)');
   par.addColorStop(1, 'rgb(20,12,38)');
@@ -204,7 +175,10 @@ export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
     poly(g, [bx - 3, h - 24, bx, h - 34, bx + 3, h - 24]);
     g.fill();
   }
-  // Grain and a little desaturation, so it reads painted, not vector.
+}
+
+/** Grain and a little desaturation, so it reads painted, not vector. */
+function paintGrain(g: Ctx2D, w: number, h: number): void {
   const img = g.getImageData(0, 0, w, h);
   const px = img.data;
   for (let i = 0, p = 0; i + 3 < px.length; i += 4, p++) {
@@ -219,6 +193,45 @@ export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
     px[i + 2] = Math.max(0, Math.min(255, b + (lum - b) * 0.12 + n));
   }
   g.putImageData(img, 0, 0);
+}
+
+/** Paints the whole band into `g` (w x h), wall at the bottom row. */
+export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
+  // Sky: transparent at the top (it melts into the backdrop under the Hud), a deep violet then a pale afterglow at the horizon.
+  const sky = g.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, 'rgba(20,12,44,0)');
+  sky.addColorStop(0.35, 'rgba(30,18,64,0.72)');
+  sky.addColorStop(0.75, 'rgba(62,36,108,0.9)');
+  sky.addColorStop(1, 'rgba(118,80,170,0.95)');
+  g.fillStyle = sky;
+  g.fillRect(0, 0, w, h);
+  g.globalCompositeOperation = 'lighter';
+  for (let x = 0; x < w + 400; x += 360) {
+    glowAt(g, x + (voidHash(x, 7) - 0.5) * 160, h - 8, 300, 70, '150,100,220', 0.5);
+    glowAt(g, x + 170, h - 4, 160, 40, '236,200,255', 0.2);
+  }
+  g.globalCompositeOperation = 'source-over';
+  paintFarStructure(g, w, h);
+  // Haze between the far structure and the terraces.
+  const haze = g.createLinearGradient(0, h - 70, 0, h - 14);
+  haze.addColorStop(0, 'rgba(120,84,180,0)');
+  haze.addColorStop(1, 'rgba(120,84,180,0.38)');
+  g.fillStyle = haze;
+  g.fillRect(0, h - 70, w, 56);
+  // Three terraces of watchers, back to front: higher, dimmer, smaller at the back; a lit charm here and there.
+  const TIERS = [{ base: h - 36, s: 0.62, shade: 0.9, step: 15 }, { base: h - 26, s: 0.78, shade: 0.55, step: 18 }, { base: h - 15, s: 0.95, shade: 0.2, step: 22 }];
+  TIERS.forEach((t, ti) => {
+    g.fillStyle = `rgb(${String(26 + (2 - ti) * 3)},${String(16 + (2 - ti) * 2)},${String(46 + (2 - ti) * 6)})`;
+    g.fillRect(0, t.base, w, h - t.base);
+    g.fillStyle = 'rgba(176,138,232,0.34)';
+    g.fillRect(0, t.base, w, 1);
+    for (let x = 6 + ti * 5, i = 0; x < w; x += t.step + Math.round(voidHash(i + ti * 997, 31) * 7), i++) {
+      if (voidHash(i + ti * 997, 32) < 0.14) continue; // gaps in the rows
+      watcher(g, x, t.base + 1, t.s, t.shade, voidHash(i + ti * 997, 33) > 0.9);
+    }
+  });
+  paintParapet(g, w, h);
+  paintGrain(g, w, h);
 }
 
 function ensureTextures(scene: Phaser.Scene, w: number, h: number): boolean {
