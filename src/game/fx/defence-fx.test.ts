@@ -4,7 +4,7 @@ import {
 } from '@core/index';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_FADE, BREAK_COLOR, BREAK_WORD, CHARGE_WORD, CHIP_SPARKS, DODGE_COLOR, DODGE_WORD, DefenceFx, FREED_WORD, GUARD_COLOR,
-  LINES, PARRY_COLOR, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
+  FLASH_TICKS, LINES, PARRY_COLOR, PARRY_SPARKS, PARRY_WORD, REFLECT_SPARKS, SHARD_TICKS, SHATTER_SHARDS, SPARK_TICKS, ghostAlpha, guardFill, popAlpha,
   popRise, progress, ringRadius, ROOTED_WORD, ROPE_COLOR, type DefenceSink,
 } from './defence-fx';
 
@@ -58,12 +58,16 @@ describe('DefenceFx: one effect set per defence event (FUN-DESIGN 2.7, 2.8, sect
     const f = fx(sink);
     f.consume([ev(SimEventKind.parried, 10, 0, 9, { target: 0, attacker: 1, reflected: 1 })]);
     expect(log).toEqual([
-      'flash0', `ring0:${hex(PARRY_COLOR)}`, `pop0:${PARRY_WORD}:${hex(PARRY_COLOR)}`,
+      'flash0', `ring0:${hex(PARRY_COLOR)}`, `sparks0x${String(PARRY_SPARKS)}:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}`, `pop0:${PARRY_WORD}:${hex(PARRY_COLOR)}`,
       `sparks9x${String(REFLECT_SPARKS)}:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}`, `say:${LINES.parryMine.text}`,
     ]);
     log.length = 0;
     f.consume([ev(SimEventKind.parried, 11, 0, 0, { target: 1, attacker: 0, reflected: 0 })]);
-    expect(log).toEqual(['flash1', `ring1:${hex(PARRY_COLOR)}`, `pop1:${PARRY_WORD}:${hex(PARRY_COLOR)}`, `say:${LINES.parryFoe.text}`]);
+    expect(log).toEqual(['flash1', `ring1:${hex(PARRY_COLOR)}`, `sparks1x${String(PARRY_SPARKS)}:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}`, `pop1:${PARRY_WORD}:${hex(PARRY_COLOR)}`, `say:${LINES.parryFoe.text}`]);
+  });
+  it('a parry bursts bigger than a guard chip and holds its flash longer (QA r120 N7)', () => {
+    expect(PARRY_SPARKS).toBeGreaterThan(REFLECT_SPARKS);
+    expect(FLASH_TICKS).toBeGreaterThanOrEqual(10);
   });
   it('a guard break shatters the shield, rings, pops GUARD BREAK and speaks', () => {
     const { sink, log } = recorder();
@@ -86,7 +90,7 @@ describe('DefenceFx: one effect set per defence event (FUN-DESIGN 2.7, 2.8, sect
     expect(log).toEqual([
       `ring0:${hex(DODGE_COLOR)}r`, `pop0:${DODGE_WORD}:${hex(DODGE_COLOR)}r`,
       `sparks0x1:${hex(GUARD_COLOR)}/${String(SPARK_TICKS)}r`,
-      'flash0', `ring0:${hex(PARRY_COLOR)}r`, `pop0:${PARRY_WORD}:${hex(PARRY_COLOR)}r`, `sparks9x1:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}r`,
+      'flash0', `ring0:${hex(PARRY_COLOR)}r`, `sparks0x1:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}r`, `pop0:${PARRY_WORD}:${hex(PARRY_COLOR)}r`, `sparks9x1:${hex(PARRY_COLOR)}/${String(SPARK_TICKS)}r`,
       `say:${LINES.parryMine.text}`,
       `sparks0x1:${hex(GUARD_COLOR)}/${String(SHARD_TICKS)}r`, `ring0:${hex(BREAK_COLOR)}r`, `pop0:${BREAK_WORD}:${hex(BREAK_COLOR)}r`,
       `say:${LINES.breakMine.text}`,

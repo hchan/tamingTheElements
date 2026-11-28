@@ -54,3 +54,16 @@
   text-overflow: clip;
   overflow-wrap: anywhere;
 }
+/* qa-menu-fold-and-tiles: with six tiles per row at 1280x720 a 14-16 px name ("Sindarosa", "Cyclonius") overran its 58-73 px tile (the 5 px element
+   stripe and 2 px padding ate the room). Slimmer stripe and side padding, tighter gap, so names never clip while the 14 px floor stays. */
+#menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] {
+  gap: 3px;
+}
+#menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] button.menuButton.heroTile {
+  border-left-width: 3px;
+  padding-inline: 0;
+  margin-inline: 0;
+}
+#menu :is(#arcadePick, #tourPick) .heroGrid[data-cols='6'] .heroTileName {
+  letter-spacing: -0.01em;
+}

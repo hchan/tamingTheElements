@@ -126,7 +126,7 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   };
 
   if (git(d.repo, 'fetch', 'origin', 'main').code !== 0) return done(false, ['git fetch failed']);
-  const base = git(d.repo, 'rev-parse', 'origin/main').stdout.trim();
+  git(d.repo, 'rev-parse', 'origin/main');
   // The tested commit T need not be on origin/main (main may be ahead of it locally); only a fast-forward T..M push is possible.
   const shaOnOrigin = git(d.repo, 'merge-base', '--is-ancestor', 'origin/main', st.sha).code === 0;
   if (!shaOnOrigin) return done(false, ['origin/main is not an ancestor of the tested commit (diverged); no fast-forward push, fix locally']);

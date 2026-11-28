@@ -13,7 +13,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { LANES, type Lane, type LaneName } from './pc-job';
 import type { PcView } from './pc-decide';
 import { PID1_MIN_AGE_SEC, type Remote } from './pc-remote';

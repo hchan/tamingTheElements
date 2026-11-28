@@ -20,6 +20,10 @@ function loadCss(): void {
   document.head.append(link);
 }
 
+/** The painted portrait of a hero as a CSS `url(...)`: the same art for every Tour card face (foes and own team). */
+export const portraitUrl = (id: CharacterId): string =>
+  `url("${base()}assets/img/map/${encodeURIComponent(getCharacter(id).sprite)}Large.png")`;
+
 const pips = (kind: string, on: number, total: number): HTMLElement => {
   const s = el('span', `tsPips ${kind}`);
   s.setAttribute('aria-hidden', 'true');
@@ -48,14 +52,12 @@ export function enhanceStage(
   roster.setAttribute('aria-hidden', 'true');
   for (const id of stage.opponents) {
     const fig = el('figure', 'tsFoe');
-    // The current painted portrait: first frame of the baked-sheet strip (the one the hero select uses), not the legacy Large art.
-    const sprite = getCharacter(id).sprite;
-    const img = el('span', 'tsFace heroFace');
-    // The Void has no baked sheet (its strip is old flat pixel art): its painted portrait sits on the void swirl instead (tour-select.css `.tsVoid`).
-    if (getCharacter(id).element === 'void') {
-      img.classList.add('tsVoid');
-      img.style.backgroundImage = `url("${base()}assets/img/map/${encodeURIComponent(sprite)}Large.png")`;
-    } else img.style.backgroundImage = `url("${base()}assets/img/map/${encodeURIComponent(sprite)}.png")`;
+    // One style for every face: the painted portrait (Large), never the 80 px baked strip scaled up (it looked blurry beside the painted ones).
+    const img = el('span', 'tsFace heroFace tsPainted');
+    img.dataset.element = getCharacter(id).element;
+    img.style.backgroundImage = portraitUrl(id);
+    // The Void keeps its own violet swirl plate (tour-select.css `.tsVoid`).
+    if (getCharacter(id).element === 'void') img.classList.add('tsVoid');
     fig.append(img, el('figcaption', undefined, label(id)));
     roster.append(fig);
   }
@@ -65,10 +67,9 @@ export function enhanceStage(
     mine.append(el('span', 'tsTeamLabel', 'Your team'));
     team.forEach((id, i) => {
       const fig = el('figure', i === 0 ? 'tsFoe tsMine tsLead' : 'tsFoe tsMine');
-      const face = el('span', 'tsFace heroFace');
-      const c = getCharacter(id);
-      const url = `${base()}assets/img/map/${encodeURIComponent(c.sprite)}${c.element === 'void' ? 'Large' : ''}.png`;
-      face.style.backgroundImage = `url("${url}")`;
+      const face = el('span', 'tsFace heroFace tsPainted');
+      face.dataset.element = getCharacter(id).element;
+      face.style.backgroundImage = portraitUrl(id);
       fig.append(face, el('figcaption', undefined, label(id)));
       mine.append(fig);
     });

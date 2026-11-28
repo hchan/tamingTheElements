@@ -16,6 +16,8 @@ human, or an AI agent that can open PNGs, reviews. Config: `playwright.visual.co
 | `pnpm visual:stills` | Long gate (not `@smoke`, not in `pnpm e2e`; real fights, about 20 s each). `tests/visual/stills.spec.ts`: roster24 victory stills (glimmaw, kindrel, umbrel, durrok, quarrak) on the Versus results, the freeze/daze status-ring plates, and a procedural-fallback shot with the plate requests aborted. Writes `test-results/visual/stills/` (`STILLS_OUT`) |
 | `pnpm ci:local --visual` | The usual local CI plus capture, pacing and regress |
 
+Help screen shot: `pnpm e2e -- tests/e2e/help-shot.spec.ts` (long gate, no `@smoke`, a few seconds) attaches a 1280x720 shot of the Help page to the Playwright report (`test-results`). Nothing is committed; the shot is re-taken on demand.
+
 Use `E2E_PORT=n` to avoid port collisions between worktrees. `?ff=fps` (dev and test builds only, statically removed from
 production) shows a live fps / frame-time / worst-frame readout at the top right; see "Frame pacing" below.
 

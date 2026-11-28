@@ -36,6 +36,12 @@ export const superName = (superId: number): string => SUPER_NAMES[superId] ?? SU
 const BAND_OPACITY = 0.5;
 /** 72 and 52 logical px stay about 17 and 12 CSS px on the 390x844 phone's letterboxed canvas (about 304 px wide). */
 const NAME_PX = 72;
+
+/** Name outline width: a pale element tint (Air) over a pale sky needs a thicker dark outline to stay readable (QA r73). */
+export const nameStrokePx = (tint: number): number => {
+  const luma = (((tint >> 16) & 255) * 299 + ((tint >> 8) & 255) * 587 + (tint & 255) * 114) / 255000;
+  return luma > 0.6 ? 9 : 5;
+};
 const SUB_PX = 52;
 /** The cut-in portrait is a cut-out of the caster (no box behind it) with a soft element-colour glow, so it reads as a luminous close-up, not a framed card (qa-r27). */
 const GLOW_RINGS = 7;
@@ -307,7 +313,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
       // Grim grade: the band is a dark, desaturated wash of the element colour (the element word below is the main cue).
       parts.band.setFillStyle(mute(ELEMENT_COLORS[caster.element], 0.45, 0.5)).setSize(SPAN, BAND_H * k);
       const tint = mute(ELEMENT_COLORS[caster.element], 0.95, 1.05);
-      parts.name.setColor(`#${tint.toString(16).padStart(6, '0')}`);
+      parts.name.setColor(`#${tint.toString(16).padStart(6, '0')}`).setStroke('#0a0806', nameStrokePx(tint));
       // A soft pool of the element colour behind the cut-out: stacked translucent discs from wide and faint to tight and bright.
       parts.glow.clear();
       const step = Math.min(9 * k, (ext + 8 - GLOW_R0 * k) / GLOW_RINGS);

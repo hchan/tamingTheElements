@@ -17,14 +17,15 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md): Firefox cross-browser golden replay cannot launch on this Mac. pnpm test:browser (docs/DETERMINISM.md, cross-browser goldens):
 - [verify-itch-size-budget](../done/verify-itch-size-budget.md): build:itch fails the total size budget, so e2e:itch cannot run. At main 8c969b3f pnpm build:itch ends with FAIL 74379796 bytes exceeds total budget 41943040 (itch site 70.93 MiB), so no zip is made and pnpm e2e:itc
 - [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md): QA r36: r35 fix re-check. - PAX/TAG call no longer covers fighters or damage numbers:
-- [qa-r38-desktop-notes](../brainstorm/qa-r38-desktop-notes.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
+- [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md), [terrain-chip-placement](../brainstorm/terrain-chip-placement.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
 
 QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the open items):
 
 - [qa-r85-scorecard](../done/qa-r85-scorecard.md)
 - [qa-r85-findings](../done/qa-r85-findings.md)
 - [qa-r84-scorecard](../done/qa-r84-scorecard.md)
-- [qa-r84-findings](../brainstorm/qa-r84-findings.md)
+- [qa-r84-findings](../done/qa-r84-findings.md)
+- [qa-r84-black-strip-1280x720](../brainstorm/qa-r84-black-strip-1280x720.md): QA r84 P7 black band under the arena at 1280x720 (open, needs a screenshot).
 - [qa-r83-scorecard](../done/qa-r83-scorecard.md)
 - [qa-r83-findings](../done/qa-r83-findings.md)
 - [qa-r82-scorecard](../done/qa-r82-scorecard.md)
@@ -45,7 +46,9 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r74-scorecard](../done/qa-r74-scorecard.md)
 - [qa-r74-findings](../done/qa-r74-findings.md)
 - [qa-r73-scorecard](../done/qa-r73-scorecard.md)
-- [qa-r73-findings](../brainstorm/qa-r73-findings.md)
+- [qa-r73-findings](../done/qa-r73-findings.md)
+- [qa-r73-super-name-fade-air-contrast](../brainstorm/qa-r73-super-name-fade-air-contrast.md)
+- [qa-r73-treenoc-earth-intro-ghosted](../brainstorm/qa-r73-treenoc-earth-intro-ghosted.md)
 - [qa-r72-scorecard](../done/qa-r72-scorecard.md)
 - [qa-r72-findings](../done/qa-r72-findings.md)
 - [qa-r71-scorecard](../done/qa-r71-scorecard.md)
@@ -61,7 +64,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r66-scorecard](../done/qa-r66-scorecard.md)
 - [qa-r66-findings](../done/qa-r66-findings.md)
 - [qa-r65-scorecard](../done/qa-r65-scorecard.md)
-- [qa-r65-findings](../brainstorm/qa-r65-findings.md)
+- [qa-r65-findings](../done/qa-r65-findings.md)
 - [qa-r64-scorecard](../done/qa-r64-scorecard.md)
 - [qa-r64-findings](../done/qa-r64-findings.md)
 - [qa-r63-scorecard](../done/qa-r63-scorecard.md)
@@ -77,7 +80,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r58-scorecard](../done/qa-r58-scorecard.md)
 - [qa-r58-findings](../done/qa-r58-findings.md)
 - [qa-r57-scorecard](../done/qa-r57-scorecard.md)
-- [qa-r57-findings](../brainstorm/qa-r57-findings.md)
+- [qa-r57-findings](../done/qa-r57-findings.md)
 - [qa-r56-scorecard](../done/qa-r56-scorecard.md)
 - [qa-r56-findings](../done/qa-r56-findings.md)
 - [qa-r55-scorecard](../done/qa-r55-scorecard.md)
@@ -93,13 +96,14 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r50-scorecard](../done/qa-r50-scorecard.md)
 - [qa-r50-findings](../done/qa-r50-findings.md)
 - [qa-r49-scorecard](../done/qa-r49-scorecard.md)
-- [qa-r49-findings](../brainstorm/qa-r49-findings.md)
+- [qa-r49-findings](../done/qa-r49-findings.md)
 - [qa-r48-scorecard](../done/qa-r48-scorecard.md)
-- [qa-r48-findings](../brainstorm/qa-r48-findings.md)
+- [qa-r48-findings](../done/qa-r48-findings.md)
 - [qa-r47-scorecard](../done/qa-r47-scorecard.md)
-- [qa-r47-findings](../brainstorm/qa-r47-findings.md)
+- [qa-r47-findings](../done/qa-r47-findings.md)
 - [qa-r46-scorecard](../done/qa-r46-scorecard.md)
-- [qa-r46-findings](../brainstorm/qa-r46-findings.md)
+- [qa-r46-findings](../done/qa-r46-findings.md)
+- [qa-r46-leftover-halo-1920-reduced-motion](../brainstorm/qa-r46-leftover-halo-1920-reduced-motion.md): QA r46 leftovers: Wispera/Rokcore halo (art), 1920x1080 picker screenshot, reduced-motion hit check.
 - [qa-r45-scorecard](../done/qa-r45-scorecard.md)
 - [qa-r45-findings](../done/qa-r45-findings.md)
 - [qa-r44-scorecard](../done/qa-r44-scorecard.md)
@@ -156,7 +160,7 @@ Added so every brainstorm idea sits in an epic. Members stay in their own folder
 - [qa-r87-scorecard](../done/qa-r87-scorecard.md): QA r87 scorecard
 - [qa-r88-findings](../done/qa-r88-findings.md): QA r88 findings
 - [qa-r88-scorecard](../done/qa-r88-scorecard.md): QA r88 scorecard
-- [qa-r89-findings](../brainstorm/qa-r89-findings.md): QA r89 findings
+- [qa-r89-findings](../done/qa-r89-findings.md): QA r89 findings
 - [qa-r89-scorecard](../done/qa-r89-scorecard.md): QA r89 scorecard
 - [qa-r90-findings](../done/qa-r90-findings.md): QA r90 findings (main 53099fee)
 - [qa-r90-scorecard](../done/qa-r90-scorecard.md): QA r90 scorecard (main 53099fee)

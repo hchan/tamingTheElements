@@ -3,7 +3,6 @@ import type { Agent } from '../../src/core/agents/agent';
 import { CHARACTERS, LEGACY_RACES } from '../../src/core/data/characters';
 import { isReleased } from '../../src/core/data/release';
 import { ELEMENTS, type Element } from '../../src/core/data/elements';
-import { characterId } from '../../src/core/data/ids';
 import { fnv1a, splitmix32 } from '../../src/core/rng/seed';
 import type { createMatch } from '../../src/core/sim/match';
 import type { FunMetrics } from './fun-metrics';

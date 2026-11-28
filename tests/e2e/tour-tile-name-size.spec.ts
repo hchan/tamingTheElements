@@ -20,6 +20,15 @@ for (const [name, width, height] of [
       expect(r.size, r.text).toBeGreaterThanOrEqual(16);
       expect(r.clipped, r.text).toBe(false);
     }
+    // idea-b60: the name text itself fits inside the tile, with the same check on Versus.
+    for (const hash of ['#tour', '#arcade']) {
+      await page.goto(`${START}&ff=arcade${hash}`);
+      await expect(page.locator('.heroTile').first()).toBeVisible();
+      const over = await page.evaluate<string[]>(
+        `[...document.querySelectorAll('.heroTileName')].filter(e => e.getClientRects().length).filter(e => { const t = e.closest('.heroTile').getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(e); const q = r.getBoundingClientRect(); return q.left < t.left || q.right > t.right; }).map(e => e.textContent)`,
+      );
+      expect(over, hash).toEqual([]);
+    }
     await page.screenshot({ path: `${SHOT_DIR}/page-${name}.png` });
   });
 }

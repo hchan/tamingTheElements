@@ -2,6 +2,7 @@ import type { Element } from '@core/index';
 import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { elementGlyph } from './bars';
+import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
 
 /**
  * Pure rules of the Arcade tag-team view (FUN-DESIGN 2.6 and section 3, WP-arcade-tag-view): the words, timing and shapes
@@ -114,6 +115,16 @@ export function tagReadout(left: number, partnerDown: boolean): { readonly label
   if (partnerDown) return { label: 'NO TAG', fill: 0 };
   if (left <= 0) return { label: 'TAG READY', fill: 1 };
   return { label: `TAG ${(left / 50).toFixed(1)}s`, fill: Math.max(0, 1 - left / TAG_COOLDOWN_TICKS) };
+}
+
+/**
+ * The tag pill's frame (word and cooldown bar together) in Hud px, so a ready bar reads as a labelled slot rather than a bare
+ * orange stub beside the bench portrait (qa-r55, tag-second-slot-empty-stub).
+ */
+export function pillFrame(team: number): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  const p = tagPill(team);
+  const y = p.wordY - 3;
+  return { x: p.x - 2, y, w: PILL_W + 4, h: p.barY + PILL_BAR_H + 2 - y };
 }
 
 /** The announcer-style call: "TAG!" for a tag, "PAX IN!" for a KO entrance. */

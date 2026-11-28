@@ -52,10 +52,10 @@ describe('tourKeysDesktop', () => {
 });
 
 describe('tourKeysTouch', () => {
-  it('names the stick, the strike buttons and the bar', () => {
+  it('names the stick, the attack buttons and the bar', () => {
     const rows = tourKeysTouch(true);
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toEqual([{ keys: ['Stick'], action: 'Move' }, { keys: ['1', '2'], action: 'Strike' }]);
+    expect(rows[0]).toEqual([{ keys: ['Stick'], action: 'Move' }, { keys: ['1', '2'], action: 'Attack' }]);
     expect(rows[1]?.flatMap((c) => c.keys)).toEqual(['Dash', 'Guard', 'Super', 'Run', 'Tag', 'Snag']);
   });
 

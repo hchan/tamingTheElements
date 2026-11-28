@@ -43,6 +43,9 @@ describe('wikiScreen', () => {
     expect(lines.slice(0, -1)).toEqual([...wikiLines()]);
     expect(lines.at(-1)).toBe('Void elementals are neutral against every element.');
     expect(host.querySelector('a')?.getAttribute('href')).toBe('#main');
+    const list = host.querySelector('ul.wikiList');
+    expect(list?.getAttribute('aria-label')).toBe('Element matchups');
+    expect(list?.querySelectorAll(':scope > li')).toHaveLength(wikiLines().length);
     s.unmount();
     expect(host.children).toHaveLength(0);
     s.unmount();

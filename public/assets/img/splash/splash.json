@@ -1,18 +1,31 @@
 {
   "help": {
-    "air": "img/splash/help-air.webp"
+    "air": "img/splash/help-air.webp",
+    "fire": "img/splash/help-fire.webp",
+    "water": "img/splash/help-water.webp"
   },
   "lose": {
-    "earth": "img/splash/lose-earth.webp"
+    "air": "img/splash/lose-air.webp",
+    "earth": "img/splash/lose-earth.webp",
+    "fire": "img/splash/lose-fire.webp",
+    "water": "img/splash/lose-water.webp"
   },
   "plate": {
+    "air": "img/splash/plate-air.webp",
+    "earth": "img/splash/plate-earth.webp",
     "fire": "img/splash/plate-fire.webp",
     "water": "img/splash/plate-water.webp"
   },
   "team": {
-    "earth": "img/splash/team-earth.webp"
+    "air": "img/splash/team-air.webp",
+    "earth": "img/splash/team-earth.webp",
+    "fire": "img/splash/team-fire.webp",
+    "water": "img/splash/team-water.webp"
   },
   "win": {
-    "earth": "img/splash/win-earth.webp"
+    "air": "img/splash/win-air.webp",
+    "earth": "img/splash/win-earth.webp",
+    "fire": "img/splash/win-fire.webp",
+    "water": "img/splash/win-water.webp"
   }
 }

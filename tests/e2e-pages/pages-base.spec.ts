@@ -13,7 +13,8 @@ test('menu loads under the /tamingTheElements/ subpath with no console errors', 
   });
 
   await gotoMenu(page);
-  await expect(page.locator('#versionStamp')).toHaveText(/^v\d+\.\d+\.\d+\S* \(([0-9a-f]{7,}|unknown)\)$/);
+  // Production hides the menu footer stamp (idea qa-r109-version-stamp); the About screen keeps it.
+  await expect(page.locator('#versionStamp')).toHaveCount(0);
 
   // Hash routing needs no server rewrite: a hash route stays on the same document under the base.
   // The 5-entry menu has no About entry (it lives under Help), so go Help, then its About link.

@@ -20,10 +20,12 @@ export const AFTERIMAGE_FADE = 6;
 export const CHIP_SPARKS = 6;
 export const SHATTER_SHARDS = 14;
 export const REFLECT_SPARKS = 8;
+/** A parry's own gold spark burst at the defender (QA r120 N7: the parry read quietly next to SF/MvC hit effects). */
+export const PARRY_SPARKS = 12;
 export const SPARK_TICKS = 12;
 export const SHARD_TICKS = 25;
 /** Parry flash, parry ping and the reduced-motion static ring, in view ticks. */
-export const FLASH_TICKS = 6;
+export const FLASH_TICKS = 10;
 export const RING_TICKS = 13;
 /** Text pop over a fighter ("PARRY", "GUARD BREAK", "DODGE"). */
 export const POP_TICKS = 40;
@@ -125,6 +127,7 @@ export class DefenceFx {
       case SimEventKind.parried:
         sink.flash(target);
         sink.ring(target, PARRY_COLOR, reduced);
+        sink.sparks(target, reduced ? 1 : PARRY_SPARKS, PARRY_COLOR, SPARK_TICKS, reduced);
         sink.pop(target, PARRY_WORD, PARRY_COLOR, reduced);
         // The reflected projectile is the event's source: a spark where it turns.
         if (e['reflected'] === 1) sink.sparks(e.sourceId, reduced ? 1 : REFLECT_SPARKS, PARRY_COLOR, SPARK_TICKS, reduced);

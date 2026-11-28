@@ -90,6 +90,12 @@ describe('arcadePickView (DOM)', () => {
     }
   });
 
+  it('keeps the team hint short enough to sit clear of the Fight bar at 1280x720 (idea-b67)', () => {
+    mount();
+    change(sel('arcadeSize'), '2');
+    expect((document.getElementById('arcadeTeamHint')?.textContent ?? '').length).toBeLessThanOrEqual(60);
+  });
+
   it('Team size enables the partner(s): 2v2 the partner only, 3v3 both', () => {
     mount();
     change(sel('arcadeSize'), '2');

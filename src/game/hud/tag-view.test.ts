@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { CALL_TICKS, FLASH_TICKS } from './tag-fx';
+import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
+import { PILL_BAR_H, tagPill } from './slim-hud';
 import { mountTagView, tagState } from './tag-view';
 
 /** Minimal chainable emitter (on, once, off, emit) that counts its listeners. */
@@ -110,6 +111,27 @@ function setup(o: { size?: 1 | 2 | 3; hudActive?: boolean; reduceMotion?: boolea
     state: () => tagState(arena.scene),
   };
 }
+
+describe('tag pill frame (qa-r55)', () => {
+  it('encloses the tag word and the cooldown bar, for both sides', () => {
+    for (const team of [0, 1]) {
+      const f = pillFrame(team);
+      const p = tagPill(team);
+      expect(f.x).toBeLessThan(p.x);
+      expect(f.x + f.w).toBeGreaterThan(p.x + p.w);
+      expect(f.y).toBeLessThan(p.wordY);
+      expect(f.y + f.h).toBeGreaterThan(p.barY + PILL_BAR_H);
+    }
+  });
+
+  it('is drawn as a frame round each side pill', () => {
+    const s = setup();
+    s.frame();
+    const strokes = s.hud.made.filter((m) => m.kind === 'graphics').flatMap((m) => m.calls).filter((c) => c === 'strokeRect').length;
+    // Per side: the active bar frame, the pill frame and the cooldown bar's outline (3 x 2 sides).
+    expect(strokes).toBeGreaterThanOrEqual(6);
+  });
+});
 
 describe('tag view (Phaser side, fake scenes)', () => {
   it('builds nothing in 1v1 and hands back the next consumer', () => {

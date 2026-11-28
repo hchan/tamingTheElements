@@ -1,5 +1,5 @@
 public/assets/img/splash/*.webp (menu and HUD backdrops: round-banner plate, team-select, victory, defeat, Help header; no people, no text):
-generated on the owner's GPU PC with SDXL base 1.0 text-to-image, plus image-to-image (filenames with an i2i<n> tag and a _d<strength> suffix) from an approved same-element image of this set, which is allowed (queues in the 4060 job server; prompts and seeds in tools/assets/splash-gen/provenance/meta.jsonl (approval in provenance/approval.json);
+generated on the owner's GPU PC with SDXL base 1.0 text-to-image, plus image-to-image (filenames with an i2i<n> tag (t2i = plain text-to-image of a later batch; approval entries may carry darken or heal options, see convert.py) and a _d<strength> suffix) from an approved same-element image of this set, which is allowed (queues in the 4060 job server; prompts and seeds in tools/assets/splash-gen/provenance/meta.jsonl (approval in provenance/approval.json);
 filenames bd_<slot>_<element>_r<round>_<seed>_<w>x<h>.png, or bd_<slot>_<element>_i2i<n>_<seed>[_d<strength>]_<w>x<h>.png, carry the seed),
 approved by the art-director agent (approval.json, 2026-11-19, beats_shipped) and integrated by
 pnpm exec tsx tools/assets/splash-gen/integrate.ts <approval.json> (WP splash-backdrops-integrate; WebP via Pillow, convert.py).

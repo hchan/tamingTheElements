@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, warnProgress, chipAvoidRect, publishAvoidSlot } from './hazard-view';
+import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, warnProgress, chipAvoidRect, publishAvoidSlot, chipClearX } from './hazard-view';
 
 describe('hazard view helpers', () => {
   it('the warning firms up as the strike nears and blinks unless reduced motion is on', () => {
@@ -126,3 +126,17 @@ describe('hazard warning chip as a HUD avoid source', () => {
   });
 });
 
+
+describe('hazard chip stays off the fighters (qa r118)', () => {
+  const overlaps = (cx: number, w: number, r: { x: number; w: number }): boolean => cx + w / 2 > r.x && cx - w / 2 < r.x + r.w;
+  it('keeps the spot when no fighter is under it', () => {
+    expect(chipClearX(300, 100, 200, 30, [{ x: 800, y: 80, w: 40, h: 80 }], 100, 900)).toBe(300);
+  });
+  it('slides beside a fighter it would cover, inside the bounds', () => {
+    const foe = { x: 800, y: 80, w: 40, h: 80 };
+    const c = chipClearX(820, 100, 200, 30, [foe], 100, 900);
+    expect(overlaps(c, 200, foe)).toBe(false);
+    expect(c).toBeGreaterThanOrEqual(100);
+    expect(c).toBeLessThanOrEqual(900);
+  });
+});

@@ -10,6 +10,11 @@ export const NUMBER_MS = 560;
 export const NUMBER_RISE_PX = 24;
 /** Offsets (px) of consecutive numbers, cycled by slot. */
 export const NUMBER_FAN: readonly (readonly [number, number])[] = [[0, 0], [-46, -14], [46, -14], [0, -30]];
+/** Hits landing within this many ms of a number's spawn, within NUMBER_MERGE_PX of its spot, add into it instead of spawning another. */
+export const NUMBER_MERGE_MS = 140;
+export const NUMBER_MERGE_PX = 70;
+/** At most this many numbers stay live around one fighter; past that the oldest of them is reused. */
+export const NUMBERS_PER_FIGHTER = 4;
 /** Opacity factor of the damage numbers while a round banner (K.O., PERFECT, ...) is up: they stay readable but the caption wins. */
 export const NUMBER_BANNER_ALPHA = 0.4;
 /** Combos show from this many hits; the last count stays up this long after the combo ends. */
@@ -30,6 +35,9 @@ export interface DamageNumber {
   scaled: boolean;
   counter: boolean;
   age: number;
+  /** Spawn spot before the fan offset (clusters hits per fighter). */
+  ox: number;
+  oy: number;
 }
 
 /** Hyper meter bar: METER_BARS segments of SEGMENT_W x SEGMENT_H px with SEGMENT_GAP between, under the HUD. */
@@ -92,7 +100,7 @@ export class ArcadeHudModel {
   constructor() {
     const numbers: DamageNumber[] = [];
     for (let i = 0; i < NUMBER_SLOTS; i++) {
-      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0 });
+      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0, ox: 0, oy: 0 });
     }
     this.numbers = numbers;
     const combo = (): ComboShown => ({ hits: 0, damage: 0, hold: 0, pop: COMBO_POP_MS, live: false, serial: 0, victim: -1, ax: 0, ay: 0, laneX: 0, anchored: false });
@@ -104,10 +112,30 @@ export class ArcadeHudModel {
    * (NUMBER_FAN) so hits landing on the same tick do not cover each other.
    */
   spawn(x: number, y: number, amount: number, scaled: boolean, counter: boolean): void {
-    const fan = NUMBER_FAN[this.next % NUMBER_FAN.length] ?? [0, 0];
-    const n = this.numbers[this.next];
-    this.next = (this.next + 1) % NUMBER_SLOTS;
+    let oldest: DamageNumber | undefined;
+    let cluster = 0;
+    for (const m of this.numbers) {
+      if (!m.live || Math.abs(m.ox - x) > NUMBER_MERGE_PX || Math.abs(m.oy - y) > NUMBER_MERGE_PX) continue;
+      if (m.age < NUMBER_MERGE_MS && m.scaled === scaled && m.counter === counter) {
+        m.amount += amount;
+        m.serial++;
+        return;
+      }
+      cluster++;
+      if (!oldest || m.age > oldest.age) oldest = m;
+    }
+    let n: DamageNumber | undefined;
+    const fanIdx = this.next;
+    if (cluster >= NUMBERS_PER_FIGHTER && oldest) {
+      n = oldest;
+    } else {
+      n = this.numbers[this.next];
+      this.next = (this.next + 1) % NUMBER_SLOTS;
+    }
+    const fan = NUMBER_FAN[fanIdx % NUMBER_FAN.length] ?? [0, 0];
     if (!n) return;
+    n.ox = x;
+    n.oy = y;
     n.live = true;
     n.serial++;
     n.x = x + fan[0];

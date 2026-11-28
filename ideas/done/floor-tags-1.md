@@ -5,7 +5,7 @@ added: 2026-11-16
 
 # FLOOR-TAGS-1: floor chips stay whole and off heads
 
-Source: ideas/brainstorm/qa-r73-findings.md item 3 (chips such as "WATER +HP" cut off at the view edge or hidden under a drawn head).
+Source: ideas/done/qa-r73-findings.md item 3 (chips such as "WATER +HP" cut off at the view edge or hidden under a drawn head).
 
 Status: built on the worktree branch, not merged. View only (`src/game/fx/terrain-view.ts`, `terrain-fx.ts`); no sim or golden change.
 

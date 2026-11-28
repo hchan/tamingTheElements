@@ -22,7 +22,7 @@ const level = Number(flag('level') ?? 3);
 const pA = flag('pA') === undefined ? undefined : Number(flag('pA'));
 const pB = flag('pB') === undefined ? undefined : Number(flag('pB'));
 if (fl.includes('flat')) for (const k of Object.keys(ARCADE_RACE_NUMBERS)) (ARCADE_RACE_NUMBERS as any)[k] = [4000, 1000];
-let w = 0, d = 0, ticks = 0, firstA = 0, firstN = 0, dealA = 0, dealB = 0, dashA = 0, dashB = 0, fhA = 0, fhB = 0;
+let w = 0, d = 0, ticks = 0, firstA = 0, firstN = 0, dealA = 0, dealB = 0, dashA = 0, dashB = 0, _fhA = 0, _fhB = 0;
 for (let k = 0; k < seeds; k++) {
   const aT0 = k % 2 === 0; const xp = rm.xpForLevel(1);
   const ra = [{ character: characterId(A), xp }], rb = [{ character: characterId(B), xp }];
@@ -41,7 +41,7 @@ for (let k = 0; k < seeds; k++) {
         const vt = s.team[e['target'] ?? 0] ?? 0; const amt = e['amount'] ?? 0;
         if (vt === myTeam) dealB += amt; else dealA += amt;
         { const i = e['ability']!; const nm = i === hit.SUPER_DEF ? 'super' : i === hit.CHARGE_DEF ? 'charge' : i >= hit.TRAP_BOMB_DEF ? 'trap' : (ABILITY_DEFS[i]?.id ?? '?'); const key = (vt === myTeam ? B : A) + ':' + nm; by[key] = (by[key] ?? 0) + amt; cnt[key] = (cnt[key] ?? 0) + 1; }
-        if (!first && fight >= 0) { first = true; firstN++; if (vt !== myTeam) { firstA++; fhA += (t - fight) / 50; } else fhB += (t - fight) / 50; }
+        if (!first && fight >= 0) { first = true; firstN++; if (vt !== myTeam) { firstA++; _fhA += (t - fight) / 50; } else _fhB += (t - fight) / 50; }
       } else if (e.kind === K.dashed) { if ((s.team[e.sourceId] ?? 0) === myTeam) dashA++; else dashB++; }
       else if (e.kind === K.clash) { cnt['clash'] = (cnt['clash'] ?? 0) + 1; }
       else if (e.kind === K.guarded) { const k2 = 'guardedOn:' + ((s.team[e['target'] ?? 0] ?? 0) === myTeam ? A : B); cnt[k2] = (cnt[k2] ?? 0) + 1; }

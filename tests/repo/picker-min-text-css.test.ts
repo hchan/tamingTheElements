@@ -20,6 +20,12 @@ describe('Versus / World Tour picker text stays at least 14 px on desktop (picke
   it('Versus tile names get a 14 px floor outside the wide-window rule', () => {
     expect(css).toMatch(/#arcadePick \.heroGrid\[data-cols\] \.heroTileName\.heroTileName \{\s*font-size:\s*max\(14px,\s*0\.85em\)/);
   });
+  it('six-column tiles drop the margin and slim the stripe so long names (Sindarosa) fit (idea-b60)', () => {
+    const m = /\.heroGrid\[data-cols='6'\] button\.menuButton\.heroTile \{([^}]*)\}/.exec(css);
+    expect(m?.[1]).toMatch(/border-left-width:\s*3px/);
+    expect(m?.[1]).toMatch(/margin-inline:\s*0/);
+    expect(m?.[1]).toMatch(/padding-inline:\s*0/);
+  });
   it('stack ability chips stay one line with an ellipsis so slot 3 stays above the Fight bar at 720p', () => {
     const m = /\.teamStack \.vsAbility \{([^}]*white-space[^}]*)\}/.exec(css);
     expect(m?.[1]).toMatch(/white-space:\s*nowrap/);

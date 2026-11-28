@@ -144,7 +144,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   }
   await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 10_000 });
   const summary = await page.locator('#arcadeResults .matchEndSummary').innerText();
-  expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left\. The AI's team \(Normal\): Fiara \(fire\) knocked out, .+ knocked out\.$/);
+  expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left\. AI \(Normal\): Fiara \(fire\) knocked out, .+ knocked out\.$/);
   const shotDir = process.env['SHOT_DIR'];
   if (shotDir) await page.screenshot({ path: `${shotDir}/results-2v2.png` });
   // The Phaser canvas is removed a frame after the results mount; measured earlier it still pushes the buttons ~560 px down (nightly flake).
@@ -207,7 +207,7 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   }
   await expect(page.locator('#arcadeResults')).toBeVisible({ timeout: 10_000 });
   const summary = await page.locator('#arcadeResults .matchEndSummary').innerText();
-  expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left, Curomo \(\w+\) \d+% left\. The AI's team \(Normal\): Fiara \(fire\) knocked out, .+ knocked out, .+ knocked out\.$/);
+  expect(summary).toMatch(/^Your team: Sindarosa \(fire\) \d+% left, Pax \(earth\) \d+% left, Curomo \(\w+\) \d+% left\. AI \(Normal\): Fiara \(fire\) knocked out, .+ knocked out, .+ knocked out\.$/);
   const shotDir3 = process.env['SHOT_DIR'];
   if (shotDir3) await page.screenshot({ path: `${shotDir3}/results-3v3.png` });
   // The Phaser canvas is removed a frame after the results mount; measured earlier it still pushes the buttons ~560 px down (nightly flake).

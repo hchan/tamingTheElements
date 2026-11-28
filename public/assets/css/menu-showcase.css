@@ -17,6 +17,8 @@ body:has(#menuShowcase) #menu .menuPage {
   position: absolute;
   /* Ground line about 92vh; a hero is --sc-k times a 64vh "large" hero tall, square image box. */
   --sc-h: calc(64vh * var(--sc-k));
+  /* A flank never gets wider than the room beside the menu column (50vw - 13em), so it is never cut by the viewport edge. */
+  --sc-room: calc((50vw - 13em) / var(--sc-aspect));
   height: var(--sc-h);
   width: calc(var(--sc-h) * var(--sc-aspect));
   /* The feet (--sc-feet down the image) sit on the ground line. */
@@ -52,6 +54,10 @@ body:has(#menuShowcase) #menu .menuPage {
   left: calc(50% + 13em);
 }
 /* Floaters (Wispera) hang in the upper sky, raised off the ground. */
+.scSlot-left,
+.scSlot-right {
+  --sc-h: min(calc(64vh * var(--sc-k)), var(--sc-room));
+}
 .scSlot-sky {
   --sc-h: calc(70vh * var(--sc-k));
   top: 14vh;

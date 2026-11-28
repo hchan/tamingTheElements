@@ -23,7 +23,6 @@ import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
-import * as pc from './pc-remote';
 import { PcError } from './pc-remote';
 import { cacheFile, probe as realProbe, keyOf, noteExit, readCache, writeCache } from './pc-probe';
 import { logPathFor } from './e2e-server-policy';

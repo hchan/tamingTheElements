@@ -18,7 +18,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [qa-hit-feel-r34-r40](../brainstorm/qa-hit-feel-r34-r40.md): Plain-hit feel: QA rounds r34 to r40. One file for the repeated "plain hits feel light" finding and its capture tooling.
 - [fading-hit-strength](../brainstorm/fading-hit-strength.md): fading-hit-strength. Let a faded Fire Blast hit with lighter strength (less knockback and stun) at long range;
 - [walk-cancels-lunge](../brainstorm/walk-cancels-lunge.md): Walking cancels a melee lunge. A held walk key cancels the lunge shove visually and in the AI command.
-- [stepapart-tie-axis](../brainstorm/stepapart-tie-axis.md): Step-apart tie axis. When the centres tie on x (for example both at x=0), stepApart picks the away bit by a fixed rule (Cmd.right at x=0).
+- [stepapart-tie-axis](../done/stepapart-tie-axis.md): Step-apart tie axis. When the centres tie on x (for example both at x=0), stepApart picks the away bit by a fixed rule (Cmd.right at x=0).
 - [corner-pushback-y-walls](../brainstorm/corner-pushback-y-walls.md): Corner pushback on the top and bottom walls. WALL-2 corner pushback only handles the left and right walls (the pin the QA saw).
 - [hard-corner-release](../brainstorm/hard-corner-release.md): Hard AI corner release. WALL-3b only holds a gap on the x axis near side walls.
 - [mvc-pushblock-corner-escape](../brainstorm/mvc-pushblock-corner-escape.md): MvC pushblock / corner escape. A cornered, guarding player has no escape beyond a dash.
@@ -45,7 +45,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GF-2 Corner and wall behaviour
 
-- Members: [walk-cancels-lunge](../brainstorm/walk-cancels-lunge.md), [stepapart-tie-axis](../brainstorm/stepapart-tie-axis.md), [corner-pushback-y-walls](../brainstorm/corner-pushback-y-walls.md), [hard-corner-release](../brainstorm/hard-corner-release.md), [mvc-pushblock-corner-escape](../brainstorm/mvc-pushblock-corner-escape.md), [melee-wall-hold-drawn-overlap](../brainstorm/melee-wall-hold-drawn-overlap.md)
+- Members: [walk-cancels-lunge](../brainstorm/walk-cancels-lunge.md), [stepapart-tie-axis](../done/stepapart-tie-axis.md), [corner-pushback-y-walls](../brainstorm/corner-pushback-y-walls.md), [hard-corner-release](../brainstorm/hard-corner-release.md), [mvc-pushblock-corner-escape](../brainstorm/mvc-pushblock-corner-escape.md), [melee-wall-hold-drawn-overlap](../brainstorm/melee-wall-hold-drawn-overlap.md)
 - Size: L
 - Shared files: src/core/sim/* (movement, collision), src/core/index.ts
 - Flags: SIM, PC

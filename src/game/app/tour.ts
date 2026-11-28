@@ -1,4 +1,5 @@
 import { getCharacter, type CharacterId } from '@core/index';
+import { preloadBattleModules } from './tour-preload';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
@@ -232,6 +233,7 @@ export function tourScreen(deps: TourDeps): Screen {
       // preventScroll (QA r40): the card grows when enhanced, and a scrolling focus() pushed its title above the viewport.
       fight?.focus({ preventScroll: true });
       const mine = epoch;
+      void preloadBattleModules().catch(() => undefined); // warm the arena chunks while the briefing is read
       void import('@ui/screens/tour-select').then((m) => {
         if (epoch !== mine) return;
         m.enhanceStage(card, stage, r.continues, TOUR_CONTINUES, raceLabel, r.hero);
@@ -290,8 +292,8 @@ export function tourScreen(deps: TourDeps): Screen {
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
     const fight = tourFight(r);
-    import('./arcade-setup')
-      .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
+    preloadBattleModules()
+      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
         if (epoch !== mine) return;
         const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
         const launch = tourLaunch(arcadeLaunch, deps, fight, buttons, (win) => {
@@ -303,7 +305,7 @@ export function tourScreen(deps: TourDeps): Screen {
         game = createGame(host, launch);
         host.append(tourStageChip(r.stage + 1, TOUR_STAGES, r.continues));
         host.append(...inVisualOrder(buttons));
-      }))
+      })
       .catch((e: unknown) => {
         if (epoch !== mine) return;
         if (game) destroyGame(game, undefined);

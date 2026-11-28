@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS,
+  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
   SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
   numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, hudFrame, viewOfCamera,
 } from './arcade-hud';
@@ -49,18 +49,39 @@ describe('damage numbers', () => {
   });
   it('are pooled: a fixed set of slots, the oldest reused, expired after 500 ms', () => {
     const m = new ArcadeHudModel();
-    for (let i = 0; i < NUMBER_SLOTS + 1; i++) m.spawn(i, 0, i, false, false);
+    for (let i = 0; i < NUMBER_SLOTS + 1; i++) m.spawn(i * 200, 0, i, false, false);
     expect(m.numbers).toHaveLength(NUMBER_SLOTS);
-    expect(m.numbers[0]).toMatchObject({ live: true, x: NUMBER_SLOTS, serial: 2 });
+    expect(m.numbers[0]).toMatchObject({ live: true, x: NUMBER_SLOTS * 200, serial: 2 });
     m.update(NUMBER_MS - 1, [0, 0], [0, 0]);
     expect(m.numbers.every((n) => n.live)).toBe(true);
     m.update(1, [0, 0], [0, 0]);
     expect(m.numbers.some((n) => n.live)).toBe(false);
   });
-  it('fan out when several land on the same spot', () => {
+  it('fan out when several land on the same spot (spread over time, past the merge window)', () => {
     const m = new ArcadeHudModel();
-    for (let i = 0; i < 3; i++) m.spawn(100, 100, 5, false, false);
+    for (let i = 0; i < 3; i++) {
+      m.spawn(100, 100, 5, false, false);
+      m.update(NUMBER_MERGE_MS, [0, 0], [0, 0]);
+    }
     expect(new Set(m.numbers.slice(0, 3).map((n) => `${String(n.x)},${String(n.y)}`)).size).toBe(3);
+  });
+  it('merge hits within a few ticks on one fighter into one number', () => {
+    const m = new ArcadeHudModel();
+    m.spawn(100, 100, 5, false, false);
+    m.update(20, [0, 0], [0, 0]);
+    m.spawn(110, 95, 7, false, false);
+    expect(m.numbers.filter((n) => n.live)).toHaveLength(1);
+    expect(m.numbers[0]).toMatchObject({ amount: 12, serial: 2 });
+    m.spawn(400, 100, 3, false, false);
+    expect(m.numbers.filter((n) => n.live)).toHaveLength(2);
+  });
+  it('cap the live numbers around one fighter, reusing the oldest', () => {
+    const m = new ArcadeHudModel();
+    for (let i = 0; i < 12; i++) {
+      m.spawn(100, 100, 1, false, false);
+      m.update(NUMBER_MERGE_MS, [0, 0], [0, 0]);
+    }
+    expect(m.numbers.filter((n) => n.live).length).toBeLessThanOrEqual(NUMBERS_PER_FIGHTER);
   });
 });
 

@@ -3,7 +3,7 @@ import { EntityFlag, SimEventKind, type RenderView, type SimEvent } from '@core/
 import type { Announcement } from '../a11y/announcer';
 import {
   CALL_KO_PX, CALL_TICKS, FLASH_TICKS, GLINT_ALPHA, RED_COLOR, RED_COLOR_HC, RED_DASH, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose,
-  callText, dashes, flashPose, mainBarOf, placeCall, redSpan, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
+  callText, dashes, pillFrame, flashPose, mainBarOf, placeCall, redSpan, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
 } from './tag-fx';
 import { PILL_BAR_H, PILL_W, pillWord, tagPill } from './slim-hud';
 import { coreDisplayWidth, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -260,6 +260,10 @@ export function mountTagView(
       const bx = pill.x;
       const tagY = pill.barY;
       // The cooldown bar fills as the tag comes back: dashed while it does, solid gold (white in high contrast) when ready.
+      // A framed slot round the word and the bar: the ready (solid) bar no longer reads as a bare stub beside the bench chip.
+      const pf = pillFrame(team);
+      g.fillStyle(0x0a0806, 0.6).fillRect(pf.x, pf.y, pf.w, pf.h);
+      g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : tag.fill >= 1 ? GOLD : 0x6b6558, 0.9).strokeRect(pf.x, pf.y, pf.w, pf.h);
       g.fillStyle(0x0a0806, 0.75).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
       if (tag.fill >= 1) g.fillStyle(highContrast ? 0xffffff : GOLD, 0.85).fillRect(bx, tagY, PILL_W, PILL_BAR_H);
       else {
