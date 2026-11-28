@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-17
 ---
 
@@ -77,4 +77,14 @@ Mac official runs were already done 2026-11-18 (table above), so nothing is pend
 
 Status: partly built: SD timings, CPU/e2e results and routing rule recorded (d6a129a64, 73ffecded); remaining jobs in the list unverified.
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+Picked up 2026-11-27 (repo side only): `tools/bench/bakeoff-table.ts` (tested in `tests/repo/bakeoff-table.test.ts`) merges two per-machine result files into the job / Mac median / PC median / ratio / route table. It runs nothing.
+
+### Owner / PC session must still measure (3 runs each, same inputs, idle machines)
+
+Write one file per machine: `{ "machine": "mac"|"pc", "jobs": [{ "job": "<name>", "seconds": [..] }] }`, then `node --experimental-strip-types tools/bench/bakeoff-table.ts mac.json pc.json`.
+
+- [ ] sprite bake of one hero (`assets:bake`, currently `measure` in tools/ci/offload-routes.json)
+- [ ] `pnpm sim:match --tournament --json` (`sim:match`, `balance:compare` are `measure`)
+- [ ] short e2e subset (about 10 specs, 1 worker): wall time and flake count
+- [ ] cold model load and disk-to-GPU time
+- [ ] then replace the `measure` placements in offload-routes.json with the measured route
