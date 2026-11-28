@@ -60,14 +60,13 @@ export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p)
   }
 }
 
-/** Optimistic mode (plan S13): only with the opt-in flag, no freeze, no `--fix` and a diff that avoids every risk path. */
+/** Optimistic mode (plan S13; owner 2026-11-28: gate:fast dropped everywhere): with the opt-in flag every merge gets the cheap check, including risky paths, `--fix` and PC-freeze merges. The risk lane is information only; the nightly gate:commit is the full check. */
 export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[] }): PostMergeMode {
   if (!i.flagOn) return { mode: 'full', reason: 'optimistic mode off' };
-  if (i.fix) return { mode: 'full', reason: '--fix merge' };
-  if (i.frozen) return { mode: 'full', reason: 'PC gate freeze on' };
   const v = classify(i.changed);
-  if (v.risk === 'risky') return { mode: 'full', reason: v.reason };
-  return { mode: 'optimistic', reason: v.reason };
+  const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
+  const lane = v.risk === 'risky' ? `risk lane (info only): ${v.reason}` : v.reason;
+  return { mode: 'optimistic', reason: [...extra, lane].join('; ') };
 }
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));

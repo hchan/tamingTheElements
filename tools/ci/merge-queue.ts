@@ -1,7 +1,7 @@
 /**
  * `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs `pnpm gate:fast`.
+ * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -182,7 +182,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed });
   const label = plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
-  else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode skipped (${plan.reason}); full gate:fast`);
+  else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
   const cmds = plan.mode === 'optimistic' ? cheapCheckSteps(changed, existsSync) : [['pnpm', 'gate:fast']];
   let status = 0;
   let failedCmd: string[] | undefined;
