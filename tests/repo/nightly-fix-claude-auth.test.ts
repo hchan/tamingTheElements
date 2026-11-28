@@ -40,6 +40,8 @@ describe('preflight', () => {
   });
   it('passes on ok, blocks otherwise with a short redacted message', () => {
     expect(preflightBlocker({ code: 0, stdout: 'ok', stderr: '' })).toBe('');
+    expect(preflightBlocker({ code: 1, stdout: 'Error: Reached max turns (3)', stderr: '' })).toBe('');
+    expect(preflightBlocker({ code: 1, stdout: 'Not logged in · Please run /login', stderr: '' })).not.toBe('');
     const b = preflightBlocker({ code: 1, stdout: `Not logged in · Please run /login ${'x'.repeat(300)}`, stderr: '' });
     expect(b).toContain('claude not authenticated in the nightly env (see ~/.config/tte/claude-env)');
     expect(b).toContain('Not logged in');

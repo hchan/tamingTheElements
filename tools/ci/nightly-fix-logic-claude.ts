@@ -106,11 +106,13 @@ export function claudeEnv(env: Readonly<Record<string, string | undefined>>, rea
 }
 
 /** Cheap auth check before round 1 (one turn, no tools beyond Read). */
-export const PREFLIGHT_ARGS: readonly string[] = ['-p', 'reply ok', '--max-turns', '1', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read'];
+export const PREFLIGHT_ARGS: readonly string[] = ['-p', 'reply ok', '--max-turns', '3', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read'];
 /** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output. */
 export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }): string {
   const text = `${r.stdout}\n${r.stderr}`;
   if (r.code === 0 && !r.timedOut && /\bok\b/i.test(r.stdout)) return '';
+  // The CLI reached the model and spent its turns: it is logged in (a login failure never gets that far).
+  if (!r.timedOut && /Reached max turns/i.test(text) && !/not logged in|\/login/i.test(text)) return '';
   return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
 }
 
