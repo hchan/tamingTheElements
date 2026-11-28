@@ -479,7 +479,7 @@ Re-record: `golden:record` (replay fixtures; reason: round 3 life retune). Legac
 
 ### SIM_VERSION 104: shorter Arcade juggle and combo stun
 
-Reason: long stuns removed agency (ideas/brainstorm/qa-r109-findings.md #2). Data change in `src/core/data/arcade.ts`: `JUGGLE_STUN_STEP` 2 -> 6, `COMBO_STUN_CAP_TICKS` 150 -> 120. Sweep of step {6, 8, 10} x cap {100, 120} with `fun:gates` (the plan's headline was 8/100); every cell passed all bands, so the mildest (6/120) was taken.
+Reason: long stuns removed agency (ideas/done/qa-r109-findings.md #2). Data change in `src/core/data/arcade.ts`: `JUGGLE_STUN_STEP` 2 -> 6, `COMBO_STUN_CAP_TICKS` 150 -> 120. Sweep of step {6, 8, 10} x cap {100, 120} with `fun:gates` (the plan's headline was 8/100); every cell passed all bands, so the mildest (6/120) was taken.
 
 | step/cap | round median s | combo p90 | comeback | worst race | best race |
 |---|---|---|---|---|---|
