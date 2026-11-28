@@ -1,4 +1,5 @@
-// Nightly fix loop, failure extraction, the headless claude call, prompt and per-round triage. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
+// Nightly fix loop, failure extraction, the headless claude call, prompt and per-round triage. Pure move out of nightly-fix-logic.ts (which re-exports it); no git, clock or claude here (the one fs read is the optional claude-env file).
+import { readFileSync } from 'node:fs';
 import { redact } from './redact';
 import type { TestRef } from './nightly-status';
 import { specPath } from './nightly-fix-logic-paths';
@@ -69,18 +70,48 @@ export const BLOCKING_ENV: readonly string[] = ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLO
 /** The only push the nightly jobs make: plain, never forced, only HEAD to main. Shared by the fix push and the clean-night push. */
 export const PUSH_ARGS: readonly string[] = ['push', 'origin', 'HEAD:main'];
 
-const ENV_KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|XDG_[A-Z_]+|ANTHROPIC_[A-Z_]+|CLAUDE_CODE_OAUTH_TOKEN|NODE_OPTIONS)$/;
+const ENV_KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|XDG_[A-Z_]+|ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|CLAUDE_CODE_OAUTH_TOKEN|NODE_OPTIONS)$/;
 /** Env for the re-run and gate:push children: no credentials, pushes disabled. Only the final push gets the real env. */
 export function noPushEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(SSH_AUTH_SOCK|GITHUB_TOKEN|GH_TOKEN|GIT_.*)$/.test(k)) out[k] = v;
   return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
 }
-/** Clean child env: an allowlist (no SSH_AUTH_SOCK, GITHUB_TOKEN, GIT_*), and pushes disabled for any git the child runs. */
-export function claudeEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
+/** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */
+export function readClaudeEnvFile(env: Readonly<Record<string, string | undefined>>, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): Record<string, string> {
+  const path = env['TTE_CLAUDE_ENV_FILE'] ?? (env['HOME'] ? `${env['HOME']}/.config/tte/claude-env` : '');
+  const out: Record<string, string> = {};
+  if (!path) return out;
+  let text = '';
+  try {
+    text = read(path);
+  } catch {
+    return out;
+  }
+  for (const raw of text.split('\n')) {
+    const m = /^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*?)\s*$/.exec(raw);
+    const k = m?.[1];
+    if (!m || !k || !FILE_KEY.test(k)) continue;
+    out[k] = (m[2] ?? '').replace(/^(["'])(.*)\1$/, '$2');
+  }
+  return out;
+}
+/** Clean child env: an allowlist (no SSH_AUTH_SOCK, GITHUB_TOKEN, GIT_*), file keys fill only what env lacks, and pushes disabled for any git the child runs. */
+export function claudeEnv(env: Readonly<Record<string, string | undefined>>, read?: (p: string) => string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && ENV_KEEP.test(k)) out[k] = v;
+  for (const [k, v] of Object.entries(readClaudeEnvFile(env, read))) if (!(k in out)) out[k] = v;
   return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
+}
+
+/** Cheap auth check before round 1 (one turn, no tools beyond Read). */
+export const PREFLIGHT_ARGS: readonly string[] = ['-p', 'reply ok', '--max-turns', '1', '--no-session-persistence', '--restricted', '--safe-mode', '--tools', 'Read'];
+/** '' when the preflight passed, else the blocker text with the first 160 chars of the (redacted, path-scrubbed) output. */
+export function preflightBlocker(r: { code: number; stdout: string; stderr: string; timedOut?: boolean | undefined }): string {
+  const text = `${r.stdout}\n${r.stderr}`;
+  if (r.code === 0 && !r.timedOut && /\bok\b/i.test(r.stdout)) return '';
+  return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
 }
 
 export function buildPrompt(f: Failure, round: number, previous: string): string {
