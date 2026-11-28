@@ -1,0 +1,198 @@
+import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CtlError } from '../../tools/gpu-queue/client';
+import { failedFromSummary, historyFile, main, readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+
+let dir: string;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-')); });
+afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+type Fake = GateQueue & { submitted: string[]; cancelled: string[]; pollRc: number | undefined | 'throw'; ready_: boolean; submitErr?: Error; summary?: string };
+function fakeQueue(): Fake {
+  const f: Fake = {
+    submitted: [], cancelled: [], pollRc: undefined, ready_: true,
+    ready: () => Promise.resolve(f.ready_),
+    submit: (id) => {
+      if (f.submitErr) return Promise.reject(f.submitErr);
+      f.submitted.push(id);
+      return Promise.resolve(`raw-${id}`);
+    },
+    poll: () => (f.pollRc === 'throw' ? Promise.reject(new CtlError('PC unreachable (ssh failed)', 94)) : Promise.resolve(f.pollRc)),
+    fetch: (_r, dest) => {
+      if (f.summary !== undefined) {
+        mkdirSync(join(dest, 'fetch/.git/tte-gate'), { recursive: true });
+        writeFileSync(join(dest, 'fetch/.git/tte-gate/gate-summary.json'), f.summary);
+      }
+      return Promise.resolve();
+    },
+    cancel: (r) => {
+      f.cancelled.push(r);
+      return Promise.resolve();
+    },
+  };
+  return f;
+}
+const NOON = new Date(2026, 10, 27, 12, 0);
+function deps(q: Fake, o: Partial<Deps> & { lines?: string[] } = {}): Deps {
+  const lines = o.lines ?? [];
+  let n = 0;
+  return {
+    env: {}, repo: dir, dir, now: () => NOON, mainSha: () => 'aaa1111', prepare: () => undefined, queue: q,
+    optIn: () => true, newId: () => `id${String(++n)}`, out: (s) => { lines.push(s); }, ...o,
+  };
+}
+
+describe('pc-gate tick', () => {
+  it('is a no-op without opt-in', async () => {
+    const q = fakeQueue(); const lines: string[] = [];
+    expect(await tick(deps(q, { optIn: () => false, lines }))).toBe(0);
+    expect(q.submitted).toEqual([]);
+    expect(lines.join('')).toContain('no-op');
+    expect(existsSync(statusFile(dir))).toBe(false);
+  });
+
+  it('submits a new sha and records pending with the raw id', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    expect(q.submitted).toEqual(['id1']);
+    const s = readStored(dir);
+    expect(s).toMatchObject({ state: 'pending', sha: 'aaa1111', rawId: 'raw-id1' });
+    expect(readFileSync(historyFile(dir), 'utf8').trim().split('\n')).toHaveLength(1);
+  });
+
+  it('does not submit a second job while one is pending', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    await tick(deps(q)); // poll -> still running
+    expect(q.submitted).toHaveLength(1);
+    expect(readStored(dir).state).toBe('pending');
+  });
+
+  it('rc 0 -> pass, lastGreenSha set, and the same sha is not resubmitted', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 0;
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'pass', lastGreenSha: 'aaa1111', rawId: null });
+    expect(q.submitted).toHaveLength(1);
+  });
+
+  it('rc 0 then a newer main sha submits straight away in the same tick', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 0;
+    await tick(deps(q, { mainSha: () => 'bbb2222' }));
+    expect(q.submitted).toHaveLength(2);
+    expect(readStored(dir)).toMatchObject({ state: 'pending', sha: 'bbb2222', lastGreenSha: 'aaa1111' });
+  });
+
+  it('rc 1 -> red with the failing files from the fetched summary', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 1;
+    q.summary = JSON.stringify({ steps: [{ name: 'lint', ok: true }, { name: 'test', ok: false, failingFiles: ['tests/a.test.ts'] }] });
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'red', failed: ['tests/a.test.ts'], firstRedSha: 'aaa1111' });
+  });
+
+  it('rc 1 without a summary still records the red', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 1;
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'red', failed: ['gate:commit'] });
+  });
+
+  it('94 on submit is not-run (never a verdict) and retried next tick', async () => {
+    const q = fakeQueue();
+    q.submitErr = new CtlError('PC unreachable (ssh failed)', 94);
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'not-run', notRunStreak: 1, lastGreenSha: null });
+    q.submitErr = undefined;
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'pending', rawId: 'raw-id1' });
+  });
+
+  it('PC not ready is not-run without submitting', async () => {
+    const q = fakeQueue();
+    q.ready_ = false;
+    await tick(deps(q));
+    expect(q.submitted).toEqual([]);
+    expect(readStored(dir).state).toBe('not-run');
+  });
+
+  it('an unreachable PC while collecting leaves the job pending', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 'throw';
+    await tick(deps(q));
+    expect(readStored(dir)).toMatchObject({ state: 'pending', rawId: 'raw-id1' });
+  });
+
+  it('a job lost on the PC (rc 93) is not-run', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 93;
+    await tick(deps(q, { mainSha: () => 'aaa1111' }));
+    expect(readStored(dir).notRunStreak).toBe(1);
+  });
+
+  it('cancels only its own stale pending job after 60 min, then retries', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    await tick(deps(q, { now: () => new Date(NOON.getTime() + 61 * 60_000) }));
+    expect(q.cancelled).toEqual(['raw-id1']);
+    expect(q.submitted).toHaveLength(2);
+  });
+
+  it('skips inside the nightly window, even with --force on main unchanged logic', async () => {
+    const q = fakeQueue();
+    await tick(deps(q, { now: () => new Date(2026, 10, 27, 23, 0) }));
+    expect(q.submitted).toEqual([]);
+  });
+
+  it('skips while the nightly is pending', async () => {
+    const q = fakeQueue();
+    writeFileSync(join(dir, 'nightly-status.json'), JSON.stringify({ state: 'pending' }));
+    await tick(deps(q));
+    expect(q.submitted).toEqual([]);
+  });
+
+  it('--force resubmits a tested sha but never doubles a pending job', async () => {
+    const q = fakeQueue();
+    await tick(deps(q));
+    q.pollRc = 0;
+    await tick(deps(q));
+    expect(q.submitted).toHaveLength(1);
+    q.pollRc = undefined;
+    await main(['submit', '--force'], deps(q));
+    expect(q.submitted).toHaveLength(2);
+    await main(['submit', '--force'], deps(q));
+    expect(q.submitted).toHaveLength(2);
+  });
+
+  it('a held tick lock skips the tick', async () => {
+    const q = fakeQueue(); const lines: string[] = [];
+    mkdirSync(join(dir, 'locks', 'pc-gate-tick.lock'), { recursive: true });
+    writeFileSync(join(dir, 'locks', 'pc-gate-tick.lock', 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: Date.now(), cwd: '/', cmd: 'x' }));
+    await tick(deps(q, { lines }));
+    expect(q.submitted).toEqual([]);
+    expect(lines.join('')).toContain('lock');
+  });
+
+  it('status prints and exits 0; unknown command exits 2', async () => {
+    const lines: string[] = [];
+    expect(await main(['status'], deps(fakeQueue(), { lines }))).toBe(0);
+    expect(lines.join('')).toContain('never run');
+    expect(await main(['nope'], deps(fakeQueue()))).toBe(2);
+  });
+});
+
+describe('failedFromSummary', () => {
+  it('lists failing files, falling back to the step name', () => {
+    expect(failedFromSummary(JSON.stringify({ steps: [{ name: 'lint', ok: false }, { name: 'test', ok: false, failingFiles: ['a', 'b'] }, { name: 'build', ok: true }] }))).toEqual(['lint', 'a', 'b']);
+    expect(failedFromSummary('not json')).toEqual([]);
+  });
+});
