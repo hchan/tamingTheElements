@@ -79,6 +79,30 @@ export function percentile(values: readonly number[], p: number): number {
 
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
+interface TrapCounts { trapHits: number; trapTimeouts: number; trapPuddleDryups: number; trapDouses: number }
+
+/** Classify one trapTriggered event (reason 0 hit, 1 expiry, else doused) into the running counts. */
+function countTrapTrigger(count: TrapCounts, reason: number, trap: number | undefined): void {
+  if (reason === 0) count.trapHits++;
+  else if (reason === 1) {
+    if (trap === TrapKind.puddle) count.trapPuddleDryups++;
+    else count.trapTimeouts++;
+  }
+  else count.trapDouses++;
+}
+
+/** Damage-by-ability totals plus the inverse-Simpson diversity and top share. */
+function summariseDamage(dmg: Record<string, number>): { damageByAbility: Record<string, number>; diversity: number; topSourceShare: number } {
+  const total = Object.values(dmg).reduce((x, y) => x + y, 0);
+  const shares = Object.values(dmg).map((v) => (total === 0 ? 0 : v / total));
+  const sq = shares.reduce((x, p) => x + p * p, 0);
+  return {
+    damageByAbility: Object.fromEntries(Object.entries(dmg).map(([k, v]) => [k, r3(v)])),
+    diversity: sq === 0 ? 0 : r3(1 / sq),
+    topSourceShare: r3(shares.reduce((m, p) => Math.max(m, p), 0)),
+  };
+}
+
 export function reduceFunMetrics(events: Iterable<SimEvent>, meta: FunMatchMeta): FunMetrics {
   let fightTick = 0;
   let firstFight: number | null = null;
@@ -181,22 +205,13 @@ export function reduceFunMetrics(events: Iterable<SimEvent>, meta: FunMatchMeta)
       case SimEventKind.trapPlaced:
         count.trapsPlaced++;
         break;
-      case SimEventKind.trapTriggered: {
-        const reason = e['reason'] ?? 0;
-        if (reason === 0) count.trapHits++;
-        else if (reason === 1) {
-          if (e['trap'] === TrapKind.puddle) count.trapPuddleDryups++;
-          else count.trapTimeouts++;
-        }
-        else count.trapDouses++;
+      case SimEventKind.trapTriggered:
+        countTrapTrigger(count, e['reason'] ?? 0, e['trap']);
         break;
-      }
       default:
     }
   }
-  const total = Object.values(dmg).reduce((x, y) => x + y, 0);
-  const shares = Object.values(dmg).map((v) => (total === 0 ? 0 : v / total));
-  const sq = shares.reduce((x, p) => x + p * p, 0);
+  const damage = summariseDamage(dmg);
   return {
     seconds: r3(meta.ticks / TICKS_PER_SECOND),
     endReason: meta.endReason,
@@ -209,9 +224,7 @@ export function reduceFunMetrics(events: Iterable<SimEvent>, meta: FunMatchMeta)
     counterHits: counters,
     comboHits: combos,
     maxCombo: combos.reduce((m, h) => Math.max(m, h), 0),
-    damageByAbility: Object.fromEntries(Object.entries(dmg).map(([k, v]) => [k, r3(v)])),
-    diversity: sq === 0 ? 0 : r3(1 / sq),
-    topSourceShare: r3(shares.reduce((m, p) => Math.max(m, p), 0)),
+    ...damage,
     leadChanges,
     recovered,
     ...count,
