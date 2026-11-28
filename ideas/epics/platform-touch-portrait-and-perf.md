@@ -16,7 +16,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 - [qa-r22-phone-joystick-covers-hero](../done/qa-r22-phone-joystick-covers-hero.md): Phone: virtual joystick covers the hero at the left edge. At 844x390 the roughly 130 px joystick sits over the bottom-left of the arena.
 - [qa-r22-phone-versus-fight-button-offscreen](../done/qa-r22-phone-versus-fight-button-offscreen.md): Phone: Versus Fight button below the fold. At 844x390 the Versus page (p-02-versus.png) shows the options and the You/Computer cards, but the hero grid and Fight! are far below, so a player mus
-- [qa-r21-phone-hud-and-card-overlap](../brainstorm/qa-r21-phone-hud-and-card-overlap.md): Phone (844x390): HUD still small, joystick covers the play field. p-fire-b-fightbanner.png: Life and SUPER text is readable but small (about 9 px effective);
+- [qa-r21-phone-hud-and-card-overlap](../done/qa-r21-phone-hud-and-card-overlap.md): Phone (844x390): HUD still small, joystick covers the play field. p-fire-b-fightbanner.png: Life and SUPER text is readable but small (about 9 px effective);
 - [a11y-review-fixes](../done/a11y-review-fixes.md) (in progress): A11y review fixes (from the 2026-11-12 reviewer pass). Findings (code reading only; axe-core not yet run):
 - [performance-pass](../brainstorm/performance-pass.md): Performance pass (frame time, memory, mobile). Goal: measure and cut frame time, per-tick allocation and memory on desktop and mid-range phones;
 
@@ -49,7 +49,7 @@ Done 2026-11-17: Strike circle label uses Snag and the portrait 2v2 label fixes 
 
 ### PT-2 Phone landscape and touch controls
 
-- Members: [qa-r22-phone-joystick-covers-hero](../done/qa-r22-phone-joystick-covers-hero.md), [qa-r22-phone-versus-fight-button-offscreen](../done/qa-r22-phone-versus-fight-button-offscreen.md), [qa-r21-phone-hud-and-card-overlap](../brainstorm/qa-r21-phone-hud-and-card-overlap.md)
+- Members: [qa-r22-phone-joystick-covers-hero](../done/qa-r22-phone-joystick-covers-hero.md), [qa-r22-phone-versus-fight-button-offscreen](../done/qa-r22-phone-versus-fight-button-offscreen.md), [qa-r21-phone-hud-and-card-overlap](../done/qa-r21-phone-hud-and-card-overlap.md)
 - Size: M
 - Shared files: src/game/input/*, action-bar.ts, main.css
 - Flags: needs browser/e2e (phone viewports)
