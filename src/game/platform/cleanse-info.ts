@@ -7,8 +7,8 @@
 /** `CLEANSE_COOLDOWN_TICKS` in core data (10 s at 50 Hz; core's own test pins 500, the view test pins this copy). */
 export const CLEANSE_COOLDOWN = 500;
 
-const SHOWN: Readonly<Record<string, string>> = { Cleanse: 'Tidecall' };
+const SHOWN: ReadonlyMap<string, string> = new Map([['Cleanse', 'Tidecall']]);
 
 export function elementalShown(name: string): string {
-  return SHOWN[name] ?? name;
+  return SHOWN.get(name) ?? name;
 }

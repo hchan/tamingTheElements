@@ -37,4 +37,8 @@ describe('elementalShown', () => {
     expect(elementalShown('Cleanse')).toBe('Tidecall');
     expect(elementalShown('Ember')).toBe('Ember');
   });
+
+  it('ignores inherited object keys', () => {
+    for (const k of ['toString', 'constructor', '__proto__', 'hasOwnProperty']) expect(elementalShown(k)).toBe(k);
+  });
 });
