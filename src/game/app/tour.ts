@@ -13,12 +13,13 @@ import { getUiFlags, type UiFlags } from '../platform/flags';
 import { tester } from '../platform/tester/session';
 import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
+import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
 import { anySnag, firstRunSeen, isTouchFirst, markFirstRunSeen } from './first-run-hint';
 import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
-import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun } from './tour-model';
+import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
@@ -39,6 +40,70 @@ export interface TourDeps {
 const SPLASH_MS = 1200;
 
 const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice(1);
+
+/** The stage card for a run in progress: map, facts and the Fight action (`onFight`). */
+function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void): HTMLElement {
+  const foe = stage.opponents.map(raceLabel).join(', ');
+  const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
+  return tourCardView({
+    id: 'tourStage',
+    heading: n,
+    extra: tourMapView(
+      mapLayout(buildTour(r.hero, r.seed).map((s) => s.location), r.stage, false),
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    ),
+    lines: [],
+    facts: [
+      { key: 'location', label: 'Location', value: locationName(stage) },
+      { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
+      { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
+      { key: 'continues', label: 'Continues', value: leftStage },
+      // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
+      ...(firstRunSeen()
+        ? []
+        : [{ key: 'controls', label: 'Controls', rows: isTouchFirst() ? tourKeysTouch(anySnag(r.hero)) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+    ],
+    actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
+  });
+}
+
+/** The versus splash view for a stage (pure view; the timer and keys stay in `showSplash`). */
+function splashView(r: TourRun, stage: TourStage): HTMLElement {
+  const member = (id: CharacterId): SplashMember => ({ name: raceLabel(id), element: getCharacter(id).element, id });
+  const lead = (ids: readonly CharacterId[], who: string): SplashSide => {
+    const id = ids[0] as CharacterId;
+    return { ...member(id), who, bench: ids.slice(1).map(member) };
+  };
+  return tourSplashView(
+    `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`,
+    lead(r.hero, 'You'),
+    lead(stage.opponents, 'Opponent'),
+    (e) => elementGlyph(e, 32),
+    stage.location === 'void' ? locationName(stage) : `${locationName(stage)} arena`,
+  );
+}
+
+/** The arena launch for a tour fight: Arcade setup, an opening rush on stage 1, tester hooks; never records. */
+function tourLaunch(
+  arcadeLaunch: typeof ArcadeLaunchFn,
+  deps: TourDeps,
+  fight: ReturnType<typeof tourFight>,
+  buttons: ReturnType<typeof touchButtons>,
+  onResult: (win: boolean) => void,
+): ArenaLaunch {
+  const { pick } = fight;
+  const base: ArenaLaunch = arcadeLaunch(pick, fight.seed, {
+    onView: (v) => { watchTouch(buttons, v); },
+    cheats: tester.enabled,
+    cc: deps.flags.cc,
+    record: false,
+    // Never recording, so the store is never written: the Tour keeps only its own run.
+    replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
+    onResult: (res) => { onResult(res.outcome === 'win'); },
+  });
+  const rushed: ArenaLaunch = fight.stage.index === 0 && base.enemy ? { ...base, enemy: openingRush(base.enemy) } : base;
+  return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
+}
 
 export function tourScreen(deps: TourDeps): Screen {
   let container: HTMLElement | undefined;
@@ -122,8 +187,6 @@ export function tourScreen(deps: TourDeps): Screen {
     const { stage } = tourFight(r);
     const n = `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`;
     const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
-    const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
-    const foe = stage.opponents.map(raceLabel).join(', ');
     if (r.status === 'won') {
       const sum = runSummary(r, raceLabel);
       const victory = tourVictoryView({
@@ -161,26 +224,7 @@ export function tourScreen(deps: TourDeps): Screen {
         }),
       );
     } else {
-      const card = tourCardView({
-        id: 'tourStage',
-        heading: n,
-        extra: tourMapView(
-          mapLayout(buildTour(r.hero, r.seed).map((s) => s.location), r.stage, false),
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-        ),
-        lines: [],
-        facts: [
-          { key: 'location', label: 'Location', value: locationName(stage) },
-          { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
-          { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
-          { key: 'continues', label: 'Continues', value: leftStage },
-          // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
-          ...(firstRunSeen()
-            ? []
-            : [{ key: 'controls', label: 'Controls', rows: isTouchFirst() ? tourKeysTouch(anySnag(r.hero)) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
-        ],
-        actions: [{ id: 'tourFight', label: 'Fight', onClick: () => { markFirstRunSeen(); showSplash(r); } }],
-      });
+      const card = stageCard(r, stage, n, () => { markFirstRunSeen(); showSplash(r); });
       show(card);
       // The primary action is focused and pulses, so the stage card does not read as a loading screen (Enter starts the fight).
       const fight = card.querySelector<HTMLButtonElement>('#tourFight');
@@ -205,18 +249,7 @@ export function tourScreen(deps: TourDeps): Screen {
       return;
     }
     const { stage } = tourFight(r);
-    const member = (id: CharacterId): SplashMember => ({ name: raceLabel(id), element: getCharacter(id).element, id });
-    const lead = (ids: readonly CharacterId[], who: string): SplashSide => {
-      const id = ids[0] as CharacterId;
-      return { ...member(id), who, bench: ids.slice(1).map(member) };
-    };
-    const view2 = tourSplashView(
-      `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`,
-      lead(r.hero, 'You'),
-      lead(stage.opponents, 'Opponent'),
-      (e) => elementGlyph(e, 32),
-      stage.location === 'void' ? locationName(stage) : `${locationName(stage)} arena`,
-    );
+    const view2 = splashView(r, stage);
     show(view2);
     const mine = epoch;
     let done = false;
@@ -260,21 +293,10 @@ export function tourScreen(deps: TourDeps): Screen {
     import('./arcade-setup')
       .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
         if (epoch !== mine) return;
-        const { pick } = fight;
-        const buttons = touchButtons(3, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-        const base: ArenaLaunch = arcadeLaunch(pick, fight.seed, {
-          onView: (v) => { watchTouch(buttons, v); },
-          cheats: tester.enabled,
-          cc: deps.flags.cc,
-          record: false,
-          // Never recording, so the store is never written: the Tour keeps only its own run.
-          replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
-          onResult: (res) => {
-            if (epoch === mine) set(advance(r, res.outcome === 'win'));
-          },
+        const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+        const launch = tourLaunch(arcadeLaunch, deps, fight, buttons, (win) => {
+          if (epoch === mine) set(advance(r, win));
         });
-        const rushed: ArenaLaunch = fight.stage.index === 0 && base.enemy ? { ...base, enemy: openingRush(base.enemy) } : base;
-        const launch: ArenaLaunch = tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
         const host = el('div');
         host.id = 'game';
         battle.replaceChildren(host);
