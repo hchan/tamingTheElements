@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Tour stage 1 wind-up (ideas/done/tour-windup-e2e-and-sound.md): the foe's opening rush is telegraphed by a gathering warm ring for
 // WINDUP_TICKS (15) and one `cast:fire` cue at its start. Long gate: a live (not manually stepped) Tour fight, because manual steps
@@ -21,8 +22,8 @@ test('Tour stage 1: the foe winds up with a shrinking, brightening ring and one 
   })()`);
   await page.getByRole('button', { name: 'Fight' }).click();
   // Intro (91 ticks), then the wind-up; the ring shows for about 0.3 s.
-  await page.waitForFunction(`window.__samples.length > 0`, undefined, { timeout: 30_000 });
-  await page.waitForFunction(`window.__TTE__.windup && !window.__TTE__.windup.visible`, undefined, { timeout: 5_000 });
+  await waitFor(page, 'the first wind-up ring sample', `window.__samples.length > 0`, { timeout: 30_000 });
+  await waitFor(page, 'the wind-up ring to hide after the rush', `window.__TTE__.windup && !window.__TTE__.windup.visible`, { timeout: 5_000 });
   const seen = await page.evaluate<Sample[]>(`window.__samples`);
   const first = seen[0];
   const last = seen[seen.length - 1];
