@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
@@ -10,3 +10,5 @@ FUN-DESIGN WP 28 `WP-arcade-net`: flags and simVersion in the control-channel ha
 ## Follow-up (2026-11-16)
 
 Add: rollback online netcode and matchmaking (see wow-matchmaking-hidden-mmr.md and the done webrtc-08-rollback-default.md). Size L. Netcode-reviewer required. GPU-suitable: no. Owner-gated: yes for any hosted matchmaking service.
+
+Status: partly built: WebSocket relay (src/core/relay/), lockstep session, quick match and Online menu entry exist; remains rollback netcode and matchmaking (owner-gated for hosted service).

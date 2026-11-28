@@ -29,6 +29,6 @@ tags (15 core-path tests, set size pinned by a test). Smoke on the PC: 15/15 pas
 - R5 verification nights: repeated full runs on the PC to prove it is as stable as the Mac.
 - Tune `FULL_WORKERS` (parallel workers for the full run) from the timing data.
 
-Alternative considered: [pc-remote-browser](../brainstorm/pc-remote-browser.md).
+Alternative considered: [pc-remote-browser](../done/pc-remote-browser.md).
 
 Status: PC routing exists (e2e-route.ts); remaining: R5 verification nights and FULL_WORKERS tuning (triaged 2026-11-27)

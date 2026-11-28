@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-18
 ---
 
@@ -21,3 +21,5 @@ Needs: an Opus plan, then Sonnet build. UI and scripted-dummy work only, no sim 
 - Done: "Learn this hero" collapsed block on the hero panel (`hero-lesson.ts`, `hero-lesson.dom.test.ts`).
 - Done: the lesson block shows the live key and pad prompt via `promptFor` (current bindings and pad overrides); the "Done" chip on the hero tile exists (`tileDoneChip`).
 - Open: scripted dummy per-hero drill. Styling of `.heroLesson*` needs `main/07-hero-grid.css` (shared file).
+
+Status: partly built: hero lesson with live key prompts and src/game/platform/hero-lesson-done.ts exist (commit 0e03df3fe); remains per-hero drills for all heroes and the shared ability-basics drill if not yet covered.

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-26
 ---
 
@@ -32,3 +32,5 @@ Final set so far (9): lavax B, sindarosa A, curomo, ishimi, pax A, rokcore A, mo
 ## Progress note (2026-11-26, builder b)
 
 (b) done on branch worktree-agent-a212c59d7eaf3dcb6: `ORIGINAL_CUTIN_HEROES` (lavax, sindarosa, curomo, ishimi, pax, rokcore, morblass, treenoc, wispera) in `src/game/fx/cutin-gate.ts`, shown with no flag; `CUTIN_HEROES` stays roster24 only (tests/repo pins it). Echo = add one string once approved. Cut-in URL is `assets/img/cutin/<sprite>.png`, the same naming as roster24, so the installer must write `<hero>.png`. `tests/e2e/cutin.spec.ts` filters requests by hero and has a lavax case that passes only after the PNGs land in `public/assets/img/cutin/`. Still open: (a) installer, (c) size-budget.
+
+Status: partly built: nine original-hero cut-ins installed (tools/assets/originals-cutin/install-cutins.py, public/assets/img/cutin/, ORIGINAL_CUTIN_HEROES in src/game/fx/cutin-gate.ts); remains echo (pending art-director) and cyclonius/fiara (rejected, keep generic band).
