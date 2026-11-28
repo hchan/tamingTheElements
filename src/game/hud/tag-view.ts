@@ -89,6 +89,47 @@ interface Hero extends TagHero {
   readonly active: boolean;
 }
 
+/** Publishes the call's box at its pop scale, so damage numbers dodge it from the first frame, even while it is held. */
+function publishCallPop(r: HudBox, c: Phaser.GameObjects.Text, ko: boolean, reduced: boolean): void {
+  const sc = callFit(c.width, callPose(0, reduced, ko).scale, ko);
+  r.w = c.width * sc;
+  r.h = c.height * sc;
+  r.x = c.x - r.w / 2;
+  r.y = c.y - r.h / 2;
+}
+
+type Flash = { x: number; y: number; h: number; team: number; from: number; ko: boolean };
+
+/** Draws the live entrance flashes (rings, washes, rim light) and drops the expired ones. */
+function drawFlashes(fx: Phaser.GameObjects.Graphics, flashes: Flash[], now: number, reduced: boolean): void {
+  for (let i = flashes.length - 1; i >= 0; i--) {
+    const f = flashes[i];
+    if (!f) continue;
+    const t = now - f.from;
+    if (t >= FLASH_TICKS) {
+      flashes.splice(i, 1);
+      continue;
+    }
+    const p = flashPose(t, f.h, reduced);
+    // One clean burst: a faint wash that never hides the fighter (it enters under it), and a single ring in pale light
+    // (ochre after a KO). No speed lines: the fighter's own tag-in pose already carries the motion.
+    const color = f.ko ? GOLD : 0xf1e8cf;
+    fx.fillStyle(color, p.core * 0.3).fillCircle(f.x, f.y, f.h * 0.5);
+    fx.lineStyle(3, color, p.alpha * 0.9).strokeCircle(f.x, f.y, p.ring);
+    // Rim light: a steady pale halo hugging the hero for the first ticks so a dark sprite on lava still reads (QA r32).
+    // qa-r33: for about 0.5 s a soft pale wash also lifts the hero's body off a same-coloured floor (steady, fading, so fine under reduced motion).
+    if (t < 25) {
+      const pulse = 1 - t / 25;
+      fx.fillStyle(0xfff4dc, 0.3 * pulse).fillEllipse(f.x, f.y, f.h * 0.8, f.h * 1.05);
+    }
+    if (t < 14) {
+      const rim = 1 - t / 14;
+      fx.lineStyle(6, color, 0.35 * rim).strokeCircle(f.x, f.y, f.h * 0.52);
+      fx.lineStyle(2, 0xffffff, 0.8 * rim).strokeCircle(f.x, f.y, f.h * 0.5);
+    }
+  }
+}
+
 /**
  * Mounts the tag view (Arena `arena`, HUD `hud`) for `view` when a side has two heroes, and returns the event consumer
  * that passes the events on to `then`; with one hero a side it builds nothing and returns `then`.
@@ -170,7 +211,7 @@ export function mountTagView(
   const barFlash: [number, number] = [-FLASH_TICKS, -FLASH_TICKS];
   const flashRect = { x: 0, y: 0, w: 0, h: 0 };
   const barPose = { on: false, rim: 0, wash: 0, color: 0, width: 2, glintX: 0, glintW: 0 };
-  const flashes: { x: number; y: number; h: number; team: number; from: number; ko: boolean }[] = [];
+  const flashes: Flash[] = [];
 
   const red = (g: Phaser.GameObjects.Graphics, b: Bar, h: Hero): void => {
     if (h.dead || h.restCap <= h.hp) return;
@@ -297,32 +338,7 @@ export function mountTagView(
       rect.w = call.displayWidth;
       rect.h = call.displayHeight;
     } else rect.w = 0;
-    for (let i = flashes.length - 1; i >= 0; i--) {
-      const f = flashes[i];
-      if (!f) continue;
-      const t = now - f.from;
-      if (t >= FLASH_TICKS) {
-        flashes.splice(i, 1);
-        continue;
-      }
-      const p = flashPose(t, f.h, reduced);
-      // One clean burst: a faint wash that never hides the fighter (it enters under it), and a single ring in pale light
-      // (ochre after a KO). No speed lines: the fighter's own tag-in pose already carries the motion.
-      const color = f.ko ? GOLD : 0xf1e8cf;
-      fx.fillStyle(color, p.core * 0.3).fillCircle(f.x, f.y, f.h * 0.5);
-      fx.lineStyle(3, color, p.alpha * 0.9).strokeCircle(f.x, f.y, p.ring);
-      // Rim light: a steady pale halo hugging the hero for the first ticks so a dark sprite on lava still reads (QA r32).
-      // qa-r33: for about 0.5 s a soft pale wash also lifts the hero's body off a same-coloured floor (steady, fading, so fine under reduced motion).
-      if (t < 25) {
-        const pulse = 1 - t / 25;
-        fx.fillStyle(0xfff4dc, 0.3 * pulse).fillEllipse(f.x, f.y, f.h * 0.8, f.h * 1.05);
-      }
-      if (t < 14) {
-        const rim = 1 - t / 14;
-        fx.lineStyle(6, color, 0.35 * rim).strokeCircle(f.x, f.y, f.h * 0.52);
-        fx.lineStyle(2, 0xffffff, 0.8 * rim).strokeCircle(f.x, f.y, f.h * 0.5);
-      }
-    }
+    drawFlashes(fx, flashes, now, reduced);
   }
 
   const consume = (events: readonly SimEvent[]): void => {
@@ -363,13 +379,7 @@ export function mountTagView(
       if (parts) styleCombatText(parts.call.setText(callText(to, ko)), ko ? 'ko' : 'call');
       if (parts) {
         const c = parts.call.setFontSize(ko ? CALL_KO_PX : CALL_PX).setPosition(teamX(team) + 320, CALL_Y).setVisible(true);
-        // Publish the call's box now (at its pop scale), so damage numbers dodge it from the very first frame, even while it is held.
-        const r = callRect(arena.registry);
-        const sc = callFit(c.width, callPose(0, reduced, ko).scale, ko);
-        r.w = c.width * sc;
-        r.h = c.height * sc;
-        r.x = c.x - r.w / 2;
-        r.y = c.y - r.h / 2;
+        publishCallPop(callRect(arena.registry), c, ko, reduced);
       }
       say(tagLine(team, from, to, ko));
     }
