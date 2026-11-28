@@ -29,7 +29,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [ability-usage-metrics](../done/ability-usage-metrics.md)
 - [dead-ability-cleanup](../done/dead-ability-cleanup.md)
 - [ice-blast-rework](../brainstorm/ice-blast-rework.md)
-- [fire-heal-buff](../brainstorm/fire-heal-buff.md)
+- [fire-heal-buff](../in-progress/fire-heal-buff.md)
 - [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
 
 ## Bundles (2026-11-17)
@@ -62,7 +62,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-4 Ability rework candidates
 
-- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../brainstorm/fire-heal-buff.md), [ability-audit](../in-progress/ability-audit.md), [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
+- Members: [ice-blast-rework](../brainstorm/ice-blast-rework.md), [fire-heal-buff](../in-progress/fire-heal-buff.md), [ability-audit](../in-progress/ability-audit.md), [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md)
 - Size: M
 - Shared files: src/core/data/abilities*, src/core/sim/*
 - Flags: SIM, PC. The control-streak investigation is read-only first
