@@ -2,7 +2,7 @@
 
 Plan: `ideas/in-progress/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
 30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
-is **off by default**. Delete the file to switch a part off. Nothing below is scheduled or installed yet (see "Known gaps").
+is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
 
 The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
@@ -76,8 +76,9 @@ runs the full `gate:fast`. Core determinism, golden replays and the REPO-MAP pin
 
 ## Known gaps
 
-- `pnpm pool:check --next`, `--report` and `pnpm pool:log` are not built; the Stop hook text that mentions `--next` is ahead of the tool.
-- `pc:gate` has never run live against the PC; the logic is tested with fakes only.
-- Nothing is scheduled or installed: no launchd job is loaded (metrics, PC gate), and no switch file exists on any machine.
+- `pnpm pool:check --next`, `--report` and `pnpm pool:log` are built.
+- `pc:gate` has run live against the PC: the canary passed and a job is submitted for each new main sha.
+- The switch files `agent-pool`, `always5-metrics`, `pc-gate`, `optimistic-merge` and `red-main` (`.claude/*.on`) exist on the owner's Mac. Optimistic merge is in use; its cheap check is typecheck + depcruise + eslint of changed files.
+- The launchd plists for metrics and the PC gate are NOT installed (removed at the owner's request because of macOS background-activity banners). The PC gate runs from the coordinator's cron tick. The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
-- The fixer has only been exercised with `--dry-run` and fakes.
+- `redmain:fix` has only been run with `--dry-run`.
