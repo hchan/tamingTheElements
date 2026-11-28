@@ -60,3 +60,8 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - Parallel: Serial with every SIM bundle; after GF-2.
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
+- [corner-pushback-y-walls](../brainstorm/corner-pushback-y-walls.md): Corner pushback on the top and bottom walls. WALL-2 corner pushback only handles the left and right walls (the pin the QA saw).
+- [hard-corner-release](../in-progress/hard-corner-release.md): Hard AI corner release. WALL-3b only holds a gap on the x axis near side walls.
+- [ranged-heroes-fight-at-melee-range](../brainstorm/ranged-heroes-fight-at-melee-range.md): Ranged heroes land their hits at point-blank range. Found with pnpm range:probe (tools/sim/range-probe.ts, docs/TESTING.md):
+- Members: [walk-cancels-lunge](../brainstorm/walk-cancels-lunge.md), [stepapart-tie-axis](../done/stepapart-tie-axis.md), [corner-pushback-y-walls](../brainstorm/corner-pushback-y-walls.md), [hard-corner-release](../in-progress/hard-corner-release.md), [mvc-pushblock-corner-escape](../brainstorm/mvc-pushblock-corner-escape.md), [melee-wall-hold-drawn-overlap](../brainstorm/melee-wall-hold-drawn-overlap.md)
+- Members: [hard-skew-rocks-big-heroes](../brainstorm/hard-skew-rocks-big-heroes.md), [ranged-heroes-fight-at-melee-range](../brainstorm/ranged-heroes-fight-at-melee-range.md), [ranged-primary-spam](../brainstorm/ranged-primary-spam.md), [versus-local-closer-start](../brainstorm/versus-local-closer-start.md)
