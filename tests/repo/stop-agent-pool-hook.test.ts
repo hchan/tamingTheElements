@@ -49,8 +49,8 @@ describe('stop-agent-pool hook', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
-  it('defaults the target to 5 and honours TTE_POOL_TARGET', () => {
-    const names = ['a', 'b', 'c', 'd', 'e'].map((x) => fresh('s1', `agent-${x}.output`));
+  it('defaults the target to 10 and honours TTE_POOL_TARGET', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((x) => fresh('s1', `agent-${x}.output`));
     const four = makeRoot(names.slice(0, 4));
     expect(run(four, '{"session_id":"s1"}')).toBe(2);
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
