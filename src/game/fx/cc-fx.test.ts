@@ -428,6 +428,16 @@ describe('hard-CC body kinds (iced, downed, silenced, dazed)', () => {
       expect(a.parts.slice(0, a.nParts)).toEqual(b.parts.slice(0, b.nParts));
     }
   });
+  it('downed and silenced are bold at game size: many segments and a big filled glyph', () => {
+    const d = makeCcOut();
+    ccParts('downed', BOX, 5, 40, false, 'full', 0, d);
+    expect(d.nSegs).toBeGreaterThanOrEqual(24); // impact rings plus star burst rays
+    expect(d.nParts).toBeGreaterThanOrEqual(6);
+    const s = makeCcOut();
+    ccParts('silenced', BOX, 5, 40, false, 'full', 0, s);
+    expect(s.nSegs).toBeGreaterThanOrEqual(27); // double ring plus slashes
+    expect(Math.max(...s.parts.slice(0, s.nParts).map((p) => p.size))).toBeGreaterThan(BOX.w * 0.5); // filled disc behind the seal
+  });
   it('iced hides the idle auras like a freeze', () => {
     expect(ccSuppress('iced')).toBe(2);
     expect(ccSuppress('downed')).toBe(1);
