@@ -1,0 +1,164 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { runTick, readRedmainStatus, writeRedmainStatus, type RedmainDeps } from '../../tools/ci/redmain-fix';
+import { EMPTY_REDMAIN, type RedmainStatus } from '../../tools/ci/redmain-fix-logic';
+
+const at = (h: number, m = 0): Date => new Date(2026, 10, 27, h, m);
+const T = 'a'.repeat(40);
+const RED = 'd'.repeat(40);
+
+describe('redmain:fix tick (fake deps)', () => {
+  let root: string;
+  let calls: string[][];
+  let probes: number[];
+  let diff: { names: string; text: string };
+  let gateCode: number;
+  let triage: string;
+  let integrated: string[];
+  const spendFile = (): string => join(root, 'tte-gate', 'nightly-fix-spend.json');
+  const writeSpend = (rounds: number): void => { writeFileSync(spendFile(), `${JSON.stringify({ date: '2026-11-27', rounds })}\n`); };
+  const setStatus = (s: Partial<RedmainStatus>): void => { writeRedmainStatus(join(root, 'tte-gate'), { ...EMPTY_REDMAIN, redKey: RED, tested: T, culprit: culprit(), ...s }); };
+  const culprit = (): NonNullable<RedmainStatus['culprit']> => ({
+    sha: 'c'.repeat(40), subject: 'Merge hud (WP-41)', paths: ['src/ui/x.ts'], isRevert: false, fromAutomation: false, singleMerge: false, interacting: false, revertApplies: true,
+  });
+  const deps = (hour = 12): RedmainDeps => {
+    let head = T;
+    return {
+      env: { PATH: '/bin' }, repo: join(root, 'repo'), statusDir: join(root, 'tte-gate'), lockRoot: join(root, 'locks'), now: () => at(hour), out: () => undefined,
+      integrate: (_d, M) => {
+        integrated.push(M);
+        return { how: 'ff', refusals: [], main: M, postFailures: [], changed: [] };
+      },
+      run: (cmd, args) => {
+        calls.push([cmd, ...args]);
+        const ok = { code: 0, stdout: '', stderr: '' };
+        const a = args.filter((x) => x !== '--no-optional-locks');
+        if (cmd === 'claude') return { ...ok, stdout: triage };
+        if (cmd === 'corepack' && args.includes('vitest')) return { ...ok, code: probes.shift() ?? 0 };
+        if (cmd === 'corepack' && args.includes('gate:fast')) return { ...ok, code: gateCode };
+        if (cmd !== 'git') return ok;
+        if (a[0] === 'rev-parse') return { ...ok, stdout: a[1] === 'HEAD' ? head : a[1] === 'refs/heads/main' ? 'b'.repeat(40) : T };
+        if (a[0] === 'commit') head = 'f'.repeat(40);
+        if (a[0] === 'merge') head = 'e'.repeat(40);
+        if (a[0] === 'diff' && a.includes('--diff-filter=D')) return ok;
+        if (a[0] === 'diff' && a.includes('--name-only')) return { ...ok, stdout: diff.names };
+        if (a[0] === 'diff' && a.includes('-U0')) return { ...ok, stdout: diff.text };
+        return ok;
+      },
+    };
+  };
+  const ran = (needle: string): boolean => calls.some((c) => c.join(' ').includes(needle));
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'redmain-fix-'));
+    mkdirSync(join(root, 'repo', '.claude'), { recursive: true });
+    mkdirSync(join(root, 'tte-gate'), { recursive: true });
+    mkdirSync(join(root, 'locks'), { recursive: true });
+    writeFileSync(join(root, 'repo', '.claude', 'red-main.on'), '');
+    writeFileSync(join(root, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ sha: T, state: 'red', firstRedSha: RED, lastGreenSha: 'g'.repeat(40), failed: ['src/ui/x.test.ts'] }));
+    calls = [];
+    probes = [1, 0];
+    diff = { names: 'src/ui/x.ts\0', text: '+++ b/src/ui/x.ts\n+const a = 1' };
+    gateCode = 0;
+    triage = 'TRIAGE: {"verdict":"fixed","reason":"ok"}';
+    integrated = [];
+    setStatus({});
+  });
+  afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+  it('does nothing without the switch, outside the window or with the nightly lock', () => {
+    rmSync(join(root, 'repo', '.claude', 'red-main.on'));
+    expect(runTick(deps(), { dryRun: false }).reason).toMatch(/off/);
+    writeFileSync(join(root, 'repo', '.claude', 'red-main.on'), '');
+    expect(runTick(deps(23), { dryRun: false }).reason).toMatch(/outside/);
+    writeFileSync(join(root, 'tte-gate', 'nightly-fix.lock'), '');
+    expect(runTick(deps(), { dryRun: false }).reason).toMatch(/nightly-fix lock/);
+    expect(calls.filter((c) => c[0] === 'claude')).toEqual([]);
+    expect(existsSync(spendFile())).toBe(false);
+  });
+  it('--dry-run prints argv and prompt and writes nothing', () => {
+    let text = '';
+    const d = { ...deps(), out: (s: string) => (text += s) };
+    const before = readFileSync(join(root, 'tte-gate', 'redmain-status.json'), 'utf8');
+    expect(runTick(d, { dryRun: true }).code).toBe(0);
+    expect(text).toMatch(/--max-budget-usd 5/);
+    expect(text).toContain('integrateMain');
+    expect(text).toContain('--- prompt (round 1) ---');
+    expect(calls.some((c) => c[0] === 'claude' || c.includes('worktree'))).toBe(false);
+    expect(existsSync(spendFile())).toBe(false);
+    expect(existsSync(join(root, 'locks', 'redmain.lock'))).toBe(false);
+    expect(readFileSync(join(root, 'tte-gate', 'redmain-status.json'), 'utf8')).toBe(before);
+  });
+  it('stops at the day cap, and fails closed on a bad spend file', () => {
+    writeSpend(30);
+    expect(runTick(deps(), { dryRun: false }).state).toBe('stopped');
+    writeFileSync(spendFile(), 'nope');
+    expect(runTick(deps(), { dryRun: false }).state).toBe('stopped');
+    expect(calls.some((c) => c[0] === 'claude')).toBe(false);
+  });
+  it('happy path: fix, re-probe green, gate:fast green, integrateMain, spend +1, never pushes', () => {
+    writeSpend(3);
+    const r = runTick(deps(), { dryRun: false });
+    expect(r.state).toBe('landed');
+    expect(integrated).toEqual(['e'.repeat(40)]);
+    expect(JSON.parse(readFileSync(spendFile(), 'utf8'))).toEqual({ date: '2026-11-27', rounds: 4 });
+    const st = readRedmainStatus(join(root, 'tte-gate'));
+    expect(st.specs).toEqual(['src/ui/x.test.ts']);
+    expect(st.rounds).toBe(1);
+    expect(calls.some((c) => c.includes('push'))).toBe(false);
+    expect(ran('worktree add -B redmain-fix/')).toBe(true);
+  });
+  it('a forbidden edit, an added skip or a moved HEAD never lands', () => {
+    diff = { names: 'tools/ci/known-red.json\0', text: '' };
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+    expect(ran('reset --hard')).toBe(true);
+    diff = { names: 'src/ui/x.test.ts\0', text: '+++ b/src/ui/x.test.ts\n+it.skip("x", () => 1)' };
+    setStatus({});
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+    expect(integrated).toEqual([]);
+  });
+  it('a red re-probe retries, the same diff twice is no progress', () => {
+    probes = [1, 1, 1, 1];
+    expect(runTick(deps(), { dryRun: false }).state).toBe('fixing');
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+    expect(integrated).toEqual([]);
+  });
+  it('gate:fast red does not land', () => {
+    gateCode = 1;
+    expect(runTick(deps(), { dryRun: false }).state).toBe('fixing');
+    expect(integrated).toEqual([]);
+  });
+  it('landed then green on a containing sha -> fixed; three rounds -> needs-human with no claude', () => {
+    setStatus({ state: 'landed', landedSha: 'f'.repeat(40) });
+    writeFileSync(join(root, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ sha: T, state: 'pass', firstRedSha: null, failed: [] }));
+    expect(runTick(deps(), { dryRun: false }).state).toBe('fixed');
+    writeFileSync(join(root, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ sha: T, state: 'red', firstRedSha: RED, lastGreenSha: 'g'.repeat(40), failed: ['src/ui/x.test.ts'] }));
+    setStatus({ rounds: 3 });
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+    expect(calls.some((c) => c[0] === 'claude')).toBe(false);
+  });
+  it('router exit 95 is not-run, no landing', () => {
+    probes = [1, 95];
+    expect(runTick(deps(), { dryRun: false }).state).toBe('not-run');
+    expect(integrated).toEqual([]);
+  });
+  it('a fenced failure goes to a human without claude', () => {
+    writeFileSync(join(root, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ sha: T, state: 'red', firstRedSha: RED, lastGreenSha: 'g'.repeat(40), failed: ['src/core/x.test.ts'] }));
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+    expect(calls.some((c) => c[0] === 'claude')).toBe(false);
+  });
+  it('a refused landing is verified; the next tick lands with no claude and no spend; three refusals stop', () => {
+    const d = deps();
+    d.integrate = () => ({ how: 'refused', refusals: ['main has uncommitted changes'], main: '', postFailures: [], changed: [] });
+    expect(runTick(d, { dryRun: false }).state).toBe('verified');
+    const claudeCalls = calls.filter((c) => c[0] === 'claude').length;
+    const spent = readFileSync(spendFile(), 'utf8');
+    const d2 = deps();
+    expect(runTick(d2, { dryRun: false }).state).toBe('landed');
+    expect(calls.filter((c) => c[0] === 'claude').length).toBe(claudeCalls);
+    expect(readFileSync(spendFile(), 'utf8')).toBe(spent);
+    setStatus({ state: 'verified', branch: 'redmain-fix/x', landAttempts: 3 });
+    expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
+  });
+});
