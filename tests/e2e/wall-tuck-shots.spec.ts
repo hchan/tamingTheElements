@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // opaque-bbox-tuck: real-game look at a fighter pressed against each wall (boxed frames). The shots are attached to the result
 // (test-results/ of the run); the box edge must sit on the wall (no clip past it, no gap wider than a few px).
@@ -9,7 +10,7 @@ for (const [name, meX, meDir, foeX, foeDir] of [['left', 0, 0, 260, 4], ['right'
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(91)`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(meX)}, 380, ${String(meDir)}); a.place(foe.id, ${String(foeX)}, 380, ${String(foeDir)}); a.setHp(me.id, me.maxHp); })()`);
     await page.evaluate(`window.__TTE__.arena.stepLive(2)`);

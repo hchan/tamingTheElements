@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // qa-r118 / idea-b102: a fighter standing in a hazard lane dims the lane chevrons (src/game/fx/hazard-foe-overlap.ts). Shots with and
 // without the foe in the lane go to the test output dir for review; the assertion is that the warning marker stays up with the foe in it.
@@ -21,7 +22,7 @@ for (const [element, hero, stage] of CASES) {
     await page.getByLabel('Your race').selectOption(hero);
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
     await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);

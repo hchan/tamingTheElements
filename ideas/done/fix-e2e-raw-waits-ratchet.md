@@ -1,0 +1,1 @@
+Replaced three raw page.waitForFunction(ARENA_READY) calls in damage-number-shot, hazard-foe-overlap and wall-tuck-shots e2e specs with waitForArena (unverified in a browser); grandfather counts untouched.
