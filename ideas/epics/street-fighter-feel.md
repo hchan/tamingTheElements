@@ -22,7 +22,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-round-timer-draws](../in-progress/sf-round-timer-draws.md)
 - [sf-tick-draw-cpu-win](../brainstorm/sf-tick-draw-cpu-win.md)
 - [sf-turbo-game-speed](../done/sf-turbo-game-speed.md)
-- [health-bar-status-icons](../in-progress/health-bar-status-icons.md)
+- [health-bar-status-icons](../done/health-bar-status-icons.md)
 
 ## Bundles (2026-11-17)
 
@@ -38,7 +38,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### SF-2 Dizzy, throws, jumps and status icons
 
-- Members: [sf-stun-dizzy-bar](../brainstorm/sf-stun-dizzy-bar.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md), [sf-throws](../brainstorm/sf-throws.md), [health-bar-status-icons](../in-progress/health-bar-status-icons.md)
+- Members: [sf-stun-dizzy-bar](../brainstorm/sf-stun-dizzy-bar.md), [sf-crossups-and-jumps](../brainstorm/sf-crossups-and-jumps.md), [sf-throws](../brainstorm/sf-throws.md), [health-bar-status-icons](../done/health-bar-status-icons.md)
 - Size: L
 - Shared files: src/core/sim/*, Hud.ts (icons)
 - Flags: SIM, needs browser/e2e for the icons

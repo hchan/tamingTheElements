@@ -7,7 +7,7 @@ added: 2026-11-16
 
 Goal: one pipeline pass over all 24 hero sprites: clean fringes and stray pixels, upscale where small, and unify outline weight and colour so the 12 originals and 12 roster24 heroes read as one set.
 
-Why: mixed outline styles and sizes are the most visible inconsistency (see [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md), [bigger-hero-sprites](../in-progress/bigger-hero-sprites.md), [hero-sprite-grading](../in-progress/hero-sprite-grading.md)).
+Why: mixed outline styles and sizes are the most visible inconsistency (see [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md), [bigger-hero-sprites](../in-progress/bigger-hero-sprites.md), [hero-sprite-grading](../done/hero-sprite-grading.md)).
 
 - Size: M.
 - Dependencies: roster24 art finalised first; no sim change, but baked sheets and the asset manifest change (one agent at a time on the manifest).

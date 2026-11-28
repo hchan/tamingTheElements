@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
 
@@ -19,3 +19,5 @@ element colours stay distinguishable and Fiara keeps her reference look, only du
 
 Next: tune the numbers on the owner's reaction, consider a baked per-race tint for the sheets that remain too bright, and a
 Settings toggle if anyone asks.
+
+Shipped: 95ce70a4a (src/game/fx/hero-grade.ts). Remaining tuning is on owner reaction only (triaged 2026-11-27)

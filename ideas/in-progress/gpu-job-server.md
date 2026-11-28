@@ -32,3 +32,5 @@ decisions below are the durable copy).
 2. PC side install (owner approves the script first): pueue binaries, `~/tte-jobs`, tokens, selftest.
 3. Live smoke, one week of GPU-lane use, then hook to block mode and delete `run-queue.sh`.
 4. Later: e2e through `cpu-short` / `cpu-full`; a `cpu` group for measure routes.
+
+Status: WP1 repo side shipped (tools/gpu-queue/ctl.py, gpu:* scripts, 333b14df); remaining: PC install, live smoke, one week use, flip hook, delete run-queue.sh. (triaged 2026-11-27)

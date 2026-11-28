@@ -23,9 +23,9 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [pseudo-3d-ability-and-status-animations](../in-progress/pseudo-3d-ability-and-status-animations.md) (in progress): Pseudo-3D animations for abilities, specials and status effects. Owner, 2026-11-15: "maybe we can have SOME 3d ...
 - [glow-aura-y-anchor](../done/glow-aura-y-anchor.md): Glow and aura y anchor. WALL-3a re-centred glow and aura on the drawn body in x only (Q11 decision);
 - [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md): Pose VFX anchors at k=2. Pose-layer effects anchor on sim coordinates, not the k=2 fit box.
-- [floor-tags-1](../in-progress/floor-tags-1.md) (in progress): FLOOR-TAGS-1: floor chips stay whole and off heads. Source: ideas/brainstorm/qa-r73-findings.md item 3 (chips such as "WATER +HP" cut off at the view edge or hidden under a drawn head).
+- [floor-tags-1](../done/floor-tags-1.md) (in progress): FLOOR-TAGS-1: floor chips stay whole and off heads. Source: ideas/brainstorm/qa-r73-findings.md item 3 (chips such as "WATER +HP" cut off at the view edge or hidden under a drawn head).
 - [own-element-tile-effects](../in-progress/own-element-tile-effects.md) (in progress): Hero standing on a tile of its own element. Owner request (2026-11-13): when a hero stands on a stage patch of its own element, show an animation, and one for each element:
-- [grim-arena-environments](../in-progress/grim-arena-environments.md) (in progress): Grim arena environments (floor, props, atmosphere). Owner feedback on a real screenshot: the arena was a flat muddy-brown grid with random cracks, the rocks were brick boxes with text labels, and
+- [grim-arena-environments](../done/grim-arena-environments.md) (in progress): Grim arena environments (floor, props, atmosphere). Owner feedback on a real screenshot: the arena was a flat muddy-brown grid with random cracks, the rocks were brick boxes with text labels, and
 - [tilemap-environments](../in-progress/tilemap-environments.md) (in progress): Randomised tilemap environments. Fire, water, air, earth arenas as seeded tile maps with better art.
 - [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md): QA: arena art is flat and terrain labels read as UI stickers. Floors are repeated brick or water tiles with a silhouette crowd, no depth, lighting or parallax.
 - [weather-particle-art](../in-progress/weather-particle-art.md) (in progress): Weather particle art pass (view only). Per element weather (Sun, Rain, Sandstorm, Gale) three grim, desaturated, textured Phaser 4 particle layers (haze behind, flecks in front) over four g
@@ -57,7 +57,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-3 Terrain and arena art
 
-- Members: [floor-tags-1](../in-progress/floor-tags-1.md), [own-element-tile-effects](../in-progress/own-element-tile-effects.md), [grim-arena-environments](../in-progress/grim-arena-environments.md), [tilemap-environments](../in-progress/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
+- Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../in-progress/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../in-progress/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Size: L
 - Shared files: src/game/fx/terrain-*, Arena.ts, asset manifest, main.css (stage chips)
 - Flags: needs browser/e2e, owner art review; PC for image generation
