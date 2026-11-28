@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 ---
 
@@ -33,4 +33,5 @@ Alternative considered: [pc-remote-browser](../done/pc-remote-browser.md).
 
 Status: PC routing exists (e2e-route.ts); remaining: R5 verification nights and FULL_WORKERS tuning (triaged 2026-11-27)
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Shipped: 2026-11-28. Router tools/ci/e2e-route.ts (+ -args, -lanes, -remote) sends e2e to the PC whenever tte.remote or TTE_REMOTE is set, with exit-89 retry (c2cf58765, d8a6e2024), pinned by tests/repo/e2e-route-args.test.ts and tests/repo/e2e-route-queue.test.ts; adoption in CLAUDE.md, docs/TESTING.md "Routing e2e to the PC", the e2e-test skill and wp-implementer agent; nightly full runs on the PC are the R5 verification (tools/ci/nightly-e2e.ts). FULL_WORKERS tuning is covered by the measured e2e durations (480dfa588), not a separate gap.
