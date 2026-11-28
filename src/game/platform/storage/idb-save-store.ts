@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
+import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from 'idb';
 import { migrate, newEmptyState, type SaveV1 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
@@ -64,6 +64,36 @@ export function idbAvailable(): boolean {
   }
 }
 
+/** Warns when another tab saves (BroadcastChannel also reaches other stores in this same tab; only other tabs are worth a warning). */
+function warnOnOtherTabSave(channel: ChannelLike | null | undefined, self: string, say: (text: string) => void): void {
+  channel?.addEventListener('message', (e) => {
+    const d = e.data as { type?: unknown; from?: unknown } | null;
+    if (d?.type === 'saved' && d.from !== self) say('Your save was changed in another tab. Reload this page to avoid overwriting it.');
+  });
+}
+
+/** Deletes all but the newest MAX_BACKUPS records from the `backups` store of an open transaction. */
+async function trimBackups(backups: IDBPObjectStore<TteDb, ['saves', 'backups'], 'backups', 'readwrite'>): Promise<void> {
+  let cursor = await backups.openKeyCursor();
+  const keys: number[] = [];
+  while (cursor) {
+    keys.push(cursor.key);
+    cursor = await cursor.continue();
+  }
+  for (const k of keys.slice(0, Math.max(0, keys.length - MAX_BACKUPS))) await backups.delete(k);
+}
+
+/** Newest backup that still migrates, or undefined. */
+async function findNewestGoodBackup(d: Db): Promise<SaveV1 | undefined> {
+  let cursor = await d.transaction('backups').store.openCursor(null, 'prev');
+  while (cursor) {
+    const m = migrate(cursor.value);
+    if (m.ok) return m.value;
+    cursor = await cursor.continue();
+  }
+  return undefined;
+}
+
 /**
  * IndexedDB-backed save store. `mirror` (localStorage) is imported from on first run and kept
  * written after every save for legacy compatibility.
@@ -95,11 +125,7 @@ export function createIdbSaveStore(
     }));
   const self = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
-  channel?.addEventListener('message', (e) => {
-    const d = e.data as { type?: unknown; from?: unknown } | null;
-    // BroadcastChannel also reaches other stores in this same tab; only other tabs are worth a warning.
-    if (d?.type === 'saved' && d.from !== self) say('Your save was changed in another tab. Reload this page to avoid overwriting it.');
-  });
+  warnOnOtherTabSave(channel, self, say);
   const local = mirror ? createLocalSaveStore(mirror, now) : undefined;
 
   const guarded = async <T>(fn: () => Promise<Result<T>>): Promise<Result<T>> => {
@@ -117,13 +143,7 @@ export function createIdbSaveStore(
     const tx = d.transaction(['saves', 'backups'], 'readwrite');
     const backups = tx.objectStore('backups');
     await backups.add(stamped);
-    let cursor = await backups.openKeyCursor();
-    const keys: number[] = [];
-    while (cursor) {
-      keys.push(cursor.key);
-      cursor = await cursor.continue();
-    }
-    for (const k of keys.slice(0, Math.max(0, keys.length - MAX_BACKUPS))) await backups.delete(k);
+    await trimBackups(backups);
     await tx.objectStore('saves').put(stamped, SLOT);
     await tx.done;
     try {
@@ -141,14 +161,7 @@ export function createIdbSaveStore(
 
   /** Newest backup that still migrates (the last 5 saves are kept), or undefined. */
   const newestGoodBackup = async (): Promise<SaveV1 | undefined> => {
-    const d = await db();
-    let cursor = await d.transaction('backups').store.openCursor(null, 'prev');
-    while (cursor) {
-      const m = migrate(cursor.value);
-      if (m.ok) return m.value;
-      cursor = await cursor.continue();
-    }
-    return undefined;
+    return findNewestGoodBackup(await db());
   };
 
   const current = async (): Promise<Result<SaveV1> | undefined> => {
