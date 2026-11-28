@@ -10,6 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
+import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -157,9 +158,20 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n`;
 }
 
+const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
+const realGit: WtGit = {
+  dirtyCount: (p) => git(p, 'status', '--porcelain').split('\n').filter(Boolean).length,
+  aheadOfMain: (p) => Number(git(p, 'rev-list', '--count', 'main..HEAD').trim()),
+};
+
+function stalledText(): string {
+  try { return formatStalled(stalledBuilders(parseBuilderWorktrees(git('.', 'worktree', 'list', '--porcelain')), realGit)); } catch { return '(unavailable)'; }
+}
+
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common));
+    process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
   } catch { /* never fail a session start */ }
 }
