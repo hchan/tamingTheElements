@@ -1,0 +1,19 @@
+import { expect, test } from '@playwright/test';
+import { collectErrors, waitForRoute } from './parity/helpers';
+
+// Help > Training runs a live match against the dummy; the panel's Reset restarts it. Headless, real build.
+test('Training shows a live dummy match and Reset restarts it', async ({ page }, info) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?seed=7#help');
+  await waitForRoute(page, '#help');
+  await page.locator('li[data-route="training"] a').click();
+  await waitForRoute(page, '#training');
+  await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
+  await page.locator('[data-row=dummyMode]').click();
+  await page.locator('[data-row=reset]').click();
+  await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
+  await page.waitForTimeout(1500);
+  await info.attach('training-live-1280x720', { body: await page.screenshot({ path: '.scratch/training-panel-live-match/live.png' }), contentType: 'image/png' });
+  if (errors.length > 0) throw new Error(errors.join('\n'));
+});

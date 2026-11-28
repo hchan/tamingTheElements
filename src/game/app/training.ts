@@ -3,24 +3,66 @@ import { getBindings } from '../platform/input/bindings';
 import { heldInput } from './training-input-model';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { trainingPanel } from './training-panel-view';
+import { destroyGame, type GameHandle } from './game-handle';
+import { detectWebgl } from '../boot/webgl-check';
+import { getUiFlags } from '../platform/flags';
+import type { ArenaLaunch } from '../scenes/launch';
+import type { TrainingSession } from './training-setup';
 import '../../ui/styles/training-panel.css';
 
 /**
  * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
- * you are holding, so you can check what the game reads from your keyboard. No match runs here, nothing is saved.
+ * you are holding, so you can check what the game reads from your keyboard. A live match against a TrainingDummy runs above
+ * the panel (Phaser loads lazily, and only where WebGL exists); nothing is saved or recorded. The panel's dummy mode and
+ * Reset reach that match; "Infinite meter" needs a sim hook and is not wired yet.
  */
 export interface TrainingPage {
   readonly root: HTMLElement;
-  /** Detaches the key listeners. */
+  /** Detaches the key listeners and destroys the match. */
   dispose(): void;
 }
 
-export function createTrainingPage(doc: Document = document): TrainingPage {
+/** Returns the function that mounts each launch into `host`, replacing the previous match. */
+export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
+
+const phaserRunner: TrainingRunner = (host) => {
+  let game: GameHandle | undefined;
+  let node: HTMLElement | undefined;
+  let epoch = 0;
+  return {
+    run: (launch) => {
+      const mine = ++epoch;
+      void import('../boot/phaser-config').then(({ createGame }) => {
+        if (epoch !== mine) return;
+        destroyGame(game, node);
+        node = el('div');
+        node.id = 'game';
+        host.append(node);
+        game = createGame(node, launch);
+      });
+    },
+    stop: () => {
+      epoch++;
+      destroyGame(game, node);
+      game = undefined;
+      node = undefined;
+    },
+  };
+};
+
+export function createTrainingPage(doc: Document = document, runner?: TrainingRunner): TrainingPage {
   const root = el('div', 'menuPage trainingPage');
   const title = el('h1', 'heading', 'Training');
   const back = el('a', 'menuLink', 'Back');
   back.setAttribute('href', '#help');
-  const panel = trainingPanel({ initial: DEFAULT_TRAINING_PANEL, onChange: () => undefined, onReset: () => undefined });
+  let session: TrainingSession | undefined;
+  const panel = trainingPanel({
+    initial: DEFAULT_TRAINING_PANEL,
+    onChange: (s) => { session?.setMode(s.dummyMode); },
+    onReset: () => { session?.reset(); },
+  });
+  const arena = el('div', 'trainingArena');
+  arena.id = 'trainingArena';
 
   const display = el('div', 'trainingInput');
   display.id = 'trainingInput';
@@ -31,7 +73,7 @@ export function createTrainingPage(doc: Document = document): TrainingPage {
   keys.dataset['empty'] = 'true';
   display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
 
-  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), panel.root, display, back);
+  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, back);
 
   const held = new Set<string>();
   const show = (): void => {
@@ -55,9 +97,23 @@ export function createTrainingPage(doc: Document = document): TrainingPage {
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
+  const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
+  const match = mount?.(arena);
+  let disposed = false;
+  if (match) {
+    const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
+    void import('./training-setup').then(({ trainingSession }) => {
+      if (disposed) return;
+      session = trainingSession(match.run, seed);
+      session.start();
+    });
+  }
   return {
     root,
     dispose: () => {
+      disposed = true;
+      session = undefined;
+      match?.stop();
       doc.removeEventListener('keydown', down);
       doc.removeEventListener('keyup', up);
       window.removeEventListener('blur', clear);
