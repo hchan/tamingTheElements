@@ -50,6 +50,12 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 ## Optimistic merge
 
+`merge:queue` safety (2026-11-28): when the post-merge check fails, the failing step is re-run on the pre-merge parent (throwaway worktree
+in `.scratch/merge-queue-parent`). Passes there: the merge introduced the red, so it is undone with `git reset --hard <pre>` (only if HEAD is
+still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is printed with the output tail, and the exit code is **7**.
+Fails there too: the merge stays and the message says pre-existing. If every conflicted path is under `ideas/`, the bodies are unioned
+(one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
+
 `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
 merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `typecheck`, `depcruise` and eslint
 of the changed files instead of `gate:fast`, when all hold: no freeze in `pc-gate-status.json`, not a `--fix` merge, and no changed path
