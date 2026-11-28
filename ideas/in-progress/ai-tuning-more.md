@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 sim: yes (AI; goldens/balance) | size: big | blocked-by: WP 39 traps for AI trap use; one AI agent at a time
 ---

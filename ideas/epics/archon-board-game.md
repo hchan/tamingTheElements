@@ -66,3 +66,8 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 - Parallel: After AR-2.
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
+- [archon-board-ai](../brainstorm/archon-board-ai.md)
+- [archon-draw-both-die](../brainstorm/archon-draw-both-die.md)
+- [archon-projectile-steering](../in-progress/archon-projectile-steering.md)
+- Members: [archon-apocalypse](../brainstorm/archon-apocalypse.md), [archon-draw-both-die](../brainstorm/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
+- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../in-progress/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
