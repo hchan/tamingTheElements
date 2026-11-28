@@ -28,3 +28,7 @@ Add a unit-gate route to the PC so a high-load Mac can offload T1:
 - Does the PC have a matching Node/pnpm toolchain and a cached `node_modules` (install time vs. the roughly 5 min T1)?
 - `test:dom` and `build` need no GPU, but should they queue behind art jobs on the one GPU lane? Probably a separate CPU lane.
 - Stamp trust: stamps are convenience evidence keyed by tree id; a remote stamp needs the same key.
+
+## Shipped (2026-11-28, partial)
+
+- Opt-in `gate:fast --pc` / `TTE_GATE_FAST_PC=1|auto` (tools/ci/gate-pc.ts) submits the committed HEAD as a unit job to cpu-short, prints `gate ran on:`, falls back to the Mac only for not-run exits; first live run returned exit 95 (job-side, cause not yet diagnosed), so stamps and a default-on auto mode are still open.
