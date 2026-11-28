@@ -39,11 +39,9 @@ function teamHp(world: ReturnType<typeof createMatch>, team: number): number {
   return sum;
 }
 
-export function runMatch(o: MatchOptions): MatchResult {
-  const arcade = o.ruleset === 'arcade';
-  // A 2v2 round runs to its timer more often (two life bars, bench recovery), so the cap grows with the team.
-  const maxTicks = o.maxTicks ?? (arcade ? ARCADE_MAX_TICKS * (o.teamSize ?? 1) : DEFAULT_MAX_TICKS);
-  const stalemateTicks = o.stalemateTicks ?? DEFAULT_STALEMATE_TICKS;
+type Roster = { character: ReturnType<typeof characterId>; xp: number }[];
+
+function buildSetup(o: MatchOptions, arcade: boolean): { setup: MatchSetup; rosterA: Roster; rosterB: Roster } {
   const xp = xpForLevel(o.level);
   // A 2v2 partner is the race half the list on: the pairings play neighbours (a against a + 1), so the partners never
   // repeat a race of the other side (a mirror of identical bots stands on one spot and its shots cancel forever).
@@ -66,6 +64,28 @@ export function runMatch(o: MatchOptions): MatchResult {
     p1: o.aIsTeam0 ? rosterA : rosterB,
     p2: o.aIsTeam0 ? rosterB : rosterA,
   };
+  return { setup, rosterA, rosterB };
+}
+
+/** Books one damage amount against its ability name, the victim's team and the per-side totals. */
+function recordDamage(
+  acc: { byAbility: Record<string, number>; bySide: { a: number; b: number }; evented: number[] },
+  name: string,
+  amount: number,
+  victim: number,
+  teamA: number,
+): void {
+  acc.byAbility[name] = (acc.byAbility[name] ?? 0) + amount;
+  acc.evented[victim] = (acc.evented[victim] ?? 0) + amount;
+  acc.bySide[victim === teamA ? 'b' : 'a'] += amount;
+}
+
+export function runMatch(o: MatchOptions): MatchResult {
+  const arcade = o.ruleset === 'arcade';
+  // A 2v2 round runs to its timer more often (two life bars, bench recovery), so the cap grows with the team.
+  const maxTicks = o.maxTicks ?? (arcade ? ARCADE_MAX_TICKS * (o.teamSize ?? 1) : DEFAULT_MAX_TICKS);
+  const stalemateTicks = o.stalemateTicks ?? DEFAULT_STALEMATE_TICKS;
+  const { setup, rosterA, rosterB } = buildSetup(o, arcade);
   assertNoTesterFlags(setup.flags); // balance gates never run tester (cheat) matches
   const world = createMatch(setup);
   const s = world.state;
@@ -95,25 +115,18 @@ export function runMatch(o: MatchOptions): MatchResult {
     ticks++;
     o.onTick?.(world, agents, ticks);
     const evented = [0, 0];
+    const acc = { byAbility, bySide, evented };
     for (const e of events) {
       if (arcade) log.push(e);
       if (arcade && e.kind === SimEventKind.hitConfirmed) {
         // Arcade names the ability on every hit (melee included), so nothing is approximated for hits.
         const name = e['ability'] === SUPER_DEF ? SUPER_SOURCE : e['ability'] === CHARGE_DEF ? CHARGE_SOURCE : e['ability'] === TRAP_BOMB_DEF ? TRAP_BOMB_SOURCE : e['ability'] === TRAP_SPIKE_DEF ? TRAP_SPIKE_SOURCE : (ABILITY_DEFS[e['ability'] ?? -1]?.id ?? 'unknown');
-        const amount = e['amount'] ?? 0;
-        byAbility[name] = (byAbility[name] ?? 0) + amount;
-        const victim = s.team[e['target'] ?? 0] ?? 0;
-        evented[victim] = (evented[victim] ?? 0) + amount;
-        bySide[victim === teamA ? 'b' : 'a'] += amount;
+        recordDamage(acc, name, e['amount'] ?? 0, s.team[e['target'] ?? 0] ?? 0, teamA);
       } else if (arcade && e.kind === SimEventKind.damage) {
         continue; // counted through its hitConfirmed
       } else if (e.kind === SimEventKind.damage) {
         const name = ABILITY_DEFS[projectileAbility[e.sourceId] ?? -1]?.id ?? 'unknown';
-        const amount = e['amount'] ?? 0;
-        byAbility[name] = (byAbility[name] ?? 0) + amount;
-        const victim = s.team[e['target'] ?? 0] ?? 0;
-        evented[victim] = (evented[victim] ?? 0) + amount;
-        bySide[victim === teamA ? 'b' : 'a'] += amount;
+        recordDamage(acc, name, e['amount'] ?? 0, s.team[e['target'] ?? 0] ?? 0, teamA);
       } else if (e.kind === SimEventKind.matchEnded) {
         winnerTeam = e['winner'];
       }
