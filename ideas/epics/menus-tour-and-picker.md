@@ -16,7 +16,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 - [picker-followups](../done/picker-followups.md): Picker follow-ups after PB1. - PB2 (planned separately, see ~/claudetmp/plans/picker-fightbar-plan.md).
 - [picker-bar-reserved-space](../done/picker-bar-reserved-space.md) (in progress): Picker: the Fight / Start bar takes its own space (PB1). The picker page scrolled and the bar was position:
-- [qa-menu-fold-and-tiles](../brainstorm/qa-menu-fold-and-tiles.md) (in progress): QA: Versus and Play put the start button below the fold at 1280x720. At 1280x720 the Fight! button on Versus is clipped at the bottom edge and the Play roster is long enough that Start is out of view.
+- [qa-menu-fold-and-tiles](../done/qa-menu-fold-and-tiles.md) (done): QA: Versus and Play put the start button below the fold at 1280x720. At 1280x720 the Fight! button on Versus is clipped at the bottom edge and the Play roster is long enough that Start is out of view.
 - [one-game-menu](../brainstorm/one-game-menu.md) (in progress): One game, five-entry menu. Menu: Play, Versus, Online, Settings, Help.
 - [mvc-character-select-with-ability-info](../brainstorm/mvc-character-select-with-ability-info.md) (in progress): Marvel vs Capcom style character select, with abilities explained. Owner idea (2026-11-13): the main menu's character choice is a drop-down, which is ugly.
 - [tour-select-screen-redesign](../done/tour-select-screen-redesign.md) (in progress): Tour screen redesign: Marvel vs Capcom style select, dark fantasy. Owner feedback (2026-11-13, screenshot of #tour):
@@ -44,7 +44,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### MT-1 Picker and menu cleanup
 
-- Members: [picker-followups](../done/picker-followups.md), [picker-bar-reserved-space](../done/picker-bar-reserved-space.md), [mvc-character-select-with-ability-info](../brainstorm/mvc-character-select-with-ability-info.md), [qa-menu-fold-and-tiles](../brainstorm/qa-menu-fold-and-tiles.md), [menu-cleanup](../in-progress/menu-cleanup.md)
+- Members: [picker-followups](../done/picker-followups.md), [picker-bar-reserved-space](../done/picker-bar-reserved-space.md), [mvc-character-select-with-ability-info](../brainstorm/mvc-character-select-with-ability-info.md), [qa-menu-fold-and-tiles](../done/qa-menu-fold-and-tiles.md), [menu-cleanup](../in-progress/menu-cleanup.md)
 - Size: M
 - Shared files: src/ui/* (menu, versus picker), main.css
 - Flags: needs browser/e2e; menu stays five entries (menu-cleanup comes after the online flow per the owner)
