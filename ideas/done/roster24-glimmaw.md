@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-19
 ---
+
+Shipped: released (glimmaw is in RELEASED_ROSTER24, src/core/data/release.ts; release commit 9fe0fecc). Open leftovers noted below (AI rule, hit-strength rows, anim polish) are follow-ups, not release blockers.
 
 # Roster24: Glimmaw (water, ranged), release #8 of 12
 

@@ -22,7 +22,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [qa-r6-sprite-style-and-versus-defaults](../brainstorm/qa-r6-sprite-style-and-versus-defaults.md): QA r6: legacy vs rigged sprite mismatch; Versus default matchup. Evidence: hero-*.png, hero2/3-*.png, pick-*.png, tour-*.png (~/claudetmp/qa6/).
 - [hero-sprite-grading](../done/hero-sprite-grading.md) (in progress): Grim grade for hero sprites and HUD portraits. Owner feedback: the hero art reads bright and cartoony, with hard black outlines, next to the grim terrain and icons.
 - [hero-rig-from-portraits](../in-progress/hero-rig-from-portraits.md) (in progress): Hero rigs from the painted portraits. Owner: the portraits look great, the in-game sprites "look soooo ugly" (thick outlines, flat fills, blurry upscale).
-- [portraits-from-baked-sheets](../in-progress/portraits-from-baked-sheets.md) (in progress): Portraits and icons from the baked hero sheets. The HUD portrait, hero-select grid and panel, Versus pick tiles, garrison avatars and character details all read the legacy-layout strip
+- [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md) (done): Portraits and icons from the baked hero sheets. The HUD portrait, hero-select grid and panel, Versus pick tiles, garrison avatars and character details all read the legacy-layout strip
 - [bigger-hero-sprites](../in-progress/bigger-hero-sprites.md) (in progress): Giant heroes (in progress). Owner feedback: heroes were about 60 px in a 1750 px arena and got lost.
 - [elemental-heroes-grim](../done/elemental-heroes-grim.md) (in progress): Ishimi, Morblass and Echo as grim elemental beings. Owner directive: not humanoid. Ishimi is a hunched mass of dripping murky slime with tendrils and many glowing eyes, Morblass a towering glacier beast
 - [hero-elemental-being-pax-treenoc-fiara](../done/hero-elemental-being-pax-treenoc-fiara.md) (in progress): Pax, Treenoc and Fiara as grim elemental beings. Redone via tools/assets/rig-gen/pax.py (dark granite boulder colossus, ember fissures, basalt shard ridge), treenoc.py (gnarled bark beast, root legs,
@@ -48,7 +48,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### HA-2 Portraits and sprite look (originals kept)
 
-- Members: [grim-rebuilds-rejected-fiara-treenoc-cyclonius](../done/grim-rebuilds-rejected-fiara-treenoc-cyclonius.md), [qa-r7-hero-contrast-and-sprite-look](../done/qa-r7-hero-contrast-and-sprite-look.md), [qa-r6-sprite-style-and-versus-defaults](../brainstorm/qa-r6-sprite-style-and-versus-defaults.md), [portraits-from-baked-sheets](../in-progress/portraits-from-baked-sheets.md), [hi-res-mist-portraits](../brainstorm/hi-res-mist-portraits.md)
+- Members: [grim-rebuilds-rejected-fiara-treenoc-cyclonius](../done/grim-rebuilds-rejected-fiara-treenoc-cyclonius.md), [qa-r7-hero-contrast-and-sprite-look](../done/qa-r7-hero-contrast-and-sprite-look.md), [qa-r6-sprite-style-and-versus-defaults](../brainstorm/qa-r6-sprite-style-and-versus-defaults.md), [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md), [hi-res-mist-portraits](../brainstorm/hi-res-mist-portraits.md)
 - Size: M
 - Shared files: asset manifest, portrait assets, tools/assets/*
 - Flags: PC-offloadable, owner art review, originals of Fiara and Treenoc must stay

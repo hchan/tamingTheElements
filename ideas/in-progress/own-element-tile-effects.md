@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-13
 ---
 
+Status: WP 1 (view fx for all four elements, own-element-fx.ts, e2e own-element-fx.spec.ts) is done. Remains: WP 2, the earth +25% armour sim rule (no earth armour constant exists in src/core), with SIM_VERSION bump, goldens and docs.
+
 # Hero standing on a tile of its own element
 
 Owner request (2026-11-13): when a hero stands on a stage patch of its own element, show an animation, and one for each element:

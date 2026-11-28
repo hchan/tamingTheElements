@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
+
+Shipped: no PARITY row is open (U12, U14, U15 are intentional divergence, pinned in tests/repo/parity.test.ts); the owner sign-off at WP 96 is a release step, not part of this idea.
 
 # Close the 5 open PARITY rows
 

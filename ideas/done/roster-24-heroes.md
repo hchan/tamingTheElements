@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-14
 ---
+
+Shipped: all 12 roster24 heroes are in RELEASED_ROSTER24 (src/core/data/release.ts), released one by one (git log --grep '^Release ', zephra 6f0204e2 to umbrel 842a2ac8, PLAYABLE-24); the ?ff=roster24 flag no longer hides anyone. Follow-up balance pass: [balance-report-24-heroes-after-roster24](../brainstorm/balance-report-24-heroes-after-roster24.md).
 
 # Roster of 24: six heroes per element
 

@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-13
 ---
 
+Status: Charge slot is always present so slots no longer shift (done 2026-11-13). Remains: tiny slot labels (9 px), murky Trap/Cleanse icons, and the cmd 0 click check for weather/dash/guard/super.
+
 # QA: action bar labels are tiny and the bar shifts between heroes
 
 Severity: medium. QA evaluator pass 2026-11-13 on main 4ddd5ca4. Screenshots: ~/claudetmp/qa/shots/hit-2.png, 2v2-0.png, tag-1.png

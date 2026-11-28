@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-15
 ---
 
+Status: view side done (opaque-span.ts, opaque-scan.ts, boxSpanX in hero-scale.ts, unit test). Remains: a real-game screenshot at both walls; 80 px legacy strips stay unmeasured.
+
 # Tuck on the opaque bounding box
 
 wallTuck uses the frame box, not the opaque pixels, so transparent padding leaves a gap or clips art at the wall. Use an opaque bbox per frame.
