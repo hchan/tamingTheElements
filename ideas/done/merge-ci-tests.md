@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-27
 ---
 
@@ -11,3 +11,5 @@ Test-only tests/repo additions for tools/ci helpers, both queued. Touches src/co
 - wt-gap-ci11 (d34b8d36): tests fnv1a, defaultE2ePort range, remoteAlias env path.
 
 Next step: merge via merge:queue.
+
+Shipped: cherry-picked gap-ci9, gap-ci11 test files into tests/repo (2 files, all cases kept).

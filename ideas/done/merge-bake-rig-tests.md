@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-27
 ---
 
@@ -17,3 +17,5 @@ All branches are 1 commit ahead of main, test-only, none touch src/core, goldens
 | wt-gap-tools16 | 0324778a | yes | expandAction and resolveRig tests | partial with tools7 |
 
 Next step: merge via merge:queue (tools7, 14, 16 already in a chain; tools5 needs queueing). Overlapping cases are cheap; if the owner wants less redundancy, trim tools14's duplicated cases after merge, no drop needed.
+
+Shipped: cherry-picked gap-tools5, 7, 14, 16 bake-rig test files into tests/repo (4 files, all cases kept, overlap not trimmed).
