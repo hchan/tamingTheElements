@@ -6,7 +6,8 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { cpus, loadavg } from 'node:os';
+import { realPcDeps, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
@@ -77,6 +78,10 @@ async function main(): Promise<number> {
   if (hit) {
     console.log(hitLine('gate:fast', hit));
     return 0;
+  }
+  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length)) {
+    const rc = await runOnPc(realPcDeps(repoRoot()));
+    if (rc !== undefined) return rc;
   }
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const plan = planSteps(changed, base);
