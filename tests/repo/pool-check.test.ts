@@ -1,0 +1,61 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  CLAIM_STALE_MS, doneReason, EXIT_DONE, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  type Brief,
+} from '../../tools/ci/pool-check';
+
+let root: string;
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-check-')); });
+afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+const T0 = 1_000_000_000;
+const brief = (slug: string, o: Partial<Brief> = {}): Brief => ({ slug, files: [], shared: [], sim: false, ...o });
+
+describe('pool-check', () => {
+  it('a src/core file makes a sim:no brief a sim brief', () => {
+    expect(isSimBrief(brief('a', { files: ['src/core/x.ts'] }))).toBe(true);
+    expect(isSimBrief(brief('a', { files: ['src/ui/x.ts'] }))).toBe(false);
+    expect(isSimBrief(brief('a', { sim: true }))).toBe(true);
+  });
+
+  it('second claim on the same shared file gives 11; own claim and other files are free', () => {
+    writeClaims(root, brief('one', { shared: ['docs/REPO-MAP.md'] }), '/w1', T0);
+    const claims = readClaims(root, T0);
+    expect(lockVerdict(brief('two', { shared: ['docs/REPO-MAP.md'] }), claims).code).toBe(EXIT_SHARED_BUSY);
+    expect(lockVerdict(brief('two', { files: ['package.json'] }), claims).code).toBe(0);
+    expect(lockVerdict(brief('one', { shared: ['docs/REPO-MAP.md'] }), claims).code).toBe(0);
+  });
+
+  it('a second sim brief gives 12, even when labelled sim:no', () => {
+    writeClaims(root, brief('one', { sim: true }), '/w1', T0);
+    expect(lockVerdict(brief('two', { files: ['src/core/y.ts'] }), readClaims(root, T0)).code).toBe(EXIT_SIM_BUSY);
+  });
+
+  it('claims go stale after 6 h and release frees them', () => {
+    writeClaims(root, brief('one', { shared: ['package.json'] }), '/w1', T0);
+    expect(readClaims(root, T0 + CLAIM_STALE_MS + 1).size).toBe(0);
+    writeClaims(root, brief('one', { shared: ['package.json'] }), '/w1', T0);
+    releaseClaims(root, 'wt-one');
+    expect(readClaims(root, T0).size).toBe(0);
+  });
+
+  it('doneReason: done file, Merge subject, probe symbol, else undefined', () => {
+    const none = () => '';
+    expect(doneReason('s', [], none, (p) => p === 'ideas/done/s.md')).toMatch(/done file/);
+    expect(doneReason('s', [], () => 'abc Merge s (wp)\n', () => false)).toMatch(/merge on main/);
+    expect(doneReason('s', [], () => 'abc add s\n', () => false)).toBeUndefined();
+    const g = (a: string[]) => (a.includes('-S') && a.includes('camZoom') ? 'abc x' : '');
+    expect(doneReason('s', ['camZoom'], g, () => false)).toMatch(/probe/);
+    expect(EXIT_DONE).toBe(10);
+  });
+
+  it('parseArgs', () => {
+    const p = parseArgs(['s', '--files', 'a,b', '--sim', 'yes', '--claim']);
+    expect(p?.brief).toEqual({ slug: 's', files: ['a', 'b'], shared: [], sim: true });
+    expect(p?.claim).toBe(true);
+    expect(parseArgs([])).toBeUndefined();
+  });
+});
