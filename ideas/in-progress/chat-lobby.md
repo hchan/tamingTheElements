@@ -25,3 +25,4 @@ Next step: the chain12 conflict blocks branches wt-chat-c5..c9 (c6 emote model, 
 Files: src/game/net/ws/online-chat.ts, chat-report.ts, chat prefs module, chat CSS. Size M. Sim-blocked: no. Shared files: none known.
 Status: C6 button model built (`src/game/app/chat-emote-buttons-model.ts` plus test); view buttons not wired yet.
 Status: C9 emote styles added (.chat-emotes, .chat-emote in src/ui/styles/online-chat.css); matches the send/mute button look.
+Status: C7 chat prefs module built (`src/game/net/ws/chat-prefs.ts` plus test, not wired; per-player mute ids need a relay peer token).
