@@ -7,8 +7,8 @@ describe('display scale', () => {
     expect(displayScaleOf('zephra')).toBeGreaterThanOrEqual(1.1);
     expect(displayScaleOf('zephra')).toBeLessThanOrEqual(1.15);
   });
-  it('draws the Wispera orb 1.3x so it holds its own beside Sindarosa (qa-r127)', () => {
-    expect(displayScaleOf('wispera')).toBe(1.3);
+  it('draws the Wispera orb 1.5x (about 150 px, level with Sindarosa) so it holds its own beside Sindarosa (qa-r127)', () => {
+    expect(displayScaleOf('wispera')).toBe(1.5);
   });
   it('leaves every other hero at 1', () => {
     for (const n of ['fiara', 'abyssor', 'treenoc']) expect(displayScaleOf(n)).toBe(1);
