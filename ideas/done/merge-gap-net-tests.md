@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -14,3 +14,5 @@ Unmerged finished test-only branches (one new *.test.ts each, no src changes). N
 
 Touches net tests only (no src/core, no goldens). Duplicates: none.
 Next step: merge via merge:queue. Drops: none.
+
+Shipped: all 4 net/gpu-queue test branches cherry-picked (relay room-code tests kept as relay-room-code.test.ts beside main's relay.test.ts).
