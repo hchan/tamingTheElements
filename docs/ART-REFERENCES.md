@@ -1,6 +1,6 @@
 # Art references (study, do not copy)
 
-Research notes from 2026-11-12 (idea `ideas/brainstorm/free-sprite-research.md`). Nothing here was downloaded or imported. The game's art is
+Research notes from 2026-11-12 (idea `ideas/done/free-sprite-research.md`). Nothing here was downloaded or imported. The game's art is
 original and procedurally generated (`tools/assets/rig-gen/`); these sources are for **style study**. Importing any asset needs a licence note
 in the manifest (see `docs/FUN-DESIGN.md`) and, for attribution licences, an in-game credits entry. Licence terms below come from the sites'
 own pages and search summaries, not legal advice; re-check the asset page before any import.

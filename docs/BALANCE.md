@@ -665,7 +665,7 @@ Standard-seed win rates (1v1 16 seeds, 2v2 8 seeds): 1v1 37.5-63.0%, 2v2 42.4-58
 
 ## Arcade 1v1 life retune (SIM_VERSION 120)
 
-Cause: after the v117/v118 stun nerf 18 of 24 heroes were outside 45-55 in the 1v1 baseline and the melee-vs-ranged cross was .402 (v119). Supers are about half of the damage and `damagePm` does not scale them, so life `hpPm` is the lever. Plan: `ideas/brainstorm/balance-v120-plan.md`. Data only (`src/core/sim/arcade-numbers.ts`), Classic unchanged.
+Cause: after the v117/v118 stun nerf 18 of 24 heroes were outside 45-55 in the 1v1 baseline and the melee-vs-ranged cross was .402 (v119). Supers are about half of the damage and `damagePm` does not scale them, so life `hpPm` is the lever. Plan: `ideas/done/balance-v120-plan.md`. Data only (`src/core/sim/arcade-numbers.ts`), Classic unchanged.
 
 Retune (hpPm old -> new, 2v2 factor old -> new, team life unchanged; `arcade-numbers-team-life.test.ts` pins all 24 team lives):
 
