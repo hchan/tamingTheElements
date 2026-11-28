@@ -1,0 +1,83 @@
+# Optimistic CI and the always-5 agent pool
+
+Plan: `ideas/in-progress/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
+30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
+is **off by default**. Delete the file to switch a part off. Nothing below is scheduled or installed yet (see "Known gaps").
+
+The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
+and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
+
+## Switches (one per day, in this order)
+
+| Order | Switch file | Turns on |
+|---|---|---|
+| 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
+| 2 | `.claude/pc-gate.on` | The ~30 min `gate:commit` on local main, run on the PC |
+| 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps 5 builders alive; `pool:check` claims |
+| 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
+
+Enable one step per day and compare the metrics before the next. Rollback rule: if nights pushed drops below 5 of 7, or Mac load median
+rises, remove the newest switch first. Removing a file takes effect on the next call.
+
+## What is built
+
+- **Metrics** (`tools/ci/always5-metrics.ts`, `pnpm always5:metrics [sample|report]`): appends `{t, load1, worktrees, mainRed}` to
+  `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
+- **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
+  and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
+  `tsc -b`, eslint of changed files); risky paths fall through to the full `gate:fast`. `gate:fast` and `check:builder` skip on a stamp for an
+  unchanged tree.
+- **PC gate** (`tools/ci/pc-gate.ts`, `pc-gate-logic.ts`, `pnpm pc:gate [tick|status|submit --force]`): `tick` collects a finished job,
+  expires a stale one, and submits `gate:commit` on local main when the sha is new. It is the unit lane on `cpu-short` via the job
+  server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
+  `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. A red sets a **freeze** when it has lasted over 90 minutes or
+  3 or more files fail; a pass clears it. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
+- **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
+- **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
+  when fewer than 5 (`TTE_POOL_TARGET`) of this session's agents are active, unless load is above 20 or the battery is under 10 %.
+  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
+  10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
+  after 6 h and are released by `merge:queue`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
+  each) and the PC gate status; the SessionStart hook prints it.
+- **Red-main fixer** (`tools/ci/redmain-state.ts`, `redmain-bisect.ts`, `redmain-fix.ts`, `redmain-fix-logic.ts`,
+  `pnpm redmain:fix [tick|status] [--dry-run]`): reads the PC verdict, decides none, bisect, fix, revert or needs-human (known red and
+  not-run do nothing; revert-of-revert refused; the never-revert fence gives needs-human), finds the culprit (flake guard, cheap blame, then
+  first-parent bisect in a throwaway worktree), runs one bounded sandboxed `claude -p` round only 07:00-22:00, guards the diff, re-probes
+  the failing files, runs `gate:fast` and lands through the merge lock. It edits only `src/` minus `src/core`, and `tests/e2e`; never
+  `tools/`, `tests/repo`, `known-red.json` or `src/core`; refuses added skips, `.only`, `it.fails` and deleted expects; 3 rounds then
+  needs-human; **never pushes**. Exit 0 ok, 6 locked, 10 needs-human, 11 stopped or not run, 2 usage.
+
+## Optimistic merge
+
+`pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
+merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `tsc -b` plus lint
+of the changed files instead of `gate:fast`, when all hold: no freeze in `pc-gate-status.json`, not a `--fix` merge, and no changed path
+is a risk path. Otherwise (and always without the switch) it runs the full `gate:fast`; it prints which and why. The PC gate is the proof
+for what the cheap check skipped.
+
+## Risk paths still get the full gate
+
+`tools/ci/risk-paths.ts` classifies the diff. `src/core`, goldens and fixtures, balance baselines, sim data, vitest, eslint, tsconfig and
+depcruise config, net and replay code, SIM_VERSION, `tools/ci`, `.github`, `.claude`, `package.json` and the lockfile are risky: run `gate:commit` in the worktree before `merge:queue`, and the merge
+runs the full `gate:fast`. Core determinism, golden replays and the REPO-MAP pin keep running per risky merge and every 30 minutes on the PC.
+
+## Commands
+
+| Command | Use |
+|---|---|
+| `pnpm pc:gate [tick\|status\|submit --force]` | PC periodic gate |
+| `pnpm pool:check <slug> ...` | pre-launch check and claims |
+| `pnpm coord:show` | coordinator state and PC gate status |
+| `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
+| `pnpm merge:queue ...` | serial merge, optimistic mode when on |
+| `pnpm check:builder` | builder targeted check |
+| `pnpm always5:metrics [sample\|report]` | metrics |
+
+## Known gaps
+
+- `pnpm pool:check --next`, `--report` and `pnpm pool:log` are not built; the Stop hook text that mentions `--next` is ahead of the tool.
+- `pc:gate` has never run live against the PC; the logic is tested with fakes only.
+- Nothing is scheduled or installed: no launchd job is loaded (metrics, PC gate), and no switch file exists on any machine.
+- The `always5-metrics.on` switch is not read by the sampler yet.
+- The fixer has only been exercised with `--dry-run` and fakes.
