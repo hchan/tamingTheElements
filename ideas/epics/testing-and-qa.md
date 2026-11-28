@@ -24,7 +24,8 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r85-scorecard](../done/qa-r85-scorecard.md)
 - [qa-r85-findings](../done/qa-r85-findings.md)
 - [qa-r84-scorecard](../done/qa-r84-scorecard.md)
-- [qa-r84-findings](../brainstorm/qa-r84-findings.md)
+- [qa-r84-findings](../done/qa-r84-findings.md)
+- [qa-r84-black-strip-1280x720](../brainstorm/qa-r84-black-strip-1280x720.md): QA r84 P7 black band under the arena at 1280x720 (open, needs a screenshot).
 - [qa-r83-scorecard](../done/qa-r83-scorecard.md)
 - [qa-r83-findings](../done/qa-r83-findings.md)
 - [qa-r82-scorecard](../done/qa-r82-scorecard.md)

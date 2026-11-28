@@ -1,7 +1,8 @@
 ---
-status: idea
+status: done
 triaged: c (P7 black strip under the arena at 1280x720 late blast unverified)
 added: 2026-11-16
+shipped: 2026-11-27 close-out: P6, P8 and the Help/Fire Blast items fixed; P1-P5 dropped (phone/portrait); P7 split to ideas/brainstorm/qa-r84-black-strip-1280x720.md
 ---
 
 # QA r84 findings
@@ -65,3 +66,10 @@ First-run card (full width, under the HUD, "Got it" reachable); Help falloff tex
 
 Fixed: Help falloff text and Fire Blast trail fade (confirmed in the round), P6 Water/Air similarity (verified r85), P8 tag swap (verified r85). Dropped (phone/portrait): P1, P2, P3, P4, P5. Art only, tracked: Sindarosa on Fire lava (`ideas/brainstorm/qa-r128-fire-stage-hero-blend.md`).
 Open (low): P7 thin black band under the ground in `blast-late.png`; no later round re-checked it, so it needs a 1280x720 screenshot after a late blast.
+
+## Close-out 2026-11-27 (checked against main)
+
+- P1-P5: dropped (phone/portrait layout, per the owner's no-phone rule).
+- P6: Water and Air are still both icy blue-grey in `src/game/views/backdrop.ts` (`BACKDROP_TINT`), so the tint is not a new fix; it rests on the r85 round verdict. Sindarosa on Fire lava is tracked in `ideas/done/qa-r128-fire-stage-hero-blend.md`.
+- P7: not reproduced on main (the backdrop image is display-sized to 1280x720 with no bottom fill); needs a screenshot. Split to `ideas/brainstorm/qa-r84-black-strip-1280x720.md`.
+- P8: tag-swap e2e specs exist (`tests/e2e/arcade-tag.spec.ts`, `tests/e2e/tag-entry-wall.spec.ts`); r85 verified the swap.
