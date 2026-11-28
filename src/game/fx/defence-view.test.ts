@@ -214,7 +214,7 @@ describe('defence view: parry and guard-break effects', () => {
     m.projs.push({ id: 7, team: 0, sprite: 'fire', dir: 0, x: 260, y: 320, px: 260, py: 320, w: 30, h: 20 });
     m.feed(100, [ev(SimEventKind.parried, 100, 7, { target: 0, attacker: 1, reflected: 1 })]);
     m.frame();
-    expect(state(m.scene)).toMatchObject({ rings: 2, sparks: 8, pops: [PARRY_WORD] });
+    expect(state(m.scene)).toMatchObject({ rings: 2, sparks: 20, pops: [PARRY_WORD] });
     expect(m.lines).toEqual([LINES.parryMine]);
     m.feed(100 + POP_TICKS);
     m.frame();
