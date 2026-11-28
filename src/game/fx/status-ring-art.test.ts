@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
-import { RING_ART, createRingArt, ringPath } from './status-ring-art';
+import { RING_ART, createRingArt, plateStyle, ringPath } from './status-ring-art';
 import { ringFrame } from './status-ring';
 
 type Fn = (...a: unknown[]) => void;
@@ -37,17 +37,16 @@ function fakeScene(preloaded = false) {
 
 describe('ring art path choice', () => {
   it('uses a plate only for a plated status that is ready', () => {
-    expect(ringPath(5, 'ready')).toBe('texture');
-    expect(ringPath(10, 'ready')).toBe('texture');
+    for (const st of [5, 6, 7, 9, 10]) expect(ringPath(st, 'ready')).toBe('texture');
     for (const s of ['idle', 'loading', 'error', undefined] as const) expect(ringPath(5, s)).toBe('procedural');
-    for (const st of [6, 7, 9]) expect(ringPath(st, 'ready')).toBe('procedural');
+    for (const st of [1, 8]) expect(ringPath(st, 'ready')).toBe('procedural');
   });
 
   it('loads lazily once, falls back until loaded, then switches to the texture', () => {
     const f = fakeScene();
     const art = createRingArt(f.scene, '/base');
     expect(f.queued).toEqual([]);
-    expect(art.path(6)).toBe('procedural');
+    expect(art.path(1)).toBe('procedural');
     expect(f.queued).toEqual([]);
     expect(art.path(5)).toBe('procedural');
     expect(art.path(5)).toBe('procedural');
@@ -80,5 +79,13 @@ describe('ring art path choice', () => {
     const plate = ringFrame({ ...base, plate: true });
     expect(plate.segs.length).toBeLessThan(full.segs.length);
     expect(plate.cx).toBe(full.cx);
+  });
+});
+
+describe('plate style', () => {
+  it('draws slow amber with a dark outline on a water floor only', () => {
+    expect(plateStyle(6, 2)).toEqual({ tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 });
+    for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+    for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
 });

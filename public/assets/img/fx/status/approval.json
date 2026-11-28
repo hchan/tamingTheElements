@@ -1,5 +1,5 @@
 {
- "verdict": "art-director approve (regrade condition), see .scratch/status-ring/approval.json",
+ "verdict": "art-director approve (regrade condition), see .scratch/status-ring/approval.json; slow, speed, tide art-director approved (2026-11-27)",
  "slots": {
   "freeze": {
    "source": "fx_status_freeze_r4_45801.png",
@@ -10,6 +10,18 @@
    "source": "fx_status_daze_r5_45901.png",
    "size": 128,
    "regrade": "key-rings.py REGRADE"
+  },
+  "slow": {
+   "source": ".scratch/status-ring/cpu/slow.png (tools/assets/status-ring/ring-proc.py)",
+   "size": 128
+  },
+  "tide": {
+   "source": ".scratch/status-ring/cpu/tide.png (ring-proc.py)",
+   "size": 128
+  },
+  "speed": {
+   "source": "fx_status_speed_r7i_47200_d0.4.png (ring-ctl.py), resized 1024->128 premultiplied Lanczos",
+   "size": 128
   }
  }
 }
