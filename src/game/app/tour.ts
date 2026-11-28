@@ -19,7 +19,9 @@ import { destroyGame, type GameHandle } from './game-handle';
 import { anySnag, firstRunSeen, isTouchFirst, markFirstRunSeen } from './first-run-hint';
 import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
+import { getPrefs } from '../platform/a11y/prefs';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
+import { mountWindupCue } from './tour-windup';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
@@ -102,7 +104,17 @@ function tourLaunch(
     replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
     onResult: (res) => { onResult(res.outcome === 'win'); },
   });
-  const rushed: ArenaLaunch = fight.stage.index === 0 && base.enemy ? { ...base, enemy: openingRush(base.enemy) } : base;
+  const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
+  const rushed: ArenaLaunch = rush
+    ? {
+        ...base,
+        enemy: rush,
+        arcadeView: (arena, v, alpha) => {
+          base.arcadeView?.(arena, v, alpha);
+          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion);
+        },
+      }
+    : base;
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
