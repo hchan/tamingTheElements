@@ -120,6 +120,7 @@
     "sprite-sheets.spec.ts": "P1",
     "stage-ambient.spec.ts": "P2",
     "stage-hazards.spec.ts": "P1",
+    "status-dot-hot.spec.ts": "P2",
     "status-fx.spec.ts": "P2",
     "status-ring.spec.ts": "P2",
     "storage-guards.spec.ts": "P0",

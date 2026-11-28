@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CueLimiter, STATUS_LOOKS, statusCue, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
+import { DOT_LOOP_STATUSES } from './status-dot-view';
+import { CueLimiter, KINDLED_LOOK, STATUS_LOOKS, statusCue, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
 
 const cur = (...rows: [string, number, number][]): Map<string, { payload: string; start: number; expire: number }> =>
   new Map(rows.map(([k, s, e]) => [k, { payload: k, start: s, expire: e }]));
@@ -18,6 +19,39 @@ describe('status looks', () => {
   it('marks FREEZE, SLOW and TIDE hostile only', () => {
     expect([5, 6, 9].every((i) => STATUS_LOOKS[i]?.hostile)).toBe(true);
     expect([1, 2, 3, 4, 7, 8].every((i) => !STATUS_LOOKS[i]?.hostile)).toBe(true);
+  });
+});
+
+describe('over-time and roster status looks (CC audit gaps 5-7)', () => {
+  const ids = [16, 17, 18, 19, 20];
+  it('gives thorns, wound, burning, venom and mending a muted colour, label and unique icon', () => {
+    const icons = new Set<string>();
+    for (let id = 1; id <= 20; id++) {
+      if (id >= 10 && id < 16) continue;
+      const l = STATUS_LOOKS[id];
+      expect(l?.label, String(id)).toBeTruthy();
+      icons.add((l?.icon ?? []).join(','));
+    }
+    expect(icons.size).toBe(14);
+    for (const id of ids) expect((STATUS_LOOKS[id]?.icon.length ?? 1) % 2).toBe(0);
+  });
+  it('marks wound, burning and venom hostile; thorns and mending friendly', () => {
+    expect([17, 18, 19].every((i) => STATUS_LOOKS[i]?.hostile)).toBe(true);
+    expect([16, 20].every((i) => !STATUS_LOOKS[i]?.hostile)).toBe(true);
+  });
+  it('plays a hit / cast voice for each', () => {
+    expect(statusCue(18, 'apply')).toEqual({ kind: 'hit', element: 'fire' });
+    expect(statusCue(20, 'expire')?.kind).toBe('click');
+    for (const id of ids) expect(statusCue(id, 'apply')?.element).toBeTruthy();
+  });
+  it('keeps the kindled prime hidden (no chip look, no sound) but drawn on the caster', () => {
+    expect(STATUS_LOOKS[15]).toBeUndefined();
+    expect(statusCue(15, 'apply')).toBeUndefined();
+    expect(KINDLED_LOOK.label).toBe('PRIME');
+    expect(DOT_LOOP_STATUSES.has(15)).toBe(true);
+  });
+  it('draws an in-world loop for every one of them and for guard', () => {
+    for (const id of [8, 15, ...ids]) expect(DOT_LOOP_STATUSES.has(id), String(id)).toBe(true);
   });
 });
 
