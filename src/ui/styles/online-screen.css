@@ -114,9 +114,9 @@
   font: inherit;
 }
 /* In a match the arena fills the viewport: the heading, intro and chat setting must not take layout space above #game. */
-#menu .menuPage.onlineQuick.onlineLive > h1,
-#menu .menuPage.onlineQuick.onlineLive > p.onlineIntro,
-#menu .menuPage.onlineQuick.onlineLive #quickChatSetting {
+#menu .onlineQuick.menuPage.onlineLive > h1,
+#menu .onlineQuick.menuPage.onlineLive > p.onlineIntro,
+#menu .onlineQuick.menuPage.onlineLive #quickChatSetting {
   display: none;
 }
 #menu .onlineQuick button.onlineBig {
