@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
@@ -32,3 +32,30 @@ Median hit distance over all hits: 32 px (wispera) to 123 px (sindarosa); p90 11
 - AI: let ranged heroes keep a preferred spacing (a band 300 to 600 px) and retreat when closer (check what the Arcade AI spacing in `src/core/agents/scripted-ai/arcade.ts` already does); measure with this probe (target: at least 25% of ranged hits beyond 320 px).
 - Design: shorten the field for ranged zoning, or give projectiles a finite range so close-range and far-range have different value.
 - Add a per-hero "distance of first hit" metric to `tools/sim/fun-metrics.ts` once the AI work lands, and gate the share beyond 320 px.
+
+## Findings 2026-11-28 (re-measure, main at SIM_VERSION 122)
+
+Measurement: `pnpm range:probe`, 4 seeds, all pairings of the 12 heroes in `RACES` (run-match.ts); the probe does not cover the other 12 roster24 heroes, so "24 heroes" is not measured yet. Ranged hits only, buckets from the probe table.
+
+| hero | ranged hits | <120 px | >320 px | >480 px |
+| --- | --- | --- | --- | --- |
+| rokcore | 1363 | 35% | 25% | 12% |
+| morblass | 1658 | 40% | 20% | 6% |
+| cyclonius | 1978 | 61% | 16% | 9% |
+| sindarosa | 699 | 54% | 12% | 3% |
+| fiara | 1386 | 67% | 10% | 3% |
+| ishimi | 1554 | 75% | 10% | 8% |
+| lavax | 1271 | 60% | 10% | 3% |
+
+Versus the 2026-11-12 table: the point-blank share fell from 69-87% to 35-75% and the share beyond 320 px rose from 0.5-3% to 10-25% (measurement; the earlier run used Arcade scripted AI level 3, this one the probe as it stands now, so the delta mixes AI and sim changes). Only rokcore reaches the 25% target. Median hit distance is 41 px (wispera, melee) to 180 px (sindarosa). Melee heroes still land 60-70% of melee hits under 120 px (curomo, echo, treenoc, wispera, pax).
+
+Overlap: `ranged-primary-spam.md` (brainstorm, no findings recorded) concerns cast mix (one shot for 85-99% of casts). Spacing and spam are linked (a spamming bot that stands close hits at point-blank), but this idea covers distance only; fix the AI spacing here and leave cooldown/second-slot design there.
+
+### Ranked proposal
+
+1. AI spacing band for ranged heroes (300-600 px preferred, retreat inside 150 px) in `src/core/agents/scripted-ai/arcade.ts`. Sim impact: yes, changes scripted-AI inputs, so SIM_VERSION bump, golden replays and balance baselines re-recorded (reason: AI behaviour). Target: >=25% of ranged hits beyond 320 px for cyclonius, fiara, ishimi, lavax, sindarosa.
+2. Extend the probe to all 24 heroes (tools only, no sim impact) so the target is checked on the whole roster.
+3. Add the per-hero ">320 px share" to `tools/sim/fun-metrics.ts` (tools only), gate after 1 lands.
+4. Finite projectile range or shorter field: design change touching ability data/arena size; sim and golden impact large, needs design call, do last.
+
+No src/core, golden or baseline change was made by this measurement.

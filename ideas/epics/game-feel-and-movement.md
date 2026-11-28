@@ -25,7 +25,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [melee-wall-hold-drawn-overlap](../brainstorm/melee-wall-hold-drawn-overlap.md): Melee wall hold and drawn overlap. The melee hold distance (32 px) is measured on sim boxes.
 - [hard-skew-rocks-big-heroes](../brainstorm/hard-skew-rocks-big-heroes.md): Hard skew still 0.92; rocks wall off big heroes. SIM 82/83 fixed the Hard stalemates (3 -> 0) but not the melee-vs-ranged skew (0.911 -> 0.921, spread 68pp).
 - [versus-local-closer-start](../brainstorm/versus-local-closer-start.md): Local Versus: closer start or auto-approach. A headless playthrough showed 800 ms of movement and 6 attacks leaving both heroes at 100%, because they start far apart.
-- [ranged-heroes-fight-at-melee-range](../brainstorm/ranged-heroes-fight-at-melee-range.md): Ranged heroes land their hits at point-blank range. Found with pnpm range:probe (tools/sim/range-probe.ts, docs/TESTING.md):
+- [ranged-heroes-fight-at-melee-range](../in-progress/ranged-heroes-fight-at-melee-range.md): Ranged heroes land their hits at point-blank range. Found with pnpm range:probe (tools/sim/range-probe.ts, docs/TESTING.md):
 - [ranged-primary-spam](../brainstorm/ranged-primary-spam.md): Ranged primary spam: 7 heroes cast one shot for 85-99% of casts. pnpm ability:usage flags Cyclonius wind-cone, Fiara fireball, Ishimi slime-blast, Lavax crimson-fire, Morblass icicles, Rokcore rock-pellet and Sindar
 - [tag-in-opacity-frozen-through-hit-stop](../done/tag-in-opacity-frozen-through-hit-stop.md): The 0.8 tag-in opacity stays frozen through hit-stop. A hero that tags in is drawn at 0.8 opacity for its entrance;
 - [manual-mode-pops-never-age](../done/manual-mode-pops-never-age.md): In ?manual=1 the white damage pops never age. With the driver paused (manual stepping) the shock layer's pops only advance when ageFx(true) is on, so a pop from a hit stays on screen at full alpha
@@ -53,7 +53,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GF-3 Ranged range keeping and local start
 
-- Members: [hard-skew-rocks-big-heroes](../brainstorm/hard-skew-rocks-big-heroes.md), [ranged-heroes-fight-at-melee-range](../brainstorm/ranged-heroes-fight-at-melee-range.md), [ranged-primary-spam](../brainstorm/ranged-primary-spam.md), [versus-local-closer-start](../brainstorm/versus-local-closer-start.md)
+- Members: [hard-skew-rocks-big-heroes](../brainstorm/hard-skew-rocks-big-heroes.md), [ranged-heroes-fight-at-melee-range](../in-progress/ranged-heroes-fight-at-melee-range.md), [ranged-primary-spam](../brainstorm/ranged-primary-spam.md), [versus-local-closer-start](../brainstorm/versus-local-closer-start.md)
 - Size: M
 - Shared files: src/core/agents/*, src/core/sim/*, src/core/data/*
 - Flags: SIM, PC
