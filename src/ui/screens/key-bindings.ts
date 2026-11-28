@@ -73,6 +73,38 @@ async function persist(store: SaveStore | undefined, bindings: Bindings): Promis
   }
 }
 
+function bindingTableShell(): HTMLTableElement {
+  const table = el('table', 'keyBindingTable');
+  const caption = el('caption', undefined, 'Game controls');
+  caption.className = 'srOnly';
+  table.append(caption);
+  const head = el('tr');
+  for (const h of ['Action', 'Key', 'Alternate key']) {
+    const th = el('th', undefined, h);
+    th.scope = 'col';
+    head.append(th);
+  }
+  const thead = el('thead');
+  thead.append(head);
+  table.append(thead);
+  return table;
+}
+
+function fixedKeysTable(): HTMLTableElement {
+  const system = el('table', 'keyBindingTable');
+  const sysCaption = el('caption', undefined, 'Fixed keys');
+  sysCaption.className = 'srOnly';
+  system.append(sysCaption);
+  for (const b of KEY_BINDINGS) {
+    const tr = el('tr');
+    const th = el('th', undefined, b.action);
+    th.scope = 'row';
+    tr.append(th, el('td', undefined, formatKeys(b.keys)));
+    system.append(tr);
+  }
+  return system;
+}
+
 type Capture = { action: GameAction; slot: number } | null;
 
 export function keyBindingsScreen(store?: SaveStore): Screen {
@@ -102,19 +134,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       );
       const status = el('div', 'menuStatus');
       status.setAttribute('role', 'status');
-      const table = el('table', 'keyBindingTable');
-      const caption = el('caption', undefined, 'Game controls');
-      caption.className = 'srOnly';
-      table.append(caption);
-      const head = el('tr');
-      for (const h of ['Action', 'Key', 'Alternate key']) {
-        const th = el('th', undefined, h);
-        th.scope = 'col';
-        head.append(th);
-      }
-      const thead = el('thead');
-      thead.append(head);
-      table.append(thead);
+      const table = bindingTableShell();
       const body = el('tbody');
       table.append(body);
 
@@ -244,17 +264,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         finish(null);
       });
 
-      const system = el('table', 'keyBindingTable');
-      const sysCaption = el('caption', undefined, 'Fixed keys');
-      sysCaption.className = 'srOnly';
-      system.append(sysCaption);
-      for (const b of KEY_BINDINGS) {
-        const tr = el('tr');
-        const th = el('th', undefined, b.action);
-        th.scope = 'row';
-        tr.append(th, el('td', undefined, formatKeys(b.keys)));
-        system.append(tr);
-      }
+      const system = fixedKeysTable();
       // Lazy: the gamepad section is its own chunk, fetched when this screen opens (keeps the menu entry small).
       const padSlot = el('div');
       void import('./pad-bindings-section').then((m) => {
