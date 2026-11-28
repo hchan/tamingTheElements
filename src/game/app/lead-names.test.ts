@@ -28,4 +28,24 @@ describe('leadAbilityNames', () => {
       expect(names?.[1].length).toBeGreaterThan(0);
     }
   });
+
+  it('names a hero without a Snag slot from its ability sprites (no "Snag" anywhere)', () => {
+    expect(leadAbilityNames('fiara')).toEqual(['Fire Heal', 'Fireball']);
+    expect(leadAbilityNames('sindarosa')).toEqual(['Blast', 'Flame']);
+  });
+
+  it('puts the Snag label on slot 1 for curomo and slot 0 for echo, keeping the other slot named', () => {
+    expect(leadAbilityNames('curomo')).toEqual(['Ice Shock', 'Snag']);
+    expect(leadAbilityNames('echo')).toEqual(['Snag', 'Hurricane']);
+  });
+
+  it('falls back to "Second attack" when the second slot has no ability definition', () => {
+    const names = leadAbilityNames('dummy');
+    expect(names?.[1]).toBe('Second attack');
+    expect(names?.[0]).not.toBe('Second attack');
+  });
+
+  it('returns undefined for an empty hero id', () => {
+    expect(leadAbilityNames('')).toBeUndefined();
+  });
 });
