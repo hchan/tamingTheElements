@@ -13,6 +13,7 @@ import {
   AVOID_PAD, BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan,
   type BandSlot, type BandWindow, type Rect, type Span,
 } from './super-band';
+import { fitInBox } from './super-fit';
 import { NAME_SAFE_W, PORTRAIT_PX, PORTRAIT_X, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect } from './super-layout';
 import { superBandSlot } from './super-slot';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
@@ -245,7 +246,8 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     };
     for (const o of [parts.dim, parts.band, parts.edges, parts.name, parts.sub]) o.setScale(v.scale);
     parts.glow.setScale(v.scale);
-    parts.portrait.setDisplaySize(PORTRAIT_PX * bandK * v.scale, PORTRAIT_PX * bandK * v.scale);
+    const fit = fitInBox(parts.portrait.frame.realWidth, parts.portrait.frame.realHeight, PORTRAIT_PX * bandK * v.scale);
+    parts.portrait.setDisplaySize(fit.w, fit.h);
     put(parts.dim, -WIDE_SIDE, 0, Math.min(1, frame.dim * DIM_GAIN));
     put(parts.band, dx - WIDE_SIDE, bandY, frame.bandAlpha * BAND_OPACITY);
     put(parts.edges, dx, bandY, frame.bandAlpha);
@@ -344,7 +346,9 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
         const x = ((h >>> 16) % (LOGICAL_WIDTH - len));
         parts.edges.fillStyle(tint, 0.22).fillRect(x, y, len, 2);
       }
-      parts.portrait.setTexture(img.texture.key, img.frame.name).setDisplaySize(PORTRAIT_PX * k, PORTRAIT_PX * k).setFlipX(img.flipX);
+      parts.portrait.setTexture(img.texture.key, img.frame.name).setFlipX(img.flipX);
+      const fit = fitInBox(img.frame.realWidth, img.frame.realHeight, PORTRAIT_PX * k);
+      parts.portrait.setDisplaySize(fit.w, fit.h);
       pcx = portraitCx(side, k);
       let safe = Math.min(NAME_SAFE_W, 2 * nameHalfWidth(bandY, ext, avoid));
       nameCx = LOGICAL_WIDTH / 2;
