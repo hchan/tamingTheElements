@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (assist call state, AI; SIM_VERSION bump) | size: large | blocked-by: FUN-DESIGN section; mvc-variable-assist shares the design
 ---
 
 # Assist calls and tag combos

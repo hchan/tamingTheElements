@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (bench regen rule, SIM_VERSION bump; goldens/balance) | size: medium | blocked-by: none (3v3 shipped); select screen is src/ui
 ---
 
 # Bench regen and team select

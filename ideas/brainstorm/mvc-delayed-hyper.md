@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (super chaining, meter cost; SIM_VERSION bump) | size: medium | blocked-by: mvc-team-meter-and-dhc (shared meter design)
 ---
 
 # Delayed hyper combos

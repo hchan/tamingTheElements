@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (launcher move data, SIM_VERSION bump; goldens/balance) | size: medium | blocked-by: none (juggle limit and combo cap shipped)
 ---
 
 # Launchers and air combos

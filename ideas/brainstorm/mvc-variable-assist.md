@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (assist moves, risky; SIM_VERSION bump; goldens/balance) | size: large | blocked-by: FUN-DESIGN section and AI use
 ---
 
 # Assist buttons (alpha, beta, gamma)
