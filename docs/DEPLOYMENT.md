@@ -52,7 +52,8 @@ corepack pnpm deploy:pages             # same, then publish to the gh-pages bran
   engines launch; `test:browser` runs per launchable engine (Chromium, Firefox, WebKit) and any engine that cannot launch is
   reported as SKIP with the reason, never silently. The `coverage` job is not part of it (`pnpm test:coverage` runs it).
 - `deploy:pages` refuses a dirty working tree and a HEAD that is not already on `origin/main`. It runs `e2e:pages`, which builds
-  `dist-pages` with `VITE_BASE=/tamingTheElements/` (as `pages-build` does) and smoke-tests it, then makes a throwaway orphan
+  `dist-pages` with `VITE_BASE=/tamingTheElements/` (as `pages-build` does) and smoke-tests it (the router may run that on the PC, so its
+  result is only a smoke verdict), then rebuilds `dist-pages` locally with `vite build` and makes a throwaway orphan
   commit under `~/claudetmp/` containing only the built files plus an empty `.nojekyll`, message `Deploy <sha> (<version>)`,
   and runs `git push --force origin HEAD:gh-pages`. Force-push is allowed for the hard-coded `gh-pages` branch only; any other
   target is refused.

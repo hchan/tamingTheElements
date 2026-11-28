@@ -59,6 +59,12 @@ export const isGateNeutralPath = (f: string): boolean => f === STATUS_FILE || f.
  */
 export const pathsBeyondLongGate = (changed: readonly string[]): string[] => changed.filter((f) => f !== '' && !isGateNeutralPath(f));
 
+/**
+ * `vite build` argv for the local rebuild that deploy:pages publishes. `e2e:pages` may run on the PC (tools/ci/e2e-route.ts), so the
+ * local `dist-pages` is not guaranteed to come from this checkout; deploy always rebuilds it here and ignores the routed build.
+ */
+export const localBuildArgs = (viteBin: string): string[] => [viteBin, 'build', '--mode', 'production', '--outDir', BUILD_DIR, '--base', '/tamingTheElements/', '--emptyOutDir'];
+
 export const commitMessage = (sha: string, version: string): string => `Deploy ${sha} (${version})`;
 
 export function pushArgs(branch: string): string[] {
@@ -108,8 +114,9 @@ function main(): void {
   const sha = git(['rev-parse', '--short', 'HEAD']);
   const version = (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version;
 
-  // e2e:pages builds dist-pages with VITE_BASE=/tamingTheElements/ (same as the workflow) and smoke-tests it.
+  // e2e:pages smoke-tests the subpath layout (possibly on the PC); the published files are always rebuilt locally below.
   run(['corepack', 'pnpm', 'e2e:pages']);
+  run([process.execPath, ...localBuildArgs(join('node_modules', 'vite', 'bin', 'vite.js'))]);
   if (!existsSync(join(BUILD_DIR, 'index.html'))) throw new Error(`${BUILD_DIR}/index.html missing after build.`);
 
   const scratch = join(homedir(), 'claudetmp');

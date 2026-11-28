@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, parseCliArgs as parseDeploy, pushArgs } from '../../tools/ci/deploy-pages';
+import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, localBuildArgs, parseCliArgs as parseDeploy, pushArgs } from '../../tools/ci/deploy-pages';
 import { loadReport, summarize } from '../../tools/ci/e2e-flake';
 import { exitCodeFor, formatSummary, parseCliArgs as parseCi, planSteps } from '../../tools/ci/local-ci';
 
@@ -54,6 +54,11 @@ describe('deploy:pages', () => {
     expect(() => { assertCleanTree(''); }).not.toThrow();
     expect(() => { assertPushed(false); }).toThrow(/not pushed/);
     expect(() => { assertPushed(true); }).not.toThrow();
+  });
+
+  it('always rebuilds dist-pages locally for the Pages subpath', () => {
+    const a = localBuildArgs('vite.js');
+    expect(a).toEqual(expect.arrayContaining(['build', '--outDir', 'dist-pages', '--base', '/tamingTheElements/', '--emptyOutDir']));
   });
 
   it('formats the commit message', () => {
