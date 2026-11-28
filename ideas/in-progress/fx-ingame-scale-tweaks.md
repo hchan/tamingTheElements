@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-26
 ---
 
@@ -22,3 +22,5 @@ Note the melee fx sprite is stretched over the sim hit box (70x80 for forge-gore
 - kindrel cinderSpray (1.5x, alpha 1.0, additive) and glimmaw abyssFlash (1.8x, additive, alpha 0.9) shipped in `src/game/views/fx-draw-tweaks.ts`; art-director approved both (4 each).
 - kindrel emberBite PARKED after 2 failed render-only rounds (3 east, 2 west: still scattered sparks, near invisible facing left); it draws exactly as shipped. Next method (new procedural effect, not a scale tweak), per the director: a jaw crescent of two fang wedges with a near-black 0x2a0e05 rim, offset ~72 px ahead along the heading, scale ~2.6, a 3-4 frame snap-shut with an 80 ms hold.
 - Still open from this idea: brazgor forgeGore rotation/offset, abyssor abyssalPull contrast, hyalia stingingFilament diagnosis.
+
+Status: partly built: cinderSpray 1.5x, abyssFlash 1.8x and abyssalPull fx merged (19349816f, 3128ac841); emberBite parked; forgeGore and stingingFilament unverified.

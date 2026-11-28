@@ -17,4 +17,4 @@ Related: [hero-rigs](hero-rigs.md).
 
 ## Rigging note (2026-11-16)
 
-Rigging refinement is a standing backlog (see hero-rigs.md); roster24 heroes need rigs before idle life ([idle-element-auras](idle-element-auras.md)) can cover them.
+Rigging refinement is a standing backlog (see hero-rigs.md); roster24 heroes need rigs before idle life ([idle-element-auras](../in-progress/idle-element-auras.md)) can cover them.

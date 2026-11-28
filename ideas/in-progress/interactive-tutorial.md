@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-19
 ---
 
@@ -15,10 +15,12 @@ Owner wants Help to teach by doing: click action 1 and see it hit a dummy, see t
   - Persist `tutorialDone` (settings, async IndexedDB save; wait for navigation to `#main` in tests) so the menu can stop nudging after completion.
   - Escape handling: leave the lesson back to Help without losing progress or leaking the game instance (wait on `__TTE__.settled()`).
   - Ring for Melee: show the reach ring on the dummy lesson so the player sees why Melee needs closeness.
-  - Per-hero lessons: see [per-hero-ability-tutorials](per-hero-ability-tutorials.md); the shared lessons here are its "ability basics" layer.
+  - Per-hero lessons: see [per-hero-ability-tutorials](../brainstorm/per-hero-ability-tutorials.md); the shared lessons here are its "ability basics" layer.
 
 ## Acceptance sketch
 
 - Each lesson waits for the player action, shows the key prompt, and can be skipped.
 - Player-facing words follow the menu rules (Snag, never Capture or ruleset).
 - e2e: smoke path through the lessons plus a persistence check after reload.
+
+Status: partly built: slice 1 merged (#tutorial route, src/game/app/tutorial*.ts); persistence, Escape handling, melee ring and per-hero lessons remain.

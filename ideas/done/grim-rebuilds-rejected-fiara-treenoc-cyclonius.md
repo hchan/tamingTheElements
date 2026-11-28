@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-15
 ---
 
@@ -19,3 +19,5 @@ Lessons for any future redo of these three:
 - Needs an explicit owner yes on a side-by-side with the legacy portrait before replacing a hero's art.
 
 Status: brainstorm only; nothing planned.
+
+Closed as stale: decision record, the rejected rebuilds were already reverted (originals restored) (triaged 2026-11-27)

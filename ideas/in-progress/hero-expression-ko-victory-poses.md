@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-16
 ---
 
@@ -10,7 +10,7 @@ Goal: per-hero hurt, angry and smug expression variants for portraits, plus a KO
 Why: heroes currently only show a neutral portrait; KO and win moments lack character (see [sf-win-quotes](../in-progress/sf-win-quotes.md), [round-result-banner](../in-progress/round-result-banner.md)).
 
 - Size: L (24 heroes, 2-3 images each).
-- Dependencies: final portraits and rigs ([hero-rigs](hero-rigs.md), [roster24-art-redo](roster24-art-redo.md)); feeds [splash-and-montage-art](splash-and-montage-art.md).
+- Dependencies: final portraits and rigs ([hero-rigs](../brainstorm/hero-rigs.md), [roster24-art-redo](../brainstorm/roster24-art-redo.md)); feeds [splash-and-montage-art](../brainstorm/splash-and-montage-art.md).
 - GPU-suitable: yes (image generation plus cleanup), consistency checked against the originals.
 - Owner-gated: yes (art look; show a sheet first).
 
@@ -30,3 +30,5 @@ Rig-only stills failed the art-director (Fiara REVISE, Cyclonius REJECT), so Fia
 
 Method probe on Kindrel and Nykra (hurt/angry/smug expressions), whole-sprite i2i at denoise 0.35-0.45: art-director REVISE 2 on both (verdict `.claude/worktrees/gpu-job-server/.scratch/expr-probe/approval.json`): the expression does not appear at a denoise that keeps the design, because the face is about 5% of the sprite. Not viable for a bulk run (rule 13, rule 14).
 Remaining routes (neither needed for playability): (a) head-only inpaint at 2x crop or canny ControlNet with a free head region, which needs a tool the GPU queue does not have (a `tools/gpu-queue` change); (b) procedural rig edits on our side (head swap frame, squint overlay, ear rotation) driven by the hurt/KO/victory states. Coordinator decision (owner delegated game decisions): PARKED, no GPU slot; revisit only after the 24 heroes' ability/KO/victory presentation is finished. If revisited, start with (b) on one hero (Kindrel) as a Phaser/CSS overlay with a real-game screenshot to the art-director.
+
+Status: partly built: pilot pose contact sheet (e0cbd40f3), KO and victory stills for several heroes in public/assets/img/ko and victory; expression variants parked (43ac44558); remaining heroes outstanding.

@@ -5,11 +5,11 @@ added: 2026-11-18
 
 # roster24: GPU queue (Glimmaw ControlNet + painted candidates) and contact-sheet plan
 
-Owner, 2026-11-18 ("you decide"): Glimmaw ControlNet download approved; rig method for roster24 = same rigged-and-baked approach as Fiara ([hero-rigs](hero-rigs.md), [blender-rigging-pilot](blender-rigging-pilot.md)), but NOTHING is rigged yet: only cleaned candidates, shown in chat first. Everything stays behind `?ff=roster24`, `RELEASED_CHARACTERS` unchanged. GPU use: all day, one job at a time, more at night.
+Owner, 2026-11-18 ("you decide"): Glimmaw ControlNet download approved; rig method for roster24 = same rigged-and-baked approach as Fiara ([hero-rigs](hero-rigs.md), [blender-rigging-pilot](../in-progress/blender-rigging-pilot.md)), but NOTHING is rigged yet: only cleaned candidates, shown in chat first. Everything stays behind `?ff=roster24`, `RELEASED_CHARACTERS` unchanged. GPU use: all day, one job at a time, more at night.
 
 ## Tools (all in `tools/assets/roster24-art/`)
 
-- `gpu-queue.py`: runs in WSL on the 4060 PC (SDXL base 1024, 28 steps, `--offload`, per the routing rule in [gpu-vs-mac-bakeoff](gpu-vs-mac-bakeoff.md)). Guards: flock (one queue per dir), refuses to start if another GPU process exists, waits while GPU temp is 80 C or more (up to 10 min) and aborts above 83 C, aborts if MemAvailable is under 4 GB, jobs with `"bulk": true` only run 23:00-07:00 local unless `--now`. Resumable (skips existing images). Kinds: `t2i` and `cn` (Canny ControlNet, `diffusers/controlnet-canny-sdxl-1.0` fp16, cached on the PC since 2026-11-18).
+- `gpu-queue.py`: runs in WSL on the 4060 PC (SDXL base 1024, 28 steps, `--offload`, per the routing rule in [gpu-vs-mac-bakeoff](../in-progress/gpu-vs-mac-bakeoff.md)). Guards: flock (one queue per dir), refuses to start if another GPU process exists, waits while GPU temp is 80 C or more (up to 10 min) and aborts above 83 C, aborts if MemAvailable is under 4 GB, jobs with `"bulk": true` only run 23:00-07:00 local unless `--now`. Resumable (skips existing images). Kinds: `t2i` and `cn` (Canny ControlNet, `diffusers/controlnet-canny-sdxl-1.0` fp16, cached on the PC since 2026-11-18).
 - `make-queues.py`: builds `queue-glimmaw-cn.json` (12 images, any time) and `queue-night.json` (bulk, 112 images: 16 more Glimmaw ControlNet + 8 painted candidates for each of the 12 heroes from the `~/claudetmp/concepts-new12/gen.py` prompts).
 - `make-glimmaw-control.py`: draws the anglerfish line control image (lure on a stalk, facing right), because plain text never produced the lure (0 of 30+ tries).
 - `run-queue.sh`: WSL entry point. Run it in the FOREGROUND of an ssh call (kept alive with `run_in_background` on the Mac); background jobs die with the ssh session.

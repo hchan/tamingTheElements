@@ -25,4 +25,4 @@ Next:
 - Pass 3: retire the superseded `rig-gen` scripts for converted heroes, then move this idea to done.
 
 Related: [bigger-hero-sprites](bigger-hero-sprites.md), [portraits-from-baked-sheets](portraits-from-baked-sheets.md),
-[hero-rigs](../brainstorm/hero-rigs.md), [qa-hero-scale-small](../brainstorm/qa-hero-scale-small.md).
+[hero-rigs](../brainstorm/hero-rigs.md), [qa-hero-scale-small](../done/qa-hero-scale-small.md).
