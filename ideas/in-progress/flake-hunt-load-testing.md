@@ -15,4 +15,10 @@ Ranked steps:
 
 Status: partly built: tools/ci/flake-ledger.ts and tools/ci/flake-hunt.ts exist (b861b78d); remains: the 20x repeat on current reds and the nightly slice after the 23:00 full run.
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+## Plan (2026-11-28 scope check)
+
+Scope: no further code slice. Steps 2-4 are built: `tools/ci/flake-ledger.ts`, `tools/ci/flake-hunt.ts` (`pnpm flake:hunt`), `tools/ci/nightly-flake.ts` (opt-in 00:30 slice, skip guards, `--dry-run` default; `tests/repo/nightly-flake.test.ts`), documented in docs/TESTING.md and REPO-MAP.
+Remaining (operational, no repo code, coordinator/PC only):
+1. Run `pnpm e2e:flake --repeat 20` on the currently red specs on the PC; fix or record per docs/TESTING.md, then `pnpm flake:hunt` once to seed the ledger.
+2. Enable the nightly slice: `pnpm nightly:install --with-flake`, then create `.claude/flake-nightly.on` (leaves dry-run).
+3. Add the one-line etiquette entry to CLAUDE.md (shared file, coordinator only).
