@@ -1,0 +1,78 @@
+/**
+ * Pool refill helpers (pure, no git): `pickNext` for `pool:check --next` and the efficiency log behind `pnpm pool:log` /
+ * `pool:check --report`. Log = JSONL `<git common dir>/tte-gate/pool-log.jsonl` (append-only, no host data).
+ */
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { ReadyRow } from './coord-state';
+
+export const POOL_LOG = 'pool-log.jsonl';
+export const REPORT_WINDOW_MS = 24 * 3600_000;
+
+/** First ready entry whose verdict is launchable (code 0); `verdict` wraps the done + claim checks. */
+export function pickNext(rows: readonly ReadyRow[], verdict: (r: ReadyRow) => number): ReadyRow | undefined {
+  return rows.find((r) => verdict(r) === 0);
+}
+
+export interface PoolLogEntry {
+  ts: number; slug: string; toolCalls: number; files: number; checks: string; alreadyDone: boolean; outcome: string;
+}
+
+export const poolLogPath = (common: string): string => join(common, 'tte-gate', POOL_LOG);
+
+export function appendPoolLog(common: string, e: PoolLogEntry): void {
+  mkdirSync(join(common, 'tte-gate'), { recursive: true });
+  appendFileSync(poolLogPath(common), `${JSON.stringify(e)}\n`);
+}
+
+export function readPoolLog(common: string): PoolLogEntry[] {
+  const p = poolLogPath(common);
+  if (!existsSync(p)) return [];
+  const out: PoolLogEntry[] = [];
+  for (const line of readFileSync(p, 'utf8').split('\n')) {
+    try { if (line.trim()) out.push(JSON.parse(line) as PoolLogEntry); } catch { /* skip bad line */ }
+  }
+  return out;
+}
+
+const median = (xs: number[]): number => {
+  if (!xs.length) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = s.length >> 1;
+  return s.length % 2 ? (s[m] as number) : ((s[m - 1] as number) + (s[m] as number)) / 2;
+};
+
+export interface PoolReport { launches: number; duplicates: number; dupRate: number; medianToolCalls: number; medianFiles: number }
+
+/** Last 24 h. A duplicate is `alreadyDone` or outcome `dup`. */
+export function poolReport(entries: readonly PoolLogEntry[], now: number): PoolReport {
+  const w = entries.filter((e) => now - e.ts <= REPORT_WINDOW_MS);
+  const duplicates = w.filter((e) => e.alreadyDone || e.outcome === 'dup').length;
+  return {
+    launches: w.length, duplicates, dupRate: w.length ? Math.round((duplicates / w.length) * 100) / 100 : 0,
+    medianToolCalls: median(w.map((e) => e.toolCalls)), medianFiles: median(w.map((e) => e.files)),
+  };
+}
+
+/** Parses `<slug> --tool-calls N --files N --checks a,b --already-done y|n --outcome merged|abandoned|dup`. */
+export function parseLogArgs(argv: readonly string[], now: number): PoolLogEntry | undefined {
+  let slug: string | undefined;
+  const e: PoolLogEntry = { ts: now, slug: '', toolCalls: 0, files: 0, checks: '', alreadyDone: false, outcome: 'merged' };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i] as string;
+    const v = argv[i + 1];
+    if (a === '--tool-calls' || a === '--files') {
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0) return undefined;
+      if (a === '--files') e.files = n; else e.toolCalls = n;
+      i++;
+    } else if (a === '--checks' && v !== undefined) { e.checks = v; i++; }
+    else if (a === '--already-done' && v !== undefined) { e.alreadyDone = v === 'y'; i++; }
+    else if (a === '--outcome' && v !== undefined) { e.outcome = v; i++; }
+    else if (!a.startsWith('--') && !slug) slug = a;
+    else return undefined;
+  }
+  if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
+  e.slug = slug;
+  return e;
+}

@@ -1,5 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
+ * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0) or `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
@@ -9,7 +10,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { coordDir, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
+import { pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -124,9 +127,22 @@ function main(): number {
     console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
     return 0;
   }
+  if (process.argv[2] === '--report') {
+    console.log(JSON.stringify(poolReport(readPoolLog(common), Date.now())));
+    return 0;
+  }
+  if (process.argv[2] === '--next') {
+    const claims = readClaims(lockRootFor(common), Date.now());
+    const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
+      const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
+      return doneReason(r.slug, r.probe, git, existsSync) ? EXIT_DONE : lockVerdict(b, claims).code;
+    });
+    console.log(next ? next.slug : 'none');
+    return next ? 0 : 1;
+  }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --next | --report');
     return 2;
   }
   const root = lockRootFor(common);
