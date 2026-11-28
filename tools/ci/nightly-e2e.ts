@@ -18,7 +18,7 @@ import { readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, notRunStatus, parseRawId, parseResults, pendingStatus, prevTotalFromHistory, validateStatus, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, notRunStatus, parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -148,7 +148,7 @@ export function collect(d: Deps): number {
   const logs = existsSync(logDir) ? readdirSync(logDir).filter((f) => /^e2e-server.*\.log$/.test(f)).map((f) => readFileSync(join(logDir, f), 'utf8')) : [];
   const hp = historyPath(d.statusDir);
   const hist = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs));
+  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact));
   writeStatus(d.statusDir, next);
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   return 0;
