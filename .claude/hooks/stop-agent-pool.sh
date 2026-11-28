@@ -28,8 +28,10 @@ case "$batt" in ''|*[!0-9]*) ;; *) [ "$batt" -lt 10 ] && exit 0;; esac
 n=0
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
-  c=$(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -3 2>/dev/null | wc -l)
-  n=$((n+c))
+  # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
+  for f in $(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -3 2>/dev/null); do
+    tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' || n=$((n+1))
+  done
 done
 if [ "$n" -lt "$target" ]; then
   echo "Agent pool looks low (~$n of $target of this session's agents still writing; planners do not count). Run pnpm pool:check --next and launch the top entry (Sonnet builder, own worktree + E2E_PORT); if the ready queue is empty, scope new ideas from ideas/brainstorm by size per CLAUDE.md. If ideas are genuinely exhausted or blocked, say so and stop." >&2
