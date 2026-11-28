@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -12,3 +12,7 @@ All add a warning in tools/ci/size-check.ts when dist/ is older than src/, with 
 - wt-idea-ship16 (31b88094): same idea, unqueued. Duplicate: yes.
 
 Next step: merge ship1 via merge:queue. Drop ship11 and ship16 (duplicate).
+
+## What shipped
+
+`staleDistWarning` and `newestMtime` are on main in tools/ci/size-check.ts (warns when dist/index.html is older than src/), with tests in tests/repo/size-check.test.ts. Nothing left to merge; the ship1/ship11/ship16 branches can be dropped.
