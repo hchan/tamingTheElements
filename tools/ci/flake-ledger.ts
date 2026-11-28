@@ -2,6 +2,7 @@
 // tools/ci/flake-ledger.json (committed, small). `tsx tools/ci/flake-ledger.ts merge <summary.json...>` updates it.
 // Pure functions are exported; only main() touches the disk and the clock. Used by flake-hunt.ts to pick slices.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { recordAndFile } from './flake-idea';
 
 export interface SummaryRow {
   key: string;
@@ -67,10 +68,16 @@ function main(): void {
   if (cmd !== 'merge' || files.length === 0) throw new Error('usage: flake-ledger.ts merge <summary.json...>');
   let ledger: Ledger = existsSync(LEDGER_PATH) ? (JSON.parse(readFileSync(LEDGER_PATH, 'utf8')) as Ledger) : {};
   const now = new Date().toISOString();
-  for (const f of files) ledger = mergeSummary(ledger, JSON.parse(readFileSync(f, 'utf8')) as SummaryRow[], now);
+  const night: SpecStat[] = [];
+  for (const f of files) {
+    const rows = JSON.parse(readFileSync(f, 'utf8')) as SummaryRow[];
+    ledger = mergeSummary(ledger, rows, now);
+    night.push(...rollUp(mergeSummary({}, rows, now)));
+  }
   const sorted = Object.fromEntries(Object.entries(ledger).sort(([a], [b]) => (a < b ? -1 : 1)));
   writeFileSync(LEDGER_PATH, `${JSON.stringify(sorted, null, 2)}\n`);
   process.stdout.write(`ledger: ${String(Object.keys(sorted).length)} tests\n`);
+  for (const f of recordAndFile(rollUp(Object.fromEntries(night.map((s) => [s.spec, { runs: s.runs, passes: s.passes, lastRun: now, p90Ms: s.p90Ms }]))), now)) process.stdout.write(`filed ${f}\n`);
 }
 
 if (process.argv[1]?.endsWith('flake-ledger.ts')) main();
