@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, emittersFrozen, hash2, kindBudget, steadyCount, texturePixels } from './weather-particles';
+import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, emittersFrozen, hash2, hazeFilterStrength, kindBudget, steadyCount, texturePixels } from './weather-particles';
 
 const sat = (c: number): number => {
   const r = (c >> 16) & 255;
@@ -87,5 +87,18 @@ describe('weather emitters while paused', () => {
     expect(emittersFrozen(18, 20)).toBe(false);
     expect(emittersFrozen(19, 20)).toBe(true);
     expect(emittersFrozen(20, 20)).toBe(true);
+  });
+});
+
+describe('hazeFilterStrength', () => {
+  it('is 0 for no weather, Eclipse, unknown kinds and reduced motion', () => {
+    expect(hazeFilterStrength(0, false)).toBe(0);
+    expect(hazeFilterStrength(-1, false)).toBe(0);
+    expect(hazeFilterStrength(LAYERS.length + 3, false)).toBe(0);
+    for (let k = 1; k < LAYERS.length; k++) expect(hazeFilterStrength(k, true)).toBe(0);
+    LAYERS.forEach((l, k) => { if (l.length === 0) expect(hazeFilterStrength(k, false)).toBe(0); });
+  });
+  it('is a small positive strength for every kind with layers', () => {
+    LAYERS.forEach((l, k) => { if (k > 0 && l.length > 0) expect(hazeFilterStrength(k, false)).toBeGreaterThan(0); });
   });
 });

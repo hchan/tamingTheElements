@@ -177,3 +177,9 @@ export function texturePixels(id: WeatherTex): Uint8ClampedArray {
   }
   return px;
 }
+
+/** Blur strength for the haze layer's Phaser filter (0 = no filter): soft for rain and sun, a little more for the fast dust and wind hazes; none for no weather, Eclipse and reduced motion. */
+export function hazeFilterStrength(kind: number, reducedMotion: boolean): number {
+  if (reducedMotion || kind < 1 || kind >= LAYERS.length || LAYERS[kind]?.length === 0) return 0;
+  return kind >= 3 ? 1.5 : 1;
+}

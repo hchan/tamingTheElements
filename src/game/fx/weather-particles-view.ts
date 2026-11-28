@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { WEATHER_TEXTURES, activeLayers, texturePixels, TEX_SIZE, type Range, type WeatherLayer, type WeatherTex } from './weather-particles';
+import { WEATHER_TEXTURES, activeLayers, hazeFilterStrength, texturePixels, TEX_SIZE, type Range, type WeatherLayer, type WeatherTex } from './weather-particles';
 
 /**
  * Phaser side of the weather particle art pass (view only; pure rules and tables in `weather-particles.ts`): per element
@@ -54,6 +54,20 @@ export function emitterConfig(l: WeatherLayer, w: number): Phaser.Types.GameObje
   return cfg;
 }
 
+/** Soft blur on a haze emitter via the Phaser 4 filter list; silently skipped when the renderer has no filter support (Canvas). */
+export function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, strength: number): void {
+  if (strength <= 0) return;
+  try {
+    const o = e as unknown as { enableFilters?: () => unknown; filters?: { internal?: { addBlur?: (q: number, x: number, y: number, s: number) => unknown } } };
+    if (typeof o.enableFilters !== 'function') return;
+    o.enableFilters();
+    o.filters?.internal?.addBlur?.(0, 2, 2, strength);
+  } catch (err) {
+    console.debug('haze blur unavailable', err);
+    /* no filter support: keep the unfiltered haze */
+  }
+}
+
 export interface WeatherParticles {
   /** Runs the emitters for weather `kind` (0 none) at once, or stops and clears them; no-op when `kind` is unchanged. */
   set(kind: number, reduced: boolean, playfieldW: number): void;
@@ -86,6 +100,7 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
       ensureTextures(scene);
       for (const l of layers) {
         const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w)).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
+        if (l.depth === 'back') softenHaze(e, hazeFilterStrength(kind, reduced));
         e.start(l.advance);
         if (frozen) e.pause();
         emitters.push(e);
