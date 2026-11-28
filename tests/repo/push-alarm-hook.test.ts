@@ -35,7 +35,7 @@ function fixture(o: Opts = {}): string {
   git(repo, 'update-ref', 'refs/remotes/origin/main', o.ahead === false ? 'HEAD' : 'HEAD~1');
   const moved = Math.floor(T(o.moved ?? '2026-11-27T02:05:00Z') / 1000);
   mkdirSync(join(repo, '.git/logs/refs/remotes'), { recursive: true });
-  writeFileSync(join(repo, '.git/logs/refs/remotes/origin/main'), `0 0 t <t@t> ${moved} +0000\tfetch: x\n`);
+  writeFileSync(join(repo, '.git/logs/refs/remotes/origin/main'), `0 0 t <t@t> ${String(moved)} +0000\tfetch: x\n`);
   if (o.status !== undefined) {
     mkdirSync(join(repo, '.git/tte-gate'), { recursive: true });
     writeFileSync(join(repo, '.git/tte-gate', o.statusFile ?? 'nightly-fix-status.json'), typeof o.status === 'string' ? o.status : JSON.stringify(o.status));
