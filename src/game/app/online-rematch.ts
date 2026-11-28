@@ -1,8 +1,10 @@
 /**
- * Online "Play again with the same opponent" (ideas/in-progress/online-quick-rematch.md): the pure client-side state machine.
- * No DOM, no network, no clock of its own (the caller passes `nowMs`). The wire is behind `RematchTransport`; the real frame is the
- * backend's and not final, so only this seam exists. Words: "Play again" only.
+ * Online "Play again with the same opponent" (ideas/in-progress/online-quick-rematch.md): the pure client-side state machine plus
+ * `RematchWire`, which binds it to relay frames 0x28/0x29 (docs/ONLINE-PROTOCOL.md 4c). No DOM, no clock of its own (the caller
+ * passes `nowMs`). Words: "Play again" only.
  */
+import { REMATCH_NO_REMATCH, decodeRematchNotice, encodeRematchOffer, rematchSupported } from '../net/ws/rematch-protocol';
+
 export type RematchPhase =
   /** Results shown, nothing pressed. */
   | 'idle'
@@ -117,4 +119,43 @@ export class RematchFlow {
     if (r.send === 'withdraw') this.net.sendWithdraw();
     if (next !== this.state) { this.state = next; this.onChange(next); }
   }
+}
+
+/** What the wire needs from the socket: send one binary frame (false when the link is down). */
+export interface RematchWireSocket { send(frame: Uint8Array): boolean }
+
+/**
+ * Binds a RematchFlow to the relay frames (docs/ONLINE-PROTOCOL.md 4c). With the caps bit clear the offer is never sent (the relay
+ * would close 4001): `sendOffer` fails, so the flow ends as 'send-failed' and the caller re-queues normally.
+ * The caller routes inbound frames: `onFrame` for 0x29, `onError` for ERROR codes, `onMatchStart` for MATCH_START.
+ */
+export class RematchWire implements RematchTransport {
+  readonly flow: RematchFlow;
+  private readonly supported: boolean;
+  constructor(private readonly sock: RematchWireSocket, caps: number, onChange: (s: RematchState) => void, private readonly now: () => number) {
+    this.supported = rematchSupported(caps);
+    this.flow = new RematchFlow(this, onChange);
+  }
+  /** False when the relay has no rematch: hide the button. */
+  get available(): boolean { return this.supported; }
+  sendOffer(): boolean { return this.supported && this.sock.send(encodeRematchOffer(true)); }
+  sendWithdraw(): void { if (this.supported) this.sock.send(encodeRematchOffer(false)); }
+  again(): void { this.flow.feed({ kind: 'again' }, this.now()); }
+  leave(): void { this.flow.feed({ kind: 'leave' }, this.now()); }
+  tick(): void { this.flow.feed({ kind: 'tick' }, this.now()); }
+  /** A binary frame from the relay; returns true when it was a REMATCH_NOTICE. */
+  onFrame(frame: Uint8Array): boolean {
+    const n = decodeRematchNotice(frame);
+    if (n === undefined) return false;
+    this.flow.feed({ kind: n === 'peerOffered' ? 'peerOffer' : n === 'peerWithdrew' ? 'peerDeclined' : 'peerLeft' }, this.now());
+    return true;
+  }
+  /** An untagged ERROR code; 0x000F no-rematch ends the offer. Returns true when handled. */
+  onError(code: number): boolean {
+    if (code !== REMATCH_NO_REMATCH) return false;
+    this.flow.feed({ kind: 'peerDeclined' }, this.now());
+    return true;
+  }
+  /** MATCH_START arrived (the relay starts the rematch itself when both offers stand). */
+  onMatchStart(): void { this.flow.feed({ kind: 'matchStart' }, this.now()); }
 }
