@@ -1,6 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
+shipped: closed as obsolete 2026-11-27 (owner dropped phone work); the name/life text size shipped in phone-hud-name-size, First Blood card overlap covered by qa-r16, qa-r30, qa-r34; no open desktop item.
 ---
 
 # Phone (844x390): HUD still small, joystick covers the play field
