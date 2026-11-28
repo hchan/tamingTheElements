@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-26
+sim: yes (SIM_VERSION bump, baseline re-record) | size: big | blocked-by: seed-41 hold-out + balance:compare at load under 20
 ---
 
 # Balance retune candidates after v119 (24 heroes)

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (scripted AI geometry; goldens) | size: small | blocked-by: none
 ---
 
 # AI "toward" uses a half-sum of centres

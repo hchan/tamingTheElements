@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-11
+sim: yes (ARCADE_2V2_LIFE_PM, baselines) | size: small | blocked-by: low Mac load for balance:compare
 ---
 
 # 2v2 balance outliers and Hard stalemates
