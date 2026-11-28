@@ -60,3 +60,18 @@ export function ambientAnnouncer(): (state: AmbientState) => Announcement | unde
     return { key: 'ambient', text: AMBIENT_LINES[state], important: false, low: true };
   };
 }
+
+/** What the Hud does with the sky each frame: the badge to draw and, on a change of state, the line to speak. */
+export interface AmbientHudFrame {
+  readonly badge: AmbientBadge | undefined;
+  readonly line: Announcement | undefined;
+}
+
+/** Badge plus announcer in one stateful step (weather D5 wiring). A cast weather hides the badge and holds the announcer, so a change under it is spoken once the cast ends. */
+export function ambientHud(): (s: AmbientSample | undefined, castActive: boolean, reducedMotion: boolean) => AmbientHudFrame {
+  const announce = ambientAnnouncer();
+  return (s, castActive, reducedMotion) => {
+    if (!s) return { badge: undefined, line: undefined };
+    return { badge: ambientBadge(s, castActive, reducedMotion), line: castActive ? undefined : announce(s.state) };
+  };
+}

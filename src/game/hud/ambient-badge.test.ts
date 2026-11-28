@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_STATES, BLEND_FULL, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
-import { AMBIENT_LINES, AMBIENT_WORDS, ambientAnnouncer, ambientBadge } from './ambient-badge';
+import { AMBIENT_LINES, AMBIENT_WORDS, ambientAnnouncer, ambientBadge, ambientHud } from './ambient-badge';
 
 const settled = (state: AmbientState): AmbientSample => ({ state, prev: state, blend: BLEND_FULL });
 const NON_CLEAR = Object.values(AMBIENT_STATES).flat();
@@ -41,5 +41,21 @@ describe('ambientAnnouncer', () => {
   it('every state has a line and no line or word uses a banned player word', () => {
     for (const st of ['clear', ...NON_CLEAR] as AmbientState[]) expect(AMBIENT_LINES[st].length, st).toBeGreaterThan(0);
     expect(`${Object.values(AMBIENT_LINES).join(' ')} ${Object.values(AMBIENT_WORDS).join(' ')}`).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+});
+
+describe('ambientHud', () => {
+  it('draws the badge and speaks once per change; nothing without a sample', () => {
+    const step = ambientHud();
+    expect(step(undefined, false, false)).toEqual({ badge: undefined, line: undefined });
+    const a = step(settled('rain'), false, false);
+    expect(a.badge?.label).toBe('SKY RAIN');
+    expect(a.line?.text).toBe(AMBIENT_LINES.rain);
+    expect(step(settled('rain'), false, false).line).toBeUndefined();
+  });
+  it('a cast hides the badge and holds the line until it ends', () => {
+    const step = ambientHud();
+    expect(step(settled('storm'), true, false)).toEqual({ badge: undefined, line: undefined });
+    expect(step(settled('storm'), false, false).line?.text).toBe(AMBIENT_LINES.storm);
   });
 });
