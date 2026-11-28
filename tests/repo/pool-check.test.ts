@@ -42,6 +42,14 @@ describe('pool-check', () => {
     expect(readClaims(root, T0).size).toBe(0);
   });
 
+  it('release drops a claim so a second claim succeeds; unknown slug releases nothing', () => {
+    writeClaims(root, brief('one', { shared: ['package.json'] }), '/w1', T0);
+    expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(EXIT_SHARED_BUSY);
+    expect(releaseClaims(root, 'one')).toBe(1);
+    expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(0);
+    expect(releaseClaims(root, 'nope')).toBe(0);
+  });
+
   it('doneReason: done file, Merge subject, probe symbol, else undefined', () => {
     const none = () => '';
     expect(doneReason('s', [], none, (p) => p === 'ideas/done/s.md')).toMatch(/done file/);

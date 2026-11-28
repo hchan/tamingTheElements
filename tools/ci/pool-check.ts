@@ -1,5 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
+ * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0) or `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
@@ -73,15 +74,17 @@ export function writeClaims(root: string, b: Brief, worktree: string, now: numbe
 }
 
 /** Releases every claim held by `slug` (a branch name with a `wt-` prefix matches too). Used by merge:queue. */
-export function releaseClaims(root: string, slug: string): void {
+export function releaseClaims(root: string, slug: string): number {
   const dir = claimsDir(root);
-  if (!existsSync(dir)) return;
+  let n = 0;
+  if (!existsSync(dir)) return n;
   for (const f of readdirSync(dir)) {
     try {
       const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim;
-      if (c.slug === slug || `wt-${c.slug}` === slug) rmSync(join(dir, f), { force: true });
+      if (c.slug === slug || `wt-${c.slug}` === slug) { rmSync(join(dir, f), { force: true }); n++; }
     } catch { /* ignore */ }
   }
+  return n;
 }
 
 export type Git = (args: string[]) => string;
@@ -127,6 +130,14 @@ function main(): number {
     console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
     return 0;
   }
+  if (process.argv[2] === '--release') {
+    const slug = process.argv[3];
+    if (!slug || !/^[\w.-]+$/.test(slug)) { console.error('usage: pnpm pool:check --release <slug>'); return 2; }
+    const n = releaseClaims(lockRootFor(common), slug);
+    if (!n) { console.error(`no claim held by slug "${slug}"`); return 2; }
+    console.log(JSON.stringify({ slug, released: n }));
+    return 0;
+  }
   if (process.argv[2] === '--report') {
     console.log(JSON.stringify(poolReport(readPoolLog(common), Date.now())));
     return 0;
@@ -151,7 +162,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --next | --ideas | --report');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next | --ideas | --report');
     return 2;
   }
   const root = lockRootFor(common);
