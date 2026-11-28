@@ -35,8 +35,8 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
 - [backline-support-abilities](../brainstorm/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
 - [elemental-ability](../done/elemental-ability.md) (in progress): Always-available elemental ability (a WoW-racial style button). Every hero gets one extra button, chosen by the hero's element, on its own cooldown.
-- [elemental-cleanse](../in-progress/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
-- [hot-dot-abilities](../in-progress/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
+- [elemental-cleanse](../brainstorm/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
+- [hot-dot-abilities](../brainstorm/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)
 
@@ -90,7 +90,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-6 Finish in-progress ability work
 
-- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../in-progress/elemental-cleanse.md), [hot-dot-abilities](../in-progress/hot-dot-abilities.md)
+- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../brainstorm/elemental-cleanse.md), [hot-dot-abilities](../brainstorm/hot-dot-abilities.md)
 - Size: S
 - Shared files: src/core/data/*
 - Flags: Check status first; may already be shipped and only need moving to done/. SIM if code remains

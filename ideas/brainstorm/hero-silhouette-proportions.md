@@ -7,7 +7,7 @@ added: 2026-11-18
 
 Owner (2026-11-18): elementals, probably all, should have different lengths and widths, so heroes read apart by silhouette (tall and thin, low and wide, long serpent, round boulder), not only by colour.
 
-Related, not the same: `ideas/in-progress/giant-heroes-size-for-speed.md` is UNIFORM scale (a size multiplier that trades speed for strength, a sim change). This idea is art-side aspect ratio.
+Related, not the same: `ideas/brainstorm/giant-heroes-size-for-speed.md` is UNIFORM scale (a size multiplier that trades speed for strength, a sim change). This idea is art-side aspect ratio.
 
 - First example from the owner: the red dragon (Sindarosa, `sindarosaLarge.png`) should be LONGER (body and tail stretched along the facing axis), not the near-square pose it has now.
 - Audit: bounding-box width/height of every released and roster24 Large sprite; list heroes with near-identical aspect (most sit near square in a 400x400 cell).

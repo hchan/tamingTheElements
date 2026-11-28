@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-27
+shipped: one-off manual audit 2026-11-28 (4 shipped to done, 31 stale back to brainstorm); the idea-audit.ts script was not built
 ---
 
 # In-progress idea audit (stale back to brainstorm)
