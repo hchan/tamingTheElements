@@ -63,6 +63,26 @@ describe('main menu in the DOM', () => {
     expect(h.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
+  it('Tab wraps inside the menu and never leaves to the BODY stop', () => {
+    const { host: h, unmount } = mount({ load: () => null, navigate: () => undefined });
+    const buttons = [...h.querySelectorAll<HTMLButtonElement>('li button')];
+    const press = (shiftKey: boolean): boolean => {
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      document.dispatchEvent(ev);
+      return ev.defaultPrevented;
+    };
+    buttons[buttons.length - 1]?.focus();
+    expect(press(false)).toBe(true);
+    expect(document.activeElement).toBe(buttons[0]);
+    expect(press(true)).toBe(true);
+    expect(document.activeElement).toBe(buttons[buttons.length - 1]);
+    buttons[1]?.focus();
+    expect(press(false)).toBe(false);
+    unmount();
+    buttons[buttons.length - 1]?.focus();
+    expect(press(false)).toBe(false);
+  });
+
   it('unmount removes the menu', () => {
     const m = mount({ load: () => null, navigate: () => undefined });
     m.unmount();

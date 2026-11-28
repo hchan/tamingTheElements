@@ -73,6 +73,7 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
     let node: HTMLElement | null = null;
     let removeShowcase: (() => void) | null = null;
     let alive = false;
+    let removeTabWrap: (() => void) | null = null;
     return {
       mount(container) {
         const d = deps ?? browserDeps();
@@ -117,6 +118,20 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
         }
         container.append(page);
         node = page;
+        // Tab wraps inside the menu: the last entry forward and the first entry backward never fall to the BODY stop.
+        const onTab = (e: KeyboardEvent): void => {
+          if (e.key !== 'Tab' || !list.isConnected || e.altKey || e.ctrlKey || e.metaKey) return;
+          const usable = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
+          if (usable.length === 0) return;
+          const at = usable.indexOf(document.activeElement as HTMLButtonElement);
+          const last = usable.length - 1;
+          const target = e.shiftKey ? (at <= 0 ? usable[last] : null) : at === -1 || at === last ? usable[0] : null;
+          if (!target) return;
+          e.preventDefault();
+          target.focus();
+        };
+        document.addEventListener('keydown', onTab);
+        removeTabWrap = () => { document.removeEventListener('keydown', onTab); };
         // Decorative hero layer, its own lazy chunk (aria-hidden, no pointer, no focus; WP M1).
         alive = true;
         void import('./menu-showcase')
@@ -127,6 +142,8 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
       },
       unmount() {
         alive = false;
+        removeTabWrap?.();
+        removeTabWrap = null;
         removeShowcase?.();
         removeShowcase = null;
         node?.remove();
