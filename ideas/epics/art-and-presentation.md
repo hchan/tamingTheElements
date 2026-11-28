@@ -14,7 +14,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [effect-sprite-style-pass](../in-progress/effect-sprite-style-pass.md)
 - [hero-rigs](../brainstorm/hero-rigs.md)
 - [rig-gen-shared-palette](../brainstorm/rig-gen-shared-palette.md)
-- [phaser4-effects](../brainstorm/phaser4-effects.md)
+- [phaser4-effects](../in-progress/phaser4-effects.md)
 - [free-sprite-research](../brainstorm/free-sprite-research.md)
 - [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md)
 - [stage-selection-hazards](../brainstorm/stage-selection-hazards.md)
@@ -34,7 +34,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-1 Effect sprite style batches
 
-- Members: [art-consistency-batches](../in-progress/art-consistency-batches.md), [effect-batches-plan](../brainstorm/effect-batches-plan.md), [effect-sprite-style-pass](../in-progress/effect-sprite-style-pass.md), [phaser4-effects](../brainstorm/phaser4-effects.md), [free-sprite-research](../brainstorm/free-sprite-research.md)
+- Members: [art-consistency-batches](../in-progress/art-consistency-batches.md), [effect-batches-plan](../brainstorm/effect-batches-plan.md), [effect-sprite-style-pass](../in-progress/effect-sprite-style-pass.md), [phaser4-effects](../in-progress/phaser4-effects.md), [free-sprite-research](../brainstorm/free-sprite-research.md)
 - Size: L
 - Shared files: asset manifest, public/assets/fx/*, tools/assets/*, src/game/fx/*
 - Flags: PC-offloadable (image generation), needs browser/e2e, owner art review (too cartoony feedback)

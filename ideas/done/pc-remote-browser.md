@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 ---
 
@@ -30,3 +30,5 @@ One snapshot copy plus one job is simpler and more reliable than thousands of ro
 independent of the Mac staying awake, and can use several workers. Only a result summary crosses the wire.
 
 Revisit if snapshots become too slow or large, or for one-off interactive debugging where a remote browser is handy.
+
+Closed as stale: e2e-on-pc shipped the snapshot-to-PC route (tools/ci/e2e-route.ts); this alternative was considered and not taken (triaged 2026-11-27)
