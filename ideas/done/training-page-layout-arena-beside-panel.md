@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -10,3 +10,6 @@ At 1280x720 the Training arena fills the viewport under the heading, so the pane
 
 ## Sim-blocked
 no
+
+## Shipped
+2026-11-28: src/ui/styles/training-layout.css (new, wide screens only): arena left at 16:9, panel, keys display and Back in a 360px column right; spec asserts both fit inside 720 px. Screenshot .scratch/training-page-layout-arena-beside-panel/training-1280x720.png.

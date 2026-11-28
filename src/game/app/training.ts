@@ -9,6 +9,7 @@ import { getUiFlags } from '../platform/flags';
 import type { ArenaLaunch } from '../scenes/launch';
 import type { TrainingSession } from './training-setup';
 import '../../ui/styles/training-panel.css';
+import '../../ui/styles/training-layout.css';
 
 /**
  * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
