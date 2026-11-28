@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ACTION_BAR_HEIGHT, BAR_Y, SLOT_SIDE, slotX } from '../hud/action-bar';
 import { HUD_HEIGHT, HUD_WIDTH, benchBar, mainBar, sideOffset } from '../hud/bars';
 import { DEFAULT_RESOLUTION, LOGICAL_HEIGHT, LOGICAL_WIDTH, MAX_RESOLUTION, MAX_TALL_HEIGHT, pickResolution, resolutionOf, tallGameSize, tallResolution, tallViewHeight, viewHeight, wideViewWidth } from './viewport';
-import { PORTRAIT_DECK, PORTRAIT_TOP_STRIP, deckFor } from './portrait-play';
+import { PORTRAIT_DECK, PORTRAIT_TOP_STRIP } from './portrait-play';
 import type Phaser from 'phaser';
 
 const sceneOf = (width: number, height: number): Phaser.Scene => ({ scale: { width, height } }) as unknown as Phaser.Scene;
@@ -47,15 +47,6 @@ describe('tallResolution', () => {
     }
     expect(tallGameSize(1.5, 1944)).toEqual({ w: 1280, h: 1944 });
     expect(tallGameSize(2, 1944).w).toBe(Math.floor(1280 * 2 * Math.sqrt(720 / 1944)));
-  });
-});
-
-describe('deckFor', () => {
-  it('is 156 with no inset and grows when the stick is lifted by a safe-area inset', () => {
-    expect(deckFor(844, 696, 696)).toBe(156);
-    expect(deckFor(844, 696 - 34, 700)).toBe(156 + 34);
-    expect(deckFor(844, 700, 640)).toBe(844 - 640 + 8);
-    expect(deckFor(844, Number.NaN, 700)).toBe(156);
   });
 });
 
