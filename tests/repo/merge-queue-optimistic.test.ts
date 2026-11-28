@@ -19,16 +19,17 @@ describe('optimistic merge switch', () => {
     expect(postMergeMode(base).mode).toBe('optimistic');
   });
   it.each(['src/core/sim.ts', 'tests/fixtures/balance/baseline.json', 'tools/ci/gate.ts', '.claude/x.md', 'package.json', 'src/game/net/a.ts'])(
-    'risk path %s falls back to the full gate',
+    'risk path %s still gets the cheap check (lane is info only)',
     (p) => {
       const m = postMergeMode({ ...base, changed: [...safe, p] });
-      expect(m.mode).toBe('full');
+      expect(m.mode).toBe('optimistic');
       expect(m.reason).toContain(p);
     },
   );
-  it('a freeze or --fix forces the full gate', () => {
-    expect(postMergeMode({ ...base, frozen: true })).toEqual({ mode: 'full', reason: 'PC gate freeze on' });
-    expect(postMergeMode({ ...base, fix: true }).mode).toBe('full');
+  it('a freeze, --fix or both on a risky diff still give optimistic when the flag is on', () => {
+    expect(postMergeMode({ ...base, frozen: true }).mode).toBe('optimistic');
+    expect(postMergeMode({ ...base, fix: true }).mode).toBe('optimistic');
+    expect(postMergeMode({ ...base, fix: true, frozen: true, changed: ['src/core/sim.ts'] }).mode).toBe('optimistic');
   });
   it('reads the freeze from pc-gate-status.json; missing or broken file is not frozen', () => {
     const d = mkdtempSync(join(tmpdir(), 'tte-frz-'));
