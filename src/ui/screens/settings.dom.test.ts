@@ -122,6 +122,19 @@ describe('settingsScreen (DOM)', () => {
     expect(store.saved).toHaveLength(0);
   });
 
+  it('volume sliders announce their value in percent and keep it current as they move', async () => {
+    localStorage.setItem('tte.volumes', JSON.stringify({ music: 0.25, sfx: 1 }));
+    await mountWith(fakeStore());
+    const music = root.querySelector<HTMLInputElement>('input#volume-music');
+    const sfx = root.querySelector<HTMLInputElement>('input#volume-sfx');
+    expect(music?.getAttribute('aria-valuetext')).toBe('25 percent');
+    expect(sfx?.getAttribute('aria-valuetext')).toBe('100 percent');
+    if (!sfx) throw new Error('no slider');
+    sfx.value = '40';
+    sfx.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(sfx.getAttribute('aria-valuetext')).toBe('40 percent');
+  });
+
   it('every checkbox and radio has an accessible label, and the a11y checkboxes are described by a hint', async () => {
     await mountWith(fakeStore());
     for (const r of radios('difficulty'))
