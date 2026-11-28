@@ -23,7 +23,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-draw-both-die](../in-progress/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
 - [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
-- [archon-projectile-steering](../brainstorm/archon-projectile-steering.md)
+- [archon-projectile-steering](../in-progress/archon-projectile-steering.md)
 - [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
 - [summon-temporary-minions](../brainstorm/summon-temporary-minions.md)
 
@@ -59,15 +59,15 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-4 Board AI, steering and sound
 
-- Members: [archon-board-ai](../in-progress/archon-board-ai.md), [archon-projectile-steering](../brainstorm/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
+- Members: [archon-board-ai](../in-progress/archon-board-ai.md), [archon-projectile-steering](../in-progress/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
 - Size: M
 - Shared files: src/core/board/*, src/core/agents/*, src/game/audio/*
 - Flags: SIM, OWNER-GATED
 - Parallel: After AR-2.
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
-- [archon-board-ai](../brainstorm/archon-board-ai.md)
-- [archon-draw-both-die](../brainstorm/archon-draw-both-die.md)
+- [archon-board-ai](../in-progress/archon-board-ai.md)
+- [archon-draw-both-die](../in-progress/archon-draw-both-die.md)
 - [archon-projectile-steering](../in-progress/archon-projectile-steering.md)
-- Members: [archon-apocalypse](../brainstorm/archon-apocalypse.md), [archon-draw-both-die](../brainstorm/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
-- Members: [archon-board-ai](../brainstorm/archon-board-ai.md), [archon-projectile-steering](../in-progress/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)
+- Members: [archon-apocalypse](../brainstorm/archon-apocalypse.md), [archon-draw-both-die](../in-progress/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
+- Members: [archon-board-ai](../in-progress/archon-board-ai.md), [archon-projectile-steering](../in-progress/archon-projectile-steering.md), [archon-turn-sound-chimes](../done/archon-turn-sound-chimes.md)

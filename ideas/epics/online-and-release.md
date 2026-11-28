@@ -23,7 +23,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [test-dom-environment-for-menus](../done/test-dom-environment-for-menus.md)
 - [nightly-fun-gates](../done/nightly-fun-gates.md)
 - [release-itch-pages](../brainstorm/release-itch-pages.md)
-- [repo-housekeeping](../brainstorm/repo-housekeeping.md)
+- [repo-housekeeping](../done/repo-housekeeping.md)
 - [docs-refresh](../done/docs-refresh.md)
 - [parity-open-rows](../done/parity-open-rows.md)
 - [polish-backlog](../brainstorm/polish-backlog.md)
@@ -63,7 +63,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### OR-3 Housekeeping and parity rows
 
-- Members: [repo-housekeeping](../brainstorm/repo-housekeeping.md), [parity-open-rows](../done/parity-open-rows.md), [polish-backlog](../brainstorm/polish-backlog.md)
+- Members: [repo-housekeeping](../done/repo-housekeeping.md), [parity-open-rows](../done/parity-open-rows.md), [polish-backlog](../brainstorm/polish-backlog.md)
 - Size: S
 - Shared files: docs/REPO-MAP.md, docs/PARITY.md, small src cleanups
 - Flags: no sim change; deleting Classic sim code is owner-gated

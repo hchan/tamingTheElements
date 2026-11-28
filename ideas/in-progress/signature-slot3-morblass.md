@@ -5,7 +5,7 @@ added: 2026-11-13
 
 # Morblass slot 3: Rime Urchin (trap, water)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A frozen urchin mine: spines extend when armed; touch freezes (stun 40 ticks) and deals 12.

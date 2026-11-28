@@ -5,7 +5,7 @@ added: 2026-11-13
 
 # Wispera slot 3: Mote Swarm (minion, air)
 
-Part of [action-bar-rethink-hero-kits](action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
+Part of [action-bar-rethink-hero-kits](../brainstorm/action-bar-rethink-hero-kits.md); design row in [docs/design/signature-traps.md](../../docs/design/signature-traps.md).
 Sim implementation, after the Charge/Dash sim work lands. Needs a SIM_VERSION bump, re-recorded goldens and baselines with a stated reason.
 
 - **Behaviour:** A cloud of pale gnat-lights orbits the foe, stealing 1 hp per 12 ticks and healing Wispera (capped at 10 hp total).
