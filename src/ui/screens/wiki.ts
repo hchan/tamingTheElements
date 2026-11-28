@@ -42,7 +42,10 @@ export function wikiScreen(): Screen {
     mount(container) {
       node = el('div', 'menuPage');
       node.append(el('h1', 'heading', 'Wiki'));
-      for (const line of wikiLines()) node.append(el('p', 'wikiLine', line));
+      const list = el('ul', 'wikiList');
+      list.setAttribute('aria-label', 'Element matchups');
+      for (const line of wikiLines()) list.append(el('li', 'wikiLine', line));
+      node.append(list);
       node.append(el('p', 'wikiLine', 'Void elementals are neutral against every element.'));
       const back = el('a', 'menuLink', 'Back');
       back.setAttribute('href', '#main');
