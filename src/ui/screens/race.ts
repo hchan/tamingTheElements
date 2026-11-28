@@ -34,9 +34,12 @@ export const raceScreen: ScreenFactory = (param): Screen => {
         node.append(el('h1', 'heading', text?.name ?? ch.id));
         if (text) node.append(el('p', 'raceDescription', text.description));
         const table = el('table', 'raceTable');
+        table.setAttribute('aria-label', `${text?.name ?? ch.id} stats`);
         for (const [k, v] of raceRows(ch)) {
           const tr = el('tr');
-          tr.append(el('td', undefined, k), el('td', undefined, v));
+          const th = el('th', undefined, k);
+          th.setAttribute('scope', 'row');
+          tr.append(th, el('td', undefined, v));
           table.append(tr);
         }
         node.append(table);

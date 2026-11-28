@@ -58,6 +58,9 @@ describe('raceScreen', () => {
     );
     expect(rows).toEqual(raceRows(ch).map(([k, v]) => [k, v]));
     expect(host.querySelector('h1')?.textContent).not.toBe('Unknown race');
+    expect(host.querySelector('table')?.getAttribute('aria-label')).toMatch(/ stats$/);
+    const ths = [...host.querySelectorAll('tr > th[scope="row"]')];
+    expect(ths).toHaveLength(raceRows(ch).length);
     s.unmount();
     expect(host.children).toHaveLength(0);
   });
