@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RESTING_SEC, friendlyMessage, OnlineClient, type FetchLike } from '../../game/net/ws/online-client';
+import { DEFAULT_RESTING_SEC, friendlyMessage, OnlineClient, type FetchLike, type OnlineEvent } from '../../game/net/ws/online-client';
 import { BASE, ctor, errorFrame, Harness, matchStart, reply, resultAck, TestWs } from './fake-online-service';
 
 describe('OnlineClient service states', () => {
@@ -112,6 +112,32 @@ describe('OnlineClient service states', () => {
       const again = await c.connect(); // Not resting: a second attempt still goes out.
       expect(again, JSON.stringify(body)).toMatchObject({ ok: false, failure: { kind: 'server' } });
     }
+  });
+
+  it('a 401 on /ticket during a reconnect does not mint a new guest subject: the resume ends with the server failure', async () => {
+    const h = new Harness();
+    let denyTickets = false;
+    const deps = h.deps(true, { fetch: (url, init) => (denyTickets && url.endsWith('/ticket') ? Promise.resolve(reply(401, { code: 4 })) : h.svc.fetch(url, init)) });
+    const c = new OnlineClient(deps);
+    const events: OnlineEvent[] = [];
+    c.onEvent = (e) => { events.push(e); };
+    await Promise.all([c.connect(), h.flush()]);
+    (h.svc.sockets[0] as TestWs).serve(matchStart(0));
+    denyTickets = true;
+    (h.svc.sockets[0] as TestWs).drop(1006);
+    await h.step(30_000);
+    expect(h.svc.fetched.filter((u) => u === '/session').length).toBe(1);
+    expect(events.at(-1)).toEqual({ t: 'closed', failure: { kind: 'server', code: 4, retryAfterSec: 0, status: 401 } });
+  });
+
+  it('a 401 on /ticket at the first connect still gets one fresh guest session', async () => {
+    const h = new Harness();
+    let denied = 0;
+    const deps = h.deps(true, { fetch: (url, init) => (url.endsWith('/ticket') && denied++ === 0 ? Promise.resolve(reply(401, { code: 4 })) : h.svc.fetch(url, init)) });
+    const c = new OnlineClient(deps);
+    const [r] = await Promise.all([c.connect(), h.flush()]);
+    expect(r.ok).toBe(true);
+    expect(h.svc.fetched.filter((u) => u === '/session').length).toBe(2);
   });
 
   it('resting with no time means one hour, in words', () => {

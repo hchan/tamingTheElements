@@ -204,16 +204,17 @@ export class OnlineClient {
   }
 
   /** `{ticket, url}` of /ticket (wire v3): `url` is the full address to open, the ticket already in it. Anything else is a server fault. */
-  private async ticket(again = false): Promise<OnlineResult<string>> {
+  private async ticket(again = false, remint = true): Promise<OnlineResult<string>> {
     const s = await this.session({ kind: 'guest' }, false);
     if (!s.ok) return s;
     const r = await this.post('/ticket', undefined, s.value);
     if (!r.ok) {
       const f = r.failure;
-      if (f.kind !== 'server' || f.status !== 401 || again) return r;
+      // A resume keeps its subject: a fresh guest session would be another player, so the resume could never match (never re-mint mid-match).
+      if (f.kind !== 'server' || f.status !== 401 || again || !remint) return r;
       this.token = undefined;
       this.d.guestStore?.clear(); // The session ran out early: one fresh guest session.
-      return this.ticket(true);
+      return this.ticket(true, remint);
     }
     const t = r.value['ticket'];
     const url = r.value['url'];
@@ -231,7 +232,7 @@ export class OnlineClient {
    */
   private async dial(resume: number): Promise<OnlineResult<Dialled>> {
     for (let attempt = 0; ; attempt++) {
-      const t = await this.ticket();
+      const t = await this.ticket(false, resume === 0);
       if (!t.ok) return t;
       const r = await this.handshake(t.value, resume);
       if (r.ok || r.failure.kind === 'update-needed' || r.failure.kind === 'resting' || attempt >= 1) return r;
@@ -425,6 +426,11 @@ export class OnlineClient {
         return;
       }
       hintSec = r.failure.kind === 'server' ? r.failure.retryAfterSec : 0;
+      if (r.failure.kind === 'server' && r.failure.status === 401) { // The session is gone: more tries cannot resume.
+        this.reconnecting = false;
+        this.end(r.failure);
+        return;
+      }
       if (r.failure.kind !== 'network' && r.failure.kind !== 'server' && r.failure.kind !== 'bad-response') {
         this.reconnecting = false;
         this.end(r.failure);
