@@ -97,7 +97,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r48-scorecard](../done/qa-r48-scorecard.md)
 - [qa-r48-findings](../brainstorm/qa-r48-findings.md)
 - [qa-r47-scorecard](../done/qa-r47-scorecard.md)
-- [qa-r47-findings](../brainstorm/qa-r47-findings.md)
+- [qa-r47-findings](../done/qa-r47-findings.md)
 - [qa-r46-scorecard](../done/qa-r46-scorecard.md)
 - [qa-r46-findings](../brainstorm/qa-r46-findings.md)
 - [qa-r45-scorecard](../done/qa-r45-scorecard.md)
