@@ -1,6 +1,7 @@
 # Picker remembers the last arena and fighters with no cue
 
-status: idea
+status: done
+shipped: already on main (qa-r124 new 1): the arena hint says "Kept from last time." while the remembered stage is selected (src/ui/screens/arcade-versus.ts, pinned by arcade-versus-form.dom.test.ts).
 added: 2026-11-27
 source: qa-r124-findings.md, new 1 (low; owner call)
 
