@@ -23,3 +23,5 @@ The runtime, bundle and size budgets are unchanged: rigs are only another source
 work. Baked frames are reproducible on any machine with no new dependency. The cost is that nearest-neighbour rotation of
 pixel art looks jagged at odd angles, so artists keep angles small or paint a key frame instead. Changing the algorithm
 means bumping `BAKE_VERSION` and re-baking.
+
+(Superseded: budgets removed 2026-11-28; size:check is structural only.)
