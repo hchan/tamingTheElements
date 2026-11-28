@@ -7,6 +7,8 @@ import { METER_BAR, METER_BARS } from '@core/index';
 
 export const NUMBER_SLOTS = 16;
 export const NUMBER_MS = 560;
+/** Longest a damage number waits while the TAG! call shows (about the call's 0.4 s), so both stay readable. */
+export const NUMBER_CALL_HOLD_MS = 400;
 export const NUMBER_RISE_PX = 24;
 /** Offsets (px) of consecutive numbers, cycled by slot. */
 export const NUMBER_FAN: readonly (readonly [number, number])[] = [[0, 0], [-46, -14], [46, -14], [0, -30]];
@@ -35,6 +37,8 @@ export interface DamageNumber {
   scaled: boolean;
   counter: boolean;
   age: number;
+  /** Ms this number has been held back (age frozen, drawn hidden) while the TAG! call showed; at most NUMBER_CALL_HOLD_MS. */
+  held: number;
   /** Spawn spot before the fan offset (clusters hits per fighter). */
   ox: number;
   oy: number;
@@ -100,7 +104,7 @@ export class ArcadeHudModel {
   constructor() {
     const numbers: DamageNumber[] = [];
     for (let i = 0; i < NUMBER_SLOTS; i++) {
-      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0, ox: 0, oy: 0 });
+      numbers.push({ live: false, serial: 0, x: 0, y: 0, amount: 0, scaled: false, counter: false, age: 0, held: 0, ox: 0, oy: 0 });
     }
     this.numbers = numbers;
     const combo = (): ComboShown => ({ hits: 0, damage: 0, hold: 0, pop: COMBO_POP_MS, live: false, serial: 0, victim: -1, ax: 0, ay: 0, laneX: 0, anchored: false });
@@ -144,6 +148,7 @@ export class ArcadeHudModel {
     n.scaled = scaled;
     n.counter = counter;
     n.age = 0;
+    n.held = 0;
   }
 
   /**
@@ -163,6 +168,9 @@ export class ArcadeHudModel {
     c.anchored = true;
   }
 
+  /** True while the TAG! / NAME IN! call shows: new and live numbers wait (up to NUMBER_CALL_HOLD_MS) instead of sitting on it. Set by the view each frame. */
+  callUp = false;
+
   /** Advances by `ms`. `hits`, `damage` and `meter` are the live combo and hyper meter per team (RenderView.arcade()). */
   update(ms: number, hits: readonly number[], damage: readonly number[], meter: readonly number[] = NO_METER, foe: ArcadeHudModel['foe'] = []): void {
     this.foe = foe;
@@ -174,6 +182,10 @@ export class ArcadeHudModel {
     }
     for (const n of this.numbers) {
       if (!n.live) continue;
+      if (this.callUp && n.held < NUMBER_CALL_HOLD_MS) {
+        n.held += ms;
+        continue;
+      }
       n.age += ms;
       if (n.age >= NUMBER_MS) n.live = false;
     }
@@ -389,6 +401,11 @@ export function clampNumber(cx: number, bottomY: number, halfW: number, h: numbe
 export const POP_RECTS_KEY = 'tte.popRects';
 /** Registry key: the live defence call-outs' (ROOTED, FREED, PARRY ...) rects in WORLD px (an array reused every frame). Grey numbers move clear of them. */
 export const CALLOUT_RECTS_KEY = 'tte.calloutRects';
+
+/** True while a damage number is held back for the TAG! call (see ArcadeHudModel.callUp): it is not drawn yet. */
+export function numberHeld(n: { age: number; held: number }, callUp: boolean): boolean {
+  return callUp && n.age === 0 && n.held < NUMBER_CALL_HOLD_MS;
+}
 
 /** Gap (px) a damage number keeps from a pop, a call-out or another number. */
 export const NUMBER_POP_GAP = 8;
