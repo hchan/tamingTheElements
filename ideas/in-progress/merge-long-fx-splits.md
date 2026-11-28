@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-27
 ---
 
@@ -19,3 +19,5 @@ Unmerged finished branches, one file each, no behaviour change. None touch src/c
 - wt-long-fx16 (fe5152c2, queued): echo-afterimage.ts helpers.
 
 Notes: 10 branches listed (fx1/2/11-14 not in this chunk). Only fx3 is not in a queue chain; queue it. Possible conflicts: none (distinct files).
+
+Progress 2026-11-28: fx3 (status-ring) redone on main as a clean cherry-pick (applies without conflict). fx4-16 still to do, one per slice.

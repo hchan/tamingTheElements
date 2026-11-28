@@ -124,6 +124,100 @@ function spiralPts(px: (ang: number, k: number) => [number, number], a0: number)
   return o;
 }
 
+type Px = (ang: number, k?: number, lift?: number) => [number, number];
+type Arc = (a0: number, a1: number, n: number, k?: number, wob?: number, w?: number) => number[];
+type Add = (pts: readonly number[], ang: number, color: number, al: number, width: number, fill?: boolean, closed?: boolean) => void;
+type Mote = (x: number, y: number, r: number, al: number, ang: number, color?: number) => void;
+/** What the per-status shape helpers share (built once per ringFrame call). */
+interface RingCtx {
+  readonly px: Px;
+  readonly arc: Arc;
+  readonly add: Add;
+  readonly mote: Mote;
+  readonly t: number;
+  readonly id: number;
+  readonly reduced: boolean;
+  readonly pal: RingPalette;
+  readonly rimC: number;
+  readonly glintC: number;
+  readonly wob: number;
+  readonly kr: number;
+  readonly ph: number;
+}
+
+/** FREEZE: 11 short ice spikes on the floor ring (no body outline), a faint white core line, one travelling glint. */
+function freezeShapes({ px, arc, add, mote, t, id, rimC }: RingCtx): void {
+  for (let i = 0; i < 11; i++) {
+    const ang = ((i + 0.5) / 11) * TAU + (hash01(i, id) - 0.5) * 0.12;
+    const [x0, y0] = px(ang - 0.1);
+    const [x1, y1] = px(ang + 0.1);
+    const [mx, my] = px(ang);
+    const len = 6 + hash01(i, id + 5) * 2;
+    add([x0, y0, mx + Math.cos(ang) * len, my + Math.sin(ang) * len * 0.7, x1, y1], ang, rimC, 0.8, 3, true, true);
+  }
+  add(arc(Math.PI, TAU, 24, 0.98), -1, GLINT, 0.3, 1);
+  add(arc(0, Math.PI, 24, 0.98), 1, GLINT, 0.3, 1);
+  const [gx, gy] = px(t * 0.05, 1.02);
+  mote(gx, gy, 2, 0.9, t * 0.05);
+}
+
+/** SLOW: one heavy umber ellipse that contracts slowly, and six ~10 px beaded drips hanging from the front arc; no waves (not tide). */
+function slowShapes({ px, add, mote, t, reduced, rimC, kr }: RingCtx): void {
+  for (let i = 0; i < 6; i++) {
+    const u = reduced ? 0.5 : (t * 0.008 + i / 6) % 1;
+    const [x, y] = px(0.45 + i * 0.45, kr);
+    const len = 10 * Math.min(1, u * 3);
+    const fade = 1 - u * u;
+    add([x, y, x, y + len], 1, rimC, fade, 3);
+    mote(x, y + len, 2, fade, 1, rimC);
+  }
+}
+
+/** SPEED: six tapered comet arcs on the ellipse spinning about once per 1.2 s, tangent motes flung off. */
+function speedShapes({ px, arc, add, mote, t, pal }: RingCtx): void {
+  const spin = t * 0.105;
+  for (let i = 0; i < 6; i++) {
+    const a0 = spin + (i / 6) * TAU;
+    for (let s = 0; s < 3; s++) {
+      const s0 = a0 + s * 0.2;
+      add(arc(s0, s0 + 0.22, 4, 1.02), s0 + 0.1, s === 2 ? pal.glint : pal.rim, 0.55 + s * 0.2, 2 + s * 1.6);
+    }
+    const [mx, my] = px(a0 + 0.66, 1.12);
+    mote(mx, my, 1.4, 0.7, a0 + 0.66);
+  }
+}
+
+/** TIDE: the wavy rim, two ripples that expand outward and fade with bright crest dots (static when reduced). */
+function tideShapes({ px, arc, add, mote, t, reduced, rimC, glintC, wob, ph }: RingCtx): void {
+  for (let k = 0; k < 2; k++) {
+    const u = reduced ? 0.3 + k * 0.35 : (t * 0.016 + k / 2) % 1;
+    const kk = 1.04 + u * 0.3;
+    const al = 0.7 * (1 - u);
+    add(arc(Math.PI, TAU, 28, kk, wob, ph + k), -1, rimC, al, 2);
+    add(arc(0, Math.PI, 28, kk, wob, ph + k), 1, rimC, al, 2);
+    for (let d = 0; d < 3; d++) {
+      const ang = 0.7 + d * 2.1 + k * 1.3 + (reduced ? 0 : t * 0.01);
+      const [x, y] = px(ang, kk);
+      mote(x, y, 1.5, 0.9 * (1 - u), ang, glintC);
+    }
+  }
+}
+
+/** DAZE: a pale-grey inner swirl and four gold motes orbiting the ring. */
+function dazeShapes({ px, add, mote, t, rimC, glintC }: RingCtx): void {
+  const spin = t * 0.04;
+  for (let k = 0; k < 2; k++) {
+    const sp = spiralPts(px, spin * 1.5 + k * Math.PI);
+    add(sp.slice(0, 16), 1, glintC, 0.85, 3);
+    add(sp.slice(14), -1, glintC, 0.85, 3);
+  }
+  for (let i = 0; i < 4; i++) {
+    const ang = spin + (i * TAU) / 4;
+    const [x, y] = px(ang, 0.9, 4);
+    mote(x, y, 2, 0.95, ang, rimC);
+  }
+}
+
 export function ringFrame(a: RingArgs): RingFrame {
   const { body: b, status, id, alpha, reduced } = a;
   const pal = ringPalette(status, a.element, a.highContrast);
@@ -168,83 +262,12 @@ export function ringFrame(a: RingArgs): RingFrame {
 
   if (a.plate) return { cx, cy, rx, ry, segs, motes };
 
-  switch (status) {
-    case 5: {
-      // FREEZE: 11 short ice spikes on the floor ring (no body outline), a faint white core line, one travelling glint.
-      for (let i = 0; i < 11; i++) {
-        const ang = ((i + 0.5) / 11) * TAU + (hash01(i, id) - 0.5) * 0.12;
-        const [x0, y0] = px(ang - 0.1);
-        const [x1, y1] = px(ang + 0.1);
-        const [mx, my] = px(ang);
-        const len = 6 + hash01(i, id + 5) * 2;
-        add([x0, y0, mx + Math.cos(ang) * len, my + Math.sin(ang) * len * 0.7, x1, y1], ang, rimC, 0.8, 3, true, true);
-      }
-      add(arc(Math.PI, TAU, 24, 0.98), -1, GLINT, 0.3, 1);
-      add(arc(0, Math.PI, 24, 0.98), 1, GLINT, 0.3, 1);
-      const [gx, gy] = px(t * 0.05, 1.02);
-      mote(gx, gy, 2, 0.9, t * 0.05);
-      break;
-    }
-    case 6: {
-      // SLOW: one heavy umber ellipse that contracts slowly, and six ~10 px beaded drips hanging from the front arc; no waves (not tide).
-      for (let i = 0; i < 6; i++) {
-        const u = reduced ? 0.5 : (t * 0.008 + i / 6) % 1;
-        const [x, y] = px(0.45 + i * 0.45, kr);
-        const len = 10 * Math.min(1, u * 3);
-        const fade = 1 - u * u;
-        add([x, y, x, y + len], 1, rimC, fade, 3);
-        mote(x, y + len, 2, fade, 1, rimC);
-      }
-      break;
-    }
-    case 7: {
-      // SPEED: six tapered comet arcs on the ellipse spinning about once per 1.2 s, tangent motes flung off.
-      const spin = t * 0.105;
-      for (let i = 0; i < 6; i++) {
-        const a0 = spin + (i / 6) * TAU;
-        for (let s = 0; s < 3; s++) {
-          const s0 = a0 + s * 0.2;
-          add(arc(s0, s0 + 0.22, 4, 1.02), s0 + 0.1, s === 2 ? pal.glint : pal.rim, 0.55 + s * 0.2, 2 + s * 1.6);
-        }
-        const [mx, my] = px(a0 + 0.66, 1.12);
-        mote(mx, my, 1.4, 0.7, a0 + 0.66);
-      }
-      break;
-    }
-    case 9: {
-      // TIDE: the wavy rim, two ripples that expand outward and fade with bright crest dots (static when reduced).
-      for (let k = 0; k < 2; k++) {
-        const u = reduced ? 0.3 + k * 0.35 : (t * 0.016 + k / 2) % 1;
-        const kk = 1.04 + u * 0.3;
-        const al = 0.7 * (1 - u);
-        add(arc(Math.PI, TAU, 28, kk, wob, ph + k), -1, rimC, al, 2);
-        add(arc(0, Math.PI, 28, kk, wob, ph + k), 1, rimC, al, 2);
-        for (let d = 0; d < 3; d++) {
-          const ang = 0.7 + d * 2.1 + k * 1.3 + (reduced ? 0 : t * 0.01);
-          const [x, y] = px(ang, kk);
-          mote(x, y, 1.5, 0.9 * (1 - u), ang, glintC);
-        }
-      }
-      break;
-    }
-    case 10: {
-      // DAZE: a pale-grey inner swirl and four gold motes orbiting the ring.
-      const spin = t * 0.04;
-      for (let k = 0; k < 2; k++) {
-        const sp = spiralPts(px, spin * 1.5 + k * Math.PI);
-        add(sp.slice(0, 16), 1, glintC, 0.85, 3);
-        add(sp.slice(14), -1, glintC, 0.85, 3);
-      }
-      for (let i = 0; i < 4; i++) {
-        const ang = spin + (i * TAU) / 4;
-        const [x, y] = px(ang, 0.9, 4);
-        mote(x, y, 2, 0.95, ang, rimC);
-      }
-      break;
-    }
-    default:
-      break;
-  }
+  const k: RingCtx = { px, arc, add, mote, t, id, reduced, pal, rimC, glintC, wob, kr, ph };
+  if (status === 5) freezeShapes(k);
+  else if (status === 6) slowShapes(k);
+  else if (status === 7) speedShapes(k);
+  else if (status === 9) tideShapes(k);
+  else if (status === 10) dazeShapes(k);
   // Dark centre (the approved textured rings have a dark hole): one filled flat ellipse, far side so it sits under the hero.
   segs.unshift({ pts: arc(0, TAU, 24, 0.9).slice(0, 48), far: true, closed: true, fill: true, color: 0x000000, alpha: 0.3 * alpha, width: 0 });
   const under = status === 5 ? 0x2a3036 : status === 6 ? 0x1a0f08 : undefined;
