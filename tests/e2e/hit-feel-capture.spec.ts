@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ARENA_READY } from './parity/helpers';
+import { LUNGE_TICKS } from '../../src/game/fx/hit-feel';
 
 // Hit-feel capture (QA r37): both fighters at melee range without overlap, one light strike, a frame at view ticks 0,1,2,4,8,16
 // after the hit lands (hit-stop, recoil, spark, number, streaks) so a reviewer can judge plain-hit weight from a sequence, not a still.
@@ -30,8 +31,14 @@ test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) 
   const out = (n: string): string => (shotDir ? `${shotDir}/${hero}-${n}.png` : info.outputPath(`${n}.png`));
   const gaps = [Number(process.env['GAP'] ?? 160), 120, 90, 70, 55].filter((g, i, all) => Number.isFinite(g) && all.indexOf(g) === i);
   let landed = false;
+  // Drawn x of the attacker (the view lunge is a sprite offset, not sim x); `restDrawn` is it just before the blow.
+  const drawnMe = async (): Promise<number> =>
+    (await page.evaluate<{ id: number; drawnX: number }[]>('window.__TTE__.arena.drawnXs()')).find((c) => c.id === me?.id)?.drawnX ?? NaN;
+  let restDrawn = Number.NaN;
   for (const gap of gaps) {
     await page.evaluate(`window.__TTE__.arena.place(${String(me?.id)}, 500, 300, 0); window.__TTE__.arena.place(${String(foe?.id)}, ${String(500 + gap)}, 300, 0); window.__TTE__.arena.step(1)`);
+    await raf(page);
+    restDrawn = await drawnMe();
     const start = await hp();
     for (const cmd of [32, 16]) {
       for (let i = 0; i < 30 && !landed; i++) {
@@ -48,11 +55,15 @@ test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) 
     return { me: cs.find((c) => c.id === me?.id)?.x ?? NaN, foe: cs.find((c) => c.id === foe?.id)?.x ?? NaN };
   };
   const trace = [await xs()];
+  // Drawn x of the attacker per tick, sampled after each frame: index i = tick i after the hit.
+  const drawn = [await drawnMe()];
   let t = 0;
   for (const a of AFTER) {
     while (t < a) {
       await page.evaluate('window.__TTE__.arena.step(1)');
       trace.push(await xs());
+      await raf(page);
+      drawn.push(await drawnMe());
       t++;
     }
     await raf(page);
@@ -69,5 +80,11 @@ test(`plain hit frame sequence (${hero} vs ${foeName})`, async ({ page }, info) 
     expect(trace[i]?.foe ?? NaN, `defender x never moves back toward the attacker at tick ${String(i)}`).toBeGreaterThanOrEqual(trace[i - 1]?.foe ?? Infinity);
   }
   expect(Math.abs((last?.me ?? NaN) - (first?.me ?? 0)), 'attacker is not dragged by the hit').toBeLessThanOrEqual(40);
+  // The attacker's own forward lunge: over the first LUNGE_TICKS after the hit its drawn x steps toward the foe (at least 4 px at
+  // some tick) and never back the other way. Measured from its drawn x at rest, before the blow (absolute drawn x sits off sim x).
+  const toward = (first?.foe ?? 0) > (first?.me ?? 0) ? 1 : -1;
+  const lunge = drawn.slice(0, LUNGE_TICKS + 1).map((x) => (x - restDrawn) * toward);
+  expect(Math.min(...lunge), 'attacker is never pushed back the other way during its lunge').toBeGreaterThanOrEqual(-1);
+  expect(Math.max(...lunge), 'attacker lunges toward the foe during the first LUNGE_TICKS').toBeGreaterThanOrEqual(4);
   expect(errors).toEqual([]);
 });
