@@ -393,64 +393,8 @@ export class AppFlow {
           return;
         }
         page.append(el('h1', 'heading', r.victory ? 'Victory!' : 'Defeat'));
-        if (this.session.enabled) {
-          page.append(
-            el(
-              'p',
-              'testerWarn',
-              this.session.options.keepProgress
-                ? 'TESTER MODE: this result was written to your real save.'
-                : 'TESTER MODE: this result was written to the throwaway slot, not your real save.',
-            ),
-          );
-        }
-        const unsaved = this.unsaved;
-        if (unsaved) {
-          const warn = el('div', 'settingsStatus', `Could not save progress: ${this.saveError}`);
-          warn.setAttribute('role', 'alert');
-          const retry = el('button', 'menuButton', 'Retry saving');
-          retry.type = 'button';
-          retry.id = 'retrySave';
-          retry.addEventListener('click', () => {
-            void this.persist(unsaved).then((ok) => {
-              if (ok) {
-                this.unsaved = undefined;
-                warn.remove();
-                retry.remove();
-              } else {
-                warn.textContent = `Could not save progress: ${this.saveError}`;
-              }
-            });
-          });
-          page.append(warn, retry);
-        }
-        if (r.xp) {
-          const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
-          page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
-        }
-        for (const c of r.captured) page.append(el('p', undefined, `Captured ${c.characterName}!`));
-        if (r.victory && this.objectivesChapter !== undefined) {
-          const note = el(
-            'p',
-            undefined,
-            this.objectivesChapter === 1
-              ? 'Your objectives for this chapter are met. Open Current Objectives to begin chapter 2, where the Snag ability is unlocked!'
-              : 'Your objectives for this chapter are met. Open Current Objectives to begin the next chapter.',
-          );
-          note.id = 'objectivesMet';
-          page.append(note);
-        }
-        if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
-        const replay = this.lastReplay;
-        if (replay) {
-          const dl = el('button', 'menuButton', 'Download replay');
-          dl.type = 'button';
-          dl.id = 'downloadReplay';
-          dl.addEventListener('click', () => {
-            void downloadReplay(replay);
-          });
-          page.append(dl);
-        }
+        this.appendStatusBlocks(page);
+        this.appendResultBody(page, r);
         for (const [label, href] of [
           ['Current Objectives', '#currentObjectives'],
           ['Garrison', '#garrison'],
@@ -467,6 +411,72 @@ export class AppFlow {
         node = undefined;
       },
     };
+  }
+
+  /** Tester warning plus the unsaved-progress warning with its retry button. */
+  private appendStatusBlocks(page: HTMLElement): void {
+    if (this.session.enabled) {
+      page.append(
+        el(
+          'p',
+          'testerWarn',
+          this.session.options.keepProgress
+            ? 'TESTER MODE: this result was written to your real save.'
+            : 'TESTER MODE: this result was written to the throwaway slot, not your real save.',
+        ),
+      );
+    }
+    const unsaved = this.unsaved;
+    if (unsaved) {
+      const warn = el('div', 'settingsStatus', `Could not save progress: ${this.saveError}`);
+      warn.setAttribute('role', 'alert');
+      const retry = el('button', 'menuButton', 'Retry saving');
+      retry.type = 'button';
+      retry.id = 'retrySave';
+      retry.addEventListener('click', () => {
+        void this.persist(unsaved).then((ok) => {
+          if (ok) {
+            this.unsaved = undefined;
+            warn.remove();
+            retry.remove();
+          } else {
+            warn.textContent = `Could not save progress: ${this.saveError}`;
+          }
+        });
+      });
+      page.append(warn, retry);
+    }
+  }
+
+  /** XP, captures, objectives note and completion line. */
+  private appendResultBody(page: HTMLElement, r: MatchReport): void {
+    if (r.xp) {
+      const lvl = r.xp.leveledUp ? ` Level up! ${String(r.xp.levelBefore)} to ${String(r.xp.levelAfter)}.` : '';
+      page.append(el('p', undefined, `${r.xp.characterName} gained ${String(r.xp.gained)} XP.${lvl}`));
+    }
+    for (const c of r.captured) page.append(el('p', undefined, `Captured ${c.characterName}!`));
+    if (r.victory && this.objectivesChapter !== undefined) {
+      const note = el(
+        'p',
+        undefined,
+        this.objectivesChapter === 1
+          ? 'Your objectives for this chapter are met. Open Current Objectives to begin chapter 2, where the Snag ability is unlocked!'
+          : 'Your objectives for this chapter are met. Open Current Objectives to begin the next chapter.',
+      );
+      note.id = 'objectivesMet';
+      page.append(note);
+    }
+    if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
+    const replay = this.lastReplay;
+    if (replay) {
+      const dl = el('button', 'menuButton', 'Download replay');
+      dl.type = 'button';
+      dl.id = 'downloadReplay';
+      dl.addEventListener('click', () => {
+        void downloadReplay(replay);
+      });
+      page.append(dl);
+    }
   }
 }
 
