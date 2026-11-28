@@ -80,7 +80,8 @@ for (const reduced of [false, true]) {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
-    test.setTimeout(150_000);
+    // About 100 screenshots and pixel diffs: 1.5-2.2 min on an idle PC, over 150 s when another job overlaps (timed out 4 of 4 on 2026-11-28 at about 2.7 min), so the budget is 300 s.
+    test.setTimeout(300_000);
     const mode = reduced ? 'reduced' : 'loop';
     for (const [id, status] of [[left, 10], [left, 5], [right, 7], [right, 9]] as const) await grant(page, id, status, 140);
     await frames(page);
