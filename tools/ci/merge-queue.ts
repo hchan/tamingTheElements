@@ -1,13 +1,13 @@
 /**
- * `pnpm merge:queue [--cleanup] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
+ * `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs `pnpm gate:fast`.
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { EXIT_MERGE_LOCKED, lockRootFor, riskLaneLine, withMergeLockAsync } from './merge-queue-pure';
+import { cheapCheckSteps, EXIT_MERGE_LOCKED, flagExists, isFrozen, lockRootFor, postMergeMode, riskLaneLine, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -72,19 +72,22 @@ export interface Args {
   subject: string;
   cleanup: boolean;
   timeoutSec: number;
+  fix: boolean;
 }
 export function parseArgs(argv: readonly string[]): Args | undefined {
   const pos: string[] = [];
   let cleanup = false;
+  let fix = false;
   let timeoutSec = 1800;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--cleanup') cleanup = true;
+    else if (a === '--fix') fix = true;
     else if (a === '--timeout') timeoutSec = Number(argv[++i]);
     else pos.push(a);
   }
   if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
-  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec };
+  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix };
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
@@ -94,7 +97,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: pnpm merge:queue [--cleanup] [--timeout <sec>] <branch> "<subject>"');
+    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"');
     return 2;
   }
   const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
@@ -108,7 +111,7 @@ async function main(): Promise<number> {
 
 async function mergeLocked(args: Args): Promise<number> {
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
-  console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only; gate:fast still runs)`);
+  console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const t0 = Date.now();
   while (gateOnMain(pgrep())) {
     if (Date.now() - t0 > args.timeoutSec * 1000) {
@@ -139,8 +142,19 @@ async function mergeLocked(args: Args): Promise<number> {
     console.error(`merge:queue: conflict markers found:\n${markers.stdout}`);
     return 5;
   }
-  const g = spawnSync('corepack', ['pnpm', 'gate:fast'], { stdio: 'inherit' });
-  console.log(`merge:queue: merged ${args.branch}; gate:fast ${g.status === 0 ? 'pass' : 'FAIL'}; not pushed`);
+  const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed });
+  const label = plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
+  if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
+  else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode skipped (${plan.reason}); full gate:fast`);
+  const cmds = plan.mode === 'optimistic' ? cheapCheckSteps(changed, existsSync) : [['pnpm', 'gate:fast']];
+  let status = 0;
+  for (const c of cmds) {
+    status = spawnSync('corepack', c, { stdio: 'inherit' }).status ?? 1;
+    if (status !== 0) break;
+  }
+  const g = { status };
+  console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? 'pass' : 'FAIL'}; not pushed`);
   if (g.status === 0 && args.cleanup) {
     const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
     const path = wt?.match(/^worktree (.+)$/m)?.[1];
