@@ -1,19 +1,16 @@
 import type Phaser from 'phaser';
-import { HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
+import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { mute } from './grim-fx';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 
 /**
- * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/in-progress/stage-selection-hazards.md). The Arena
- * mounts it in every Arcade match (a lazy chunk) and it draws `RenderArcade.hazard`: during the warning a pulsing outline
- * of the box with a faint fill that firms up as the strike nears; once it strikes, the element's look (a lava column, a
- * fallen rock, drifting tide or gust chevrons). The warning is shape and motion as well as colour (the outline,
- * the chevrons' direction) plus one short countdown chip. Reduced motion holds the pulse steady and stops the chevrons scrolling. One Graphics pair, one
- * `postupdate` listener, removed with the scene.
+ * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/in-progress/stage-selection-hazards.md), mounted in every Arcade
+ * match (a lazy chunk): draws `RenderArcade.hazard`. Warning: a pulsing outline with a fill that firms up toward the strike (shape and motion
+ * as well as colour) plus one countdown chip; then the element's look (lava column, fallen rock, tide or gust chevrons). Reduced motion holds
+ * the pulse steady and stops the chevrons. One Graphics pair, one `postupdate` listener, removed with the scene.
  */
-/** The warning chip sits above the fighters so a fighter standing in the box never hides the word. */
-const CHIP_DEPTH = 40;
+const CHIP_DEPTH = 40; // above the fighters, so one standing in the box never hides the word
 /** The chip never rides higher than this screen y: the HUD's WEATHER meter and badge strip end near 195, and the HUD draws over the arena. */
 export const CHIP_MIN_SCREEN_Y = 218;
 const DEPTH = -0.65; // under the trap markers (-0.6) and the fighters
@@ -134,9 +131,7 @@ function tideCountdown(g: Gfx, x: number, y: number, w: number, h: number, dir: 
 }
 
 /** Warning progress 0..1 as `warnLeft` runs down from `warnTotal` (the countdown the rockfall ring and the fire fill follow). */
-export function warnProgress(warnLeft: number, warnTotal: number): number {
-  return 1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal)));
-}
+export const warnProgress = (warnLeft: number, warnTotal: number): number => 1 - Math.min(1, Math.max(0, warnLeft / Math.max(1, warnTotal)));
 
 /** The slot of HUD_AVOID_KEY the warning chip publishes to (slot 0 is the terrain badge). */
 export const HAZARD_AVOID_SLOT = 1;
@@ -144,10 +139,8 @@ export const HAZARD_AVOID_SLOT = 1;
 type Mut = { -readonly [K in keyof HudRect]: HudRect[K] };
 /** A centred world-space box (`cx`, `cy`, `w` by `h`) as a HUD-px rect, for the anchored combo counter to stay clear of the warning chip. Pure; `out` is filled. */
 export function chipAvoidRect(cx: number, cy: number, w: number, h: number, from: HudRect, to: HudRect, out: Mut = { x: 0, y: 0, w: 0, h: 0 }): HudRect {
-  out.x = to.x + ((cx - w / 2 - from.x) / from.w) * to.w;
-  out.y = to.y + ((cy - h / 2 - from.y) / from.h) * to.h;
-  out.w = (w / from.w) * to.w;
-  out.h = (h / from.h) * to.h;
+  out.x = to.x + ((cx - w / 2 - from.x) / from.w) * to.w; out.y = to.y + ((cy - h / 2 - from.y) / from.h) * to.h;
+  out.w = (w / from.w) * to.w; out.h = (h / from.h) * to.h;
   return out;
 }
 
@@ -155,8 +148,8 @@ export function chipAvoidRect(cx: number, cy: number, w: number, h: number, from
 export function publishAvoidSlot(all: HudRect[][], slot: number, rect: HudRect | undefined): void {
   for (let i = 0; i <= slot; i++) all[i] ??= [];
   const list = all[slot] as HudRect[];
-  list.length = 0;
-  if (rect) list.push(rect);
+  list.length = rect ? 1 : 0;
+  if (rect) list[0] = rect;
 }
 
 /** Short on-screen warning word per hazard kind (index 0 unused): fire lava lane, water tide, earth rockfall, air gust. */
@@ -273,6 +266,13 @@ function vChevrons(g: Gfx, xc: number, y: number, h: number, up: boolean, shift:
   return ys.length;
 }
 
+/** Slides a chip (centre `cx`, size `w` by `h` at `cy`) sideways off any fighter rect, within `minX..maxX`; keeps `cx` if no side fits. Pure. */
+export function chipClearX(cx: number, cy: number, w: number, h: number, rects: readonly { x: number; y: number; w: number; h: number }[], minX: number, maxX: number): number {
+  const hit = (c: number): boolean => rects.some((r) => c + w / 2 > r.x && c - w / 2 < r.x + r.w && cy + h / 2 > r.y && cy - h / 2 < r.y + r.h);
+  const cands = rects.flatMap((r) => [r.x - w / 2 - 6, r.x + r.w + w / 2 + 6]).sort((p, q) => Math.abs(p - cx) - Math.abs(q - cx));
+  return hit(cx) ? (cands.find((c) => c >= minX && c <= maxX && !hit(c)) ?? cx) : cx;
+}
+
 export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
@@ -316,8 +316,11 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     // Camera zoom includes the render resolution (the arena's own framing zoom is zoom / resolution); the HUD strip is in logical px.
     const zoom = (arena.cameras.main.zoom || 1) / (resolutionOf(arena) || 1);
     const cy = Math.min(v.y + v.height - 24, Math.max(v.y + CHIP_MIN_SCREEN_Y / zoom, y - 24));
-    text.setPosition(cx, cy);
-    avoid(chipAvoidRect(cx, cy, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
+    const boxes: { x: number; y: number; w: number; h: number }[] = [];
+    view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x, y: c.y, w: c.w, h: c.h }); });
+    const cxFree = chipClearX(cx, cy, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
+    text.setPosition(cxFree, cy);
+    avoid(chipAvoidRect(cxFree, cy, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
 
   const draw = (): void => {
