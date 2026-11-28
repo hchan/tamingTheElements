@@ -11,7 +11,7 @@ resimulate several ticks in one 16.6 ms frame.
 | Sim speed | `tests/repo/sim-perf.test.ts` (`pnpm test`) | `check` job | median tick under 0.5 ms; 1000 ticks under 2 s | 0.036 ms/tick, 36 ms per 1000 ticks |
 | Sim allocation | same file | same | no retained growth over 20000 ticks | heap +0.003 MB, ArrayBuffers +0 B |
 | Frame time | `tests/e2e/perf.spec.ts` (`pnpm e2e`) | `e2e` job | average frame under 250 ms, under half the frames over 100 ms (SwiftShader) | avg 17 ms, max 117 ms, 1 long frame |
-| Menu load | same | same | no Phaser request on first load; under 150 KB transferred; interactive under 10 s | 36 KB, 31 ms, 3 requests |
+| Menu load | same | same | no Phaser request on first load; under 3.5 MB transferred (about 2.2 MB measured: ~85 KB of JS/CSS plus the menu key art); interactive under 10 s | see the test log (the 36 KB figure predates the key art) |
 
 ## How each is measured
 
