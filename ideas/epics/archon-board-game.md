@@ -20,7 +20,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [archon-special-piece-behaviours](../brainstorm/archon-special-piece-behaviours.md)
 - [archon-wraith-invisible](../brainstorm/archon-wraith-invisible.md)
 - [archon-apocalypse](../brainstorm/archon-apocalypse.md)
-- [archon-draw-both-die](../brainstorm/archon-draw-both-die.md)
+- [archon-draw-both-die](../in-progress/archon-draw-both-die.md)
 - [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md)
 - [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
 - [archon-projectile-steering](../brainstorm/archon-projectile-steering.md)
@@ -51,7 +51,7 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 
 ### AR-3 Spells and endgame rules
 
-- Members: [archon-apocalypse](../brainstorm/archon-apocalypse.md), [archon-draw-both-die](../brainstorm/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
+- Members: [archon-apocalypse](../brainstorm/archon-apocalypse.md), [archon-draw-both-die](../in-progress/archon-draw-both-die.md), [archon-freeze-heal-remove](../brainstorm/archon-freeze-heal-remove.md), [archon-handicap-and-concede](../brainstorm/archon-handicap-and-concede.md)
 - Size: M
 - Shared files: src/core/board/*
 - Flags: SIM, OWNER-GATED
