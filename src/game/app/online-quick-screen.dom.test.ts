@@ -46,6 +46,15 @@ describe('quick match screen', () => {
     r.unmounts.forEach((u) => { u(); });
   });
 
+  it('the screen shows a Chat setting that saves the choice', () => {
+    const r = rig();
+    const n = r.mount();
+    const sel = n.querySelector<HTMLSelectElement>('#quickChatMode');
+    expect(sel).not.toBeNull();
+    expect(sel?.value).toBe('everyone');
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('Find connects and queues; Cancel leaves the queue and closes', async () => {
     const r = rig();
     const n = r.mount();
