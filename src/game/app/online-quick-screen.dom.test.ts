@@ -28,6 +28,7 @@ vi.mock('../boot/phaser-config', () => ({
   },
 }));
 
+import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { resetRestMemory } from './online-quick-model';
 
 beforeEach(() => {
@@ -39,6 +40,12 @@ afterEach(() => {
 });
 
 describe('quick match screen', () => {
+  it('Tab wraps inside the screen', () => {
+    const r = rig();
+    expectTabWraps(r.mount());
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('Find connects and queues; Cancel leaves the queue and closes', async () => {
     const r = rig();
     const n = r.mount();

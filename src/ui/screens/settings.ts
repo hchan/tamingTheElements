@@ -40,6 +40,7 @@ import { requestOpenTesterPanel } from '../tester/install';
 import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el, navigateHash } from '../dom';
+import { installTabWrap } from '../tab-wrap';
 import { loadSave as readSave } from './main-menu';
 import type { Screen } from './screen';
 
@@ -362,6 +363,7 @@ function section(title: string, id: string, open = id !== 'settingsAdvanced'): H
 export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
   let node: HTMLElement | null = null;
   let alive = false;
+  let offTab: (() => void) | null = null;
   const isAlive = (): boolean => alive;
 
   function renderForm(page: HTMLElement, save: SaveV1, notice = ''): void {
@@ -455,6 +457,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       const page = el('div', 'menuPage');
       node = page;
       container.append(page);
+      offTab = installTabWrap(() => node);
       page.append(el('h1', 'heading', 'Settings'), el('p', undefined, 'Loading...'));
       void store.load().then((r) => {
         if (!alive) return;
@@ -471,6 +474,8 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     },
     unmount() {
       alive = false;
+      offTab?.();
+      offTab = null;
       node?.remove();
       node = null;
     },

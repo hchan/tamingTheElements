@@ -11,6 +11,7 @@ import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen, applyUiScale, loadSave } from './settings';
 import type { Screen } from './screen';
+import { expectTabWraps } from '../tab-wrap-kit';
 
 interface FakeStore extends SaveStore {
   saved: SaveV1[];
@@ -76,6 +77,11 @@ const submit = async (): Promise<void> => {
 };
 
 describe('settingsScreen (DOM)', () => {
+  it('Tab wraps inside the form (Save forward goes to the top, never off the page)', async () => {
+    await mountWith(fakeStore());
+    expectTabWraps(root);
+  });
+
   it('tab order follows the page: sections first, then Back, then Save last', async () => {
     await mountWith(fakeStore());
     const order = [...form().querySelectorAll('summary, input, button, a[href]')];

@@ -1,5 +1,6 @@
 import type { MatchSetup } from '@core/index';
 import { navigateHash } from '@ui/dom';
+import { installTabWrap } from '@ui/tab-wrap';
 import type { Screen } from '@ui/screens/screen';
 import { buildDesyncReport } from '../net/desync-report';
 import { linkLine } from '../net/link-quality';
@@ -57,6 +58,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let restAfter = false;
   let onPageHide: (() => void) | undefined;
   let chat: OnlineChat | undefined;
+  let offTab: (() => void) | undefined;
   const store = restStore(deps.storage);
 
   const set = (s: QuickState, text?: string): void => {
@@ -387,6 +389,8 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     restTimer = undefined;
     dropMatch();
     closeClient();
+    offTab?.();
+    offTab = undefined;
     chat?.destroy();
     chat = undefined;
     view?.root.remove();
@@ -400,6 +404,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       restAfter = false;
       view = createQuickView({ find, cancel, ready, retry, reload: () => { window.location.reload(); }, again, leave, report: saveReport });
       container.append(view.root);
+      offTab = installTabWrap(() => view?.root ?? null);
       chat = mountOnlineChat(view.root, deps.now);
       set('idle', IDLE_TEXT);
       if (store.remainingMs(deps.wallNow()) > 0) showRest();

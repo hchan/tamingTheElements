@@ -1,6 +1,7 @@
 import { levelFromXp } from '@core/menu-index';
 import type { MatchReport } from '@core/menu-index';
 import { el } from '../dom';
+import { installTabWrap } from '../tab-wrap';
 import type { Screen } from './screen';
 import { lossQuote, winQuote } from './win-quotes';
 import '../styles/win-quotes.css';
@@ -99,6 +100,7 @@ function renderView(page: HTMLElement, view: ResultsView, victory: boolean): voi
 
 function resultsScreen(victory: boolean): Screen {
   let node: HTMLElement | null = null;
+  let offTab: (() => void) | null = null;
   return {
     mount(container) {
       const page = el('div', 'menuPage');
@@ -108,8 +110,11 @@ function resultsScreen(victory: boolean): Screen {
       const view = !victory ? DEFEAT : ctx !== null ? resultsView(ctx) : { ...DEFEAT, heading: 'Victory!', quote: winQuote(null, 0) };
       renderView(page, view, victory);
       container.append(page);
+      offTab = installTabWrap(() => node);
     },
     unmount() {
+      offTab?.();
+      offTab = null;
       node?.remove();
       node = null;
     },

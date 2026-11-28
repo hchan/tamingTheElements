@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
+import { expectTabWraps } from '../tab-wrap-kit';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -10,6 +11,15 @@ afterEach(() => {
 });
 
 describe('helpScreen (DOM)', () => {
+  it('Tab wraps inside the page', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    const s = helpScreen();
+    s.mount(root);
+    expectTabWraps(root);
+    s.unmount();
+  });
+
   it('lists every help link with its route, a Back link to #main and a Controls section', () => {
     const root = document.createElement('div');
     document.body.append(root);

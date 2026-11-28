@@ -1,5 +1,6 @@
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
+import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
@@ -156,8 +157,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       extra?.(e);
     };
     document.addEventListener('keydown', onKey);
+    const offTab = installTabWrap(() => view ?? null);
     offKeys = () => {
       document.removeEventListener('keydown', onKey);
+      offTab();
     };
   };
 

@@ -42,6 +42,7 @@ vi.mock('./download', () => ({
   },
 }));
 
+import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { arcadeVersusScreen, keysHint, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
 
 const flush = async (): Promise<void> => {
@@ -90,6 +91,11 @@ const result = (over: Partial<ArcadeResult> = {}): ArcadeResult =>
   ({ outcome: 'win', pick: { player: 'sindarosa', enemy: 'fiara', level: 'hard' }, ...over }) as ArcadeResult;
 
 describe('arcade versus screen', () => {
+  it('Tab wraps inside the picker', () => {
+    arcadeVersusScreen(deps()).mount(host);
+    expectTabWraps(host);
+  });
+
   it('mounts the picker and Escape goes back to the main menu, except inside a select', () => {
     arcadeVersusScreen(deps()).mount(host);
     expect(host.querySelector('#arcadePick')).not.toBeNull();
