@@ -21,7 +21,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [gpu-vs-mac-bakeoff](../brainstorm/gpu-vs-mac-bakeoff.md): Bake-off: RTX 4060 PC vs the Mac (M4 Pro) for heavy jobs
+- [gpu-vs-mac-bakeoff](../in-progress/gpu-vs-mac-bakeoff.md): Bake-off: RTX 4060 PC vs the Mac (M4 Pro) for heavy jobs
 
 ## Bundles (2026-11-17)
 
@@ -29,7 +29,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### GT-1 Remote GPU offload and bake-off
 
-- Members: [remote-gpu-offload](../done/remote-gpu-offload.md), [blender-rigging-pilot](../brainstorm/blender-rigging-pilot.md), [gpu-vs-mac-bakeoff](../brainstorm/gpu-vs-mac-bakeoff.md)
+- Members: [remote-gpu-offload](../done/remote-gpu-offload.md), [blender-rigging-pilot](../brainstorm/blender-rigging-pilot.md), [gpu-vs-mac-bakeoff](../in-progress/gpu-vs-mac-bakeoff.md)
 - Size: M
 - Shared files: tools/gen/*, tools/rig-assist/*, docs only for results
 - Flags: PC-offloadable by definition; OWNER-GATED (using the owner hardware is an outward-facing step: confirm first); credentials never read or printed; no browser

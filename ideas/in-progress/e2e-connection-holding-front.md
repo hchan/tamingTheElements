@@ -17,3 +17,7 @@ A tiny TCP front on the e2e port that holds incoming connections while the previ
 - Not built because the trigger is still unmet (re-measured 2026-11-28): one `preview EXITED` line in total across all `e2e-server*.log` under `.scratch/` and `.claude/worktrees/`, zero "gave up" lines (measurement).
 - If reopened: front listens on the public e2e port, forwards to an internal preview port, and while the supervisor is restarting it pauses accepted sockets (up to a cap, e.g. 20 s) and then pipes them to the new preview. Test: a unit test that starts the front with no upstream, connects, starts upstream 300 ms later, and expects the request to succeed (fails without the front).
 - Reopen trigger: `preview EXITED` or restart lines recurring in nightly-collected logs.
+
+## Progress (2026-11-27)
+- Done: `tools/ci/e2e-hold-front.ts` (`startHoldFront`: TCP front that retries the upstream and holds client bytes up to `holdMs`), tested by `tests/repo/e2e-hold-front.test.ts` against a real local upstream.
+- Left: wire it into `tools/ci/e2e-server.ts` (front on the public e2e port, vite preview on an internal port from `e2e-port.ts`, Playwright baseURL unchanged), only if the supervisor log still shows restarts. Not wired now because other branches edit e2e-server.ts.

@@ -22,3 +22,6 @@ Remaining (operational, no repo code, coordinator/PC only):
 1. Run `pnpm e2e:flake --repeat 20` on the currently red specs on the PC; fix or record per docs/TESTING.md, then `pnpm flake:hunt` once to seed the ledger.
 2. Enable the nightly slice: `pnpm nightly:install --with-flake`, then create `.claude/flake-nightly.on` (leaves dry-run).
 3. Add the one-line etiquette entry to CLAUDE.md (shared file, coordinator only).
+
+Status (2026-11-28 repo-side audit): steps 2-4 are built and unit-tested: `tools/ci/flake-ledger.ts` + `.json`, `tools/ci/flake-hunt.ts` (`pnpm flake:hunt`, routes entry in offload-routes.json, `tests/repo/flake-ledger.test.ts`), and `tools/ci/nightly-flake.ts` (`pnpm nightly:install --with-flake`, 00:30, hard stop 06:30, skip rules and dry-run default, `tests/repo/nightly-flake.test.ts`). Nothing repo-side is left.
+Remaining, all needing a real PC run or the coordinator: (1) `pnpm e2e:flake --repeat 20` on the current reds; (2) coordinator creates `.claude/flake-nightly.on` after a dry-run night looks right and adds the CLAUDE.md etiquette line.
