@@ -1,5 +1,6 @@
-import { Cmd, SimEventKind, type SimEvent } from '@core/index';
+import { Cmd, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { describe, expect, it, vi } from 'vitest';
+import type { Announcer } from '../a11y/announcer';
 
 vi.mock('./Hud', () => ({ HUD_SCENE: 'Hud' }));
 
@@ -61,5 +62,48 @@ describe('announceEvents', () => {
     expect(() => { announceEvents(undefined, undefined, []); }).not.toThrow();
     expect(() => { announceEvents(announcer, undefined, []); }).not.toThrow();
     expect(say).not.toHaveBeenCalled();
+  });
+});
+
+function fakeAnnouncer(): { say: ReturnType<typeof vi.fn>; a: Announcer } {
+  const say = vi.fn();
+  return { say, a: { say } as unknown as Announcer };
+}
+
+function fakeView(swaps: number[], swapReadyTick: number, tick: number): RenderView {
+  return { actionBar: () => ({ swaps, swapReadyTick, tick }) } as unknown as RenderView;
+}
+
+describe('announceEarlyTag (announcer fake)', () => {
+  it('says nothing when no Tag bit is pressed', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 200, 0), 0);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('announces the remaining seconds, rounded up, on a Tag press during cooldown', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 175, 0), Cmd.swap1);
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ key: 'tagNotReady', text: 'Tag ready in 4 seconds.' }));
+  });
+
+  it('uses the singular for one second and reacts to swap2 too', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 50, 0), Cmd.swap2);
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ text: 'Tag ready in 1 second.' }));
+  });
+
+  it('stays quiet when the bench is ready, has no swaps (1v1) or there is no view', () => {
+    const { say, a } = fakeAnnouncer();
+    announceEarlyTag(a, fakeView([1], 100, 100), Cmd.swap1);
+    announceEarlyTag(a, fakeView([], 500, 0), Cmd.swap1);
+    announceEarlyTag(a, undefined, Cmd.swap1);
+    expect(say).not.toHaveBeenCalled();
+  });
+
+  it('tolerates a missing announcer', () => {
+    expect(() => {
+      announceEarlyTag(undefined, fakeView([1], 200, 0), Cmd.swap1);
+    }).not.toThrow();
   });
 });
