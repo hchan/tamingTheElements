@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-14
 ---
 
@@ -21,7 +21,9 @@ Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on
 
 Water, earth, air and void lists are still to design. They should stay in character: ice shards that split, a boulder that rolls through, a gust that pulls, and so on.
 
-## Open design questions
+Design settled 2026-11-27 (G0): see [element-gems-design](element-gems-design.md). The questions below are answered there.
+
+## Open design questions (answered in the design note)
 
 - Do the gems respawn, or are the 3 gems a one-off per match? Does a power-up last a fixed time or the rest of the round?
 - What if a hero of another element stands on a gem: ignore it, or deny it by touching?
@@ -31,4 +33,4 @@ Water, earth, air and void lists are still to design. They should stay in charac
 
 ## Implementation notes
 
-Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
+Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](../brainstorm/stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
