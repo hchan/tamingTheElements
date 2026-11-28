@@ -66,6 +66,10 @@ export function mountLazyViews(d: LazyViewDeps): void {
     void import('../fx/hazard-view').then((m) => {
       if (d.hudCurrent()) m.mountHazardView(scene, view, reduced);
     });
+    // The ambient sky overlays (weather-d2-overlays-view, its own lazy chunk); idle until the D1 view or a test sets a state.
+    void import('../fx/ambient-overlays-view').then((m) => {
+      if (d.hudCurrent()) m.mountAmbientOverlays(scene, view, d.seed, reduced);
+    });
     // Own-element patch effects (own-element-tile-effects WP 1, its own lazy chunk).
     void import('../fx/own-element-view').then((m) => {
       if (d.hudCurrent()) m.mountOwnElementView(scene, view, reduced);
