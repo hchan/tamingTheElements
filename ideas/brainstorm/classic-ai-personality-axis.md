@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+sim: yes (scripted AI personality draw, sim tooling; balance baseline re-record) | size: medium | blocked-by: none
 ---
 
 # Classic AI personality axis

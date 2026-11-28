@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (arcade scripted AI; goldens/balance) | size: medium | blocked-by: none
 ---
 
 # Arcade AI combo chaining (fun-gate: median combo hits 1, target 2)

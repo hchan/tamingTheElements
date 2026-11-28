@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-18
+sim: no (tools/ci) | size: small | blocked-by: none (decision)
 ---
 
 # deploy:pages versus PC routing

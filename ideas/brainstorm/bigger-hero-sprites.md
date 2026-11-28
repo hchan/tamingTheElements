@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+sim: no (view only, hero-scale.ts) | size: small | blocked-by: none
 ---
 
 # Giant heroes (in progress)

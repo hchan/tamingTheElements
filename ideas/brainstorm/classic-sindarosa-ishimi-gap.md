@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (data/balance values, baseline re-record) | size: medium | blocked-by: one-game merge (project-one-game-menu)
 ---
 
 # Classic spread: Sindarosa 100% vs Ishimi 0%
