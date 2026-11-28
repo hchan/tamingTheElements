@@ -48,8 +48,8 @@ test('Help: Back to top from the Controls section focuses the title, which is in
   await expect.poll(() => page.evaluate(`document.getElementById('helpTitle').getBoundingClientRect().top`)).toBeGreaterThanOrEqual(0);
 });
 
-// QA r127: at desktop size the Jump to label sits on its own line, then the five chips share one row.
-test('Help at 1280x720: the Jump to label has its own line, then five chips in one row', async ({ page }, testInfo) => {
+// QA r127: at desktop size the Jump to label sits on its own line, then the six chips share one row.
+test('Help at 1280x720: the Jump to label has its own line, then six chips in one row', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
@@ -57,7 +57,7 @@ test('Help at 1280x720: the Jump to label has its own line, then five chips in o
     `[...document.querySelectorAll('nav.helpJump > *')].map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2 / 30); })`,
   );
   const counts = [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
-  expect(counts).toEqual([1, 5]);
+  expect(counts).toEqual([1, 6]);
   if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/help-1280.png` });
   await testInfo.attach('help-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
