@@ -64,3 +64,5 @@ All four bundles are a new subsystem and a new mode: they come after the fight-s
 - Shared files: src/core/board/*, src/core/agents/*, src/game/audio/*
 - Flags: SIM, OWNER-GATED
 - Parallel: After AR-2.
+
+Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)

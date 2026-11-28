@@ -5,7 +5,7 @@ added: 2026-11-18
 
 # Alternative: browser on the PC, runner on the Mac
 
-Instead of running the whole e2e suite on the GPU PC (see [e2e-on-pc](../in-progress/e2e-on-pc.md)), run only the browser there. The test
+Instead of running the whole e2e suite on the GPU PC (see [e2e-on-pc](../brainstorm/e2e-on-pc.md)), run only the browser there. The test
 runner and the dev server stay on the Mac; Playwright connects to a browser started with `launchServer` (or the remote protocol) on the PC,
 over an ssh tunnel.
 

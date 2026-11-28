@@ -47,3 +47,5 @@ Both bundles are OWNER-GATED. Gate G0 (contact-sheet review of the redo candidat
 - Shared files: asset manifest, src/core/data/*, balance baseline
 - Flags: OWNER-GATED (after R2-1), SIM for the balance part, PC
 - Parallel: Not queued.
+
+Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)

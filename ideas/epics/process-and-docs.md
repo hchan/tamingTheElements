@@ -37,3 +37,5 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - Shared files: src/core/index.ts, docs/REPO-MAP.md, docs/PARITY.md
 - Flags: no sim change but touches src/core/index.ts and REPO-MAP.md: exclusive; deleting Classic sim code is OWNER-GATED
 - Parallel: Tools lane: exclusive with every bundle touching src/core/index.ts or REPO-MAP.md (AR-1, GF-2, MV-1, GM-1). Same work as OR-3.
+
+Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
