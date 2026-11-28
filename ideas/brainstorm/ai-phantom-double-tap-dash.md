@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (scripted AI + WALL-3b) | size: small | blocked-by: none (investigate first)
 ---
 
 # Phantom double-tap dash in the AI

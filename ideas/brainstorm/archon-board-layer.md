@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: no (new layer above the fight sim, design first) | size: big | blocked-by: design approval
 ---
 
 # A strategic board between fights

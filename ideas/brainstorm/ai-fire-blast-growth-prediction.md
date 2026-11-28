@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (src/core/agents/scripted-ai; changes goldens/balance) | size: small | blocked-by: none
 ---
 
 # ai-fire-blast-growth-prediction

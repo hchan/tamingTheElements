@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (AI + CC durations, goldens) | size: big | blocked-by: none; selfCc/foeCc observation fields already exist in src/core/agents/observation.ts, so remaining work is AI use + retune + default-on
 ---
 
 # Crowd control: AI reads CC, then retune before default-on
