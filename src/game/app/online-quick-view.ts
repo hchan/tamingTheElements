@@ -47,20 +47,9 @@ function button(id: string, label: string, onClick: () => void, weight: Weight =
   return b;
 }
 
-export function createQuickView(h: QuickHandlers): QuickView {
-  const root = el('div', 'menuPage onlineScreen onlineQuick');
-  const heading = el('h1', 'heading', 'Online');
-  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
-  const status = el('p');
-  status.id = 'quickStatus';
-  status.setAttribute('role', 'status');
-  const failBox = el('p', 'onlineFail');
-  failBox.id = 'quickFailure';
-  failBox.setAttribute('role', 'alert');
-  failBox.hidden = true;
-  const link = el('p', 'onlineChip');
-  link.id = 'quickLink';
+type ButtonId = Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>;
 
+function buildPicker(): { picker: HTMLElement; sels: HTMLSelectElement[] } {
   const picker = el('div');
   picker.id = 'quickPick';
   const sels = ['Your hero 1', 'Your hero 2', 'Your hero 3'].map((text, i) => {
@@ -79,8 +68,11 @@ export function createQuickView(h: QuickHandlers): QuickView {
     picker.append(row);
     return sel;
   });
+  return { picker, sels };
+}
 
-  const buttons: Record<Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>, HTMLButtonElement> = {
+function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
+  return {
     quickFind: button('quickFind', 'Find an opponent', h.find, 'onlinePrimary'),
     quickCancel: button('quickCancel', 'Cancel', h.cancel, 'onlineQuiet'),
     quickReady: button('quickReady', 'Ready', h.ready, 'onlinePrimary'),
@@ -89,6 +81,24 @@ export function createQuickView(h: QuickHandlers): QuickView {
     quickAgain: button('quickAgain', 'Play again', h.again, 'onlinePrimary'),
     quickLeave: button('quickLeave', 'Leave', h.leave, 'onlineQuiet'),
   };
+}
+
+export function createQuickView(h: QuickHandlers): QuickView {
+  const root = el('div', 'menuPage onlineScreen onlineQuick');
+  const heading = el('h1', 'heading', 'Online');
+  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
+  const status = el('p');
+  status.id = 'quickStatus';
+  status.setAttribute('role', 'status');
+  const failBox = el('p', 'onlineFail');
+  failBox.id = 'quickFailure';
+  failBox.setAttribute('role', 'alert');
+  failBox.hidden = true;
+  const link = el('p', 'onlineChip');
+  link.id = 'quickLink';
+
+  const { picker, sels } = buildPicker();
+  const buttons = buildButtons(h);
   const report = button('quickReport', 'Save report', h.report);
   report.hidden = true;
   const back = el('a', 'menuLink', 'Back');

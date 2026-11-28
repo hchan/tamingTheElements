@@ -1,0 +1,36 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { controlsFor } from './online-quick-model';
+import { createQuickView } from './online-quick-view';
+
+const noop = (): void => undefined;
+const view = () => createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop });
+
+describe('createQuickView behaviour', () => {
+  it('shows only the controls of the state and folds them in a live match', () => {
+    const v = view();
+    v.show('playing');
+    const shown = Array.from(v.root.querySelectorAll<HTMLElement>('button[id^="quick"], #quickPick, #quickLink, #quickBack')).filter((n) => !n.hidden && n.id !== 'quickMenu').map((n) => n.id);
+    expect(shown.sort()).toEqual([...controlsFor('playing')].sort());
+    expect(v.root.classList.contains('onlineLive')).toBe(true);
+    expect(v.root.querySelector<HTMLElement>('#quickMenu')?.hidden).toBe(false);
+    v.say('hi');
+    expect(v.root.classList.contains('panelOpen')).toBe(true);
+    v.show('idle');
+    expect(v.root.classList.contains('onlineLive')).toBe(false);
+    expect(v.root.classList.contains('panelOpen')).toBe(false);
+  });
+
+  it('fail, report, pick and lockPick', () => {
+    const v = view();
+    v.fail('bad');
+    expect(v.root.querySelector<HTMLElement>('#quickFailure')?.hidden).toBe(false);
+    expect(v.root.querySelector<HTMLElement>('#quickStatus')?.hidden).toBe(true);
+    v.reportButton(true);
+    expect(v.root.querySelector<HTMLElement>('#quickReport')?.hidden).toBe(false);
+    expect(v.pick().bench).toHaveLength(2);
+    v.lockPick(true);
+    expect(v.root.querySelector<HTMLSelectElement>('#quickRace1')?.disabled).toBe(true);
+    expect(v.root.querySelector<HTMLButtonElement>('#quickReady')?.disabled).toBe(true);
+  });
+});
