@@ -13,6 +13,11 @@ export const STING_TEX = 'stingLine';
 export const STING_COLOR = 0xa070e0;
 export const STING_COUNT = 7;
 export const STING_SPREAD_DEG = 36;
+/** Particle life (ms). QA r39: at 260 ms with alpha fading from the first frame, the fan was gone before a capture or a glance saw it. */
+export const STING_LIFE_MS = 480;
+/** Fraction of the life held at alpha 1.0 before the fade (480 ms x 0.7 = 336 ms >= 0.3 s). */
+export const STING_HOLD = 0.7;
+export const STING_SPEED = { min: 170, max: 290 };
 const DEPTH = 6.2;
 const BENCHED_OR_DEAD = 16 | 32;
 
@@ -26,6 +31,16 @@ export function stingFanAngles(dir: number, count: number, spreadDeg: number): n
   const out: number[] = [];
   for (let i = 0; i < count; i++) out.push(centre + (i / (count - 1) - 0.5) * spreadDeg);
   return out;
+}
+
+/** Particle alpha at life fraction `t` (0 spawn, 1 death): 1.0 through the hold, then a linear fade. */
+export function stingAlpha(t: number): number {
+  return t <= STING_HOLD ? 1 : Math.max(0, (1 - t) / (1 - STING_HOLD));
+}
+
+/** True on the tick a cast starts: the slot's `readyTick` rose over the last sampled one (the fan spawns that same tick). */
+export function stingSpawnsOn(prev: number | undefined, readyTick: number): boolean {
+  return prev !== undefined && readyTick > prev;
 }
 
 /** The cast facing: the 8-way aim in Arcade (where the filament actually flies), else the 4-way facing. */
@@ -51,10 +66,10 @@ export function mountStingFx(arena: Phaser.Scene, view: RenderView, reduceMotion
     return arena.add
       .particles(0, 0, STING_TEX, {
         emitting: false,
-        lifespan: 260,
-        speed: { min: 420, max: 620 },
+        lifespan: STING_LIFE_MS,
+        speed: STING_SPEED,
         tint: STING_COLOR,
-        alpha: { start: 1, end: 0 },
+        alpha: { start: 1, end: 0, onUpdate: (_p, _k, t: number) => stingAlpha(t) },
         scaleX: { start: 1, end: 0.35 },
         blendMode: 'ADD',
         rotate: { onEmit: () => (cur = queue.shift() ?? 0) },
@@ -74,7 +89,7 @@ export function mountStingFx(arena: Phaser.Scene, view: RenderView, reduceMotion
       if (!slot) continue;
       const prev = lastReady.get(team);
       lastReady.set(team, slot.readyTick);
-      if (prev === undefined || slot.readyTick <= prev) continue;
+      if (!stingSpawnsOn(prev, slot.readyTick)) continue;
       view.forEachCharacter((c) => {
         if (c.team !== team || (c.flags & BENCHED_OR_DEAD) !== 0) return;
         const vb = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);
