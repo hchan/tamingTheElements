@@ -11,3 +11,7 @@ Progress 2026-11-19: not fixed in the UI pass. Wispera is drawn at the arcade sc
 triaged: 2026-11-21 real, large: needs src/core box or art change (see its progress note).
 
 Progress 2026-11-26: view-only partial fix: DISPLAY_SCALE wispera 1.3 (src/game/views/display-scale.ts), orb about 130 px against Sindarosa 150 px. A limbed silhouette or new baked art is still open (art session).
+
+Checked 2026-11-27 (idea-b9): display scale is already the only presentation lever (DISPLAY_SCALE wispera 1.3, zephra 1.15, others 1; src/game/views/display-scale.ts). Going past 1.3 only inflates the glow and halo of a limbless orb, and the sim box stays fixed, so hits would visibly miss the sprite.
+
+Blocked: art. A limbed silhouette or a new baked Wispera sheet is needed; no further presentation-only tweak is worthwhile.
