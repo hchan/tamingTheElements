@@ -1,0 +1,36 @@
+/**
+ * Per-spec timing table from a Playwright `results.json` (slowest first, with share of the run).
+ *   corepack pnpm exec tsx tools/ci/e2e-slowest.ts --from <results.json> [--top 15]
+ * Read-only; `e2e:durations` is the one that records the committed numbers.
+ */
+import { readFileSync } from 'node:fs';
+import { summarize, type PwResults } from './e2e-durations';
+import type { Durations } from './touched-specs';
+
+/** Markdown table of the `top` slowest specs: seconds, tests, seconds per test and percent of the total. */
+export function renderSlowest(d: Durations, top = 15): string {
+  const rows = Object.entries(d.specs).sort((a, b) => b[1].sec - a[1].sec || a[0].localeCompare(b[0]));
+  const total = rows.reduce((a, [, v]) => a + v.sec, 0);
+  const pct = (s: number): string => (total > 0 ? ((100 * s) / total).toFixed(1) : '0.0');
+  const lines = ['| Spec | s | Tests | s/test | % of run |', '|---|---|---|---|---|'];
+  for (const [spec, v] of rows.slice(0, top)) {
+    lines.push(`| ${spec} | ${v.sec} | ${v.tests} | ${(v.sec / Math.max(v.tests, 1)).toFixed(1)} | ${pct(v.sec)} |`);
+  }
+  const shown = rows.slice(0, top).reduce((a, [, v]) => a + v.sec, 0);
+  lines.push('', `Total ${total} s over ${rows.length} specs; the top ${Math.min(top, rows.length)} are ${pct(shown)}%.`);
+  return lines.join('\n');
+}
+
+function main(argv: string[]): number {
+  const val = (flag: string): string | undefined => argv[argv.indexOf(flag) + 1];
+  const from = argv.includes('--from') ? val('--from') : undefined;
+  if (!from) {
+    console.error('usage: e2e-slowest.ts --from <results.json> [--top N]');
+    return 2;
+  }
+  const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
+  console.log(renderSlowest(summarize(res, { source: from, sha: '', recordedAt: '' }), Number(val('--top') ?? 15)));
+  return 0;
+}
+
+if (process.argv[1]?.endsWith('e2e-slowest.ts')) process.exit(main(process.argv.slice(2)));

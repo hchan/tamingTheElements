@@ -1,9 +1,11 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 ---
 
 # Make the e2e suite lighter and less timeout-prone
+
+What shipped: wait fixes and cheaper hero-portrait-shot earlier, and `tools/ci/e2e-slowest.ts` (per-spec timing table from results.json); the remaining numbered ideas are recorded below, superseded by test-pyramid-shift-e2e-down.
 
 Source: the PC full run `20261118-161408-full-98598e` (677 tests, 670 passed, 7 failed in the log, 126 min; results.json per-test durations; 1 worker). The 7 failures (4 asserts, 3 timeouts): arcade-weather:130, hud-polish-r77 568x320, manual-fx-age, online-relay:51, portrait-play:354 (Curomo 44x44), touch-fight-layout "portrait 2v2" (83 s), weather-particles (`page.screenshot` timeout). The screenshot timeouts match the "no frames" family in [pc-e2e-failure-triage](../done/pc-e2e-failure-triage.md).
 
@@ -40,7 +42,7 @@ The top 5 specs are 2800 s, 37% of the run.
 5. Tag the heavy specs `@slow` and keep them out of the default short runs; `pnpm e2e:smoke` already has `@smoke`.
 6. Screenshots to `~/claudetmp` (weather-particles writes `${HOME}/claudetmp/...`) time out when frames stall; use `testInfo.outputPath` and skip when no frame arrives.
 7. Timeouts under load: tests that are over 60 s at the median (hero-portrait-shot 67 s average, online-match) rely on `test.slow()`/`setTimeout`; a PC run at load 2 or more pushes them past the budget. Shrinking them (above) beats raising timeouts.
-8. Per-spec timing report: add a small script that turns `results.json` into the table above (the one used here lives in the report, not the repo).
+8. DONE: per-spec timing report: `pnpm exec tsx tools/ci/e2e-slowest.ts --from <results.json> [--top N]` (`tools/ci/e2e-slowest.ts`, test `tests/repo/e2e-slowest.test.ts`).
 
 ## Exit 93 on a PC `pnpm e2e:smoke` (job lost)
 
