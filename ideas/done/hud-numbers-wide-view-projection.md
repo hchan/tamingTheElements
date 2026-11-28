@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-16
 ---
 
@@ -17,4 +17,4 @@ Progress 2026-11-20 (b): the dressed action-bar panel (ActionBarView back panel,
 
 Status: numbers, TAG!, scrim and action-bar panel fixed on wide views; remaining: chip rows over the edge strips. (triaged 2026-11-27)
 
-Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+What shipped: damage numbers and TAG! use `hudFrame(viewWidth)`, the scrim and action-bar panel overdraw by SCRIM_OVERSCAN, and the chip rows are anchored to the bars inside 0..1280 with their own fills (nothing sits in the edge strips); pinned by `chip rows on wide views` in src/game/hud/status-icons.test.ts and src/game/hud/hud-chrome.test.ts.
