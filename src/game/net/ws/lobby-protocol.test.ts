@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  LOBBY_CAP_BIT, decodeLobbyList, decodeLobbyRows, decodeRoomOpen, encodeLobbyList, encodeLobbyRows, encodeRoomLeave, encodeRoomOpen,
+  LOBBY_CAP_BIT, decodeLobbyList, decodeLobbyRows, decodeRoomJoin, decodeRoomOpen, encodeLobbyList, encodeLobbyRows, encodeRoomJoin, encodeRoomLeave, encodeRoomOpen,
   isRoomLeave, lobbySupported, nameBytes, nameText,
 } from './lobby-protocol';
 
@@ -53,5 +53,15 @@ describe('lobby protocol', () => {
     expect(lobbySupported(3)).toBe(true);
     expect(lobbySupported(1)).toBe(false);
     expect(lobbySupported(0)).toBe(false);
+  });
+
+  it('ROOM_JOIN encodes upper-cased and rejects a bad code', () => {
+    const b = encodeRoomJoin('abcdef');
+    expect(b?.length).toBe(7);
+    expect(b?.[0]).toBe(0x22);
+    expect(decodeRoomJoin(b as Uint8Array)).toBe('ABCDEF');
+    expect(encodeRoomJoin('ABC')).toBeUndefined();
+    expect(encodeRoomJoin('ABCDE0')).toBeUndefined();
+    expect(decodeRoomJoin(Uint8Array.of(0x22, 65))).toBeUndefined();
   });
 });

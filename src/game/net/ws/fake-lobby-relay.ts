@@ -5,7 +5,7 @@
 import { ROOM_CODE_RE } from '../relay';
 import {
   LOBBY_LIST_TYPE, LOBBY_MAX_ROWS, LOBBY_NAME_DETAIL, LOBBY_NAME_MAX, LOBBY_RATE_LIMITED, LOBBY_ROWS_TYPE, LOBBY_CAP_BIT, MAX_PUBLIC_ROOMS,
-  ROOM_LEAVE_TYPE, ROOM_OPEN_TYPE, decodeLobbyList, decodeRoomOpen, encodeLobbyRows, isRoomLeave, type LobbyRow,
+  ROOM_JOIN_TYPE, ROOM_LEAVE_TYPE, ROOM_OPEN_TYPE, decodeLobbyList, decodeRoomJoin, decodeRoomOpen, encodeLobbyRows, isRoomLeave, type LobbyRow,
 } from './lobby-protocol';
 import { decodeFrame, encodeFrame } from './wire';
 
@@ -22,7 +22,7 @@ export interface FakeLobbyOptions {
   readonly maxRooms?: number;
 }
 
-interface Room { readonly code: string; readonly element: number; readonly flags: number; readonly pingHint: number; readonly name: Uint8Array; readonly openedMs: number; readonly host: FakeLobbyConnection }
+interface Room { readonly code: string; readonly element: number; readonly flags: number; readonly pingHint: number; readonly name: Uint8Array; readonly openedMs: number; readonly host: FakeLobbyConnection; guest?: FakeLobbyConnection }
 
 export class FakeLobbyConnection {
   /** Frames the relay sent to this client, in order. */
@@ -68,6 +68,8 @@ export class FakeLobbyRelay {
   /** @internal */
   receive(c: FakeLobbyConnection, b: Uint8Array): void {
     const t = b[0];
+    this.expire();
+    if (t === ROOM_JOIN_TYPE) { this.join(c, b); return; }
     if (t !== LOBBY_LIST_TYPE && t !== ROOM_OPEN_TYPE && t !== ROOM_LEAVE_TYPE) return;
     if (!this.lobby) { this.close(c, 4001); return; }
     if (t === LOBBY_LIST_TYPE) { this.list(c, b); return; }
@@ -83,6 +85,22 @@ export class FakeLobbyRelay {
     if (!c.closed) c.closeCode = 1000;
   }
 
+  /** Rooms past their life are gone (the host's own record too, so it may open again). */
+  private expire(): void {
+    const t = this.now();
+    for (const r of [...this.rooms]) if (t - r.openedMs >= FAKE_ROOM_TTL_SEC * 1000) this.remove(r);
+  }
+
+  /** ROOM_JOIN: unknown or expired code is ERROR 6, a room that already has its guest is ERROR 7. The fake sends no MATCH. */
+  private join(c: FakeLobbyConnection, b: Uint8Array): void {
+    const code = decodeRoomJoin(b);
+    if (!code) { this.close(c, 4001); return; }
+    const r = this.rooms.find((x) => x.code === code);
+    if (!r) { this.error(c, 6, 0, 0); return; }
+    if (r.guest || r.host === c) { this.error(c, r.guest ? 7 : 5, 0, 0); return; }
+    r.guest = c;
+  }
+
   private list(c: FakeLobbyConnection, b: Uint8Array): void {
     const req = decodeLobbyList(b);
     if (!req) { this.close(c, 4001); return; }
@@ -91,7 +109,7 @@ export class FakeLobbyRelay {
       this.error(c, LOBBY_RATE_LIMITED, Math.ceil((FAKE_LOBBY_LIST_GAP_MS - (t - c.lastListMs)) / 1000), 0); return;
     }
     c.lastListMs = t;
-    const rows: LobbyRow[] = this.rooms.filter((r) => r.flags === req.flags).reverse().slice(0, LOBBY_MAX_ROWS)
+    const rows: LobbyRow[] = this.rooms.filter((r) => r.flags === req.flags && !r.guest).reverse().slice(0, LOBBY_MAX_ROWS)
       .map((r) => ({ code: r.code, element: r.element, pingHint: r.pingHint, ageSec: Math.min(0xffff, Math.floor((t - r.openedMs) / 1000)), name: r.name }));
     c.sent.push(encodeLobbyRows(rows) ?? Uint8Array.of(LOBBY_ROWS_TYPE, 0));
   }

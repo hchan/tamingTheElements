@@ -9,6 +9,10 @@ export const LOBBY_LIST_TYPE = 0x24;
 export const LOBBY_ROWS_TYPE = 0x25;
 export const ROOM_OPEN_TYPE = 0x26;
 export const ROOM_LEAVE_TYPE = 0x27;
+/** ROOM_JOIN (7 bytes: type, 6-char code), as in the base protocol. */
+export const ROOM_JOIN_TYPE = 0x22;
+/** A public room lives this long (docs/ONLINE-PROTOCOL.md, room life 10 min). */
+export const ROOM_LIFE_SEC = 600;
 /** WELCOME caps bit 1 (value 2): the relay offers the lobby. Bit 0 is chat. */
 export const LOBBY_CAP_BIT = 2;
 export const LOBBY_NAME_MAX = 16;
@@ -82,6 +86,17 @@ export function decodeRoomOpen(b: Uint8Array): RoomOpen | undefined {
 /** ROOM_LEAVE (1 byte, no reply; a host with no open room gets ERROR 6 no-room). */
 export function encodeRoomLeave(): Uint8Array { return Uint8Array.of(ROOM_LEAVE_TYPE); }
 export function isRoomLeave(b: Uint8Array): boolean { return b.length === 1 && b[0] === ROOM_LEAVE_TYPE; }
+
+/** ROOM_JOIN (7 bytes). `undefined` for a code that is not 6 room-code characters. */
+export function encodeRoomJoin(code: string): Uint8Array | undefined {
+  const c = code.toUpperCase();
+  return ROOM_CODE_RE.test(c) ? Uint8Array.of(ROOM_JOIN_TYPE, ...Array.from(c, (ch) => ch.charCodeAt(0))) : undefined;
+}
+export function decodeRoomJoin(b: Uint8Array): string | undefined {
+  if (b.length !== 7 || b[0] !== ROOM_JOIN_TYPE) return undefined;
+  const c = String.fromCharCode(...b.subarray(1));
+  return ROOM_CODE_RE.test(c) ? c : undefined;
+}
 
 /** LOBBY_ROWS (2 to 542 bytes): `n` (0 to 20) rows, newest first. */
 export function encodeLobbyRows(rows: readonly LobbyRow[]): Uint8Array | undefined {
