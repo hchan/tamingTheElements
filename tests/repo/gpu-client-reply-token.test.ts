@@ -8,7 +8,7 @@ const raw = (s: string, code = 0) => ({ code, stdout: Buffer.from(s, 'utf8') });
 
 describe('parseReply', () => {
   it('returns the last JSON line, ignoring non-JSON noise', () => {
-    const r = parseReply(raw(`banner\n{"proto":${PROTO},"a":1}\nnoise\n{"proto":${PROTO},"a":2}\n`));
+    const r = parseReply(raw(`banner\n{"proto":${String(PROTO)},"a":1}\nnoise\n{"proto":${String(PROTO)},"a":2}\n`));
     expect(r['a']).toBe(2);
   });
 
@@ -18,7 +18,7 @@ describe('parseReply', () => {
 
   it('throws CtlError code 97 on a protocol mismatch', () => {
     try {
-      parseReply(raw(`{"proto":${PROTO + 1}}`));
+      parseReply(raw(`{"proto":${String(PROTO + 1)}}`));
       expect.unreachable();
     } catch (e) {
       expect(e).toBeInstanceOf(CtlError);
