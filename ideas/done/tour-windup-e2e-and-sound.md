@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 Audio/asset manifest (one agent at a time).
+
+## Shipped
+2026-11-28: long-gate spec tests/e2e/tour-windup.spec.ts (ring shrinks and brightens, one cue); wind-up plays playSfx(cast, fire) once at its start (tour.ts, tour-windup.ts onStart); test-build `__TTE__.windup` probe.

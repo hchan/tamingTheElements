@@ -21,6 +21,7 @@ import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
 import { getPrefs } from '../platform/a11y/prefs';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
+import { playSfx } from '../audio/sfx';
 import { mountWindupCue } from './tour-windup';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { tourHour } from './tour-hour';
@@ -117,7 +118,7 @@ function tourLaunch(
         enemy: rush,
         arcadeView: (arena, v, alpha) => {
           base.arcadeView?.(arena, v, alpha);
-          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion);
+          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
         },
       }
     : base;

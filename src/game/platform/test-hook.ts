@@ -279,6 +279,8 @@ export interface TestHook {
   arena?: ArenaProbe;
   /** Every `playSfx` request as `kind:element`, in order (test builds only; asserts wiring without an audio device). */
   sfxLog?: string[];
+  /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
+  windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
   state(): HookState;
   /** Hash of the running arena's sim state, or 0 outside a battle. */
