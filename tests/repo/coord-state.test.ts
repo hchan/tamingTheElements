@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { abandonedClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -33,6 +33,14 @@ describe('coord-state', () => {
     expect(orphanRows(l, now)).toEqual([]);
     expect(orphanRows(l, now + 20 * 60_000)).toEqual(l);
   });
+  it('flags old claims with no live agent or a quiet one', () => {
+    const now = Date.parse('2026-11-27T10:30:00Z');
+    const c = (slug: string, since: number) => ({ slug, worktree: '/w', since });
+    const old = now - 20 * 60_000;
+    const live: LiveRow[] = [{ ...l[0] as LiveRow, idea: 'quiet.md', lastOutput: '2026-11-27T10:00:00Z' }, { ...l[0] as LiveRow, idea: 'busy.md', lastOutput: '2026-11-27T10:29:00Z' }];
+    const got = abandonedClaims([c('quiet', old), c('busy', old), c('ghost', old), c('fresh', now - 60_000)], live, now);
+    expect(got.map((g) => g.slug)).toEqual(['quiet', 'ghost']);
+  });
   it('writes atomically (no tmp left) and shows all files plus the gate status', () => {
     const common = tmp();
     const dir = coordDir(common);
@@ -46,6 +54,7 @@ describe('coord-state', () => {
     expect(out).toContain('wt-a');
     expect(out).toContain('== ready.md ==\n(empty)');
     expect(out).toContain('== pc-gate-status ==\n(none)');
+    expect(out).toContain('== abandoned claims ==\n(none)');
   });
 });
 

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,5 @@ no
 
 ## Shared files
 coord tooling; the claims file.
+
+Shipped: coord:show prints an "abandoned claims" section (claims older than 15 min with no live.md row, or only quiet rows) with the release command; abandonedClaims in tools/ci/coord-state.ts.
