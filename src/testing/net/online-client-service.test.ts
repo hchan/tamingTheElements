@@ -55,6 +55,7 @@ describe('OnlineClient service states', () => {
     const [r] = await Promise.all([c.connect(), h.flush()]);
     (h.svc.sockets[0] as TestWs).serve(matchStart(0));
     h.svc.refuseSockets = 99;
+    h.svc.refuseCode = 1001; // redials fail without 1006: stays a plain network failure
     (h.svc.sockets[0] as TestWs).drop(1006);
     await h.step(30_000);
     expect(events.at(-1)).toEqual({ t: 'closed', failure: { kind: 'network' } });
@@ -75,6 +76,16 @@ describe('OnlineClient service states', () => {
     const text = friendlyMessage({ kind: 'unstable-link' });
     expect(text).toContain('connection keeps dropping');
     expect(text).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
+  it('one 1006 drop plus 1006 closes of failed redials also end as unstable-link', async () => {
+    const h = new Harness();
+    const { c, events } = h.client();
+    await Promise.all([c.connect(), h.flush()]);
+    h.svc.refuseSockets = 99;
+    (h.svc.sockets[0] as TestWs).drop(1006);
+    await h.step(70_000);
+    expect(events.at(-1)).toEqual({ t: 'closed', failure: { kind: 'unstable-link' } });
   });
 
   it('kill switch over HTTP: resting, and no request before the wait is over', async () => {

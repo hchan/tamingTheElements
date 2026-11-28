@@ -161,6 +161,7 @@ describe('OnlineClient match flow', () => {
     w.serve(matchStart(0, 1));
     w.serve(resultAck(1));
     h.svc.refuseSockets = 999;
+    h.svc.refuseCode = 1001;
     w.drop(1006);
     await h.step(30_000);
     expect(events.some((e) => e.t === 'closed')).toBe(false);
