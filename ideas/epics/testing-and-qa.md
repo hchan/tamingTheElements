@@ -77,7 +77,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r58-scorecard](../done/qa-r58-scorecard.md)
 - [qa-r58-findings](../done/qa-r58-findings.md)
 - [qa-r57-scorecard](../done/qa-r57-scorecard.md)
-- [qa-r57-findings](../brainstorm/qa-r57-findings.md)
+- [qa-r57-findings](../done/qa-r57-findings.md)
 - [qa-r56-scorecard](../done/qa-r56-scorecard.md)
 - [qa-r56-findings](../done/qa-r56-findings.md)
 - [qa-r55-scorecard](../done/qa-r55-scorecard.md)
