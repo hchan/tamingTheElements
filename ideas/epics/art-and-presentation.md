@@ -25,7 +25,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 
 Added so every brainstorm idea sits in an epic. Members stay in their own folder; cross-listed ideas also appear in another epic.
 
-- [grim-arena-environments](../in-progress/grim-arena-environments.md): Grim arena environments (floor, props, atmosphere)
+- [grim-arena-environments](../done/grim-arena-environments.md): Grim arena environments (floor, props, atmosphere)
 - [blender-rigging-pilot](../in-progress/blender-rigging-pilot.md): Blender rigging pilot (headless, driven by Claude Code)
 
 ## Bundles (2026-11-17)
@@ -42,7 +42,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AP-2 Stage backgrounds and hazards
 
-- Members: [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../brainstorm/stage-selection-hazards.md), [grim-arena-environments](../in-progress/grim-arena-environments.md)
+- Members: [sf-stage-backgrounds-crowds](../brainstorm/sf-stage-backgrounds-crowds.md), [stage-selection-hazards](../brainstorm/stage-selection-hazards.md), [grim-arena-environments](../done/grim-arena-environments.md)
 - Size: M
 - Shared files: Arena.ts, src/game/fx/terrain-*, asset manifest
 - Flags: needs browser/e2e, owner art review

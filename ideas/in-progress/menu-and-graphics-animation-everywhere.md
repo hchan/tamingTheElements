@@ -26,3 +26,5 @@ Owner idea (2026-11-13): EVERYTHING, everywhere needs more animation in menus an
 
 - DOM menus: `src/ui/styles/menu-motion.css` (CSS only, no assets): ambient mist and ember layers behind menu screens, staggered brightness/focus entrances, hero portrait breathing, hover/focus glows. All behind prefers-reduced-motion and the Settings switch. Entrances avoid opacity/movement on purpose (axe contrast audits run mid-entrance); hover glow must not touch background colour (clashes with `.clickable:hover`).
 - Not done: SD-generated tileable layers, screen wipes, in-game HUD and ability animation.
+
+Status: umbrella idea, no single deliverable; pieces land via other WPs (stage ambience, HUD tweens). (triaged 2026-11-27)

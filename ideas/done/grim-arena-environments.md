@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-13
 ---
 
@@ -18,3 +18,5 @@ Done in this work package:
 
 Next: Phaser 4 Lighting (normal-mapped floor lit by the weather), per-element props for fire, water and air patches (lava vents, ice floes, wind
 stones) instead of ground decals, parallax fog layers, screenshots of every element in the e2e visual specs.
+
+Shipped: cfdd49767 (grim floors, props, ambient). The Next list (Lighting, per-element props, parallax fog) is new work, not this package (triaged 2026-11-27)

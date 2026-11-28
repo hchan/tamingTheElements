@@ -32,3 +32,5 @@ Owner wants everything stable by about 07:00. Schedule: submit 23:00, collect-an
 - A cycle-2 fix without time for its full run is not pushed: the branch is kept after the cycle-1 push and the results say "not pushed". The no-time text stays as a warning.
 - Retry window is min(04:30, hard stop minus one round); the lock is taken before the collect wait; the merge worktree and `-merge` branch are cleaned in finally; the kept branch is never overwritten (-2, -3 suffix) and an exception keeps a branch that is ahead of origin/main; gate:push has a 15 min budget in canStartFullRun.
 - Not done: dropping individual commits whose target spec is still red (they are reported unfixed instead).
+
+Status: built and unit-tested (tools/ci/nightly-fix*.ts); remaining: live verification of claude -p flags and PC re-run copy. (triaged 2026-11-27)

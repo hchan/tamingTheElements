@@ -33,3 +33,5 @@ Owner idea (2026-11-12): play with hero SIZE. Some heroes 2 to 4 times as large 
 - Snag root on a bigger target is shorter (`sizeRootPm`: -250 pm per extra 1x, floor 400 pm): 2x 45 ticks, 3x 30, 4x 24. Giants are slow, so a full root would be a free kill.
 - Pan camera: the zoom floor already shows the whole 1920 world; the framing margin now grows with the larger fighter's half-width above 40 (`CameraInput.reach`), so a 4x body (half 160) stays inside the view. Spawns (480 / 1400 centres) leave room: a 4x box is 320 wide and starts centred on the 1x centre.
 - Deferred: bigger baked art (sprites currently scale the baked frame with the box), 3v3 team-size budget, turn rate and swap-in time.
+
+Status: not started beyond sketch; sim-changing, needs SIM_VERSION bump and one sim agent. (triaged 2026-11-27)

@@ -12,3 +12,5 @@ Owner idea (2026-11-14): create new abilities, including HoT (heal over time) an
 - Fit the 24-hero roster and the melee/ranged split: DoT suits ranged zoners, HoT suits sustain melee, and every new ability needs a counter.
 - Sim change (Arcade only, new SIM_VERSION, goldens and balance baselines re-recorded with a stated reason); deterministic integers and ticks only, no randomness outside seeded sfc32. Status icons and tick numbers must read without colour alone, with reduced-motion-safe FX (`status-fx-view`).
 - Check the existing status-effect and Snag/root code first and reuse it; follow the add-ability skill. Queue behind other sim-changing work (only one sim agent at a time).
+
+Status: core over-time shipped (withOverTime burning/venom/mending, ab55b06c, d9b11be5); remaining: more per-element DoT/HoT abilities for the 24 roster. (triaged 2026-11-27)

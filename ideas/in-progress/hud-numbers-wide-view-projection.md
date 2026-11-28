@@ -14,3 +14,5 @@ Update 2026-11-16 (DMGNUM-1): the damage numbers and the TAG! call now project w
 Progress 2026-11-20: the scrim (HudChrome.drawScrim) now overdraws 400 px each side of 0..1280 (SCRIM_OVERSCAN), so wide-view edge strips are dimmed; pinned by src/game/hud/hud-chrome.test.ts. Still open: the chip rows over the edge strips, and a real-game wide-view screenshot of the scrim.
 
 Progress 2026-11-20 (b): the dressed action-bar panel (ActionBarView back panel, fill, top highlight and hairline) now overdraws by the same SCRIM_OVERSCAN (PANEL_X/PANEL_W in action-bar-view.ts), so the bottom edge strips are dimmed on wide views; pinned by a test in action-bar-view.test.ts. Checked by headless screenshots at 1462x720, 1558x720 and 1920x1080 (before/after, `.scratch/bar-*.png`): panel was clipped at x about 139 to 1419 at 1558 wide, now full width. Still open: the chip rows over the edge strips.
+
+Status: numbers, TAG!, scrim and action-bar panel fixed on wide views; remaining: chip rows over the edge strips. (triaged 2026-11-27)
