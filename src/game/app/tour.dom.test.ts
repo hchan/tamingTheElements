@@ -212,16 +212,6 @@ describe('stage card controls fact', () => {
     expect(facts.at(-1)?.classList.contains('tourKeys')).toBe(true);
     expect(kbds(r.host)).toEqual(expect.arrayContaining(['W', 'A', 'S', 'D', '1', '2', '7', '8', '9', '3']));
   });
-  it('names the touch controls on a coarse pointer', () => {
-    vi.useFakeTimers();
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      (q: string) => ({ matches: q.includes('coarse'), media: q, addEventListener: () => undefined, removeEventListener: () => undefined }) as unknown as MediaQueryList,
-    );
-    const r = mount(playing);
-    $('tourResumeRun').click();
-    expect(kbds(r.host)).toContain('Stick');
-    expect(kbds(r.host)).not.toContain('W');
-  });
   it('names the controls once, until Fight is pressed', () => {
     vi.useFakeTimers();
     const r = mount(playing);

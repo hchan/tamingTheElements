@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-20
 ---
 
@@ -43,3 +43,5 @@ Audit 2026-11-28 (wt-idea-b3, no removal made): every listed file that is still 
 - Blocked on owner call: whether desktop click-to-use ability buttons (touchBtn) go. Removing them means rewriting the arcade-local and arcade-* e2e specs that drive button.touchBtn.
 - Needs edits outside this idea: docs/REPO-MAP.md line 136 (settings-touch.ts entry) once settings-touch goes; tools/ci/split-main-css.ts entries for 18-touch-targets.css.
 - Test-name drift only: first-run-hint-phone.dom.test.ts tests live settle/removal behaviour (not phone-only); rename, do not delete.
+
+Shipped 2026-11-28 (dead-touch-code-remaining): removed the coarse-pointer touch-first copy: isTouchFirst, the touch branch of firstRunLines (signature now (b, snag, snagSlot, partner, names)), tourKeysTouch and their tests. Still open (owner call): touch-controls/touch-overlay desktop buttons, touch-layout/settings-touch any-pointer branches, 18-touch-targets.css, main.ts coarse listener.
