@@ -1,5 +1,5 @@
-import { type Agent, type AgentState, type ObservationView, stateNumber, stateRecord } from '../../core/agents/agent';
-import { Cmd, type Command, NO_COMMAND } from '../../core/sim/commands';
+import { type Agent, type AgentState, type ObservationView, stateNumber, stateRecord } from '../../core';
+import { Cmd, type Command, NO_COMMAND } from '../../core';
 
 /** What the practice foe does. `playback` replays the clip loaded with `loadClip` on a loop. */
 export const DUMMY_MODES = ['stand', 'guard', 'guardAfterHit', 'counter', 'dashAway', 'playback'] as const;

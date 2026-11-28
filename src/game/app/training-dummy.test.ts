@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentState, ObservationView } from '../../core/agents/agent';
-import { Cmd, NO_COMMAND } from '../../core/sim/commands';
+import type { AgentState, ObservationView } from '../../core';
+import { Cmd, NO_COMMAND } from '../../core';
 import { ClipRecorder, DUMMY_MODES, mirrorCommand, TrainingDummy } from './training-dummy';
 
 interface V { hp?: number; stun?: number; dashIn?: number; selfX?: number; oppX?: number; oppCombo?: number }
