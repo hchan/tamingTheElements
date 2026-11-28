@@ -76,3 +76,26 @@ export function parseLogArgs(argv: readonly string[], now: number): PoolLogEntry
   e.slug = slug;
   return e;
 }
+
+export const DRY_THRESHOLD = 5;
+/** Owner-gated (ideas/README.md "Owner-gated, do not queue"): never launchable by the pool. */
+const HELD_SLUG = /^roster24/;
+const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
+
+export interface IdeaFile { slug: string; text: string }
+
+/** Brainstorm ideas a tick could launch: not in-progress/done under the same slug, not claimed, not held. */
+export function launchableIdeas(
+  brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>,
+): string[] {
+  return brainstorm
+    .filter((i) => !taken.has(i.slug) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text))
+    .map((i) => i.slug);
+}
+
+/** Lines for `pool:check --ideas`; the RUNNING DRY line appears when fewer than DRY_THRESHOLD are left. */
+export function dryReport(n: number): string[] {
+  const out = [`launchable ideas left: ${n}`];
+  if (n < DRY_THRESHOLD) out.push(`RUNNING DRY: file follow-ups (screenshots, reruns, re-bakes, unrecorded reds) before the queue is empty (${n} < ${DRY_THRESHOLD})`);
+  return out;
+}
