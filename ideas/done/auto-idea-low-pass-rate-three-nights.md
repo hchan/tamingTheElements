@@ -12,3 +12,4 @@ Proposed fix: after each nightly collect, the ledger job checks each spec's pass
 Acceptance: a fixture ledger with one spec at 85% for 3 nights creates one idea file; the same spec on a fourth night creates no duplicate; a spec at 95% creates nothing; `tests/repo/ideas-queue.test.ts` stays green for the new file.
 
 What shipped: `tools/ci/flake-idea.ts` keeps a per-night history (`tools/ci/flake-nights.json`, written by `flake-ledger.ts merge`) and files `ideas/brainstorm/flaky-<spec-slug>.md` after 3 nights under 90
+What shipped: `tools/ci/flake-idea.ts` keeps a per-night history (`tools/ci/flake-nights.json`, written by `flake-ledger.ts merge`) and files `ideas/brainstorm/flaky-<spec-slug>.md` after 3 nights under 90 percent, never twice; test `tests/repo/flake-idea.test.ts`.
