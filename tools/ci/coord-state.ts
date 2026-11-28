@@ -1,0 +1,102 @@
+/**
+ * Coordinator state files in `<git common dir>/tte-gate/coord/` (shared by all worktrees, no host data). One writer each:
+ *   queue.md  merge-queue / coordinator : `- [ ] <branch> | <id> | risk:core|golden|normal | wt:<path> | head:<sha> | gate:fast|none | added:<iso>`
+ *                                          merged rows read `- [x] ... | merged:<sha>`
+ *   live.md   launcher                  : `| agent id | worktree | E2E_PORT | idea | model | started | last-output | state |`
+ *   ready.md  queue filler / coordinator: `- <slug> | size:S|M|L | files:a,b | shared:a,b | sim:yes|no | probe:a,b`
+ * Writes are tmp + rename. `pnpm coord:show` prints all three plus the PC gate status. Reads never throw (missing = empty).
+ */
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
+export type CoordFile = (typeof COORD_FILES)[number];
+export const LIVE_STALE_MS = 15 * 60_000;
+
+export interface QueueRow { done: boolean; branch: string; id: string; risk: string; wt: string; head: string; gate: string; added: string; merged?: string }
+export interface LiveRow { agent: string; worktree: string; port: string; idea: string; model: string; started: string; lastOutput: string; state: string }
+export interface ReadyRow { slug: string; size: string; files: string[]; shared: string[]; sim: boolean; probe: string[] }
+
+const cut = (s: string): string[] => s.split('|').map((p) => p.trim());
+const val = (parts: readonly string[], key: string): string => parts.find((p) => p.startsWith(`${key}:`))?.slice(key.length + 1).trim() ?? '';
+const list = (s: string): string[] => s.split(',').map((x) => x.trim()).filter(Boolean);
+
+export function formatQueue(rows: readonly QueueRow[]): string {
+  return rows.map((r) => `- [${r.done ? 'x' : ' '}] ${[r.branch, r.id, `risk:${r.risk}`, `wt:${r.wt}`, `head:${r.head}`, `gate:${r.gate}`, `added:${r.added}`, ...(r.merged ? [`merged:${r.merged}`] : [])].join(' | ')}`).join('\n') + (rows.length ? '\n' : '');
+}
+export function parseQueue(text: string): QueueRow[] {
+  const out: QueueRow[] = [];
+  for (const line of text.split('\n')) {
+    const m = /^- \[( |x)\] (.+)$/.exec(line);
+    if (!m) continue;
+    const p = cut(m[2] as string);
+    if (!p[0]) continue;
+    const merged = val(p, 'merged');
+    out.push({ done: m[1] === 'x', branch: p[0], id: p[1] ?? '', risk: val(p, 'risk') || 'normal', wt: val(p, 'wt'), head: val(p, 'head'), gate: val(p, 'gate') || 'none', added: val(p, 'added'), ...(merged ? { merged } : {}) });
+  }
+  return out;
+}
+
+export function formatLive(rows: readonly LiveRow[]): string {
+  const head = '| agent id | worktree | E2E_PORT | idea | model | started | last-output | state |\n|---|---|---|---|---|---|---|---|\n';
+  return head + rows.map((r) => `| ${[r.agent, r.worktree, r.port, r.idea, r.model, r.started, r.lastOutput, r.state].join(' | ')} |`).join('\n') + (rows.length ? '\n' : '');
+}
+export function parseLive(text: string): LiveRow[] {
+  const out: LiveRow[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('|') || /^\|[-| ]+\|$/.test(line) || line.startsWith('| agent id')) continue;
+    const p = cut(line.replace(/^\||\|$/g, ''));
+    if (p.length < 8 || !p[0]) continue;
+    out.push({ agent: p[0], worktree: p[1] ?? '', port: p[2] ?? '', idea: p[3] ?? '', model: p[4] ?? '', started: p[5] ?? '', lastOutput: p[6] ?? '', state: p[7] ?? '' });
+  }
+  return out;
+}
+/** Rows whose last-output time (ISO) is older than 15 min are orphans. Unparseable times count as orphans. */
+export const orphanRows = (rows: readonly LiveRow[], now: number): LiveRow[] => rows.filter((r) => !(now - Date.parse(r.lastOutput) <= LIVE_STALE_MS));
+
+export function formatReady(rows: readonly ReadyRow[]): string {
+  return rows.map((r) => `- ${[r.slug, `size:${r.size}`, `files:${r.files.join(',')}`, `shared:${r.shared.join(',')}`, `sim:${r.sim ? 'yes' : 'no'}`, `probe:${r.probe.join(',')}`].join(' | ')}`).join('\n') + (rows.length ? '\n' : '');
+}
+export function parseReady(text: string): ReadyRow[] {
+  const out: ReadyRow[] = [];
+  for (const line of text.split('\n')) {
+    if (!line.startsWith('- ')) continue;
+    const p = cut(line.slice(2));
+    if (!p[0] || p[0].includes(':')) continue;
+    out.push({ slug: p[0], size: val(p, 'size') || 'S', files: list(val(p, 'files')), shared: list(val(p, 'shared')), sim: val(p, 'sim') === 'yes', probe: list(val(p, 'probe')) });
+  }
+  return out;
+}
+
+export const coordDir = (gitCommonDir: string): string => join(gitCommonDir, 'tte-gate', 'coord');
+
+export function readCoord(dir: string, name: CoordFile): string {
+  try { return readFileSync(join(dir, name), 'utf8'); } catch { return ''; }
+}
+/** Atomic write (tmp + rename). Only the three known file names are accepted. */
+export function writeCoord(dir: string, name: CoordFile, content: string): void {
+  if (!COORD_FILES.includes(name)) throw new Error(`unknown coord file ${name}`);
+  mkdirSync(dir, { recursive: true });
+  const tmp = join(dir, `.${name}.${String(process.pid)}.tmp`);
+  writeFileSync(tmp, content);
+  renameSync(tmp, join(dir, name));
+}
+
+export function showCoord(common: string): string {
+  const dir = coordDir(common);
+  const parts = COORD_FILES.map((n) => `== ${n} ==\n${readCoord(dir, n).trimEnd() || '(empty)'}`);
+  const pc = join(common, 'tte-gate', 'pc-gate-status.json');
+  let status = '(none)';
+  if (existsSync(pc)) {
+    try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
+  }
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n`;
+}
+
+if (process.argv[1]?.endsWith('coord-state.ts')) {
+  try {
+    const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
+    process.stdout.write(showCoord(common));
+  } catch { /* never fail a session start */ }
+}

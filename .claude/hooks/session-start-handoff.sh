@@ -1,5 +1,10 @@
 #!/bin/bash
-# SessionStart hook: prints the newest ~/claudetmp/handoff/*.md, if any, then tells the coordinator to start new parallel agents. Never fails.
+# SessionStart hook: prints `pnpm coord:show` (queue, live agents, ready briefs, PC gate status), then tells the coordinator to start new parallel agents. Never fails.
+out=$(cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null && corepack pnpm --silent coord:show 2>/dev/null | head -n 120)
+if [ -n "$out" ]; then
+  echo "Coordinator state (pnpm coord:show):"
+  echo "$out"
+fi
 latest=$(ls -t "$HOME"/claudetmp/handoff/*.md 2>/dev/null | head -n 1)
 if [ -n "$latest" ] && [ -f "$latest" ]; then
   echo "Latest handoff ($latest):"
