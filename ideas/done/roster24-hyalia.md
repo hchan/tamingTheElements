@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-19
 ---
+
+Shipped: released (hyalia is in RELEASED_ROSTER24, src/core/data/release.ts; release commit e2c049b6). Open leftovers noted below (AI rule, hit-strength rows, anim polish) are follow-ups, not release blockers.
 
 # Roster24: Hyalia (air, ranged), release #11 of 12
 

@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-15
 ---
+
+Shipped: PB1 landed (flex-column page, .pickScroll single scroller, bar as flex:none sibling; tests/e2e/picker-bar.spec.ts). Follow-ups live in [picker-followups](picker-followups.md).
 
 # Picker: the Fight / Start bar takes its own space (PB1)
 

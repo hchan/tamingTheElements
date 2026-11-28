@@ -1,7 +1,9 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-20
 ---
+
+Shipped: fixes in commit 7bc9bafc (lsof timeout 20 s in tools/ci/e2e-server.ts; browser-slot spawned via node --import tsx in tests/repo/browser-slot.test.ts).
 
 # Repo test flakes under machine load (e2e-server case E, browser-slot stray lock)
 

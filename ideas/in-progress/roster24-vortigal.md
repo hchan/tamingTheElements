@@ -5,7 +5,7 @@ added: 2026-11-19
 
 # Roster24: Vortigal (air, melee), release #12 of 12
 
-Part of [roster-24-heroes](roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 24, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Vortigal alone.
+Part of [roster-24-heroes](../done/roster-24-heroes.md). Plan: `.scratch/plans/roster24-one-hero.md` (release order, per-hero WPs). The hero is already in the sim (character index 24, hashed and append-only) behind `?ff=roster24`; this file tracks what is left to release Vortigal alone.
 
 - **Element:** air. **Style:** melee (`src/core/data/hero-style.ts`). **Hitbox:** size 150 (`src/core/data/size.ts`).
 - **Release order:** 12 of 12 (completes air 3M+3R (M:R after 12:12); last, art-blocked).

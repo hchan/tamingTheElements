@@ -3,6 +3,8 @@ status: in-progress
 added: 2026-11-20
 ---
 
+Status: built (tools/ci/nightly-fix.ts and nightly-fix-logic.ts, 02:00 collect-and-fix, two review rounds, tests in tests/repo/nightly-fix-*.test.ts). Remains: proof on a real night (90 min full-run budget, --pc-detach/--pc-attach, exits 94/95) and dropping individual commits whose spec is still red.
+
 # Nightly fix loop (run, review, fix, retest, push)
 
 Owner request 2026-11-20: the nightly full e2e on the PC should not only report; it should review the errors, fix, retest, loop, and push to origin when good.
