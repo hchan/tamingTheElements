@@ -79,7 +79,6 @@
     "manual-fx-age.spec.ts": { "sec": 34, "tests": 1 },
     "match-end.spec.ts": { "sec": 50, "tests": 5 },
     "menu-showcase.spec.ts": { "sec": 12, "tests": 4 },
-    "menu-team-radio.spec.ts": { "sec": 1, "tests": 1 },
     "move-backward.spec.ts": { "sec": 141, "tests": 5 },
     "move-wings-knees.spec.ts": { "sec": 53, "tests": 3 },
     "online-quick.spec.ts": { "sec": 37, "tests": 1 },
