@@ -105,6 +105,14 @@ export function emitterFade(tint: number, base: number): number {
   return base > 0 ? Math.min(1, Math.max(0, tint / base)) : 0;
 }
 
+/**
+ * True while the sim is paused: the view tick has not advanced for a whole tick of frame time (`stalledMs` is the frame time
+ * since the tick last changed, capped below `tickMs` while running, so a running sim never reaches it at 50 Hz or faster).
+ */
+export function emittersFrozen(stalledMs: number, tickMs: number): boolean {
+  return stalledMs >= tickMs - 1;
+}
+
 /** Cheap deterministic hash noise in 0..1 from integer coordinates and a seed (texture grain only). */
 export function hash2(x: number, y: number, seed: number): number {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 2147483647)) | 0;

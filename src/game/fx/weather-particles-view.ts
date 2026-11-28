@@ -59,6 +59,8 @@ export interface WeatherParticles {
   set(kind: number, reduced: boolean, playfieldW: number): void;
   /** The sky-tint fade, 0..1, applied to every emitter's alpha. */
   setFade(fade: number): void;
+  /** Freezes (true) or resumes (false) every emitter, e.g. while the sim is paused; a freeze also holds emitters made later. */
+  setFrozen(frozen: boolean): void;
   /** Emitters currently alive (test probe). */
   count(): number;
   destroy(): void;
@@ -68,6 +70,7 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
   let emitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   let current = 0;
   let fade = 1;
+  let frozen = false;
   const clear = (): void => {
     for (const e of emitters) e.destroy();
     emitters = [];
@@ -84,6 +87,7 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
       for (const l of layers) {
         const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w)).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
         e.start(l.advance);
+        if (frozen) e.pause();
         emitters.push(e);
       }
     },
@@ -91,6 +95,14 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
       if (f === fade) return;
       fade = f;
       for (const e of emitters) e.setAlpha(f);
+    },
+    setFrozen(f): void {
+      if (f === frozen) return;
+      frozen = f;
+      for (const e of emitters) {
+        if (f) e.pause();
+        else e.resume();
+      }
     },
     count: () => emitters.length,
     destroy: clear,

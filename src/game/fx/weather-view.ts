@@ -7,6 +7,7 @@ import { mountTagView, tagState } from '../hud/tag-view';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
+import { emittersFrozen } from './weather-particles';
 import { createWeatherParticles } from './weather-particles-view';
 import {
   CALL_TICKS, MAX_PARTICLES, PARTICLE_COUNTS, SKY_TINTS, TICK_MS, WEATHER_COLORS, WEATHER_NAMES, WeatherFx,
@@ -321,6 +322,7 @@ export function mountWeatherView(
     const fade = drawn.tint / tint[1];
     wp.set(kind, reduced, arcadePlayfield().w);
     wp.setFade(fade);
+    wp.setFrozen(emittersFrozen(sub, TICK_MS));
     for (let i = 0; i < n; i++) {
       particle(kind, i, clock, pt);
       if (kind === 1) {

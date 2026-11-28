@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, hash2, kindBudget, steadyCount, texturePixels } from './weather-particles';
+import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, emittersFrozen, hash2, kindBudget, steadyCount, texturePixels } from './weather-particles';
 
 const sat = (c: number): number => {
   const r = (c >> 16) & 255;
@@ -77,5 +77,15 @@ describe('weather particle textures', () => {
     expect(hash2(3, 4, 5)).toBe(hash2(3, 4, 5));
     for (let i = 0; i < 50; i++) expect(hash2(i, i * 7, 1)).toBeGreaterThanOrEqual(0);
     expect(hash2(1, 2, 3)).not.toBe(hash2(2, 1, 3));
+  });
+});
+
+describe('weather emitters while paused', () => {
+  it('freeze once the view tick has stalled for a whole tick, and only then', () => {
+    expect(emittersFrozen(0, 20)).toBe(false);
+    expect(emittersFrozen(10, 20)).toBe(false);
+    expect(emittersFrozen(18, 20)).toBe(false);
+    expect(emittersFrozen(19, 20)).toBe(true);
+    expect(emittersFrozen(20, 20)).toBe(true);
   });
 });
