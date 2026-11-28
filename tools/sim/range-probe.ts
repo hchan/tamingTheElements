@@ -83,7 +83,9 @@ export function probe(seeds: number, seed: number, aiLevel: number): Map<string,
             const d = Math.sqrt((ax - tx) ** 2 + (ay - ty) ** 2);
             const slot = rowFor(out, s.defId[att] ?? 0);
             if (slot === undefined) continue;
-            slot.hits[groupOf(e['ability'] ?? -1)][bucketOf(d)]++;
+            const row = slot.hits[groupOf(e['ability'] ?? -1)];
+            const bi = bucketOf(d);
+            row[bi] = (row[bi] ?? 0) + 1;
             slot.dists.push(d);
           }
           if (over) break;
