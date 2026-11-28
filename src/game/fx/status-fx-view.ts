@@ -3,7 +3,8 @@ import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, hash01, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
-import { STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha } from './status-fx';
+import { CueLimiter, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
+import { playSfx } from '../audio/sfx';
 import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-ring-view';
 
 /**
@@ -55,11 +56,20 @@ function ellipse(cx: number, cy: number, rx: number, ry: number, n = 24, rot = 0
   return o;
 }
 
-export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
+export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, sfx: (kind: StatusCueKind, element: StatusCueElement) => void = playSfx): void {
   let g: Phaser.GameObjects.Graphics | undefined;
   let glowG: Phaser.GameObjects.Graphics | undefined;
   const tracker = new StatusTracker<Payload>();
   const lastBody = new Map<number, Body>();
+  const limiter = new CueLimiter();
+  const announced = new Set<string>();
+  const cue = (now: number, status: number, phase: 'apply' | 'expire', tag: string): void => {
+    if (announced.has(tag)) return;
+    announced.add(tag);
+    if (announced.size > 64) announced.delete(announced.values().next().value as string);
+    const c = statusCue(status, phase);
+    if (c && limiter.allow(now, `${c.kind}:${c.element}`)) sfx(c.kind, c.element);
+  };
   let probe: Omit<StatusFxProbe, 'rings'> = { loops: [], bursts: [], fades: [] };
   mountStatusRingView(arena, view, reduceMotion, () => getPrefs().highContrast);
 
@@ -97,6 +107,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
       const burst = Number.isFinite(t.born) ? burstLook(age, reduced) : undefined;
       if (burst) {
         bursts.push({ id, status, age });
+        cue(now, status, 'apply', `a:${t.key}:${String(t.born)}`);
         const r = b.w * (0.35 + burst.t * 0.85);
         softStroke(pair, toPts(ellipse(cx, cy, r, r * 0.8, 28)), true, look.color, burst.alpha * 0.9, 0.8);
         paintEmbers(glow, embers(cx, cy, b.w * (0.4 + burst.t * 0.9), age * 3, reduced, 14, id * 13 + status), look.color, burst.alpha * 0.7);
@@ -114,6 +125,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
       const look = STATUS_LOOKS[gone.payload.status];
       if (!fade || !look) continue;
       fades.push({ id: gone.payload.id, status: gone.payload.status, age });
+      cue(now, gone.payload.status, 'expire', `e:${gone.key}:${String(gone.at)}`);
       const b = lastBody.get(gone.payload.id) ?? gone.payload;
       const cx = b.x + b.w / 2;
       const cy = b.y + b.h / 2;
@@ -134,6 +146,8 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
     glowG = undefined;
     tracker.clear();
     lastBody.clear();
+    limiter.clear();
+    announced.clear();
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);

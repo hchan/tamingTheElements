@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 ---
 
@@ -17,4 +17,4 @@ Done: `src/game/fx/status-fx.ts` (pure model: looks, curves, tracker), `status-f
 
 Not done / findings: burn and Fire Heal are not sim statuses (fire only burns a Snag rope; Fire Heal is an action-bar pop), so they have no status animation. The Cleanse hand-off waits for the sim work. Audio cues via `playSfx` not added. The Classic buff squares (`drawLegacyBuffs`) are unchanged.
 
-Status: status-fx and HUD chips shipped; open: burn/Fire Heal visuals, Cleanse hand-off, playSfx cues (triaged 2026-11-27)
+Status: shipped. Shipped 2026-11-28: status apply and expiry play existing playSfx voices (buffs cast/click, debuffs hit/cleanse; all nine statuses; per-voice and global rate limit). Still open: burn/Fire Heal visuals, Cleanse hand-off.

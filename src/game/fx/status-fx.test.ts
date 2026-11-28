@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STATUS_LOOKS, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
+import { CueLimiter, STATUS_LOOKS, statusCue, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
 
 const cur = (...rows: [string, number, number][]): Map<string, { payload: string; start: number; expire: number }> =>
   new Map(rows.map(([k, s, e]) => [k, { payload: k, start: s, expire: e }]));
@@ -77,5 +77,26 @@ describe('StatusTracker', () => {
     t.update(0, cur());
     t.clear();
     expect(t.update(3, cur(['a', 3, 9]))[0]?.born).toBe(Number.NEGATIVE_INFINITY);
+  });
+});
+
+describe('status sound cues', () => {
+  it('maps all nine statuses to an existing voice, hostile ones hit and cleanse', () => {
+    for (let id = 1; id <= 9; id++) {
+      const hostile = STATUS_LOOKS[id]?.hostile === true;
+      expect(statusCue(id, 'apply')?.kind).toBe(hostile ? 'hit' : 'cast');
+      expect(statusCue(id, 'expire')?.kind).toBe(hostile ? 'cleanse' : 'click');
+      expect(statusCue(id, 'apply')?.element).toBeTruthy();
+    }
+    expect(statusCue(0, 'apply')).toBeUndefined();
+  });
+  it('rate-limits the same voice and bursts of cues', () => {
+    const l = new CueLimiter(8, 3, 25);
+    expect(l.allow(0, 'a')).toBe(true);
+    expect(l.allow(3, 'a')).toBe(false);
+    expect(l.allow(9, 'a')).toBe(true);
+    expect(l.allow(10, 'b')).toBe(true);
+    expect(l.allow(11, 'c')).toBe(false);
+    expect(l.allow(40, 'c')).toBe(true);
   });
 });
