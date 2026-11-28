@@ -1,0 +1,65 @@
+import {
+  applyTrainingPanelAction,
+  trainingPanelRows,
+  type TrainingPanelAction,
+  type TrainingPanelRow,
+  type TrainingPanelState,
+} from './training-panel-model';
+import { el } from '../../ui/dom';
+
+export interface TrainingPanelHandle {
+  readonly root: HTMLElement;
+  /** Current options; read by the training scene on change. */
+  state(): TrainingPanelState;
+  /** Apply an action as a button press would (keyboard shortcuts reuse this). */
+  dispatch(action: TrainingPanelAction): void;
+}
+
+export interface TrainingPanelOptions {
+  readonly initial: TrainingPanelState;
+  readonly onChange: (state: TrainingPanelState) => void;
+  readonly onReset: () => void;
+}
+
+const pressAction = (row: TrainingPanelRow): TrainingPanelAction =>
+  row.kind === 'action' ? { type: 'reset' } : row.kind === 'toggle' ? { type: 'toggleInfiniteMeter' } : { type: 'cycleDummyMode' };
+
+const rowText = (row: TrainingPanelRow): string =>
+  row.kind === 'action' ? row.label : row.kind === 'toggle' ? `${row.label}: ${row.on ? 'On' : 'Off'}` : `${row.label}: ${row.valueLabel}`;
+
+/** DOM view of the training panel model: one button per row, re-labelled after each press. */
+export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
+  const root = el('div', 'trainingPanel');
+  root.id = 'trainingPanel';
+  root.setAttribute('role', 'group');
+  root.setAttribute('aria-label', 'Training options');
+  let state = o.initial;
+
+  function render(): void {
+    const active = document.activeElement;
+    const focused = active instanceof HTMLElement && root.contains(active) ? active.dataset.row : undefined;
+    root.replaceChildren(
+      ...trainingPanelRows(state).map((row) => {
+        const b = el('button', 'trainingRow', rowText(row));
+        b.type = 'button';
+        b.dataset.row = row.id;
+        if (row.kind === 'toggle') b.setAttribute('aria-pressed', String(row.on));
+        b.addEventListener('click', () => { dispatch(pressAction(row)); });
+        if (row.id === focused) queueMicrotask(() => { b.focus(); });
+        return b;
+      }),
+    );
+  }
+
+  function dispatch(action: TrainingPanelAction): void {
+    const r = applyTrainingPanelAction(state, action);
+    const changed = r.state !== state;
+    state = r.state;
+    if (changed) o.onChange(state);
+    if (r.resetRequested) o.onReset();
+    render();
+  }
+
+  render();
+  return { root, state: () => state, dispatch };
+}
