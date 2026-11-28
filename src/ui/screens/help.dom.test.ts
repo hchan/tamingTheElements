@@ -51,6 +51,7 @@ describe('helpScreen (DOM)', () => {
       'How to fight',
       'Controls',
       'Choosing your heroes',
+      'Moves',
       'Ways to play',
       'Reading the arena',
     ]);
@@ -113,19 +114,19 @@ describe('helpScreen (DOM)', () => {
     expect(row?.querySelector('td')?.textContent).toBe('V');
   });
 
-  it('has five collapsible sections with the planned defaults, ids and Back to top buttons', () => {
+  it('has six collapsible sections with the planned defaults, ids and Back to top buttons', () => {
     const root = document.createElement('div');
     document.body.append(root);
     helpScreen().mount(root);
     const secs = [...root.querySelectorAll('section')];
-    expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false]);
-    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', 'helpControlsHeading']) {
+    expect(secs.map((s) => s.querySelector('details')?.hasAttribute('open'))).toEqual([true, false, false, false, false, false]);
+    for (const id of ['helpLessonsHeading', 'helpModesHeading', 'helpArenaHeading', 'helpPickerHeading', 'helpControlsHeading', 'helpMovesHeading']) {
       const h = document.getElementById(id);
       expect(h?.tagName).toBe('H2');
       expect(h?.closest('section')?.getAttribute('aria-labelledby')).toBe(id);
       expect(h?.parentElement?.tagName).toBe('SUMMARY');
     }
-    expect(root.querySelectorAll('button.helpTop')).toHaveLength(5);
+    expect(root.querySelectorAll('button.helpTop')).toHaveLength(6);
     expect(root.querySelectorAll('a.menuLink')).toHaveLength(2);
   });
 
