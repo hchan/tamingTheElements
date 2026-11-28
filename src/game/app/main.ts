@@ -109,6 +109,7 @@ if (root) {
       arcade: lazyScreen(() => import('./arcade-versus'), 'Versus', (a, c) => { a.mountArcade(c); }, (a) => { a.unmountArcade(); }),
       // How to play (Help > Practice): lessons over a real fight with an idle foe, its own chunk.
       tutorial: lazyScreen(() => import('./tutorial'), 'Practice', (a, c) => { a.mountTutorial(c); }, (a) => { a.unmountTutorial(); }),
+      training: lazyScreen(() => import('./training'), 'Training', (a, c) => { a.mountTraining(c); }, (a) => { a.unmountTraining(); }),
       online: onlineRoute(),
       // World Tour (preview, FUN-DESIGN 2.18): its own chunk like Arcade; same failed-load handling.
       tour: lazyScreen(() => import('./tour'), 'World Tour', (a, c) => { a.mountTour(c); }, (a) => { a.unmountTour(); }),

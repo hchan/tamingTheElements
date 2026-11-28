@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 Menu entry list; `src/main.css` only if styles are not split out (use training-panel.css). The player-facing words rule applies to the entry label.
+
+## Shipped
+2026-11-28: Help > Training (`#training`, lazy chunk `src/game/app/training.ts`) mounts the training panel plus a read-only held-keys display (`training-input-model.ts`), styled in `src/ui/styles/training-panel.css`; dom test `training.dom.test.ts`, long-gate spec `tests/e2e/training-panel.spec.ts`. The panel is not yet wired to a live match (see follow-ups).

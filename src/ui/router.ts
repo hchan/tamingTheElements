@@ -39,6 +39,7 @@ export const ROUTE_NAMES = [
   'help',
   'guide',
   'tutorial',
+  'training',
 ] as const;
 export type RouteName = (typeof ROUTE_NAMES)[number];
 
@@ -133,6 +134,7 @@ const ROUTE_TITLES: Readonly<Record<RouteName, string>> = {
   help: 'Help',
   guide: 'Guide',
   tutorial: 'Practice',
+  training: 'Training',
 };
 
 /** Document title for a route, so each screen is named in the tab and to screen readers. */
@@ -174,6 +176,8 @@ export function defaultScreens(): ScreenTable {
     guide: guideScreen,
     // The app wires the lazy how-to-play screen (src/game/app/tutorial.ts).
     tutorial: placeholderScreen('Practice'),
+    // The app wires the lazy training page (src/game/app/training.ts).
+    training: placeholderScreen('Training'),
   };
 }
 

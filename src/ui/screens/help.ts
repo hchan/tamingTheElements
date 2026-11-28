@@ -33,6 +33,7 @@ export const HELP_LINKS: readonly HelpLink[] = [
   { label: 'Key Bindings', route: 'keyBindings' },
   { label: 'Guide', route: 'guide' },
   { label: 'Practice', route: 'tutorial' },
+  { label: 'Training', route: 'training' },
   { label: 'Wiki', route: 'wiki' },
   { label: 'Watch the story', route: 'storyMode' },
   { label: 'About', route: 'about' },
