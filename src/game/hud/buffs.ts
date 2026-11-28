@@ -3,7 +3,7 @@ import { StatusId } from '@core/index';
 import { HUD_HEIGHT, mainBar } from './bars';
 
 export const BUFF_SLOT = 20;
-export const BUFF_PADDING = 5;
+const BUFF_PADDING = 5;
 export const FRIENDLY_COLOR = 0x7f9c5a;
 export const HOSTILE_COLOR = 0xb5503c;
 /** High-contrast, colour-blind-safe pair (blue vs vermillion). */

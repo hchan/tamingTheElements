@@ -14,7 +14,7 @@ export interface Box {
 /** Banner alpha multiplier while a fighter is under it (the words stay readable, the fighter shows through). */
 export const BANNER_CLEAR_ALPHA = 0.3;
 /** Share of the multiplier the eased value moves toward its target per drawn frame (about 0.1 s at 60 fps). */
-export const BANNER_CLEAR_EASE = 0.25;
+const BANNER_CLEAR_EASE = 0.25;
 /** Overlap slack (logical px) so a fighter just brushing the banner's box does not dim it. */
 const SLACK = 12;
 
