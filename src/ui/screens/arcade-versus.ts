@@ -2,6 +2,7 @@ import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { faceUrl } from './hero-panel';
+import { leadBackdrop } from './select-backdrop';
 import { heroLife, raceLabel, rosterView } from './roster-view';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
@@ -300,6 +301,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       ? 'Two players, same screen: both of you play on this computer. To play someone on another computer, use Online.'
       : 'Fight the computer. To play someone on another computer, use Online.';
     teamHint.hidden = size === '1';
+    leadBackdrop(page, f['player']?.value ?? '');
     // qa-r124 new 1: say so when the arena is the one kept from the last visit.
     const kept = o.current.stage ?? '';
     stageHint.textContent = kept !== '' && sel(f, 'stage').value === kept ? `${stageBase} Kept from last time.` : stageBase;

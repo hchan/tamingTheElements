@@ -15,7 +15,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-win-quotes](../in-progress/sf-win-quotes.md)
 - [arena-panning](../done/arena-panning.md)
 - [bomb-traps](../done/bomb-traps.md)
-- [more-heroes-abilities](../brainstorm/more-heroes-abilities.md)
+- [more-heroes-abilities](../done/more-heroes-abilities.md)
 - [snag-ability](../done/snag-ability.md)
 
 ## Filed 2026-11-17 (round-note filing and cross-listing)

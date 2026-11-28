@@ -19,12 +19,12 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [ai-toward-half-sum](../brainstorm/ai-toward-half-sum.md): AI "toward" uses a half-sum of centres. The AI direction towards the foe is built from a half-sum of box centres, which loses a pixel on odd widths and differs from the sim centre-distance.
 - [ai-phantom-double-tap-dash](../brainstorm/ai-phantom-double-tap-dash.md): Phantom double-tap dash in the AI. The scripted AI can emit a dash command that the sim reads as a double tap while the hero is pinned at a wall.
 - [ai-fire-blast-growth-prediction](../brainstorm/ai-fire-blast-growth-prediction.md): ai-fire-blast-growth-prediction. Teach the Arcade AI that Fire Blast grows (75 x 15 to 115 x 55) so it dodges and aims using the grown box.
-- [cc-ai-observation-and-retune](../brainstorm/cc-ai-observation-and-retune.md): Crowd control: AI reads CC, then retune before default-on. CB0-CB5 are merged with withCrowdControl off by default (?ff=cc turns it on in dev).
+- [cc-ai-observation-and-retune](../in-progress/cc-ai-observation-and-retune.md): Crowd control: AI reads CC, then retune before default-on. CB0-CB5 are merged with withCrowdControl off by default (?ff=cc turns it on in dev).
 - [qa-r20-ai-hazard-dodge-not-observed](../brainstorm/qa-r20-ai-hazard-dodge-not-observed.md): QA r20: AI hazard dodging not observed in real-time play. Real-time play (no manual=1), seed 7, Pax as AI, hero vs Pax on each stage, weather super fired once per stage.
 - [classic-ai-personality-axis](../in-progress/classic-ai-personality-axis.md) (in progress): Classic AI personality axis. docs/ABILITY-AUDIT.md finding 9: Classic scripted results are identical at 2 and 6 seeds, so Classic usage numbers (ability:usage --ruleset classic) a
 - [arcade-ai-combo-chaining](../in-progress/arcade-ai-combo-chaining.md) (in progress): Arcade AI combo chaining (fun-gate: median combo hits 1, target 2). SIM_VERSION 43, Arcade AI only (src/core/agents/scripted-ai/arcade.ts).
-- [2v2-time-over-regression](../in-progress/2v2-time-over-regression.md) (in progress): 2v2 time-over rate regression. After giant heroes slice 2 (SIM_VERSION 45) the Arcade 2v2 time-over rate was 0.101 against about 0.02 earlier.
-- [arcade-balance-after-cleanse](../in-progress/arcade-balance-after-cleanse.md) (in progress): Arcade balance after Cleanse and the 2v2 time-over fix. Measured at SIM_VERSION 48: Arcade 1v1 tournament (16 seeds) is 43.8-53.4 percent (Cyclonius lowest, inside 40-60), so no 1v1 change.
+- [2v2-time-over-regression](../done/2v2-time-over-regression.md) (in progress): 2v2 time-over rate regression. After giant heroes slice 2 (SIM_VERSION 45) the Arcade 2v2 time-over rate was 0.101 against about 0.02 earlier.
+- [arcade-balance-after-cleanse](../done/arcade-balance-after-cleanse.md) (in progress): Arcade balance after Cleanse and the 2v2 time-over fix. Measured at SIM_VERSION 48: Arcade 1v1 tournament (16 seeds) is 43.8-53.4 percent (Cyclonius lowest, inside 40-60), so no 1v1 change.
 - [balance-2v2-echo-pax-r37](../brainstorm/balance-2v2-echo-pax-r37.md): Arcade 2v2: do the Echo / Pax outliers survive random partners? (r37). Follow-up to balance-outliers.md. Analysis only:
 - [pax-treenoc-team-step](../brainstorm/pax-treenoc-team-step.md): Pax and Treenoc team step. After v86 pax is 55.4% in 2v2 and treenoc 44.7%.
 - [void-boss-retune](../brainstorm/void-boss-retune.md): Void boss retune. Hero win rates against the Void on Normal and with partners are too low.
@@ -34,7 +34,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [weather-secondary-effects](../brainstorm/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [wispera-fearful-lightning](../brainstorm/wispera-fearful-lightning.md): Wispera: more fearful, with lightning. Owner, 2026-11-15: "wispera can be modified to be more fearful with lightning".
 - [backline-support-abilities](../brainstorm/backline-support-abilities.md): Support abilities for the backline (heal, boost, cleanse). Owner idea (2026-11-14): abilities that heal, boost or cleanse the backline (the benched tag partner in 2v2).
-- [elemental-ability](../in-progress/elemental-ability.md) (in progress): Always-available elemental ability (a WoW-racial style button). Every hero gets one extra button, chosen by the hero's element, on its own cooldown.
+- [elemental-ability](../done/elemental-ability.md) (in progress): Always-available elemental ability (a WoW-racial style button). Every hero gets one extra button, chosen by the hero's element, on its own cooldown.
 - [elemental-cleanse](../in-progress/elemental-cleanse.md) (in progress): Cleanse for every elemental (HIGH PRIORITY). Owner request (2026-11-13): all elementals should have a cleanse, one per element, each with its own animation, a sound when it is activated, and a co
 - [hot-dot-abilities](../in-progress/hot-dot-abilities.md) (in progress): New abilities: heal over time (HoT) and damage over time (DoT). Owner idea (2026-11-14): create new abilities, including HoT (heal over time) and DoT (damage over time).
 
@@ -58,7 +58,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-2 AI observation and personality
 
-- Members: [ai-fire-blast-growth-prediction](../brainstorm/ai-fire-blast-growth-prediction.md), [cc-ai-observation-and-retune](../brainstorm/cc-ai-observation-and-retune.md), [classic-ai-personality-axis](../in-progress/classic-ai-personality-axis.md), [arcade-ai-combo-chaining](../in-progress/arcade-ai-combo-chaining.md)
+- Members: [ai-fire-blast-growth-prediction](../brainstorm/ai-fire-blast-growth-prediction.md), [cc-ai-observation-and-retune](../in-progress/cc-ai-observation-and-retune.md), [classic-ai-personality-axis](../in-progress/classic-ai-personality-axis.md), [arcade-ai-combo-chaining](../in-progress/arcade-ai-combo-chaining.md)
 - Size: M
 - Shared files: src/core/agents/*
 - Flags: SIM, PC. Check in-progress members first
@@ -66,7 +66,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-3 Team and speed balance outliers
 
-- Members: [balance-2v2-echo-pax-r37](../brainstorm/balance-2v2-echo-pax-r37.md), [pax-treenoc-team-step](../brainstorm/pax-treenoc-team-step.md), [pax-speed-10-vs-5](../done/pax-speed-10-vs-5.md), [2v2-time-over-regression](../in-progress/2v2-time-over-regression.md)
+- Members: [balance-2v2-echo-pax-r37](../brainstorm/balance-2v2-echo-pax-r37.md), [pax-treenoc-team-step](../brainstorm/pax-treenoc-team-step.md), [pax-speed-10-vs-5](../done/pax-speed-10-vs-5.md), [2v2-time-over-regression](../done/2v2-time-over-regression.md)
 - Size: M
 - Shared files: src/core/sim/*, src/core/data/*, goldens, tests/fixtures/balance/baseline.json
 - Flags: SIM, PC (balance:compare)
@@ -74,7 +74,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-4 Round length and boss retune
 
-- Members: [3v3-balance-and-round-length](../brainstorm/3v3-balance-and-round-length.md), [void-boss-retune](../brainstorm/void-boss-retune.md), [arcade-balance-after-cleanse](../in-progress/arcade-balance-after-cleanse.md)
+- Members: [3v3-balance-and-round-length](../brainstorm/3v3-balance-and-round-length.md), [void-boss-retune](../brainstorm/void-boss-retune.md), [arcade-balance-after-cleanse](../done/arcade-balance-after-cleanse.md)
 - Size: M
 - Shared files: src/core/sim/*, src/core/data/*, goldens, tests/fixtures/balance/baseline.json
 - Flags: SIM, PC
@@ -90,7 +90,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AB-6 Finish in-progress ability work
 
-- Members: [elemental-ability](../in-progress/elemental-ability.md), [elemental-cleanse](../in-progress/elemental-cleanse.md), [hot-dot-abilities](../in-progress/hot-dot-abilities.md)
+- Members: [elemental-ability](../done/elemental-ability.md), [elemental-cleanse](../in-progress/elemental-cleanse.md), [hot-dot-abilities](../in-progress/hot-dot-abilities.md)
 - Size: S
 - Shared files: src/core/data/*
 - Flags: Check status first; may already be shipped and only need moving to done/. SIM if code remains

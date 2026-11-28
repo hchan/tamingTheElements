@@ -5,7 +5,7 @@ added: 2026-11-18
 
 # Make the e2e suite lighter and less timeout-prone
 
-Source: the PC full run `20261118-161408-full-98598e` (677 tests, 670 passed, 7 failed in the log, 126 min; results.json per-test durations; 1 worker). The 7 failures (4 asserts, 3 timeouts): arcade-weather:130, hud-polish-r77 568x320, manual-fx-age, online-relay:51, portrait-play:354 (Curomo 44x44), touch-fight-layout "portrait 2v2" (83 s), weather-particles (`page.screenshot` timeout). The screenshot timeouts match the "no frames" family in [pc-e2e-failure-triage](pc-e2e-failure-triage.md).
+Source: the PC full run `20261118-161408-full-98598e` (677 tests, 670 passed, 7 failed in the log, 126 min; results.json per-test durations; 1 worker). The 7 failures (4 asserts, 3 timeouts): arcade-weather:130, hud-polish-r77 568x320, manual-fx-age, online-relay:51, portrait-play:354 (Curomo 44x44), touch-fight-layout "portrait 2v2" (83 s), weather-particles (`page.screenshot` timeout). The screenshot timeouts match the "no frames" family in [pc-e2e-failure-triage](../done/pc-e2e-failure-triage.md).
 
 ## Where the time goes (sum of test durations, 7507 s)
 

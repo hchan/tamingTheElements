@@ -42,3 +42,5 @@ Void list: out of scope until void stages are designed.
 
 - Every open question in the idea file has an answer above.
 - A builder can write G1 tests from it: determinism and mirror of placement, spawn clearance, only matching element picks, no repeat, snapshot round-trip.
+
+Status: design note merged (gems-g0); no GEMS_ON or gem sim code in src yet, G1-G5 not started (triaged 2026-11-27)

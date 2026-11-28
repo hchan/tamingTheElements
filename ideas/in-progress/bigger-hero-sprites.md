@@ -14,3 +14,5 @@ Done (view only, sim coordinates unchanged):
 - Hit flash, hit-stop, camera shake and breathing already existed (event-fx, motion, pose-layer) and honour reduced motion.
 
 Open: Classic keeps its 1.4x; hit-spark anchors in defence-view still use the sim box; tune shadow strength.
+
+Status: Arcade 2x scale and shadows shipped (hero-scale.ts); open: Classic 1.4x, hit-spark anchors, shadow tuning (triaged 2026-11-27)
