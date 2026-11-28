@@ -11,5 +11,5 @@ case "$atype" in
 esac
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 n=$(ls ideas/brainstorm 2>/dev/null | grep -vc '^README' )
-echo "An agent just finished. Per CLAUDE.md keep 2-5 builder agents running (planners do not count): review/merge its result (gate first), then scope by size (small: coordinator brief; medium: Sonnet small-planner; large or risky: Opus max planner) and build (Sonnet) another item from ideas/brainstorm (${n} available; skip any touching a file another running agent owns, and only one sim-changing agent at a time)."
+echo "REFILL NOW, this same turn (owner, 2026-11-28): (1) run ListAgents and count only running BUILDERS (planners, reviewers and completed agents do not count); (2) if fewer than 5, launch narrow Sonnet builders immediately (about 12 files, 20-30 tool calls), from ideas/brainstorm (${n} available) or the ready queue, each with a STEP 0 already-done check; (3) do NOT wait for merges, gates or reports first: merging runs in a script file in the background and the shared-file rules only choose WHICH ideas can run together; (4) never state a running count that ListAgents did not show; (5) load is not a reason to hold back below 28 (PC-gate red rules in feedback-slow-pool-on-pc-reds still apply)."
 exit 0

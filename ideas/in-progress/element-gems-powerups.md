@@ -33,6 +33,6 @@ Design settled 2026-11-27 (G0): see [element-gems-design](element-gems-design.md
 
 ## Implementation notes
 
-Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](../brainstorm/stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
+Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
 
 Status: design only; implementation G1-G5 not started (triaged 2026-11-27)

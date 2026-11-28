@@ -5,7 +5,7 @@ import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 
 /**
- * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/brainstorm/stage-selection-hazards.md). The Arena
+ * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/in-progress/stage-selection-hazards.md). The Arena
  * mounts it in every Arcade match (a lazy chunk) and it draws `RenderArcade.hazard`: during the warning a pulsing outline
  * of the box with a faint fill that firms up as the strike nears; once it strikes, the element's look (a lava column, a
  * fallen rock, drifting tide or gust chevrons). The warning is shape and motion as well as colour (the outline,
