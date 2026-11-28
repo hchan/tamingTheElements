@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { helpScreen } from './help';
 import { heroMoves } from './help-moves';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  document.body.replaceChildren();
+});
 
 describe('Help Moves panel (DOM)', () => {
   it('lists every playable hero with its ability names, collapsed, with no forbidden words', () => {
