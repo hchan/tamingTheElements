@@ -18,7 +18,7 @@ import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
 import { bisectRedMain } from './redmain-bisect';
 import {
-  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, fixSubject, inFixerWindow, isAutomationSubject, MAX_LAND_ATTEMPTS, mergeSubjectFor,
+  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, inFixerWindow, isAutomationSubject, MAX_LAND_ATTEMPTS, mergeSubjectFor,
   nextStep, noProgress, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
   weakensTests, type RedmainState, type RedmainStatus,
 } from './redmain-fix-logic';

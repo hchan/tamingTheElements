@@ -11,9 +11,7 @@
  * Exit codes: 0 ok, 1 job failed, 2 usage, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';

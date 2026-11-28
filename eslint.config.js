@@ -156,7 +156,6 @@ export default tseslint.config(
       '.oracle/**',
       'imgWorkArea/**',
       'visio/**',
-      'tools/**',
       'docs/**',
       'tests/lint/fixtures/**',
     ],
@@ -175,6 +174,25 @@ export default tseslint.config(
       globals: globals.node,
     },
     rules: tseslint.configs.disableTypeChecked.rules,
+  },
+  {
+    // tools/: untyped-lint (no type info; tools are outside tsconfig) with noisy rules relaxed.
+    files: ['tools/**/*.ts', 'tools/**/*.mts', 'tools/**/*.mjs', 'tools/**/*.cjs'],
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: { ...globals.node, ...globals.browser },
+    },
+    rules: {
+      ...tseslint.configs.disableTypeChecked.rules,
+      '@typescript-eslint/no-explicit-any': 'off',
+      '@typescript-eslint/no-non-null-assertion': 'off',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' }],
+      '@typescript-eslint/restrict-template-expressions': 'off',
+      'no-console': 'off',
+      '@typescript-eslint/no-require-imports': 'off', // .cjs helpers run on the GPU PC without a transpiler
+      'no-useless-assignment': 'off', // try/catch defaults read clearer in scripts
+      '@typescript-eslint/no-dynamic-delete': 'off',
+    },
   },
   {
     files: ['src/game/**/*.ts', 'src/ui/**/*.ts'],

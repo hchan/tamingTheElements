@@ -43,7 +43,7 @@ for (let i = 0; i < RACES.length; i++) for (let j = i + 1; j < RACES.length; j++
     for (const e of events) {
       if (e.kind === K.fight) { fightTick = t; roundFirst = false; for (const tm of [0, 1]) rows[raceOfTeam[tm]!].rounds++; }
       else if (e.kind === K.hitConfirmed) {
-        const att = e['attacker'] ?? e.sourceId; const victimTm = s.team[e["target"] ?? 0] ?? 0; const tm = 1 - victimTm;
+        const _att = e['attacker'] ?? e.sourceId; const victimTm = s.team[e["target"] ?? 0] ?? 0; const tm = 1 - victimTm;
         const nm = defName(e['ability']!); const amt = e['amount'] ?? 0;
         const slot = abil[tm]!.indexOf(nm);
         const cls = nm === 'super' || nm === 'charge' || nm === 'trap' ? nm : slot === 0 ? 'slot0' : slot === 1 ? 'slot1' : 'other:' + nm;

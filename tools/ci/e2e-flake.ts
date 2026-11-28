@@ -4,7 +4,7 @@
 // Use E2E_PORT (main config) to run beside other worktrees. See docs/TESTING.md ("Finding flakes").
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 interface PwResult {
   status: string;
@@ -148,7 +148,7 @@ function main(): void {
     report = loadReport((f) => readFileSync(f, 'utf8'), out, r.stdout?.toString() ?? '');
   } catch (e) {
     process.stdout.write(r.stdout ?? '');
-    throw new Error(`${(e as Error).message}; spawn error: ${r.error?.message ?? 'none'}, status ${String(r.status)}, signal ${String(r.signal)}`);
+    throw new Error(`${(e as Error).message}; spawn error: ${r.error?.message ?? 'none'}, status ${String(r.status)}, signal ${String(r.signal)}`, { cause: e });
   }
   const rows = tally(report);
   if (summaryJson) {
