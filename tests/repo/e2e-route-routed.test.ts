@@ -192,10 +192,32 @@ describe('runPc against the fake ssh', () => {
       const io = fakeIo([DOWN]);
       io.load = 30;
       const err = sink();
-      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240' }, root, deps(okBody, sink(), err), io)).toBe(89);
+      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '0' }, root, deps(okBody, sink(), err), io)).toBe(89);
       expect(io.slept.reduce((a, b) => a + b, 0)).toBe(240);
       expect(io.macRuns).toEqual([]);
       expect(err.text()).toMatch(/no runner/);
+    });
+
+    it('exit 89 is retried in 30 s slices, bounded; load clearing runs on the Mac', async () => {
+      const io = fakeIo([DOWN]);
+      io.load = 30;
+      io.sleep = (sec) => {
+        io.slept.push(sec);
+        if (io.slept.reduce((a, b) => a + b, 0) >= 300) io.load = 1;
+        return Promise.resolve();
+      };
+      const err = sink();
+      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240' }, root, deps(okBody, sink(), err), io)).toBe(0);
+      expect(io.macRuns).toHaveLength(1);
+      expect(err.text()).toMatch(/retrying/);
+    });
+
+    it('exit 89 stays 89 once the retry budget is spent', async () => {
+      const io = fakeIo([DOWN]);
+      io.load = 30;
+      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '60' }, root, deps(okBody), io)).toBe(89);
+      expect(io.slept.reduce((a, b) => a + b, 0)).toBe(300);
+      expect(io.macRuns).toEqual([]);
     });
 
     it('Mac exit 75 (no browser slot) goes back to the PC when it is up', async () => {
