@@ -49,32 +49,13 @@ function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<st
   return { lint: [...PNPM_RUN.slice(0, 2), 'exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...files] };
 }
 
-async function runCommit(a: Args, cwd: string): Promise<number> {
-  const log = (s: string): void => {
-    if (!a.json) console.log(s);
-  };
-  const mode = a.hook ? 'head' : 'worktree';
-  const key0 = treeKey(cwd, mode);
-  const name = `commit-${key0}.json`;
-  if (!a.force && readStamp(cwd, name)) {
-    log(`gate:commit: stamp hit for tree ${key0.slice(0, 7)} (skipped; --force reruns)`);
-    return 0;
-  }
-  const dirty = dirtyPaths(cwd).filter((p) => !isT1Neutral(p));
-  if (a.hook) {
-    if (dirty.length > 0) {
-      console.error(`no gate:commit stamp for HEAD and the tree is dirty (${dirty.slice(0, 5).join(', ')}); commit or stash these first`);
-      return 2;
-    }
-    if (!hookMayRunT1(recentCommitStamps(cwd))) {
-      console.error('no gate:commit stamp for HEAD: run corepack pnpm gate:commit first');
-      return 2;
-    }
-  }
-  const results: { name: string; sec: number; code: number }[] = [];
+type StepRow = { name: string; sec: number; code: number };
+
+/** Runs the concurrent pair, then the remaining T1 steps; fail-fast unless `--keep-going`. */
+async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
+  const results: StepRow[] = [];
   let failedTail = '';
   const tails: Record<string, string> = {};
-  const wall0 = Date.now();
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
     if (!a.hook && !a.json) process.stdout.write(`--- ${step} ---\n${r.out}`);
@@ -99,6 +80,45 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
       }
     }
   }
+  return { results, tails, failedTail };
+}
+
+/** Prints the `gate:commit` result (JSON or the step table). */
+function printCommitReport(a: Args, r: { results: StepRow[]; failed: StepRow[]; totalSec: number; key: string; dirty: string[] }): void {
+  const { results, failed, totalSec, dirty } = r;
+  if (a.json) console.log(JSON.stringify({ pass: failed.length === 0, totalSec, steps: results, key: r.key }, null, 2));
+  else {
+    for (const r of results) console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(12)} ${r.sec} s`);
+    console.log(`gate:commit: ${failed.length ? 'FAIL' : 'pass'} in ${totalSec} s`);
+    if (totalSec > WARN_SEC) console.log(`gate:commit: warning, over ${WARN_SEC} s total; look for a step to speed up`);
+    if (dirty.length) console.log(`gate:commit: dirty tree (${dirty.length} paths): ${dirty.slice(0, 10).join(', ')}${dirty.length > 10 ? ', ...' : ''}`);
+  }
+}
+
+async function runCommit(a: Args, cwd: string): Promise<number> {
+  const log = (s: string): void => {
+    if (!a.json) console.log(s);
+  };
+  const mode = a.hook ? 'head' : 'worktree';
+  const key0 = treeKey(cwd, mode);
+  const name = `commit-${key0}.json`;
+  if (!a.force && readStamp(cwd, name)) {
+    log(`gate:commit: stamp hit for tree ${key0.slice(0, 7)} (skipped; --force reruns)`);
+    return 0;
+  }
+  const dirty = dirtyPaths(cwd).filter((p) => !isT1Neutral(p));
+  const wall0 = Date.now();
+  if (a.hook) {
+    if (dirty.length > 0) {
+      console.error(`no gate:commit stamp for HEAD and the tree is dirty (${dirty.slice(0, 5).join(', ')}); commit or stash these first`);
+      return 2;
+    }
+    if (!hookMayRunT1(recentCommitStamps(cwd))) {
+      console.error('no gate:commit stamp for HEAD: run corepack pnpm gate:commit first');
+      return 2;
+    }
+  }
+  const { results, tails, failedTail } = await runT1Steps(a, cwd, log);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
   const totalSec = Math.round((Date.now() - wall0) / 1000);
@@ -107,13 +127,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   } catch {
     // the summary is evidence only; never change the gate result
   }
-  if (a.json) console.log(JSON.stringify({ pass: failed.length === 0, totalSec, steps: results, key: key0 }, null, 2));
-  else {
-    for (const r of results) console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(12)} ${r.sec} s`);
-    console.log(`gate:commit: ${failed.length ? 'FAIL' : 'pass'} in ${totalSec} s`);
-    if (totalSec > WARN_SEC) console.log(`gate:commit: warning, over ${WARN_SEC} s total; look for a step to speed up`);
-    if (dirty.length) console.log(`gate:commit: dirty tree (${dirty.length} paths): ${dirty.slice(0, 10).join(', ')}${dirty.length > 10 ? ', ...' : ''}`);
-  }
+  printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
   if (failed.length) {
     if (a.hook && failedTail) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
