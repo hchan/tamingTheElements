@@ -98,3 +98,13 @@ describe('Jump to Fight', () => {
     expect(document.activeElement?.id).toBe('arcadeRandom');
   });
 });
+
+describe('arcade a11y', () => {
+  it('names the results stats list and action group', () => {
+    const page = arcadeResultsView({ heading: 'h', summary: 's', stats: ['Rounds 2-0'], onRematch: () => undefined, onChange: () => undefined });
+    expect(page.querySelector('ul.matchEndStats')?.getAttribute('aria-label')).toBe('Match stats');
+    const g = page.querySelector('.matchEndActions');
+    expect(g?.getAttribute('role')).toBe('group');
+    expect(g?.getAttribute('aria-label')).toBe('Match actions');
+  });
+});
