@@ -9,6 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { unfinishedText } from './coord-worktrees';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
@@ -154,7 +155,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n`;
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
