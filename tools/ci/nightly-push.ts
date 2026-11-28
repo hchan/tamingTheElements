@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
+import { redact } from './redact';
 import { validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -176,7 +177,7 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     gateTail = tailOf(g);
     try {
       mkdirSync(d.statusDir, { recursive: true });
-      writeFileSync(gateLogPath(d.statusDir), `gate:commit at ${tested} (exit ${String(g.code)})\n${g.stdout}\n${g.stderr}\n`);
+      writeFileSync(gateLogPath(d.statusDir), redact(`gate:commit at ${tested} (exit ${String(g.code)})\n${g.stdout}\n${g.stderr}\n`));
     } catch {
       /* best effort; the tail is in the status */
     }
