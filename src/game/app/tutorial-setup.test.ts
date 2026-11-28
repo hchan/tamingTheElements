@@ -5,7 +5,7 @@ import { ABILITY_CMD, IDLE_AGENT, TUTORIAL_PICK, tutorialLaunch, tutorialPick } 
 
 describe('tutorial setup', () => {
   it('the idle foe never presses anything and keeps no state', () => {
-    expect(IDLE_AGENT.observe({} as never)).toBe(0);
+    expect(IDLE_AGENT.observe({} as never, 0)).toBe(0);
     expect(IDLE_AGENT.save()).toBeNull();
   });
   it('a lesson pick uses the scene hero, foe and stage on easy', () => {
