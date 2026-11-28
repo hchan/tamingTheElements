@@ -139,6 +139,23 @@ describe('nightly-e2e collect', () => {
     expect(s?.ranOn).toContain('PC');
     expect(readFileSync(join(dir, 'gate', 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean)).toHaveLength(2);
   });
+  it('counts preview EXITED and gave up lines from the fetched server logs into previewExited', () => {
+    seedPending();
+    const raw = readStatus(join(dir, 'gate'))?.rawId ?? '';
+    const ld = join(dir, 'repo', '.scratch', 'nightly-wt', '.scratch', 'remote-e2e', raw);
+    mkdirSync(ld, { recursive: true });
+    writeFileSync(join(ld, 'e2e-server.log'), '[t] preview EXITED unexpectedly after 3.0 s: code 1\nok line\n[t] preview EXITED unexpectedly after 9.0 s: signal\n');
+    collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
+    expect(readStatus(join(dir, 'gate'))?.previewExited).toBe(2);
+    out = '';
+    status(deps(() => ok()));
+    expect(out).toContain('preview server exits: 2');
+  });
+  it('writes previewExited 0 on a clean night', () => {
+    seedPending();
+    collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
+    expect(readStatus(join(dir, 'gate'))?.previewExited).toBe(0);
+  });
   it('records pass on exit 0 with results, not-run without', () => {
     seedPending();
     collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));

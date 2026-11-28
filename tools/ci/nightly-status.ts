@@ -37,6 +37,8 @@ export interface NightlyStatus {
   readonly counts?: Counts;
   /** Total specs of the previous run in nightly-history.jsonl, when known. */
   readonly prevTotal?: number;
+  /** `preview EXITED` plus `gave up` lines in the night's e2e-server*.log files (0 = clean night). */
+  readonly previewExited?: number;
 }
 export interface KnownRed {
   readonly file: string;
@@ -85,6 +87,11 @@ export function parseResults(json: unknown): Results {
   for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '');
   const sk = root.stats?.skipped;
   return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0 };
+}
+
+/** Lines mentioning `preview EXITED` or `gave up` (written by tools/ci/e2e-server.ts) across the given log texts. */
+export function countPreviewExited(logs: readonly string[]): number {
+  return logs.reduce((n, t) => n + t.split('\n').filter((l) => /preview EXITED|gave up/.test(l)).length, 0);
 }
 
 /** Failed tests not covered by a known-red entry (same file, title contains the entry's substring). */
@@ -145,7 +152,7 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (typeof o['sha'] !== 'string' || typeof o['rawId'] !== 'string' || typeof o['startedAt'] !== 'string' || typeof o['finishedAt'] !== 'string') return undefined;
   if (typeof o['ranOn'] !== 'string' || typeof o['reason'] !== 'string') return undefined;
   if (o['exit'] !== null && typeof o['exit'] !== 'number') return undefined;
-  for (const k of ['durationMs', 'prevTotal']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
+  for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
   return o as unknown as NightlyStatus;
@@ -160,9 +167,9 @@ export function notRunStatus(sha: string, startedAt: string, finishedAt: string,
 }
 
 /** Status after collecting a finished job. */
-export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number): NightlyStatus {
+export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number): NightlyStatus {
   const ms = Date.parse(finishedAt) - Date.parse(prev.startedAt);
-  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}) };
+  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
   if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit) };
   const rawUnrecorded = unrecordedFailures(results.failed, known);
   const unrecorded = dedupeByTitle(rawUnrecorded);
@@ -231,6 +238,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number): str
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
   if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing`);
+  if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);
   return out;
