@@ -1,6 +1,7 @@
 import { SIM_VERSION } from '@core/index';
 import { guestTokenStore } from '../platform/guest-token-store';
 import { onlineConfig } from '../net/ws/config';
+import type { LobbyDeps } from './online-lobby';
 import { OnlineClient } from '../net/ws/online-client';
 
 export interface QuickDeps {
@@ -13,6 +14,8 @@ export interface QuickDeps {
   /** One-shot timer; returns its canceller. */
   readonly after: (ms: number, fn: () => void) => () => void;
   readonly storage: Storage | undefined;
+  /** Open games list. Absent in the browser build until the service offers the lobby (lobby-08-backend-request). */
+  readonly lobby?: LobbyDeps;
 }
 
 export function browserDeps(): QuickDeps {

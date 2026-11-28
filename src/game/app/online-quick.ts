@@ -21,6 +21,7 @@ import {
 import { QuickSetup } from './online-quick-setup';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
 import { createChatSetting } from './online-chat-setting';
+import { mountLobby, type MountedLobby } from './online-lobby';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -33,6 +34,7 @@ export type { QuickDeps };
 export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let gen = 0;
   let view: QuickView | undefined;
+  let lobby: MountedLobby | undefined;
   let state: QuickState = 'idle';
   let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
   let client: OnlineClient | undefined;
@@ -394,6 +396,8 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     offTab = undefined;
     chat?.destroy();
     chat = undefined;
+    lobby?.stop();
+    lobby = undefined;
     view?.root.remove();
     view = undefined;
   };
@@ -408,6 +412,12 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       offTab = installTabWrap(() => view?.root ?? null);
       chat = mountOnlineChat(view.root, deps.now);
       view.root.querySelector('#quickPick')?.after(createChatSetting(chat));
+      if (deps.lobby) {
+        // Open games sit above Back; absent while no service offers them.
+        const holder = document.createElement('div');
+        lobby = mountLobby(holder, deps.lobby);
+        view.root.querySelector('#quickBack')?.before(lobby.view.root);
+      }
       set('idle', IDLE_TEXT);
       if (store.remainingMs(deps.wallNow()) > 0) showRest();
       onPageHide = () => {
