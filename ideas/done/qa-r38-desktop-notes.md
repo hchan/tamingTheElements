@@ -1,9 +1,10 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
+shipped: 2026-11-28 by builder b23; picker, First Blood bar, super burst, tag-in and earth-spawn items closed on main, terrain chip layout split to ideas/brainstorm/terrain-chip-placement.md
 ---
 
-Status: partly built: spawn crystal, chip contrast, picker density, First Blood bar, super burst and tag-in position are done (see Progress); terrain chip placement/plate redesign remains optional.
+Status: closed 2026-11-28 (see Progress); remaining chip layout moved to terrain-chip-placement.md. Previously: partly built: spawn crystal, chip contrast, picker density, First Blood bar, super burst and tag-in position are done (see Progress); terrain chip placement/plate redesign remains optional.
 
 # QA r38 smaller desktop findings (1280x720)
 

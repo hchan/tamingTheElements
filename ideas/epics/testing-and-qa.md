@@ -17,7 +17,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md): Firefox cross-browser golden replay cannot launch on this Mac. pnpm test:browser (docs/DETERMINISM.md, cross-browser goldens):
 - [verify-itch-size-budget](../done/verify-itch-size-budget.md): build:itch fails the total size budget, so e2e:itch cannot run. At main 8c969b3f pnpm build:itch ends with FAIL 74379796 bytes exceeds total budget 41943040 (itch site 70.93 MiB), so no zip is made and pnpm e2e:itc
 - [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md): QA r36: r35 fix re-check. - PAX/TAG call no longer covers fighters or damage numbers:
-- [qa-r38-desktop-notes](../brainstorm/qa-r38-desktop-notes.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
+- [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md), [terrain-chip-placement](../brainstorm/terrain-chip-placement.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
 
 QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the open items):
 
