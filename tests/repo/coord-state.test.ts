@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -64,5 +65,29 @@ describe('coord:show nightly line', () => {
     write(common, 'nightly-push-status.json', { schema: 1, sha, pushed: true, blockers: [] });
     expect(showCoord(common)).toContain(`pushed ${sha.slice(0, 7)} to origin/main`);
     expect(showCoord(tmp())).toContain('== nightly ==\n(no nightly status)');
+  });
+});
+
+describe('coord:show nightly line after a push', () => {
+  const wt = (): string => mkdtempSync(join(process.cwd(), '.scratch/stale-push-alarm-'));
+  it('says pushed since (status stale) when origin/main descends from the status sha', () => {
+    const repo = wt();
+    try {
+      const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
+      g('init', '-q', '-b', 'main');
+      g('commit', '-q', '--allow-empty', '-m', 'one');
+      const first = g('rev-parse', 'HEAD');
+      g('commit', '-q', '--allow-empty', '-m', 'two');
+      g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      const common = join(repo, '.git');
+      mkdirSync(join(common, 'tte-gate'), { recursive: true });
+      writeFileSync(join(common, 'tte-gate/nightly-status.json'), JSON.stringify({ ...pendingStatus(first, 'raw-1', '2020-01-01T00:00:00Z'), state: 'red', finishedAt: '2099-01-01T00:00:00Z', reason: '' }));
+      writeFileSync(join(common, 'tte-gate/nightly-fix-status.json'), JSON.stringify({ schema: 1, sha: first, state: 'unfixed', pushed: false, blockers: ['claude failed (exit 1)'] }));
+      const out = showCoord(common);
+      expect(out).toContain('pushed since');
+      expect(out).toContain('status stale');
+      expect(out).toContain('was red');
+      expect(out).not.toMatch(/== nightly ==\nNOT PUSHED/);
+    } finally { rmSync(repo, { recursive: true, force: true }); }
   });
 });

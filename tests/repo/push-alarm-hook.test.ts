@@ -72,9 +72,23 @@ describe('push-alarm.mjs', () => {
     expect(runAlarm(repo, '2026-11-28T09:00:00Z').stdout).toContain('NOT PUSHED');
     expect(runAlarm(repo, '2026-11-28T07:00:00Z').stdout).toBe('');
   });
-  it('prints nothing after a hand push following the failure', () => {
+  it('says pushed since, not NOT PUSHED, after a hand push following the failure', () => {
     const repo = fixture({ moved: '2026-11-28T05:00:00Z', status: failed });
-    expect(runAlarm(repo, '2026-11-28T09:00:00Z').stdout).toBe('');
+    const out = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(out).toContain('pushed since');
+    expect(out).toContain('status stale');
+    expect(out).not.toContain('NOT PUSHED');
+  });
+  it('says pushed since when the status sha is an ancestor of origin/main even if the move time is old, and names the nightly state', () => {
+    const repo = fixture({ moved: '2026-11-28T01:00:00Z' });
+    const sha = spawnSync('git', ['-C', repo, 'rev-parse', 'origin/main'], { env: cleanEnv(), encoding: 'utf8' }).stdout.trim();
+    mkdirSync(join(repo, '.git/tte-gate'), { recursive: true });
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, sha }));
+    writeFileSync(join(repo, '.git/tte-gate/nightly-status.json'), JSON.stringify({ state: 'pass' }));
+    const out = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(out).toContain(`pushed since (${sha.slice(0, 7)}`);
+    expect(out).toContain('the nightly itself pass');
+    expect(out).not.toContain('NOT PUSHED');
   });
   it('fails open on a non-repo folder and on corrupt JSON', () => {
     const plain = mkdtempSync(join(tmpdir(), 'tte-alarm-plain-'));

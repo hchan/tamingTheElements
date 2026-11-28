@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describeStatus, validateStatus } from './nightly-status';
+import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
 export type CoordFile = (typeof COORD_FILES)[number];
@@ -86,6 +86,34 @@ export function writeCoord(dir: string, name: CoordFile, content: string): void 
 
 /** `NOT PUSHED: <reason>` when the latest nightly ended without a push (same reasons as the morning report); one line, never throws. */
 export function nightlyLine(common: string, nowMs: number): string {
+  const line = rawNightlyLine(common, nowMs);
+  if (!line.startsWith('NOT PUSHED')) return line;
+  const o = originInfo(common);
+  const st = validateStatus(readJson(common, 'nightly-status.json'));
+  if (!o || !st) return line;
+  const fin = Date.parse(st.finishedAt || st.startedAt);
+  if (!(o.movedMs > fin) && !o.contains(st.sha)) return line;
+  const night = st.state === 'pass' ? 'the nightly itself passed' : st.state === 'red' ? 'the nightly itself was red' : `the nightly was ${st.state}`;
+  return `pushed since (${o.sha.slice(0, 7)}, ${new Date(o.movedMs).toISOString()}); status stale (${ageText(st, nowMs)}, ${night}); was: ${line}`;
+}
+function readJson(common: string, f: string): unknown {
+  try { return JSON.parse(readFileSync(join(common, 'tte-gate', f), 'utf8')) as unknown; } catch { return undefined; }
+}
+/** Local origin/main only (never fetches): tip sha, last move time (reflog, else commit time), ancestry test. */
+function originInfo(common: string): { sha: string; movedMs: number; contains: (sha: string) => boolean } | undefined {
+  const git = (...a: string[]): string => execFileSync('git', ['--git-dir', common, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim();
+  try {
+    const sha = git('rev-parse', 'refs/remotes/origin/main');
+    let movedMs = Number(git('log', '-1', '--format=%ct', sha)) * 1000;
+    try {
+      const m = / (\d{9,}) [+-]\d{4}\t/.exec(readFileSync(join(common, 'logs/refs/remotes/origin/main'), 'utf8').trimEnd().split('\n').pop() ?? '');
+      if (m) movedMs = Number(m[1]) * 1000;
+    } catch { /* no reflog */ }
+    const contains = (c: string): boolean => { try { git('merge-base', '--is-ancestor', c, sha); return true; } catch { return false; } };
+    return { sha, movedMs, contains };
+  } catch { return undefined; }
+}
+function rawNightlyLine(common: string, nowMs: number): string {
   const gate = join(common, 'tte-gate');
   const read = (f: string): unknown => { try { return JSON.parse(readFileSync(join(gate, f), 'utf8')) as unknown; } catch { return undefined; } };
   const st = validateStatus(read('nightly-status.json'));

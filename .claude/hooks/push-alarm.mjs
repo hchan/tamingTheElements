@@ -16,9 +16,12 @@ export function lastSlot(now) {
   return d.getTime();
 }
 /** Pure: the alarm line or ''. `status` is the newest fix/push status, `movedMs` the last origin/main move. */
-export function alarmLine({ now, ahead, movedMs, status, file }) {
+export function alarmLine({ now, ahead, movedMs, status, file, descends, tip, nightly }) {
   if (!(ahead > 0)) return '';
   const fin = Date.parse(status?.finishedAt ?? '');
+  if (status?.pushed === false && now - fin < 30 * H && (movedMs >= fin || descends)) {
+    return `pushed since (${String(tip ?? '').slice(0, 7)}, ${new Date(movedMs).toISOString()}); status stale (${file} ${Math.round((now - fin) / H)} h old, ${nightly ? `the nightly itself ${nightly}` : 'nightly state unknown'}).`;
+  }
   const failed = status?.pushed === false && now - fin < 30 * H && movedMs < fin;
   const slot = lastSlot(now);
   if (!failed && !(movedMs < slot && now - slot >= 6 * H)) return '';
@@ -39,7 +42,15 @@ function main() {
   const read = (file) => { try { return { file, s: JSON.parse(readFileSync(join(common, 'tte-gate', file), 'utf8')) }; } catch { return undefined; } };
   const newest = [read('nightly-fix-status.json'), read('nightly-push-status.json')].filter(Boolean)
     .sort((a, b) => (Date.parse(b.s.finishedAt) || 0) - (Date.parse(a.s.finishedAt) || 0))[0];
-  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '' });
+  let tip = '';
+  let descends = false;
+  try {
+    tip = git('rev-parse', 'origin/main');
+    const sha = newest?.s?.sha;
+    if (typeof sha === 'string' && sha) { try { git('merge-base', '--is-ancestor', sha, tip); descends = true; } catch { /* not an ancestor */ } }
+  } catch { /* no origin/main */ }
+  const night = read('nightly-status.json')?.s?.state;
+  const line = alarmLine({ now, ahead, movedMs, status: newest?.s, file: newest?.file ?? '', descends, tip, nightly: night });
   if (line) process.stdout.write(`${line}\n`);
 }
 if (process.argv[1]?.endsWith('push-alarm.mjs')) {
