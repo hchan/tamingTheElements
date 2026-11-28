@@ -87,6 +87,11 @@ export function pillWord(label: string): string {
   return label.startsWith('TAG ') ? label.slice(4) : label;
 }
 
+/** Font px of the pill word: the counting seconds ("2.4s") are the one thing a player reads under pressure, so they get a larger figure (fits PILL_W) than the "TAG" / "NO TAG" words (idea-b86). */
+export function pillFontPx(word: string, boost = 1): number {
+  return Math.round((/^\d+\.\ds$/.test(word) ? 17 : 12) * boost);
+}
+
 /** One line under the bar: `SINDAROSA ▲ Life 228/228`, plus the health word only when it is not OK (never colour alone). */
 export function compactLabel(name: string, c: Pick<HudCharacter, 'hp' | 'maxHp' | 'restCap' | 'element'>, noName = false, terse: boolean | 'bare' | 'min' | 'nomark' = false): string {
   const cue = healthCue(c.hp / Math.max(1, c.maxHp));
