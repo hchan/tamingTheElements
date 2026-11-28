@@ -37,6 +37,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let view: QuickView | undefined;
   let lobby: MountedLobby | undefined;
   let live: QuickLobby | undefined;
+  let liveWanted = false;
   let state: QuickState = 'idle';
   let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
   let client: OnlineClient | undefined;
@@ -326,6 +327,21 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     const lv = deps.liveLobby;
     if (!lv || !view) return;
     stopLive();
+    if (!liveWanted) {
+      // No socket until the player asks: the relay's lobby capability is only known from a WELCOME, so a visit that never wants
+      // the list must not open a second ticketed connection (lobby-10c).
+      const ask = document.createElement('div');
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.id = 'lobbyShow';
+      btn.className = 'menuButton onlineBig onlineQuiet';
+      btn.textContent = 'Show open games';
+      btn.addEventListener('click', () => { liveWanted = true; ask.remove(); startLive(); });
+      ask.append(btn);
+      view.root.querySelector('#quickBack')?.before(ask);
+      live = { holder: ask, stop: () => { ask.remove(); } };
+      return;
+    }
     const g = gen;
     live = startQuickLobby({
       client: deps.client,
@@ -443,6 +459,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       gen++;
       state = 'idle';
       restAfter = false;
+      liveWanted = false;
       view = createQuickView({ find, cancel, ready, retry, reload: () => { window.location.reload(); }, again, leave, report: saveReport });
       container.append(view.root);
       offTab = installTabWrap(() => view?.root ?? null);

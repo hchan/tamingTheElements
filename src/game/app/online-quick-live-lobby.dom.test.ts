@@ -18,6 +18,7 @@ describe('live open games list on the Online screen', () => {
     const r = rig(undefined, { name: () => 'Wren' });
     r.h.svc.caps = 2;
     const n = r.mount();
+    click(n, 'lobbyShow');
     await run(r, 1500);
     expect(r.clients).toHaveLength(1);
     const ws = r.h.svc.sockets[0] as TestWs;
@@ -37,9 +38,24 @@ describe('live open games list on the Online screen', () => {
     r.unmounts.forEach((u) => { u(); });
   });
 
+  it('opens no socket until the player asks for open games', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    const n = r.mount();
+    await run(r, 1500);
+    expect(r.clients).toHaveLength(0);
+    expect(r.h.svc.sockets).toHaveLength(0);
+    expect(n.querySelector('#lobbyList')).toBeNull();
+    click(n, 'lobbyShow');
+    await run(r, 500);
+    expect(r.clients).toHaveLength(1);
+    expect(n.querySelector('#lobbyShow')).toBeNull();
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('Find an opponent closes the list socket and queues on a fresh one', async () => {
     const r = rig(undefined, { name: () => 'Wren' });
     const n = r.mount();
+    click(n, 'lobbyShow');
     await run(r, 500);
     click(n, 'quickFind');
     await run(r, 200);
