@@ -68,7 +68,7 @@ describe('enhanceStage', () => {
     expect(c.querySelector('.tsRoster')?.getAttribute('aria-hidden')).toBe('true');
     expect(c.querySelectorAll('.tsRoster .tsFace')).toHaveLength(2);
     for (const f of Array.from(c.querySelectorAll<HTMLElement>('.tsRoster .tsFace')))
-      expect(f.style.backgroundImage).not.toContain('Large');
+      expect(f.style.backgroundImage).toContain('Large.png');
     expect(c.querySelectorAll('.tsLevel i.on')).toHaveLength(2);
     expect(c.querySelectorAll('.tsLives i')).toHaveLength(3);
     expect(c.querySelectorAll('.tsLives i.on')).toHaveLength(2);
@@ -76,6 +76,19 @@ describe('enhanceStage', () => {
   });
   it('keeps one focusable aria-current stage tile', () => {
     expect(c.querySelectorAll('#tourPins li[tabindex="0"][aria-current="step"]')).toHaveLength(1);
+  });
+});
+
+describe('enhanceStage portrait consistency (idea-b66)', () => {
+  it('uses the painted portrait for every foe and team face, never the baked strip', () => {
+    const c = card();
+    enhanceStage(c, { location: 'air', aiLevel: 'normal', opponents: ['wispera', 'echo', 'sindarosa'] as CharacterId[] }, 2, 3, (id) => id, ['fiara'] as CharacterId[]);
+    const faces = Array.from(c.querySelectorAll<HTMLElement>('.tsFace'));
+    expect(faces).toHaveLength(4);
+    for (const f of faces) {
+      expect(f.classList.contains('tsPainted')).toBe(true);
+      expect(f.style.backgroundImage).toMatch(/Large\.png/);
+    }
   });
 });
 
