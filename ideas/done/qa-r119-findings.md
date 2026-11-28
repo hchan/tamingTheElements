@@ -1,5 +1,6 @@
 # QA r119 findings (desktop 1280x720, headless, main 0ac72a1c)
-status: in-progress
+status: done
+shipped: all r119 items fixed, dropped or tracked elsewhere (cut-in numbers ac684905c, help chips, picker life, More-below, Tour opening, Tour card, phone text); no new idea files (open item 6 is in qa-r118 N2)
 triaged: c (most items fixed or dropped; one real left, see plan at end)
 added: 2026-11-19
 
