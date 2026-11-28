@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
 import { defeatScreen, setPendingResult, victoryScreen } from './results';
+import { pressTab } from '../tab-wrap-kit';
 
 const win: MatchReport = {
   winner: 0,
@@ -34,6 +35,18 @@ afterEach(() => {
 });
 
 describe('results screens in the DOM', () => {
+  it('Tab stays on the one Continue link (never falls to the BODY stop)', () => {
+    const s = defeatScreen();
+    const h = mount(s);
+    const link = h.querySelector<HTMLElement>('a.menuLink');
+    link?.focus();
+    expect(pressTab(false)).toBe(true);
+    expect(document.activeElement).toBe(link);
+    expect(pressTab(true)).toBe(true);
+    expect(document.activeElement).toBe(link);
+    s.unmount();
+  });
+
   it('victory renders the pending match, capped-XP note, capture and chapter banner', () => {
     setPendingResult({ report: win, chapter: 1, objectivesMet: true });
     const h = mount(victoryScreen());

@@ -1,5 +1,6 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
+import { installTabWrap } from '../tab-wrap';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
 import {
@@ -39,6 +40,7 @@ export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea 
 
 export function helpScreen(): Screen {
   let node: HTMLElement | null = null;
+  let offTab: (() => void) | null = null;
   return {
     mount(container) {
       node = el('div', 'menuPage');
@@ -70,8 +72,11 @@ export function helpScreen(): Screen {
       back.setAttribute('href', '#main');
       node.append(back);
       container.append(node);
+      offTab = installTabWrap(() => node);
     },
     unmount() {
+      offTab?.();
+      offTab = null;
       node?.remove();
       node = null;
     },

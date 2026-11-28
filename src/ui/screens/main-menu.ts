@@ -1,6 +1,7 @@
 import { migrate, objectivesMet } from '@core/menu-index';
 import type { SaveV1 } from '@core/menu-index';
 import { el, navigateHash } from '../dom';
+import { installTabWrap } from '../tab-wrap';
 import { activeSaveStorage } from '../../game/platform/tester/session';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { showMenuVersionStamp, versionStamp } from '../version';
@@ -119,19 +120,7 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
         container.append(page);
         node = page;
         // Tab wraps inside the menu: the last entry forward and the first entry backward never fall to the BODY stop.
-        const onTab = (e: KeyboardEvent): void => {
-          if (e.key !== 'Tab' || !list.isConnected || e.altKey || e.ctrlKey || e.metaKey) return;
-          const usable = [...list.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
-          if (usable.length === 0) return;
-          const at = usable.indexOf(document.activeElement as HTMLButtonElement);
-          const last = usable.length - 1;
-          const target = e.shiftKey ? (at <= 0 ? usable[last] : null) : at === -1 || at === last ? usable[0] : null;
-          if (!target) return;
-          e.preventDefault();
-          target.focus();
-        };
-        document.addEventListener('keydown', onTab);
-        removeTabWrap = () => { document.removeEventListener('keydown', onTab); };
+        removeTabWrap = installTabWrap(() => list, 'button');
         // Decorative hero layer, its own lazy chunk (aria-hidden, no pointer, no focus; WP M1).
         alive = true;
         void import('./menu-showcase')
