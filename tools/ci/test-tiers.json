@@ -2,6 +2,13 @@
   "schema": 1,
   "defaultTier": "P1",
   "files": {
+    "damage-number-shot.spec.ts": "P2",
+    "hazard-foe-overlap.spec.ts": "P1",
+    "help-shot.spec.ts": "P2",
+    "picker-1920.spec.ts": "P2",
+    "tour-card-portraits.spec.ts": "P2",
+    "tour-splash-bench-layout.spec.ts": "P2",
+    "wall-tuck-shots.spec.ts": "P2",
     "a11y-features.spec.ts": "P1",
     "a11y-focus.spec.ts": "P1",
     "a11y-trap.spec.ts": "P2",
