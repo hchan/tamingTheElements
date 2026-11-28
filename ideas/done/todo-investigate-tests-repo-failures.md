@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -23,3 +23,5 @@ Files: tests/repo. Size S. Sim-blocked: no. Shared files: tests/known-red.json (
 | tests/repo/file-size.test.ts | 1 | src/game/app/online-quick.ts is 563 lines (cap 500, no grandfather entry); commit fff2d790 split the quick-match screen but did not get under the cap | medium: split one more module out of online-quick.ts | open, recorded |
 
 Real product regressions: none found. The 8 non-ideas-queue failures are stale test expectations after recent owner decisions (hook wording, pool target 10, idea moves) plus one file over the size cap. Three of the eight are fixed in the worktree and verified (31 tests in those three files pass). Remaining: known-red path (shared file) and the online-quick.ts split.
+
+Shipped 2026-11-28: on current main tests/repo is green (4665 passed); the 2026-11-27 failures were fixed by other merges. No change needed in tests/repo.
