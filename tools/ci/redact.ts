@@ -14,6 +14,7 @@ export function remoteAlias(env: Env, cwd = process.cwd()): string | undefined {
 /** Hide addresses, user@host and home paths: output gets pasted into ideas and commits. */
 export function redact(s: string): string {
   return s
+    .replace(/sk-ant-[\w-]{4,}/g, '<api-key>')
     .replace(/(?<![\w.])(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}(?![\w.])/g, '<addr>')
     .replace(/(?<![\w.-])[\w.-]+@[\w-]+(?:\.[\w-]+)+/g, '<user@host>')
     .replace(/\/home\/[\w.-]+\//g, '~/')

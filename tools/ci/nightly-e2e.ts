@@ -13,6 +13,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
+import { redact } from './redact';
 import { readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
@@ -55,7 +56,7 @@ export function readStatus(dir: string): NightlyStatus | undefined {
 
 function writeStatus(dir: string, s: NightlyStatus): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(statusPath(dir), `${JSON.stringify(s, null, 2)}\n`);
+  writeFileSync(statusPath(dir), redact(`${JSON.stringify(s, null, 2)}\n`));
   const hp = historyPath(dir);
   const old = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
   writeFileSync(hp, `${appendHistory(old, s).join('\n')}\n`);
@@ -204,7 +205,7 @@ if (process.argv[1]?.endsWith('nightly-e2e.ts')) {
   mkdirSync(d.statusDir, { recursive: true });
   const tee = (w: (s: string) => void) => (s: string): void => {
     w(s);
-    appendFileSync(log, s);
+    appendFileSync(log, redact(s));
   };
   process.exit(main(process.argv.slice(2), { ...d, out: tee(d.out), err: tee(d.err) }));
 }

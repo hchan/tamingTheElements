@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 tools/ci log writers. No package.json change.
+
+## Shipped
+2026-11-28: `redact()` (tools/ci/redact.ts) now hides `sk-ant-*` as `<api-key>`; wired into nightly.log tee, nightly status JSON, nightly-fix status JSON and the gate log; pinned in tests/repo/redact-pure.test.ts (fake key built at runtime).
