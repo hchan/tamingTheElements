@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
 
@@ -144,3 +144,18 @@ Note: this figure counted Puddle dry-ups as timeouts; split out, the true timeou
 ## Harness
 
 Measurement scripts are kept in `tools/sim/trap-ablation/` (`trapstats.mts`, `report.mjs`); they were written in a scratch dir and copied here as-is, unpolished (not wired into lint-clean tooling; see the `--no-traps` flag idea above).
+
+## Findings 2026-11-28 (re-measure on main 3c008f1, SIM_VERSION 122, 24 heroes)
+
+All numbers are measurements from the committed harness (`tools/sim/trap-ablation/`, run from a `.scratch/` copy with `FULL_RACES` instead of `RACES`; no sim edit). Setup: Arcade, level 1, `--ai-level 3` (Normal), full 24-hero round robin, 276 pairings x 4 seeds = 1104 matches, 92 games per hero (95% interval about +-10 points, so read single-hero win deltas as noise). Ablation = same matches with the Trap bit masked (`NOTRAP=1`). Hard was not re-run.
+
+- Usage: 8.05 traps placed per match (both sides); per hero 2.4 (Sindarosa) to 5.4 (Ouroth) per match; 80 to 100% of matches have a hero placing one.
+- Fate of the 8888 placed: 35.7% overlap (3173), 34.7% true timeout (3081), 19.6% Puddle dry-up (1745), 1.8% doused (159). True timeout share is under the 45% target (met); it was 41.9% after WP 39f.
+- Trap damage share of all damage: 2.07% (62,796 of 3,039,408), inside the 2 to 5% target (was 1.5% at SIM_VERSION 34). 31 trap hits KO in 1104 matches (2.8 per 100 matches, was 1.6).
+- Per-hero damage share: **umbrel 13.2% (11,779 damage, 299 hits, 39.4 per hit, 8 KOs)** is the outlier by 2x; ouroth 5.7, fiara 5.4, kindrel 4.2, quarrak 4.1, brazgor 4.0, pax 3.6, lavax 3.1, rokcore 2.9, durrok 2.6, sindarosa 2.6, treenoc 2.3. Water and air heroes: 0 by design.
+- Win rate with traps vs traps off (delta, noise +-10): ouroth 52.2/41.3 (+10.9), cyclonius 52.2/41.3 (+10.9), brazgor 44.6/35.9 (+8.7), umbrel 52.2/43.5 (+8.7), pax +6.5, treenoc +5.5, fiara +4.3; negative: sindarosa 50.0/62.0 (-12.0), rokcore 45.7/56.5 (-10.8), vortigal 48.9/58.7 (-9.8), curomo -6.5, lavax -5.4, durrok -4.4, abyssor -4.3. Mean absolute delta about 5 points, larger than the 2.8 measured on 12 heroes, but each cell is within about one interval; only Umbrel (also an outlier in damage) and the 12-hero repeats (Fiara +, Sindarosa -, Lavax -) are supported by a second signal.
+- Win-rate range with traps 42.4 to 55.4 (kindrel and glimmaw top; lavax bottom, brazgor 44.6, curomo 44.6, quarrak 43.5), traps off 35.9 to 62.0. Traps compress the spread rather than widen it.
+- Puddle: 1745 of 2268 placements dry up (77%), 13 to 22 doused per hero; slow still shows no win-rate signal (curomo -6.5, ishimi -2.2, morblass +4.3, nykra -3.3, glimmaw 0, abyssor -4.3).
+- Gust: cyclonius +10.9 but echo 0, hyalia 0, vortigal -9.8, zephra -3.3: no consistent effect.
+
+Verdict: the 39e/39f targets now hold in aggregate (share 2.07%, true timeout 34.7%). One real imbalance: Umbrel's spike trap does 2 to 5 times the share of the other damage traps. Follow-up filed: `ideas/brainstorm/umbrel-trap-damage-outlier.md`. Not re-measured: Hard AI, snag-then-trap, 2v2/3v3.
