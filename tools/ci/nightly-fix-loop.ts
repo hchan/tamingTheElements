@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readStatus } from './nightly-e2e';
 import {
-  addsSkipMarkers, blockingReds, buildPrompt, byTier, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, classifyReds, claudeArgs, claudeEnv, deadlineReached, deadlineFor, dedupeRefs, localDay, errorTail, extractFailures,
+  addsSkipMarkers, blockingReds, buildPrompt, byTier, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, classifyReds, claudeArgs, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, deadlineReached, deadlineFor, dedupeRefs, localDay, errorTail, extractFailures,
   forbiddenTouched, FULL_RUN_MS, fullRunIncomplete, GATE_TIMEOUT_MS, judgeFullRun, knownRedProposal, landBlockers, mergeSubject, needsFullRun, noPushEnv, parseNulList, parseTriage,
   redsVerdict, RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, shouldRun, slug, specPath, statusUsable, titlePassed, triage, verifyVerdict,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome, type VerifyRound,
@@ -176,6 +176,12 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
     git(fixWt, 'reset', '--hard', to);
     git(fixWt, 'clean', '-ffdx', '-e', 'node_modules'); // ignored files too (settings.local.json), never node_modules
   };
+  // Auth preflight: under launchd the provider settings may be missing; fail once, clearly, before any round is spent.
+  if (todo.length > 0) {
+    const pf = sh(fixWt, 'claude', [...PREFLIGHT_ARGS], capTimeout(120_000, startMs, d.now()), claudeEnv(d.env));
+    const blocker = preflightBlocker(pf);
+    if (blocker) return done(false, [blocker]);
+  }
   const spent = readSpent(d.statusDir, stamp);
   let roundsStarted = spent.rounds; // claude rounds started this night, continued from an earlier run of the same date (spend cap)
   const sigs = new Map<string, RoundSig[]>(); // per failure, kept across verify rounds (no-progress stop: every earlier round counts)
