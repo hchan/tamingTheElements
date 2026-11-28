@@ -58,4 +58,10 @@ describe('nightly-fix preflight in the loop', () => {
     expect(text).toContain('claude not authenticated in the nightly env');
     expect(text).not.toContain('sk-secret-value-123');
   });
+  it('a failing preflight writes a redacted stderr tail to the status file', () => {
+    go({ preflight: { code: 1, stdout: '', stderr: 'line1\nconnect 10.1.2.3 from /Users/someone/.claude/x\nline3' } });
+    const tail = (status() as { preflightTail?: string[] }).preflightTail ?? [];
+    expect(tail).toContain('line1');
+    expect(tail.join('\n')).not.toMatch(/10\.1\.2\.3|someone/);
+  });
 });
