@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -49,3 +49,5 @@ Status: design note merged (gems-g0); no GEMS_ON or gem sim code in src yet, G1-
 Goal: build G1-G5 (not started, no GEMS_ON in src).
 Next step: G1 (gem table, placement, pickup) as one sim builder, then G2, G3 sequentially, then G4 view and G5 AI/Guide.
 Files: src/core data, sim, snapshot, view, AI. Size L. Sim-blocked: yes (single sim claim, SIM_VERSION bump, goldens). Shared files: src/core/version.ts, src/core/index.ts.
+
+Shipped (2026-11-28): full design at docs/design/element-gems.md; slices G1-G5 filed as ideas/brainstorm/element-gems-g1..g5.md (sim-blocked except G4). No src changes.
