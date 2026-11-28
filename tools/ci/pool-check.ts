@@ -5,7 +5,8 @@
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
- * 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
+ * (or a sim brief) while the sim hold is on, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
@@ -18,6 +19,8 @@ import { dryReport, launchableIdeas, simHoldActive, pickNext, poolReport, readPo
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
 export const EXIT_SIM_BUSY = 12;
+export const EXIT_NO_IDEA = 13;
+export const EXIT_SIM_BLOCKED = 14;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 export const POOL_FLAG = '.claude/agent-pool.on';
 /** Files only one builder may edit at a time. */
@@ -98,6 +101,21 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
   return undefined;
 }
 
+/** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
+export const isSimBlocked = (text: string): boolean => /^(##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*yes\b/im.test(text);
+
+/** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
+export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
+  const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
+  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for ${slug} on main (ideas/brainstorm or ideas/in-progress)` };
+  if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
+  return undefined;
+}
+
+const readOnMain = (rel: string): string | undefined => {
+  try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
+};
+
 export interface Parsed { brief: Brief; probes: string[]; claim: boolean; force: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -167,7 +185,8 @@ function main(): number {
   }
   const root = lockRootFor(common);
   const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
-  const v = done ? { code: EXIT_DONE, busy: undefined } : lockVerdict(p.brief, readClaims(root, Date.now()));
+  const gate = !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
+  const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()));
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;

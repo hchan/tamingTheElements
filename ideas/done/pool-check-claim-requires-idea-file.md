@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,6 @@ no
 
 ## Shared files
 pool-check tooling; the claims file.
+
+## Shipped
+2026-11-28: `pool:check --claim` exits 13 when no idea file is on main (in-progress or brainstorm) and 14 when the idea (or a sim brief) is sim-blocked while the sim hold is on (tools/ci/pool-check.ts `ideaGate`).
