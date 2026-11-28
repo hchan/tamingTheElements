@@ -8,7 +8,7 @@ added: 2026-11-28
 Cause (2026-11-28): nightly e2e at 8057dd3 was RED (13 of 558 failed, 5 unrecorded). `nightly:collect` then stopped with `blocked: claude failed (exit 1); stopping, nothing is recorded`, so no fix round ran and the push stayed blocked. The log shows no stderr, so the reason for the exit 1 is unknown.
 
 Work (S slices, no src/core):
-1. Capture the failing `claude` call's stderr and exit reason into `nightly-fix-status.json` and the log (so the blocker line says why).
+1. DONE on main already (retry once, stderr tail in the stop line, nightly-fix-loop.ts); the 8057dd3 night ran the older code. Checked 2026-11-28: `claude -p` works under the launchd PATH, so the exit 1 was likely transient. Capture the failing `claude` call's stderr and exit reason into `nightly-fix-status.json` and the log (so the blocker line says why).
 2. Land `nightly:claude-check` (branch worktree-agent-a05947ae9c4a0ae91) as a preflight so a dead claude (auth, PATH, launchd env) is caught by day, not at 02:00.
 3. Record flaky-on-retry reds (e.g. roster24-shot ouroth) in `tools/ci/known-red.json` without calling claude, since the status file already prints the exact JSON row.
 4. Re-run the 5 unrecorded specs (a11y chapter-3 save, arcade-tag picker, arena-smoke, battle-teardown, golden-paths 9b) through the router on merged main; one S brief per spec file.
