@@ -1,6 +1,7 @@
 # QA r116 findings (ranked)
 
-status: idea
+status: done
+shipped: r116 fixes (help chip grid, first-run hint fade, More-below pill, hit-stop view, life scale via heroLife, smaller impact burst) are on main; open items tracked in qa-r117-findings (AI footsies, water props) and versus-picker-copy-near-fight-footer
 triaged: c (2026-11-21; r116 items all repeat in r117, see that file. Fixed: help chip grid help.css:26-31, first-run hint fades on input or 2.5 s first-run-hint.ts:23,347-356, More-below pill in bar 10-picker-layout.css:85, hit-stop view hit-feel.ts:212. Still open: AI footsies in src/core, HUD Life 286 vs picker 100 scale (bars.ts:279, hero-info.ts:193), hit burst size, water props. Plan: see qa-r117-findings)
 added: 2026-11-19
 
