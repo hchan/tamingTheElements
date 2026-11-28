@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -12,3 +12,5 @@ Proposed fix: the collect step counts `preview EXITED` and `gave up` lines acros
 Related: [e2e-connection-holding-front](../in-progress/e2e-connection-holding-front.md) (the supervisor fix, waiting on this trigger).
 
 Acceptance: a unit test feeds a fixture log with two `preview EXITED` lines and expects `previewExited: 2` in the status JSON; `nightly:status` prints the count; the nightly dry run still passes.
+
+Shipped: collect counts `preview EXITED`/`gave up` lines in the fetched e2e-server*.log files into `previewExited` in nightly-status.json; `nightly:status` prints it (0 too).

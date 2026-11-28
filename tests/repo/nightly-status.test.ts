@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countPreviewExited,
   appendHistory,
   describeStatus,
   exitReason,
@@ -136,5 +137,13 @@ describe('duration and counts', () => {
     expect(validateStatus({ ...prev, durationMs: 'x' })).toBeUndefined();
     expect(validateStatus({ ...prev, counts: { total: 1 } })).toBeUndefined();
     expect(summaryLine(prev)).toBeUndefined();
+  });
+});
+
+describe('countPreviewExited', () => {
+  it('counts preview EXITED and gave up lines across logs', () => {
+    const a = 'x\npreview EXITED unexpectedly after 1 s: code 1\npreview EXITED unexpectedly after 2 s: code 1\n';
+    expect(countPreviewExited([a, 'gave up: too many (3 restarts)\n'])).toBe(3);
+    expect(countPreviewExited([])).toBe(0);
   });
 });
