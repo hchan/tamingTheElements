@@ -65,6 +65,63 @@ export function arcadeAudioState(audio: AudioManager | undefined): ArcadeAudioSt
   return (audio && states.get(audio)?.()) ?? { mounted: false, played: 0, voices: 0, nodes: liveNodes, musicCut: false };
 }
 
+function ramp(p: Param, from: number, to: number, t: number, end: number): void {
+  p.setValueAtTime(from, t);
+  p.exponentialRampToValueAtTime(to, end);
+}
+
+/** The filter, envelope and source of one layer (see `voice` in `addArcadeLayer`). */
+function buildVoiceNodes(
+  synth: SynthContext,
+  wave: number,
+  f0: number,
+  f1: number,
+  gain: number,
+  t: number,
+  end: number,
+  noiseBuffer: () => unknown,
+): { f: ReturnType<SynthContext['createBiquadFilter']>; env: ReturnType<SynthContext['createGain']>; src: Source } {
+    const f = synth.createBiquadFilter();
+    const env = synth.createGain();
+    let src: Source;
+    if (wave === NOISE) {
+      const b = synth.createBufferSource();
+      b.buffer = noiseBuffer();
+      f.type = 'bandpass';
+      ramp(f.frequency, f0, f1, t, end);
+      src = b;
+    } else {
+      const o = synth.createOscillator();
+      o.type = WAVES[wave] as string;
+      ramp(o.frequency, f0, f1, t, end);
+      ramp(f.frequency, f0 * 4, f1 * 4, t, end);
+      src = o;
+    }
+    ramp(env.gain, gain, QUIET, t, end);
+  return { f, env, src };
+}
+
+function wireVoice(src: Source, f: AudioNodeLike, env: AudioNodeLike, out: AudioNodeLike, t: number, end: number): void {
+  src.connect(f);
+  f.connect(env);
+  env.connect(out);
+  src.start(t);
+  src.stop(end);
+}
+
+function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => void, hidden: () => boolean, play: (name: CueName, pitch: number, gain: number) => void): void {
+  /** The Arena calls this for an action the sim will refuse; silent while muted, locked or hidden like the other cues. */
+  (audio as RefusalAudio).refuse = (): void => {
+    stamp();
+    if (!audio.muted && audio.isUnlocked && !hidden()) play('denied', 1, 1);
+  };
+
+  (audio as RefusalAudio).abilityReady = (team: number): void => {
+    stamp();
+    if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
+  };
+}
+
 /** Adds the layers to `audio` and returns their teardown. `hidden` reads whether the tab is hidden. */
 export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudden: () => boolean = () => false, life: () => number = () => 1): () => void {
   const synth = audio.ctx as unknown as SynthContext;
@@ -80,11 +137,6 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   const reload = new ReloadChime();
   let now = 0;
 
-  const ramp = (p: Param, from: number, to: number, t: number, end: number): void => {
-    p.setValueAtTime(from, t);
-    p.exponentialRampToValueAtTime(to, end);
-  };
-
   /**
    * One layer: an oscillator (through a low-pass four times its pitch, which softens the square and saw) or the noise
    * (through a band-pass at the layer's frequency), into a gain decaying from `gain` (above 0), into `out`. The pool
@@ -93,28 +145,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
   const voice = (wave: number, f0: number, f1: number, ms: number, gain: number, delay: number): void => {
     const t = now + delay / 1000;
     const end = t + ms / 1000;
-    const f = synth.createBiquadFilter();
-    const env = synth.createGain();
-    let src: Source;
-    if (wave === NOISE) {
-      const b = synth.createBufferSource();
-      b.buffer = noise ??= whiteNoise(synth);
-      f.type = 'bandpass';
-      ramp(f.frequency, f0, f1, t, end);
-      src = b;
-    } else {
-      const o = synth.createOscillator();
-      o.type = WAVES[wave] as string;
-      ramp(o.frequency, f0, f1, t, end);
-      ramp(f.frequency, f0 * 4, f1 * 4, t, end);
-      src = o;
-    }
-    ramp(env.gain, gain, QUIET, t, end);
-    src.connect(f);
-    f.connect(env);
-    env.connect(out);
-    src.start(t);
-    src.stop(end);
+    const { f, env, src } = buildVoiceNodes(synth, wave, f0, f1, gain, t, end, () => (noise ??= whiteNoise(synth)));
+    wireVoice(src, f, env, out, t, end);
     liveNodes += 3;
     voices.add(() => {
       for (const n of [src, f, env]) n.disconnect();
@@ -129,16 +161,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     for (const [w, f0, f1, ms, g, delay = 0] of cue) voice(w, f0 * pitch, f1 * pitch, ms, g * gain, delay);
   };
 
-  /** The Arena calls this for an action the sim will refuse; silent while muted, locked or hidden like the other cues. */
-  (audio as RefusalAudio).refuse = (): void => {
-    now = synth.currentTime;
-    if (!audio.muted && audio.isUnlocked && !hidden()) play('denied', 1, 1);
-  };
-
-  (audio as RefusalAudio).abilityReady = (team: number): void => {
-    now = synth.currentTime;
-    if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
-  };
+  installRefusals(audio, synth, () => (now = synth.currentTime), hidden, play);
 
   const base = audio.consume.bind(audio);
   audio.consume = (events: readonly SimEvent[]): void => {
