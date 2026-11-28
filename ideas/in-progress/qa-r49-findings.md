@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 triaged: c (2026-11-21; open items are art only: Wispera/menu matte halo, Tour card portraits, moving Air clouds)
 added: 2026-11-15
 ---
