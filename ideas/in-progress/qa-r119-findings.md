@@ -1,5 +1,5 @@
 # QA r119 findings (desktop 1280x720, headless, main 0ac72a1c)
-status: idea
+status: in-progress
 triaged: c (most items fixed or dropped; one real left, see plan at end)
 added: 2026-11-19
 
