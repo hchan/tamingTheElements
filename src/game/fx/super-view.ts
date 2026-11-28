@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import { SUPER_NAMES, type Element } from '@core/index';
-import { LOGICAL_HEIGHT, LOGICAL_WIDTH, coreDisplayWidth, resolutionOf, viewHeight } from '../boot/viewport';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf, viewHeight } from '../boot/viewport';
 import { HERO_IMAGE_NAME, drawnBox } from '../views/hero-scale';
 import { DOLLY_MAX, DROP_K } from '../views/pose-depth';
 import { applyCamera, holdCamera, viewBox } from './arena-pan';
@@ -10,7 +10,7 @@ import { setCutBand } from '../hud/cut-numbers';
 import { PUNCH_ZOOM, TICK_MS, superFrame, titleAlpha, type SuperFrame } from './super-cinematic';
 import { BURST_COLOR, BURST_REACH, BURST_SHAPE, burstRadius, superBurst } from './super-burst';
 import {
-  AVOID_PAD, BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan,
+  BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan,
   type BandSlot, type BandWindow, type Rect, type Span,
 } from './super-band';
 import { fitInBox } from './super-fit';
@@ -26,7 +26,7 @@ import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from
  */
 
 // Re-exports keep every import path of the former single module working.
-export { LANDSCAPE_WINDOW, bandExt, bandHidesWeather, bandWindow, sweptSpan, type BandSlot, type BandWindow, type Rect, type Span } from './super-band';
+export { LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan, type BandSlot, type BandWindow, type Rect, type Span } from './super-band';
 export { NAME_SAFE_W, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect, portraitSide } from './super-layout';
 export { superBandSlot } from './super-slot';
 
@@ -50,30 +50,6 @@ const WIDE_SIDE = 320;
 const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
 /** The element burst: over the dim, under the lifted caster. */
 const BURST_DEPTH = DIM_DEPTH + 0.5;
-
-const DOM_AVOID = ['touchStrike1', 'touchStrike2', 'pauseButton', 'touchStick'];
-/** The touch controls over the canvas as core-unit rects (mapped like Hud.pauseLeft), padded; none off a touch screen. */
-function domAvoid(scene: Phaser.Scene): Rect[] {
-  const out: Rect[] = [];
-  const doc = scene.game.canvas.ownerDocument;
-  const canvas = scene.game.canvas.getBoundingClientRect();
-  const k = coreDisplayWidth(scene) / LOGICAL_WIDTH;
-  if (!(k > 0)) return out;
-  const left = canvas.left + (canvas.width - LOGICAL_WIDTH * k) / 2;
-  for (const id of DOM_AVOID) {
-    const el = doc.getElementById(id);
-    if (!el || el.getClientRects().length === 0) continue;
-    const c = el.getBoundingClientRect();
-    if (c.right <= canvas.left || c.left >= canvas.right || c.bottom <= canvas.top || c.top >= canvas.bottom) continue;
-    out.push({
-      x0: (c.left - left) / k - AVOID_PAD,
-      y0: (c.top - canvas.top) / k - AVOID_PAD,
-      x1: (c.right - left) / k + AVOID_PAD,
-      y1: (c.bottom - canvas.top) / k + AVOID_PAD,
-    });
-  }
-  return out;
-}
 
 /** A hero body image on the display list: structural check of the fields `drawnBox` reads. */
 function isHeroImage(o: Phaser.GameObjects.GameObject): o is Phaser.GameObjects.Image {
@@ -316,7 +292,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
         if (x0 + d.w / vb.scale < -WIDE_SIDE || x0 > LOGICAL_WIDTH + WIDE_SIDE) continue;
         track(o, false);
       }
-      const avoid = domAvoid(scene);
+      const avoid: Rect[] = [];
       const win = LANDSCAPE_WINDOW;
       const vh = Math.max(LOGICAL_HEIGHT, viewHeight(scene));
       // The dim covers the real view height (it is 720 high only on a 16:9 view).

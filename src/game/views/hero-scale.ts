@@ -18,8 +18,8 @@ export const ARCADE_HERO_MIN_SCALE = 1.25;
 
 /** Display scale for a body with sim box height `h`. */
 export function arcadeHeroScale(h: number): number {
-  if (h <= 0) return ARCADE_HERO_SCALE * heroBoost;
-  return Math.max(ARCADE_HERO_MIN_SCALE, Math.min(ARCADE_HERO_SCALE, ARCADE_HERO_MAX_H / h)) * heroBoost;
+  if (h <= 0) return ARCADE_HERO_SCALE;
+  return Math.max(ARCADE_HERO_MIN_SCALE, Math.min(ARCADE_HERO_SCALE, ARCADE_HERO_MAX_H / h));
 }
 
 export interface Box {
@@ -185,11 +185,4 @@ export function clampSpanX(min: number, max: number, lo: number, hi: number): nu
   if (min < lo) return lo - min;
   if (max > hi) return hi - max;
   return 0;
-}
-
-let heroBoost = 1;
-
-/** Sets the extra hero draw multiplier every `arcadeHeroScale` caller sees (the pan camera sets it each frame and resets it on shutdown). */
-export function setHeroBoost(k: number): void {
-  heroBoost = k > 0 ? k : 1;
 }
