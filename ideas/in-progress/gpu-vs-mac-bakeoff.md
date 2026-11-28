@@ -1,11 +1,11 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-17
 ---
 
 # Bake-off: RTX 4060 PC vs the Mac (M4 Pro) for heavy jobs
 
-Owner, 2026-11-17: "don't forget the bake-off of 4060 speed vs this mac". Decide with numbers which machine runs which job, instead of guessing (see [remote-gpu-offload](remote-gpu-offload.md)).
+Owner, 2026-11-17: "don't forget the bake-off of 4060 speed vs this mac". Decide with numbers which machine runs which job, instead of guessing (see [remote-gpu-offload](../done/remote-gpu-offload.md)).
 
 ## Jobs to time (same inputs and seed on both machines, 3 runs each, report median and spread)
 
@@ -74,3 +74,5 @@ Conclusion: the 8 GB card is one job at a time. Do not run two generation proces
 
 ## Progress note 2026-11-19 (owner: "you decide", be autonomous)
 Mac official runs were already done 2026-11-18 (table above), so nothing is pending on the Mac half. Licence decision: SDXL-Turbo weights are used only for timing and internal exploration, never for shipped art (shipped art comes from SDXL base on the 4060). Routing rule above stands. Approval of art: the art-director agent verdict is the approval gate (owner, 2026-11-19).
+
+Status: partly built: SD timings, CPU/e2e results and routing rule recorded (d6a129a64, 73ffecded); remaining jobs in the list unverified.
