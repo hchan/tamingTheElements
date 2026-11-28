@@ -12,7 +12,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
-import { pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { dryReport, launchableIdeas, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -140,9 +140,18 @@ function main(): number {
     console.log(next ? next.slug : 'none');
     return next ? 0 : 1;
   }
+  if (process.argv[2] === '--ideas') {
+    const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
+    const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
+    const bs = names(join(top, 'ideas/brainstorm')).map((slug) => ({ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8').slice(0, 400) }));
+    const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
+    const claimed = new Set([...readClaims(lockRootFor(common), Date.now()).values()].map((c) => c.slug));
+    for (const l of dryReport(launchableIdeas(bs, taken, claimed).length)) console.log(l);
+    return 0;
+  }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --next | --report');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --next | --ideas | --report');
     return 2;
   }
   const root = lockRootFor(common);

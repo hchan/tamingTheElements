@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, parseLogArgs, pickNext, poolReport, readPoolLog } from '../../tools/ci/pool-check-next';
+import { appendPoolLog, DRY_THRESHOLD, dryReport, launchableIdeas, parseLogArgs, pickNext, poolReport, readPoolLog } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -47,5 +47,17 @@ describe('pool:log and --report', () => {
   it('rejects bad args', () => {
     expect(parseLogArgs([], T0)).toBeUndefined();
     expect(parseLogArgs(['a', '--tool-calls', 'x'], T0)).toBeUndefined();
+  });
+});
+
+describe('pool:check --ideas (running dry)', () => {
+  const idea = (slug: string, status = 'idea') => ({ slug, text: `---\nstatus: ${status}\n---\n# x` });
+  it('counts only unclaimed, untaken, unheld brainstorm ideas', () => {
+    const bs = [idea('a'), idea('b'), idea('c'), idea('d', 'held'), idea('roster24-x'), idea('e')];
+    expect(launchableIdeas(bs, new Set(['b']), new Set(['c']))).toEqual(['a', 'e']);
+  });
+  it('prints RUNNING DRY only under the threshold', () => {
+    expect(dryReport(4)).toEqual(['launchable ideas left: 4', expect.stringContaining('RUNNING DRY: file follow-ups')]);
+    expect(dryReport(DRY_THRESHOLD)).toEqual([`launchable ideas left: ${String(DRY_THRESHOLD)}`]);
   });
 });
