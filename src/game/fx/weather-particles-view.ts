@@ -55,7 +55,7 @@ export function emitterConfig(l: WeatherLayer, w: number): Phaser.Types.GameObje
 }
 
 /** Soft blur on a haze emitter via the Phaser 4 filter list; silently skipped when the renderer has no filter support (Canvas). */
-function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, strength: number): void {
+export function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, strength: number): void {
   if (strength <= 0) return;
   try {
     const o = e as unknown as { enableFilters?: () => unknown; filters?: { internal?: { addBlur?: (q: number, x: number, y: number, s: number) => unknown } } };
