@@ -12,6 +12,8 @@ import { join, resolve } from 'node:path';
 import { unfinishedText } from './coord-worktrees';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
+import { lockRootFor } from './merge-queue-pure';
+import { readClaims, type Claim } from './pool-check';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -58,6 +60,26 @@ export function parseLive(text: string): LiveRow[] {
 }
 /** Rows whose last-output time (ISO) is older than 15 min are orphans. Unparseable times count as orphans. */
 export const orphanRows = (rows: readonly LiveRow[], now: number): LiveRow[] => rows.filter((r) => !(now - Date.parse(r.lastOutput) <= LIVE_STALE_MS));
+
+export interface AbandonedClaim { slug: string; reason: string }
+/** Claims older than 15 min whose slug has no live.md row (idea contains the slug) or only rows quiet for 15 min. */
+export function abandonedClaims(claims: readonly Claim[], live: readonly LiveRow[], now: number): AbandonedClaim[] {
+  const out: AbandonedClaim[] = [];
+  for (const c of claims) {
+    if (now - c.since <= LIVE_STALE_MS) continue;
+    const rows = live.filter((r) => r.idea.includes(c.slug) || r.agent === c.slug);
+    if (rows.length === 0) out.push({ slug: c.slug, reason: 'no running agent in live.md' });
+    else if (orphanRows(rows, now).length === rows.length) out.push({ slug: c.slug, reason: 'agent output quiet for 15+ min' });
+  }
+  return out;
+}
+export const formatAbandoned = (rows: readonly AbandonedClaim[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.slug}  ${r.reason}  (release: pnpm pool:check --release ${r.slug})`).join('\n');
+
+function abandonedText(common: string, nowMs: number): string {
+  try {
+    return formatAbandoned(abandonedClaims([...readClaims(lockRootFor(common), nowMs).values()], parseLive(readCoord(coordDir(common), 'live.md')), nowMs));
+  } catch { return '(unavailable)'; }
+}
 
 export function formatReady(rows: readonly ReadyRow[]): string {
   return rows.map((r) => `- ${[r.slug, `size:${r.size}`, `files:${r.files.join(',')}`, `shared:${r.shared.join(',')}`, `sim:${r.sim ? 'yes' : 'no'}`, `probe:${r.probe.join(',')}`].join(' | ')}`).join('\n') + (rows.length ? '\n' : '');
@@ -156,7 +178,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
