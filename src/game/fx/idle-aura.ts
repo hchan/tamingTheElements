@@ -155,6 +155,163 @@ function count(base: number, c: IdleCtx, b: Box, reducedMax = base): number {
   return c.reduced ? Math.min(n, reducedMax) : n;
 }
 
+/** Per-hero values shared by the element helpers. */
+interface PartCtx {
+  cap: number; inten: number; t: number; sc: number; front: boolean; s: number; cx: number; by: number;
+}
+
+/** Fire particles: smoke, seams, embers, ash. */
+function fireParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: number, g: PartCtx): number {
+  const { cap, inten, t, sc, front, s, cx } = g;
+  const fx = (f: number): number => b.x + (c.face > 0 ? f : 1 - f) * b.w;
+  let i = start;
+  const crown = look.signature === 'emberCrown';
+  if (look.signature === 'smokeBreath') {
+    const mouth = look.mouth ?? [0.8, 0.3];
+    const n = count(2, c, b, 1);
+    for (let k = 0; k < n; k++) {
+      const l = c.reduced ? 0.4 : ((t / 110 + k / n) % 1);
+      i = put(out, i, cap, fx(mouth[0]) - c.face * l * 0.25 * b.w, b.y + mouth[1] * b.h - l * 0.5 * b.h, (4 + l * 8) * sc, 0.34 * env(l) * inten, 0, 'smoke', SMOKE, false, false);
+    }
+  }
+  if (look.signature === 'moltenSeams') {
+    const n = count(4, c, b, 3);
+    for (let k = 0; k < n; k++) {
+      const a = 0.3 * (c.reduced ? 0.8 : 0.5 + 0.5 * tri(t / 120 + hash01(k, s + 20))) * inten;
+      i = put(out, i, cap, b.x + (0.25 + 0.5 * hash01(k, s + 21)) * b.w, b.y + (0.3 + 0.5 * hash01(k, s + 22)) * b.h, 3 * sc + 1, a, 0, 'ember', SEAM, true, front);
+    }
+  }
+  const nE = count(6, c, b, 3);
+  for (let k = 0; k < nE; k++) {
+    const l = life(k, s, t, 80, 140, c.reduced);
+    const rise = (0.3 + 0.2 * hash01(k, s + 30)) * b.h;
+    const x0 = crown ? cx + (hash01(k, s + 31) - 0.5) * b.w * 0.5 : b.x + (0.15 + 0.7 * hash01(k, s + 31)) * b.w;
+    const y0 = crown ? b.y + 0.12 * b.h : b.y + 0.35 * b.h;
+    const drift = c.reduced ? 0 : (tri(t / 60 + hash01(k, s + 32)) - 0.5) * 0.1 * b.w;
+    i = put(out, i, cap, x0 + drift, y0 - l * rise, (2 + 3 * hash01(k, s + 33)) * sc + 1, 0.6 * env(l) * inten, 0, 'ember', EMBER, true, front);
+  }
+  const nA = count(look.signature === 'moltenSeams' ? 3 : 2, c, b, 1);
+  for (let k = 0; k < nA; k++) {
+    const l = life(k, s + 40, t, 110, 170, c.reduced);
+    i = put(out, i, cap, b.x + (0.2 + 0.6 * hash01(k, s + 41)) * b.w, b.y + (0.35 + 0.45 * l) * b.h, 2 * sc + 1, 0.4 * env(l) * inten, 0, 'ash', ASH, false, false);
+  }
+  if (look.signature !== 'smokeBreath') {
+    const l = c.reduced ? 0.4 : ((t / 150 + hash01(0, s + 50)) % 1);
+    i = put(out, i, cap, cx - c.face * l * 0.2 * b.w, b.y + 0.2 * b.h - l * 0.4 * b.h, (4 + l * 6) * sc, 0.26 * env(l) * inten, 0, 'smoke', SMOKE, false, false);
+  }
+  return i;
+}
+
+/** Air particles: edge sparks, base dust, haze. */
+function airParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: number, g: PartCtx): number {
+  const { cap, inten, t, sc, front, s, cx, by } = g;
+  let i = start;
+  const nS = count(4, c, b, 3);
+  for (let k = 0; k < nS; k++) {
+    const left = hash01(k, s + 60) < 0.5;
+    const on = c.reduced ? 0.35 : tri(t / (25 + 10 * hash01(k, s + 61)) + hash01(k, s + 62)) > 0.5 ? 0.5 : 0.12;
+    i = put(out, i, cap, b.x + (left ? 0.02 : 0.98) * b.w + (hash01(k, s + 63) - 0.5) * 0.08 * b.w, b.y + (0.3 + 0.55 * hash01(k, s + 64)) * b.h, 2 * sc + 1, on * inten, 0, 'spark', COL.air, true, front);
+  }
+  if (!c.noGround && look.signature === 'baseDust') {
+    const n = count(2, c, b, 1);
+    for (let k = 0; k < n; k++) {
+      const l = life(k, s + 65, t, 80, 110, c.reduced);
+      i = put(out, i, cap, cx + (k === 0 ? -1 : 1) * (0.15 + 0.3 * l) * b.w, by - 2 - l * 0.12 * b.h, (4 + l * 8) * sc, 0.3 * env(l) * inten, 0, 'kick', DUST, false, false);
+    }
+  }
+  if (!c.highContrast) i = put(out, i, cap, cx, b.y + 0.55 * b.h, b.w * 1.2, 0.07 * inten, 0, 'haze', COL.air, true, false);
+  return i;
+}
+
+/** Earth particles: grit, leaves, pebbles, dust. */
+function earthParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: number, g: PartCtx): number {
+  const { cap, inten, t, sc, front, s, cx, by } = g;
+  let i = start;
+  const nG = count(5, c, b, 3);
+  for (let k = 0; k < nG; k++) {
+    const l = life(k, s, t, 60, 100, c.reduced);
+    const side = hash01(k, s + 70) < 0.5 ? 0.12 : 0.88;
+    i = put(out, i, cap, b.x + side * b.w + (hash01(k, s + 71) - 0.5) * 0.1 * b.w, b.y + (0.3 + 0.7 * l) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'grit', DUST, false, front);
+  }
+  if (look.signature === 'fallingLeaves') {
+    const n = count(3, c, b, 2);
+    for (let k = 0; k < n; k++) {
+      const l = life(k, s + 72, t, 130, 190, c.reduced);
+      const sway = (tri(l * 3 + hash01(k, s + 73)) - 0.5) * 0.3 * b.w;
+      i = put(out, i, cap, b.x + (0.2 + 0.6 * hash01(k, s + 74)) * b.w + sway, b.y + (0.1 + 0.9 * l) * b.h, 4 * sc + 1, 0.6 * env(l) * inten, c.reduced ? 0.4 : sway * 0.05, 'leaf', LEAF, false, front);
+    }
+  }
+  if (look.signature === 'hoverPebbles') {
+    const n = count(3, c, b, 3);
+    for (let k = 0; k < n; k++) {
+      const bob = c.reduced ? 0 : (tri(t / 90 + hash01(k, s + 75)) - 0.5) * 3;
+      i = put(out, i, cap, b.x + (k % 2 === 0 ? -0.08 : 1.08) * b.w, b.y + (0.35 + 0.3 * hash01(k, s + 76)) * b.h + bob, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, front);
+    }
+  } else if (!c.noGround) {
+    const n = count(2, c, b, 2);
+    for (let k = 0; k < n; k++) {
+      const hop = c.reduced ? 0 : tri(t / 140 + hash01(k, s + 77)) * 1.5;
+      i = put(out, i, cap, cx + (hash01(k, s + 78) - 0.5) * 0.9 * b.w, by - 2 - hop, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, false);
+    }
+  }
+  if (!c.noGround && (look.signature === 'rubbleGlow' || look.signature === 'baseDust')) {
+    const l = c.reduced ? 0.5 : (t % 120) / 120;
+    if (l < 0.35) i = put(out, i, cap, cx, by - 3, (6 + l * 30) * sc, 0.3 * (1 - l / 0.35) * inten, 0, 'dust', DUST, false, false);
+  }
+  return i;
+}
+
+/** Water particles: drops, bubbles, mist, puddle. */
+function waterParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: number, g: PartCtx): number {
+  const { cap, inten, t, sc, front, s, cx, by } = g;
+  const fx = (f: number): number => b.x + (c.face > 0 ? f : 1 - f) * b.w;
+  let i = start;
+  const nD = count(4, c, b, 2);
+  for (let k = 0; k < nD; k++) {
+    const l = life(k, s, t, 75, 125, c.reduced);
+    const x = b.x + (0.15 + 0.7 * hash01(k, s + 80)) * b.w;
+    const hem = look.signature === 'icicleDrips' ? 0.9 : 0.55;
+    i = put(out, i, cap, x, b.y + (hem - 0.15 + l * (1 - hem + 0.15)) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'drop', COL.water, false, front);
+    if (k < 2 && !c.noGround && !c.reduced && l > 0.9) {
+      const r = (l - 0.9) * 10;
+      i = put(out, i, cap, x, by - 2, 0.35 * b.w * r, 0.3 * (1 - r) * inten, 0, 'ripple', COL.water, false, false);
+    }
+  }
+  if (look.signature === 'slimeBubbles') {
+    const n = count(3, c, b, 2);
+    for (let k = 0; k < n; k++) {
+      const l = life(k, s + 81, t, 90, 140, c.reduced);
+      i = put(out, i, cap, cx + (hash01(k, s + 82) - 0.5) * 0.5 * b.w, by - l * 0.7 * b.h, (3 + 2 * hash01(k, s + 83)) * sc + 1, 0.4 * env(l) * inten, 0, 'bubble', COL.water, false, front);
+    }
+  }
+  if (look.signature === 'frostBreath' && !c.highContrast) {
+    const mouth = look.mouth ?? [0.8, 0.3];
+    const l = c.reduced ? 0.4 : ((t / 120) % 1);
+    i = put(out, i, cap, fx(mouth[0]) + c.face * l * 0.4 * b.w, b.y + mouth[1] * b.h - l * 0.1 * b.h, (4 + l * 10) * sc, 0.28 * env(l) * inten, 0, 'mist', FROST, false, false);
+  }
+  if (!c.noGround) i = put(out, i, cap, cx, by - 2, b.w * 0.9, (0.18 + (c.reduced ? 0 : 0.06 * tri(t / 90))) * inten, 0, 'puddle', COL.water, false, false);
+  return i;
+}
+
+/** Void particles: inward diamonds and a glint. */
+function voidParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: number, g: PartCtx): number {
+  const { cap, inten, t, sc, front, s, cx } = g;
+  let i = start;
+  const nM = count(5, c, b, 3);
+  const rad = b.w * 0.9;
+  for (let k = 0; k < nM; k++) {
+    const l = life(k, s, t, 100, 160, c.reduced);
+    const d = Math.floor(hash01(k, s + 90) * 8) * 2;
+    const dx = DIRS[d] ?? 1;
+    const dy = DIRS[d + 1] ?? 0;
+    const r = (1 - l) * rad;
+    const swirl = l * (1 - l) * rad * 0.6;
+    i = put(out, i, cap, cx + dx * r - dy * swirl, b.y + 0.5 * b.h + dy * r * 0.8 + dx * swirl * 0.8, (2 + 2 * hash01(k, s + 91)) * sc + 1, 0.5 * env(l) * inten, 0, 'diamond', COL.void, true, front);
+  }
+  i = put(out, i, cap, cx, b.y + 0.15 * b.h, 5 * sc + 2, (c.reduced ? 0.3 : 0.5 * tri(t / 150)) * inten, 0, 'glint', COL.void, true, false);
+  return i;
+}
+
 /**
  * Fills `out[start...]` with this hero's particles and returns how many it wrote (0 for no element or no intensity).
  * Positions stay within the box grown by 25 percent, the inner 70 percent carries at most 0.35 summed alpha and the head
@@ -170,132 +327,11 @@ export function idleParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], s
   const sc = clamp(b.h / 90, 0.5, 1.6);
   const front = c.tier === 'full';
   const s = c.salt;
-  const fx = (f: number): number => b.x + (c.face > 0 ? f : 1 - f) * b.w;
   const cx = b.x + b.w / 2;
   const by = b.y + b.h;
-  let i = start;
-
-  if (el === 'fire') {
-    const crown = look.signature === 'emberCrown';
-    if (look.signature === 'smokeBreath') {
-      const mouth = look.mouth ?? [0.8, 0.3];
-      const n = count(2, c, b, 1);
-      for (let k = 0; k < n; k++) {
-        const l = c.reduced ? 0.4 : ((t / 110 + k / n) % 1);
-        i = put(out, i, cap, fx(mouth[0]) - c.face * l * 0.25 * b.w, b.y + mouth[1] * b.h - l * 0.5 * b.h, (4 + l * 8) * sc, 0.34 * env(l) * inten, 0, 'smoke', SMOKE, false, false);
-      }
-    }
-    if (look.signature === 'moltenSeams') {
-      const n = count(4, c, b, 3);
-      for (let k = 0; k < n; k++) {
-        const a = 0.3 * (c.reduced ? 0.8 : 0.5 + 0.5 * tri(t / 120 + hash01(k, s + 20))) * inten;
-        i = put(out, i, cap, b.x + (0.25 + 0.5 * hash01(k, s + 21)) * b.w, b.y + (0.3 + 0.5 * hash01(k, s + 22)) * b.h, 3 * sc + 1, a, 0, 'ember', SEAM, true, front);
-      }
-    }
-    const nE = count(6, c, b, 3);
-    for (let k = 0; k < nE; k++) {
-      const l = life(k, s, t, 80, 140, c.reduced);
-      const rise = (0.3 + 0.2 * hash01(k, s + 30)) * b.h;
-      const x0 = crown ? cx + (hash01(k, s + 31) - 0.5) * b.w * 0.5 : b.x + (0.15 + 0.7 * hash01(k, s + 31)) * b.w;
-      const y0 = crown ? b.y + 0.12 * b.h : b.y + 0.35 * b.h;
-      const drift = c.reduced ? 0 : (tri(t / 60 + hash01(k, s + 32)) - 0.5) * 0.1 * b.w;
-      i = put(out, i, cap, x0 + drift, y0 - l * rise, (2 + 3 * hash01(k, s + 33)) * sc + 1, 0.6 * env(l) * inten, 0, 'ember', EMBER, true, front);
-    }
-    const nA = count(look.signature === 'moltenSeams' ? 3 : 2, c, b, 1);
-    for (let k = 0; k < nA; k++) {
-      const l = life(k, s + 40, t, 110, 170, c.reduced);
-      i = put(out, i, cap, b.x + (0.2 + 0.6 * hash01(k, s + 41)) * b.w, b.y + (0.35 + 0.45 * l) * b.h, 2 * sc + 1, 0.4 * env(l) * inten, 0, 'ash', ASH, false, false);
-    }
-    if (look.signature !== 'smokeBreath') {
-      const l = c.reduced ? 0.4 : ((t / 150 + hash01(0, s + 50)) % 1);
-      i = put(out, i, cap, cx - c.face * l * 0.2 * b.w, b.y + 0.2 * b.h - l * 0.4 * b.h, (4 + l * 6) * sc, 0.26 * env(l) * inten, 0, 'smoke', SMOKE, false, false);
-    }
-  } else if (el === 'air') {
-    const nS = count(4, c, b, 3);
-    for (let k = 0; k < nS; k++) {
-      const left = hash01(k, s + 60) < 0.5;
-      const on = c.reduced ? 0.35 : tri(t / (25 + 10 * hash01(k, s + 61)) + hash01(k, s + 62)) > 0.5 ? 0.5 : 0.12;
-      i = put(out, i, cap, b.x + (left ? 0.02 : 0.98) * b.w + (hash01(k, s + 63) - 0.5) * 0.08 * b.w, b.y + (0.3 + 0.55 * hash01(k, s + 64)) * b.h, 2 * sc + 1, on * inten, 0, 'spark', COL.air, true, front);
-    }
-    if (!c.noGround && look.signature === 'baseDust') {
-      const n = count(2, c, b, 1);
-      for (let k = 0; k < n; k++) {
-        const l = life(k, s + 65, t, 80, 110, c.reduced);
-        i = put(out, i, cap, cx + (k === 0 ? -1 : 1) * (0.15 + 0.3 * l) * b.w, by - 2 - l * 0.12 * b.h, (4 + l * 8) * sc, 0.3 * env(l) * inten, 0, 'kick', DUST, false, false);
-      }
-    }
-    if (!c.highContrast) i = put(out, i, cap, cx, b.y + 0.55 * b.h, b.w * 1.2, 0.07 * inten, 0, 'haze', COL.air, true, false);
-  } else if (el === 'earth') {
-    const nG = count(5, c, b, 3);
-    for (let k = 0; k < nG; k++) {
-      const l = life(k, s, t, 60, 100, c.reduced);
-      const side = hash01(k, s + 70) < 0.5 ? 0.12 : 0.88;
-      i = put(out, i, cap, b.x + side * b.w + (hash01(k, s + 71) - 0.5) * 0.1 * b.w, b.y + (0.3 + 0.7 * l) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'grit', DUST, false, front);
-    }
-    if (look.signature === 'fallingLeaves') {
-      const n = count(3, c, b, 2);
-      for (let k = 0; k < n; k++) {
-        const l = life(k, s + 72, t, 130, 190, c.reduced);
-        const sway = (tri(l * 3 + hash01(k, s + 73)) - 0.5) * 0.3 * b.w;
-        i = put(out, i, cap, b.x + (0.2 + 0.6 * hash01(k, s + 74)) * b.w + sway, b.y + (0.1 + 0.9 * l) * b.h, 4 * sc + 1, 0.6 * env(l) * inten, c.reduced ? 0.4 : sway * 0.05, 'leaf', LEAF, false, front);
-      }
-    }
-    if (look.signature === 'hoverPebbles') {
-      const n = count(3, c, b, 3);
-      for (let k = 0; k < n; k++) {
-        const bob = c.reduced ? 0 : (tri(t / 90 + hash01(k, s + 75)) - 0.5) * 3;
-        i = put(out, i, cap, b.x + (k % 2 === 0 ? -0.08 : 1.08) * b.w, b.y + (0.35 + 0.3 * hash01(k, s + 76)) * b.h + bob, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, front);
-      }
-    } else if (!c.noGround) {
-      const n = count(2, c, b, 2);
-      for (let k = 0; k < n; k++) {
-        const hop = c.reduced ? 0 : tri(t / 140 + hash01(k, s + 77)) * 1.5;
-        i = put(out, i, cap, cx + (hash01(k, s + 78) - 0.5) * 0.9 * b.w, by - 2 - hop, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, false);
-      }
-    }
-    if (!c.noGround && (look.signature === 'rubbleGlow' || look.signature === 'baseDust')) {
-      const l = c.reduced ? 0.5 : (t % 120) / 120;
-      if (l < 0.35) i = put(out, i, cap, cx, by - 3, (6 + l * 30) * sc, 0.3 * (1 - l / 0.35) * inten, 0, 'dust', DUST, false, false);
-    }
-  } else if (el === 'water') {
-    const nD = count(4, c, b, 2);
-    for (let k = 0; k < nD; k++) {
-      const l = life(k, s, t, 75, 125, c.reduced);
-      const x = b.x + (0.15 + 0.7 * hash01(k, s + 80)) * b.w;
-      const hem = look.signature === 'icicleDrips' ? 0.9 : 0.55;
-      i = put(out, i, cap, x, b.y + (hem - 0.15 + l * (1 - hem + 0.15)) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'drop', COL.water, false, front);
-      if (k < 2 && !c.noGround && !c.reduced && l > 0.9) {
-        const r = (l - 0.9) * 10;
-        i = put(out, i, cap, x, by - 2, 0.35 * b.w * r, 0.3 * (1 - r) * inten, 0, 'ripple', COL.water, false, false);
-      }
-    }
-    if (look.signature === 'slimeBubbles') {
-      const n = count(3, c, b, 2);
-      for (let k = 0; k < n; k++) {
-        const l = life(k, s + 81, t, 90, 140, c.reduced);
-        i = put(out, i, cap, cx + (hash01(k, s + 82) - 0.5) * 0.5 * b.w, by - l * 0.7 * b.h, (3 + 2 * hash01(k, s + 83)) * sc + 1, 0.4 * env(l) * inten, 0, 'bubble', COL.water, false, front);
-      }
-    }
-    if (look.signature === 'frostBreath' && !c.highContrast) {
-      const mouth = look.mouth ?? [0.8, 0.3];
-      const l = c.reduced ? 0.4 : ((t / 120) % 1);
-      i = put(out, i, cap, fx(mouth[0]) + c.face * l * 0.4 * b.w, b.y + mouth[1] * b.h - l * 0.1 * b.h, (4 + l * 10) * sc, 0.28 * env(l) * inten, 0, 'mist', FROST, false, false);
-    }
-    if (!c.noGround) i = put(out, i, cap, cx, by - 2, b.w * 0.9, (0.18 + (c.reduced ? 0 : 0.06 * tri(t / 90))) * inten, 0, 'puddle', COL.water, false, false);
-  } else {
-    const nM = count(5, c, b, 3);
-    const rad = b.w * 0.9;
-    for (let k = 0; k < nM; k++) {
-      const l = life(k, s, t, 100, 160, c.reduced);
-      const d = Math.floor(hash01(k, s + 90) * 8) * 2;
-      const dx = DIRS[d] ?? 1;
-      const dy = DIRS[d + 1] ?? 0;
-      const r = (1 - l) * rad;
-      const swirl = l * (1 - l) * rad * 0.6;
-      i = put(out, i, cap, cx + dx * r - dy * swirl, b.y + 0.5 * b.h + dy * r * 0.8 + dx * swirl * 0.8, (2 + 2 * hash01(k, s + 91)) * sc + 1, 0.5 * env(l) * inten, 0, 'diamond', COL.void, true, front);
-    }
-    i = put(out, i, cap, cx, b.y + 0.15 * b.h, 5 * sc + 2, (c.reduced ? 0.3 : 0.5 * tri(t / 150)) * inten, 0, 'glint', COL.void, true, false);
-  }
+  const g: PartCtx = { cap, inten, t, sc, front, s, cx, by };
+  const i = el === 'fire' ? fireParts(look, b, c, out, start, g) : el === 'air' ? airParts(look, b, c, out, start, g)
+    : el === 'earth' ? earthParts(look, b, c, out, start, g) : el === 'water' ? waterParts(look, b, c, out, start, g) : voidParts(look, b, c, out, start, g);
   return finish(b, el, out, start, i, c.wallY);
 }
 
