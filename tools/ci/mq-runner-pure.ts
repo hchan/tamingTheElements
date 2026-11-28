@@ -1,0 +1,40 @@
+/**
+ * Pure helpers for the serial merge runner (tools/ci/mq-runner.ts): queue lines are `branch<TAB>subject`; duplicates by
+ * branch are dropped (first wins), and a merge that exits 4 (conflict abort) or 7 (reverted new red) yields a
+ * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
+ */
+import { EXIT_NEW_RED } from './merge-queue-pure';
+
+export const EXIT_CONFLICT = 4;
+
+export const queueBranch = (line: string): string => line.split('\t')[0] as string;
+
+/** Drops blank lines and later lines for a branch already queued (first wins). */
+export function dedupeQueue(lines: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const l of lines) {
+    if (!l.trim()) continue;
+    const b = queueBranch(l);
+    if (seen.has(b)) continue;
+    seen.add(b);
+    out.push(l);
+  }
+  return out;
+}
+
+export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
+
+const WHY: Record<number, string> = { [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge' };
+
+/**
+ * ready.md text to append for a failed merge (rc 4 or 7), or '' when rc needs no brief or the slug is already listed.
+ * The second line is a non-row note (parseReady skips it).
+ */
+export function resolveBrief(branch: string, subject: string, rc: number, existingReady: string): string {
+  const why = WHY[rc];
+  if (!why) return '';
+  const slug = briefSlug(branch);
+  if (existingReady.split('\n').some((l) => l.startsWith(`- ${slug} |`))) return '';
+  return `- ${slug} | size:S | files: | shared: | sim:no | probe:\n  note: rc ${String(rc)} ${why}; resolve against current main and requeue branch ${branch} ("${subject}")\n`;
+}
