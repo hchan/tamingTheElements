@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 triaged: c (earth mirror readability open; rest fixed, dropped or noted)
 added: 2026-11-16
 ---
