@@ -230,9 +230,13 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
         writeSpent(d.statusDir, stamp, roundsStarted);
         const marker = join(d.statusDir, `nightly-fix-marker-${String(rounds)}`);
         writeFileSync(marker, '');
-        const c = sh(fixWt, 'claude', claudeArgs(buildPrompt(f, rounds, previous)), capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
+        const callClaude = (): FixRun => sh(fixWt, 'claude', claudeArgs(buildPrompt(f, rounds, previous)), capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
+        let c = callClaude();
+        // One retry for a non-timeout failure (a transient exit 1 stopped a whole night with no push, 2026-11-28).
+        if (childFailed(c) && !c.timedOut && !c.signal && !deadlineReached(startMs, d.now())) c = callClaude();
         if (childFailed(c)) {
-          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}); stopping, nothing is recorded`;
+          const why = redact(`${c.stderr}\n${c.stdout}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 160);
+          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''}); stopping, nothing is recorded`;
           put('unfixed', rounds, stopped);
           reset(head0);
           break;
