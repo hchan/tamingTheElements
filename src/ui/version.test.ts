@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { versionStamp } from './version';
+import { showMenuVersionStamp, versionStamp } from './version';
 
 describe('versionStamp', () => {
   it('formats version and commit', () => {
@@ -8,5 +8,13 @@ describe('versionStamp', () => {
 
   it('falls back when not injected', () => {
     expect(versionStamp({})).toBe('vdev (unknown)');
+  });
+});
+
+describe('showMenuVersionStamp', () => {
+  it('shows in dev and test builds only', () => {
+    expect(showMenuVersionStamp({ DEV: true, MODE: 'development' })).toBe(true);
+    expect(showMenuVersionStamp({ DEV: false, MODE: 'test' })).toBe(true);
+    expect(showMenuVersionStamp({ DEV: false, MODE: 'production' })).toBe(false);
   });
 });

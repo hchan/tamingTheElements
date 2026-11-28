@@ -3,7 +3,7 @@ import type { SaveV1 } from '@core/menu-index';
 import { el, navigateHash } from '../dom';
 import { activeSaveStorage } from '../../game/platform/tester/session';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
-import { versionStamp } from '../version';
+import { showMenuVersionStamp, versionStamp } from '../version';
 import type { ScreenFactory } from './screen';
 
 export interface MenuState {
@@ -110,9 +110,11 @@ export function mainMenuScreen(deps?: MainMenuDeps): ScreenFactory {
         // Keyboard-first players: focus the first usable entry, so Enter or Space activates it straight away (arrow keys / Tab move on).
         const first = list.querySelector<HTMLButtonElement>('button:not(:disabled)');
         if (first) queueMicrotask(() => { first.focus({ preventScroll: true }); });
-        const footer = el('div', 'versionStamp', versionStamp(import.meta.env));
-        footer.id = 'versionStamp';
-        page.append(footer);
+        if (showMenuVersionStamp(import.meta.env)) {
+          const footer = el('div', 'versionStamp', versionStamp(import.meta.env));
+          footer.id = 'versionStamp';
+          page.append(footer);
+        }
         container.append(page);
         node = page;
         // Decorative hero layer, its own lazy chunk (aria-hidden, no pointer, no focus; WP M1).
