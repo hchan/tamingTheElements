@@ -32,6 +32,7 @@ const SLOTS = 64;
 const STATUS_FREEZE = 5;
 const STATUS_SLOW = 6;
 const STATUS_TIDE = 9;
+const [STATUS_DAZED, STATUS_ICED, STATUS_DOWNED, STATUS_SILENCED] = [10, 11, 12, 13];
 /** Parts are sized for a faint accent; the real 160 px hero wants a lift. */
 const SIZE_BOOST = 1.7;
 const RING_TICKS = 14;
@@ -193,7 +194,11 @@ export function mountCcView(
     if (st.id === STATUS_FREEZE) {
       frozenSeen = 1;
       lockedLeft = Math.max(lockedLeft, st.expireTick - tick);
-    } else if (st.id === STATUS_SLOW || st.id === STATUS_TIDE) {
+    } else if (st.id === STATUS_ICED) read.icedLeft = Math.max(read.icedLeft, st.expireTick - tick, 1);
+    else if (st.id === STATUS_DOWNED) read.downedLeft = Math.max(read.downedLeft, st.expireTick - tick, 1);
+    else if (st.id === STATUS_SILENCED) read.silencedLeft = Math.max(read.silencedLeft, st.expireTick - tick, 1);
+    else if (st.id === STATUS_DAZED) read.dazedLeft = Math.max(read.dazedLeft, st.expireTick - tick, 1);
+    else if (st.id === STATUS_SLOW || st.id === STATUS_TIDE) {
       slowSeen = 1;
       slowLeft = Math.max(slowLeft, st.expireTick - tick);
     }
@@ -319,6 +324,7 @@ export function mountCcView(
     slowSeen = 0;
     lockedLeft = 0;
     slowLeft = 0;
+    read.icedLeft = read.downedLeft = read.silencedLeft = read.dazedLeft = 0;
     view.forEachStatus(c.id, onStatus);
     const foe = 1 - (c.team & 1);
     read.stunLeft = ar ? ar.stunLeft(c.id) : 0;

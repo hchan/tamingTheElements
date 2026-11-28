@@ -52,6 +52,8 @@ const MOTE_COLOR = mute(0xf0c850, 0.85, 1);
 const CHIP_COLOR = mute(0xa89a82);
 const MUCK_COLOR = mute(0x4a4638, 0.5, 0.8);
 const GYRE_COLOR = mute(0x9ab0b8);
+const FROST_COLOR = mute(0xb4d4de, 0.8, 1);
+const DAZE_COLOR = mute(0xe0c070, 0.85, 1);
 
 function addPart(out: CcOut, cap: number, x: number, y: number, size: number, alpha: number, rot: number, frame: string, color: number, front: boolean, behind = false): void {
   if (out.nParts >= cap || out.nParts >= out.parts.length) return;
@@ -147,6 +149,37 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
       }
       break;
     }
+    case 'iced': {
+      // Frost crust: chips crusted over shoulders, hips and feet, plus a frozen band round the body. Static (it is frozen).
+      for (let i = 0; i < 8; i++) {
+        const side = i & 1 ? 1 : -1;
+        addPart(out, caps.parts, cx + side * b.w * (0.22 + hash01(i, salt) * 0.16), b.y + b.h * (0.25 + (i >> 1) * 0.2 + hash01(i + 5, salt) * 0.05), sz * (0.9 + hash01(i + 2, salt) * 0.5), 0.8, side * (0.3 + hash01(i, salt)), 'chip', FROST_COLOR, true);
+      }
+      addBand(out, caps.segs, cx, b.y + b.h * 0.5, b.w * 0.5, b.h * 0.5, 0, 0, 8, 0.55, CcLineKind.gyre);
+      break;
+    }
+    case 'downed': {
+      // Lying on the ground: a flat scuff line under the body and dust puffs that settle (still in reduced motion).
+      for (let i = 0; i < 2; i++) {
+        addSeg(out, caps.segs, cx - b.w * 0.55, feetY - b.h * (0.01 + i * 0.03), cx + b.w * 0.55, feetY - b.h * (0.01 + i * 0.03), 0.6, CcLineKind.scuff);
+      }
+      for (let i = 0; i < 3; i++) {
+        const u = reduced ? 0.4 : ((t * 0.5 + i * 12) % 36) / 36;
+        addPart(out, caps.parts, cx + (i - 1) * b.w * 0.34, feetY - b.h * (0.04 + u * 0.06), sz * 0.9, 0.6 * (1 - u * 0.6), 0, 'puff', CHIP_COLOR, true);
+      }
+      break;
+    }
+    case 'silenced': {
+      // A struck-through ring over the head: reads as a muffled voice in a still, and the hero keeps moving.
+      const hy = headY + b.h * 0.02;
+      addBand(out, caps.segs, cx, hy, b.w * 0.26, b.w * 0.26, 0, 0, 8, 0.8, CcLineKind.gyre);
+      addSeg(out, caps.segs, cx - b.w * 0.22, hy + b.w * 0.22, cx + b.w * 0.22, hy - b.w * 0.22, 0.9, CcLineKind.scuff);
+      break;
+    }
+    case 'dazed':
+      // Motes orbit the body (the ring on the feet stays); a reduced-motion hero keeps them parked.
+      addOrbit(out, caps.parts, cx, b.y + b.h * 0.45, b.w * 0.55, b.h * 0.07, b.h * 0.02, 3, t / 70, sz * 1.1, 1, 'mote', DAZE_COLOR);
+      break;
     case 'flung': {
       for (let i = 0; i < 4; i++) {
         const a = reduced ? 0.4 : ((t + i * 4) % 15) / 15;

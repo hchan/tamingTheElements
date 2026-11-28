@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderCharacter, RenderView } from '@core/index';
 import { describe, expect, it } from 'vitest';
 import { MAX_CC_PARTS_TOTAL, MAX_CC_SEGS_TOTAL } from './cc-fx';
-import { mountCcView } from './cc-view';
+import { ccFxState, mountCcView } from './cc-view';
 import { FLASH_MIN_GAP_TICKS, FlashGate } from './flash-gate';
 
 /** Chainable stand-in for an Image or Graphics: every method returns itself, `frame.name` and `depth` are plain fields. */
@@ -74,6 +74,31 @@ describe('cc view frame path', () => {
     for (let i = 0; i < 300; i++) { st.tick++; f.draw(); }
     expect(f.images()).toBe(warm);
     expect(MAX_CC_SEGS_TOTAL).toBeGreaterThan(0);
+  });
+});
+
+describe('cc view hard-CC statuses', () => {
+  it('reads statuses 10-13 into kinds and fires one release each', () => {
+    const ids = [11, 12, 13, 10];
+    const want = ['iced', 'downed', 'silenced', 'dazed'];
+    const rel = ['crack', 'rise', 'dissolve', 'shake'];
+    ids.forEach((sid, n) => {
+      const f = fakeScene();
+      const st = { tick: 100 };
+      let on = true;
+      const view = fakeView(st);
+      (view as unknown as { arcade: () => unknown }).arcade = () => undefined;
+      (view as unknown as { forEachStatus: (id: number, fn: (s: unknown) => void) => void }).forEachStatus =
+        (id, fn) => { if (on && id === 0) fn({ id: sid, expireTick: st.tick + 30 }); };
+      mountCcView(f.scene, view, () => 0.5, () => false, () => false);
+      const scene = f.scene;
+      st.tick++; f.draw();
+      const hero = ccFxState(scene)?.heroes.find((h) => h.id === 0);
+      expect(hero?.kind).toBe(want[n]);
+      on = false;
+      st.tick++; f.draw();
+      expect(ccFxState(scene)?.heroes.find((h) => h.id === 0)?.release).toBe(rel[n]);
+    });
   });
 });
 
