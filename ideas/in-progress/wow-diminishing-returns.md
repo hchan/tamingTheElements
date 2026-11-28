@@ -1,7 +1,9 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-12
 ---
+
+Status: DR wards per CC bucket are in the sim (CcBucket, 31b68fc5a); the visible DR icon is not verified and Snag/freeze coverage is unchecked.
 
 # Diminishing returns on stuns and roots
 

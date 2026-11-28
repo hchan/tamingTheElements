@@ -1,7 +1,9 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 ---
+
+Shipped: CC buckets (disorient, incapacitate, stun, silence) in the Arcade crowd-control sim core, 31b68fc5a (CB0).
 
 # CC categories
 

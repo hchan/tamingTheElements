@@ -1,7 +1,9 @@
 ---
-status: planned
+status: in-progress
 added: 2026-11-19
 ---
+
+Status: items 1 (503 only resting with code 0x000B), the retryAfterSec wait and 1006 backoff/unstable-link shipped (53b640e10, 58e031d5, 30929c8d, 20489aa8); items 5-8 and 10 not verified.
 
 # WS client fixes from the backend session's review
 
