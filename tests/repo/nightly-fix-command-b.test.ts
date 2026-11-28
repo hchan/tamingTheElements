@@ -181,12 +181,12 @@ describe('nightly-fix command (fake runner)', () => {
     expect(status().blockers.join(' ')).toContain('router exit 95');
   });
   it.each([
-    ['non-zero exit', { code: 1 }],
-    ['a signal', { code: 0, signal: 'SIGKILL' }],
-    ['a timeout', { code: 0, timedOut: true }],
-  ])('claude failing (%s): stops, no flaky, no commit, no push', (_n, claude) => {
+    ['non-zero exit (retried once)', { code: 1 }, 2],
+    ['a signal', { code: 0, signal: 'SIGKILL' }, 1],
+    ['a timeout', { code: 0, timedOut: true }, 1],
+  ])('claude failing (%s): stops, no flaky, no commit, no push', (_n, claude, want) => {
     go({ claude, failures: 2 });
-    expect(claudeCalls()).toHaveLength(1);
+    expect(claudeCalls()).toHaveLength(want);
     expect(status().results.map((r) => r.outcome)).toEqual(['unfixed', 'unfixed']);
     expect(calls.some((c) => c.startsWith('git commit') || (c.includes('e2e-route.ts') && !classifies.includes(c)))).toBe(false);
     expect(pushes()).toEqual([]);
