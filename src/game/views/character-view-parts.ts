@@ -68,8 +68,8 @@ export const MAP_SPRITES = manifest.mapSprites as Readonly<Record<string, MapSpr
 
 /** Legacy `doAnimation`: north/south use the Up/Down reels, everything else the side reel. */
 export function frameSetFor(dir: number): FrameSet {
-  if (dir === 6) return 'up';
-  if (dir === 2) return 'down';
+  if (dir === 2) return 'up';
+  if (dir === 6) return 'down';
   return dir >= 3 && dir <= 5 ? 'left' : 'right';
 }
 

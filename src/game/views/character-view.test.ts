@@ -1,8 +1,10 @@
 import type Phaser from 'phaser';
+import { DIR_OF_DIR8 } from '../assets/sheet-frames';
+import { legacyFallback, type Dir } from '../assets/sheet-spec';
 import { describe, expect, it } from 'vitest';
 import { EntityFlag, StatusId, type RenderCharacter, type RenderView } from '@core/index';
 import {
-  CharacterView, FLASH_FILL_FRAMES, MAX_HOLD_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, JITTER_PX, flipForDir, frameSetFor, lerp,
+  CharacterView, FLASH_FILL_FRAMES, MAX_HOLD_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, JITTER_PX, flipForDir, frameSetFor, lerp, MAP_SPRITES,
   tintStage, frozenTintOf, FLASH_WASH_ALPHA, FLASH_TAIL_ALPHA, flashWashAlpha, liftToWhite,
 } from './character-view';
 
@@ -125,10 +127,23 @@ describe('character view helpers', () => {
   it('picks reels by facing and flips west-ish', () => {
     expect(frameSetFor(0)).toBe('right');
     expect(frameSetFor(4)).toBe('left');
-    expect(frameSetFor(6)).toBe('up');
-    expect(frameSetFor(2)).toBe('down');
+    expect(frameSetFor(2)).toBe('up');
+    expect(frameSetFor(6)).toBe('down');
     expect(flipForDir(4)).toBe(true);
     expect(flipForDir(0)).toBe(false);
+  });
+  it('pins the N/S convention of frameSetFor to dir8 and the sheet fallback', () => {
+    // dir8 index 2 is north (y -1 is screen up); 6 is south.
+    expect(DIR_OF_DIR8[2]).toBe('N');
+    expect(DIR_OF_DIR8[6]).toBe('S');
+    // cyclonius is the legacy sprite with both reels: the bake-side fallback and the view must agree.
+    for (let d = 0; d < 8; d++) {
+      const view = frameSetFor(d);
+      const bake = legacyFallback('cyclonius', 'walk', DIR_OF_DIR8[d] as Dir).set;
+      expect(view, `dir ${String(d)}`).toBe(bake === 'left' || bake === 'right' ? (d >= 3 && d <= 5 ? 'left' : 'right') : bake);
+    }
+    expect(MAP_SPRITES['cyclonius']?.upFrames?.length).toBeGreaterThan(0);
+    expect(MAP_SPRITES['cyclonius']?.downFrames?.length).toBeGreaterThan(0);
   });
   it('lerps', () => {
     expect(lerp(10, 20, 0.5)).toBe(15);

@@ -62,7 +62,7 @@ describe('sprite sheets (FUN-DESIGN 2.16 step 3)', () => {
     h.sim.aim = 2;
     h.step(16);
     expect(h.img.texture.key.replace('~grim', '')).toBe('map:circusOfSlime');
-    expect(h.img.frame.name).toMatch(/^down\d$/);
+    expect(h.img.frame.name).toMatch(/^up\d$/);
     let leaned = false;
     for (let i = 0; i < 30; i++) { h.step(16); leaned ||= h.img.rotation !== 0; }
     expect(leaned).toBe(true);
