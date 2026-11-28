@@ -19,7 +19,7 @@ let cached: Promise<SplashIndex> | undefined;
 /** Fetch splash.json once (cached promise). Any failure resolves to an empty index, so callers fall back to arena art. */
 export function loadSplashIndex(base: string, fetchFn: FetchLike = (u) => fetch(u)): Promise<SplashIndex> {
   cached ??= fetchFn(`${base}${SPLASH_INDEX_PATH}`)
-    .then((r) => (r.ok ? r.json() : {}))
+    .then((r): Promise<unknown> => (r.ok ? r.json() : Promise.resolve({})))
     .then((j): SplashIndex => (j !== null && typeof j === 'object' && !Array.isArray(j) ? (j as SplashIndex) : {}))
     .catch((): SplashIndex => ({}));
   return cached;
