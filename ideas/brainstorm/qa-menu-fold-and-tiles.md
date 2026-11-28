@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-13
+sim: no
+size: small
+blocked-by: none
 ---
 
 Status: Fight!/Start docked (2026-11-13) and the bar takes its own space (PB1, done/picker-bar-reserved-space.md). Remains: uneven hero tile label alignment and dark portraits (Ishimi, Treenoc, Cyclonius).

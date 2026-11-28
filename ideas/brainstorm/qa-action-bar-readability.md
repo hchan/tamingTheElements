@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-13
+sim: no
+size: small
+blocked-by: none
 ---
 
 Status: Charge slot is always present so slots no longer shift (done 2026-11-13). Remains: tiny slot labels (9 px), murky Trap/Cleanse icons, and the cmd 0 click check for weather/dash/guard/super.

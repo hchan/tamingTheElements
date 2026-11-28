@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-11
+sim: no
+size: big
+blocked-by: none (measure SpriteGPULayer size and SwiftShader cost first)
 ---
 
 # More Phaser 4 effects

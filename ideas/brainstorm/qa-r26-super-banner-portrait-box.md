@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-14
+sim: no
+size: small
+blocked-by: none
 ---
 
 Status: partly built: the portrait keeps its aspect inside the box (cfa86983, fitInBox in src/game/fx/super-fit.ts); feathered/masked edge and the stronger damage payoff are not confirmed.

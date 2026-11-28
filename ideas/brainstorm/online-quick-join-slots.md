@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-17
+sim: no
+size: big
+blocked-by: owner: broker choice (parked 2026-11-17)
 ---
 
 # Online quick join with digit slots 0-9
