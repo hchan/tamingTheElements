@@ -70,9 +70,9 @@
   #menu .helpLinks li a.menuButton {
     font-size: 0.85em;
   }
-  /* Label plus five chips fill the same six equal columns as the page-link row below; one line each so every pill is one height. */
+  /* Label on its own row, then six chips (Moves made it six) in the same six equal columns as the page-link row below; one line each so every pill is one height. */
   #menu .helpJumpLabel {
-    grid-column: auto;
+    grid-column: 1 / -1;
     align-self: center;
     text-align: left;
   }
