@@ -124,11 +124,12 @@ function segmented(row: HTMLElement, describedBy?: string): () => void {
   };
   group.addEventListener('keydown', (e) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
-    if (d === 0 || input.disabled) return;
+    const edge = e.key === 'Home' ? 0 : e.key === 'End' ? buttons.length - 1 : -1;
+    if ((d === 0 && edge < 0) || input.disabled) return;
     e.preventDefault();
     e.stopPropagation();
     const i = buttons.findIndex((b) => b.dataset['value'] === input.value);
-    const next = buttons[(i + d + buttons.length) % buttons.length];
+    const next = edge >= 0 ? buttons[edge] : buttons[(i + d + buttons.length) % buttons.length];
     next?.click();
     next?.focus();
   });
@@ -366,6 +367,7 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
   if (o.opponent) hero.append(card(o.opponent, o.tone === 'draw' ? 'matchEndMain' : 'matchEndSide'));
   if (o.tone) page.dataset['tone'] = o.tone;
   const stats = el('ul', 'matchEndStats');
+  stats.setAttribute('aria-label', 'Match stats');
   for (const t of o.stats ?? []) stats.append(el('li', undefined, t));
   if (o.tone === 'win' && o.player) page.dataset['player'] = String(o.player);
   const ribbon =
@@ -387,6 +389,8 @@ export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
     return b;
   };
   const actions = el('div', 'matchEndActions');
+  actions.setAttribute('role', 'group');
+  actions.setAttribute('aria-label', 'Match actions');
   actions.append(button('arcadeRematch', 'Rematch', o.onRematch, 'menuButton matchEndCta'), button('arcadeChange', 'Change fighters', o.onChange));
   if (o.onDownload) actions.append(button('downloadReplay', 'Download replay', o.onDownload));
   const menu = el('a', 'menuButton', 'Main Menu');
