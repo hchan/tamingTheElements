@@ -8,6 +8,8 @@
     "hazard-foe-overlap.spec.ts": "P1",
     "help-shot.spec.ts": "P2",
     "training-panel.spec.ts": "P2",
+    "training-live.spec.ts": "P2",
+    "tour-windup.spec.ts": "P1",
     "picker-1920.spec.ts": "P2",
     "tour-card-portraits.spec.ts": "P2",
     "tour-splash-bench-layout.spec.ts": "P2",

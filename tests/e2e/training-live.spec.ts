@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { collectErrors, waitForRoute } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Help > Training runs a live match against the dummy; the panel's Reset restarts it. Headless, real build.
 test('Training shows a live dummy match and Reset restarts it', async ({ page }, info) => {
@@ -13,7 +14,7 @@ test('Training shows a live dummy match and Reset restarts it', async ({ page },
   await page.locator('[data-row=dummyMode]').click();
   await page.locator('[data-row=reset]').click();
   await expect(page.locator('#trainingArena canvas')).toHaveCount(1);
-  await page.waitForTimeout(1500);
+  await waitFor(page, 'the training match to run 50 ticks', `!!window.__TTE__ && !!window.__TTE__.arena && window.__TTE__.arena.tick >= 50`);
   await info.attach('training-live-1280x720', { body: await page.screenshot({ path: '.scratch/training-panel-live-match/live.png' }), contentType: 'image/png' });
   if (errors.length > 0) throw new Error(errors.join('\n'));
 });
