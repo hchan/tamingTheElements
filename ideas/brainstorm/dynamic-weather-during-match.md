@@ -1,5 +1,5 @@
 ---
-status: idea
+status: planned
 added: 2026-11-16
 ---
 
@@ -13,3 +13,7 @@ Why: weather is currently a fixed per-arena layer; changing weather adds drama a
 - Dependencies: phase 1 needs none beyond the weather art. Phase 2 are sim changes: weather schedule from a seeded sfc32 stream and the tick (no Math.random or Date), SIM_VERSION bump, golden and balance re-record with a stated reason, one sim agent at a time. Owner design OK for weather effects is pre-approved. Help and the guide screen must be updated.
 - GPU-suitable: no for particles and shaders; optional for texture stills.
 - Owner-gated: no (design pre-approved); art look should still be checked with real-game screenshots.
+
+## Design settled (2026-11-27)
+
+Open questions are decided in [dynamic-weather-design-note](dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../in-progress/weather-particle-art.md). Status is planned; build briefs D1 to D5.
