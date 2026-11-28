@@ -24,3 +24,8 @@ Missing element variants (earth first) queued from .scratch/plans/splash-next-qu
 
 ## Status (2026-11-27)
 In progress: splash-art helper (S1) merged; select-screen element backdrops (S3, branch wt-splash-s3) built; S4-S6 pending.
+
+## Remaining (2026-11-27)
+Goal: S6 (remaining step after S4, S5).
+Next step: read the S6 brief in .scratch/plans/splash-next-queue.json and build it; verify with real-game screenshots.
+Files: src/ui/screens, splash CSS, assets. Size M. Sim-blocked: no. Shared files: asset manifest.

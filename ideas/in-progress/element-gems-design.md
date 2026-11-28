@@ -44,3 +44,8 @@ Void list: out of scope until void stages are designed.
 - A builder can write G1 tests from it: determinism and mirror of placement, spawn clearance, only matching element picks, no repeat, snapshot round-trip.
 
 Status: design note merged (gems-g0); no GEMS_ON or gem sim code in src yet, G1-G5 not started (triaged 2026-11-27)
+
+## Remaining (2026-11-27)
+Goal: build G1-G5 (not started, no GEMS_ON in src).
+Next step: G1 (gem table, placement, pickup) as one sim builder, then G2, G3 sequentially, then G4 view and G5 AI/Guide.
+Files: src/core data, sim, snapshot, view, AI. Size L. Sim-blocked: yes (single sim claim, SIM_VERSION bump, goldens). Shared files: src/core/version.ts, src/core/index.ts.
