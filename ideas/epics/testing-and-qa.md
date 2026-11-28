@@ -48,7 +48,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r73-scorecard](../done/qa-r73-scorecard.md)
 - [qa-r73-findings](../done/qa-r73-findings.md)
 - [qa-r73-super-name-fade-air-contrast](../done/qa-r73-super-name-fade-air-contrast.md)
-- [qa-r73-treenoc-earth-intro-ghosted](../brainstorm/qa-r73-treenoc-earth-intro-ghosted.md)
+- [qa-r73-treenoc-earth-intro-ghosted](../in-progress/qa-r73-treenoc-earth-intro-ghosted.md)
 - [qa-r72-scorecard](../done/qa-r72-scorecard.md)
 - [qa-r72-findings](../done/qa-r72-findings.md)
 - [qa-r71-scorecard](../done/qa-r71-scorecard.md)
