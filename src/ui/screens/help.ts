@@ -13,6 +13,7 @@ import {
   PICKER_STEPS,
   actionBarKeys,
 } from './help-guide';
+import { movesBody } from './help-moves';
 import type { Screen } from './screen';
 import '../styles/help.css';
 
@@ -60,7 +61,7 @@ export function helpScreen(): Screen {
       node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
-      cols.append(howToFight(), controlsSection(), pickerSection(), modesSection(), arenaSection());
+      cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), arenaSection());
       node.append(cols);
       const back = el('a', 'menuLink', 'Back');
       back.setAttribute('href', '#main');
@@ -79,6 +80,7 @@ export const HELP_SECTIONS: readonly { readonly label: string; readonly id: stri
   { label: 'How to fight', id: 'helpLessonsHeading' },
   { label: 'Controls', id: 'helpControlsHeading' },
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
+  { label: 'Moves', id: 'helpMovesHeading' },
   { label: 'Ways to play', id: 'helpModesHeading' },
   { label: 'Reading the arena', id: 'helpArenaHeading' },
 ];
@@ -169,6 +171,11 @@ function modesSection(): HTMLElement {
   body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_DESCRIPTION}`));
   body.push(el('p', undefined, `${FIRE_BLAST_NAME} (Sindarosa): ${FIRE_BLAST_FALLOFF}`));
   return collapsible('helpPanel helpModes', 'helpModesHeading', 'Ways to play', false, body);
+}
+
+/** Every hero's ability names, one collapsible entry per hero. */
+function movesSection(): HTMLElement {
+  return collapsible('helpPanel helpMoves', 'helpMovesHeading', 'Moves', false, movesBody());
 }
 
 /** Shapes, floor patches, badges, weather and meters. */
