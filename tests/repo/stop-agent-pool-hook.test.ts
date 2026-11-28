@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -108,6 +108,25 @@ describe('stop-agent-pool hook', () => {
     expect(runFull(root, input).stderr).not.toContain('ESCALATE');
     rmSync(p);
     expect(runFull(root, input).stderr).not.toContain('ESCALATE');
+  });
+  it('ESCALATE appends the stuck state to the newest handoff file', () => {
+    const root = makeRoot([]);
+    mkdirSync(join(root, 'proj', 's1', 'tasks'), { recursive: true });
+    const hdir = join(root, 'handoff');
+    mkdirSync(hdir);
+    const old = join(hdir, 'a.md');
+    const newest = join(hdir, 'b.md');
+    writeFileSync(old, 'old\n');
+    writeFileSync(newest, 'new\n');
+    utimesSync(old, new Date(Date.now() - 5000), new Date(Date.now() - 5000));
+    const input = '{"session_id":"s1"}';
+    const env = { TTE_HANDOFF_DIR: hdir };
+    runFull(root, input, env);
+    runFull(root, input, env);
+    expect(readFileSync(newest, 'utf8')).toBe('new\n');
+    runFull(root, input, env);
+    expect(readFileSync(newest, 'utf8')).toContain('STUCK (ESCALATE');
+    expect(readFileSync(old, 'utf8')).toBe('old\n');
   });
   it('appends the NOT PUSHED line at 0 builders only', () => {
     const outRoot = makeRoot([fresh('s1', 'agent-a.output')]);
