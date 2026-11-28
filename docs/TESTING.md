@@ -337,6 +337,12 @@ Line 1 is the verdict: **BLOCKED** (a new repeating red in a P0 or P1 test: fail
 and need no PC: `python3 -m unittest discover -s tools/gpu-queue` (also run by `tests/repo/gpu-ctl-py.test.ts`, skipped without
 python3) and `tests/repo/gpu-jobs-cli.test.ts` (fake ssh in `tests/repo/fixtures/fake-ssh.sh`). Full e2e can use it as raw jobs on the `cpu-full` lane (see "Routing e2e to the PC").
 
+## Optimistic CI and the PC gate
+
+With the opt-in switches in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md), builders run `pnpm check:builder` (targeted, load-capped) and `merge:queue`
+may use a cheap post-merge check for safe diffs; `pnpm pc:gate` runs `gate:commit` on main every ~30 minutes on the PC (quiet 22:30-07:00)
+and risk paths (src/core, goldens, balance, config, package.json) always get the full gate. Off by default.
+
 ## Nightly full e2e (PC, launchd)
 
 `tools/ci/nightly-e2e.ts` runs the full e2e suite on the PC every night, in two phases so a sleeping Mac cannot lose a run.
