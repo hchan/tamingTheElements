@@ -44,3 +44,16 @@ export const CHAT_PACED_PER_SIDE = 5;
 export const CHAT_BURST_SIZE = 5;
 /** ESTIMATE: idle time before the burst, so the relay's bucket is full again (needs at least CHAT_BURST * 1000 / CHAT_RATE_PER_SEC = 3000 ms). */
 export const CHAT_IDLE_BEFORE_BURST_MS = 3500;
+
+// --lobby scenario (lobby-09). Frames per run: ROOM_OPEN, two LOBBY_LIST, ROOM_LEAVE; one run at a time keeps this far under the 150/s grant.
+/** ESTIMATE: frames one --lobby run sends in total (both sides). */
+export const LOBBY_SMOKE_FRAMES_PER_RUN = 4;
+/** CONTRACT (docs/ONLINE-PROTOCOL.md 4b): the relay answers a LOBBY_LIST sent less than 2 s after the last with ERROR 9; we wait a little longer. */
+export const LOBBY_LIST_GAP_MS = 2100;
+/** ESTIMATE: wall-clock cap for one lobby answer. */
+export const LOBBY_STEP_MS = 5000;
+/** ESTIMATE: ROOM_OPEN and LOBBY_LIST flags (0 = default public room) and the name the smoke room carries. */
+export const LOBBY_SMOKE_FLAGS = 0;
+export const LOBBY_SMOKE_NAME = 'smoke';
+/** ESTIMATE: runs of a --lobby pass; 12 is the bar the owner set for a transport change (multiplayer-loop rule 5). */
+export const LOBBY_PASS_RUNS = 12;

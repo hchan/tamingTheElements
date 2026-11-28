@@ -63,6 +63,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 | `tools/live-browser-match-constants.ts` | tunable values for the live browser match (match ticks, step and end waits; estimates, labelled) |
 | `tools/live-match-constants.ts` | the one module for live-match pacing, waits and frame budgets, each labelled contract or estimate; imported by the tool and `tests/repo/live-match.test.ts` |
 | `tools/live-match-scenarios.ts` | the scenario flags of `tools/live-match.ts` behind a `Rig` (time, socket drop, raw send), at most 25 frames per side per scenario; run offline against FakeRelay by `tests/repo/live-match.test.ts` |
+| `tools/live-lobby-smoke.ts` | `--lobby` of `tools/live-match.ts` (lobby-09): host opens a room, guest lists it, host leaves, guest sees it gone, over a `LobbyLink`; 12-run pass; run offline against FakeLobbyRelay by `tests/repo/live-lobby-smoke.test.ts` |
 | `tools/online-measure.ts` | `pnpm online:measure`: the harness CLI (text table or `--json`); run by `tsx --tsconfig tsconfig.app.json` |
 | `src/core/save/` | Save schema v1 (valibot), v0 to v1 migration, `migrate()` and `validate.ts` (known characters, ranges, sizes); format in [SAVE-FORMAT.md](SAVE-FORMAT.md) |
 | `src/game/` | Phaser renderer and app glue (browser only); `src/game/app/` is the composition root |
