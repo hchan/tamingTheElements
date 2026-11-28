@@ -1,0 +1,62 @@
+import { BLEND_FULL, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
+import type { Announcement } from '../a11y/announcer';
+
+/**
+ * Pure model of the ambient sky badge, announcer line and their rules (weather D5, design note decision 9). The badge is
+ * distinct from the cast weather badge: it reads "SKY <word>" (no seconds, the sky is not on a timer a player controls),
+ * and it yields to the cast badge while a cast weather is up. Reduced motion keeps it static (no fade). No Phaser, no DOM;
+ * the Phaser view and its wiring come later (ideas/brainstorm/weather-d5-badge-wiring.md).
+ */
+
+/** Badge word per non-clear state. */
+export const AMBIENT_WORDS: Readonly<Record<Exclude<AmbientState, 'clear'>, string>> = {
+  heatHaze: 'HEAT HAZE', ashFall: 'ASH FALL', rain: 'RAIN', storm: 'STORM', fog: 'FOG',
+  dust: 'DUST', sandstorm: 'SANDSTORM', wind: 'WIND', lightning: 'LIGHTNING',
+};
+
+/** Announcer line per state, spoken when the sky changes into it. */
+export const AMBIENT_LINES: Readonly<Record<AmbientState, string>> = {
+  clear: 'The sky clears.',
+  heatHaze: 'Heat haze shimmers over the arena.',
+  ashFall: 'Ash begins to fall.',
+  rain: 'Rain sets in.',
+  storm: 'A storm rolls in.',
+  fog: 'Fog drifts across the arena.',
+  dust: 'Dust blows across the arena.',
+  sandstorm: 'A sandstorm rises.',
+  wind: 'The wind picks up.',
+  lightning: 'Lightning crackles overhead.',
+};
+
+export interface AmbientBadge {
+  readonly state: Exclude<AmbientState, 'clear'>;
+  readonly label: string;
+  /** 0..1; 1 always under reduced motion. */
+  readonly alpha: number;
+}
+
+/** The state the badge names: the new one from the crossfade's midpoint, the old one before it. */
+function shown(s: AmbientSample): AmbientState {
+  return s.blend * 2 >= BLEND_FULL ? s.state : s.prev;
+}
+
+/** The badge to draw, or undefined on clear or while a cast weather (`castActive`) owns the badge slot. */
+export function ambientBadge(s: AmbientSample, castActive: boolean, reducedMotion: boolean): AmbientBadge | undefined {
+  if (castActive) return undefined;
+  const st = shown(s);
+  if (st === 'clear') return undefined;
+  // Fade in with the crossfade when entering a state; static (full) under reduced motion or when leaving one.
+  const entering = s.state !== s.prev && st === s.state;
+  const alpha = reducedMotion || !entering ? 1 : 0.5 + s.blend / (2 * BLEND_FULL);
+  return { state: st, label: `SKY ${AMBIENT_WORDS[st]}`, alpha };
+}
+
+/** A stateful change detector: feed each sampled state, get a line only when it differs from the last one (and none for an opening clear). */
+export function ambientAnnouncer(): (state: AmbientState) => Announcement | undefined {
+  let last: AmbientState = 'clear';
+  return (state) => {
+    if (state === last) return undefined;
+    last = state;
+    return { key: 'ambient', text: AMBIENT_LINES[state], important: false, low: true };
+  };
+}

@@ -7,6 +7,7 @@
     "tour-hour.spec.ts": "P1",
     "hazard-foe-overlap.spec.ts": "P1",
     "help-shot.spec.ts": "P2",
+    "weather-d5-help.spec.ts": "P2",
     "training-panel.spec.ts": "P2",
     "training-live.spec.ts": "P2",
     "tour-windup.spec.ts": "P1",

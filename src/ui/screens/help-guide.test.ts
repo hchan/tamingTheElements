@@ -25,6 +25,12 @@ describe('help guide data', () => {
     expect(keys.find((k) => k.name === 'Guard')?.key).toBe('unbound');
   });
 
+  it('has a Sky lesson naming the SKY badge and the cast taking over', () => {
+    const sky = LESSONS.find((l) => l.title === 'Sky');
+    expect(sky?.text).toMatch(/SKY badge/);
+    expect(sky?.text).toMatch(/Weather cast/);
+  });
+
   it('covers every lesson the idea names and the picker remove paths, without banned words', () => {
     const titles = LESSONS.map((l) => l.title).join(' ');
     for (const w of ['Move', 'Attack', 'Dash', 'Guard', 'Charge', 'Weather', 'Super', 'Tag']) expect(titles).toContain(w);

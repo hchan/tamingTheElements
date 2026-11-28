@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -26,3 +26,7 @@ Tell players about ambient weather: an ambient badge distinct from the cast badg
 Sim-blocked: no
 
 Size: S to M (3 to 5 files).
+
+## Shipped
+
+Shipped 2026-11-28: pure SKY badge model and announcer lines (src/game/hud/ambient-badge.ts, tests), Help "Sky" lesson, e2e screenshot spec. The Phaser badge view and scene wiring are split to [weather-d5-badge-wiring](../brainstorm/weather-d5-badge-wiring.md) because Hud.ts, weather-view.ts and fx/* were held by other agents.
