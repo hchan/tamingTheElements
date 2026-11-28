@@ -47,7 +47,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r74-findings](../done/qa-r74-findings.md)
 - [qa-r73-scorecard](../done/qa-r73-scorecard.md)
 - [qa-r73-findings](../done/qa-r73-findings.md)
-- [qa-r73-super-name-fade-air-contrast](../brainstorm/qa-r73-super-name-fade-air-contrast.md)
+- [qa-r73-super-name-fade-air-contrast](../done/qa-r73-super-name-fade-air-contrast.md)
 - [qa-r73-treenoc-earth-intro-ghosted](../brainstorm/qa-r73-treenoc-earth-intro-ghosted.md)
 - [qa-r72-scorecard](../done/qa-r72-scorecard.md)
 - [qa-r72-findings](../done/qa-r72-findings.md)
@@ -103,7 +103,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r47-findings](../done/qa-r47-findings.md)
 - [qa-r46-scorecard](../done/qa-r46-scorecard.md)
 - [qa-r46-findings](../done/qa-r46-findings.md)
-- [qa-r46-leftover-halo-1920-reduced-motion](../brainstorm/qa-r46-leftover-halo-1920-reduced-motion.md): QA r46 leftovers: Wispera/Rokcore halo (art), 1920x1080 picker screenshot, reduced-motion hit check.
+- [qa-r46-leftover-halo-1920-reduced-motion](../in-progress/qa-r46-leftover-halo-1920-reduced-motion.md): QA r46 leftovers: Wispera/Rokcore halo (art), 1920x1080 picker screenshot, reduced-motion hit check.
 - [qa-r45-scorecard](../done/qa-r45-scorecard.md)
 - [qa-r45-findings](../done/qa-r45-findings.md)
 - [qa-r44-scorecard](../done/qa-r44-scorecard.md)
@@ -207,7 +207,7 @@ Rounds r86 to r99 are history: their open items were fixed or repeated in r100 t
 
 ### TQ-1 Verification gaps
 
-- Members: [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md), [verify-itch-size-budget](../done/verify-itch-size-budget.md), [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md), [qa-r38-desktop-notes](../brainstorm/qa-r38-desktop-notes.md)
+- Members: [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md), [verify-itch-size-budget](../done/verify-itch-size-budget.md), [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md), [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md)
 - Size: S
 - Shared files: tools/ci/size-budget.json, playwright.config.ts, tools/itch/*
 - Flags: PC-offloadable (Firefox and WebKit run on the PC), needs browser
