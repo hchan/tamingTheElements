@@ -2,51 +2,83 @@
   "schema": 1,
   "entries": [
     {
-      "file": "tests/e2e/perf.spec.ts",
-      "titleIncludes": "stepped battle frame time under SwiftShader",
-      "tier": "P2",
-      "firstSeen": "2026-11-20",
-      "idea": "ideas/done/perf-spec-frame-time-flaky-under-load.md",
-      "status": "open"
-    },
-    {
       "file": "tests/e2e/status-ring.spec.ts",
       "titleIncludes": "status rings draw, stack and clear",
       "tier": "P2",
       "firstSeen": "2026-11-24",
-      "idea": "ideas/done/status-ring-reduced-motion-tide-flaky.md",
+      "idea": "ideas/brainstorm/status-ring-draw-stack-timeout.md",
       "status": "open"
     },
     {
       "file": "tests/e2e/roster24-shot.spec.ts",
-      "titleIncludes": "ouroth",
+      "titleIncludes": "cast shots, no page errors",
       "tier": "P2",
       "firstSeen": "2026-11-28",
       "idea": "ideas/brainstorm/roster24-shot-ouroth-flaky.md",
       "status": "open"
     },
     {
-      "file": "tests/e2e/tour-tile-name-size.spec.ts",
-      "titleIncludes": "tour tile names are 16 px",
-      "tier": "P2",
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "both pages end a short match",
+      "tier": "P1",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/tour-tile-name-size-flaky.md",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
       "status": "open"
     },
     {
-      "file": "tests/e2e/combo-anchor.spec.ts",
-      "titleIncludes": "in 2v2 a victim",
-      "tier": "P2",
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "Play again starts a second agreed match",
+      "tier": "P1",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/combo-anchor-2v2-flaky.md",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
       "status": "open"
     },
     {
-      "file": "tests/e2e/pseudo3d-orbit.spec.ts",
-      "titleIncludes": "orbit",
-      "tier": "P2",
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "a dropped socket mid-match",
+      "tier": "P1",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/pseudo3d-orbit-three-flaky.md",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "a match with binary relay frames",
+      "tier": "P1",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "a tab hidden for a few seconds",
+      "tier": "P1",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "Opponent gone after the stall timeout",
+      "tier": "P1",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "chat: lines both ways",
+      "tier": "P1",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/online-result.spec.ts",
+      "titleIncludes": "chat: with relay chat off",
+      "tier": "P1",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/brainstorm/online-result-arena-top-offset.md",
       "status": "open"
     }
   ]
