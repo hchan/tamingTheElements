@@ -10,8 +10,8 @@ Crowd control, interrupts, trinkets, resilience, ladder and spectating.
 Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as one theme, in separate small work packages):
 
 - [wow-cc-categories](../done/wow-cc-categories.md)
-- [wow-diminishing-returns](../in-progress/wow-diminishing-returns.md)
-- [wow-interrupts-and-silence](../in-progress/wow-interrupts-and-silence.md)
+- [wow-diminishing-returns](../brainstorm/wow-diminishing-returns.md)
+- [wow-interrupts-and-silence](../brainstorm/wow-interrupts-and-silence.md)
 - [wow-trinket-break](../brainstorm/wow-trinket-break.md)
 - [wow-cooldown-trading](../done/wow-cooldown-trading.md)
 - [wow-resilience-pvp-scaling](../brainstorm/wow-resilience-pvp-scaling.md)
@@ -31,7 +31,7 @@ All three bundles come after the fight-side SIM bundles (AB, GF, SF, MV).
 
 ### WA-1 Crowd-control rules
 
-- Members: [wow-cc-categories](../done/wow-cc-categories.md), [wow-diminishing-returns](../in-progress/wow-diminishing-returns.md), [wow-interrupts-and-silence](../in-progress/wow-interrupts-and-silence.md), [wow-trinket-break](../brainstorm/wow-trinket-break.md), [wow-resilience-pvp-scaling](../brainstorm/wow-resilience-pvp-scaling.md)
+- Members: [wow-cc-categories](../done/wow-cc-categories.md), [wow-diminishing-returns](../brainstorm/wow-diminishing-returns.md), [wow-interrupts-and-silence](../brainstorm/wow-interrupts-and-silence.md), [wow-trinket-break](../brainstorm/wow-trinket-break.md), [wow-resilience-pvp-scaling](../brainstorm/wow-resilience-pvp-scaling.md)
 - Size: L
 - Shared files: src/core/sim/* (status, cc), src/core/data/*, goldens
 - Flags: SIM (Opus plan), PC

@@ -62,3 +62,5 @@ Done 2026-11-17: Strike circle label uses Snag and the portrait 2v2 label fixes 
 - Shared files: src/game/*, tools/bench/*, vite config
 - Flags: PC-offloadable (bench), needs browser/e2e; check what a11y-review-fixes already shipped
 - Parallel: Parallel with SIM and art bundles; serial with main.css bundles.
+
+Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)

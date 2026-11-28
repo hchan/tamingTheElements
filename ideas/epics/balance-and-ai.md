@@ -19,7 +19,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md)
 - [snag-trap-and-team-modes-findings](../brainstorm/snag-trap-and-team-modes-findings.md)
 - [ai-trap-use](../done/ai-trap-use.md)
-- [ai-tuning-more](../in-progress/ai-tuning-more.md)
+- [ai-tuning-more](../brainstorm/ai-tuning-more.md)
 - [tornado-combo-ai](../brainstorm/tornado-combo-ai.md)
 - [arcade-low-races-analysis](../done/arcade-low-races-analysis.md)
 - [arcade-stalemate-lavax-ishimi](../done/arcade-stalemate-lavax-ishimi.md)
@@ -46,7 +46,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### BA-2 Trap, snag and tornado AI
 
-- Members: [trap-balance-findings](../brainstorm/trap-balance-findings.md), [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md), [snag-trap-and-team-modes-findings](../brainstorm/snag-trap-and-team-modes-findings.md), [tornado-combo-ai](../brainstorm/tornado-combo-ai.md), [ai-tuning-more](../in-progress/ai-tuning-more.md)
+- Members: [trap-balance-findings](../brainstorm/trap-balance-findings.md), [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md), [snag-trap-and-team-modes-findings](../brainstorm/snag-trap-and-team-modes-findings.md), [tornado-combo-ai](../brainstorm/tornado-combo-ai.md), [ai-tuning-more](../brainstorm/ai-tuning-more.md)
 - Size: M
 - Shared files: src/core/agents/*
 - Flags: SIM, PC
