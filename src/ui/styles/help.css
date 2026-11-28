@@ -205,6 +205,12 @@
     outline: 2px solid #ffd678;
   }
 }
+/* Narrow desktop windows (800 px): six nowrap pills with 1em side padding need ~790 px and overflowed the left edge by 1 px; tighter padding fits. */
+@media (min-width: 521px) and (max-width: 900px) and (min-height: 501px) {
+  #menu .helpLinks a.menuButton {
+    padding-inline: 0.55em;
+  }
+}
 @media (max-height: 500px) and (orientation: landscape) {
   /* Short phone (QA r31): the jump row stays, as one slim line that scrolls sideways, so the sections are reachable and the sticky tab row stays high. */
   #menu .helpJump {
