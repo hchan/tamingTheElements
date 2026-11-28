@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-16
 ---
 
@@ -25,3 +25,7 @@ Legacy melee 1v1 life about +3% (wispera 6833 -> 7041, echo 7250 -> 7464, pax 45
 ## Progress note (2026-11-25, balance-24 round R5, SIM_VERSION 114)
 
 Arcade outlier re-fit in one round: sindarosa life -6.5%, fiara 1v1 life -6.06% (team life kept), curomo life +8.5%, treenoc damage +10%. 1v1 (16 seeds, released roster): sindarosa .630 -> .579, fiara .611 -> .573, treenoc .383 -> .492, curomo .359 -> .454; 2v2: abyssor-led .668 -> .630, curomo-led .332 -> .486. All heroes now inside both bounds (lowest 1v1 brazgor .405, lowest 2v2 kindrel .421, highest 2v2 abyssor .630). Open: seed-41 hold-out, legacy-roster and 3v3 views were not measured; brazgor is 1 win above the 1v1 limit.
+
+## What shipped (2026-11-28)
+
+The 24-hero balance report and tuning landed on main as balance-24: report-only full-roster Arcade baseline plus `--roster` option (326c830ac), odd-roster partner offsets and released-race Arcade checks (ebd224f8b), R1 hidden-hero tuning, R3 ranged damage (SIM_VERSION 111), R4 melee life (112), R5 outlier re-fit (114). Per-hero win rates and bounds are in docs/BALANCE.md. Remaining gaps are listed in the R5 note above (seed-41 hold-out, legacy-roster and 3v3 views).
