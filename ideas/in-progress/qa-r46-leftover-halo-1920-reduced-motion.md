@@ -1,5 +1,5 @@
 ---
-status: idea
+status: in-progress
 added: 2026-11-27
 ---
 
@@ -12,3 +12,5 @@ Split from `ideas/done/qa-r46-findings.md` (triage 2026-11-21). Everything else 
 - ~~Reduced motion~~ (verified 2026-11-28, code read + existing spec, no new test): `hit-mark.ts` is view-only (no sim import, it only sets the still-mark pose and alpha); the sim in `src/core` does not read reduced motion, so a hit cannot depend on it. The existing `tests/e2e/hit-mark-element.spec.ts` runs the reduced-motion case in both modes and asserts the foe's HP drops (the 80-step loop); it covers the path. The r46 five-step sequence was not replayed (no browser run).
 
 Result 2026-11-28: reduced-motion hit verified by code read and existing hit-mark-element spec; 1920x1080 picker screenshot not obtained (PC busy, cancelled). Stays in brainstorm; art halo bullet left to art session.
+
+Result 2026-11-28 (idea-b113): 1920x1080 picker verified. `tests/e2e/picker-1920.spec.ts` screenshots the real Versus picker and asserts no tile is clipped, overflows its box or the page, and all tiles sit above the Fight bar; PNG viewed, layout is clean, no CSS change needed. e2e ran on: PC (job 20261128-081800-short-3ebed5, short lane). Remaining: art halo bullet (art session) only.
