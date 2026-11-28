@@ -68,6 +68,7 @@ describe('objectives screen in the DOM', () => {
       captureKey: () => 'C',
     });
     expect(h.querySelector('h1')?.textContent).toBe('Current Objectives');
+    expect(h.querySelector('.menuPage')?.getAttribute('aria-busy')).toBe('false');
     expect(h.querySelector('.objectiveLine')).toBeNull();
     expect(advance(h)).toBeNull();
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
