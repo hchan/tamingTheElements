@@ -174,3 +174,15 @@ describe('backward gait per hero', () => {
     });
   }
 });
+
+describe('foot-slide check', () => {
+  it('has no gait whose cycle steps much faster or slower than the ground covered', async () => {
+    const { BACK_GAIT, gaitSlideRatio, SLIDE_RATIO_MAX, SLIDE_RATIO_MIN } = await import('./locomotion');
+    expect(gaitSlideRatio('nope')).toBe(1);
+    for (const sprite of Object.keys(BACK_GAIT)) {
+      const r = gaitSlideRatio(sprite);
+      expect(r, sprite).toBeGreaterThanOrEqual(SLIDE_RATIO_MIN);
+      expect(r, sprite).toBeLessThanOrEqual(SLIDE_RATIO_MAX);
+    }
+  });
+});

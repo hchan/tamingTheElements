@@ -210,3 +210,16 @@ export function applyBackGait(p: Pose, g: BackGait, amount: number, side: number
       p.rot += side * g.lean * a;
   }
 }
+
+/**
+ * Foot-slide check (idea smoother-fighter-movement): the forward walk plays one frame per STRIDE_PX of ground covered, and a
+ * back gait one per `stridePx`. The ratio is how much faster (above 1: feet scrub the ground) or slower (below 1: feet skate)
+ * the backing cycle steps than the forward one for the same distance. 1 is a perfect match.
+ */
+export function gaitSlideRatio(sprite: string): number {
+  return STRIDE_PX / backGaitOf(sprite).stridePx;
+}
+
+/** Widest ratio a hero's back gait may have before its feet visibly slide (a unit test checks every hero against it). */
+export const SLIDE_RATIO_MAX = 1.4;
+export const SLIDE_RATIO_MIN = 0.85;
