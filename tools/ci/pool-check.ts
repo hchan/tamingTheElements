@@ -82,8 +82,38 @@ export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: 
   return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
 }
 
+const briefsDir = (root: string): string => join(root, 'briefs');
+const normFile = (f: string): string => f.replace(/^\.\//, '');
+
+/** Pure: warning lines for other live briefs sharing any listed file (not only shared files) with `b`. Never refuses. */
+export function overlapWarnings(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
+  const mine = new Set(b.files.map(normFile));
+  const out: string[] = [];
+  for (const o of others) {
+    if (o.slug === b.slug || now - o.since > CLAIM_STALE_MS) continue;
+    const hit = o.files.map(normFile).filter((f) => mine.has(f));
+    if (hit.length) out.push(`warning: files overlap with running claim ${o.slug}: ${hit.join(', ')}`);
+  }
+  return out;
+}
+
+/** File lists of the claims written by `writeClaims` (one record per slug, kept apart from the lock keys). */
+export function readBriefFiles(root: string): { slug: string; files: string[]; since: number }[] {
+  const dir = briefsDir(root);
+  if (!existsSync(dir)) return [];
+  const out: { slug: string; files: string[]; since: number }[] = [];
+  for (const f of readdirSync(dir)) {
+    try { out.push(JSON.parse(readFileSync(join(dir, f), 'utf8')) as { slug: string; files: string[]; since: number }); } catch { /* ignore */ }
+  }
+  return out;
+}
+
 export function writeClaims(root: string, b: Brief, worktree: string, now: number): void {
   mkdirSync(claimsDir(root), { recursive: true });
+  if (b.files.length) {
+    mkdirSync(briefsDir(root), { recursive: true });
+    writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
+  }
   for (const k of neededKeys(b)) {
     writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
   }
@@ -93,6 +123,7 @@ export function writeClaims(root: string, b: Brief, worktree: string, now: numbe
 export function releaseClaims(root: string, slug: string): number {
   const dir = claimsDir(root);
   let n = 0;
+  rmSync(join(briefsDir(root), `${claimName(slug.replace(/^wt-/, ''))}.json`), { force: true });
   if (!existsSync(dir)) return n;
   for (const f of readdirSync(dir)) {
     try {
@@ -276,6 +307,7 @@ function main(): number {
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
   const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+  if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;

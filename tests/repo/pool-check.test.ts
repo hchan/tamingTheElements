@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -28,6 +28,20 @@ describe('pool-check', () => {
     expect(lockVerdict(brief('two', { shared: ['docs/REPO-MAP.md'] }), claims).code).toBe(EXIT_SHARED_BUSY);
     expect(lockVerdict(brief('two', { files: ['package.json'] }), claims).code).toBe(0);
     expect(lockVerdict(brief('one', { shared: ['docs/REPO-MAP.md'] }), claims).code).toBe(0);
+  });
+
+  it('claim warns on any overlapping file with another running claim, without refusing', () => {
+    writeClaims(root, brief('one', { files: ['src/ui/a.ts', 'src/ui/b.ts'] }), '/w1', T0);
+    const two = brief('two', { files: ['./src/ui/b.ts', 'src/ui/c.ts'] });
+    expect(lockVerdict(two, readClaims(root, T0)).code).toBe(0);
+    const w = overlapWarnings(two, readBriefFiles(root), T0);
+    expect(w).toHaveLength(1);
+    expect(w[0]).toContain('one');
+    expect(w[0]).toContain('src/ui/b.ts');
+    expect(overlapWarnings(brief('one', { files: ['src/ui/a.ts'] }), readBriefFiles(root), T0)).toEqual([]);
+    expect(overlapWarnings(two, readBriefFiles(root), T0 + CLAIM_STALE_MS + 1)).toEqual([]);
+    releaseClaims(root, 'one');
+    expect(overlapWarnings(two, readBriefFiles(root), T0)).toEqual([]);
   });
 
   it('a second sim brief gives 12, even when labelled sim:no', () => {
