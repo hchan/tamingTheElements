@@ -17,4 +17,4 @@ From menu-cleanup: only the density audit is left. Measure menu, Versus and Sett
 
 ## Closed (2026-11-29)
 
-All findings shipped on main: density CSS 87343ca63, chip word wrap 8423e9674, Settings bar pinned 411c08a78, Advanced collapsed (settings-advanced-collapsed). Nothing left.
+All findings shipped on main: density CSS 87343ca63, chip word wrap 8423e9674, Settings bar pinned 411c08a78, Advanced collapsed (settings-advanced-details-collapse). Nothing left.
