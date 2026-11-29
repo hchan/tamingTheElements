@@ -14,3 +14,7 @@ The nightly failure (2026-11-26, main 3289384) was the case 4 line `expect(s.cei
 ## What shipped
 
 `tests/e2e/combo-anchor.spec.ts` case 4 now polls (bounded, 90 frames) for `ceil > 120` before asserting. No src change.
+
+## Shipped (2026-11-28)
+
+Verified on main 4ffb4f480: spec green on 3 of 3 PC short-lane runs (jobs 20261129-004919-short-ca42dd, 20261129-010748-short-4e84bf, 20261129-013843-short-25686c); known-red entry set to fixed.

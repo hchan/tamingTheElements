@@ -7,15 +7,15 @@
       "tier": "P2",
       "firstSeen": "2026-11-24",
       "idea": "ideas/in-progress/status-ring-draw-stack-timeout.md",
-      "status": "open"
+      "status": "fixed"
     },
     {
       "file": "tests/e2e/roster24-shot.spec.ts",
       "titleIncludes": "cast shots, no page errors",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/in-progress/roster24-shot-ouroth-flaky.md",
-      "status": "open"
+      "idea": "ideas/done/roster24-shot-ouroth-flaky.md",
+      "status": "fixed"
     }
   ]
 }
