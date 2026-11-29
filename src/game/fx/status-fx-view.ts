@@ -4,7 +4,7 @@ import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/in
 import { embers, glowPair, hash01, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
-import { CueLimiter, KINDLED_LOOK, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
+import { CueLimiter, KINDLED_LOOK, WARD_LOOK, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
 import { playSfx } from '../audio/sfx';
 import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-ring-view';
 
@@ -82,7 +82,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
     const glow = (glowG ??= arena.add.graphics().setDepth(DEPTH + 0.1));
     glow.clear();
     const pair = glowPair(gfx, glow);
-    const lookOf = (id: number) => STATUS_LOOKS[id] ?? (id === 15 ? KINDLED_LOOK : undefined);
+    const lookOf = (id: number) => STATUS_LOOKS[id] ?? (id === 15 ? KINDLED_LOOK : id === 14 ? WARD_LOOK : undefined);
     const current = new Map<string, { payload: Payload; start: number; expire: number }>();
     view.forEachCharacter((c: RenderCharacter) => {
       const body = visualBox(c.x, c.y, c.w, c.h, view.arcade() ? arcadeHeroScale(c.h) : 1, { x: 0, y: 0, w: 0, h: 0 }, view.arcade() ? arcadePlayfield().w : undefined);

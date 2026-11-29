@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DOT_LOOP_STATUSES } from './status-dot-view';
-import { CueLimiter, KINDLED_LOOK, STATUS_LOOKS, statusCue, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
+import { CueLimiter, KINDLED_LOOK, WARD_LOOK, STATUS_LOOKS, statusCue, StatusTracker, burstLook, chipBlink, chipFlash, chipPop, expireLook, loopAlpha, ringFraction } from './status-fx';
 
 const cur = (...rows: [string, number, number][]): Map<string, { payload: string; start: number; expire: number }> =>
   new Map(rows.map(([k, s, e]) => [k, { payload: k, start: s, expire: e }]));
@@ -49,6 +49,13 @@ describe('over-time and roster status looks (CC audit gaps 5-7)', () => {
     expect(statusCue(15, 'apply')).toBeUndefined();
     expect(KINDLED_LOOK.label).toBe('PRIME');
     expect(DOT_LOOP_STATUSES.has(15)).toBe(true);
+  });
+  it('gives the hidden CC ward (14) its own seal look, no chip and no sound', () => {
+    expect(STATUS_LOOKS[14]).toBeUndefined();
+    expect(statusCue(14, 'apply')).toBeUndefined();
+    expect(WARD_LOOK.label).toBe('WARD');
+    expect(WARD_LOOK.color).not.toBe(KINDLED_LOOK.color);
+    expect(DOT_LOOP_STATUSES.has(14)).toBe(true);
   });
   it('draws an in-world loop for every one of them and for guard', () => {
     for (const id of [8, 15, ...ids]) expect(DOT_LOOP_STATUSES.has(id), String(id)).toBe(true);

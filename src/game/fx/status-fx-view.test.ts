@@ -59,6 +59,16 @@ describe('status-fx-view probe', () => {
     expect(t.cues).toEqual([['hit', 'water']]);
   });
 
+  it('draws a silent seal loop for the hidden CC ward (14)', () => {
+    const t = setup();
+    t.frame(100);
+    t.set([{ id: 14, startTick: 101, expireTick: 400 }]);
+    t.frame(101);
+    t.frame(130);
+    expect(statusFxState(t.arena.scene)?.loops.map((l) => [l.id, l.status])).toEqual([[0, 14]]);
+    expect(t.cues).toEqual([]);
+  });
+
   it('lists a fade and fires the expire sfx when the status ends', () => {
     const t = setup();
     t.set([{ id: FREEZE, startTick: 101, expireTick: 400 }]);

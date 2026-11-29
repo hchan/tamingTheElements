@@ -44,6 +44,8 @@ export const STATUS_LOOKS: Readonly<Record<number, StatusLook>> = {
 };
 /** Hidden Ember prime (kindled, 15): drawn on the caster only, never a chip or a sound, so it is not in STATUS_LOOKS. */
 export const KINDLED_LOOK: StatusLook = { label: 'PRIME', hostile: false, color: 0xb0703a, closed: false, icon: [0, -1, 0, 1] };
+/** Hidden CC ward (ccWard, 14: diminishing returns, then immunity): a pale seal ring at the feet, never a chip or a sound, so it is not in STATUS_LOOKS. */
+export const WARD_LOOK: StatusLook = { label: 'WARD', hostile: false, color: 0x9aa4a8, closed: true, icon: hex(6, 0.9) };
 /** Root (Snag) icon, used by the HUD chip. */
 export const ROOT_ICON: readonly number[] = [-0.9, -0.5, 0.9, 0.5, 0.9, -0.5, -0.9, 0.5];
 
