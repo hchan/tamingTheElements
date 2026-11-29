@@ -34,6 +34,7 @@ import { LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type E
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, runQueued, QueueBusy } from './e2e-route-remote';
+import { registerBgjob } from './e2e-bgjob';
 import { retryOn89, retryOpts } from './e2e-retry';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
@@ -292,4 +293,12 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
   }
 }
 
-if (process.argv[1]?.endsWith('e2e-route.ts')) void main(process.argv.slice(2)).then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('e2e-route.ts')) {
+  // Register for the stop hook (a waiting builder counts as running); removed on every exit path.
+  const unregister = registerBgjob(process.cwd(), process.pid, process.env);
+  process.on('exit', unregister);
+  void main(process.argv.slice(2)).then((c) => process.exit(c), (e: unknown) => {
+    process.stderr.write(`${redact((e as Error).message)}\n`);
+    process.exit(2);
+  });
+}
