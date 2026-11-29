@@ -20,3 +20,5 @@ Finished one-commit refactor branches (no behaviour change), not yet on main. Qu
 
 ## Next step
 All 8: merge via merge:queue (top-down, gate:fast after each).
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-long-hud16(1) wt-long-hud17(1) wt-long-hud3(1) wt-long-hud4(1) wt-long-hud5(1) wt-long-hud6(1) wt-long-misc11(1) wt-long-scenes14(1).

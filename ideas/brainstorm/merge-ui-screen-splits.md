@@ -23,3 +23,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 ## Next step
 - ui13/14/15/16/17: merge via merge:queue (already queued).
 - ui9: enqueue, then merge via merge:queue.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-long-ui13(1) wt-long-ui14(1) wt-long-ui15(1) wt-long-ui16(1) wt-long-ui17(1) wt-long-ui9(1).

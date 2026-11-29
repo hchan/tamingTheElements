@@ -16,3 +16,5 @@ Unmerged finished branches. None touch src/core, goldens or shared files. Next s
 
 Duplicate: game13 is fully contained in game14 (shared commit 9472c2d3). Drop game13 as redundant once game14 lands (or merge game13 first, then game14 is 1 commit).
 Unqueued: wt-long-fn needs queuing.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-long-fn(1) wt-long-game12(1) wt-long-game13(1) wt-long-game14(2) wt-long-game15(1).

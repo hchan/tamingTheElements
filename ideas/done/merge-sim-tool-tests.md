@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -18,3 +18,5 @@ All branches are 1 commit ahead of main, test-only, none touch src/core, goldens
 | wt-gap-tools20 | 7e999375 | yes | run-match pure helpers | no |
 
 Next step: merge via merge:queue (tools6 needs queueing first).
+
+Shipped: all five branches merged (ahead=0 on 2026-11-28).
