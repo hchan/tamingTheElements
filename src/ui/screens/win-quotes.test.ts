@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOSS_QUOTES, WIN_QUOTES, lossQuote, quoteIndex, winQuote } from './win-quotes';
+import { LOSS_QUOTES, OPPONENT_QUOTES, WIN_QUOTES, lossQuote, quoteIndex, winQuote } from './win-quotes';
 
 const HEROES = ['Curomo', 'Cyclonius', 'Echo', 'Fiara', 'Hyalia', 'Brazgor', 'Glimmaw', 'Durrok', 'Zephra', 'Ouroth', 'Abyssor', 'Vortigal', 'Umbrel', 'Ishimi', 'Kindrel', 'Lavax', 'Morblass', 'Nykra', 'Pax', 'Quarrak', 'Rokcore', 'Sindarosa', 'Treenoc', 'Wispera'];
 
@@ -33,5 +33,37 @@ describe('win quotes', () => {
   it('unknown hero falls back to a generic line', () => {
     expect(winQuote(null, 0)).not.toBe('');
     expect(winQuote('Nobody', 1)).not.toBe('');
+  });
+
+  describe('opponent-keyed quotes', () => {
+    const keys = Object.keys(OPPONENT_QUOTES);
+    it('covers at least 6 distinct pairs with known heroes and short clean lines', () => {
+      expect(keys.length).toBeGreaterThanOrEqual(6);
+      for (const k of keys) {
+        const [w, l] = k.split('>');
+        expect(HEROES).toContain(w);
+        expect(HEROES).toContain(l);
+        for (const t of OPPONENT_QUOTES[k] ?? []) {
+          expect(t.length).toBeLessThanOrEqual(60);
+          expect(t).not.toMatch(/classic|arcade|ruleset|capture/i);
+        }
+      }
+    });
+    it('uses the rival pool deterministically when the pair is known', () => {
+      for (const k of keys) {
+        const [w, l] = k.split('>') as [string, string];
+        for (let s = 0; s < 20; s++) {
+          expect(OPPONENT_QUOTES[k]).toContain(winQuote(w, s, l));
+          expect(winQuote(w, s, l)).toBe(winQuote(w, s, l));
+        }
+      }
+    });
+    it('falls back to the hero pool for unlisted or missing opponents', () => {
+      for (let s = 0; s < 10; s++) {
+        expect(winQuote('Fiara', s, 'Pax')).toBe(winQuote('Fiara', s));
+        expect(winQuote('Fiara', s, null)).toBe(winQuote('Fiara', s));
+        expect(WIN_QUOTES['Fiara']).toContain(winQuote('Fiara', s, 'Pax'));
+      }
+    });
   });
 });

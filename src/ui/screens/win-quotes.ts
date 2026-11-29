@@ -48,9 +48,27 @@ export function quoteIndex(key: string, salt: number, count: number): number {
   return (h >>> 0) % count;
 }
 
-export function winQuote(hero: string | null, salt: number): string {
-  const pool = (hero !== null ? WIN_QUOTES[hero] : undefined) ?? GENERIC;
-  return pool[quoteIndex(hero ?? '', salt, pool.length)] ?? GENERIC[0] ?? '';
+/** Rival lines, keyed `winner>loser`. Used only when the opponent is known; else the hero pool. */
+export const OPPONENT_QUOTES: Readonly<Record<string, readonly string[]>> = {
+  'Fiara>Curomo': ['Steam is just water giving up.', 'The tide ends where I begin.'],
+  'Curomo>Fiara': ['Your fire drowned. Quietly.', 'Even flame must kneel to the tide.'],
+  'Fiara>Treenoc': ['Roots make good kindling.', 'You grow. I burn. Guess which wins.'],
+  'Treenoc>Curomo': ['Thank you for the water.', 'Drink deep. I will grow from it.'],
+  'Lavax>Nykra': ['Your current cooled. So did you.', 'Steam rises. You do not.'],
+  'Nykra>Lavax': ['Even a mountain wears away.', 'Water finds every crack in you.'],
+  'Zephra>Durrok': ['Stone cannot catch the wind.', 'Too slow, digger.'],
+  'Durrok>Zephra': ['Wind cannot move a mountain.', 'Fast, but I was already here.'],
+  'Kindrel>Hyalia': ['Glass cracks in the heat.', 'Your air only fed the spark.'],
+  'Hyalia>Kindrel': ['A breath, and your spark is gone.', 'Sparks need air. I took it.'],
+  'Quarrak>Wispera': ['You cannot haunt a boulder.', 'Light as air. Gone as air.'],
+  'Wispera>Quarrak': ['Stone is heavy. Air is patient.', 'The wind wore you down.'],
+};
+
+export function winQuote(hero: string | null, salt: number, opponent?: string | null): string {
+  const rivalKey = hero !== null && opponent ? `${hero}>${opponent}` : '';
+  const rival = OPPONENT_QUOTES[rivalKey];
+  const pool = rival ?? (hero !== null ? WIN_QUOTES[hero] : undefined) ?? GENERIC;
+  return pool[quoteIndex(rival ? rivalKey : (hero ?? ''), salt, pool.length)] ?? GENERIC[0] ?? '';
 }
 
 export function lossQuote(salt: number): string {
