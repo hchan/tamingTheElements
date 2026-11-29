@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { alreadyMerged, canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, canRevert, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -151,6 +151,13 @@ async function mergeLocked(args: Args): Promise<number> {
     if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; auto-rebased onto main once`);
   }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
+  const delMsg = deletedTestsMessage(args.branch, deleted, tipSubject);
+  if (delMsg) {
+    console.error(`merge:queue: ${delMsg}`);
+    return EXIT_DELETED_TESTS;
+  }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const t0 = Date.now();
   while (gateOnMain(pgrep())) {

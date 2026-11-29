@@ -59,7 +59,7 @@ export function probeArgv(f: string): { argv: string[]; env: Record<string, stri
 export const redmainForbidden = (paths: readonly string[]): string[] => [...new Set([...forbiddenTouched(paths), ...visualTouched(paths)])];
 const EXPECT = /\bexpect(\.soft|\.poll)?\s*\(/;
 const EXTRA_WEAKEN = /\.(skipIf|runIf)\s*\(|\{[^}]*\b(skip|only)\s*:\s*true\b/;
-const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p) || /^tests\/e2e\//.test(p);
+export const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p) || /^tests\/e2e\//.test(p);
 /** Reasons a staged diff (`-U0`) plus deleted file names would fake a green: skip/only/fixme/fails markers, expect( lost in one file, deleted test files. */
 export function weakensTests(diffU0: string, deletedFiles: readonly string[]): string[] {
   const out = addsSkipMarkers(diffU0);
