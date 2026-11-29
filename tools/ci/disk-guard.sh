@@ -17,7 +17,13 @@ set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
 T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
-free_gb() { df -k /System/Volumes/Data | awk 'NR==2{printf "%d", $4/1048576}'; }
+free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
+  if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
+    local v; v=$(head -n 1 "$DISK_GUARD_FREE_SEQ"); [ "$(wc -l < "$DISK_GUARD_FREE_SEQ")" -gt 1 ] && sed -i.bak 1d "$DISK_GUARD_FREE_SEQ"
+    printf '%d' "$v"; return
+  fi
+  df -k /System/Volumes/Data | awk 'NR==2{printf "%d", $4/1048576}'
+}
 used_pct() { df -k /System/Volumes/Data | awk 'NR==2{gsub("%","",$5); printf "%d", $5}'; }
 trend_line() { printf '%s free=%sG used=%s%% worktrees_removed=%s\n' "$1" "$2" "$3" "$4"; }
 if [ "$MODE" = line ]; then trend_line "${NOW_ISO:-}" "${FREE_GB:-}" "${USED_PCT:-}" "${REMOVED:-0}"; exit 0; fi
@@ -28,6 +34,25 @@ log_trend() {  # append this run's line; never let logging fail the guard
   trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
 }
 trap log_trend EXIT
+tier_n=""; tier_t0=0
+tier_due() {  # tier_due <n> <threshold>: should tier n run? Re-checks free space; stops once above the floor (T1).
+  if [ "$MODE" = go ] && [ "$avail" -ge "$T1" ]; then
+    echo "skip tier $1: ${avail}G free is at or above the floor (${T1}G)"; return 1
+  fi
+  [ "$MODE" = report ] || [ "$avail" -lt "$2" ] || return 1
+  tier_n=$1; tier_t0=$SECONDS
+  [ "${DISK_GUARD_STUB_TIERS:-}" = 1 ] && return 1  # test only: time and log the tier, run no cleanup
+  return 0
+}
+tier_done() {  # log this tier's elapsed seconds (stdout + trend log) and re-read free space
+  [ -n "$tier_n" ] || return 0
+  local e=$((SECONDS - tier_t0))
+  echo "tier $tier_n took ${e}s"
+  mkdir -p "$(dirname "$TREND_LOG")" 2>/dev/null
+  printf '%s tier=%s elapsed=%ss\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$e" >> "$TREND_LOG" 2>/dev/null || true
+  tier_n=""; [ "$MODE" = go ] && avail=$(free_gb)
+  return 0
+}
 act() {  # act <description> <command...>; on failure print WHY (the command's own error text)
   local d=$1 out rc; shift
   if [ "$MODE" = go ]; then
@@ -84,7 +109,7 @@ clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modu
 WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{print p" "$2} /^detached/{print p" DETACHED"}' | grep "^$WT/")
 
 # --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
-if [ "$MODE" = report ] || [ "$avail" -lt "$T1" ]; then
+if tier_due 1 "$T1"; then
   echo "== tier 1: merged/clean/idle worktrees"
   kept_done=0
   while read -r p b; do
@@ -106,9 +131,10 @@ if [ "$MODE" = report ] || [ "$avail" -lt "$T1" ]; then
   [ "$kept_done" -gt 0 ] && echo "kept $kept_done worktrees whose idea merged but whose own commits are not in main (owner call)"
   [ "$MODE" = go ] && git -C "$REPO" worktree prune
 fi
+tier_done
 
 # --- tier 2: real node_modules in idle worktrees (APFS clones: frees little, see report) ---
-if [ "$MODE" = report ] || [ "$avail" -lt "$T2" ]; then
+if tier_due 2 "$T2"; then
   echo "== tier 2: real node_modules in idle worktrees"
   for p in "$WT"/*; do
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] || continue
@@ -116,9 +142,10 @@ if [ "$MODE" = report ] || [ "$avail" -lt "$T2" ]; then
     idle "$p" && ! busy "$p" && rmpath "$p/node_modules"
   done
 fi
+tier_done
 
 # --- tier 3: regenerable artefacts + stale scratch ---
-if [ "$MODE" = report ] || [ "$avail" -lt "$T3" ]; then
+if tier_due 3 "$T3"; then
   echo "== tier 3: test-results, dist, playwright artefacts, stale .scratch"
   for p in "$WT"/*; do
     protected "$p" && continue
@@ -131,12 +158,14 @@ if [ "$MODE" = report ] || [ "$avail" -lt "$T3" ]; then
   find "$REPO/.scratch" -mindepth 1 -maxdepth 1 -mtime +3 ! -name nightly-wt ! -name '*.md' 2>/dev/null |
     while read -r s; do rmpath "$s"; done
 fi
+tier_done
 
 # --- tier 4: package-manager and tool caches (all re-downloadable) ---
-if [ "$MODE" = report ] || [ "$avail" -lt "$T4" ]; then
+if tier_due 4 "$T4"; then
   echo "== tier 4: caches"
   act "pnpm store prune ($(du -sh "$HOME/Library/pnpm/store" 2>/dev/null | cut -f1))" sh -c "cd '$REPO' && corepack pnpm store prune"
   command -v pip3 >/dev/null && act "pip cache purge ($(du -sh "$HOME/Library/Caches/pip" 2>/dev/null | cut -f1))" pip3 cache purge
   [ -d "$HOME/Library/Caches/trivy" ] && rmpath "$HOME/Library/Caches/trivy"
 fi
+tier_done
 [ "$MODE" = go ] && echo "free after: $(free_gb)G (was ${avail}G)"
