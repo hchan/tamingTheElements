@@ -44,16 +44,16 @@ describe('earth and water idle aura constants', () => {
     expect(INNER_ALPHA_MAX).toBe(0.35);
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
-  it('halo alpha: earth is scaled down, water is not', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.45 });
-    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(0.9, 9);
-    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.405, 9);
+  it('halo alpha: water 0.7, earth held near 0.55', () => {
+    expect(HALO_SCALE).toEqual({ earth: 0.55 / 0.7 });
+    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(0.7, 9);
+    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.55, 9);
   });
   it('earth part colours and size caps', () => {
     const ps = sweep('earth');
     for (const f of ['grit', 'pebble']) {
       expect(of(ps, f).length, f).toBeGreaterThan(0);
-      expect(new Set(of(ps, f).map((p) => p.color)), f).toEqual(new Set([0x8a7e6a]));
+      expect(new Set(of(ps, f).map((p) => p.color)), f).toEqual(new Set([PIN_EARTH_MUTED]));
     }
     expect(maxOf(of(ps, 'grit'), 'size')).toBeCloseTo(2 * SC + 1, 9);
     expect(maxOf(of(ps, 'pebble'), 'size')).toBeCloseTo(3 * SC + 2, 9);
@@ -74,27 +74,32 @@ describe('earth and water idle aura constants', () => {
     expect(maxOf(of(ps, 'drop'), 'size')).toBeCloseTo(2 * SC + 1, 9);
     expect(maxOf(of(ps, 'puddle'), 'size')).toBeCloseTo(BOX.w * 0.9, 9);
     expect(maxOf(of(ps, 'drop'), 'alpha')).toBeLessThanOrEqual(0.5 + 1e-6);
-    expect(maxOf(of(ps, 'puddle'), 'alpha')).toBeLessThanOrEqual(0.24 + 1e-6);
+    expect(maxOf(of(ps, 'puddle'), 'alpha')).toBeLessThanOrEqual(0.18 + 1e-6);
     expect(maxOf(of(ps, 'ripple'), 'alpha')).toBeLessThanOrEqual(0.3 + 1e-6);
   });
-  it('earth crack and water sheen line alpha caps', () => {
+  it('earth crack (with forks) line alpha cap, no water sheen streak', () => {
     let crack = 0;
     let sheen = 0;
+    let forks = 0;
     for (let age = 0; age < 600; age += 3) {
       for (const el of ['earth', 'water'] as const) {
         const n = idleLines(ELEMENT_IDLE_DEFAULTS[el], BOX, ctx({ age, salt: 7 }), LINES, 0);
         for (let i = 0; i < n; i++) {
           const a = LINES[i * LINE_STRIDE + 4] as number;
           const kind = LINES[i * LINE_STRIDE + 5];
-          if (kind === LineKind.crack) crack = Math.max(crack, a);
+          if (kind === LineKind.crack) {
+            crack = Math.max(crack, a);
+            if (age === 60) forks++;
+          }
           if (kind === LineKind.sheen) sheen = Math.max(sheen, a);
         }
       }
     }
     expect(crack).toBeGreaterThan(0);
     expect(crack).toBeLessThanOrEqual(0.38 * ELEMENT_IDLE_DEFAULTS.earth.amount + 1e-6);
-    expect(sheen).toBeGreaterThan(0);
-    expect(sheen).toBeLessThanOrEqual(0.16 * ELEMENT_IDLE_DEFAULTS.water.amount + 1e-6);
+    // Water no longer draws the vertical sheen streak; earth cracks have 6 trunk segments plus 3 forks.
+    expect(sheen).toBe(0);
+    expect(forks).toBe(9);
   });
 });
 

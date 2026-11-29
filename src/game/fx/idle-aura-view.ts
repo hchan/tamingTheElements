@@ -42,10 +42,10 @@ const LINE_BOOST = 2.4;
  */
 const HALO_W = 2.1;
 const HALO_H = 1.6;
-const HALO_ALPHA = 0.9;
-const HALO_COLOR: Readonly<Record<string, number>> = { fire: 0xff8a2c, air: 0xa8d0ff, earth: 0xe0b050, water: 0x3f8cff, void: 0x9a6bff };
-/** Per-element scale on the halo alpha: the amber earth disc blends with the brown bodies (Treenoc, Rokcore) and reads as a ghost, so it is under half. */
-export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.45 };
+const HALO_ALPHA = 0.7;
+const HALO_COLOR: Readonly<Record<string, number>> = { fire: 0xff8a2c, air: 0xa8d0ff, earth: 0xd09030, water: 0x3f8cff, void: 0x9a6bff };
+/** Per-element scale on the halo alpha: the amber earth disc blends with the brown bodies (Treenoc, Rokcore) and reads as a ghost, so it is held near 0.55 absolute. */
+export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.55 / 0.7 };
 /** Peak alpha of one hero's halo. Pure. */
 export function haloAlpha(element: string, pulse: number, amount: number, dim: number, highContrast: boolean): number {
   return HALO_ALPHA * (HALO_SCALE[element] ?? 1) * pulse * amount * dim * (highContrast ? 0.5 : 1);
@@ -55,7 +55,10 @@ const MAX_HALOS = 4;
 const STAND_STEP = 0.4;
 /** Parts drawn flatter than tall (ground shapes). */
 const FLAT: Readonly<Record<string, number>> = { puddle: 0.3, ripple: 0.3, kick: 0.5, dust: 0.5 };
-const COLOR_OF = [mute(ELEMENT_COLORS.fire), mute(ELEMENT_COLORS.air), 0xb8862e, mute(ELEMENT_COLORS.water), mute(ELEMENT_COLORS.air)];
+/** Earth cracks: a dark burnt-umber core with an amber edge. */
+const CRACK_CORE = 0x6a4a20;
+const CRACK_EDGE = 0xe0a030;
+const COLOR_OF = [mute(ELEMENT_COLORS.fire), mute(ELEMENT_COLORS.air), CRACK_CORE, mute(ELEMENT_COLORS.water), mute(ELEMENT_COLORS.air)];
 
 export interface IdleAuraProbe {
   /** One entry per hero drawn on the last frame. */
@@ -347,9 +350,11 @@ export function mountIdleAuraView(
       const x2 = LINES[o + 2] ?? 0;
       const y2 = LINES[o + 3] ?? 0;
       const col = kind === LineKind.crack ? COLOR_OF[2] ?? 0 : COLOR_OF[kind === LineKind.lick ? 0 : kind === LineKind.sheen ? 3 : 1] ?? 0;
+      const crack = kind === LineKind.crack;
       if (contrastNow) g.lineStyle(4, 0x000000, 0.5 * a).lineBetween(x1, y1, x2, y2);
+      else if (crack) g.lineStyle(12, CRACK_EDGE, a * 0.3).lineBetween(x1, y1, x2, y2);
       else g.lineStyle(kind === LineKind.sheen ? 12 : 9, col, a * 0.3).lineBetween(x1, y1, x2, y2);
-      g.lineStyle(kind === LineKind.sheen ? 5 : 3, col, Math.min(0.95, a)).lineBetween(x1, y1, x2, y2);
+      g.lineStyle(crack ? 6 : kind === LineKind.sheen ? 5 : 3, col, crack ? 0.6 : Math.min(0.95, a)).lineBetween(x1, y1, x2, y2);
     }
   };
 

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: no | size: S | blocked-by: owner look (no code)
 ---
@@ -20,3 +20,7 @@ Acceptance: a written verdict (keep, tune with notes, or revert) added here; no 
 - The idle view's COLOR_OF uses 0xb8862e for earth lines but the particle code uses SEAM and DUST constants; confirm the crack colour reads against a dark floor.
 - Water halo is full strength (0.9) while earth is 0.45: is water too bright next to earth?
 - Water puddle spans 0.9 of the hero width at up to 0.24 alpha: confirm it does not look like a shadow on light floors.
+
+## Verdict (art-director, autoapproved, 2026-11-29): TUNE
+
+Earth: halo alpha 0.405 to 0.55 and amber toward 0xd09030; cracks about 2x thicker (core 6 px, alpha 0.6) in burnt umber 0x6a4a20 with an amber 0xe0a030 edge, each with 3 short forks; dust puffs 1.5x size, two per cycle; grit, pebble and dust tint unified to the muted earth 0xa58962. Water: halo 0.9 to 0.7, puddle alpha cap 0.24 to 0.18, and the thin vertical blue streak (the travelling sheen line, seen on ishimi, nykra, abyssor) removed. Applied in idle-aura.ts, idle-aura-view.ts and the pin test. After-screenshots (rokcore, pax, ishimi, nykra) in ~/claudetmp/verify/auras-after/ show no streak.

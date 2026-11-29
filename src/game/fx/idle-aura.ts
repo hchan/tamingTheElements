@@ -112,6 +112,8 @@ const ASH = 0x6a6560;
 const SMOKE = 0x4a4540;
 const SEAM = 0xb8862e;
 const DUST = 0x8a7e6a;
+/** Earth grit, pebbles and dust share the muted earth tint (one brown family with the halo and the cracks). */
+const EARTH_DUST = mute(ELEMENT_COLORS.earth);
 const LEAF = 0x6f7f45;
 const FROST = 0x9fb4be;
 
@@ -231,7 +233,7 @@ function earthParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: 
   for (let k = 0; k < nG; k++) {
     const l = life(k, s, t, 60, 100, c.reduced);
     const side = hash01(k, s + 70) < 0.5 ? 0.12 : 0.88;
-    i = put(out, i, cap, b.x + side * b.w + (hash01(k, s + 71) - 0.5) * 0.1 * b.w, b.y + (0.3 + 0.7 * l) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'grit', DUST, false, front);
+    i = put(out, i, cap, b.x + side * b.w + (hash01(k, s + 71) - 0.5) * 0.1 * b.w, b.y + (0.3 + 0.7 * l) * b.h, 2 * sc + 1, 0.5 * env(l) * inten, 0, 'grit', EARTH_DUST, false, front);
   }
   if (look.signature === 'fallingLeaves') {
     const n = count(3, c, b, 2);
@@ -245,18 +247,21 @@ function earthParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: 
     const n = count(3, c, b, 3);
     for (let k = 0; k < n; k++) {
       const bob = c.reduced ? 0 : (tri(t / 90 + hash01(k, s + 75)) - 0.5) * 3;
-      i = put(out, i, cap, b.x + (k % 2 === 0 ? -0.08 : 1.08) * b.w, b.y + (0.35 + 0.3 * hash01(k, s + 76)) * b.h + bob, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, front);
+      i = put(out, i, cap, b.x + (k % 2 === 0 ? -0.08 : 1.08) * b.w, b.y + (0.35 + 0.3 * hash01(k, s + 76)) * b.h + bob, 3 * sc + 2, 0.55 * inten, 0, 'pebble', EARTH_DUST, false, front);
     }
   } else if (!c.noGround) {
     const n = count(2, c, b, 2);
     for (let k = 0; k < n; k++) {
       const hop = c.reduced ? 0 : tri(t / 140 + hash01(k, s + 77)) * 1.5;
-      i = put(out, i, cap, cx + (hash01(k, s + 78) - 0.5) * 0.9 * b.w, by - 2 - hop, 3 * sc + 2, 0.55 * inten, 0, 'pebble', DUST, false, false);
+      i = put(out, i, cap, cx + (hash01(k, s + 78) - 0.5) * 0.9 * b.w, by - 2 - hop, 3 * sc + 2, 0.55 * inten, 0, 'pebble', EARTH_DUST, false, false);
     }
   }
   if (!c.noGround && (look.signature === 'rubbleGlow' || look.signature === 'baseDust')) {
-    const l = c.reduced ? 0.5 : (t % 120) / 120;
-    if (l < 0.35) i = put(out, i, cap, cx, by - 3, (6 + l * 30) * sc, 0.3 * (1 - l / 0.35) * inten, 0, 'dust', DUST, false, false);
+    // Two puffs half a cycle apart, each 1.5x the old size.
+    for (let k = 0; k < 2; k++) {
+      const lk = c.reduced ? 0.5 : ((t + k * 60) % 120) / 120;
+      if (lk < 0.35) i = put(out, i, cap, cx + (k === 0 ? -0.18 : 0.18) * b.w, by - 3, (9 + lk * 45) * sc, 0.3 * (1 - lk / 0.35) * inten, 0, 'dust', EARTH_DUST, false, false);
+    }
   }
   return i;
 }
@@ -289,7 +294,7 @@ function waterParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: 
     const l = c.reduced ? 0.4 : ((t / 120) % 1);
     i = put(out, i, cap, fx(mouth[0]) + c.face * l * 0.4 * b.w, b.y + mouth[1] * b.h - l * 0.1 * b.h, (4 + l * 10) * sc, 0.28 * env(l) * inten, 0, 'mist', FROST, false, false);
   }
-  if (!c.noGround) i = put(out, i, cap, cx, by - 2, b.w * 0.9, (0.18 + (c.reduced ? 0 : 0.06 * tri(t / 90))) * inten, 0, 'puddle', COL.water, false, false);
+  if (!c.noGround) i = put(out, i, cap, cx, by - 2, b.w * 0.9, (0.12 + (c.reduced ? 0 : 0.06 * tri(t / 90))) * inten, 0, 'puddle', COL.water, false, false);
   return i;
 }
 
@@ -449,15 +454,14 @@ export function idleLines(look: IdleLook, b: Box, c: IdleCtx, lines: Float32Arra
         const nx = x + (0.12 * b.w) * (1 + hash01(j, s + 120) * 0.4);
         const ny = by - 3 + (hash01(j, s + 121) - 0.3) * 4;
         n = seg(lines, n, cap, x, y, nx, ny, a, LineKind.crack);
+        // Three of the joints fork into a short branch that dips toward the floor.
+        if (j % 2 === 1) {
+          const dir = hash01(j, s + 122) < 0.5 ? -1 : 1;
+          n = seg(lines, n, cap, nx, ny, nx + dir * 0.06 * b.w, ny + 2 + 3 * hash01(j, s + 123), a * 0.8, LineKind.crack);
+        }
         x = nx;
         y = ny;
       }
-    }
-  } else if (el === 'water') {
-    if (!c.reduced && !c.highContrast) {
-      const l = (t / 150) % 1;
-      const x = b.x + (l * 1.2 - 0.1) * b.w;
-      n = seg(lines, n, cap, x, b.y + 0.15 * b.h, x, b.y + 0.85 * b.h, 0.16 * Math.min(1, inten) * sstep(0, 0.15, l) * (1 - sstep(0.85, 1, l)), LineKind.sheen);
     }
   }
   const out = n - start;
