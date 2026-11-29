@@ -27,3 +27,4 @@ Files: src/game/**/weather-particles-view.ts, weather overlay code, Help screen.
 ## Shipped
 - 2026-11-28 (weather-particles-view hook): already wired; `createWeatherParticles` is called by weather-view.ts and ambient-weather-view.ts. Pinned by new tests in weather-particles-view.test.ts (set/no-op/clear, reduced motion makes none, fade and freeze reach every emitter). Remaining: haze blur in real WebGL screenshot.
 - 2026-11-28 (D5 Help text): Help lesson "Changing sky" (src/ui/screens/help-guide.ts) says weather changes during a fight and to watch the SKY badge. Test in help-guide.test.ts. Remaining: overlays, badge, sim phase 2.
+- 2026-11-28 (D1 schedule tests): ambient-weather.test.ts now also pins spell length bounds, blend monotonic within a spell, negative ticks. Remaining view work: weather-particles-view hook, D2 overlays, SKY badge; sim phase 2 and haze screenshot still open.
