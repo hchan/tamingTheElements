@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-18
 ---
 
@@ -21,3 +21,5 @@ A tiny TCP front on the e2e port that holds incoming connections while the previ
 ## Progress (2026-11-27)
 - Done: `tools/ci/e2e-hold-front.ts` (`startHoldFront`: TCP front that retries the upstream and holds client bytes up to `holdMs`), tested by `tests/repo/e2e-hold-front.test.ts` against a real local upstream.
 - Left: wire it into `tools/ci/e2e-server.ts` (front on the public e2e port, vite preview on an internal port from `e2e-port.ts`, Playwright baseURL unchanged), only if the supervisor log still shows restarts. Not wired now because other branches edit e2e-server.ts.
+
+Progress 2026-11-28: moved back to brainstorm; nothing built, no branch or recent commit, only worth building if supervisor restarts persist (the hold-front tool exists but is not wired).

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 sim: no | size: small | blocked-by: none
 ---
@@ -18,3 +18,5 @@ Screenshots of stage 1 (Dawn) and stage 7 (Midnight): `.scratch/tour-hour/stage-
 The glow is subtle: the opaque stage panel hides most of it; mainly the title bar and card edge shift hue. The hint line carries it.
 Sim slot: not justified by this view alone; only if the owner wants the hour to change numbers (see archon-luminance-sim-slot).
 Not done: the tint is on the card, not the in-arena backdrop (the arena sky hook is weather-only, driven by Arcade sim state).
+
+Shipped: view work item complete (see Findings). The arena-backdrop tint and any sim slot are separate follow-ups, not part of this idea. Closed 2026-11-28.
