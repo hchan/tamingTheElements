@@ -104,13 +104,16 @@ export interface FrameData {
   readonly startup: number;
   readonly active: number;
   readonly recovery: number;
+  /** False when the ability data has no wind-up, so `startup` is not a measurement; the readout shows n/a. */
+  readonly startupKnown?: boolean;
 }
 
 /** Text for the readout line; `undefined` before any move has been thrown. Total = startup + active + recovery. */
 export function frameDataText(fd: FrameData | undefined): string {
   if (!fd) return 'Last move: none';
   const total = fd.startup + fd.active + fd.recovery;
-  return `Startup ${String(fd.startup)}f / Active ${String(fd.active)}f / Recovery ${String(fd.recovery)}f (total ${String(total)}f)`;
+  const startup = fd.startupKnown === false ? 'n/a' : `${String(fd.startup)}f`;
+  return `Startup ${startup} / Active ${String(fd.active)}f / Recovery ${String(fd.recovery)}f (total ${String(total)}f)`;
 }
 
 // --- Dummy clip recording (separate section) -------------------------------------------------
