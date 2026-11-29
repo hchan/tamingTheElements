@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, isSimBlocked, dryReport, finishedReason, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, isSimBlocked, dryReport, finishedReason, hiddenLine, inflightLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -222,6 +222,7 @@ function main(): number {
       || finishedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects) !== undefined, hold);
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
+    for (const l of inflightLines(claims)) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
