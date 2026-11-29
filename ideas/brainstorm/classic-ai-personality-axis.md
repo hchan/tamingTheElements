@@ -11,3 +11,5 @@ docs/ABILITY-AUDIT.md finding 9: Classic scripted results are identical at 2 and
 Status: not started in tools/sim; Classic scripted agent has no personality draw yet (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress 2026-11-29: not started. The idea requires re-recording the balance baseline (sim data / baselines), which is held while the nightly push is blocked. No edits made; retry once sim work is released.
