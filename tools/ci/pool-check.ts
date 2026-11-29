@@ -172,7 +172,7 @@ export const splitShipped = (r: string | undefined): { done?: string; gated?: st
 /** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
   const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
-  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for ${slug} on main (ideas/brainstorm or ideas/in-progress)` };
+  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for slug "${slug}" on main (searched ideas/in-progress/${slug}.md and ideas/brainstorm/${slug}.md)` };
   if (!sim && isSimBlocked(text)) return { code: EXIT_SIM_BLOCKED, reason: 'idea is Sim-blocked: it is a sim brief, rerun with --sim yes' };
   if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
   return undefined;
@@ -212,14 +212,16 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
   let slug: string | undefined;
   const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i] as string;
+    let a = argv[i] as string;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    if (eq > 0) { argv = [...argv.slice(0, i), a.slice(0, eq), a.slice(eq + 1), ...argv.slice(i + 1)]; a = argv[i] as string; }
     if (a === '--files') o.files = list(argv[++i]);
     else if (a === '--shared') o.shared = list(argv[++i]);
     else if (a === '--probe') o.probes = list(argv[++i]);
     else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--force') o.force = true;
-    else if (!a.startsWith('--') && !slug) slug = a;
+    else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
@@ -306,6 +308,8 @@ function main(): number {
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
   const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
+    : !done && !p.force && !p.claim && readOnMain(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
+      ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
   const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
   if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
