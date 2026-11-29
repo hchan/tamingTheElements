@@ -110,6 +110,31 @@ export function dryReport(n: number): string[] {
   return out;
 }
 
+export type HideReason = 'done' | 'sim-held' | 'art';
+export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidden: Record<HideReason, number> }
+
+/** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, and art-class ideas. First matching reason counts. */
+export function partitionNext(
+  cands: readonly { slug: string; cls: IdeaClass }[], isDone: (slug: string) => boolean, simHold: boolean,
+): NextPartition {
+  const out: NextPartition = { shown: [], hidden: { done: 0, 'sim-held': 0, art: 0 } };
+  for (const c of cands) {
+    if (isDone(c.slug)) out.hidden.done++;
+    else if (simHold && c.cls === 'sim') out.hidden['sim-held']++;
+    else if (c.cls === 'art') out.hidden.art++;
+    else out.shown.push(c);
+  }
+  return out;
+}
+
+/** One line: `hidden N: a done, b sim-held, c art` (zero reasons omitted; `hidden 0` when none). */
+export function hiddenLine(h: Record<HideReason, number>): string {
+  const keys = Object.keys(h) as HideReason[];
+  const total = keys.reduce((n, k) => n + h[k], 0);
+  const parts = keys.filter((k) => h[k] > 0).map((k) => `${String(h[k])} ${k}`);
+  return total ? `hidden ${String(total)}: ${parts.join(', ')}` : 'hidden 0';
+}
+
 export type IdeaClass = 'sim' | 'art' | 'epic' | 'small';
 /** Class tag for `--next`: sim beats art beats epic; everything else is small. Reads the front matter `class:` first. */
 export function classifyIdea(text: string): IdeaClass {

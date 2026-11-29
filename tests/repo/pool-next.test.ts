@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, DRY_THRESHOLD, dryReport, launchableIdeas, parseLogArgs, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { appendPoolLog, DRY_THRESHOLD, dryReport, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -30,6 +30,22 @@ describe('pool:check --next', () => {
   it('returns undefined for an empty or fully blocked list', () => {
     expect(pickNext([], () => 0)).toBeUndefined();
     expect(pickNext(parseReady(READY), () => 11)).toBeUndefined();
+  });
+});
+
+describe('pool:check --next filtering', () => {
+  const c = (slug: string, cls: 'sim' | 'art' | 'epic' | 'small') => ({ slug, cls });
+  const all = [c('a', 'small'), c('b', 'sim'), c('d', 'art'), c('e', 'small'), c('f', 'sim')];
+  it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
+    const p = partitionNext(all, (s) => s === 'e', true);
+    expect(p.shown.map((x) => x.slug)).toEqual(['a']);
+    expect(p.hidden).toEqual({ done: 1, 'sim-held': 2, art: 1 });
+    expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
+  });
+  it('keeps sim ideas without a hold and prints hidden 0 when nothing is hidden', () => {
+    const p = partitionNext([c('a', 'small'), c('b', 'sim')], () => false, false);
+    expect(p.shown).toHaveLength(2);
+    expect(hiddenLine(p.hidden)).toBe('hidden 0');
   });
 });
 
