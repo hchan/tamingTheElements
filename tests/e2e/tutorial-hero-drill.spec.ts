@@ -51,6 +51,8 @@ test('hero panel: Details then Practise opens the drill for that hero', async ({
   const details = page.locator('details.heroDetails').first();
   await details.locator('summary.heroDetailsTitle').click();
   await expect(details).toHaveAttribute('open', '');
+  // Practise sits inside the nested "Learn this hero" disclosure.
+  await details.locator('summary.heroLessonTitle').click();
   await details.locator('.heroPractise').click();
   await expect(page).toHaveURL(/#tutorial\?hero=curomo$/);
   await waitForArena(page);
