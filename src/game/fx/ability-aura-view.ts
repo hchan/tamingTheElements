@@ -3,6 +3,7 @@ import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
+import { popWordStyle } from './pop-word-style';
 import { clearOfRectLists, popCeil, popLaneLift } from './pop-lanes';
 import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { easeToward } from '../hud/avoid-rects';
@@ -422,8 +423,9 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
       }
       const look = popLook(age, reduced);
       // SNAG is a pale parchment with a thick dark outline (it was a dim tan that read grey over the lava floor, QA r77).
+      const style = popWordStyle(p.word);
       p.text ??= arena.add
-        .text(p.x, p.y, p.word === 'HEAL' ? `+ ${p.word}` : p.word, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: p.word === 'HEAL' ? '#8fb892' : p.word === SPRAY_POP || p.word === GORE_POP || p.word === HIDE_POP || p.word === COIL_POP || p.word === BREATH_POP ? '#f0b070' : p.word === SKITTER_POP ? '#c4cdc8' : p.word === MEND_POP ? '#c8c48a' : p.word === LURE_POP || p.word === PULL_POP ? '#9fd8cf' : p.word === BELL_POP ? '#c4cdc8' : '#f4e6c0', stroke: '#0a0806', strokeThickness: p.word === 'HEAL' ? 3 : 6 })
+        .text(p.x, p.y, style.label, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
         .setOrigin(0.5, 1)
         .setDepth(DEPTH + 1);
       const head = anchor.get(p.team);
