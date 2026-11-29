@@ -19,7 +19,14 @@ export interface PrecheckStatus {
   readonly finishedAt: string;
   /** Last lines of the gate output, only when it failed. */
   readonly tail?: readonly string[];
+  /** Failing test names/files parsed from the output (capped at PRECHECK_FAILING_MAX), only when it failed. */
+  readonly failing?: readonly string[];
 }
+
+/** Cap for the failing names kept in the precheck status. */
+export const PRECHECK_FAILING_MAX = 20;
+const FAIL_NAME = /^\s*(?:FAIL|\u00d7)\s+(.+?)\s*$/;
+const TSC_NAME = /^(\S+?)\(\d+,\d+\): error (TS\d+)/;
 
 export const precheckPath = (dir: string): string => join(dir, 'nightly-precheck.json');
 
@@ -39,8 +46,28 @@ export function failureLines(r: { stdout: string; stderr: string }, n = PRECHECK
   return (hits.length > 0 ? hits : all).slice(-n);
 }
 
+/** Failing test names (vitest FAIL lines) and tsc error files from a red gate:commit, colour stripped, unique, capped. */
+export function failingNames(r: { stdout: string; stderr: string }, n = PRECHECK_FAILING_MAX): string[] {
+  const out = new Set<string>();
+  for (const l of tailLines(r, Number.MAX_SAFE_INTEGER)) {
+    const f = FAIL_NAME.exec(l);
+    const t = TSC_NAME.exec(l);
+    const name = f ? f[1] : t ? `${t[1] ?? ''} ${t[2] ?? ''}` : '';
+    if (name) out.add(name.slice(0, 200));
+  }
+  return [...out].slice(0, n);
+}
+
+/** One line for the fixer prompt and the needs-human note: the failing names of a red precheck at `sha`, else ''. */
+export function precheckNote(s: PrecheckStatus | undefined, sha: string): string {
+  if (!s || s.pass || s.sha !== sha) return '';
+  const names = s.failing ?? [];
+  return `the 23:00 precheck gate:commit FAILED at ${sha.slice(0, 7)}${names.length ? `: ${names.join('; ')}` : ' (no test names parsed; see nightly-precheck.json tail)'}`;
+}
+
 export function makePrecheck(sha: string, pass: boolean, finishedAt: string, out?: { stdout: string; stderr: string }): PrecheckStatus {
-  return { schema: 1, sha, pass, finishedAt, ...(!pass && out ? { tail: failureLines(out) } : {}) };
+  const failing = !pass && out ? failingNames(out) : [];
+  return { schema: 1, sha, pass, finishedAt, ...(!pass && out ? { tail: failureLines(out) } : {}), ...(failing.length ? { failing } : {}) };
 }
 
 export function writePrecheck(dir: string, s: PrecheckStatus): void {
@@ -60,5 +87,6 @@ export function describePrecheck(s: PrecheckStatus | undefined): string[] {
   if (!s) return [];
   const head = `precheck gate:commit at ${s.sha.slice(0, 7)}: ${s.pass ? 'pass' : 'FAIL'}`;
   const tail = s.pass ? [] : (s.tail ?? []).map((l) => `  | ${l}`);
-  return [head, ...tail];
+  const names = !s.pass && s.failing?.length ? [`  failing: ${s.failing.join('; ')}`] : [];
+  return [head, ...names, ...tail];
 }

@@ -1,8 +1,10 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { claudeArgs, claudeFailureFile, claudeFailureWhy } from '../../tools/ci/nightly-fix-logic';
-import { dir, go, status, useHarness } from './nightly-fix-harness';
+import { describePrecheck, failingNames, makePrecheck, writePrecheck } from '../../tools/ci/nightly-precheck';
+import { buildPrompt } from '../../tools/ci/nightly-fix-logic';
+import { dir, go, SHA, status, useHarness } from './nightly-fix-harness';
 
 useHarness();
 const ARGS = claudeArgs('SECRET PROMPT TEXT');
@@ -38,5 +40,20 @@ describe('a failed claude call explains itself', () => {
     const text = readFileSync(join(dir, 'gate', files[0] ?? ''), 'utf8');
     expect(text).toContain('attempt: 1');
     expect(text).toContain('attempt: 2');
+  });
+
+  it('a red precheck names its failing tests in the status line, the prompt and the needs-human note when claude fails', () => {
+    const out = { stdout: ' FAIL  core tests/a.test.ts > x > y\nsrc/b.ts(1,2): error TS2322: bad\n FAIL  core tests/a.test.ts > x > y', stderr: '' };
+    expect(failingNames(out)).toEqual(['core tests/a.test.ts > x > y', 'src/b.ts TS2322']);
+    const pre = makePrecheck(SHA, false, '2026-11-29T23:00:00Z', out);
+    expect(describePrecheck(pre).join('\n')).toContain('failing: core tests/a.test.ts > x > y; src/b.ts TS2322');
+    expect(buildPrompt({ file: 'a.spec.ts', title: 't', message: 'm', tracePath: '' }, 1, '', 'GATENOTE')).toContain('GATENOTE');
+    mkdirSync(join(dir, 'gate'), { recursive: true });
+    writePrecheck(join(dir, 'gate'), pre);
+    go({ claude: { code: 1, stdout: '', stderr: '' } });
+    const b = status().blockers.join(' ');
+    expect(b).toContain('claude failed');
+    expect(b).toContain('precheck gate:commit FAILED');
+    expect(b).toContain('core tests/a.test.ts > x > y');
   });
 });
