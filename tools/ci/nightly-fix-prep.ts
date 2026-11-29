@@ -1,0 +1,192 @@
+// Nightly fix loop, part 1 (prep): status checks, the dry-run printout, the fix worktree, the PC classification retry and the clean-push verdict. Pure move out of nightly-fix-loop.ts; nothing here imports nightly-fix.ts.
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { loadKnownRed } from './known-red';
+import { readStatus } from './nightly-e2e';
+import {
+  blockingReds, buildPrompt, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures,
+  GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
+  type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
+} from './nightly-fix-logic';
+import { errTails, FIX_WT, MERGE_WT, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
+import type { Env, FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
+import { pushCleanNight, readPushStatus } from './nightly-push';
+import { unrecordedFailures } from './nightly-status';
+import { LAUNCH_FLOOR_GB, parseDfGb } from './pool-disk';
+import { redact } from './redact';
+import { tierOf } from './test-tiers';
+
+/** What prepNight hands to attemptAndVerify: the night's state plus the closures both halves share. */
+export interface PrepCtx {
+  d: FixDeps;
+  st: NonNullable<ReturnType<typeof readStatus>>;
+  json: unknown;
+  results: FailureResult[];
+  life: Life;
+  stamp: string;
+  branch: string;
+  startMs: number;
+  fixWt: string;
+  mergeWt: string;
+  sh: (cwd: string, cmd: string, args: string[], timeout?: number, env?: Env) => FixRun;
+  git: (cwd: string, ...a: string[]) => FixRun;
+  done: (pushed: boolean, blockers: string[], force?: FixState, extra?: Partial<FixStatus>) => number;
+  todo: Failure[];
+}
+
+/** Report context of this process's one fix run: the branch name unpushed fixes are kept under (the error tails live in nightly-fix-state.ts). */
+let keptName = '';
+
+/** The collected nightly-results.json, or undefined when missing or unparsable. */
+function readResultsJson(d: FixDeps): unknown {
+  try {
+    return JSON.parse(readFileSync(join(d.statusDir, 'nightly-results.json'), 'utf8')) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The dry run's plan printout: nothing is launched or pushed. */
+function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: string, fixWt: string, mergeWt: string): void {
+    d.out(`nightly:fix dry run for ${sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
+    d.out(`  first: ONE retry of all ${String(failures.length)} distinct red(s) via the router (--pc), then tier: flaky-on-retry and P2 reds never block (no real P0/P1 red = clean push); every real red is worked one at a time, P0/P1 first, with no round cap (stops: green, the 07:00 hard stop, no progress, the night spend cap ${String(NIGHT_SPEND_CAP_USD)} USD at ${String(ROUND_BUDGET_USD)} USD per round)\n`);
+    d.out(`  worktree: git worktree add -B ${branch} ${fixWt} ${sha.slice(0, 7)} (the tested commit; then pnpm install --frozen-lockfile --prefer-offline)\n`);
+    for (const f of failures) {
+      d.out(`--- ${f.file}: ${f.title}\n  claude ${claudeArgs('<prompt>').slice(2).join(' ')}\n  re-run: corepack ${rerunArgs(f.file).join(' ')} (PC only)\n${buildPrompt(f, 1, '')}\n`);
+    }
+    d.out(`  verify: per round merge --no-ff ${branch} onto the tested commit in a detached ${mergeWt} ("${mergeSubject('<what>')}"), conflict-marker grep, the fixed specs re-run on the merged commit (--pc, PC only), corepack pnpm gate:commit, and a FULL e2e of the merged tree when the diff leaves those specs (no round cap; loops until green or the 07:00 hard stop); then merge into local main and, only if everything is green and the night is complete, git push origin <merged sha>:main (no force)\n`);
+}
+
+
+/** Everything before the first fix round. Returns the exit code when the night ends here (nothing to do, dry run, blocked, clean push), else the context for attemptAndVerify. */
+export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: FailureResult[], life: Life): PrepCtx | number {
+  const st = readStatus(d.statusDir);
+  if (!shouldRun(st) || !st) {
+    d.out(`nightly:fix: nothing to do (${st ? `${st.state}, ${String(st.unrecorded.length)} unrecorded` : 'no status'})\n`);
+    return 0;
+  }
+  if (!statusUsable(st, d.now().getTime(), opts.notBefore)) {
+    d.out('nightly:fix: the status is stale or was not collected by this run; nothing to do\n');
+    return 0;
+  }
+  if (!dry && readFixStatus(d.statusDir)?.sha === st.sha) {
+    d.out(`nightly:fix: ${st.sha.slice(0, 7)} was already handled (see nightly:status)\n`);
+    return 0;
+  }
+  const json = readResultsJson(d);
+  const failures = extractFailures(json, dedupeRefs(st.unrecorded));
+  const fixWt = resolve(d.repo, FIX_WT);
+  const mergeWt = resolve(d.repo, MERGE_WT);
+  const startMs = opts.startMs ?? d.now().getTime();
+  const stamp = localDay(new Date(startMs)); // local date of the night (branch names and spend key)
+  const branch = `nightly-fix/${stamp}`;
+  life.branch = branch;
+  keptName = `nightly-fix-kept/${stamp}`;
+  errTails.clear();
+  for (const f of failures) errTails.set(`${f.file}\0${f.title}`, errorTail(f.message));
+  const done = (pushed: boolean, blockers: string[], force?: FixState, extra?: Partial<FixStatus>): number => {
+    // Whenever the fixes stay on a local branch (life.keep), the status names it.
+    writeFixStatus(d, st.sha, results, pushed, blockers, force, { ...(life.keep && keptName ? { keptBranch: keptName } : {}), ...extra });
+    return 0;
+  };
+  if (dry) {
+    printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
+    return 0;
+  }
+  const sh = (cwd: string, cmd: string, args: string[], timeout?: number, env: Env = d.env): FixRun => d.run(cmd, args, cwd, env, timeout);
+  const git = (cwd: string, ...a: string[]): FixRun => sh(cwd, 'git', a);
+  /** Why prep failed: the step, its exit or timeout and the last 2 output lines (redacted). Empty when prep succeeded. */
+  const stepWhy = (step: string, r: FixRun): string => {
+    const how = r.timedOut ? 'timed out' : `exit ${String(r.code)}`;
+    const tail = redact(`${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 300);
+    return `${step} ${how}${tail ? `: ${tail}` : ''}`;
+  };
+  /** Disk gate before creating a worktree (about 1.1 GB each): run the in-repo disk guard when under the floor; still under = `blocked: disk`. */
+  const diskBlocked = (): string => {
+    const before = parseDfGb(sh(d.repo, 'df', ['-Pk', d.repo]).stdout);
+    if (before === undefined || before >= LAUNCH_FLOOR_GB) return '';
+    sh(d.repo, 'bash', ['tools/ci/disk-guard.sh', 'go']);
+    const after = parseDfGb(sh(d.repo, 'df', ['-Pk', d.repo]).stdout);
+    if (after === undefined || after >= LAUNCH_FLOOR_GB) return '';
+    return `blocked: disk (${after.toFixed(1)} GB free after disk-guard, floor ${String(LAUNCH_FLOOR_GB)} GB)`;
+  };
+  const prep = (wt: string, br: string): string => {
+    const disk = diskBlocked();
+    if (disk) return disk;
+    // Reuse the one fix worktree (and its node_modules) from an earlier night: reset it onto the tested commit instead of remove + add (about 1.1 GB each).
+    const reused = existsSync(join(wt, '.git')) && git(wt, 'reset', '--hard').code === 0 && git(wt, 'clean', '-fd').code === 0 && git(wt, 'checkout', '-f', '-B', br, st.sha).code === 0;
+    let add: FixRun = { code: 0, stdout: '', stderr: '' };
+    if (!reused) {
+    // Self-heal, own scratch only: a locked worktree needs --force twice; a dir that git no longer knows is deleted; stale records are pruned.
+    git(d.repo, 'worktree', 'remove', '--force', '--force', wt);
+    rmSync(wt, { recursive: true, force: true });
+    git(d.repo, 'worktree', 'prune');
+    add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+    }
+    if (!reused && add.code !== 0) {
+      // `-B` refuses a branch that another worktree (e.g. a left-over at a different path) still has checked out: free our own branch only.
+      const list = git(d.repo, 'worktree', 'list', '--porcelain').stdout.split(/\n\n+/);
+      for (const rec of list) {
+        const path = /^worktree (.+)$/m.exec(rec)?.[1];
+        if (path && resolve(path) !== resolve(d.repo) && new RegExp(`^branch refs/heads/${br}$`, 'm').test(rec)) {
+          git(d.repo, 'worktree', 'remove', '--force', '--force', path);
+        }
+      }
+      git(d.repo, 'worktree', 'prune');
+      rmSync(wt, { recursive: true, force: true });
+      const retry = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+      add = retry.code === 0 ? retry : { ...add, stderr: `${add.stderr}\n${retry.stderr}`, stdout: `${add.stdout}\n${retry.stdout}` };
+    }
+    if (add.code !== 0) return stepWhy('git worktree add', add);
+    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
+    if (inst.code !== 0 && !inst.timedOut) inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+    return inst.code === 0 ? '' : stepWhy('pnpm install', inst);
+  };
+
+  if (git(d.repo, 'fetch', 'origin', 'main').code !== 0) return done(false, ['git fetch failed']);
+  git(d.repo, 'rev-parse', 'origin/main');
+  // The tested commit T need not be on origin/main (main may be ahead of it locally); only a fast-forward T..M push is possible.
+  const shaOnOrigin = git(d.repo, 'merge-base', '--is-ancestor', 'origin/main', st.sha).code === 0;
+  if (!shaOnOrigin) return done(false, ['origin/main is not an ancestor of the tested commit (diverged); no fast-forward push, fix locally']);
+  life.tip = st.sha;
+  life.prepared = true;
+  const prepWhy = prep(fixWt, branch);
+  if (prepWhy) return done(false, [prepWhy.startsWith('blocked: disk') ? prepWhy : `could not prepare the fix worktree: ${prepWhy}`]);
+  const active = unrecordedFailures(st.failed, loadKnownRed(fixWt));
+  const stillRed = failures.filter((f) => active.some((a) => a.file === f.file && a.title === f.title));
+  if (stillRed.length === 0) return done(false, ['every failure is already recorded in known-red.json on the tested commit']);
+
+  // Classify before fixing: one retry of all distinct unrecorded reds on the PC (never the Mac), then tier.
+  const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
+  rmSync(retryJson, { force: true });
+  const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
+  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), { ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson });
+  let retry: RetryOutcome;
+  if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
+  else {
+    try {
+      retry = { kind: 'ran', json: JSON.parse(readFileSync(retryJson, 'utf8')) as unknown };
+    } catch {
+      retry = { kind: 'stopped', reason: 'the retry left no results.json' };
+    }
+  }
+  const classified = classifyReds(stillRed, retry, (t) => tierOf(t.file, t.title));
+  const firstSeen = stamp;
+  const record = (c: ClassifiedRed): void => {
+    const note = c.cls === 'real' ? c.reason : `${c.reason}; proposed: ${knownRedProposal(c, firstSeen)}`;
+    results.push({ file: c.file, title: c.title, outcome: c.cls === 'flaky-on-retry' ? 'flaky' : c.cls === 'p2-record' ? 'p2-record' : c.cls === 'real' ? 'unfixed' : 'needs-human', rounds: 0, reason: redact(note).slice(0, 300) });
+  };
+  for (const c of classified) if (c.cls !== 'real') record(c);
+  const verdict = redsVerdict(classified);
+  if (verdict === 'clean-push') {
+    // Nothing blocks: the clean-night push (WP1) on the tested commit, with the classified reds no longer counted as unrecorded.
+    const pushed = pushCleanNight(d, { ...st, unrecorded: [] }, startMs) === 0 && readPushStatus(d.statusDir)?.pushed === true;
+    return done(pushed, pushed ? [] : [...(readPushStatus(d.statusDir)?.blockers ?? ['clean-night push blocked'])]);
+  }
+  if (classified.some((c) => c.cls === 'unclassified')) {
+    for (const c of blockingReds(classified)) if (c.cls === 'real') record(c);
+    return done(false, ['the classification retry could not run; reds treated as real, nothing pushed, no rounds']);
+  }
+  const todo = byTier(stillRed, (t) => tierOf(t.file, t.title)).filter((f) => classified.some((c) => c.cls === 'real' && c.file === f.file && c.title === f.title));
+  return { d, st, json, results, life, stamp, branch, startMs, fixWt, mergeWt, sh, git, done, todo };
+}
