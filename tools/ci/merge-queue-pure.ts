@@ -78,7 +78,22 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   const lint = changed.filter((p) => /\.(ts|tsx|mts|cjs|js|mjs)$/.test(p) && exists(p));
   const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
+  const ratchets = ratchetTestsFor(changed);
+  if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
   return steps;
+}
+
+/** Changed-path prefix -> the fast tests/repo ratchets it can break (a new e2e spec once broke three of them past the cheap check). */
+export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
+  [/^src\//, ['tests/repo/file-size.test.ts']],
+  [/^docs\/REPO-MAP\.md$/, ['tests/repo/repo-map.test.ts']],
+];
+
+export function ratchetTestsFor(changed: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
+  return [...out];
 }
 
 /** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
