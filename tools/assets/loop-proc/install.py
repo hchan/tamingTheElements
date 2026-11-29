@@ -1,7 +1,7 @@
 """Install the art-director-approved procedural roster24 loop strips into public/assets/img/fx/loop/.
 
 Run: ~/claudetmp/venv/bin/python -I tools/assets/loop-proc/install.py   (from the worktree root)
-Reads tools/assets/loop-proc/strips/<name>.png (1024x128, 8 frames of 128), requires an art-director approval row
+(cinderSpray moved to cinder_r1012.py, 2026-11-29.) Reads tools/assets/loop-proc/strips/<name>.png (1024x128, 8 frames of 128), requires an art-director approval row
 "loop_<name>" in approval.json (approved file name, beats_shipped true), rescales every frame to 160x160 in premultiplied
 space (the 1280x160 strip size the manifest rows and projectile-view.ts expect; no manifest change), writes
 public/assets/img/fx/loop/<name>Loop.png and tools/assets/loop-proc/provenance.json (strip and output sha256, pinned by
@@ -18,7 +18,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[3]
 HERE = ROOT / "tools/assets/loop-proc"
 OUT = ROOT / "public/assets/img/fx/loop"
-NAMES = ["cinderSpray", "sporeBurst", "stingingFilament", "boulderRoll", "abyssalPull"]
+NAMES = ["sporeBurst", "stingingFilament", "boulderRoll", "abyssalPull"]
 N, SRC_F, F = 8, 128, 160
 
 
