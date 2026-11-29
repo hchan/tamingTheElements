@@ -111,9 +111,16 @@ describe('pool-check', () => {
     expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:sim', 'epicy:epic', 'plain:small', 'simmy:sim']);
     expect(nextOutput(undefined, out)).toContain('candidate simmy [sim]');
     const g = () => 'abc Merge s (wp)\n';
-    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toMatch(/\(shipped\)/); // stale brainstorm file, implementing merge
+    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toBeUndefined();
     expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md' || p === 'ideas/done/s.md')).toMatch(/done file/);
     expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
+  });
+
+  it('evidence/slice merges naming an open brainstorm idea stay not-done', () => {
+    const here = (p: string): boolean => p === 'ideas/brainstorm/chat-lobby.md';
+    expect(doneReason('chat-lobby', [], () => 'abc Merge chat-lobby evidence note (chat-lobby)\n', here)).toBeUndefined();
+    const b = (p: string): boolean => p === 'ideas/brainstorm/support-bench-hud.md';
+    expect(doneReason('support-bench-hud', [], () => 'abc Merge bench support event adapter (support-bench-hud)\n', b)).toBeUndefined();
   });
 
   it('a filing merge does not count as shipping the slug (doneReason and shippedReason)', () => {
