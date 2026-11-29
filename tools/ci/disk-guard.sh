@@ -107,6 +107,9 @@ lock_state() {  # lock_state <lock reason text|empty>: "none" (not locked), "sta
 lock_reason() {  # the lock line of worktree $1 after "locked" (a bare "locked" gives "-"), empty when not locked
   git -C "$REPO" worktree list --porcelain | awk -v w="worktree $1" '$0==w{f=1;next} f&&/^$/{exit} f&&/^locked/{sub(/^locked ?/,""); print ($0==""?"-":$0); exit}'
 }
+# A lock naming a long-lived coordinator pid says nothing about the worktree: treat a lock as live only when a file
+# changed in the last LOCK_LIVE_MIN minutes (a process with the worktree as cwd is `busy`, checked separately).
+lock_recent() { [ -n "$(find "$1" -mmin -"${LOCK_LIVE_MIN:-30}" -not -path '*/node_modules/*' -not -path '*/.git/*' -print -quit 2>/dev/null)" ]; }
 if [ "$MODE" = lockstate ]; then lock_state "${2:-}"; exit 0; fi  # test only
 # `disk-guard.sh try <description> <command...>` runs one action as in mode go (for the failure-message test).
 if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; exit 0; fi
@@ -185,7 +188,8 @@ tier1() {
     ! busy "$p" && clean "$p" || continue
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
     case "$(lock_state "$(lock_reason "$p")")" in
-      live) echo "skip locked worktree (owner pid alive): $p"; continue;;
+      live) if lock_recent "$p"; then echo "skip locked worktree (owner pid alive, changed in last ${LOCK_LIVE_MIN:-30} min): $p"; continue; fi
+        act "git worktree unlock $p (lock pid alive but worktree idle)" git -C "$REPO" worktree unlock "$p";;
       stale) act "git worktree unlock $p (stale lock)" git -C "$REPO" worktree unlock "$p";;
     esac
     act "git worktree remove $p ($b)" git -C "$REPO" worktree remove --force "$p"
