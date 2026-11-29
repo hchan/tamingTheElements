@@ -57,3 +57,9 @@ Stack: `pickAndReady` (online-result.spec.ts:157) called from `startMatch` (:140
 ## Ask for the backend session
 
 Nothing proven yet. If the 11-29 06:00 run still shows `Received: 109.9...` the cause is client-side. If it shows other errors (timeouts on "Opponent found", result not agreed, no RESULT_ACK), those are the relay-side evidence to look at; raw arrivals and match ids would then come from a live run (`tools/live-match.ts`, address from env only).
+
+## Follow-up check (2026-11-28, evidence slice)
+
+- Both layout fixes (`ba109630b` via merge `ec598eade`, and `6aacfcc02`) are ancestors of current main; the DOM test for the hidden quick-match intro (`online-quick-screen.dom.test.ts`) is already in. No further client-side cause found for the `109.9` top offset, so no new code or failing-first test was needed.
+- Raw nightly data (`tte-gate/`) is not reachable from this worktree; the table above is the only record. Still open: read the 2026-11-29 06:00 result. Green means closed; a different error on these 8 titles is the relay-side evidence to hand over.
+- Backend session: nothing to send now (no arrival counts, match ids or RESULT_ACK gaps exist for these reds).
