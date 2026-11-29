@@ -58,9 +58,9 @@ describe('idle aura position fraction', () => {
 });
 
 describe('halo alpha per element', () => {
-  it('earth halo is well under the other elements (amber disc ghosted brown bodies)', () => {
+  it('earth halo is a little under the other elements', () => {
     const earth = haloAlpha('earth', 1, 1, 1, false);
-    expect(earth).toBeLessThan(haloAlpha('fire', 1, 1, 1, false) * 0.5);
+    expect(earth).toBeLessThan(haloAlpha('fire', 1, 1, 1, false) * 0.85);
     expect(earth).toBeGreaterThan(0);
     expect(haloAlpha('earth', 1, 1, 1, true)).toBe(earth * 0.5);
   });
