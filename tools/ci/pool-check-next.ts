@@ -190,3 +190,23 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
   }
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${e.keys.sort().join(',')} (${e.worktree})`);
 }
+
+export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim' | 'backend';
+const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
+
+/** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
+export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
+  if (ctx.isDone(i.slug) || /^status:\s*done\b/m.test(i.text)) return 'done';
+  if (ctx.running.has(i.slug)) return 'running';
+  if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
+  if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';
+  if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim';
+  if (BACKEND_RE.test(i.text)) return 'backend';
+  return undefined;
+}
+
+/** `blocked <slug>: <reason>` lines for blocked ideas, sorted by slug, capped at `max` with a `+N more` footer. */
+export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof blockerOf>[1], max = 40): string[] {
+  const rows = ideas.flatMap((i) => { const b = blockerOf(i, ctx); return b ? [`blocked ${i.slug}: ${b}`] : []; }).sort();
+  return rows.length > max ? [...rows.slice(0, max), `blocked +${String(rows.length - max)} more`] : rows;
+}

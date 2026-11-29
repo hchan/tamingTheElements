@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -237,6 +237,12 @@ function main(): number {
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);
+    const bsDir = join(top, 'ideas/brainstorm');
+    const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
+    const shown = new Set(part.shown.map((c) => c.slug));
+    const running = new Set([...claims.values()].map((c) => c.slug));
+    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync) !== undefined || shippedReason(slug, text, subjects) !== undefined;
+    for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
