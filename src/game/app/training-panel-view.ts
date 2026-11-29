@@ -1,5 +1,7 @@
 import {
   applyTrainingPanelAction,
+  frameDataText,
+  type FrameData,
   trainingPanelRows,
   type TrainingPanelAction,
   type TrainingPanelRow,
@@ -13,6 +15,8 @@ export interface TrainingPanelHandle {
   state(): TrainingPanelState;
   /** Apply an action as a button press would (keyboard shortcuts reuse this). */
   dispatch(action: TrainingPanelAction): void;
+  /** Show the phases of the last move (undefined clears it). */
+  setFrameData(fd: FrameData | undefined): void;
 }
 
 export interface TrainingPanelOptions {
@@ -34,6 +38,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Training options');
   let state = o.initial;
+  let frameData: FrameData | undefined;
 
   function render(): void {
     const active = document.activeElement;
@@ -48,7 +53,15 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
         if (row.id === focused) queueMicrotask(() => { b.focus(); });
         return b;
       }),
+      frameLine(),
     );
+  }
+
+  function frameLine(): HTMLElement {
+    const p = el('div', 'trainingFrameData', frameDataText(frameData));
+    p.dataset.row = 'frameData';
+    p.setAttribute('role', 'status');
+    return p;
   }
 
   function dispatch(action: TrainingPanelAction): void {
@@ -61,5 +74,13 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   }
 
   render();
-  return { root, state: () => state, dispatch };
+  return {
+    root,
+    state: () => state,
+    dispatch,
+    setFrameData(fd) {
+      frameData = fd;
+      render();
+    },
+  };
 }

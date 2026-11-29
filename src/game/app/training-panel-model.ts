@@ -89,3 +89,19 @@ export function applyTrainingPanelAction(
     }
   }
 }
+
+// --- Frame data readout (separate section) ---------------------------------------------------
+
+/** Ticks (50 Hz) of one move's phases. Supplied by the training scene from the sim; this module stays pure. */
+export interface FrameData {
+  readonly startup: number;
+  readonly active: number;
+  readonly recovery: number;
+}
+
+/** Text for the readout line; `undefined` before any move has been thrown. Total = startup + active + recovery. */
+export function frameDataText(fd: FrameData | undefined): string {
+  if (!fd) return 'Last move: none';
+  const total = fd.startup + fd.active + fd.recovery;
+  return `Startup ${String(fd.startup)}f / Active ${String(fd.active)}f / Recovery ${String(fd.recovery)}f (total ${String(total)}f)`;
+}
