@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt } from './ambient-weather';
-import { CastDuck, STATE_INTENSITY, ambientWeight } from './ambient-weather-view';
+import { CastDuck, PHASE_FADE_MS, PhaseFade, STATE_INTENSITY, ambientWeight } from './ambient-weather-view';
 
 /** First tick (after the opening clear) where water's ambient is a non-clear state. */
 function firstRainTick(seed: number): number {
@@ -17,6 +17,20 @@ describe('ambientWeight', () => {
     expect(ambientWeight(mid, false)).toBeCloseTo(STATE_INTENSITY[mid.state] / BLEND_FULL / 2);
     expect(ambientWeight(mid, true)).toBe(STATE_INTENSITY[mid.state] / BLEND_FULL);
     expect(ambientWeight(ambientAt('water', 3, 0), false)).toBe(0);
+  });
+});
+
+describe('PhaseFade (phase transitions)', () => {
+  it('eases in over PHASE_FADE_MS, eases out when inactive, and snaps under reduced motion', () => {
+    const f = new PhaseFade();
+    expect(f.step(0, true, false)).toBe(0);
+    expect(f.step(PHASE_FADE_MS / 2, true, false)).toBe(BLEND_FULL / 2);
+    expect(f.step(PHASE_FADE_MS, true, false)).toBe(BLEND_FULL);
+    expect(f.step(PHASE_FADE_MS / 4, false, false)).toBe(BLEND_FULL * 0.75);
+    expect(f.step(PHASE_FADE_MS, false, false)).toBe(0);
+    expect(f.step(16, true, true)).toBe(BLEND_FULL);
+    expect(f.step(16, false, true)).toBe(0);
+    expect(f.step(Number.NaN, true, false)).toBe(BLEND_FULL);
   });
 });
 
