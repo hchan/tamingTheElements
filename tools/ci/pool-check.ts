@@ -1,7 +1,7 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
- * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug>` lines for launchable brainstorm ideas (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
+ * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
-import { dryReport, launchableIdeas, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, dryReport, type IdeaClass, launchableIdeas, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -103,7 +103,10 @@ export type Git = (args: string[]) => string;
 export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean): string | undefined {
   if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
   const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l));
-  if (merges.length) return `merge on main: ${merges[0]}`;
+  if (merges.length) {
+    const kind = exists(`ideas/brainstorm/${slug}.md`) ? 'recorded findings only, idea still in brainstorm' : 'shipped';
+    return `merge on main (${kind}): ${merges[0]}`;
+  }
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
 }
@@ -120,18 +123,27 @@ export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (re
 }
 
 /** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
-export function nextOutput(ready: string | undefined, candidates: readonly string[]): string {
+export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass })[]): string {
   if (ready) return ready;
-  return candidates.length ? candidates.map((s) => `candidate ${s}`).join('\n') : 'none';
+  const line = (c: string | { slug: string; cls: IdeaClass }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]`);
+  return candidates.length ? candidates.map(line).join('\n') : 'none';
 }
 
 /** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
 export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean): string[] {
+  return classedCandidates(top, claims, simHold).map((c) => c.slug);
+}
+
+/** Like brainstormCandidates, minus slugs `skip` rejects (done / ghost / sim-blocked), each with its class tag. */
+export function classedCandidates(
+  top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean, skip: (slug: string) => boolean = () => false,
+): { slug: string; cls: IdeaClass }[] {
   const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
   const bs = names(join(top, 'ideas/brainstorm')).map((slug) => ({ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }));
   const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
   const claimed = new Set([...claims.values()].map((c) => c.slug));
-  return launchableIdeas(bs, taken, claimed, simHold);
+  const text = new Map(bs.map((i) => [i.slug, i.text]));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? '') }));
 }
 
 const readOnMain =(rel: string): string | undefined => {
@@ -190,7 +202,10 @@ function main(): number {
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
-    const cands = brainstormCandidates(top, claims, simHoldActive(top));
+    const hold = simHoldActive(top);
+    const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
+    const cands = classedCandidates(top, claims, hold,
+      (slug) => doneReason(slug, [], git, existsSync) !== undefined || ideaGate(slug, false, hold, readTop) !== undefined);
     console.log(nextOutput(undefined, cands));
     return cands.length ? 0 : 1;
   }

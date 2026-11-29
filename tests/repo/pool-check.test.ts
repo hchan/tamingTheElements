@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
-  brainstormCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -73,6 +73,21 @@ describe('pool-check', () => {
     const none = brainstormCandidates(top, readClaims(root, T0), false);
     expect(none).toEqual([]);
     expect(nextOutput(undefined, none)).toBe('none');
+  });
+
+  it('--next skips done/ghost/sim-blocked candidates and tags classes; exit 10 says findings-only vs shipped', () => {
+    const top = join(root, 'repo2');
+    mkdirSync(join(top, 'ideas/brainstorm'), { recursive: true });
+    const w = (s: string, t: string): void => { writeFileSync(join(top, "ideas/brainstorm", `${s}.md`), t); };
+    w('merged-one', '# m\nsmall\n'); w('simmy', '# s\nbumps SIM_VERSION\n'); w('arty', '# a\nnew sprite pass\n');
+    w('epicy', '# e\nan epic theme\n'); w('plain', '# p\nfix a typo\n'); w('blocked', '# b\n\n## Sim-blocked\nyes\n');
+    const skip = (s: string) => doneReason(s, [], () => (s === 'merged-one' ? 'abc Merge merged-one (wp)\n' : ''), () => false) !== undefined;
+    const out = classedCandidates(top, new Map(), false, skip);
+    expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:small', 'epicy:epic', 'plain:small', 'simmy:sim']);
+    expect(nextOutput(undefined, out)).toContain('candidate simmy [sim]');
+    const g = () => 'abc Merge s (wp)\n';
+    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toMatch(/findings only.*brainstorm/);
+    expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
   });
 
   it('parseArgs', () => {
