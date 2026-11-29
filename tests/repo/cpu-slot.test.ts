@@ -2,15 +2,16 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, main, shouldWaitForLoad, slotCount, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
 let root: string;
+let t = Date.now();
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const wait = (over: Partial<SlotWait> = {}): SlotWait => {
-  let t = Date.now();
+  t = Date.now();
   return { root, slots: 1, pollMs: 10, timeoutMs: 1000, load: () => 0, cap: 10, now: () => t, sleep: (ms) => { t += ms; return Promise.resolve(); }, ...over };
 };
 const node = (code: string): string[] => ['--', process.execPath, '-e', code];
@@ -29,6 +30,29 @@ describe('cpu-slot', () => {
     const second = await acquireSlot(wait({ sleep: () => { if (++polls === 3) releaseLock({ root }, 'cpu-slot-1'); return Promise.resolve(); } }), 'b');
     expect(polls).toBe(3);
     expect(second).toBe('cpu-slot-1');
+  });
+
+  it('a waiting caller logs queue position and waited seconds, throttled, and drops its ticket', async () => {
+    await acquireSlot(wait(), 'a');
+    const lines: string[] = [];
+    let polls = 0;
+    const got = await acquireSlot(wait({ pollMs: 10_000, timeoutMs: 100_000, logEveryMs: 30_000, log: (m) => lines.push(m),
+      sleep: () => { if (++polls === 7) releaseLock({ root }, 'cpu-slot-1'); t += 10_000; return Promise.resolve(); }, now: () => t }), 'b');
+    expect(got).toBe('cpu-slot-1');
+    expect(lines).toHaveLength(3);
+    expect(lines[0]).toContain('queue position 1 of 1');
+    expect(lines[0]).toContain('waited 0s');
+    expect(lines[1]).toContain('waited 30s');
+    expect(lockHolder({ root }, `cpu-wait-${String(process.pid)}`)).toBeUndefined();
+  });
+
+  it('queue position counts live earlier waiters; message names the reason', () => {
+    expect(queuePosition(root, process.pid)).toEqual({ pos: 1, total: 0 });
+    acquireLock({ root }, `cpu-wait-${String(process.pid)}`, makeOwner('x', 5));
+    expect(queuePosition(root, process.pid)).toEqual({ pos: 1, total: 1 });
+    expect(waitMessage(2, 3, 61_000, 9, 4)).toContain('load1 9.0 > cap 4.0');
+    expect(waitMessage(2, 3, 61_000, 1, 4)).toContain('all slots held');
+    expect(waitMessage(2, 3, 61_000, 1, 4)).toContain('waited 61s');
   });
 
   it('times out (undefined) when the slot stays held', async () => {
