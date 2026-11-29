@@ -5,11 +5,11 @@
  * pass-through. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand } from './browser-slot';
-import { acquireLock, makeOwner, releaseLock } from './gate-locks';
+import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
 export const CPU_POLL_MS = 10_000;
@@ -42,21 +42,61 @@ export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number }
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+  /** Wait-progress sink (stderr in main); omitted in most tests. */
+  log?: (msg: string) => void; logEveryMs?: number }
+
+export const WAIT_LOG_MS = 30_000;
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+/** 1-based queue position of `pid` among live waiters (wait tickets `cpu-wait-<pid>`), ordered by start time then pid. */
+export function queuePosition(root: string, pid: number): { pos: number; total: number } {
+  const w: { pid: number; at: number }[] = [];
+  for (const f of readdirSync(root)) {
+    const m = /^cpu-wait-(\d+)\.lock$/.exec(f);
+    const o = m ? lockHolder({ root }, f.replace(/\.lock$/, '')) : undefined;
+    if (o && alive(o.pid)) w.push({ pid: o.pid, at: o.startedAt });
+  }
+  w.sort((a, b) => a.at - b.at || a.pid - b.pid);
+  const i = w.findIndex((x) => x.pid === pid);
+  return { pos: i < 0 ? w.length + 1 : i + 1, total: w.length };
+}
+
+/** One progress line: queue position, wait so far, why (slots held or load). */
+export function waitMessage(pos: number, total: number, waitedMs: number, load: number, cap: number): string {
+  const why = shouldWaitForLoad(load, cap) ? `load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}` : 'all slots held';
+  return `cpu-slot: waiting, queue position ${String(pos)} of ${String(total)}, waited ${String(Math.round(waitedMs / 1000))}s (${why})`;
+}
 
 /** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
   const opts = { root: w.root, maxAgeMs: 4 * 3600_000 };
-  const deadline = w.now() + w.timeoutMs;
-  for (;;) {
-    if (!shouldWaitForLoad(w.load(), w.cap)) {
-      for (let i = 1; i <= w.slots; i++) {
-        const name = `cpu-slot-${String(i)}`;
-        if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
+  const start = w.now();
+  const deadline = start + w.timeoutMs;
+  const ticket = `cpu-wait-${String(process.pid)}`;
+  let ticketed = false;
+  let lastLog = -Infinity;
+  try {
+    for (;;) {
+      if (!shouldWaitForLoad(w.load(), w.cap)) {
+        for (let i = 1; i <= w.slots; i++) {
+          const name = `cpu-slot-${String(i)}`;
+          if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
+        }
       }
+      if (w.now() >= deadline) return undefined;
+      if (w.log) {
+        if (!ticketed) ticketed = acquireLock(opts, ticket, makeOwner(cmd, start));
+        if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
+          lastLog = w.now();
+          const q = queuePosition(w.root, process.pid);
+          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap));
+        }
+      }
+      await w.sleep(w.pollMs);
     }
-    if (w.now() >= deadline) return undefined;
-    await w.sleep(w.pollMs);
+  } finally {
+    if (ticketed) releaseLock(opts, ticket);
   }
 }
 
@@ -89,6 +129,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log: (m) => process.stderr.write(m + '\n'),
   }, cmd.join(' '));
   if (!name) {
     process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n' + MANUAL_FALLBACK + '\n');
