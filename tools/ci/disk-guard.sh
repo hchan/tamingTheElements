@@ -6,6 +6,9 @@
 # Env overrides: T1_GB=60 T3_GB=40 T4_GB=25 RATE_GB=15 IDLE_MIN=60
 # Tiers: 1 merged/idle/clean worktrees (node_modules first), 2 real node_modules in idle
 # worktrees, 3 regenerable artefacts + stale .scratch, 4 package-manager caches.
+# Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
+# checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
+# playwright-report, blob-report, dist) go; source, branches and commits stay.
 # Never touches: nightly-wt, worktrees with unmerged commits, chain* branches, hero-sd/hf,
 # audio/weights, audio/.venv, sdvenv. Rate log: ~/claudetmp/disk-log.tsv (epoch, free GB).
 # Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
@@ -19,7 +22,7 @@
 set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
-T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; FIN=${FINISHED_MIN:-15}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
     local v; v=$(head -n 1 "$DISK_GUARD_FREE_SEQ"); [ "$(wc -l < "$DISK_GUARD_FREE_SEQ")" -gt 1 ] && sed -i.bak 1d "$DISK_GUARD_FREE_SEQ"
@@ -207,5 +210,28 @@ tier4() {
   [ -d "$HOME/Library/Caches/trivy" ] && rmpath "$HOME/Library/Caches/trivy"
 }
 if tier_due 4 "$T4"; then run_body tier4; fi
+tier_done
+
+# --- tier 5: finished but unmerged worktrees: drop node_modules and build output only ---
+locked() { git -C "$REPO" worktree list --porcelain | grep -A4 -xF "worktree $1" | grep -q '^locked'; }
+finished() {  # no commit/checkout in FIN minutes (file mtimes are ignored: the agent is done once it committed)
+  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  [ -n "$gd" ] && [ -z "$(find "$gd/HEAD" "$gd/logs/HEAD" -mmin -"$FIN" 2>/dev/null)" ]
+}
+tier5() {
+  echo "== tier 5: finished unmerged worktrees (node_modules and build output only)"
+  while read -r p b; do
+    b=${b#refs/heads/}
+    protected "$p" && continue
+    case "$b" in DETACHED|chain*|*/chain*) continue;; esac
+    merged "$b" && continue  # tier 1 owns merged worktrees
+    locked "$p" && continue
+    ! busy "$p" && clean "$p" && finished "$p" || continue
+    for a in node_modules test-results playwright-report blob-report dist; do
+      [ -e "$p/$a" ] && { [ "$a" != node_modules ] || [ ! -L "$p/$a" ]; } && rmpath "$p/$a"
+    done
+  done <<< "$WTL"
+}
+if tier_due 5 "$T5"; then run_body tier5; fi
 tier_done
 [ "$MODE" = go ] && echo "free after: $(free_gb)G (was ${avail}G)"

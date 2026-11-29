@@ -29,7 +29,7 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
 describe('disk-guard tier loop', () => {
   it('logs elapsed seconds per tier and runs every tier while free space stays under its threshold', () => {
     const { out, log } = run([10]);
-    for (const n of [1, 2, 3, 4]) {
+    for (const n of [1, 2, 3, 4, 5]) {
       expect(out).toMatch(new RegExp(`tier ${String(n)} took \\d+s`));
       expect(log).toMatch(new RegExp(`tier=${String(n)} elapsed=\\d+s`));
     }
@@ -75,4 +75,52 @@ describe('disk-guard tier loop', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('tier 5 removes node_modules and build output of finished unmerged worktrees, never locked, dirty or main', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dg5-'));
+    const repo = join(dir, 'tamingTheElements');
+    const wt = join(repo, '.claude', 'worktrees');
+    const git = (cwd: string, ...a: string[]): string =>
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    try {
+      mkdirSync(wt, { recursive: true });
+      git(repo, 'init', '-q', '-b', 'main');
+      git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+      const mk = (name: string): string => {
+        const p = join(wt, name);
+        git(repo, 'worktree', 'add', '-q', '-b', name, p, 'main');
+        writeFileSync(join(p, 'f.txt'), name);
+        git(p, 'add', 'f.txt');
+        git(p, 'commit', '-q', '-m', name);
+        for (const d of ['node_modules', 'test-results']) mkdirSync(join(p, d), { recursive: true });
+        writeFileSync(join(p, 'node_modules', 'x'), 'x');
+        return p;
+      };
+      const fin = mk('fin');
+      const lockd = mk('lockd');
+      git(repo, 'worktree', 'lock', lockd);
+      const dirty = mk('dirty');
+      writeFileSync(join(dirty, 'uncommitted.txt'), 'u');
+      mkdirSync(join(repo, 'node_modules'));
+      const freeSeq = join(dir, 'free.txt');
+      writeFileSync(freeSeq, '10\n');
+      execFileSync('bash', [SCRIPT, 'go'], {
+        encoding: 'utf8',
+        env: {
+          ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: freeSeq,
+          T1_GB: '50', T2_GB: '50', T3_GB: '0', T4_GB: '0', T5_GB: '50', IDLE_MIN: '100000', FINISHED_MIN: '0',
+        },
+      });
+      expect(existsSync(join(fin, 'node_modules'))).toBe(false);
+      expect(existsSync(join(fin, 'test-results'))).toBe(false);
+      expect(readFileSync(join(fin, 'f.txt'), 'utf8')).toBe('fin');
+      expect(existsSync(join(lockd, 'node_modules'))).toBe(true);
+      expect(existsSync(join(dirty, 'node_modules'))).toBe(true);
+      expect(existsSync(join(repo, 'node_modules'))).toBe(true);
+      expect(git(repo, 'branch', '--list', 'fin')).toContain('fin');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60000);
 });
