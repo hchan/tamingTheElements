@@ -31,7 +31,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r82-scorecard](../done/qa-r82-scorecard.md)
 - [qa-r82-findings](../done/qa-r82-findings.md)
 - [qa-r81-scorecard](../done/qa-r81-scorecard.md)
-- [qa-r81-findings](../brainstorm/qa-r81-findings.md)
+- [qa-r81-findings](../done/qa-r81-findings.md)
 - [qa-r80-scorecard](../done/qa-r80-scorecard.md)
 - [qa-r80-findings](../done/qa-r80-findings.md)
 - [qa-r79-scorecard](../done/qa-r79-scorecard.md)

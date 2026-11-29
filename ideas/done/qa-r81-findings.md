@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 triaged: c (earth mirror readability open; rest fixed, dropped or noted)
 added: 2026-11-16
 ---
@@ -42,3 +42,7 @@ Round-end screen and a full Tour run not played; hero art roster24 is hidden and
 
 Fixed: Versus picker roster cut at 720p (r119 triage, `src/ui/styles/main/10-picker-layout.css`); hit-stop confirmed working (r119 N4, `ideas/done/sf-hit-stop-juice.md`); first-blood hint fades on its own (`src/ui/styles/main/09-help-first-run.css:51`, e2e first-run-hint). Dropped (phone/portrait): findings 1 and 2 and the phone part of 4. Not a bug: hint staying in manual-step shots.
 Open (low, needs a screenshot): Earth mirror readability (finding 3): Rokcore vs Pax grey golems on a flat sand stage; no AI-side tint or outline in `src/game/fx/hero-grade.ts` (only a Rokcore sunlit rim). Earth stage flat (from r80) is the same visual question; earlier lift in `src/game/fx/earth-light.ts`.
+
+## Closed 2026-11-29
+
+Finding 3 (earth mirror readability) is covered by three earlier view-only changes: foe aura and shadow tint ([earth-mirror-foe-readability](earth-mirror-foe-readability.md)), crimson rim glow and head pip ([mirror-foe-cue-stronger](mirror-foe-cue-stronger.md)), then the floor ring ([mirror-foe-cue-faint-shot-evidence](mirror-foe-cue-faint-shot-evidence.md)). Re-shot headless on current main (`tests/e2e/headless-fixed-tick-shots.spec.ts`, rokcore vs rokcore, tick 140): the foe has a large crimson halo, a red chevron above the head and a red floor ring; the player side has none, so the pair is told apart at a glance. No further change made (before and after would be identical); the cue constants are pinned in `src/game/views/character-view-parts.test.ts` and `character-view.test.ts`. The `mirror-foe-cue-faint` file named in the brief does not exist (it is `done/mirror-foe-cue-faint-shot-evidence.md`). e2e ran on: PC (job 20261129-135215-short-b916dc, short lane) -> exit 0, 1 passed.
