@@ -224,6 +224,39 @@ describe('gpu CLI against the fake PC', () => {
     expect(r.out + r.err).not.toContain(alias);
   });
 
+  it('wait keeps retrying a long unreachable spell and resumes when the PC is back', async () => {
+    await setup();
+    const s = await gpu(['submit', queueFile()]);
+    const id = /queued (\S+):/.exec(s.out)?.[1] as string;
+    const jd = join(jobsDir(), id);
+    const meta = JSON.parse(readFileSync(join(jd, 'meta.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(jd, 'meta.json'), JSON.stringify({ ...meta, state: 'done', rc: 0 }));
+    const st = JSON.parse(readFileSync(join(root, 'pueue-state.json'), 'utf8')) as { tasks: Record<string, { status: unknown }> };
+    const task = st.tasks[String(meta['tid'])];
+    if (task) task.status = { Done: 'Success' };
+    writeFileSync(join(root, 'pueue-state.json'), JSON.stringify(st));
+    const calls = join(root, 'calls.log');
+    writeFileSync(calls, '');
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_CALLS'] = calls;
+    const timer = setInterval(() => {
+      if (readFileSync(calls, 'utf8').split('\n').length > 16) delete process.env['FAKE_SSH_DOWN']; // over the old 10-poll cap
+    }, 2);
+    try {
+      expect((await gpu(['wait', id], { TTE_JOBS_UNREACHABLE_MS: '60000' })).code).toBe(0);
+    } finally {
+      clearInterval(timer);
+    }
+  });
+
+  it('wait exits 94 once the outage passes TTE_JOBS_UNREACHABLE_MS', async () => {
+    await setup();
+    const t0 = Date.now();
+    const r = await gpu(['wait', 'job-1'], { FAKE_SSH_DOWN: '1', TTE_JOBS_UNREACHABLE_MS: '150' });
+    expect(r.code).toBe(94);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(150);
+  });
+
   it('sends the token on stdin, never in the command line', async () => {
     await setup();
     await gpu(['status']);
