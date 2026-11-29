@@ -23,12 +23,24 @@ export interface PrecheckStatus {
 
 export const precheckPath = (dir: string): string => join(dir, 'nightly-precheck.json');
 
+const ANSI = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+/** Lines that name a failure (vitest FAIL/×, thrown errors, tsc/eslint errors, ELIFECYCLE). */
+const FAILURE_LINE = /(\bFAIL\b|\u00d7|\bAssertionError\b|\bError\b|error TS\d+|\berror\b.*\bat\b|ELIFECYCLE|exit(?:ed)? (?:code )?[1-9])/;
+
+/** The last `n` non-empty lines, colour codes stripped. */
 export function tailLines(r: { stdout: string; stderr: string }, n = PRECHECK_TAIL_LINES): string[] {
-  return `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-n);
+  return `${r.stdout}\n${r.stderr}`.replace(ANSI, '').split('\n').filter((l) => l.trim() !== '').slice(-n);
+}
+
+/** The lines that name the failure (capped at `n`, from the end), else the plain tail: a red gate must not show a column of passes. */
+export function failureLines(r: { stdout: string; stderr: string }, n = PRECHECK_TAIL_LINES): string[] {
+  const all = tailLines(r, Number.MAX_SAFE_INTEGER);
+  const hits = all.filter((l) => FAILURE_LINE.test(l));
+  return (hits.length > 0 ? hits : all).slice(-n);
 }
 
 export function makePrecheck(sha: string, pass: boolean, finishedAt: string, out?: { stdout: string; stderr: string }): PrecheckStatus {
-  return { schema: 1, sha, pass, finishedAt, ...(!pass && out ? { tail: tailLines(out) } : {}) };
+  return { schema: 1, sha, pass, finishedAt, ...(!pass && out ? { tail: failureLines(out) } : {}) };
 }
 
 export function writePrecheck(dir: string, s: PrecheckStatus): void {
