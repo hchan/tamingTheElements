@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -31,3 +31,5 @@ Both messages were traced; no new code needed.
 - "could not prepare the fix worktree" (tools/ci/nightly-fix-loop.ts, prep step): covered by 6a1d3e654 (self-heal locked or branch-held worktree), 79ac3b71c (names the failing step) and 0af324c8e (low-disk prep, `blocked: disk`). The recorded status file predates them.
 - "origin/main is not an ancestor of the tested commit (diverged)" (tools/ci/nightly-push.ts, nightly-fix-loop.ts, nightly-fix-logic-land.ts): origin/main (pushed 2026-11-28 outside this job) is ahead of the stale last-green run 396f450; that divergence is not a code bug. abf406759 now says "last green full run is older than origin/main" and asks for a fresh run. Not ours to fix.
 - Remaining: item 3 only (fresh full run of current main; responsive chip count red).
+
+Done 2026-11-29 (stale sweep): items 1-3 done (6a1d3e654, 79ac3b71c, abf406759; responsive fixed 5610ad079); only a fresh nightly run of main remains.

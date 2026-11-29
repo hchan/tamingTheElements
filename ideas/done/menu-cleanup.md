@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-17
 ---
 
@@ -42,3 +42,5 @@ Progress (2026-11-29, heroPractise CSS): `.heroPractise` is styled in 07-hero-gr
 Progress (2026-11-29, Versus option rows): the four rows (Who plays, Team, AI level, Arena) are one two-column grid (`#arcadeOptsGrid`, `.vsOptGrid` in arcade-versus.ts; CSS in picker-compact.css) with a shared label column and smaller no-wrap buttons; one column under 1000 px. Labels unchanged (e2e and QA names depend on them). dom test in arcade-versus-form.dom.test.ts. Screenshot: `.scratch/menu-cleanup/versus-1280.png` (aligned, same height as before). Still open: the hint line under the roster.
 
 Progress (2026-11-29, MENU-B complete): the Versus hero panel now shows only after a first pick (idea menu-versus-hero-panel-collapse, done). MENU-B is complete; only the density audit of other screens remains open.
+
+Done 2026-11-29 (stale sweep): MENU-B complete (a4ce28d3b, 7918f6b0c, c8a4d8c76); density audit already in done (menu-density-audit.md).

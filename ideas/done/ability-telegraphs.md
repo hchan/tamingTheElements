@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 ---
 
@@ -34,3 +34,5 @@ Progress (2026-11-28, telegraph-coverage-audit): `src/game/fx/ability-telegraph-
 (2026-11-28, ice-blast coverage) `src/game/fx/ice-blast-view-coverage.test.ts` pins the Ice Blast view mapping (debuff projectile sprite, `iceSheet` effect sprite, hostile SLOW chip). It is a projectile with a 60x60 box, not a melee-like area, so no danger outline applies; this closes the ice-blast note above. Open: the allowlist reasons for chaos-orb and boulder-roll in `ability-telegraph-coverage.test.ts` still say "GAP, no cast cue" and should be refreshed now that those cues exist.
 
 (2026-11-28, telegraph-allowlist-refresh) Refreshed the chaos-orb and boulder-roll reasons in `ability-telegraph-coverage.test.ts` (cast cues: chaos-orb-cue.ts, quarrak-fx.ts, both wired in ability-aura-view.ts) and added a CAST_CUE map: an allowlisted ability with a cue must say so and may not say "no cast cue", so stale entries fail. Only crimson-fire remains a GAP.
+
+Done 2026-11-29 (stale sweep): static telegraph shipped (danger-zone.ts); only the sim wind-up remains, tracked by melee-windup-telegraph-sim.md.
