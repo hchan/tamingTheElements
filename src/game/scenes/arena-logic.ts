@@ -129,9 +129,11 @@ export function effectsHeld(paused: boolean, ageing: boolean, ended = false): bo
  * The element whose backdrop the Arcade floor shows from its first frame: the sim's stage (1 fire .. 4 air), else the hero's element.
  * The terrain view (a lazy chunk) paints the stage backdrop over it a frame or two later; until then this one is all that shows, so
  * it must already be the stage's (qa r126: a Tour fight on an Air stage flashed the hero's dark Fire floor for one frame).
- * The Void boss keeps its own arena, so it keeps the hero's element too.
+ * The Void boss keeps its own arena, so it keeps the hero's element too; `voidFight` (any void character in the match, as the
+ * terrain view decides it) is the Void arena even when the hero is not void (Nykra against the Void boss).
  */
-export function firstBackdropElement(stage: number, heroElement: string | undefined): string | undefined {
+export function firstBackdropElement(stage: number, heroElement: string | undefined, voidFight = false): string | undefined {
+  if (voidFight) return 'void';
   if (heroElement === 'void') return heroElement;
   return ['fire', 'water', 'earth', 'air'][stage - 1] ?? heroElement;
 }

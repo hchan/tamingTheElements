@@ -228,6 +228,10 @@ describe('firstBackdropElement (qa r126: no stale hero floor on the first frame)
     expect(firstBackdropElement(3, 'void')).toBe('void');
     expect(firstBackdropElement(0, undefined)).toBeUndefined();
   });
+  it('is the Void arena when a void foe is present against a non-void hero (Nykra rim)', () => {
+    expect(firstBackdropElement(2, 'water', true)).toBe('void');
+    expect(firstBackdropElement(2, 'water', false)).toBe('water');
+  });
 });
 
 describe('syncArcadeBg', () => {
