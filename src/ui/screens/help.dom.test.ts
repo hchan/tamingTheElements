@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
+import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
@@ -10,6 +11,7 @@ afterEach(() => {
   localStorage.clear();
   document.body.replaceChildren();
   setBindings(DEFAULT_BINDINGS);
+  setSavedPrefs({});
 });
 
 describe('helpScreen (DOM)', () => {
@@ -104,6 +106,23 @@ describe('helpScreen (DOM)', () => {
     expect(det.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(target);
     expect(root.querySelector('nav.helpJump a')).toBeNull();
+  });
+
+  it('jump chips scroll instantly when the saved Reduce motion setting is on, smoothly otherwise', () => {
+    const behaviours: (ScrollBehavior | undefined)[] = [];
+    const jump = (): void => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      helpScreen().mount(root);
+      const target = document.getElementById('helpControlsHeading') as HTMLElement;
+      target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); }) as typeof target.scrollIntoView;
+      root.querySelectorAll<HTMLButtonElement>('nav.helpJump button')[1]?.click();
+    };
+    setSavedPrefs({ reduceMotion: true });
+    jump();
+    setSavedPrefs({ reduceMotion: false });
+    jump();
+    expect(behaviours).toEqual(['auto', 'smooth']);
   });
 
   it('labels the page-link chips "More help", between the jump row and the links', () => {
