@@ -56,6 +56,13 @@ describe('stop-agent-pool hook', () => {
     writeFileSync(join(root, '.claude/agent-pool.on'), '');
     expect(run(root, '{"session_id":"s1"}', {})).toBe(2);
   });
+  it('finds the session under a later root candidate when the first does not exist (macOS TMPDIR differs from /private/tmp)', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const missing = join(root, 'no-such-root');
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: `${missing}:${root}` });
+    expect(r.status).toBe(2);
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: missing }).status).toBe(0);
+  });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
