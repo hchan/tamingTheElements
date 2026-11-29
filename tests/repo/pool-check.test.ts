@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { classifyIdea } from '../../tools/ci/pool-check-next';
 import {
   brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
@@ -83,7 +84,7 @@ describe('pool-check', () => {
     w('epicy', '# e\nan epic theme\n'); w('plain', '# p\nfix a typo\n'); w('blocked', '# b\n\n## Sim-blocked\nyes\n');
     const skip = (s: string) => doneReason(s, [], () => (s === 'merged-one' ? 'abc Merge merged-one (wp)\n' : ''), () => false) !== undefined;
     const out = classedCandidates(top, new Map(), false, skip);
-    expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:small', 'epicy:epic', 'plain:small', 'simmy:sim']);
+    expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:sim', 'epicy:epic', 'plain:small', 'simmy:sim']);
     expect(nextOutput(undefined, out)).toContain('candidate simmy [sim]');
     const g = () => 'abc Merge s (wp)\n';
     expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toBeUndefined();
@@ -98,6 +99,11 @@ describe('pool-check', () => {
     expect(parseArgs([])).toBeUndefined();
   });
 
+  it('--next tags a Sim-blocked idea [sim] (fixture text)', () => {
+    expect(classifyIdea('---\nstatus: idea\n---\n# x\n\nSim-blocked: yes\n')).toBe('sim');
+    expect(classifyIdea('# x\n\nSim-blocked: no\n')).toBe('small');
+  });
+
   it('claim gate: missing idea file gives 13; sim-blocked idea under hold gives 14; otherwise allowed', () => {
     const files: Record<string, string> = {
       'ideas/brainstorm/a.md': '# a\n\n## Sim-blocked\nyes\n',
@@ -106,7 +112,8 @@ describe('pool-check', () => {
     const read = (p: string) => files[p];
     expect(ideaGate('ghost', false, false, read)?.code).toBe(EXIT_NO_IDEA);
     expect(ideaGate('a', false, true, read)?.code).toBe(EXIT_SIM_BLOCKED);
-    expect(ideaGate('a', false, false, read)).toBeUndefined();
+    expect(ideaGate('a', false, false, read)?.code).toBe(EXIT_SIM_BLOCKED); // --sim no on a Sim-blocked idea is refused even without a hold
+    expect(ideaGate('a', true, false, read)).toBeUndefined();
     expect(ideaGate('b', false, true, read)).toBeUndefined();
     expect(ideaGate('b', true, true, read)?.code).toBe(EXIT_SIM_BLOCKED);
     expect(isSimBlocked('Sim-blocked: yes')).toBe(true);
