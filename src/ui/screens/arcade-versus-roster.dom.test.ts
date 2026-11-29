@@ -95,6 +95,27 @@ describe('arcadePickView (DOM)', () => {
     expect(tiles[other]?.classList.contains('vsCursor1')).toBe(true);
   });
 
+  it('the card marked aria-current is the hero the details panel shows, also after hover and keys', () => {
+    mount();
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('.heroTile')];
+    const shown = (): string => document.querySelector('.heroPanel .heroName')?.textContent ?? '';
+    const marked = (): HTMLButtonElement[] => tiles.filter((t) => t.getAttribute('aria-current') === 'true');
+    const agree = (): void => {
+      expect(marked()).toHaveLength(1);
+      expect(shown()).not.toBe('');
+      expect(marked()[0]?.textContent).toContain(shown());
+    };
+    agree();
+    expect(marked()[0]?.classList.contains('vsCursor1')).toBe(true);
+    const other = tiles.find((t) => t.getAttribute('aria-current') !== 'true');
+    other?.dispatchEvent(new Event('pointerenter'));
+    agree();
+    expect(marked()[0]).toBe(other);
+    key('KeyD');
+    agree();
+    expect(marked()[0]?.classList.contains('vsCursor1')).toBe(true);
+  });
+
   it('Space on a focused stack row picks from the cursor and does not remove the hero', () => {
     mount();
     document.querySelectorAll<HTMLButtonElement>('.heroTile')[2]?.click();
