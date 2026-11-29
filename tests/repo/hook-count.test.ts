@@ -12,7 +12,7 @@ const settings = JSON.parse(readFileSync(resolve(root, '.claude/settings.json'),
 const configured = Object.values(settings.hooks ?? {}).flatMap((groups) => groups.flatMap((g) => g.hooks.map((h) => h.command)));
 
 describe('project hooks stay few', () => {
-  it(`settings.json wires at most ${MAX_HOOKS} hooks`, () => {
+  it(`settings.json wires at most ${String(MAX_HOOKS)} hooks`, () => {
     expect(configured.length).toBeLessThanOrEqual(MAX_HOOKS);
   });
   it('every hook script in .claude/hooks is wired or a helper of a wired one', () => {
