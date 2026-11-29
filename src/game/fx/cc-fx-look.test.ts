@@ -60,6 +60,17 @@ describe('releaseTicks', () => {
     expect(releaseTicks('snap', false)).toBe(3);
     // slack and burst (250 ms) are half-ticks today; callers must tolerate fractions.
     expect(releaseTicks('slack', false)).toBe(12.5);
+    expect(releaseTicks('burst', false)).toBe(12.5);
+  });
+
+  it('12.5 is intended: the fractional length is kept, not rounded (consumers use age / len and len > age)', () => {
+    for (const r of ['slack', 'burst'] as const) {
+      const len = releaseTicks(r, false);
+      expect(len * TICK_MS).toBe(RELEASE_MS[r]); // rounding would break the ms round trip
+      expect(len > 12 && len < 13).toBe(true);
+      expect(12 / len).toBeLessThan(1); // last whole tick (12) is still inside the beat
+      expect(13 / len).toBeGreaterThan(1); // tick 13 is past it
+    }
   });
 
   it('reduced motion gives the same short fade for every release', () => {
