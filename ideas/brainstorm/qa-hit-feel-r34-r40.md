@@ -104,3 +104,12 @@ Screenshots: ~/claudetmp/qa-r40/s/hit-{2,4,6,8,13}.png (Pax vs Rokcore on lava),
 - Done per Progress notes: streaks, hit-stop, recoil, lunge, shake, pop merge, ghost bar, chip depth. Open: (a) attacker-displacement assertion in tests/e2e/hit-feel-capture.spec.ts (no lunge check there yet), (b) FIGHT! text under the super effect, (c) ember/shard hit layer (art/feel).
 - (a) is small, a builder task (e2e via the router); (b) and (c) need a real-time look and art-director sign-off.
 - Keep in brainstorm until a human confirms real-time feel; split (a) into its own idea if wanted.
+
+## Verification against src (2026-11-28, hit-feel-check agent)
+
+Already met, no code change needed:
+- Plain-hit number size: plain hits show only the fx pop (`POP_SIZE` in hit-feel.ts = 38/44/52 px by strength, punching in at 1.6x); the 38 px HUD number (`hud-numbers.ts`, 28 px when scaled) only shows for supers, scaled hits and reduced motion. The "still 38 px" note is the HUD number; a plain light hit is at least 38 px and pinned by `hit-feel.test.ts` (`popSize(0) >= 38`).
+- r37 melee-range placement: `tests/e2e/hit-feel-capture.spec.ts` places both fighters at $GAP (default 160, fallbacks 120/90/70/55) without overlap, fires one strike and captures ticks 0,1,2,4,8,16.
+- r40 attacker-displacement assertion: the same spec already asserts the attacker's drawn x lunges toward the foe over `LUNGE_TICKS` (at least 4 px, never backwards) and that the defender recoils at least 10 px monotonically. So triage item (a) is done.
+- r39 items 4-6 (smaller tinted core, attacker lunge, light-hit camera nudge): present in src per the 2026-11-14 progress notes and the unit tests.
+Still open: FIGHT! text under the super effect, ember/shard hit layer, human real-time look.
