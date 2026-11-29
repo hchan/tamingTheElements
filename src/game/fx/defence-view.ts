@@ -3,6 +3,7 @@ import { arcadeHeroScale, bodyAnchor, drawnBox, fitToBox, visualBox } from '../v
 import { EntityFlag, arcadePlayfield, GUARD_MAX, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
+import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
@@ -40,12 +41,8 @@ const BAR_H = 7;
 export const SPARK_POOL = 64;
 const RING_POOL = 8;
 const DASH_POOL = 2;
-/**
- * Projectile entity slots (MAX_ENTITIES) and trail positions kept per projectile, one per tick (the newest is under the
- * sprite); the dots are drawn AFTERIMAGE_GAP ticks apart, so they clear the sprite and each other.
- */
-const SLOTS = 64;
-const TRAIL = AFTERIMAGE_ALPHA.length * AFTERIMAGE_GAP + 1;
+/** Entity slots (MAX_ENTITIES); the projectile trail data lives in defence-trail. */
+const SLOTS = TRAIL_SLOTS;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 const HIDDEN = Number.NEGATIVE_INFINITY;
 
@@ -122,10 +119,7 @@ export function mountDefenceView(
   const DS = 4;
   const dashes = new Float64Array(DASH_POOL * DS).fill(-1);
   for (let i = 0; i < DASH_POOL; i++) dashes[i * DS + 2] = HIDDEN;
-  // Trails: TRAIL centres per projectile slot (newest first), how many are valid and the tick of the newest.
-  const trail = new Float32Array(SLOTS * TRAIL * 2);
-  const trailN = new Uint8Array(SLOTS);
-  const trailTick = new Int32Array(SLOTS).fill(-2);
+  const trails = createDefenceTrail();
   const teamColor = [GUARD_COLOR, GUARD_COLOR];
   const drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
   const pt = { x: 0, y: 0, size: 0, top: 0 };
@@ -278,35 +272,22 @@ export function mountDefenceView(
   };
 
   const sampleProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS) return;
-    const o = id * TRAIL * 2;
-    let n = trailN[id] ?? 0;
-    if (trailTick[id] !== tick - 1) n = 0;
-    trail.copyWithin(o + 2, o, o + (TRAIL - 1) * 2);
-    trail[o] = p.x + p.w / 2;
-    trail[o + 1] = p.y + p.h / 2;
-    trailN[id] = Math.min(TRAIL, n + 1);
-    trailTick[id] = tick;
+    if (p.id >= SLOTS) return;
+    trails.sample(p.id, p.x + p.w / 2, p.y + p.h / 2, tick);
     drawn.projectiles++;
   };
 
   const drawProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS || trailTick[id] !== tick || hidesSporeSprite(p.sprite, false)) return;
-    const n = trailN[id] ?? 0, o = id * TRAIL * 2;
+    if (!trails.live(p.id, tick) || hidesSporeSprite(p.sprite, false)) return;
     const r = Math.max(6, (p.w + p.h) / 4 + 2);
     const color = teamColor[p.team] ?? GUARD_COLOR;
-    for (let j = 1; j * AFTERIMAGE_GAP < n; j++) {
-      const k = j * AFTERIMAGE_GAP;
-      const x = trail[o + k * 2] ?? 0;
-      const y = trail[o + k * 2 + 1] ?? 0;
+    trails.forEachDot(p.id, (x, y, j) => {
       const a = AFTERIMAGE_ALPHA[j - 1] ?? 0;
       // The team's element colour with a white core, so the dots read on light and dark arenas alike.
       under.fillStyle(color, a).fillCircle(x, y, r * (1 - 0.15 * j));
       under.fillStyle(0xffffff, a).fillCircle(x, y, r * (1 - 0.15 * j) * 0.45);
       drawn.trails++;
-    }
+    });
   };
 
   const rootSince = new Float64Array(SLOTS).fill(-1);
