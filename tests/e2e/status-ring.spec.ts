@@ -134,11 +134,12 @@ for (const reduced of [false, true]) {
         const moved = await pixelDiff(page, settled, await shot(page, `${name}-later-${mode}`, id));
         // One 5-tick window can land on a quiet ripple phase (bimodal: 5.4k vs 21k px), so with motion on take the largest of three consecutive windows.
         // Reduced motion: the sprite's idle frame change can land in one window (16k px seen once), so a held ring is judged by the smallest of three windows; a moving ring would be large in all of them.
+        // Cause (diagnosed from the code, not measured): the ring is drawn from view.tick, which only changes on arena.step, so the ring itself is deterministic; the flake is the hero sprite's idle frame landing inside one window (16k px) or none (0 px). Only fixed-tick stepping is used here; five consecutive windows make a "held" verdict need a quiet window with more chances to avoid the sprite frame change.
         let largest = moved;
         let smallest = moved;
         {
           let prev = await shot(page, `${name}-w1-${mode}`, id);
-          for (let w = 2; w <= 3; w++) {
+          for (let w = 2; w <= 5; w++) {
             await page.evaluate(`window.__TTE__.arena.step(5)`);
             await frames(page);
             const next = await shot(page, `${name}-w${String(w)}-${mode}`, id);
