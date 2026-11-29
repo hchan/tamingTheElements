@@ -1,0 +1,12 @@
+---
+status: idea
+added: 2026-11-29
+---
+
+# picker-bar "Play: the three slots and the first tile row are above the bar at scroll 0" is green on main
+
+The nightly e2e red for this test did not reproduce. On 2026-11-29 `pnpm e2e -- tests/e2e/picker-bar.spec.ts` on main (worktree HEAD `5a60d3158`, PC snapshot `6b69ad9`) passed 13 of 13, including this test at 1280x720, 1920x1080, 1024x768 and 800x600.
+
+`e2e ran on: PC (job 20261129-080639-full-99e4fe, full lane) -> exit 0`
+
+Treat the nightly red as already fixed or flaky (no src/ui change made). If it returns, capture the viewport and the failing `need(slot).bottom` / `need(tile).bottom` versus `need(bar).top` numbers from the nightly report before changing layout. The earlier runs of this check were queued for about an hour behind busy PC lanes ("PC busy: lock wait timed out"); that is a router/lane issue, not a spec result.
