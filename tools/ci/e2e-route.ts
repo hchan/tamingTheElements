@@ -33,14 +33,14 @@ import { queueClient } from '../gpu-queue/client';
 import { parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
-import { viaQueue, runQueued } from './e2e-route-remote';
+import { viaQueue, runQueued, QueueBusy } from './e2e-route-remote';
 import { retryOn89, retryOpts } from './e2e-retry';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
 export { parseArgs, route, UsageError } from './e2e-route-args';
 export { repeatOf, testsOf, pickLane } from './e2e-route-lanes';
 export type { Counter } from './e2e-route-lanes';
-export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
+export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
 export type { Summary, Deps, Note, RemoteOpts } from './e2e-route-remote';
 export { redact, remoteAlias };
 
@@ -111,18 +111,25 @@ const RETRY_89_SEC = 300;
 const RETRY_89_SLICE_SEC = 30;
 const FINAL_EXITS = [0, 1, 2, 124, 130];
 
-/** The queue branch of runRouted: no probe, no wait, no Mac. */
-async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal): Promise<number> {
+/**
+ * The queue branch of runRouted: no probe, no wait, no Mac for the full lane. The short lane with a Mac allowed (`maxWaitSec`)
+ * cancels its own job when the lane stays busy and returns 'busy' so the decide loop can fall back.
+ */
+async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep']): Promise<number | 'busy'> {
   const note: Note = {};
   let code: number;
   try {
-    code = await runQueued(p, env, cwd, d, note, signal);
+    code = await runQueued(p, env, cwd, d, note, signal, { lane, ...(maxWaitSec === undefined ? {} : { maxWaitSec }), ...(sleep ? { sleep: (s: number) => sleep(s, signal) } : {}) });
   } catch (e) {
+    if (e instanceof QueueBusy) {
+      d.err.write(`${redact(e.message)}\n`);
+      return 'busy';
+    }
     if (!(e instanceof PcError || e instanceof UsageError)) throw e;
     d.err.write(`${redact(e.message)}\n`);
     code = e instanceof PcError ? e.code : 2;
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, full lane)` : 'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)` : 'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -139,14 +146,21 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
   };
   const tests = p.lane === 'full' || p.full ? undefined : testsOf(p, count);
   const lane = pickLane(p, count);
-  if (viaQueue(env, lane)) return await routeQueued(p, env, cwd, d, signal);
+  const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach;
+  let queueBusy = false;
+  if (viaQueue(env, lane)) {
+    const short = lane === 'short';
+    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep);
+    if (r !== 'busy') return r;
+    queueBusy = true;
+  }
   const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1' };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
-  let waited = 0;
+  let waited = queueBusy ? limits.pcBusyWaitSec : 0;
   let retry89Left = num(env['TTE_E2E_RETRY_89_SEC'], RETRY_89_SEC);
   let fresh = false;
-  let view: PcView | undefined;
+  let view: PcView | undefined = queueBusy ? { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false } : undefined;
   let lastId: string | undefined;
   let ranOn = 'nowhere';
   let code = 2;
@@ -233,7 +247,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     const remote = defaultRemote(alias as string, env);
     const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
-    if (env['TTE_E2E_VIA_QUEUE'] === '1' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
+    if (env['TTE_E2E_VIA_QUEUE'] === '1' || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {
       for (const s of ['SIGINT', 'SIGTERM'] as const) {
