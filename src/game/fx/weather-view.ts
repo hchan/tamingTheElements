@@ -58,8 +58,11 @@ const CHARGE_PX = 18;
 const CHARGE_BAR_W = 130;
 /** The weather badge sits on the same row as the chip, to its right, so the two read as one tucked-in strip. */
 const BADGE_SHIFT = 190;
-/** The called line: below the strip (it ends near y 190), clear of the round banners (y 320). */
-const CALL_Y = 230;
+/**
+ * The called line sits right under the weather badge (one cluster with it, x of the badge, qa-r110 #8) instead of floating
+ * mid-arena: CALL_GAP below the badge plate, clear of the round banners (y 320). Its half height is added at the origin.
+ */
+const CALL_GAP = 6;
 const CALL_PX = 30;
 
 export interface WeatherPrefs {
@@ -342,7 +345,7 @@ export function mountWeatherView(
       const c = progress(clock, from, CALL_TICKS);
       drawn.scale = callScale(c, callReduced);
       if (c >= 1) p.call.setVisible(false);
-      else p.call.setPosition(BADGE_X, CALL_Y + badgeShift).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
+      else p.call.setPosition(BADGE_X + BADGE_SHIFT, badgeBox.y + badgeBox.h + CALL_GAP + p.call.height / 2).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
     }
     if (kind === 0) {
       if (drawn.kind !== 0) {
