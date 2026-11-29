@@ -11,6 +11,9 @@
 # Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
 #   <ISO UTC time> free=<N>G used=<N>% worktrees_removed=<N>
 # A failed action prints `FAILED: <what> (exit N): <error text>` (git's own message: locked, dirty, ...).
+# Lock: `go` takes $HOME/claudetmp/disk-guard.lock (mkdir + pid); a second `go` prints one line and exits 0 at once.
+# Time limit: each tier body runs in a background subshell for at most DISK_GUARD_TIER_SEC (default 300) seconds;
+# past that it is killed, `tier N stalled` is logged and the next tier runs.
 # The coordinator tick runs `sh tools/ci/disk-guard.sh` (see ideas/done/disk-guard-wrapper-in-repo.md).
 # `disk-guard.sh line` prints a line from FREE_GB, USED_PCT, REMOVED, NOW_ISO (for the format test).
 set -u
@@ -33,7 +36,29 @@ log_trend() {  # append this run's line; never let logging fail the guard
   mkdir -p "$(dirname "$TREND_LOG")" 2>/dev/null
   trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
 }
-trap log_trend EXIT
+LOCKD=$HOME/claudetmp/disk-guard.lock; have_lock=0
+cleanup() { log_trend; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
+trap cleanup EXIT
+trap 'exit 143' TERM INT
+TIER_SEC=${DISK_GUARD_TIER_SEC:-300}; RMF=$HOME/claudetmp/disk-guard.removed.$$
+run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled one is killed and logged
+  local fn=$1 pid t=0
+  : > "$RMF" 2>/dev/null
+  if [ "${DISK_GUARD_STALL_TIER:-}" = "$tier_n" ]; then ( sleep 60 ) & else ( "$fn" ) & fi  # stall: test only
+  pid=$!
+  while kill -0 "$pid" 2>/dev/null; do
+    if [ "$t" -ge "$TIER_SEC" ]; then
+      pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null
+      echo "tier $tier_n stalled (over ${TIER_SEC}s), moving on"
+      printf '%s tier=%s stalled=%ss\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC" >> "$TREND_LOG" 2>/dev/null || true
+      break
+    fi
+    sleep 1; t=$((t+1))
+  done
+  wait "$pid" 2>/dev/null
+  [ "$fn" = tier1 ] && removed=$(wc -c < "$RMF" 2>/dev/null | tr -d ' ')
+  rm -f "$RMF"; removed=${removed:-0}
+}
 tier_n=""; tier_t0=0
 tier_due() {  # tier_due <n> <threshold>: should tier n run? Re-checks free space; stops once above the floor (T1).
   if [ "$MODE" = go ] && [ "$avail" -ge "$T1" ]; then
@@ -41,7 +66,7 @@ tier_due() {  # tier_due <n> <threshold>: should tier n run? Re-checks free spac
   fi
   [ "$MODE" = report ] || [ "$avail" -lt "$2" ] || return 1
   tier_n=$1; tier_t0=$SECONDS
-  [ "${DISK_GUARD_STUB_TIERS:-}" = 1 ] && return 1  # test only: time and log the tier, run no cleanup
+  [ "${DISK_GUARD_STUB_TIERS:-}" = 1 ] && [ "${DISK_GUARD_STALL_TIER:-}" != "$1" ] && return 1  # test only: time and log the tier, run no cleanup
   return 0
 }
 tier_done() {  # log this tier's elapsed seconds (stdout + trend log) and re-read free space
@@ -65,6 +90,17 @@ act() {  # act <description> <command...>; on failure print WHY (the command's o
 }
 # `disk-guard.sh try <description> <command...>` runs one action as in mode go (for the failure-message test).
 if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; exit 0; fi
+if [ "$MODE" = go ]; then  # single instance
+  mkdir -p "$(dirname "$LOCKD")" 2>/dev/null
+  if ! mkdir "$LOCKD" 2>/dev/null; then
+    op=$(cat "$LOCKD/pid" 2>/dev/null)
+    if [ -n "$op" ] && kill -0 "$op" 2>/dev/null; then
+      echo "disk-guard already running (pid $op), exiting"; trap - EXIT; exit 0
+    fi
+    echo "note: removing stale lock (pid ${op:-?})"; rm -rf "$LOCKD"; mkdir "$LOCKD" 2>/dev/null
+  fi
+  have_lock=1; echo $$ > "$LOCKD/pid"
+fi
 now=$(date +%s); avail=$(free_gb)
 
 # --- rate guard: compare with the oldest sample from the last 60-90 min ---
@@ -109,7 +145,7 @@ clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modu
 WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{print p" "$2} /^detached/{print p" DETACHED"}' | grep "^$WT/")
 
 # --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
-if tier_due 1 "$T1"; then
+tier1() {
   echo "== tier 1: merged/clean/idle worktrees"
   kept_done=0
   while read -r p b; do
@@ -126,26 +162,28 @@ if tier_due 1 "$T1"; then
     git -C "$REPO" worktree list --porcelain | grep -A4 -xF "worktree $p" | grep -q '^locked' &&
       echo "note: $p is locked (git worktree unlock needed)"
     act "git worktree remove $p ($b)" git -C "$REPO" worktree remove --force "$p"
-    [ "$MODE" = go ] && [ ! -d "$p" ] && removed=$((removed+1))
+    [ "$MODE" = go ] && [ ! -d "$p" ] && printf x >> "$RMF"
   done <<< "$WTL"
   [ "$kept_done" -gt 0 ] && echo "kept $kept_done worktrees whose idea merged but whose own commits are not in main (owner call)"
   [ "$MODE" = go ] && git -C "$REPO" worktree prune
-fi
+}
+if tier_due 1 "$T1"; then run_body tier1; fi
 tier_done
 
 # --- tier 2: real node_modules in idle worktrees (APFS clones: frees little, see report) ---
-if tier_due 2 "$T2"; then
+tier2() {
   echo "== tier 2: real node_modules in idle worktrees"
   for p in "$WT"/*; do
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] || continue
     protected "$p" && continue
     idle "$p" && ! busy "$p" && rmpath "$p/node_modules"
   done
-fi
+}
+if tier_due 2 "$T2"; then run_body tier2; fi
 tier_done
 
 # --- tier 3: regenerable artefacts + stale scratch ---
-if tier_due 3 "$T3"; then
+tier3() {
   echo "== tier 3: test-results, dist, playwright artefacts, stale .scratch"
   for p in "$WT"/*; do
     protected "$p" && continue
@@ -157,15 +195,17 @@ if tier_due 3 "$T3"; then
   for a in test-results playwright-report blob-report; do [ -e "$REPO/$a" ] && rmpath "$REPO/$a"; done
   find "$REPO/.scratch" -mindepth 1 -maxdepth 1 -mtime +3 ! -name nightly-wt ! -name '*.md' 2>/dev/null |
     while read -r s; do rmpath "$s"; done
-fi
+}
+if tier_due 3 "$T3"; then run_body tier3; fi
 tier_done
 
 # --- tier 4: package-manager and tool caches (all re-downloadable) ---
-if tier_due 4 "$T4"; then
+tier4() {
   echo "== tier 4: caches"
   act "pnpm store prune ($(du -sh "$HOME/Library/pnpm/store" 2>/dev/null | cut -f1))" sh -c "cd '$REPO' && corepack pnpm store prune"
   command -v pip3 >/dev/null && act "pip cache purge ($(du -sh "$HOME/Library/Caches/pip" 2>/dev/null | cut -f1))" pip3 cache purge
   [ -d "$HOME/Library/Caches/trivy" ] && rmpath "$HOME/Library/Caches/trivy"
-fi
+}
+if tier_due 4 "$T4"; then run_body tier4; fi
 tier_done
 [ "$MODE" = go ] && echo "free after: $(free_gb)G (was ${avail}G)"
