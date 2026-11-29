@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: tools/ci/cpu-slot.ts skipLoadWait (load1 over cap at start goes straight to cpu-fallback; TTE_CPU_LOAD_WAIT=1 restores waiting), test in tests/repo/cpu-slot.test.ts
 added: 2026-11-29
 ---
 

@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait). Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -54,7 +54,7 @@ export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
   /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
@@ -93,6 +93,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   let lastLog = -Infinity;
   try {
     for (;;) {
+      if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
       if (!shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= w.slots; i++) {
           const name = `cpu-slot-${String(i)}`;
@@ -155,6 +156,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    skipLoadWait: env['TTE_CPU_LOAD_WAIT'] !== '1',
     loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? CPU_LOAD_WAIT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (m) => process.stderr.write(m + '\n'),
