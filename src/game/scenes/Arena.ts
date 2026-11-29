@@ -58,7 +58,7 @@ import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, p
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe } from './scene-wipe';
+import { playSceneWipe, wipeReduced } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -138,7 +138,7 @@ export class Arena extends Phaser.Scene {
   create(): void {
     fitScene(this);
     limitTextureBatch(this);
-    playSceneWipe(this.cameras.main, getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    playSceneWipe(this.cameras.main, wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches));
     const playback = this.launch?.playback;
     const cursor = playback ? new ReplayCursor(playback.replay) : undefined;
     // `?ff=` flags exist only in dev and test builds; the static test drops this branch from production bundles.
