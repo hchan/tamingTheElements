@@ -6,19 +6,22 @@ export interface TrainingPanelState {
   readonly infiniteMeter: boolean;
   /** Render-only hitbox and hurtbox overlay (src/game/fx/hitbox-overlay.ts). */
   readonly showHitboxes: boolean;
+  /** Live recent-commands chips (src/game/app/input-display.ts). */
+  readonly showInputs: boolean;
 }
 
 export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   dummyMode: 'stand',
   infiniteMeter: false,
   showHitboxes: false,
+  showInputs: true,
 };
 
 export type TrainingPanelRow =
   | { readonly kind: 'action'; readonly id: 'reset'; readonly label: string }
   | {
       readonly kind: 'toggle';
-      readonly id: 'infiniteMeter' | 'showHitboxes';
+      readonly id: 'infiniteMeter' | 'showHitboxes' | 'showInputs';
       readonly label: string;
       readonly on: boolean;
     }
@@ -34,6 +37,7 @@ export type TrainingPanelAction =
   | { readonly type: 'reset' }
   | { readonly type: 'toggleInfiniteMeter' }
   | { readonly type: 'toggleShowHitboxes' }
+  | { readonly type: 'toggleShowInputs' }
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode };
 
@@ -59,6 +63,7 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       valueLabel: DUMMY_MODE_LABELS[state.dummyMode],
     },
     { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
+    { kind: 'toggle', id: 'showInputs', label: 'Input display', on: state.showInputs },
   ];
 }
 
@@ -79,6 +84,8 @@ export function applyTrainingPanelAction(
       return { state: { ...state, infiniteMeter: !state.infiniteMeter }, resetRequested: false };
     case 'toggleShowHitboxes':
       return { state: { ...state, showHitboxes: !state.showHitboxes }, resetRequested: false };
+    case 'toggleShowInputs':
+      return { state: { ...state, showInputs: !state.showInputs }, resetRequested: false };
     case 'setDummyMode':
       return { state: { ...state, dummyMode: action.mode }, resetRequested: false };
     case 'cycleDummyMode': {

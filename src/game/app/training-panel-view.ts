@@ -26,7 +26,7 @@ export interface TrainingPanelOptions {
 }
 
 const pressAction = (row: TrainingPanelRow): TrainingPanelAction =>
-  row.kind === 'action' ? { type: 'reset' } : row.kind === 'toggle' ? { type: row.id === 'showHitboxes' ? 'toggleShowHitboxes' : 'toggleInfiniteMeter' } : { type: 'cycleDummyMode' };
+  row.kind === 'action' ? { type: 'reset' } : row.kind === 'toggle' ? { type: row.id === 'showHitboxes' ? 'toggleShowHitboxes' : row.id === 'showInputs' ? 'toggleShowInputs' : 'toggleInfiniteMeter' } : { type: 'cycleDummyMode' };
 
 const rowText = (row: TrainingPanelRow): string =>
   row.kind === 'action' ? row.label : row.kind === 'toggle' ? `${row.label}: ${row.on ? 'On' : 'Off'}` : `${row.label}: ${row.valueLabel}`;

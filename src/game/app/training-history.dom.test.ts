@@ -27,4 +27,17 @@ describe('training page input history', () => {
     vi.advanceTimersByTime(100);
     expect(list.dataset['key']).toBe(before);
   });
+
+  it('hides and shows the history from the panel toggle', () => {
+    const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
+    const chips = page.root.querySelector('#inputDisplay') as HTMLElement;
+    const btn = page.root.querySelector('[data-row=showInputs]') as HTMLElement;
+    expect(chips.hidden).toBe(false);
+    btn.click();
+    expect(chips.hidden).toBe(true);
+    expect(btn.textContent).toBe('Input display: Off');
+    btn.click();
+    expect(chips.hidden).toBe(false);
+    page.dispose();
+  });
 });
