@@ -153,8 +153,11 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Layout (user report: too much black margin): in a match the arena fills the viewport as in Play; the controls are folded into the round menu icon.
     const top = await p.evaluate<number>(`document.querySelector('#game')?.getBoundingClientRect().top ?? -1`);
-    expect(top, 'arena starts at the top of the screen').toBeGreaterThanOrEqual(0);
-    expect(top, 'arena starts at the top of the screen').toBeLessThanOrEqual(2);
+    // On failure, name what sits above #game (tag, id, class, rect height, display) so a layout regression points at its cause instead of a bare number.
+    const above = await p.evaluate<string>(`JSON.stringify([...(document.querySelector('#game')?.parentElement?.children ?? [])].filter((e) => e.id !== 'game').map((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return [e.tagName, e.id, String(e.className), Math.round(r.top), Math.round(r.height), c.display, c.position]; }))`);
+    const why = `arena starts at the top of the screen (top ${String(top)}; siblings tag,id,class,top,height,display,position: ${above})`;
+    expect(top, why).toBeGreaterThanOrEqual(0);
+    expect(top, why).toBeLessThanOrEqual(2);
     await expect(p.locator('#quickLeave')).toBeHidden();
     await p.locator('#quickMenu').click();
     await expect(p.locator('#quickLeave')).toBeVisible();
