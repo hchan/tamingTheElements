@@ -4,7 +4,7 @@ import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
 import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 import { hidesSporeSprite } from '../fx/spore-specks';
-import { SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
+import { PROCEDURAL_MELEE, SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
 
 interface Entry {
   readonly coords: readonly number[];
@@ -133,6 +133,10 @@ export class ProjectileView {
    * scale, spin and pulse (shock boxes then only fade in).
    */
   apply(p: RenderProjectile, alpha: number, melee = false, casterElement?: string, clock?: ProjectileClock, shift?: ProjectileShift, reduced = false): void {
+    if (melee && PROCEDURAL_MELEE.has(p.sprite)) {
+      this.hide();
+      return;
+    }
     if (p.id !== this.id) {
       this.id = p.id;
       this.born = clock ? clock.tick + clock.alpha : undefined;
