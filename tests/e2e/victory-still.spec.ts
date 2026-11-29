@@ -83,6 +83,7 @@ for (const side of ['win', 'lose'] as const) test(`hyalia ${side}: results butto
       expect((box?.y ?? 0) + (box?.height ?? 0), `${sel} bottom is inside the viewport`).toBeLessThanOrEqual(720);
     }).toPass();
   }
+  await test.info().attach(`hyalia-${side}-720p`, { body: await page.screenshot(), contentType: 'image/png' });
 });
 
 // Procedural KO collapse (src/game/fx/ko-collapse.ts): Fiara, Cyclonius, Lavax, Morblass and Rokcore lose and the Large portrait collapses at its base; Wispera, Echo and Ishimi fell back to the plain loser face (no collapse element).
