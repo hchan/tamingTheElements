@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TILE_COLUMNS, TILE_WEIGHTS, tileGrid } from './terrain-tiles';
+import { FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, floorVeilAlpha, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -40,5 +40,19 @@ describe('tileGrid', () => {
 
   it('is pinned: a fixed seed gives a fixed prefix (same on every engine)', () => {
     expect(tileGrid(4, 1, 10, 2).join('')).toMatchInlineSnapshot(`"10201021033012010201"`);
+  });
+});
+
+describe('floor contrast per stage', () => {
+  it('lowers the air stage (4) only: fainter details and a veil over the painted floor', () => {
+    expect(tileDetailAlpha(4)).toBeLessThan(0.6);
+    expect(floorVeilAlpha(4)).toBeGreaterThan(0.2);
+    for (const s of [1, 2, 3]) {
+      expect(tileDetailAlpha(s)).toBe(1);
+      expect(floorVeilAlpha(s)).toBe(0);
+    }
+    expect(TILE_DETAIL_ALPHA).toHaveLength(4);
+    expect(FLOOR_VEIL_ALPHA).toHaveLength(4);
+    expect(floorVeilAlpha(0)).toBe(0);
   });
 });

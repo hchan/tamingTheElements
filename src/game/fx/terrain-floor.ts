@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
-import { TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL, tileGrid } from './terrain-tiles';
+import { TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL, floorVeilAlpha, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 /**
  * The arena floor of the Arcade terrain view (WP-tile-floor, painted 2026-11-13, view only), under the patches, in two layers:
@@ -48,6 +48,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
   let map: Phaser.Tilemaps.Tilemap | undefined;
   let paint: Phaser.GameObjects.Image | undefined;
   let edge: Phaser.GameObjects.Rectangle | undefined;
+  let veil: Phaser.GameObjects.Rectangle | undefined;
   let painted = 0;
   let built = 0;
   const root = `${base.endsWith('/') ? base : `${base}/`}assets/`;
@@ -77,6 +78,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
     for (let k = 1; k <= 4; k++) if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, arcadePlayfield().w, PAINT_H);
     edge = scene.add.rectangle(0, 720, arcadePlayfield().w, EDGE_EXTRA_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.006);
     paint = scene.add.image(0, WALL_Y, PAINT_TEXTURE, paintFrame(1)).setOrigin(0, 0).setDepth(depth - 0.005);
+    veil = scene.add.rectangle(0, WALL_Y, arcadePlayfield().w, PAINT_H, edgeColor(1)).setOrigin(0, 0).setDepth(depth - 0.004);
     painted = 1;
   };
 
@@ -84,14 +86,16 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
     update(stage, alpha): void {
       if (stage > 0 && stage !== built && scene.textures.exists(TILE_TEXTURE)) build(stage);
       if (stage > 0 && !paint && scene.textures.exists(PAINT_TEXTURE)) buildPaint();
-      layer?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
+      layer?.setAlpha(alpha * FLOOR_ALPHA * tileDetailAlpha(stage)).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
         paint.setFrame(paintFrame(stage));
         edge?.setFillStyle(edgeColor(stage));
+        veil?.setFillStyle(edgeColor(stage));
         painted = stage;
       }
       paint?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
       edge?.setAlpha(alpha * FLOOR_ALPHA).setVisible(stage > 0);
+      veil?.setAlpha(alpha * floorVeilAlpha(stage)).setVisible(stage > 0 && floorVeilAlpha(stage) > 0);
     },
     get stage(): number {
       return built;
@@ -101,6 +105,8 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       map?.destroy();
       paint?.destroy();
       edge?.destroy();
+      veil?.destroy();
+      veil = undefined;
       paint = undefined;
       edge = undefined;
       layer = undefined;
