@@ -28,3 +28,7 @@ Progress (2026-11-28, telegraph-coverage-audit): `src/game/fx/ability-telegraph-
 - Gaps (allowlisted but weak, no cast cue): chaos-orb, boulder-roll (large and slow projectiles), crimson-fire (box larger than its see-through sprite).
 - Gap for every melee ability: the outline appears when the hit lands, never before. forge-gore (600 ms recovery) and Hurricane/Ground Shock (240x240) are the worst; a true wind-up needs a sim delay (SIM_VERSION bump), still open.
 - Note: ice-blast is kind `debuff` with a 60x60 box and is allowlisted as a projectile; check it is not a melee-like area.
+
+## Follow-ups
+
+(2026-11-28, ice-blast coverage) `src/game/fx/ice-blast-view-coverage.test.ts` pins the Ice Blast view mapping (debuff projectile sprite, `iceSheet` effect sprite, hostile SLOW chip). It is a projectile with a 60x60 box, not a melee-like area, so no danger outline applies; this closes the ice-blast note above. Open: the allowlist reasons for chaos-orb and boulder-roll in `ability-telegraph-coverage.test.ts` still say "GAP, no cast cue" and should be refreshed now that those cues exist.
