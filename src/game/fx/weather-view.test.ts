@@ -42,17 +42,19 @@ interface Fake {
   destroyed: boolean;
   calls: string[];
   alpha: number;
+  pos: [number, number];
 }
 
 /** A game object whose every setter chains; graphics record their draw calls (cleared by `clear`). */
 function fakeObject(kind: string, made: Fake[]): Fake {
-  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1 };
+  const o: Fake = { kind, visible: true, text: '', width: 0, height: 34, scale: 1, destroyed: false, calls: [], alpha: 1, pos: [0, 0] };
   const record: Record<string, (...a: never[]) => void> = {
     setVisible: (v: boolean) => { o.visible = v; },
     setText: (t: string) => { o.text = t; o.width = t.length * 17; },
     setScale: (s: number) => { o.scale = s; },
     clear: () => { o.calls = []; },
     setAlpha: (a: number) => { o.alpha = a; },
+    setPosition: (x: number, y: number) => { o.pos = [x, y]; },
   };
   const proxy: Fake = new Proxy(o, {
     get(target, key: string) {
@@ -240,6 +242,20 @@ describe('weather view: objects, badge, tint and particles', () => {
     m.feed(100 + CALL_TICKS);
     m.frame();
     expect(m.state()).toMatchObject({ call: '', kind: Weather.gale, label: 'GALE 10' });
+  });
+  it('the called line sits under the weather badge, not mid-arena (qa-r110 #8)', () => {
+    const m = mount();
+    m.cast(100, Weather.gale);
+    m.frame();
+    m.feed(130);
+    m.frame();
+    const call = m.hud.made.find((o) => o.text === 'Gale!');
+    const box = ((reg.get('tte.chipRects') as { x: number; y: number; w: number; h: number }[][])[2] ?? []).find((b) => b.w > 0 && b.x > 640);
+    expect(call).toBeDefined();
+    expect(box).toBeDefined();
+    expect(call?.pos[0]).toBeCloseTo((box?.x ?? 0) + (box?.w ?? 0) / 2, 0);
+    expect(call?.pos[1]).toBeGreaterThan((box?.y ?? 0) + (box?.h ?? 0));
+    expect(call?.pos[1]).toBeLessThan((box?.y ?? 0) + (box?.h ?? 0) + 60);
   });
   it('a weather that ends clears the tint, particles and badge, and the line says so', () => {
     const m = mount();

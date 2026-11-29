@@ -58,8 +58,11 @@ const CHARGE_PX = 18;
 const CHARGE_BAR_W = 130;
 /** The weather badge sits on the same row as the chip, to its right, so the two read as one tucked-in strip. */
 const BADGE_SHIFT = 190;
-/** The called line: below the strip (it ends near y 190), clear of the round banners (y 320). */
-const CALL_Y = 230;
+/**
+ * The called line sits right under the weather badge (one cluster with it, x of the badge, qa-r110 #8) instead of floating
+ * mid-arena: CALL_GAP below the badge plate, clear of the round banners (y 320). Its half height is added at the origin.
+ */
+const CALL_GAP = 6;
 const CALL_PX = 30;
 
 export interface WeatherPrefs {
@@ -137,8 +140,6 @@ export function mountWeatherView(
   let callReduced = false;
   /** The round banners (ROUND n held until FIGHT!, then FIGHT! for a second) own the centre: the called line waits for them. */
   let bannerUntil = Number.NEGATIVE_INFINITY;
-  /** How far (px) the badge slid down to clear the status chips; the called line moves with it. */
-  let badgeShift = 0;
   const drawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
   const skyHud = ambientHud();
   const sky = { text: '', alpha: 0, top: 0 };
@@ -211,7 +212,6 @@ export function mountWeatherView(
     // Slide the badge under any status chip it would hide (a second chip row reaches it); the called line follows it down.
     const badgeTop = clearOfChips(statusChips(), badgeBox.x, badgeBox.x + badgeBox.w, BADGE_Y - 4, badgeBox.h);
     const by0 = badgeTop + 4;
-    badgeShift = badgeTop - (BADGE_Y - 4);
     const fill = badgeFill(left, w);
     badgeBox.y = badgeTop;
     if (label === drawn.label && kind === drawn.kind && fill === drawn.fill && badgeTop === drawn.badgeTop) return;
@@ -342,7 +342,7 @@ export function mountWeatherView(
       const c = progress(clock, from, CALL_TICKS);
       drawn.scale = callScale(c, callReduced);
       if (c >= 1) p.call.setVisible(false);
-      else p.call.setPosition(BADGE_X, CALL_Y + badgeShift).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
+      else p.call.setPosition(BADGE_X + BADGE_SHIFT, badgeBox.y + badgeBox.h + CALL_GAP + p.call.height / 2).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
     }
     if (kind === 0) {
       if (drawn.kind !== 0) {
