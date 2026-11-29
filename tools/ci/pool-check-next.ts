@@ -150,3 +150,10 @@ export function classifyIdea(text: string): IdeaClass {
   if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
   return 'small';
 }
+
+/** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
+export function finishedReason(slug: string, text: string, mergeSubjects: readonly string[]): string | undefined {
+  if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
+  const m = mergeSubjects.find((s) => /\bMerge /.test(s) && s.trimEnd().endsWith(`(${slug})`));
+  return m ? `merged: ${m}` : undefined;
+}

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, DRY_THRESHOLD, dryReport, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { appendPoolLog, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -102,5 +102,22 @@ describe('pool:check --ideas (running dry)', () => {
   it('prints RUNNING DRY only under the threshold', () => {
     expect(dryReport(4)).toEqual(['launchable ideas left: 4', expect.stringContaining('RUNNING DRY: file follow-ups')]);
     expect(dryReport(DRY_THRESHOLD)).toEqual([`launchable ideas left: ${String(DRY_THRESHOLD)}`]);
+  });
+});
+
+describe('pool:check --next finished ideas', () => {
+  const subjects = ['Merge Merge foo thing (foo-wp)', 'Merge findings (bar)', 'Fix baz (baz)'];
+  it('flags status done and ideas named by a merge commit on main', () => {
+    expect(finishedReason('x', '---\nstatus: done\n---\n', [])).toBe('idea file status done');
+    expect(finishedReason('foo-wp', '---\nstatus: idea\n---\n', subjects)).toContain('Merge Merge foo thing');
+    expect(finishedReason('baz', 'status: idea', subjects)).toBeUndefined();
+    expect(finishedReason('new', 'status: idea', subjects)).toBeUndefined();
+  });
+  it('lands finished ideas in the hidden done count', () => {
+    const c = (slug: string) => ({ slug, cls: 'small' as const });
+    const texts: Record<string, string> = { a: 'status: done', b: 'status: idea', 'foo-wp': 'status: idea' };
+    const p = partitionNext([c('a'), c('b'), c('foo-wp')], (s) => finishedReason(s, texts[s] ?? '', subjects) !== undefined, false);
+    expect(p.shown.map((x) => x.slug)).toEqual(['b']);
+    expect(hiddenLine(p.hidden)).toBe('hidden 2: 2 done');
   });
 });

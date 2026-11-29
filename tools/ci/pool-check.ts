@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, dryReport, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, dryReport, finishedReason, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -203,7 +203,9 @@ function main(): number {
     const hold = simHoldActive(top) || nightlyLine(common, Date.now()).startsWith('NOT PUSHED');
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
-    const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined, hold);
+    const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
+    const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
+      || finishedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects) !== undefined, hold);
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     return part.shown.length ? 0 : 1;
