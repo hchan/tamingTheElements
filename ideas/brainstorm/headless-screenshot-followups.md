@@ -15,3 +15,5 @@ Files: a spec or tool under `tests/e2e/` or `tools/` (new), no src change expect
 Acceptance: screenshots for each case on fire, water, air and earth floors exist in `.scratch/`, a verdict per shot is written into this file's Progress, e2e run via the router only (`e2e ran on:` line copied).
 
 Progress: FIGHT banner verified readable headless on earth floor at ticks 80-100 (manual=1, seed=7). Remaining: super cut-in, mirror-foe cue, fire/water/air floor contrast, streak fan, hit-stop, camera shake.
+
+Guard added 2026-11-28 (no browser): tests/repo/e2e-screenshot-paths.test.ts fails if an e2e spec writes a literal screenshot path outside `.scratch/` (the raw-waits ratchet in e2e-raw-waits.test.ts already covers waitForTimeout). The capture helper and verdicts above are still open; status stays idea.
