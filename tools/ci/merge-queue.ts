@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -180,15 +180,16 @@ async function mergeLocked(args: Args): Promise<number> {
   return afterMerge(args, changed, pre);
 }
 
-/** Re-runs one failing step on a throwaway worktree of the pre-merge parent; true when it passes there. */
-function passesOnParent(parent: string, step: string[]): boolean {
+/** Re-runs one failing step on a throwaway worktree of the pre-merge parent; `passed` is true when it passes there, `out` is its output. */
+function runOnParent(parent: string, step: string[]): { passed: boolean; out: string } {
   const dir = resolve('.scratch', 'merge-queue-parent');
   spawnSync('git', ['worktree', 'remove', '--force', dir]);
   mkdirSync(resolve('.scratch'), { recursive: true });
   try {
     git(['worktree', 'add', '--detach', dir, parent]);
     if (!existsSync(resolve(dir, 'node_modules'))) symlinkSync(resolve('node_modules'), resolve(dir, 'node_modules'));
-    return spawnSync('corepack', step, { cwd: dir, stdio: 'ignore' }).status === 0;
+    const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+    return { passed: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(dir).join(process.cwd()) };
   } finally {
     spawnSync('git', ['worktree', 'remove', '--force', dir]);
   }
@@ -229,7 +230,15 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     const head = git(['rev-parse', 'HEAD']).trim();
     const name = failedCmd.join(' ');
     if (head !== pre) {
-      const v = redVerdict([name], { [name]: passesOnParent(pre, failedCmd) });
+      const parentRun = runOnParent(pre, failedCmd);
+      const v = redVerdict([name], { [name]: parentRun.passed });
+      if (v.action === 'keep') {
+        const pv = preexistingVerdict({ merged: failureSignatures(out, process.cwd()), parent: failureSignatures(parentRun.out, process.cwd()), changed, parentStepFailed: !parentRun.passed });
+        if (!pv.preexisting) {
+          v.action = 'revert';
+          console.error(`merge:queue: failures not on the parent or in changed files: ${pv.newSignatures.join('; ')}`);
+        }
+      }
       const firstParent = git(['rev-parse', `${head}^1`]).trim();
       if (v.action === 'revert' && canRevert({ pre, head, merge: head, firstParent })) {
         git(['reset', '--hard', pre]);
