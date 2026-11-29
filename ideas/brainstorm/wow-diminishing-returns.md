@@ -3,7 +3,7 @@ status: idea
 added: 2026-11-12
 ---
 
-Status: DR wards per CC bucket are in the sim (CcBucket, 31b68fc5a); the visible DR icon is not verified and Snag/freeze coverage is unchecked.
+Status: DR wards per CC bucket are in the sim (CcBucket, 31b68fc5a); Verified 2026-11-29: daze, ice, knockdown and silence have DR tests; Snag has a flat 75-tick immunity (NO SNAG chip), not bucket DR; no visible DR icon exists and the view cannot supply one without a src/core change, filed as cc-dr-view-indicator.md.
 
 # Diminishing returns on stuns and roots
 
