@@ -3,7 +3,7 @@
 # Target = $TTE_POOL_TARGET (default 10). "Running" = this session's agent-*.output files
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else ${TMPDIR:-/tmp}/claude-<uid>. Unknown root or session -> allow the stop.
-# Never blocks when 1-min load > 20 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
+# Never blocks when 1-min load >= 28 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
@@ -22,7 +22,7 @@ case "$target" in ''|*[!0-9]*) target=10;; esac
 load="${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}"
 load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac
-[ "$load" -gt 20 ] && exit 0
+[ "$load" -ge 28 ] && exit 0
 batt="${TTE_POOL_BATTERY:-}"
 if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
   b=$(pmset -g batt 2>/dev/null)
