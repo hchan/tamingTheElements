@@ -49,7 +49,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-2 Status animations and anchors
 
-- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../brainstorm/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
+- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Size: L
 - Shared files: src/game/fx/* (status-fx*, cc-fx*), pose-layer.ts
 - Flags: needs browser/e2e, owner art review
@@ -88,7 +88,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [element-gems-powerups](../brainstorm/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../brainstorm/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
 - Members: [ability-telegraphs](../done/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
-- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../brainstorm/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
+- Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../done/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../brainstorm/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../brainstorm/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Members: [weather-particle-art](../brainstorm/weather-particle-art.md), [idle-element-auras](../brainstorm/idle-element-auras.md), [idle-echo-afterimage](../done/idle-echo-afterimage.md)
 - Members: [dynamic-weather-during-match](../brainstorm/dynamic-weather-during-match.md), [weather-secondary-effects](../done/weather-secondary-effects.md), [element-gems-powerups](../brainstorm/element-gems-powerups.md)
