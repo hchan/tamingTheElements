@@ -9,7 +9,7 @@ test('Versus hero panel: Details disclosure closed and open (screenshots)', asyn
   await page.locator('.heroTile', { hasText: 'Fiara' }).click();
   const details = page.locator('details.heroDetails').first();
   await details.scrollIntoViewIfNeeded();
-  const summary = details.locator('summary');
+  const summary = details.locator('summary.heroDetailsTitle');
   await expect(summary).toBeVisible();
   await info.attach('details-closed-page', { body: await page.screenshot(), contentType: 'image/png' });
   await info.attach('details-closed', { body: await details.screenshot(), contentType: 'image/png' });
