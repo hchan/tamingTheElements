@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AURAS, DEBRIS_COUNT, HOOF_CHIPS, HOOF_TICKS, LURE_RING_COUNT, RAKE_TICKS, fxPos, auraPolys, hoofShockwave, lureRings, popLook, rakeSlashes, rockDebris } from './ability-aura';
+import { AURAS, DEBRIS_COUNT, HOOF_CHIPS, HOOF_REACH_MUL, HOOF_TICKS, LURE_RING_COUNT, RAKE_TICKS, fxPos, auraPolys, hoofShockwave, lureRings, popLook, rakeSlashes, rockDebris } from './ability-aura';
 
 const box = { x: 100, y: 100, w: 60, h: 80 };
 
@@ -63,6 +63,12 @@ describe('lure orb rings and hoof crash shockwave', () => {
     expect(b?.alpha ?? 1).toBeLessThan(a?.alpha ?? 0);
     expect(a?.ry ?? 1).toBeLessThan((a?.rx ?? 0) / 2);
     expect(hoofShockwave(0, 0, 70, HOOF_TICKS + 1, 5, false)).toBeUndefined();
+  });
+  it('shockwave is wider than the box from its first frame and clearly drawn at its peak (visible past the fighters)', () => {
+    expect(hoofShockwave(0, 0, 70, 0, 5, false)?.rx ?? 0).toBeGreaterThan(70);
+    expect(hoofShockwave(0, 0, 70, HOOF_TICKS, 5, false)?.rx ?? 0).toBeCloseTo(70 * HOOF_REACH_MUL, 5);
+    expect(hoofShockwave(0, 0, 70, 7, 5, false)?.alpha ?? 0).toBeGreaterThan(0.6);
+    expect(hoofShockwave(0, 0, 70, 7, 5, false)?.ry ?? 0).toBeGreaterThan(20);
   });
 });
 

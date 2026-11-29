@@ -240,6 +240,13 @@ export const HOOF_SPRITE = 'hoofCrash';
 export const HOOF_TICKS = 14;
 export const HOOF_CHIPS = 6;
 export const HOOF_COLOR = 0xa8916a;
+/** The ring spans this many box half-widths at its peak, so it clears the fighters standing over the box (it was hidden under them at 1x). */
+export const HOOF_REACH_MUL = 2.6;
+/** Ring line width and the share of the ring alpha used for the dust fill inside it. */
+export const HOOF_RING_W = 6;
+export const HOOF_FILL = 0.35;
+/** Pale ring colour: the sand-brown HOOF_COLOR vanished against the tan ground, a cream ring with a dark edge reads. */
+export const HOOF_RING_COLOR = 0xf2e0b0;
 
 export interface Shockwave {
   /** Ring centre-relative radii (rx wide, ry flat) and alpha, or undefined once over. */
@@ -254,8 +261,8 @@ export interface Shockwave {
 export function hoofShockwave(x: number, y: number, reach: number, age: number, seed: number, reduced: boolean): Shockwave | undefined {
   if (age < 0 || age > HOOF_TICKS) return undefined;
   const t = age / HOOF_TICKS;
-  const grow = reduced ? 0.7 : 0.25 + 0.75 * (1 - (1 - t) * (1 - t));
-  const rx = reach * grow;
+  const grow = reduced ? 0.7 : 0.4 + 0.6 * (1 - (1 - t) * (1 - t));
+  const rx = reach * HOOF_REACH_MUL * grow;
   const chips: { pts: number[]; alpha: number }[] = [];
   for (let i = 0; i < HOOF_CHIPS; i++) {
     const h = ((((seed + i * 7 + 1) * 2654435761) >>> 8) % 100) / 100;
@@ -263,13 +270,13 @@ export function hoofShockwave(x: number, y: number, reach: number, age: number, 
     const cx = x + dirX * rx * (0.5 + h * 0.5);
     const rise = reduced ? 6 : 4 * age * (1 - t) * (0.6 + h);
     const cy = y - rise + (reduced ? 0 : t * t * 10);
-    const r = 2.5 + h * 2.5;
+    const r = 4 + h * 3.5;
     const rot = reduced ? i : t * 5 + i;
     const c = Math.cos(rot) * r;
     const s = Math.sin(rot) * r;
     chips.push({ pts: [cx - c, cy - s, cx + s, cy - c, cx + c, cy + s, cx - s, cy + c], alpha: 0.8 * (1 - t) });
   }
-  return { rx, ry: rx * 0.28, alpha: 0.75 * (1 - t), chips };
+  return { rx, ry: rx * 0.28, alpha: 0.95 * (1 - t * t), chips };
 }
 
 /**
