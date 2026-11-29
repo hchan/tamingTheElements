@@ -5,9 +5,6 @@ import { collectStatusChips } from './status-icons';
 
 /** Ids that are deliberately never a chip (none, and the two hidden CC bookkeeping statuses; see the StatusId comment in core). */
 const HIDDEN: readonly number[] = [StatusId.none, StatusId.ccWard, StatusId.kindled];
-/** Ids that ship without a chip word today (ideas/brainstorm/status-chip-missing-labels.md). */
-const KNOWN_UNLABELED: readonly number[] = [StatusId.thorns, StatusId.wound];
-
 const viewWith = (statusId: number): RenderView =>
   ({
     tick: 0,
@@ -23,7 +20,7 @@ const chipFor = (statusId: number) => collectStatusChips(viewWith(statusId), 0, 
 const shown: number[] = Object.values(StatusId).filter((id) => !HIDDEN.includes(id));
 
 describe('every shown StatusId has a chip label and classification', () => {
-  for (const id of shown.filter((i) => !KNOWN_UNLABELED.includes(i))) {
+  for (const id of shown) {
     it(`status ${String(id)} has a label and hostile flag matching isHostile`, () => {
       const chip = chipFor(id);
       expect(chip).toBeDefined();
@@ -32,10 +29,11 @@ describe('every shown StatusId has a chip label and classification', () => {
       expect(chip?.glyph).toBe(isHostile(id) ? 'cross' : 'plus');
     });
   }
-  for (const id of KNOWN_UNLABELED) {
-    // KNOWN-BUG:status-chip-missing-labels
-    it.fails(`status ${String(id)} should have a chip label`, () => {
-      expect(chipFor(id)).toBeDefined();
-    });
-  }
+});
+
+describe('new chip labels', () => {
+  it('thorns is a friendly THORNS chip and wound a hostile WOUND chip', () => {
+    expect(chipFor(StatusId.thorns)).toMatchObject({ label: 'THORNS', hostile: false });
+    expect(chipFor(StatusId.wound)).toMatchObject({ label: 'WOUND', hostile: true });
+  });
 });
