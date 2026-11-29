@@ -9,7 +9,7 @@ You implement ONE work package. You never push or tag; the coordinator does that
 
 ## Procedure
 
-1. Step 0, before reading anything: worktrees can start up to 100+ commits behind local main (measured 2026-11-23: stale `origin/main` base). Run `git rev-parse HEAD` and `git rev-parse main`; if they differ, run `git checkout -B "$(git branch --show-current)" main` (the worktree branch is yours alone), then `corepack pnpm install --frozen-lockfile` if `node_modules` is missing. Quick form: `corepack pnpm base:check --fix` (resets a clean, commit-free worktree to main; exit 9 means rebase by hand). State both shas in your report.
+1. Step 0, before reading anything: run `corepack pnpm base:check --fix` as your very first command (worktrees can start up to 100+ commits behind local main; measured 2026-11-23: stale `origin/main` base). It resets a clean, commit-free worktree to main; exit 9 means rebase by hand. Then run `git rev-parse HEAD` and `git rev-parse main` and state both shas in your report. If `node_modules` is missing, run `corepack pnpm install --frozen-lockfile`. Manual fallback if the script is unavailable: `git checkout -B "$(git branch --show-current)" main`.
 2. Read the WP text (goal, files, acceptance, DO NOT) and `CLAUDE.md`. If the WP comes from an idea file, read that idea's Findings section before measuring anything; measurements already recorded there are not repeated.
 3. Implement exactly the WP, touching only files it lists. Append-only exceptions: `docs/REPO-MAP.md`, `CHANGELOG.md`, `src/core/index.ts` exports.
 4. Size: about 400 LOC or fewer excluding md, tests, lockfile and generated files. If you see it will exceed about 450, STOP and report a split proposal instead of continuing.
