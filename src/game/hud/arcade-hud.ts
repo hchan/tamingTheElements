@@ -23,7 +23,8 @@ export const NUMBER_BANNER_ALPHA = 0.4;
 export const COMBO_MIN_HITS = 2;
 export const COMBO_HOLD_MS = 1000;
 export const COMBO_POP_MS = 200;
-export const COMBO_POP_SCALE = 0.4;
+/** Peak pop (estimate from feel, not measured; was 0.4). With the 1 - t^2 settle the scale-time integral stays 0.2 (the old linear 0.4 gave 0.4 * 1/2): same dwell, 25% lower peak, fewer collisions. */
+export const COMBO_POP_SCALE = 0.3;
 export const COMBO_MILESTONES: readonly number[] = [3, 5, 8];
 
 export interface DamageNumber {
@@ -316,7 +317,8 @@ export function comboLabel(hits: number, damage: number): string {
 /** Scale of the combo text: a pop at the 3/5/8 milestones that settles over COMBO_POP_MS; none with reduced motion. */
 export function comboScale(c: ComboShown, reduced: boolean): number {
   if (reduced || c.pop >= COMBO_POP_MS) return 1;
-  return 1 + COMBO_POP_SCALE * (1 - c.pop / COMBO_POP_MS);
+  const t = c.pop / COMBO_POP_MS;
+  return 1 + COMBO_POP_SCALE * (1 - t * t);
 }
 
 /** Opacity of the combo text: fades over the last 300 ms of the hold after the combo ends. */
