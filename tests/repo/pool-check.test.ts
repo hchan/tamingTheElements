@@ -110,6 +110,9 @@ describe('pool-check', () => {
     expect(classifyIdea(fm('sim: no'))).toBe('small');
     expect(classifyIdea(fm('sim: yes | size: S'))).toBe('sim');
     expect(classifyIdea('# x\n\nTouches src/core.\n')).toBe('sim');
+    expect(classifyIdea('# x\n\nThe state of the art in CI; art direction notes.\n')).toBe('small');
+    expect(classifyIdea('---\nart: yes\n---\n# x\n')).toBe('art');
+    expect(classifyIdea('# x\n\nNew sprite pass.\n')).toBe('art');
   });
 
   it('--sim no --claim refuses sim paths with exit 16; plain --claim parse is unchanged', () => {

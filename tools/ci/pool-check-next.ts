@@ -151,7 +151,7 @@ export function classifyIdea(text: string): IdeaClass {
   const simFm = /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*(yes|no)\b/m.exec(text);
   if (simFm?.[1] === 'yes' || isSimBlocked(text)) return 'sim';
   if (simFm?.[1] !== 'no' && TOUCHES_SIM.test(text)) return 'sim';
-  if (/\b(art|sprites?|contact sheet)\b/i.test(text)) return 'art';
+  if (/^art:|\b(sprites?|contact sheet)\b/im.test(text)) return 'art';
   if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
   return 'small';
 }
