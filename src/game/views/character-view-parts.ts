@@ -127,15 +127,15 @@ export const FOE_AURA_BOOST = 1.6;
 export const FOE_SHADOW_TINT = 0x4a0508;
 /** Foe-only mirror cue (element-neutral, presentation only): a normal-blend crimson rim glow (additive washed out on the bright floors) behind the body plus a bright pip above the head. */
 export const FOE_RIM_TINT = 0xff2a38;
-export const FOE_RIM_ALPHA = 0.75;
+export const FOE_RIM_ALPHA = 0.95;
 /** Rim glow size as a multiple of the drawn body (w, h): wider than the 1.3 x 1.22 dark aura so a red edge shows around the silhouette. */
-export const FOE_RIM_SCALE_W = 1.7;
-export const FOE_RIM_SCALE_H = 1.5;
+export const FOE_RIM_SCALE_W = 1.9;
+export const FOE_RIM_SCALE_H = 1.65;
 export const FOE_PIP_TINT = 0xe01828;
-export const FOE_PIP_ALPHA = 0.95;
+export const FOE_PIP_ALPHA = 1;
 /** Pip diameter in logical px and its gap above the body top. */
-export const FOE_PIP_SIZE = 40;
-export const FOE_PIP_GAP = 10;
+export const FOE_PIP_SIZE = 76;
+export const FOE_PIP_GAP = 14;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
 export const BRIGHT_AURA_ALPHA = 0.7;
 export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo']);
