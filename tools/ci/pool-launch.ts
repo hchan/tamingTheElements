@@ -27,7 +27,8 @@ export function briefSkeleton(p: Parsed, worktree: string): string {
     'Tests: <a test that fails without the change>',
     'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
-    'Report: branch, sha, results, follow-ups (idea files).',
+    'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
+    'Report: ONE final report only (branch, sha, results, follow-ups as idea files).',
   ].join('\n');
 }
 
