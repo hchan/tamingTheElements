@@ -4,6 +4,7 @@
   "files": {
     "damage-number-shot.spec.ts": "P2",
     "headless-fixed-tick-shots.spec.ts": "P2",
+    "gpu-layer-cost.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
     "tour-hour.spec.ts": "P1",
     "hazard-foe-overlap.spec.ts": "P1",
