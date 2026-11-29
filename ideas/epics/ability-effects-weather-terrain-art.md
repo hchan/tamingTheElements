@@ -17,7 +17,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [ability-telegraphs](../brainstorm/ability-telegraphs.md) (in progress): Show the danger zone of big abilities. Follow-up from ability-audit (static graphics pass, docs/ABILITY-AUDIT.md).
 - [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md): Fire and earth hazard telegraphs still weak. Fire lightning warn marks (d-fire-d-hazard-warn.png) are thin orange squiggles with a tiny triangle on an orange lava floor, and read as decoration, n
 - [trap-decal-edge-cut](../done/trap-decal-edge-cut.md): Trap decal is cut at the arena edge. A Spike trap decal placed near a wall is clipped by the arena edge (seen in WALL-3a screenshots).
-- [shards-of-ice-no-hits](../in-progress/shards-of-ice-no-hits.md): Curomo Shards of Ice scores no hits. pnpm ability:usage shows Curomo's slot 1 (shards-of-ice, omni) cast 175 times (2 seeds x 66 pairings) with 0 hitConfirmed events and 3% uptime, while 
+- [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md): Curomo Shards of Ice scores no hits. pnpm ability:usage shows Curomo's slot 1 (shards-of-ice, omni) cast 175 times (2 seeds x 66 pairings) with 0 hitConfirmed events and 3% uptime, while 
 - [buff-debuff-animation](../done/buff-debuff-animation.md) (in progress): Better animation for buffs and debuffs, on the heroes and on the HUD. Owner request (2026-11-13): "I need better animation on the buffs and debuffs on the heroes and on the HUD."
 - [crowd-control-animations](../in-progress/crowd-control-animations.md) (in progress): Crowd-control animations (dazed, snagged, iced, ...) and matching abilities. Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snagged, iced and so on, and we should create the corresponding abilities.
 - [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md) (in progress): Pseudo-3D animations for abilities, specials and status effects. Owner, 2026-11-15: "maybe we can have SOME 3d ...
@@ -41,7 +41,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### AE-1 Telegraphs and hit marks
 
-- Members: [ability-telegraphs](../brainstorm/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../in-progress/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
+- Members: [ability-telegraphs](../brainstorm/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
 - Size: M
 - Shared files: src/game/fx/* (ability-aura*, hit-mark.ts, terrain-pad.ts), asset manifest
 - Flags: needs browser/e2e, owner art review (screenshots first)
@@ -87,7 +87,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 - [weather-secondary-effects](../done/weather-secondary-effects.md): Weather secondary effects: Sandstorm and Gale. Split from dead-ability-cleanup: Sandstorm slows projectiles, Gale pushes knockback further (sim change, SIM_VERSION bump).
 - [element-gems-powerups](../brainstorm/element-gems-powerups.md): Element gems and random power-ups. Owner idea (2026-11-14). Each element stage holds 3 gems, scattered at random on the map.
 - [idle-element-auras](../brainstorm/idle-element-auras.md): Idle animation and element auras for every hero. Owner idea (2026-11-14): even when standing still, every elemental should animate, and each hero should have its own animation.
-- Members: [ability-telegraphs](../brainstorm/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../in-progress/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
+- Members: [ability-telegraphs](../brainstorm/ability-telegraphs.md), [qa-r22-fire-earth-telegraph-still-weak](../done/qa-r22-fire-earth-telegraph-still-weak.md), [shards-of-ice-no-hits](../done/shards-of-ice-no-hits.md), [trap-decal-edge-cut](../done/trap-decal-edge-cut.md)
 - Members: [buff-debuff-animation](../done/buff-debuff-animation.md), [crowd-control-animations](../in-progress/crowd-control-animations.md), [pseudo-3d-ability-and-status-animations](../brainstorm/pseudo-3d-ability-and-status-animations.md), [glow-aura-y-anchor](../done/glow-aura-y-anchor.md), [pose-vfx-anchor-k2](../done/pose-vfx-anchor-k2.md)
 - Members: [floor-tags-1](../done/floor-tags-1.md), [own-element-tile-effects](../brainstorm/own-element-tile-effects.md), [grim-arena-environments](../done/grim-arena-environments.md), [tilemap-environments](../brainstorm/tilemap-environments.md), [qa-arena-art-and-stage-choice](../done/qa-arena-art-and-stage-choice.md)
 - Members: [weather-particle-art](../brainstorm/weather-particle-art.md), [idle-element-auras](../brainstorm/idle-element-auras.md), [idle-echo-afterimage](../done/idle-echo-afterimage.md)
