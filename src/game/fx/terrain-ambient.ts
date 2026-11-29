@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { hash01 } from './grim-fx';
+import { mountCloudShadows } from './terrain-clouds';
 
 /**
  * Atmosphere of the Arcade arena (view only): per-element ambient motes and mist drifting over the floor, plus a vignette
@@ -189,6 +190,7 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
   let liftStage = 0;
   const propG: Gfx = arena.add.graphics().setDepth(PROP_DEPTH);
   let propsDrawn = 0;
+  const clouds = mountCloudShadows(arena);
   let vig: Phaser.GameObjects.Image | undefined;
   let canvas: Phaser.Textures.CanvasTexture | undefined;
   let drawnVig = 0;
@@ -245,6 +247,7 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
       }
       propG.setAlpha(alpha).setVisible(stage === 2);
       lift.setAlpha(alpha).setVisible(stage > 0);
+      clouds.update(stage, t, still, alpha);
       g.clear();
       const look = LOOK[stage - 1];
       if (!look || alpha <= 0) return;
@@ -277,6 +280,7 @@ export function mountAmbient(arena: Phaser.Scene, hud: Phaser.Scene, depth: numb
       g.destroy();
       propG.destroy();
       lift.destroy();
+      clouds.destroy();
       unrefit?.();
       unrefit = undefined;
       vig?.destroy();
