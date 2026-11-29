@@ -93,9 +93,13 @@ export type QueueClient = {
   fetchRaw(rawId: string, dest: string): Promise<void>;
   cancelRaw(rawId: string): Promise<void>;
 };
+export type AheadClient = QueueClient & {
+  /** Jobs queued before ours in its lane (0 = ours is next, running or finished), from the live `list` place. */
+  ahead(rawId: string): Promise<number>;
+};
 
 /** Raw (cpu-lane) jobs: submit a job dir, follow it to its own exit code, fetch out/, cancel. Everything printed goes through redact(). */
-export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.WritableStream): QueueClient {
+export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.WritableStream): AheadClient {
   const scrub = (s: string): string => redact(s.split(remote.alias).join('<pc>'));
   const quiet = { write: (s: string | Uint8Array): boolean => err.write(scrub(String(s))) } as NodeJS.WritableStream;
   const c: Ctx = { remote, owner: ownerId(env, cwd), token: userToken(env) ?? '', env, cwd, out: quiet, err: quiet };
@@ -171,6 +175,14 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`ctl exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not unpack the results', 1);
+      }),
+    ahead: (rawId) =>
+      guarded(async () => {
+        const r = await ask(c, ['list', '--owner', c.owner]);
+        const rows = Array.isArray(r['jobs']) ? (r['jobs'] as Record<string, unknown>[]) : [];
+        const row = rows.find((j) => j['id'] === rawName(rawId));
+        const place = row?.['state'] === 'queued' ? Number(row['place']) : 0;
+        return Number.isFinite(place) && place > 1 ? place - 1 : 0;
       }),
     cancelRaw: (rawId) =>
       guarded(async () => {
