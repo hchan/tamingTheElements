@@ -50,7 +50,9 @@ const DIM_GAIN = 1.75;
 const LINES = 26;
 const GLOW_R0 = 70;
 /** Over the characters (0), under the caster (lifted to DIM_DEPTH + 1), the band and the hit sparks (10). */
-const DIM_DEPTH = 5;
+export const DIM_DEPTH = 5;
+/** The highest depth the cut-in draws at (title and portrait, DIM_DEPTH + 3), on the arena scene; lifted foes sit at DIM_DEPTH + 2.9. */
+export const SUPER_TOP_DEPTH = DIM_DEPTH + 3;
 /** Logical px the dim and band reach past each side of the 1280 box, so they cover the wide view (viewport.ts `enableWideView`, at most the 1920 world). */
 const WIDE_SIDE = 320;
 const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
