@@ -169,12 +169,12 @@ describe('weather charge chip (WP-arcade-weather-charge)', () => {
 });
 
 describe('weather view: objects, badge, tint and particles', () => {
-  it('makes two Arena Graphics and, in the Hud, two Graphics and three Texts on the first frame (the charge chip), then reuses them', () => {
+  it('makes two Arena Graphics and, in the Hud, three Graphics and four Texts on the first frame (the charge chip and the idle ambient sky badge), then reuses them', () => {
     const m = mount();
     expect(m.arena.made.length + m.hud.made.length).toBe(0);
     m.frame();
     expect(m.arena.made.map((o) => o.kind)).toEqual(['graphics', 'graphics']);
-    expect(m.hud.made.map((o) => o.kind)).toEqual(['graphics', 'text', 'text', 'graphics', 'text']);
+    expect(m.hud.made.map((o) => o.kind)).toEqual(['graphics', 'text', 'text', 'graphics', 'text', 'graphics', 'text']);
     expect(m.state()).toMatchObject({ kind: 0, label: '', fill: 0, tint: 0, particles: 0, call: '' });
     m.cast(100, Weather.rain);
     m.frame();
@@ -186,7 +186,7 @@ describe('weather view: objects, badge, tint and particles', () => {
       m.frame();
       expect(m.state()).toMatchObject({ kind, particles: PARTICLE_COUNTS[kind - 1] });
     }
-    expect(m.arena.made.length + m.hud.made.length).toBe(7);
+    expect(m.arena.made.length + m.hud.made.length).toBe(9);
   });
   it('fades the tint in after the cast, counts the badge down with its bar, and fades out near the end', () => {
     const m = mount();
@@ -326,7 +326,8 @@ describe('weather view: teardown', () => {
 describe('super banner overlap', () => {
   it('hides the badge, chip and called line while the high super band is up, then shows them again', () => {
     const m = mount({ weather: 2 });
-    const alphas = (): number[] => m.hud.made.map((f) => f.alpha);
+    // Hud objects 3 and 4 are the idle sky badge pair (never drawn here), so check only the cast badge, label, called line, bar and chip.
+    const alphas = (): number[] => m.hud.made.filter((_, i) => i !== 3 && i !== 4).map((f) => f.alpha);
     m.arcade.weatherCharge[0] = 600; // an empty charge draws no chip (QA r77), so give it some
     m.frame();
     expect(m.hud.made.length).toBeGreaterThan(0);
