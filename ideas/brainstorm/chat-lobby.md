@@ -36,3 +36,6 @@ Status: wire1 reportPeerLines glue (src/game/app/online-chat-report.ts, pure); r
 
 ## Remaining, blocked by the backend
 blocked-by: backend (relay). Still open: item 5 lobby (pre-match) chat, and per-player mute (needs a relay peer token). Nothing else to build client-side until the backend session provides both.
+
+## Progress note (2026-11-28, slice scan)
+Scanned for a UI-only slice not blocked on the relay: none left. The display-name control (display-name-control.ts), lobby screen with host element and ping hint (online-lobby-view.ts, lobby-ping.ts), and the pre-match chat dock (lobby-chat-dock.ts) all exist with dom tests. What remains (live lobby chat traffic, per-player mute via a relay peer token, the 12-run live acceptance of lobby-09) needs the backend session, so no code was written.
