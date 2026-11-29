@@ -9,7 +9,7 @@ export interface DebrisLayer {
 }
 
 /** Paused (manual stepping): a new piece starts this far in, so a held frame shows it already out of the body. */
-const HELD_START_MS = 90;
+const HELD_START_MS = 300;
 
 interface Shed {
   x: number;

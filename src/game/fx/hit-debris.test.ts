@@ -30,6 +30,16 @@ describe('defender debris (QA r40)', () => {
     for (const p of pieces) expect(p?.body).not.toBe(0xffffff);
   });
 
+  it('is big and far enough to read under the contact mark (visibility tune 2026-11-29)', () => {
+    for (const e of ELEMENTS) {
+      const mid = debrisPiece(e, 0, DEBRIS_MS * 0.5, 1, 1);
+      const late = debrisPiece(e, 0, DEBRIS_MS * 0.69, 1, 1);
+      expect(mid?.size).toBeGreaterThanOrEqual(3.5);
+      expect(Math.hypot(late?.dx ?? 0, late?.dy ?? 0)).toBeGreaterThan(40);
+      expect(late?.alpha).toBe(1);
+    }
+  });
+
   it('is deterministic', () => {
     expect(debrisPiece('water', 2, 200, 1, 2)).toEqual(debrisPiece('water', 2, 200, 1, 2));
   });
