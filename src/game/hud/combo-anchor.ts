@@ -225,7 +225,8 @@ export function placeCombo(st: PlaceState, i: PlaceInput, lane: HudRect, out: Pl
     found = true;
     return true;
   };
-  const withCeil = (cx: number, b: number): number => Math.max(b, ceilAt(cx) + h);
+  // A counter pushed down to the ceiling keeps room for the milestone pop (scaled about its bottom), or popMax would sit at 1.
+  const withCeil = (cx: number, b: number): number => Math.max(b, ceilAt(cx) + h * COMBO_POP_MAX);
   const keep = !fresh && (i.reduced ? take(i.headX + st.dx, i.b0 + st.dy) : false);
   if (!keep && !((natural && (fresh || st.clearMs >= COMBO_CLEAR_MS)) && take(i.headX, i.b0)) && !(!fresh && take(i.headX + st.tx, i.b0 + st.ty))) {
     // Lift above what it overlaps, then keep under the ceiling.
