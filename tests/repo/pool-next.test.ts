@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -40,7 +40,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, 'sim-held': 2, archon: 0, gems: 0, art: 1 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -195,6 +195,11 @@ describe('--next hides gated ideas (soak, owner, PC install, verify-only)', () =
     expect(finishedReason('x', t, [])).toContain('gated: Soak: 3 days');
     expect(finishedReason('x', idea('Work.'), [])).toBeUndefined();
     const ctx = { isDone: () => false, running: new Set<string>(), simHold: false };
+    expect(isGatedFinish(finishedReason('x', t, []))).toBe(true);
+    expect(isGatedFinish(finishedReason('x', idea('Work.', '- HARD STOP'), []))).toBe(false);
+    const p = partitionNext(['x', 'd', 'ok'].map((slug) => ({ slug, cls: 'small' as const })), (s) => s === 'd', false, (s) => s === 'x');
+    expect(p.shown.map((r) => r.slug)).toEqual(['ok']);
+    expect(hiddenLine(p.hidden)).toBe('hidden 2: 1 done, 1 gated');
     expect(blockerLines([{ slug: 'x', text: t }, { slug: 'y', text: idea('Work.') }], ctx)).toEqual(['gated x: Soak: 3 days']);
   });
 });

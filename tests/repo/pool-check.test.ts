@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -123,6 +123,13 @@ describe('pool-check', () => {
     expect(simNoViolations({ files: ['tools/ci/x.ts'] })).toEqual([]);
   });
 
+  it('claim on a gated slug gets exit 17 and a gated reason, not done (10)', () => {
+    expect(EXIT_GATED).toBe(17);
+    const r = shippedReason('g', '---\nstatus: idea\n---\n# g\n\nSoak: 3 days\n', []);
+    expect(splitShipped(r)).toEqual({ gated: r });
+    expect(splitShipped('merged: Merge x (g)')).toEqual({ done: 'merged: Merge x (g)' });
+    expect(splitShipped(undefined)).toEqual({});
+  });
   it('claim gate: missing idea file gives 13; sim-blocked idea under hold gives 14; otherwise allowed', () => {
     const files: Record<string, string> = {
       'ideas/brainstorm/a.md': '# a\n\n## Sim-blocked\nyes\n',
