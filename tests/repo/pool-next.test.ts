@@ -40,7 +40,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'non-builder': 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -62,6 +62,14 @@ describe('blocked-by hiding', () => {
     expect(hasBlockedBy('---\nsim: no | size: S | blocked-by: backend\n---\n# x')).toBe(true);
     expect(hasBlockedBy('---\nblocked-by: owner\n---\n')).toBe(true);
     expect(hasBlockedBy('---\nstatus: idea\n---\nblocked-by: x')).toBe(false);
+  });
+  it('partitionNext hides relay/owner/art kinds unless showAll', () => {
+    const c = (slug: string, kind: 'relay' | 'owner' | 'art' | 'sim' | 'none') => ({ slug, cls: 'small' as const, kind });
+    const cands = [c('r', 'relay'), c('o', 'owner'), c('a', 'art'), c('s', 'sim'), c('n', 'none')];
+    const p = partitionNext(cands, () => false, false);
+    expect(p.shown.map((x) => x.slug)).toEqual(['s', 'n']);
+    expect(hiddenLine(p.hidden)).toBe('hidden 3: 3 non-builder');
+    expect(partitionNext(cands, () => false, false, () => false, () => false, true).shown).toHaveLength(5);
   });
   it('partitionNext counts blocked in the hidden line', () => {
     const c = (slug: string) => ({ slug, cls: 'small' as const });

@@ -276,7 +276,7 @@ function main(): number {
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
-      (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
+      (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'));
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);
@@ -299,7 +299,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next | --ideas | --report | --disk [--want N]');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const root = lockRootFor(common);
