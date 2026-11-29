@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-18
 ---
 
@@ -33,6 +33,4 @@ decisions below are the durable copy).
 3. Live smoke, one week of GPU-lane use, then hook to block mode and delete `run-queue.sh`.
 4. Later: e2e through `cpu-short` / `cpu-full`; a `cpu` group for measure routes.
 
-Status: WP1 repo side shipped (tools/gpu-queue/ctl.py, gpu:* scripts, 333b14df); remaining: PC install, live smoke, one week use, flip hook, delete run-queue.sh. (triaged 2026-11-27)
-
-Progress (2026-11-28, ideas hygiene): 333b14df5 shipped the repo side (art rules, rigs). Remains: PC install, live smoke, one week use, flip hook, delete run-queue.sh.
+shipped: WP1 repo side and the hook flip. Files: tools/gpu-queue/ctl.py, tools/gpu-queue/test_ctl.py, tools/gpu-queue/jobs.ts, tools/gpu-queue/client.ts (`pnpm gpu:submit|status|list|cancel|log|fetch|wait|setup`), .claude/rules/gpu-pc.md, .claude/hooks/pre-tool-pc-guard.sh (blocks by default). Consumers: tools/ci/nightly-e2e.ts and tools/ci/nightly-fix-attempt.ts (`TTE_E2E_VIA_QUEUE=1`, cpu-full lane), `pnpm pc:gate` (cpu-short lane), tools/ci/offload-routes.json. Commit 333b14df5. Open remainder (PC install check, one week of use, retire the old queue shell script): ideas/brainstorm/gpu-job-server-cleanup.md.
