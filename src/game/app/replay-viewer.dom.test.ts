@@ -128,7 +128,7 @@ describe('replay viewer screen', () => {
     expect(calls).toEqual(['pausedtrue', 'pausedfalse', 'speed0.5', 'speed1', 'speed2', 'step']);
 
     pb?.onStatus(status());
-    expect($('replayProgress').textContent).toBe('Playing 1x, tick 5 / 100');
+    expect($('replayProgress').textContent).toBe('Playing 1x, tick 5 / 100 (0:00 / 0:02)');
     expect($('replayStatus').textContent).toBe('Playing 1x');
     expect($('replayStatus').dataset['state']).toBe('playing');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
