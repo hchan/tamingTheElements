@@ -6,18 +6,19 @@ import { buildDesyncReport } from '../net/desync-report';
 import { linkLine } from '../net/link-quality';
 import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
-import { friendlyMessage, restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
+import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { destroyGame } from './game-handle';
 import { launchOnlineArena, type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
-  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, rejectText, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
+  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
   applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
+import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
 import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
@@ -121,7 +122,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     closeClient();
     restTimer?.();
     restTimer = undefined;
-    const text = friendlyMessage({ kind: 'resting', retryAfterSec: Math.max(1, Math.ceil(left / 1000)) });
+    const text = restText(left);
     view?.fail('');
     set('resting', text);
     const g = gen;
@@ -135,11 +136,11 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       showRest();
       return;
     }
-    const v = failureView(f);
+    const plan = failurePlan(f);
     dropMatch();
-    if (v.state === 'update' || f.kind === 'network' || f.kind === 'bad-response' || f.kind === 'not-configured') closeClient();
-    view?.fail(v.text);
-    set(v.state === 'resting' ? 'failed' : v.state, v.text);
+    if (plan.closeClient) closeClient();
+    view?.fail(plan.text);
+    set(plan.state, plan.text);
   };
 
   const tickOnce = (g: number): void => {
@@ -154,8 +155,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     if (r.t === 'rejected') {
       closeClient();
       dropMatch();
-      view?.fail(rejectText(r.reason));
-      set(r.reason === 'simVersion' ? 'update' : 'failed', rejectText(r.reason));
+      const rej = rejectState(r.reason);
+      view?.fail(rej.text);
+      set(rej.state, rej.text);
       return;
     }
     void startArena(g, r.setup);
