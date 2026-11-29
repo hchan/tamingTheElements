@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { FakeLobbyRelay, type FakeLobbyConnection } from '../../src/game/net/ws/fake-lobby-relay';
 import { LOBBY_PASS_RUNS, GRANT_FRAMES_PER_SEC, LOBBY_LIST_GAP_MS, LOBBY_SMOKE_FRAMES_PER_RUN } from '../../tools/live-match-constants';
-import { runLobbyPass, runLobbySmoke, type LobbyLink, type LobbyRig } from '../../tools/live-lobby-smoke';
+import { LOBBY_JOIN_FRAMES_PER_RUN, runLobbyJoinSmoke, runLobbyPass, runLobbySmoke, type LobbyLink, type LobbyRig } from '../../tools/live-lobby-smoke';
 import { main } from '../../tools/live-match';
 import { HELP } from '../../tools/live-match-scenarios';
 
-function world(lobby = true): { relay: FakeLobbyRelay; rig: LobbyRig; steps: string[]; link: () => { host: LobbyLink; guest: LobbyLink }; sent: { n: number } } {
+function world(lobby = true, matchOnJoin = false): { relay: FakeLobbyRelay; rig: LobbyRig; steps: string[]; link: () => { host: LobbyLink; guest: LobbyLink }; sent: { n: number } } {
   let ms = 0;
-  const relay = new FakeLobbyRelay({ now: () => ms, lobby });
+  const relay = new FakeLobbyRelay({ now: () => ms, lobby, matchOnJoin });
   const steps: string[] = [];
   const sent = { n: 0 };
   const mk = (c: FakeLobbyConnection): LobbyLink => { let i = 0; return { send: (f) => { sent.n++; c.send(f); }, take: () => { const r = c.sent.slice(i); i = c.sent.length; return r; } }; };
@@ -40,6 +40,21 @@ describe('lobby smoke against the fake lobby relay', () => {
     const w = world();
     const dead: LobbyLink = { send: () => undefined, take: () => [] };
     expect((await runLobbySmoke(w.rig, dead, dead)).ok).toBe(false);
+  });
+  it('join run: ROOM_JOIN starts the match for both sides, two frames, no room left', async () => {
+    const w = world(true, true);
+    const { host, guest } = w.link();
+    expect(await runLobbyJoinSmoke(w.rig, host, guest)).toEqual({ ok: true, frames: LOBBY_JOIN_FRAMES_PER_RUN });
+    expect(w.sent.n).toBe(LOBBY_JOIN_FRAMES_PER_RUN);
+    expect(w.relay.roomCount).toBe(0);
+    expect(w.steps.join('\n')).not.toMatch(/AAAAA|smoke/);
+  });
+  it('join run fails when the relay never starts the match', async () => {
+    const w = world(true, false);
+    const { host, guest } = w.link();
+    const r = await runLobbyJoinSmoke(w.rig, host, guest);
+    expect(r.ok).toBe(false);
+    expect(r.failure).toContain('MATCH_START host');
   });
   it('stays far under the frame grant and lists the flag in --help', async () => {
     const w = world();

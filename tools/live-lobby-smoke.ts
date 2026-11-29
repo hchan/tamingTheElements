@@ -3,11 +3,13 @@
 // Nothing here prints an address, a room code or a name; steps carry counts and verdicts only.
 import { decodeFrame } from '../src/game/net/ws/wire';
 import { ROOM_CODE_RE } from '../src/game/net/relay';
-import { LOBBY_POLL_MIN_MS, LOBBY_ROWS_TYPE, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomOpen, nameBytes, type LobbyRow } from '../src/game/net/ws/lobby-protocol';
-import { FAKE_ROOM_CREATED_TYPE } from '../src/game/net/ws/fake-lobby-relay';
+import { LOBBY_POLL_MIN_MS, LOBBY_ROWS_TYPE, decodeLobbyRows, encodeLobbyList, encodeRoomJoin, encodeRoomLeave, encodeRoomOpen, nameBytes, type LobbyRow } from '../src/game/net/ws/lobby-protocol';
+import { FAKE_MATCH_START_TYPE, FAKE_ROOM_CREATED_TYPE } from '../src/game/net/ws/fake-lobby-relay';
 import { LOBBY_LIST_GAP_MS, LOBBY_SMOKE_FLAGS, LOBBY_SMOKE_FRAMES_PER_RUN, LOBBY_SMOKE_NAME, LOBBY_STEP_MS } from './live-match-constants';
 
 export { LOBBY_SMOKE_FRAMES_PER_RUN };
+/** Frames a join run sends: ROOM_OPEN and ROOM_JOIN. */
+export const LOBBY_JOIN_FRAMES_PER_RUN = 2;
 
 export interface LobbyLink {
   /** Client to relay. */
@@ -77,4 +79,31 @@ export async function runLobbyPass(rig: LobbyRig, runs: number, links: () => { h
   }
   rig.step(`lobby: ${String(passed)}/${String(runs)} runs passed`);
   return passed === runs ? 0 : 1;
+}
+
+/**
+ * Join variant: host opens a room, guest ROOM_JOINs it, both sides get MATCH_START (host slot 0, guest slot 1, same match id).
+ * Not wired into the live CLI yet (see the idea's Progress); offline it runs against FakeLobbyRelay with `matchOnJoin`.
+ */
+export async function runLobbyJoinSmoke(rig: LobbyRig, host: LobbyLink, guest: LobbyLink): Promise<LobbySmokeResult> {
+  let frames = 0;
+  const fail = (failure: string): LobbySmokeResult => { rig.step(`lobby-join: FAIL ${failure}`); return { ok: false, frames, failure }; };
+  const open = encodeRoomOpen({ element: 0, flags: LOBBY_SMOKE_FLAGS, pingHint: 0, name: nameBytes(LOBBY_SMOKE_NAME) });
+  if (!open) return fail('could not encode');
+  host.send(open); frames++;
+  const made = await waitFrame(rig, host, 'ROOM_OPEN', (b) => b[0] === FAKE_ROOM_CREATED_TYPE && b.length >= 7);
+  if (typeof made === 'string') return fail(made);
+  const code = String.fromCharCode(...made.subarray(1, 7));
+  const join = ROOM_CODE_RE.test(code) ? encodeRoomJoin(code) : undefined;
+  if (!join) return fail('ROOM_CREATED code is not a room code');
+  guest.send(join); frames++;
+  const isStart = (b: Uint8Array): boolean => b[0] === FAKE_MATCH_START_TYPE && b.length >= 11;
+  const hs = await waitFrame(rig, host, 'MATCH_START host', isStart);
+  if (typeof hs === 'string') return fail(hs);
+  const gs = await waitFrame(rig, guest, 'MATCH_START guest', isStart);
+  if (typeof gs === 'string') return fail(gs);
+  if (hs[1] !== gs[1]) return fail('match ids differ');
+  if (hs[2] !== 0 || gs[2] !== 1) return fail('slots are not host 0 / guest 1');
+  rig.step('lobby-join: both sides got MATCH_START');
+  return { ok: true, frames };
 }
