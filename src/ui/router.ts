@@ -1,4 +1,5 @@
 import { el, navigateHash } from './dom';
+import { installTabWrap } from './tab-wrap';
 import { focusHeading, installMenuKeys } from './keyboard';
 import { settingsScreen } from './screens/settings';
 import { mainMenuScreen } from './screens/main-menu';
@@ -208,10 +209,13 @@ export function startRouter(
   };
   window.addEventListener('hashchange', show);
   const removeKeys = installMenuKeys(document, () => current, navigateHash);
+  // Backstop for every route (About, Guide, Garrison, Wiki, Key Bindings, ...): Tab wraps inside the screen and never falls to the BODY stop.
+  const removeTab = installTabWrap(() => container);
   show();
   return () => {
     window.removeEventListener('hashchange', show);
     removeKeys();
+    removeTab();
     active?.unmount();
     active = null;
   };
