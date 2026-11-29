@@ -73,6 +73,7 @@
     "first-run-hint.spec.ts": "P1",
     "floor-backgrounds.spec.ts": "P2",
     "fx-map-sprites.spec.ts": "P2",
+    "echo-afterimage-shot.spec.ts": "P2",
     "ghost-bar-shot.spec.ts": "P2",
     "guide.spec.ts": "P1",
     "help-controls.spec.ts": "P1",

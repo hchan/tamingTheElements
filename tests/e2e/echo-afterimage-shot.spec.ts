@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Echo's idle afterimage (IA10): a standing Echo now and then leaves a fading copy of itself. Shot to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -11,7 +12,7 @@ test('a standing Echo leaves an afterimage while idle', async ({ page }, info) =
   await page.getByLabel('Your race').selectOption('echo');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(91)');
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 400, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
   let seen = 0;
