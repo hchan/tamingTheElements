@@ -1,0 +1,24 @@
+import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { briefSkeleton, checkArgs, TRAILER } from '../../tools/ci/pool-launch';
+import { parseArgs } from '../../tools/ci/pool-check';
+
+describe('pool-launch', () => {
+  it('checkArgs appends --claim exactly once', () => {
+    expect(checkArgs(['a', '--files', 'x'])).toEqual(['a', '--files', 'x', '--claim']);
+    expect(checkArgs(['a', '--claim'])).toEqual(['a', '--claim']);
+  });
+  it('brief skeleton names slug, files, worktree and trailer', () => {
+    const p = parseArgs(['my-slug', '--files', 'a.ts,b.ts', '--sim', 'no']);
+    if (!p) throw new Error('parse');
+    const t = briefSkeleton(p, '/w/my-slug');
+    expect(t).toContain('Brief: my-slug');
+    expect(t).toContain('Files: a.ts, b.ts');
+    expect(t).toContain('Sim: no');
+    expect(t).toContain('/w/my-slug');
+    expect(t).toContain(TRAILER);
+  });
+  it('script file exists', () => {
+    expect(existsSync('tools/ci/pool-launch.ts')).toBe(true);
+  });
+});
