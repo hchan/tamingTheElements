@@ -86,7 +86,7 @@ export class SwapFeedback {
     if (!arcade || arcade.phase !== RoundPhase.fight || arcade.frozen) return;
     const line = actionRefusal(
       bits,
-      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side] ?? 0, weatherCharge0: arcade.weatherCharge[side] ?? 0 },
+      { phase: arcade.phase, frozen: arcade.frozen, meter0: arcade.meter[side], weatherCharge0: arcade.weatherCharge[side] },
       () => this.chargeLine(arcade),
       () => {
         const bar = this.ctx.view()?.actionBar(side);
