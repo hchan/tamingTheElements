@@ -21,6 +21,10 @@ describe('base-check', () => {
     expect(canReset(classifyBase(0, 0), false)).toBe(false);
   });
   it('the builder brief tells agents to run the base check', () => {
-    expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('tools/ci/base-check.ts --fix');
+    expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('pnpm base:check --fix');
+  });
+  it('package.json has the base:check script', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['base:check']).toBe('tsx tools/ci/base-check.ts');
   });
 });

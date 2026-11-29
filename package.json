@@ -68,6 +68,7 @@
     "e2e:durations": "tsx tools/ci/e2e-durations.ts",
     "gate:commit": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate.ts commit",
     "gate:push": "tsx tools/ci/gate.ts push",
+    "base:check": "tsx tools/ci/base-check.ts",
     "gate:fast": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate-fast.ts",
     "check:builder": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/check-builder.ts",
     "cpu:slot": "tsx tools/ci/cpu-slot.ts --",
