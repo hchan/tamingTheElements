@@ -260,6 +260,12 @@ export function makeTouchedSince(git: (args: readonly string[]) => string, night
   };
 }
 
+/** One ready S-brief line for an unrecorded red: spec, title, exact rerun, and the commit that touched the spec since the nightly (when known). */
+export function briefLine(t: TestRef, since?: string): string {
+  const path = t.file.startsWith('tests/') ? t.file : `tests/e2e/${t.file}`;
+  return `spec ${path} | title "${t.title}" | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
+}
+
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
 export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
@@ -277,6 +283,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
       const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
       const since = unrec ? touchedSince?.(t.file) : undefined;
       out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
   if (s.collectTail?.length) {
