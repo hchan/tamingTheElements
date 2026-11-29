@@ -18,11 +18,11 @@ const DIRS: ReadonlyArray<readonly [number, number]> = [
 ];
 /** Gravity in px over a piece's life, and how far the pieces fly (px) per element. */
 const PHYSICS: Readonly<Record<Element, { readonly gravity: number; readonly reach: number }>> = {
-  fire: { gravity: -26, reach: 54 },
-  water: { gravity: 44, reach: 50 },
-  earth: { gravity: 70, reach: 36 },
-  air: { gravity: 0, reach: 70 },
-  void: { gravity: -8, reach: 48 },
+  fire: { gravity: -40, reach: 84 },
+  water: { gravity: 64, reach: 78 },
+  earth: { gravity: 90, reach: 104 },
+  air: { gravity: 0, reach: 104 },
+  void: { gravity: -14, reach: 76 },
 };
 
 export interface DebrisPiece {
@@ -56,8 +56,8 @@ export function debrisPiece(element: Element, index: number, ageMs: number, sign
   return {
     dx: (dir?.[0] ?? 1) * run * s,
     dy: (dir?.[1] ?? 0) * run + ph.gravity * t * t,
-    alpha: t < 0.55 ? 1 : 1 - (t - 0.55) / 0.45,
-    size: (element === 'air' ? 2.2 : 3.4 - 0.3 * (index % 3)) * (1 - 0.35 * t),
+    alpha: t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3,
+    size: (element === 'air' ? 4 : 6.8 - 0.6 * (index % 3)) * (1 - 0.25 * t),
     shape: style.shape,
     body: style.body,
     core: style.core,
