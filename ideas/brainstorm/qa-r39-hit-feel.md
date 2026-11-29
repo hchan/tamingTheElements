@@ -28,3 +28,7 @@ Items 2 and 3 were already addressed by 93e0267f6 (one lingering pop per plain h
 ## Progress (2026-11-29, hit-feel-strike agent)
 
 Verified in code: item 1 (white chip-drain trail, `hud-bar-painter.ts`), 2-3 (above), 6 (plain-hit shake in `event-fx.ts`) are shipped. Item 5 shipped now: the attacker gets a 120 ms, 4 px push toward the foe plus a 6 % stretch on a landed Arcade hit (`strikeAt` in `pose-motion.ts`, set in `pose-layer.ts`; off under reduced motion). Item 4 (core texture, smaller core) is the only open item and is untested here; no screenshot taken (offset is 4 px). Idea stays in brainstorm for item 4.
+
+## Progress (2026-11-29, hit-feel-core agent)
+
+Item 4 was already shipped by 93e0267f6 and the element-mark commits (8e1dcc962, 7c4f5e806): the core is element-shaped and tinted (flare, splash rings, earth dust plus amber shards, air slashes, void ring), never a white disc; radius 20-44 px by strength; 4-9 streaks per hit. Pinned now with a test in `hit-feel.test.ts` (radius cap, shard count grows with strength). No visual change, so no screenshot. All six items are now shipped; the idea can move to done after a fresh look at a lava-stage hit.

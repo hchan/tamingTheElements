@@ -214,3 +214,12 @@ describe('pop stagger (QA r39 item 3)', () => {
     expect(popNear(300, 0)).toBe(false);
   });
 });
+
+describe('contact core stays small (QA r39 item 4)', () => {
+  it('keeps the core radius under 45 px and fans more shards out as strength grows', () => {
+    for (let s = 0; s <= 3; s++) expect(coreFrame(0, s)?.radius ?? 99).toBeLessThanOrEqual(44);
+    expect(coreFrame(0, 0)?.radius ?? 99).toBeLessThanOrEqual(20);
+    expect(STREAKS_BY_STRENGTH[0]).toBeGreaterThanOrEqual(4);
+    expect(STREAKS_BY_STRENGTH[3]).toBeGreaterThan(STREAKS_BY_STRENGTH[0]);
+  });
+});
