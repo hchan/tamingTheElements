@@ -9,12 +9,15 @@ import { waitForArena } from './support/wait';
 const INTRO = 91;
 const HOLD_TICKS = 200;
 const SHOT_DIR = process.env['SHOT_DIR'];
-const CASES: readonly { name: string; status: number; kind: string }[] = [
+// `after` steps past the hold end (status lasts 30 ticks) to land inside the 10-tick rise beat.
+const RISE_HOLD = 30;
+const CASES: readonly { name: string; status: number; kind: string; hold?: number; after?: number }[] = [
   { name: 'baseline', status: 0, kind: 'none' },
   { name: 'iced', status: 11, kind: 'iced' },
   { name: 'downed', status: 12, kind: 'downed' },
   { name: 'silenced', status: 13, kind: 'silenced' },
   { name: 'dazed', status: 10, kind: 'dazed' },
+  { name: 'downed-rise-mid', status: 12, kind: 'none', hold: RISE_HOLD, after: 5 },
 ];
 
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
@@ -31,8 +34,8 @@ for (const c of CASES) {
     if (await card.isVisible()) await card.click();
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     const ids = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); return [m.id, f.id]; })()`);
-    if (c.status !== 0) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(ids[1])}, ${String(c.status)}, ${String(HOLD_TICKS)})`);
-    await page.evaluate(`window.__TTE__.arena.step(12)`);
+    if (c.status !== 0) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(ids[1])}, ${String(c.status)}, ${String(c.hold ?? HOLD_TICKS)})`);
+    await page.evaluate(`window.__TTE__.arena.step(${String(c.after === undefined ? 12 : (c.hold ?? HOLD_TICKS) + c.after)})`);
     await frames(page);
     const p = await page.evaluate<{ heroes: { id: number; kind: string; parts: number; segs: number }[] }>(`window.__TTE__.arena.ccFx()`);
     const h = p.heroes.find((k) => k.id === ids[1]);
@@ -45,7 +48,7 @@ for (const c of CASES) {
     const k = box.width / 1280;
     const cx = box.x + (at.x + at.w / 2 - at.cam.scrollX) * at.cam.camZoom * k;
     const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
-    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 160), y: Math.max(0, cy - 190), width: 320, height: 260 } });
+    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 240), y: Math.max(0, cy - 190), width: 480, height: 260 } });
     await test.info().attach(`cc-${c.name}`, { body, contentType: 'image/png' });
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });

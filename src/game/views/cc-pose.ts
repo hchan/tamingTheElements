@@ -211,10 +211,13 @@ export function applyCcRelease(p: Pose, release: CcRelease, family: CcFamily, st
     case 'glob':
       d.oy = 0.8 * fade;
       break;
-    case 'rise':
-      d.oy = 4 * fade;
-      d.rot = 5 * s * fade;
+    case 'rise': {
+      // Getting up from downed: ease from the downed tip back to upright, past the generic clamp (like the hold).
+      const e = fade * fade * (3 - 2 * fade);
+      p.oy += CC_DOWNED_OY * e;
+      p.rot += CC_DOWNED_ROT * s * e;
       break;
+    }
     default:
       break;
   }
