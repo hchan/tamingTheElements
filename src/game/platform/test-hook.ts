@@ -205,6 +205,8 @@ export interface ArenaProbe {
   } | undefined>;
   /** The floor element the character views rim-light against this frame (Nykra's lavender rim keys on 'void'), or undefined. */
   floorElement(): string | undefined;
+  /** Each live character view's halo as last placed (sprite, visible, tint, alpha): the floor rim and the glow-sprite halo show here. */
+  halos(): { sprite: string; visible: boolean; tint: number; alpha: number }[];
   /** Arcade only (async: a lazy chunk): the trap markers drawn on the last frame (WP 39b), or undefined before the view mounts. */
   traps(): Promise<readonly { kind: number; x: number; y: number; team: number; label: string; alpha: number; drawnL: number; drawnR: number }[] | undefined>;
   /** Arcade only (async: a lazy chunk): the stage hazard drawn on the last frame (empty with none live), or undefined before the view mounts. */
