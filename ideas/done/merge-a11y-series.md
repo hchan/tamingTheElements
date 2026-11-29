@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-27
 ---
 
@@ -20,3 +20,5 @@ Nine finished one-commit branches, all queued in a chain, each touching one `src
 Progress 2026-11-28: branch check: wt-a11y3,4,5,6,8,9,10,11 are merged into main (0 commits ahead); wt-a11y7 (Garrison aria-disabled) is still 1 commit ahead of main, unmerged.
 
 Progress 2026-11-29: still live. wt-a11y7 (Garrison aria-disabled) is still 1 commit ahead of main and unmerged; the other eight are merged.
+
+Progress 2026-11-29: wt-a11y7 merged (re-applied on main as 90bf75b4b, verified: the garrison dom test fails without the change). All nine branches are on main; moved to done.
