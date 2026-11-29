@@ -82,6 +82,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 | `src/game/app/join-in-model.ts` | Versus join-in, pure part: a second player drops into a fight against the AI (phases closed, open, picking, joined; prompt words); test `join-in-model.test.ts` |
 | `src/game/app/online-quick-model.ts` | Online quick match, pure part (WP ONLINE-QM): state table, player words, failure mapping, MATCH_START check, rest-deadline store; test `online-quick-model.test.ts` |
 | `src/game/app/online-quick-rematch.ts` | `createQuickRematch`: routes the ended state's Play again through `RematchWire` (0x28/0x29, caps bit 2), 1 Hz tick, re-queue fallback; test `online-quick-rematch.dom.test.ts` |
+| `src/game/app/replay-ghost.ts` | Ghost opponent command source from a saved replay side (`ghostSource`, `ghostAgent`); exact replay then idle; test `replay-ghost.test.ts` |
 | `src/game/app/online-quick-setup.ts` | `QuickSetup`: hero-pick swap then `SetupHandshake` on the transport control pipe, with the server seed; test `online-quick-setup.test.ts` |
 | `src/game/app/online-arena.ts` | `launchOnlineArena`: the Phaser arena of an online match (it began as a copy of the retired peer-to-peer screen launch block); returns the game and its holder |
 | `src/game/app/online-quick-view.ts` | `createQuickView`: DOM of the quick match screen (status, hero pick, buttons shown per state, link line, report button) |
