@@ -109,3 +109,14 @@ export function dryReport(n: number): string[] {
   if (n < DRY_THRESHOLD) out.push(`RUNNING DRY: file follow-ups (screenshots, reruns, re-bakes, unrecorded reds) before the queue is empty (${n} < ${DRY_THRESHOLD})`);
   return out;
 }
+
+export type IdeaClass = 'sim' | 'art' | 'epic' | 'small';
+/** Class tag for `--next`: sim beats art beats epic; everything else is small. Reads the front matter `class:` first. */
+export function classifyIdea(text: string): IdeaClass {
+  const fm = /^class:\s*(sim|art|epic|small)\b/m.exec(text);
+  if (fm) return fm[1] as IdeaClass;
+  if (TOUCHES_SIM.test(text)) return 'sim';
+  if (/\b(art|sprites?|contact sheet)\b/i.test(text)) return 'art';
+  if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
+  return 'small';
+}
