@@ -44,6 +44,8 @@ describe('mirror readability: the two sides of a same-hero match are told apart 
     expect(FOE_PIP_ALPHA).toBeGreaterThanOrEqual(0.8);
     expect(FOE_RIM_SCALE_W).toBeGreaterThan(1.3);
     expect(FOE_RIM_SCALE_H).toBeGreaterThan(1.22);
-    expect(FOE_PIP_SIZE).toBeGreaterThanOrEqual(20);
+    expect(FOE_PIP_SIZE).toBeGreaterThanOrEqual(64);
+    expect(FOE_RIM_ALPHA).toBeGreaterThanOrEqual(0.9);
+    expect(FOE_RIM_SCALE_W).toBeGreaterThanOrEqual(1.8);
   });
 });
