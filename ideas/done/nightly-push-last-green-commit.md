@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -10,3 +10,5 @@ Split from nightly-push-blocked-unrecorded-reds. On 2026-11-28 a RED full e2e (1
 
 ## Status 2026-11-29
 Shipped earlier: pushLastGreen, lastCleanRun, carriedOverRed, stale-green skip (abf406759). Shipped now: pure `redsAreUnrelated` in tools/ci/nightly-red-unrelated.ts (spec or direct relative import in the diff means related; unknown or global config change means related) with tests. Remaining: wiring into the push decision, see nightly-push-red-unrelated-wiring.md.
+
+Done 2026-11-29 (stale sweep): remaining wiring shipped in 73585fefd (nightly-push-red-unrelated-wiring.md).
