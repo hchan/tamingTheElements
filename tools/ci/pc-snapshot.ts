@@ -78,10 +78,14 @@ export function biggestUntracked(cwd: string, n = 5): { path: string; bytes: num
   return sized.sort((a, b) => b.bytes - a.bytes).slice(0, n);
 }
 
+/** Stale shot sets (.scratch/pc-shots) must never ride along in a snapshot or come back in a fetch: they mix old shots into new jobs and eat disk. */
+export const isStaleShots = (p: string): boolean => /^(\.\/)?\.scratch\/pc-shots(\/|$)/.test(p);
+export const dropStaleShots = (paths: readonly string[]): string[] => paths.filter((p) => !isStaleShots(p));
+
 export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): SourcePlan {
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   const cwd = resolve(cwdIn);
-  const include = opts.include ?? [];
+  const include = dropStaleShots(opts.include ?? []);
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const head = git(cwd, ['rev-parse', 'HEAD']).trim();
   const hasOrigin = gitOk(cwd, ['rev-parse', '--verify', '-q', 'origin/main']);
