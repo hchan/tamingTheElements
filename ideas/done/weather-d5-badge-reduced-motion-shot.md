@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -10,3 +10,5 @@ The SKY badge (weather-d5-badge-wiring) has an e2e only for the settled state an
 Sim-blocked: no
 
 Size: S.
+
+Shipped: 2026-11-28. tests/e2e/weather-d5-badge.spec.ts gained a crossfade fade-in check (alpha 0.5..1, then 1), a reduced-motion check (alpha 1 mid-crossfade) and a chip-row case; the shot is attached to the test report. No badge bug found.
