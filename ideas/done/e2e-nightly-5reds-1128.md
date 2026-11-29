@@ -15,3 +15,5 @@ Source: `nightly-results.json` of raw-20261128-182005-full-81ed2b (2h39m full ru
 Verification: all five specs green on main at ca276d56f via the router (PC short lane, 29 passed). Follow-up: re-measure `tools/ci/e2e-durations.json` for arena-smoke and battle-teardown (they now run slower than the estimate; new ambient/overlay rendering is the likely cost).
 
 Shipped: 58f43c1dd Merge Merge nightly 5 reds: slow timeouts, causes (e2e-nightly-5reds-1128)
+
+Re-verified 2026-11-28 on main b237188 (PC short lane, job 20261129-054714-short-64eea8, `--repeat-each=3`): 87 passed, 0 failed (29 tests x 3), 10m35s. Durations re-measure stays open (no simple single-spec tool).
