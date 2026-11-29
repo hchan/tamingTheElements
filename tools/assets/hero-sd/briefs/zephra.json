@@ -1,0 +1,421 @@
+{
+ "hero": "zephra",
+ "title": "Zephra, the Ball-Lightning Sprite",
+ "element": "air",
+ "size": 60,
+ "box": "square",
+ "seedBase": 8100,
+ "canvas": [
+  1024,
+  1024
+ ],
+ "bg": "#808080",
+ "feet_y": 930,
+ "prompt": "a ball-lightning spirit, white-gold core wrapped in braided violet and blue lightning arcs, crown of static spikes, bright eye sparks, crackling grin, hailstone motes orbiting on a tilted ring, painterly oil fantasy illustration, textured brushwork, intricate detail, mystic glow, rim light, full body, facing right, plain grey background",
+ "negative": "cartoon, chibi, cute, anime, cel shading, vector art, flat colours, 3d render, plastic, toy, human, rider, text, watermark, border, cropped, multiple creatures, murky, blurry, mascot, emoji, smiley, fairy, wings, sun icon, jellyfish",
+ "palette": {
+  "core": [
+   "#fffbe6",
+   "#fde68a"
+  ],
+  "arcs": [
+   "#a78bfa",
+   "#60a5fa"
+  ],
+  "hail": "#e0f2fe",
+  "contour": "#312e81"
+ },
+ "variants": {
+  "A": "star-knot with tilted mote ring (this file)",
+  "B": "forward-leaning teardrop knot, spikes swept back, ring tilted steeper",
+  "C": "burr: full star of spikes, ring passing in front of the face"
+ },
+ "layers": [
+  {
+   "name": "arc_back",
+   "kind": "ring",
+   "c": [
+    512,
+    490
+   ],
+   "rx": 310,
+   "ry": 150,
+   "rot": 45,
+   "width": 40,
+   "z": 90,
+   "color": "#6d5fd0"
+  },
+  {
+   "name": "arc_back",
+   "kind": "ring",
+   "c": [
+    512,
+    490
+   ],
+   "rx": 310,
+   "ry": 150,
+   "rot": 135,
+   "width": 40,
+   "z": 90,
+   "color": "#4b86e0"
+  },
+  {
+   "name": "mote_far",
+   "kind": "ellipse",
+   "c": [
+    900,
+    450
+   ],
+   "rx": 45,
+   "ry": 45,
+   "rot": 0,
+   "z": 90,
+   "color": "#cfe6f5"
+  },
+  {
+   "name": "mote_ring",
+   "kind": "ring",
+   "c": [
+    512,
+    540
+   ],
+   "rx": 430,
+   "ry": 115,
+   "rot": -12,
+   "width": 10,
+   "z": 120,
+   "color": "#9fb4d6"
+  },
+  {
+   "name": "trail",
+   "kind": "stroke",
+   "pts": [
+    [
+     500,
+     720
+    ],
+    [
+     470,
+     780
+    ],
+    [
+     540,
+     830
+    ],
+    [
+     490,
+     880
+    ],
+    [
+     520,
+     930
+    ]
+   ],
+   "width": 30,
+   "z": 120,
+   "color": "#8d86e8"
+  },
+  {
+   "name": "spikes",
+   "kind": "polygon",
+   "pts": [
+    [
+     300,
+     330
+    ],
+    [
+     330,
+     110
+    ],
+    [
+     360,
+     330
+    ],
+    [
+     390,
+     140
+    ],
+    [
+     420,
+     330
+    ],
+    [
+     450,
+     170
+    ],
+    [
+     480,
+     330
+    ],
+    [
+     510,
+     110
+    ],
+    [
+     540,
+     330
+    ],
+    [
+     570,
+     140
+    ],
+    [
+     600,
+     330
+    ],
+    [
+     630,
+     170
+    ],
+    [
+     660,
+     330
+    ],
+    [
+     690,
+     110
+    ],
+    [
+     720,
+     330
+    ],
+    [
+     720,
+     330
+    ]
+   ],
+   "z": 150,
+   "color": "#a78bfa"
+  },
+  {
+   "name": "core",
+   "kind": "ellipse",
+   "c": [
+    512,
+    490
+   ],
+   "rx": 220,
+   "ry": 220,
+   "rot": 0,
+   "z": 150,
+   "color": "#fde68a"
+  },
+  {
+   "name": "arc_front",
+   "kind": "ring",
+   "c": [
+    512,
+    490
+   ],
+   "rx": 310,
+   "ry": 150,
+   "rot": 0,
+   "width": 40,
+   "z": 220,
+   "color": "#a78bfa"
+  },
+  {
+   "name": "arc_front",
+   "kind": "ring",
+   "c": [
+    512,
+    490
+   ],
+   "rx": 310,
+   "ry": 150,
+   "rot": 90,
+   "width": 40,
+   "z": 220,
+   "color": "#60a5fa"
+  },
+  {
+   "name": "mote_near",
+   "kind": "ellipse",
+   "c": [
+    600,
+    680
+   ],
+   "rx": 60,
+   "ry": 60,
+   "rot": 0,
+   "z": 220,
+   "color": "#e0f2fe"
+  },
+  {
+   "name": "mote_left",
+   "kind": "ellipse",
+   "c": [
+    120,
+    620
+   ],
+   "rx": 40,
+   "ry": 40,
+   "rot": 0,
+   "z": 220,
+   "color": "#e0f2fe"
+  },
+  {
+   "name": "eye",
+   "kind": "ellipse",
+   "c": [
+    450,
+    460
+   ],
+   "rx": 20,
+   "ry": 25,
+   "rot": 0,
+   "z": 235,
+   "color": "#ffffff"
+  },
+  {
+   "name": "eye",
+   "kind": "ellipse",
+   "c": [
+    590,
+    460
+   ],
+   "rx": 20,
+   "ry": 25,
+   "rot": 0,
+   "z": 235,
+   "color": "#ffffff"
+  },
+  {
+   "name": "grin",
+   "kind": "stroke",
+   "pts": [
+    [
+     430,
+     545
+    ],
+    [
+     470,
+     575
+    ],
+    [
+     510,
+     555
+    ],
+    [
+     550,
+     580
+    ],
+    [
+     590,
+     555
+    ],
+    [
+     620,
+     560
+    ]
+   ],
+   "width": 14,
+   "z": 235,
+   "color": "#fffbe6"
+  }
+ ],
+ "lines": [
+  {
+   "pts": [
+    [
+     330,
+     330
+    ],
+    [
+     300,
+     280
+    ],
+    [
+     340,
+     240
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "pts": [
+    [
+     600,
+     330
+    ],
+    [
+     640,
+     260
+    ],
+    [
+     610,
+     200
+    ]
+   ],
+   "width": 3
+  },
+  {
+   "pts": [
+    [
+     420,
+     330
+    ],
+    [
+     450,
+     250
+    ]
+   ],
+   "width": 3
+  }
+ ],
+ "lights": [
+  {
+   "c": [
+    512,
+    490
+   ],
+   "r": 300,
+   "color": "#fffbe6",
+   "strength": 0.95
+  },
+  {
+   "c": [
+    512,
+    490
+   ],
+   "r": 150,
+   "color": "#ffffff",
+   "strength": 1.0
+  },
+  {
+   "c": [
+    600,
+    680
+   ],
+   "r": 70,
+   "color": "#e0f2fe",
+   "strength": 0.7
+  }
+ ],
+ "pivots": {
+  "core": [
+   512,
+   490
+  ],
+  "ring_centre": [
+   512,
+   540
+  ],
+  "mote_a": [
+   120,
+   620
+  ],
+  "mote_b": [
+   900,
+   450
+  ],
+  "mote_c": [
+   600,
+   680
+  ],
+  "grin": [
+   525,
+   560
+  ]
+ }
+}
