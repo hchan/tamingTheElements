@@ -113,9 +113,13 @@ export interface BarGeometry {
   readonly y: number;
   readonly lineMax: number;
   readonly line: number;
+  /** Fill is anchored at maxX and drains toward minX (the P2 bar: both bars drain toward their outer edge). */
+  readonly mirror?: boolean;
 }
 
 export interface BarFill {
+  /** Where the fill starts: minX, or maxX on a mirrored bar (then restX/curX lie left of it). */
+  readonly startX: number;
   /** Right end of the rest ceiling stroke and of the health stroke (equal to minX when empty). */
   readonly restX: number;
   readonly curX: number;
@@ -132,11 +136,17 @@ export function barFill(
 ): BarFill {
   const span = g.maxX - g.minX;
   const cur = fraction(hp, maxHp);
-  return {
-    restX: Math.ceil(span * fraction(restCap, maxHp) + g.minX),
-    curX: Math.ceil(span * cur + g.minX),
-    color: healthFill(cur, highContrast),
-  };
+  const restLen = Math.ceil(span * fraction(restCap, maxHp) + g.minX) - g.minX;
+  const curLen = Math.ceil(span * cur + g.minX) - g.minX;
+  const color = healthFill(cur, highContrast);
+  if (g.mirror) return { startX: g.maxX, restX: g.maxX - restLen, curX: g.maxX - curLen, color };
+  return { startX: g.minX, restX: g.minX + restLen, curX: g.minX + curLen, color };
+}
+
+/** Dash segments (x0 < x1) of the health stroke from `fill.startX` to `fill.curX`, reflected on a mirrored bar. */
+export function fillSegments(g: BarGeometry, fill: BarFill, dash: readonly [number, number] | null): [number, number][] {
+  const segs = dashSegments(0, Math.abs(fill.curX - fill.startX), dash);
+  return g.mirror ? segs.map(([a, b]): [number, number] => [g.maxX - b, g.maxX - a]) : segs.map(([a, b]): [number, number] => [g.minX + a, g.minX + b]);
 }
 
 /** Left edge of a side's block: team 0 on the left half, team 1 on the right half. */

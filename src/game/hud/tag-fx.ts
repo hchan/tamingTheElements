@@ -31,12 +31,14 @@ export interface Bar {
   readonly maxX: number;
   readonly y: number;
   readonly line: number;
+  /** Team 1's main bar fills from its right edge (as `BarGeometry.mirror`). */
+  readonly mirror?: boolean;
 }
 
 /** A side's block: team 0 on the left half of the 1280 px HUD, team 1 on the right. */
 export const teamX = (team: number): number => team * 640;
 /** The slim HUD's bars (`slim-hud.ts` `slimBar` and `chipBar`; a test pins the numbers). */
-export const mainBarOf = (team: number): Bar => ({ minX: team === 0 ? 120 : 700, maxX: team === 0 ? 580 : 1160, y: 20, line: 16 });
+export const mainBarOf = (team: number): Bar => ({ minX: team === 0 ? 120 : 700, maxX: team === 0 ? 580 : 1160, y: 20, line: 16, ...(team === 0 ? {} : { mirror: true }) });
 export const benchBarOf = (team: number, i: number): Bar => {
   const x = team === 0 ? 506 - 4 - 68 - i * 72 : 1280 - (506 - 4 - 68 - i * 72) - 68;
   return { minX: x, maxX: x + 68, y: 131, line: 6 };
@@ -68,9 +70,10 @@ export function dashes(from: number, to: number, [on, off]: readonly [number, nu
   return out;
 }
 
-/** The red-life span [health end, rest-cap end] on bar `b`, as `barFill` places its two strokes. */
+/** The red-life span [health end, rest-cap end] on bar `b`, as `barFill` places its two strokes (lower x first; on a mirrored bar the span lies left of the anchor, so it is [rest-cap end, health end]). */
 export function redSpan(b: Bar, h: TagHero): [number, number] {
   const at = (v: number): number => Math.ceil((b.maxX - b.minX) * (h.maxHp > 0 ? Math.min(1, Math.max(0, v / h.maxHp)) : 0) + b.minX);
+  if (b.mirror) return [b.maxX - (at(h.restCap) - b.minX), b.maxX - (at(h.hp) - b.minX)];
   return [at(h.hp), at(h.restCap)];
 }
 
