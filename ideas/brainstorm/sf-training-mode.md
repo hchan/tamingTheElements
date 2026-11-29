@@ -25,3 +25,5 @@ Files: training scene and HUD under src/game. Size M. Sim-blocked: no unless dum
 ## Progress
 
 - 2026-11-29 (sf-training-combo): combo readout in the Training panel. Done: view-only `ComboTracker` and `comboText` (src/game/app/training-combo.ts) show the live or last finished combo (hits, damage) from the render view; panel line `Combo: N hits, D damage`. Left: frame-data accuracy (own idea), combo trainer drills with sim-side dummy options (SIM_VERSION bump).
+
+Progress (2026-11-29): slice B done, see [training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md).
