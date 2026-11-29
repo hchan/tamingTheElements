@@ -1,3 +1,4 @@
+import { getPrefs } from '../platform/a11y/prefs';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 
 /**
@@ -36,5 +37,5 @@ export function applyKoFallback(root: HTMLElement, hero: string, side: 'main' | 
 /** Entry for the result screen: does nothing unless the gate passes. */
 export function showKoFallback(root: HTMLElement, hero: string, side: 'main' | 'side', lost: boolean, search: string, devBuild: boolean): void {
   if (!koFallbackFor(hero, lost, search, devBuild)) return;
-  applyKoFallback(root, hero, side, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  applyKoFallback(root, hero, side, getPrefs().reduceMotion);
 }

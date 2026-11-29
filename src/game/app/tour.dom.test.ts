@@ -6,6 +6,7 @@ import { ARCADE_RACES } from './arcade-pick';
 import { TOUR_KEY, loadRun } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
 import { tourScreen, type TourDeps } from './tour';
+import { setSavedPrefs } from '../platform/a11y/prefs';
 
 const [A, B, C] = ARCADE_RACES;
 if (!A || !B || !C) throw new Error('need three arcade races');
@@ -34,6 +35,7 @@ afterEach(() => {
   for (const s of rigs.splice(0)) s.unmount();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  setSavedPrefs({});
   document.body.replaceChildren();
 });
 
@@ -291,6 +293,24 @@ describe('versus splash and battle start', () => {
     $('tourFight').click();
     expect(r.host.querySelector('#tourSplash')).toBeNull();
     expect(r.host.querySelector('#battle')).not.toBeNull();
+  });
+
+  it('saved Reduce motion (OS query off) skips the splash', () => {
+    setSavedPrefs({ reduceMotion: true });
+    const r = toStage();
+    $('tourFight').click();
+    expect(r.host.querySelector('#tourSplash')).toBeNull();
+    expect(r.host.querySelector('#battle')).not.toBeNull();
+  });
+
+  it('saved Reduce motion (OS query off) drops the map pin pulse', () => {
+    const pulses = (): number => toStage().host.querySelectorAll('animate').length;
+    const on = pulses();
+    expect(on).toBeGreaterThan(0);
+    for (const s of rigs.splice(0)) s.unmount();
+    document.body.replaceChildren();
+    setSavedPrefs({ reduceMotion: true });
+    expect(pulses()).toBe(0);
   });
 
   it('without WebGL the battle area shows the WebGL error instead of loading', () => {

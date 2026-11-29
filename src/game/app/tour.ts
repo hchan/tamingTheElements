@@ -59,7 +59,7 @@ function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void)
     heading: n,
     extra: tourMapView(
       mapLayout(buildTour(r.hero, r.seed).map((s) => s.location), r.stage, false),
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      getPrefs().reduceMotion,
     ),
     lines: [],
     facts: [
@@ -299,7 +299,7 @@ export function tourScreen(deps: TourDeps): Screen {
    * bumps `epoch` (and `show` drops the listeners), so leaving the screen mid-splash never starts a battle.
    */
   function showSplash(r: TourRun): void {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getPrefs().reduceMotion) {
       startBattle();
       return;
     }
