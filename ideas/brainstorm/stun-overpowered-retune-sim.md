@@ -7,7 +7,7 @@ sim: yes (SIM_VERSION 124, baseline and golden re-record) | size: medium | block
 
 Owner, 2026-11-28 (twice): "stun is overpowered right now". Source findings: [control-streak-8s-investigation.md](../done/control-streak-8s-investigation.md)
 (2026-11-28: longest game-tick streak 128-131 = cap 72 + Snag root 60; Snag after stun is 20 % (Normal) to 33 % (Hard) of streaks over 120 wall ticks)
-and [balance-retune-candidates-v119.md](../in-progress/balance-retune-candidates-v119.md) (melee mean .449 vs ranged .551; stun helps ranged kiters).
+and [balance-retune-candidates-v119.md](../brainstorm/balance-retune-candidates-v119.md) (melee mean .449 vs ranged .551; stun helps ranged kiters).
 
 ## Blocked: sim, night NOT PUSHED
 

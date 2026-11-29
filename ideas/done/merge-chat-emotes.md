@@ -15,4 +15,4 @@ Finished branches for chat emotes and chat reporting. No src/core, goldens or sh
 
 Next step: merge via merge:queue in order c6, c8 (add to queue first), c9, then c7 and wire1. Merging c9 alone would pull c6 and c8 in.
 
-Shipped: branches c6, c8, c9, c7, wire1 merged (emote model, dock buttons, styles, chat prefs module, report glue); ideas/in-progress/chat-lobby.md conflicts resolved by keeping all progress notes.
+Shipped: branches c6, c8, c9, c7, wire1 merged (emote model, dock buttons, styles, chat prefs module, report glue); ideas/brainstorm/chat-lobby.md conflicts resolved by keeping all progress notes.
