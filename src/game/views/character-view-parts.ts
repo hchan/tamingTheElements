@@ -160,6 +160,35 @@ export function glowTexture(scene: Phaser.Scene): string | undefined {
   }
 }
 
+export const FOE_RING_KEY = 'foe-ring';
+export const FOE_MARK_KEY = 'foe-mark';
+/** Crisp foe textures (white, tinted crimson in the view): a hard-edged ring so the rim has an outline, and a down-chevron above the head. */
+export function foeCueTextures(scene: Phaser.Scene): boolean {
+  try {
+    if (scene.textures.exists(FOE_RING_KEY) && scene.textures.exists(FOE_MARK_KEY)) return true;
+    const ring = scene.textures.createCanvas(FOE_RING_KEY, 128, 128);
+    const mark = scene.textures.createCanvas(FOE_MARK_KEY, 64, 64);
+    const rc = ring?.getContext(), mc = mark?.getContext();
+    if (!ring || !mark || !rc || !mc) return false;
+    const g = rc.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 0.35], [0.72, 0.6], [0.8, 1], [0.9, 1], [0.93, 0.25], [1, 0]] as const) g.addColorStop(at, `rgba(255,255,255,${String(a)})`);
+    rc.fillStyle = g;
+    rc.fillRect(0, 0, 128, 128);
+    mc.beginPath();
+    mc.moveTo(4, 8);
+    mc.lineTo(60, 8);
+    mc.lineTo(32, 58);
+    mc.closePath();
+    mc.fillStyle = '#ffffff';
+    mc.fill();
+    ring.refresh();
+    mark.refresh();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A gaussian-style falloff (many stops, no visible edge) for the molten rim so it never reads as a blotch on a bright floor. */
 export function softGlowTexture(scene: Phaser.Scene): string | undefined {
   try {
