@@ -21,6 +21,21 @@ describe('locomotion flags', () => {
   });
 });
 
+describe('roster24 locomotion flags', () => {
+  const legged = ['kindrel', 'brazgor', 'nykra', 'glimmaw', 'abyssor', 'quarrak', 'durrok', 'umbrel'];
+  it.each(legged)('%s walks on legs without wings', (id) => {
+    expect(locomotionOf(id)).toEqual(LEGS);
+  });
+  it('flags hyalia and zephra with wings and legs, vortigal with wings only', () => {
+    expect(locomotionOf('hyalia')).toEqual({ wings: true, legs: true });
+    expect(locomotionOf('zephra')).toEqual({ wings: true, legs: true });
+    expect(locomotionOf('vortigal')).toEqual(WINGS);
+  });
+  it('leaves the limbless serpent ouroth unflagged', () => {
+    expect(locomotionOf('ouroth')).toEqual({ wings: false, legs: false });
+  });
+});
+
 describe('wing flap', () => {
   it('beats with the period FLAP_MS between 0 and 1', () => {
     expect(flapPhase(0)).toBe(0);

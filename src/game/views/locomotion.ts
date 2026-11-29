@@ -26,6 +26,18 @@ export const LOCOMOTION: Readonly<Record<string, LocomotionFlags>> = {
   pax: { wings: false, legs: true },
   treenoc: { wings: false, legs: true },
   vortigal: { wings: true, legs: false },
+  // roster24: the baked quadruped rigs walk on legs; hyalia (wyvern) and zephra (winged hoofed) also beat wings.
+  kindrel: { wings: false, legs: true },
+  brazgor: { wings: false, legs: true },
+  nykra: { wings: false, legs: true },
+  glimmaw: { wings: false, legs: true },
+  abyssor: { wings: false, legs: true },
+  quarrak: { wings: false, legs: true },
+  durrok: { wings: false, legs: true },
+  umbrel: { wings: false, legs: true },
+  hyalia: { wings: true, legs: true },
+  zephra: { wings: true, legs: true },
+  // ouroth is a limbless serpent: no entry (neither flag).
 };
 
 export function locomotionOf(sprite: string): LocomotionFlags {
