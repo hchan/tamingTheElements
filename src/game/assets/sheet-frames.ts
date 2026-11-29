@@ -3,6 +3,7 @@
 // east-side row, see `resolveRow`) or `legacy`, which tells it to draw exactly what it drew before sheets existed. Results are
 // built once per (sprite, action, direction, frame) and reused, so the per-frame path allocates nothing.
 import generated from './sheets.generated.json' with { type: 'json' };
+import { isNativeWest } from './native-facing';
 import {
   ACTIONS,
   entryBox,
@@ -97,7 +98,7 @@ export function createFrameResolver(m: SheetsManifest): FrameResolver {
       const f = e === undefined ? m.spec.frame : entryFrame(e, m);
       const box = e === undefined ? { x: 0, y: 0, w: f, h: f } : entryBox(e, m);
       out = r.row.frames.map(([x, y], i) => ({
-        source: r.source, texture, frame: sheetFrameName(r.row.key, i), rect: { x, y, w: f, h: f }, box, flipX: r.flipX,
+        source: r.source, texture, frame: sheetFrameName(r.row.key, i), rect: { x, y, w: f, h: f }, box, flipX: r.flipX !== isNativeWest(sprite),
       }));
     }
     table[k] = out;

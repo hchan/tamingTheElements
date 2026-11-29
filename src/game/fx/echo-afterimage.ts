@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { FlashGate } from './flash-gate';
+import { looksWest } from '../assets/native-facing';
 export const ECHO_TINT = 0xa9c4ee;
 
 /**
@@ -90,7 +91,7 @@ export function mountEchoAfterimage(
     const g = (imgs[i] ??= scene.add.image(0, 0, '__DEFAULT').setVisible(false));
     owner[i] = c.id;
     born[i] = tick;
-    dirX[i] = src.flipX ? ECHO_OFFSET_PX : -ECHO_OFFSET_PX;
+    dirX[i] = looksWest(c.sprite, src.flipX) ? ECHO_OFFSET_PX : -ECHO_OFFSET_PX;
     g.setTexture(src.texture.key, src.frame.name).setOrigin(src.originX, src.originY).setFlipX(src.flipX).setScale(src.scaleX, src.scaleY)
       .setRotation(src.rotation).setPosition(src.x + (dirX[i] ?? 0), src.y).setDepth(src.depth - GHOST_DEPTH_STEP)
       .setTint(tint).setTintMode(TINT_FILL).setAlpha(ECHO_ALPHA).setVisible(true);

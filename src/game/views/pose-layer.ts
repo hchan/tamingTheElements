@@ -9,6 +9,7 @@ import { FX_ELEMENTS } from './pose-vfx-math';
 import { createFrameResolver, generatedSheets, walkTime, type FrameResolver, type SheetFrame } from '../assets/sheet-frames';
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
+import { isNativeWest } from '../assets/native-facing';
 import { idleLookOf } from '../platform/idle-look';
 import { applyIdleMotif } from './idle-motif';
 import { applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, locomotionOf, walkFrameBack, walkTimeFor } from './locomotion';
@@ -350,7 +351,7 @@ export class PoseLayer {
       else img.setTexture(shown, sheet.frame);
       // N and S of a big-frame sheet are side views (baked from NE / SE): keep the last horizontal facing.
       const vertical = face === 2 || face === 6;
-      const flip = vertical && sheet.box.w !== sheet.rect.w ? this.s.hflip[i] === 1 : sheet.flipX;
+      const flip = vertical && sheet.box.w !== sheet.rect.w ? (this.s.hflip[i] === 1) !== isNativeWest(c.sprite) : sheet.flipX;
       if (!vertical) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
       img.setFlipX(flip);
       this.s.lean[i] = 0;
