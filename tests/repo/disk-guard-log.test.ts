@@ -48,3 +48,18 @@ describe('disk-guard tick wrapper', () => {
     expect(src).toContain('"${1:-go}"');
   });
 });
+
+describe('disk-guard failure reasons', () => {
+  const run = (...cmd: string[]) =>
+    execFileSync('bash', [SCRIPT, 'try', ...cmd], { encoding: 'utf8', env: { ...process.env, DISK_GUARD_LOG: '/dev/null' } });
+
+  it('prints the error text and exit code instead of a bare FAILED', () => {
+    const out = run('git worktree remove /x', 'sh', '-c', 'echo "fatal: cannot remove a locked working tree" >&2; exit 128');
+    expect(out).toBe('FAILED: git worktree remove /x (exit 128): fatal: cannot remove a locked working tree\n');
+  });
+
+  it('says so when the command gave no error text, and still prints done on success', () => {
+    expect(run('rm x', 'sh', '-c', 'exit 1')).toContain('(exit 1): no error text');
+    expect(run('ok', 'true')).toBe('done: ok\n');
+  });
+});

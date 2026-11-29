@@ -10,6 +10,8 @@
 # audio/weights, audio/.venv, sdvenv. Rate log: ~/claudetmp/disk-log.tsv (epoch, free GB).
 # Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
 #   <ISO UTC time> free=<N>G used=<N>% worktrees_removed=<N>
+# A failed action prints `FAILED: <what> (exit N): <error text>` (git's own message: locked, dirty, ...).
+# The coordinator tick runs `sh tools/ci/disk-guard.sh` (see ideas/done/disk-guard-wrapper-in-repo.md).
 # `disk-guard.sh line` prints a line from FREE_GB, USED_PCT, REMOVED, NOW_ISO (for the format test).
 set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
@@ -26,6 +28,18 @@ log_trend() {  # append this run's line; never let logging fail the guard
   trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
 }
 trap log_trend EXIT
+act() {  # act <description> <command...>; on failure print WHY (the command's own error text)
+  local d=$1 out rc; shift
+  if [ "$MODE" = go ]; then
+    out=$("$@" 2>&1); rc=$?
+    if [ "$rc" = 0 ]; then echo "done: $d"; else
+      out=$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)
+      echo "FAILED: $d (exit $rc): ${out:-no error text}"
+    fi
+  else echo "would: $d"; fi
+}
+# `disk-guard.sh try <description> <command...>` runs one action as in mode go (for the failure-message test).
+if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; exit 0; fi
 now=$(date +%s); avail=$(free_gb)
 
 # --- rate guard: compare with the oldest sample from the last 60-90 min ---
@@ -47,10 +61,6 @@ echo "disk: ${avail}G free, ${nwt} worktrees, mode=$MODE"
 protected() {  # refuse anything on the never-touch list
   case "$1" in *nightly-wt*|*hero-sd/hf*|*audio/weights*|*audio/.venv*|*sdvenv*) return 0;; esac
   return 1
-}
-act() {  # act <description> <command...>
-  local d=$1; shift
-  if [ "$MODE" = go ]; then "$@" >/dev/null 2>&1 && echo "done: $d" || echo "FAILED: $d"; else echo "would: $d"; fi
 }
 rmpath() { protected "$1" && { echo "skip protected: $1"; return; }; act "rm -rf $1 ($(du -sh "$1" 2>/dev/null | cut -f1))" rm -rf "$1"; }
 
@@ -88,6 +98,8 @@ if [ "$MODE" = report ] || [ "$avail" -lt "$T1" ]; then
     fi
     idle "$p" && ! busy "$p" && clean "$p" || continue
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
+    git -C "$REPO" worktree list --porcelain | grep -A4 -xF "worktree $p" | grep -q '^locked' &&
+      echo "note: $p is locked (git worktree unlock needed)"
     act "git worktree remove $p ($b)" git -C "$REPO" worktree remove --force "$p"
     [ "$MODE" = go ] && [ ! -d "$p" ] && removed=$((removed+1))
   done <<< "$WTL"
