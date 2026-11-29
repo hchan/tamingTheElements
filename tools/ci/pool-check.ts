@@ -4,7 +4,7 @@
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
- * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
+ * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
  * (or a sim brief) while the sim hold is on, 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, isSimBlocked, dryReport, finishedReason, hiddenLine, inflightLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -111,6 +111,20 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
   if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
+}
+
+const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
+
+/**
+ * Already-shipped check for `--claim` (and `--next`): the idea file says done / HARD STOP, a merge subject ends in `(<slug>)`,
+ * or a commit subject on main equals the idea's H1 title (Merge prefixes and a trailing `(wp-id)` ignored). Undefined = not shipped.
+ */
+export function shippedReason(slug: string, text: string, subjects: readonly string[]): string | undefined {
+  const fin = finishedReason(slug, text, subjects);
+  if (fin) return fin;
+  const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim().toLowerCase();
+  const hit = title ? subjects.find((s) => normSubject(s) === title) : undefined;
+  return hit ? `commit subject matches idea title: ${hit}` : undefined;
 }
 
 /** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
@@ -219,7 +233,7 @@ function main(): number {
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
-      || finishedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects) !== undefined, hold);
+      || shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects) !== undefined, hold);
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);
@@ -240,7 +254,9 @@ function main(): number {
     return 2;
   }
   const root = lockRootFor(common);
-  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
+  const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
+  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync)
+    ?? (claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n')));
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
   const gate = lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;

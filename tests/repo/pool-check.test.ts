@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyIdea } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -134,5 +134,18 @@ describe('pool-check', () => {
     expect(ideaGate('b', true, true, read)?.code).toBe(EXIT_SIM_BLOCKED);
     expect(isSimBlocked('Sim-blocked: yes')).toBe(true);
     expect(isSimBlocked('## Sim-blocked\nno')).toBe(false);
+  });
+});
+
+describe('shippedReason', () => {
+  const text = '---\nstatus: idea\n---\n\n# Cpu-slot dedupe for gate:fast\n\nbody\n';
+  it('rejects an idea whose title equals a shipped commit subject, even under another WP id', () => {
+    expect(shippedReason('gate-fast-dedupe', text, ['Merge Merge Cpu-slot dedupe for gate:fast (other-wp)'])).toMatch(/matches idea title/);
+    expect(shippedReason('gate-fast-dedupe', text, ['Cpu-slot dedupe for gate:fast'])).toMatch(/matches idea title/);
+  });
+  it('rejects done status and slug merges; passes an unrelated idea', () => {
+    expect(shippedReason('x', 'status: done\n# T', [])).toMatch(/done/);
+    expect(shippedReason('x', text, ['Merge Merge y (x)'])).toMatch(/merged/);
+    expect(shippedReason('x', text, ['Something else'])).toBeUndefined();
   });
 });
