@@ -3,7 +3,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 import { POP_RECTS_KEY, viewOfCamera } from '../hud/arcade-hud';
 import { cutNumberFadeOf } from '../hud/cut-numbers';
 import type { ChromaticSplit } from './chromatic-filter-impl';
-import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, RING_POOL, popMerges, SUPER_FLASH_MS, SUPER_NUMBER_COLOR, SUPER_NUMBER_POOL, koSplitAmount, koWashStrength, popFrame, ringFrame, superFlashAlpha, superNumberFrame, superNumberSize } from './hit-feel';
+import { KO_SPLIT_MS, KO_WASH_MS, POP_MS, POP_POOL, RING_POOL, popMerges, popNear, popStaggerY, SUPER_FLASH_MS, SUPER_NUMBER_COLOR, SUPER_NUMBER_POOL, koSplitAmount, koWashStrength, popFrame, ringFrame, superFlashAlpha, superNumberFrame, superNumberSize } from './hit-feel';
 
 /** A gold number landing within this many ms and px of a live one merges into it (one number per spot, r19). */
 const SUPER_NUMBER_MERGE_MS = 600;
@@ -321,8 +321,11 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
       p ??= pops[nextPop % Math.max(1, pops.length)];
       nextPop = (nextPop + 1) % POP_POOL;
       if (!p) return;
+      // A pop past the merge window but near a live one starts higher, so the two never print over each other (QA r39).
+      let near = 0;
+      for (const m of pops) if (m !== p && m.live && popNear(m.x - x, m.y - y)) near++;
       p.x = x;
-      p.y = y;
+      p.y = y + popStaggerY(near);
       p.amount = amount;
       p.size = size;
       p.age = 0;
