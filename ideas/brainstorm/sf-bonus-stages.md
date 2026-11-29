@@ -9,4 +9,4 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. After every third Worl
 
 ## Slice 1 done
 
-Pure model in `src/game/app/bonus-stage-model.ts` (trigger every third win, targets per element, 20 s tick timer, score, reward tier). Wiring is `sf-bonus-stages-wiring.md`.
+Pure model in `src/game/app/bonus-stage-model.ts` (trigger every third win, targets per element, 20 s tick timer, score, reward tier). Wiring is `ideas/done/sf-bonus-stages-wiring.md`.
