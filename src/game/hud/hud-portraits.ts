@@ -9,6 +9,8 @@ import type { HudCharacter } from './bars';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
+import { layoutMarkerGlyphs } from './bench-marker-shapes';
+import type { SupportMarker } from './bench-support-markers';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
 const PORTRAIT_FRAME = 'portrait';
@@ -25,6 +27,9 @@ export class HudPortraits {
     /** The dark backing plate layer (owned by the scene). */
     private readonly back: () => Phaser.GameObjects.Graphics | undefined,
   ) {}
+
+  /** Support markers per bench slot of each team (set by the scene from `benchMarkers`; empty until the sim emits support events). */
+  readonly benchMarkers: SupportMarker[][][] = [[[], [], [], []], [[], [], [], []]];
 
   create(): void {
     this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(99).setVisible(false));
@@ -58,10 +63,23 @@ export class HudPortraits {
       gfx.lineBetween(r.x + 4, r.y + 4, r.x + r.size - 4, r.y + r.size - 4);
       gfx.lineBetween(r.x + 4, r.y + r.size - 4, r.x + r.size - 4, r.y + 4);
     }
+    this.drawMarkers(gfx, team, i, r);
     const cb = chipBar(team, i);
     this.bars.drawBar(gfx, cb, c, false);
     // The same lost-life ghost as the main bar (a hero hit just before it tagged out keeps its trail on the bench chip).
     this.bars.drawTrail(gfx, cb, c);
+  }
+
+  /** Heart, arrow or drop glyphs on a bench chip (shape-coded; the reduced-motion variant is already static in the markers). */
+  private drawMarkers(gfx: Phaser.GameObjects.Graphics, team: number, slot: number, chip: { x: number; y: number; size: number }): void {
+    const markers = this.benchMarkers[team]?.[slot];
+    if (!markers?.length) return;
+    for (const g of layoutMarkerGlyphs(markers, chip, 6)) {
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k + 1 < g.points.length; k += 2) pts.push(new Phaser.Math.Vector2(g.points[k], g.points[k + 1]));
+      gfx.fillStyle(0x070a12, g.alpha * 0.85).fillCircle(pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length, 8);
+      gfx.fillStyle(0xffffff, g.alpha).fillPoints(pts, true);
+    }
   }
 
   /** Arcade: the active hero's picture at the end of its health bar (`arcadeAvatar`), in an element-coloured frame. */
@@ -118,6 +136,7 @@ export class HudPortraits {
       gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : mute(ELEMENT_COLORS[b.element], 0.55, 0.72), 0.9);
       gfx.strokeRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.drawMark(gfx, b.element, bx + 6, by + s - 6, 5);
+      this.drawMarkers(gfx, team, i, { x: bx, y: by, size: s });
       if (b.dead) {
         gfx.lineStyle(2, 0xff5a4a, 1);
         gfx.lineBetween(bx + 3, by + 3, bx + s - 3, by + s - 3);
