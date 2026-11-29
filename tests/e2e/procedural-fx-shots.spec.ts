@@ -1,0 +1,32 @@
+import { expect, test } from '@playwright/test';
+import { waitForArena } from './support/wait';
+
+// Real-game shots of the four procedural ability fx (stuck-fx-procedural, view only): Talon Rake (Vortigal), Hurl Rock (Quarrak),
+// Lure Orb (Glimmaw) and Hoof Crash (Nykra). The caster fires the ability at a foe in reach and one shot is taken a few ticks in.
+const PRIMARY = 16;
+const SECONDARY = 32;
+const CASES: ReadonlyArray<{ name: string; hero: string; cmd: number; gap: number; tick: number }> = [
+  { name: 'talon-rake', hero: 'vortigal', cmd: SECONDARY, gap: 70, tick: 3 },
+  { name: 'hurl-rock', hero: 'quarrak', cmd: PRIMARY, gap: 500, tick: 8 },
+  { name: 'lure-orb', hero: 'glimmaw', cmd: PRIMARY, gap: 500, tick: 8 },
+  { name: 'hoof-crash', hero: 'nykra', cmd: PRIMARY, gap: 90, tick: 5 },
+];
+
+for (const c of CASES) {
+  test(`${c.name} procedural fx renders`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto(`/?ff=arenaDemo,arcade,roster24&manual=1&seed=7&p1=${c.hero}&foe=pax`);
+    await page.locator('#game canvas').waitFor();
+    await waitForArena(page);
+    await page.evaluate('window.__TTE__.arena.step(91, [0, 0])');
+    await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 500, 380, 0); a.place(foe.id, ${String(500 + c.gap)}, 380, 4); })()`);
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(c.cmd)}, 0])`);
+    await page.evaluate(`window.__TTE__.arena.step(${String(c.tick - 1)}, [0, 0])`);
+    await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    const shot = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}.png` });
+    expect(shot.length).toBeGreaterThan(2000);
+    expect(errors).toEqual([]);
+  });
+}
