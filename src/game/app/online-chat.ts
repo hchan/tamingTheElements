@@ -110,6 +110,51 @@ const defaultStorage = (): (PrefsStorage & ChatReportStorage) | undefined => {
   try { return globalThis.localStorage; } catch { return undefined; }
 };
 
+function sendFromView(view: ChatView, channel: ChatChannel, state: () => QuickState, updateInput: () => void, text: string): boolean {
+  const r = channel.send(text);
+  switch (r.kind) {
+    case 'sent':
+      view.setNote('');
+      if (state() === 'playing') (document.activeElement as HTMLElement | null)?.blur();
+      return true;
+    case 'wait': view.setNote(CHAT_TEXT.wait(r.seconds)); return false;
+    case 'tooLong': view.setNote(CHAT_TEXT.tooLong); return false;
+    case 'limit': updateInput(); return false;
+    case 'unavailable': view.setNote(CHAT_TEXT.notSent); return false;
+    default: return false;
+  }
+}
+
+function handleRefusal(view: ChatView, channel: ChatChannel, e: ChatRefused, updateInput: () => void): void {
+  const r = channel.refuse(e);
+  if (r === undefined) return;
+  updateInput();
+  if (r.reason === 'limit') return;
+  view.setNote(r.reason === 'tooFast' ? CHAT_TEXT.tooFast : r.reason === 'away' ? CHAT_TEXT.undelivered : CHAT_TEXT.notSent);
+  const el = view.root.querySelector<HTMLInputElement>('#chatInput');
+  if (r.reason === 'tooFast' && el !== null && el.value === '') view.setInputText(r.text);
+}
+
+/** Dock Enter-to-leave and the document key that opens the dock; returns the unbinder. */
+function bindChatKeys(view: ChatView, getState: () => QuickState, open: () => void): () => void {
+  const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
+  const onDockKey = (e: KeyboardEvent): void => {
+    const el = input();
+    if (e.key === 'Enter' && getState() === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
+  };
+  const onDocKey = (e: KeyboardEvent): void => {
+    if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
+    if (!chatKeyOpens(getState(), e)) return;
+    if (actionForCode(getBindings(), e.code) !== undefined) return;
+    e.preventDefault();
+    open();
+    view.focusInput();
+  };
+  view.root.addEventListener('keydown', onDockKey);
+  document.addEventListener('keydown', onDocKey);
+  return () => { document.removeEventListener('keydown', onDocKey); };
+}
+
 export function mountOnlineChat(parent: HTMLElement, now: () => number, view: ChatView = createChatView(), opts: OnlineChatOpts = {}): OnlineChat {
   const storage = opts.storage ?? defaultStorage();
   let prefs = loadChatPrefs(storage), matchId = 0;
@@ -121,8 +166,6 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
   parent.append(view.root);
   const emotes = createChatEmoteRow((t) => { sendText(t); });
   view.root.querySelector('#chatPanel')?.append(emotes.root);
-  const input = (): HTMLInputElement | null => view.root.querySelector<HTMLInputElement>('#chatInput');
-
   const updateInput = (): void => {
     const off =
       client === undefined || !client.chatSupported() ? CHAT_TEXT.unsupported
@@ -145,52 +188,19 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
     log.opened();
   };
   view.root.querySelector('#chatToggle')?.addEventListener('click', () => { if (view.isOpen()) log.opened(); });
-  const sendText = (text: string): boolean => {
-    const r = channel.send(text);
-    switch (r.kind) {
-      case 'sent':
-        view.setNote('');
-        if (state === 'playing') (document.activeElement as HTMLElement | null)?.blur();
-        return true;
-      case 'wait': view.setNote(CHAT_TEXT.wait(r.seconds)); return false;
-      case 'tooLong': view.setNote(CHAT_TEXT.tooLong); return false;
-      case 'limit': updateInput(); return false;
-      case 'unavailable': view.setNote(CHAT_TEXT.notSent); return false;
-      default: return false;
-    }
-  };
+  const sendText = (text: string): boolean => sendFromView(view, channel, () => state, updateInput, text);
   view.onSend(sendText);
   view.onMute((m) => { channel.setMuted(m); });
   view.onFilter((on) => { channel.setFilter(on); });
 
-  const onDockKey = (e: KeyboardEvent): void => {
-    const el = input();
-    if (e.key === 'Enter' && state === 'playing' && el !== null && e.target === el && el.value.trim() === '' && !e.isComposing) el.blur();
-  };
-  const onDocKey = (e: KeyboardEvent): void => {
-    if (view.root.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTextTarget(e.target)) return;
-    if (!chatKeyOpens(state, e)) return;
-    if (actionForCode(getBindings(), e.code) !== undefined) return;
-    e.preventDefault();
-    open();
-    view.focusInput();
-  };
-  view.root.addEventListener('keydown', onDockKey);
-  document.addEventListener('keydown', onDocKey);
+  const unbindKeys = bindChatKeys(view, () => state, open);
 
   return {
     attach(c) {
       client = c;
       c.onChat = (m: ChatIn) => { if (client === c) channel.receive(m); };
       c.onChatError = (e: ChatRefused) => {
-        if (client !== c) return;
-        const r = channel.refuse(e);
-        if (r === undefined) return;
-        updateInput();
-        if (r.reason === 'limit') return;
-        view.setNote(r.reason === 'tooFast' ? CHAT_TEXT.tooFast : r.reason === 'away' ? CHAT_TEXT.undelivered : CHAT_TEXT.notSent);
-        const el = input();
-        if (r.reason === 'tooFast' && el !== null && el.value === '') view.setInputText(r.text);
+        if (client === c) handleRefusal(view, channel, e, updateInput);
       };
       updateInput();
     },
@@ -222,7 +232,7 @@ export function mountOnlineChat(parent: HTMLElement, now: () => number, view: Ch
       refreshDock();
     },
     destroy() {
-      document.removeEventListener('keydown', onDocKey);
+      unbindKeys();
       if (client) {
         client.onChat = () => undefined;
         client.onChatError = () => undefined;
