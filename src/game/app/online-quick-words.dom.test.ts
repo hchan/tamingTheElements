@@ -47,4 +47,14 @@ describe('Online screen copy and Back link', () => {
     expect(text.match(/find an opponent/gi)?.length ?? 0).toBe(0);
     expect(ONLINE_INTRO).not.toBe(IDLE_TEXT);
   });
+
+  it('shows one paragraph before the Find button, not an extra idle line', () => {
+    const v = view();
+    v.say(IDLE_TEXT);
+    const status = v.root.querySelector<HTMLElement>('#quickStatus');
+    expect(IDLE_TEXT).toBe('');
+    expect(status?.hidden).toBe(true);
+    v.say('Connecting...');
+    expect(status?.hidden).toBe(false);
+  });
 });
