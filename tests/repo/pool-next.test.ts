@@ -129,4 +129,11 @@ describe('pool:check --next finished ideas', () => {
     expect(finishedReason('x', '# x\nblocked by nothing\n## Progress\n- ok\n## Later\n- blocked\n', [])).toBeUndefined();
     expect(progressStop('# x')).toBeUndefined();
   });
+  it('hides ideas whose Progress has DONE slices and no OPEN slice', () => {
+    const t = (p: string) => `---\nstatus: idea\n---\n# x\n## Progress\n${p}`;
+    expect(finishedReason('x', t('- DONE slice: a\n- DONE slice: b\n'), [])).toContain('DONE');
+    expect(finishedReason('x', t('- DONE slice: a\n- OPEN slice: b\n'), [])).toBeUndefined();
+    expect(finishedReason('x', t('- OPEN slice: b\n'), [])).toBeUndefined();
+    expect(finishedReason('x', '# x\n- DONE slice: a\n', [])).toBeUndefined();
+  });
 });

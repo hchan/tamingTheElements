@@ -159,6 +159,7 @@ export function finishedReason(slug: string, text: string, mergeSubjects: readon
   if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
   const note = progressStop(text);
   if (note) return `progress note: ${note}`;
+  if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
   const m = mergeSubjects.find((s) => /\bMerge /.test(s) && s.trimEnd().endsWith(`(${slug})`));
   return m ? `merged: ${m}` : undefined;
 }
@@ -168,4 +169,11 @@ const STOP_NOTE = /HARD STOP|\bblocked\b|already on main/i;
 export function progressStop(text: string): string | undefined {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
   return m ? (m[1] as string).split('\n').find((l) => STOP_NOTE.test(l))?.trim().slice(0, 100) : undefined;
+}
+
+/** Progress lines `- DONE slice:` and `- OPEN slice:` (ideas/README.md): finished when at least one DONE line and no OPEN line. */
+export function slicesFinished(text: string): boolean {
+  const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
+  const lines = m ? (m[1] as string).split('\n') : [];
+  return lines.some((l) => /^\s*[-*]\s*DONE slice:/i.test(l)) && !lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
 }
