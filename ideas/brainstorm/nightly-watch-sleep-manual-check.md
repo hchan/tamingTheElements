@@ -7,4 +7,4 @@ added: 2026-11-29
 
 sim: no | size: small (10 min manual) | blocked-by: owner at the Mac by day
 
-The only remaining item of [nightly-watch-live-sleep-test](nightly-watch-live-sleep-test.md). The code change shipped (`gpu:wait` retries unreachable polls for TTE_JOBS_UNREACHABLE_MS, default 15 min, with fake-ssh tests). Still owed, owner-run by day: start a long cpu-lane job, run `pmset sleepnow` for about 10 min, then check `nightly-watch.log` shows the watcher resumed and no early collect fired. If `gpu:wait` exits 1 after a post-wake ssh failure, file a fix against tools/gpu-queue/jobs.ts.
+The only remaining item of [nightly-watch-live-sleep-test](../done/nightly-watch-live-sleep-test.md). The code change shipped (`gpu:wait` retries unreachable polls for TTE_JOBS_UNREACHABLE_MS, default 15 min, with fake-ssh tests). Still owed, owner-run by day: start a long cpu-lane job, run `pmset sleepnow` for about 10 min, then check `nightly-watch.log` shows the watcher resumed and no early collect fired. If `gpu:wait` exits 1 after a post-wake ssh failure, file a fix against tools/gpu-queue/jobs.ts.
