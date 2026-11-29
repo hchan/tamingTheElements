@@ -6,9 +6,10 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, withMergeLockAsync } from './merge-queue-pure';
+import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -204,6 +205,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   const label = plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
+  if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), log: (l) => console.error(l) });
   const cmds = plan.mode === 'optimistic' ? cheapCheckSteps(changed, existsSync) : [['pnpm', 'gate:fast']];
   let status = 0;
   let failedCmd: string[] | undefined;
