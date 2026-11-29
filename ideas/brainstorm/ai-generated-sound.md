@@ -22,3 +22,5 @@ Today every cue is synthesised in the browser (`src/game/audio/element-sfx.ts`: 
 Status: pilot shipped (tools/audio-gen, sample-sfx.ts); remaining: owner listening verdict, other cue kinds, music, loudness (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): fab42c050 shipped the sampled sfx pilot. Remains: owner listening verdict, other cue kinds, music, loudness.

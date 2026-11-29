@@ -29,3 +29,5 @@ Owner request (2026-11-13): all elementals should have a cleanse, one per elemen
 Related: [snag-ability](../done/snag-ability.md), [audio-and-music](audio-and-music.md).
 
 Status: sim cleanse, Cmd.cleanse bindings and element sfx exist (src/game/input, src/game/audio/element-sfx.ts); remaining: confirm HUD box, four animations, water ability rename. (triaged 2026-11-27)
+
+Progress (2026-11-28, ideas hygiene): 032118f38 shipped Cleanse key, animations and sound (WP2). Remains: confirm HUD box and water ability rename; re-check against code before closing.

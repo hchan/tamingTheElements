@@ -17,3 +17,5 @@ Checked 2026-11-27 on main. Not done, and it needs a sim change, so it was not i
 - Render-only part: none. The view already fades alpha and grows the box; there is no lighter-hit cue to add without the sim rule.
 
 Next step (needs a decision): owner to reverse the 2.27 "stays heavy" note, then a sim work package with its own goldens.
+
+Progress (2026-11-28, ideas hygiene): 7946ba172 only recorded the blocked note. Nothing shipped; needs owner decision then a sim WP.

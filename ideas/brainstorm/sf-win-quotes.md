@@ -11,3 +11,5 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. Each hero has two or t
 Progress 2026-11-13: view-only text quotes on the results screens (src/ui/screens/win-quotes.ts, 2-3 per hero, picked by a stable hash of hero and XP; the loser gets a reaction line). Still open: victory pose/portraits, quotes keyed by the opponent, localisation table.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 8b3aaaf7f shipped win quotes on result screens. Remains: victory pose/portraits, opponent-keyed quotes, localisation table.

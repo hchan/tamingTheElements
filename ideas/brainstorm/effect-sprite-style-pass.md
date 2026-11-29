@@ -12,3 +12,5 @@ Progress (2026-11-13): looping strips (8 frames, 12 projectiles) and 12-frame im
 Status: loop and impact strips generated (batch-i-loops-impacts.py); remaining shape-language redo per element, art-director gated (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 0f1dd124c shipped the grim grade for effect sprites. Remains: shape-language redo per element, art-director gated.

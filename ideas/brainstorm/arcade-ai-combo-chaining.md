@@ -39,3 +39,5 @@ Probe: 15 races x all pairings, 4-6 seeds, aiLevel 3, Arcade. Baseline (6 seeds)
 Status: AI-only approaches exhausted, nothing shipped; needs per-race data or gameplay change for combo median 2 (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 7cff1988e only merged experiment notes. No fix shipped; combo median 2 needs per-race data or a gameplay change.

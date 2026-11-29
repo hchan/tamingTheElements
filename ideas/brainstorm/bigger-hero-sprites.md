@@ -18,3 +18,5 @@ Open: Classic keeps its 1.4x; hit-spark anchors in defence-view still use the si
 Status: Arcade 2x scale and shadows shipped (hero-scale.ts); open: Classic 1.4x, hit-spark anchors, shadow tuning (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 91b1d63db shipped Arcade 2x scale and shadow. Remains: Classic 1.4x, hit-spark anchors, shadow tuning.

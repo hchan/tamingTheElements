@@ -59,3 +59,5 @@ Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 - Firefox and WebKit e2e: Firefox still does not launch on this macOS host; CI only. Not run here (no browser runs in this task).
 - Coverage tooling: owner decision needed for a new `@vitest/coverage-v8` devDependency.
 - Repeated full e2e runs and `e2e:pages` / `e2e:itch`: PC or CI runs, not done.
+
+Progress (2026-11-28, ideas hygiene): a5d874708 shipped Hud/Arena pure-logic coverage and tour splash hold flag. Remains: Firefox/WebKit e2e (CI only), repeated full runs, e2e:pages, coverage tooling decision.

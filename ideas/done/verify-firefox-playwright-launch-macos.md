@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 ---
 # Firefox cross-browser golden replay cannot launch on this Mac
@@ -32,3 +32,5 @@ folder." New clue: the message is a macOS sandbox-extension error (Firefox's own
 its app bundle, which also fails `codesign -v`), not a profile-path problem. `vitest --project browser` still errors on Firefox.
 No repo change made. Decision: keep Firefox goldens CI-only (Linux, .github/workflows/ci.yml); retry when a Firefox build newer than
 159 ships with Playwright, or try `MOZ_DISABLE_CONTENT_SANDBOX=1` / `MOZ_DISABLE_GMP_SANDBOX=1` by hand (not tried yet).
+
+Shipped: 5bdbd3a96 Merge Merge Firefox macOS launch findings (verify-firefox-playwright-launch-macos)

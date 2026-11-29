@@ -20,3 +20,5 @@ Progress 2026-11-13: slice 4 done, `playSfx` is wired. A delegated click listene
 Add: per-hero SFX, announcer lines, per-arena music and a mix pass. Check licences for any third-party audio; GPU or AI audio generation is possible (see ai-generated-sound.md) but any third-party service needs owner approval. Size L. GPU-suitable: yes (generation). Owner-gated: yes for third-party services.
 
 Status: slices 1-4 shipped (hit variety, volume buses, element sfx, ui sfx); remaining: per-hero SFX, announcer, per-arena music, mix pass (triaged 2026-11-27)
+
+Progress (2026-11-28, ideas hygiene): 0f0885619 shipped volume sliders, heartbeat, element cues. Remains: per-hero SFX, announcer, per-arena music, mix pass.

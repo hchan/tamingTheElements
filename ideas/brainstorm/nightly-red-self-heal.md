@@ -17,3 +17,5 @@ Work (S slices, no src/core):
 
 Acceptance: a red nightly with a dead claude still records known-red rows and names the cause in the status file; a test fails without each change.
 Size S each. Shared files: tools/ci/known-red.json.
+
+Progress (2026-11-28, ideas hygiene): 2a60d906a shipped slice 0 (collect on completion). Remains: slices 2-4 (claude-check preflight, flaky-on-retry rows, re-run 5 unrecorded specs).

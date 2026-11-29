@@ -88,3 +88,5 @@ Write one file per machine: `{ "machine": "mac"|"pc", "jobs": [{ "job": "<name>"
 - [ ] short e2e subset (about 10 specs, 1 worker): wall time and flake count
 - [ ] cold model load and disk-to-GPU time
 - [ ] then replace the `measure` placements in offload-routes.json with the measured route
+
+Progress (2026-11-28, ideas hygiene): b5484452d shipped the Mac column and routing rule. Remains: the unticked measurements (bake, tournament, short e2e, model load) and replacing measure placements in offload-routes.json.

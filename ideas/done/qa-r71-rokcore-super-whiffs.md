@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 sim-blocked: yes (idea-b39)
 added: 2026-11-16
 ---
@@ -46,3 +46,5 @@ AI cast gap: `superFacing` (`scripted-ai/arcade-steer.ts`) returns 0 unless the 
 ### Verdict: KEEP
 
 Rokcore's land rate at AI cast gaps stays inside the spread of the Quake supers (treenoc identical, pax slightly better). The whiff only appears when a human casts beyond 200 px against a foe who stands still, which is the "read the range" cost this idea allows, and a moving foe is an unmeasured further factor (the probe uses an idle victim, so it overstates hits). Slice S4 (ring-scale extension, SIM_VERSION bump) is not justified by these numbers; skip it. Reopen only if a live QA run shows AI casts whiffing, since the guard says they cannot at rest.
+
+Shipped: eefe6278c Merge Merge Rokcore super keep verdict (qa-r71-rokcore-super-whiffs)

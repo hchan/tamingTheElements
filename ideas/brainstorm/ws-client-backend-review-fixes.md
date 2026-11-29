@@ -49,3 +49,5 @@ resting tick, then a close. The client already treats a 4011 close and an ERROR 
 Resting persists until a manual reset on the backend; the retry hint is seconds to midnight or a 3600 s estimate (sct-27).
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): c4a0a06f2 shipped the 401 resume fix. Remains: low items 9-11, binaryType harness test, relay ASCII-binary golden-path test.

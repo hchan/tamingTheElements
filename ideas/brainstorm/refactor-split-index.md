@@ -31,3 +31,5 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 18. [tools/ci/gate.ts](../done/refactor-split-tools-gate.md) (done, now 276 lines; `gate-pure.ts` 154, `gate-git.ts` 89, `gate-steps.ts` 91)
 19. [tools/ci/nightly-fix.ts](../done/refactor-split-tools-nightly-fix.md) (done, now 175 lines; `nightly-fix-types.ts`, `nightly-fix-state.ts`, `nightly-fix-loop.ts`)
 20. [tools/ci/nightly-fix-logic.ts](../done/refactor-split-tools-nightly-fix-logic.md) (done, now 10 lines; `nightly-fix-logic-types.ts`, `-paths.ts`, `-schedule.ts`, `-judge.ts`, `-claude.ts`, `-land.ts`, `-report.ts`)
+
+Progress (2026-11-28, ideas hygiene): a7a70c146 refreshed the index. Remains: Arena.ts (item 4; audit says only the arena-sim-feed step is left, see solid-audit-remaining) and any src/core files.

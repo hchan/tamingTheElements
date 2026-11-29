@@ -23,3 +23,5 @@ Needs: an Opus plan, then Sonnet build. UI and scripted-dummy work only, no sim 
 - Open: scripted dummy per-hero drill. Styling of `.heroLesson*` needs `main/07-hero-grid.css` (shared file).
 
 Status: partly built: hero lesson with live key prompts and src/game/platform/hero-lesson-done.ts exist (commit 0e03df3fe); remains per-hero drills for all heroes and the shared ability-basics drill if not yet covered.
+
+Progress (2026-11-28, ideas hygiene): 0e03df3fe shipped live key prompts in the hero lesson. Remains: scripted per-hero dummy drills and shared ability-basics drill.
