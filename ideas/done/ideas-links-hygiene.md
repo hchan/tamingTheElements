@@ -1,6 +1,7 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
+shipped: links repointed to current folders; tour-fight-stage-and-continues-hud moved to done
 sim: no | size: small | blocked-by: none
 ---
 
