@@ -3,9 +3,10 @@
  * file, or on a branch whose name contains the slug, e.g. wt-<slug>). Dry-run by default; --apply git mv's them back to
  * ideas/brainstorm with a note.
  */
-import { appendFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { moveBlocker } from '../ci/ideas-stale';
 
 export const STALE_HOURS = 6;
 
@@ -39,6 +40,8 @@ if (process.argv[1]?.endsWith('idea-audit.ts')) {
   const dir = join(root, 'ideas', 'in-progress');
   const now = Math.floor(Date.now() / 1000);
   const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md') : [];
+  const doneDir = join(root, 'ideas', 'done');
+  const done = existsSync(doneDir) ? readdirSync(doneDir).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : [];
   let stale = 0;
   for (const f of files) {
     const slug = f.replace(/\.md$/, '');
@@ -46,6 +49,8 @@ if (process.argv[1]?.endsWith('idea-audit.ts')) {
     const mtime = Math.floor(statSync(join(dir, f)).mtimeMs / 1000);
     const last = newestActivity([lastCommit(rel), branchActivity(slug), mtime]);
     if (!isStale(last, now)) continue;
+    const why = moveBlocker(slug, readFileSync(join(dir, f), 'utf8'), done, [], 'in-progress');
+    if (why) { console.log(`${slug}: skipped, ${why}`); continue; }
     stale++;
     const hrs = Math.floor((now - (last as number)) / 3600);
     console.log(`${slug}: idle ${hrs} h${apply ? ' -> brainstorm' : ''}`);

@@ -4,7 +4,7 @@
  * Always exits 0. `--apply` (default off) `git mv`s the stale ones (not the duplicates) back to ideas/brainstorm.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const STALE_SECONDS = 6 * 3600;
@@ -20,6 +20,20 @@ export function staleIdeas(ideas: IdeaAge[], now: number, thresholdS = STALE_SEC
 export function duplicateIdeas(inProgress: string[], brainstorm: string[]): string[] {
   const b = new Set(brainstorm);
   return inProgress.filter((s) => b.has(s)).sort();
+}
+
+/** True when the file's `## Progress` section (to the next heading) mentions "Still open". */
+export function progressStillOpen(text: string): boolean {
+  const m = /^#{1,6}\s*Progress\b[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/im.exec(text);
+  return !!m && /still open/i.test(m[1]!);
+}
+
+/** Why a bulk mover must leave this idea alone, or null when it may move. `done`/`inProgress` are slug lists. */
+export function moveBlocker(slug: string, text: string, done: string[], inProgress: string[], movingFrom: 'in-progress' | 'other' = 'other'): string | null {
+  if (done.includes(slug)) return 'already in ideas/done';
+  if (movingFrom !== 'in-progress' && inProgress.includes(slug)) return 'already in ideas/in-progress';
+  if (progressStillOpen(text)) return 'Progress says "Still open"';
+  return null;
 }
 
 const slugsIn = (dir: string): string[] =>
@@ -45,7 +59,10 @@ if (process.argv[1]?.endsWith('ideas-stale.ts')) {
   console.log(`in both in-progress and brainstorm: ${dups.length}`);
   for (const s of dups) console.log(`  ${s}`);
   if (process.argv.includes('--apply')) {
+    const done = slugsIn(join(root, 'ideas/done'));
     for (const s of stale.filter((x) => !dups.includes(x))) {
+      const why = moveBlocker(s, readFileSync(join(root, `ideas/in-progress/${s}.md`), 'utf8'), done, prog, 'in-progress');
+      if (why) { console.log(`skipped ${s}: ${why}`); continue; }
       git('mv', `ideas/in-progress/${s}.md`, `ideas/brainstorm/${s}.md`);
       console.log(`moved ${s} to brainstorm (update its status: line to idea)`);
     }
