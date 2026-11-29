@@ -16,8 +16,8 @@ test('a standing Echo leaves an afterimage while idle', async ({ page }, info) =
   await page.evaluate('window.__TTE__.arena.step(91)');
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 400, 360, 0); a.place(foe.id, 1100, 360, 4); })()`);
   let seen = 0;
-  for (let i = 0; i < 400 && seen === 0; i++) {
-    await page.evaluate('window.__TTE__.arena.stepLive(1)');
+  for (let i = 0; i < 60 && seen === 0; i++) {
+    await page.evaluate('window.__TTE__.arena.stepLive(5)');
     await frames(page);
     seen = await ghosts(page);
   }
