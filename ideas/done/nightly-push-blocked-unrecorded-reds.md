@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -19,3 +19,4 @@ Fix steps:
 
 - 2026-11-29 (nightly-fix claude exit 1): not reproducible by day. The exact `claudeArgs` + `claudeEnv` call under the real env exits 0 and prints `ok` (claude 2.1.296); the plist PATH includes `~/.local/bin`. The 2026-11-28 collect log tail has no reason text, so that run predates 6e7e6e911 (failure reason + `nightly-fix-claude-fail-N.txt` dump) and the one-retry; the cause of that exit 1 is unknown (transient or auth at night) and the next failed night will carry its reason. Found and fixed a real defect on the way: `nightly:claude-check` used a PATH without `~/.local/bin` and always said `spawnSync claude ENOENT`, so the by-day auth check could not run. Fixed with a test. Stderr also shows harmless `Write(...)` deny-rule warnings (Edit rules already cover them).
 - Still open: online-result pickAndReady briefs, 1280x720 layout briefs, known-red.json records (shared file), push-last-green-commit idea.
+- 2026-11-29 (reds rechecked, closes this idea): reran all 8 spec files (online-result, help-controls, hero-unselect, keyboard, picker-bar, responsive, tour-tile-name-size, roster24-shot) once via `pnpm e2e`: 97 passed, 0 failed, 0 flaky. `e2e ran on: PC (job 20261129-154627-short-cd48d3, short lane) -> exit 0`. All 15 reds of the 2026-11-28 run are green on main (151665cda), so no known-red.json records and no per-cause ideas are needed. The claude exit 1 is covered by the earlier entry; the push-last-green idea is split to `nightly-push-last-green-commit.md`.
