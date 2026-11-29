@@ -13,3 +13,5 @@ Treat the nightly red as already fixed or flaky (no src/ui change made). If it r
 
 Second check on main 61f3359f8 (2026-11-29, a later run): 13 of 13 passed again.
 `e2e ran on: PC (job 20261129-082246-full-939684, full lane) -> exit 0`. Not in tools/ci/known-red.json, so no change there. Closed as not reproducible.
+## Progress
+2026-11-29: closed. Three more repeat runs of `pnpm e2e -- picker-bar.spec.ts` on main bb1808262 all passed 13 of 13 (PC short lane, jobs 20261129-083546-short-459249, 20261129-084241-short-6424dd, 20261129-085508-short-325582; exit 0). No src change; reopen with the failing viewport and bottom/top numbers if the nightly red returns.
