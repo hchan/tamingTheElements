@@ -80,6 +80,33 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   return steps;
 }
 
+/** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
+export const CHEAP_CHECK_LOAD_CAP = 28;
+export const CHEAP_CHECK_MAX_WAIT_MS = 10 * 60 * 1000;
+export const CHEAP_CHECK_POLL_MS = 15000;
+
+export interface LoadWaitDeps {
+  readLoad: () => number;
+  sleep: (ms: number) => Promise<void>;
+  log: (line: string) => void;
+}
+
+/** Waits (bounded, logged) until load1 < cap; true when it dropped below, false when the bound expired (the check then runs anyway). */
+export async function waitForLoad(deps: LoadWaitDeps, cap = CHEAP_CHECK_LOAD_CAP, maxMs = CHEAP_CHECK_MAX_WAIT_MS, pollMs = CHEAP_CHECK_POLL_MS): Promise<boolean> {
+  let waited = 0;
+  for (;;) {
+    const load = deps.readLoad();
+    if (load < cap) return true;
+    if (waited >= maxMs) {
+      deps.log(`merge:queue: load1 ${load.toFixed(1)} still >= ${String(cap)} after ${String(Math.round(waited / 1000))}s; running the check anyway`);
+      return false;
+    }
+    deps.log(`merge:queue: load1 ${load.toFixed(1)} >= ${String(cap)}; waiting ${String(Math.round(pollMs / 1000))}s before the cheap check`);
+    await deps.sleep(pollMs);
+    waited += pollMs;
+  }
+}
+
 /** Exit code when the cheap check failed on the merge but passes on the pre-merge parent: the merge was undone (`git reset --hard`). */
 export const EXIT_NEW_RED = 7;
 
