@@ -35,7 +35,15 @@ for (const c of CASES) {
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     const ids = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); return [m.id, f.id]; })()`);
     if (c.status !== 0) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(ids[1])}, ${String(c.status)}, ${String(c.hold ?? HOLD_TICKS)})`);
-    await page.evaluate(`window.__TTE__.arena.step(${String(c.after === undefined ? 12 : (c.hold ?? HOLD_TICKS) + c.after)})`);
+    if (c.after === undefined) await page.evaluate(`window.__TTE__.arena.step(12)`);
+    else {
+      // The CC view reads the tick once per frame: step the hold in one go, then the rise one tick (and frame) at a time so the beat is drawn.
+      await page.evaluate(`window.__TTE__.arena.step(${String(c.hold ?? HOLD_TICKS)})`);
+      for (let i = 0; i < c.after + 1; i++) {
+        await page.evaluate(`window.__TTE__.arena.step(1)`);
+        await frames(page);
+      }
+    }
     await frames(page);
     const p = await page.evaluate<{ heroes: { id: number; kind: string; parts: number; segs: number }[] }>(`window.__TTE__.arena.ccFx()`);
     const h = p.heroes.find((k) => k.id === ids[1]);
@@ -63,7 +71,7 @@ for (const c of CASES) {
 // The CC view reads the tick once per frame, so a burst `step(n)` would collapse the whole rise into its first frame; step one tick at a time.
 const RISE_TICKS = 10;
 const DOWNED_DEG = 75;
-const TILT_TOL_DEG = 4;
+const TILT_TOL_DEG = 1;
 test('downed rise tilt follows the smoothstep at 25/50/75 %', async ({ page }) => {
   await page.goto(`${START}&ff=arcade,cc#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
@@ -81,13 +89,14 @@ test('downed rise tilt follows the smoothstep at 25/50/75 %', async ({ page }) =
     const rot = await page.evaluate<number | undefined>(`window.__TTE__.arena.sheets().then((s) => s && s.characters.find((c) => c.id === ${String(id)})?.rotation)`);
     degs.push(Math.round((Math.abs(rot ?? NaN) * 180) / Math.PI * 10) / 10);
   }
-  console.log(`rise trajectory ${degs.join(' ')}`);
-  // The rise begins on the first frame the tilt drops below the held tip after having held it.
-  const held = degs.indexOf(DOWNED_DEG);
-  const end = degs.findIndex((d, i) => i > held && d === 0);
-  console.log(`rise held@${String(held)} end@${String(end)}`);
-  expect(held).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(held);
+  // The last frame at the held tip is rise tick 0; ticks 2, 5 and 7 (20, 50, 70 %) are the whole-tick samples nearest 25/50/75 %.
+  const r0 = degs.lastIndexOf(DOWNED_DEG);
+  expect(r0).toBeGreaterThan(0);
+  for (const k of [2, 5, 7]) {
+    const fade = 1 - k / RISE_TICKS;
+    const want = DOWNED_DEG * fade * fade * (3 - 2 * fade);
+    expect(Math.abs((degs[r0 + k] ?? NaN) - want), `rise tick ${String(k)}: ${String(degs[r0 + k])} vs ${String(want)} deg`).toBeLessThanOrEqual(TILT_TOL_DEG);
+  }
+  expect(degs[r0 + RISE_TICKS]).toBe(0);
   await page.evaluate(`window.__TTE__.settled()`);
-  expect(TILT_TOL_DEG).toBeGreaterThan(0);
 });
