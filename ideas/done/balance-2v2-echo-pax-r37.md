@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-14
 ---
 
@@ -77,3 +77,25 @@ effects can be AI behaviour rather than kit strength.
 - 2026-11-14, SIM_VERSION 64: step 5 done for Cyclonius and Pax only (Arcade 2v2 life 788 to 843, 594 to 575; life alone sufficed). 32-seed random-partner run (`partners 2 32`, 2112 matches), team win rate over all rosters, before to after: cyclonius 40.9 to 50.7, pax 55.7 to 53.3; others: curomo 53.2 to 53.1, echo 54.5 to 52.8, fiara 49.0 to 49.0, ishimi 48.6 to 47.1, lavax 48.9 to 50.0, morblass 51.7 to 50.1, rokcore 51.1 to 48.3, sindarosa 45.4 to 44.1, treenoc 52.0 to 51.7, wispera 48.8 to 49.4. Still open: Sindarosa (44.1, just under; next step: +life about 4 percent). Arcade 2v2 baseline and Arcade goldens re-recorded.
 - 2026-11-14, SIM_VERSION 65: step 6 done for Sindarosa only (Arcade 2v2 life 812 to 845, +4 percent). 32-seed random-partner run (`partners 2 32`, 2112 matches), team win rate over all rosters, before to after: sindarosa 44.1 to 47.5; others: curomo 53.1 to 51.6, cyclonius 50.7 to 50.4, echo 52.8 to 52.5, fiara 49.0 to 49.2, ishimi 47.1 to 47.7, lavax 50.0 to 50.1, morblass 50.1 to 48.5, pax 53.3 to 54.3, rokcore 48.3 to 48.3, treenoc 51.7 to 50.6, wispera 49.4 to 49.1. All twelve races are inside 45-55. Arcade 2v2 baseline and Arcade goldens re-recorded.
 - 2026-11-17, SIM_VERSION 86: Arcade 2v2 life retune (ishimi 720 to 670, morblass 920 to 865, fiara 760 to 730, cyclonius 770 to 810; wispera 632 to 650 and treenoc 714 to 695 with matching 1v1 life changes). 32-seed random-partner run (2112 matches), team win rate, before to after: ishimi 58.4 to 52.4, morblass 56.8 to 54.3, fiara 56.3 to 52.3, cyclonius 45.3 to 50.3, echo 43.8 to 48.2, pax 54.4 to 55.4, treenoc 43.7 to 44.7, wispera 46.3 to 45.6. Open: Pax, Treenoc. Both Arcade baselines and Arcade goldens re-recorded.
+
+## Verdict (re-measure, 2026-11-28, measurement; no src/core, golden or baseline change)
+
+- Build: main `e545bf2f9`. Method as in [balance-24-report-morblass.md](../brainstorm/balance-24-report-morblass.md): `runPairing` (tools/sim/run-match.ts), `--ruleset arcade --roster full` (24 heroes), scripted vs scripted, echo and pax each vs the other 23 heroes, 16 seeds per pairing from 201 and again from 301, 2v2 uses the full-roster fixed partners (not random partners). Normal = ai-level 3, Hard = ai-level 5. Scratch `.scratch/bm/m.ts`; raw lines in `~/claudetmp/progress/balance-echo-pax.log`. n = 368 per seed set, 736 pooled, SE about 1.8 pp, 0 draws.
+
+| Race / cell | Seeds 201 | Seeds 301 | Pooled (n=736) |
+|---|---|---|---|
+| echo 2v2 Normal | 45.9 | 45.7 | 45.8 |
+| echo 1v1 Normal | 50.5 | 51.4 | 51.0 |
+| echo 2v2 Hard | 51.1 | 51.6 | 51.4 |
+| echo 1v1 Hard | 77.7 | 79.1 | 78.4 |
+| pax 2v2 Normal | 46.5 | 43.2 | 44.9 |
+| pax 1v1 Normal | 48.6 | 49.5 | 49.1 |
+| pax 2v2 Hard | 57.1 | 52.4 | 54.8 |
+| pax 1v1 Hard | 85.1 | 84.5 | 84.8 |
+
+- The r37 outliers are gone at Normal: echo 2v2 (was 57 to 62 in r37) is 45.8 and pax 2v2 (was 44 fixed / 64 random) is 44.9, both within about 5 pp of 50 and consistent across both seed sets; 1v1 Normal is 51.0 and 49.1. The several 2v2 life retunes after r37 (SIM_VERSION 60 to 86) closed this idea's goal.
+- Caveat: the 2v2 cells here are fixed-partner full-roster cells, which carry roster effect of about +-10 pp (see Findings), so 45 is not evidence of weakness; neither race is near the under-40 level of morblass.
+- New observation: 1v1 Hard (ai-level 5) is very high for both (echo 78.4, pax 84.8), far from the 50 band. Filed as [balance-1v1-hard-echo-pax-high.md](../brainstorm/balance-1v1-hard-echo-pax-high.md).
+- Recommended action: no retune. Close this idea.
+
+Shipped: no code shipped by this re-measure; the goal was met by the SIM_VERSION 60 to 86 life retunes listed under Progress.
