@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const hooks = resolve(import.meta.dirname, '../../.claude/hooks');
 const alarm = join(hooks, 'push-alarm.mjs');
-const wrapper = join(hooks, 'prompt-push-alarm.sh');
 const dirs: string[] = [];
 
 const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -110,17 +109,5 @@ describe('push-alarm.mjs', () => {
     expect([a.status, a.stdout]).toEqual([0, '']);
     const b = runAlarm(fixture({ status: '{not json', moved: '2026-11-28T05:00:00Z' }), '2026-11-28T09:00:00Z');
     expect([b.status, b.stdout]).toEqual([0, '']);
-  });
-});
-
-describe('prompt-push-alarm.sh', () => {
-  it('is silent without the opt-in, prints with TTE_AGENT_POOL=1, and always exits 0', () => {
-    const repo = fixture({ status: failed });
-    const run = (extra: Record<string, string>) => spawnSync('bash', [wrapper], { input: '{}', env: env(repo, '2026-11-28T09:00:00Z', extra), encoding: 'utf8' });
-    const off = run({});
-    expect([off.status, off.stdout]).toEqual([0, '']);
-    const on = run({ TTE_AGENT_POOL: '1' });
-    expect(on.status).toBe(0);
-    expect(on.stdout).toContain('NOT PUSHED');
   });
 });

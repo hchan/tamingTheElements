@@ -1,4 +1,4 @@
-// NOT PUSHED line for the coordinator hooks (stop-agent-pool.sh at 0 builders, prompt-push-alarm.sh at each turn start). One line
+// NOT PUSHED line for the coordinator hooks (stop-agent-pool.sh at 0 builders). One line
 // when main is ahead of origin/main and the newest tte-gate/nightly-{fix,push}-status.json says pushed:false (< 30 h old, origin/main
 // not moved since), or origin/main has not moved since the last local 02:00 and that was >= 6 h ago. Read-only apart from tte-gate/push-alarm-seen.json (repeat-blocker memory), never fetches, prints
 // nothing on any error, exit 0. Inputs: CLAUDE_PROJECT_DIR, TTE_NOW_MS, TZ. Tests: tests/repo/push-alarm-hook.test.ts.
