@@ -2,6 +2,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LAUNCH_FLOOR_GB } from '../../tools/ci/pool-disk';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -122,5 +123,62 @@ describe('disk-guard tier loop', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  }, 60000);
+});
+
+describe('disk-guard tier 1 under the launch floor', () => {
+  it('FLOOR_GB default matches LAUNCH_FLOOR_GB', () => {
+    expect(readFileSync(SCRIPT, 'utf8')).toContain(`FLOOR=\${FLOOR_GB:-${String(LAUNCH_FLOOR_GB)}}`);
+  });
+
+  function scenario(free: number): { removed: Record<string, boolean> } {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgf-'));
+    const repo = join(dir, 'tamingTheElements');
+    const wt = join(repo, '.claude', 'worktrees');
+    const git = (cwd: string, ...a: string[]): string =>
+      execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+    let agent: ReturnType<typeof spawn> | undefined;
+    try {
+      mkdirSync(wt, { recursive: true });
+      git(repo, 'init', '-q', '-b', 'main');
+      git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+      const mk = (name: string, commit: boolean): string => {
+        const p = join(wt, name);
+        git(repo, 'worktree', 'add', '-q', '-b', name, p, 'main');
+        if (commit) {
+          writeFileSync(join(p, `${name}.txt`), name);
+          git(p, 'add', `${name}.txt`);
+          git(p, 'commit', '-q', '-m', name);
+        }
+        return p;
+      };
+      const names = ['merged', 'busy', 'dirty', 'unmerged', 'fresh'];
+      mk('merged', true); const busy = mk('busy', true); const dirty = mk('dirty', true);
+      mk('unmerged', true); mk('fresh', false);
+      for (const n of ['merged', 'busy', 'dirty']) git(repo, 'merge', '-q', '--no-ff', '-m', `m ${n}`, n);
+      writeFileSync(join(dirty, 'u.txt'), 'u');
+      agent = spawn('sleep', ['60'], { cwd: busy, stdio: 'ignore' });
+      writeFileSync(join(dir, 'free.txt'), `${String(free)}\n`);
+      execFileSync('bash', [SCRIPT, 'go'], {
+        encoding: 'utf8',
+        env: {
+          ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+          T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', IDLE_MIN: '100000',
+        },
+      });
+      return { removed: Object.fromEntries(names.map((n) => [n, !existsSync(join(wt, n))])) };
+    } finally {
+      agent?.kill('SIGKILL');
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('below the floor removes a clean merged worktree of any age but keeps busy, dirty, unmerged and fresh ones', () => {
+    expect(scenario(10).removed).toEqual({ merged: true, busy: false, dirty: false, unmerged: false, fresh: false });
+  }, 60000);
+
+  it('above the floor the age filter still protects a recently touched merged worktree', () => {
+    expect(scenario(30).removed.merged).toBe(false);
   }, 60000);
 });
