@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: HIGH (owner, 2026-11-28)
 added: 2026-11-28
 ---
