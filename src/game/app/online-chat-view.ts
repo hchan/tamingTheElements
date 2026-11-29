@@ -94,6 +94,41 @@ function buildDock() {
   return { dock, toggle, unreadBadge, panel, filter, mute, log, input, send, count, note };
 }
 
+function bindEnterSend(input: HTMLInputElement, doSend: () => void): void {
+  input.addEventListener('keydown', (e) => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- IME composition reports keyCode 229
+    if (e.key !== 'Enter' || e.isComposing || e.keyCode === IME_KEYCODE) return;
+    e.preventDefault();
+    doSend();
+  });
+}
+
+/** Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window). */
+function isolateDockKeys(dock: HTMLElement, buttons: HTMLElement[], onEscape: () => void): void {
+  const stop = (e: Event): void => {
+    e.stopPropagation();
+  };
+  dock.addEventListener('keydown', (e) => {
+    stop(e);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onEscape();
+    }
+  });
+  dock.addEventListener('keypress', stop);
+  for (const b of buttons) b.addEventListener('mousedown', (e) => { e.preventDefault(); });
+}
+
+function appendChatLine(log: HTMLElement, side: 'you' | 'opponent', text: string): HTMLElement {
+  const line = el('div', undefined, `chat-line chat-${side}`);
+  line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
+  const body = el('span', undefined, 'chat-text', text);
+  body.dir = 'auto';
+  line.append(body);
+  log.append(line);
+  return line;
+}
+
 export function createChatView(): ChatView {
   const { dock, toggle, unreadBadge, panel, filter, mute, log, input, send, count, note } = buildDock();
   let unread = 0;
@@ -140,25 +175,8 @@ export function createChatView(): ChatView {
   });
   filter.addEventListener('change', () => { filterCb(filter.checked); });
   // jsdom-style click() on a checkbox fires change; keep a click fallback out of the way.
-  input.addEventListener('keydown', (e) => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated -- IME composition reports keyCode 229
-    if (e.key !== 'Enter' || e.isComposing || e.keyCode === IME_KEYCODE) return;
-    e.preventDefault();
-    doSend();
-  });
-  // Typing must never reach the keyboard agent, fullscreen, pause or menu keys (they listen on window).
-  const stop = (e: Event): void => {
-    e.stopPropagation();
-  };
-  dock.addEventListener('keydown', (e) => {
-    stop(e);
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      setOpen(false);
-    }
-  });
-  dock.addEventListener('keypress', stop);
-  for (const b of [toggle, send, mute, filter]) b.addEventListener('mousedown', (e) => { e.preventDefault(); });
+  bindEnterSend(input, doSend);
+  isolateDockKeys(dock, [toggle, send, mute, filter], () => { setOpen(false); });
 
   return {
     root: dock,
@@ -168,12 +186,7 @@ export function createChatView(): ChatView {
     setOpen,
     focusInput: () => { input.focus(); },
     addLine(side, text) {
-      const line = el('div', undefined, `chat-line chat-${side}`);
-      line.append(el('span', undefined, 'chat-who', side === 'you' ? 'You:' : 'Opponent:'), ' ');
-      const body = el('span', undefined, 'chat-text', text);
-      body.dir = 'auto';
-      line.append(body);
-      log.append(line);
+      const line = appendChatLine(log, side, text);
       while (log.children.length > CHAT_LOG_CAP) log.firstElementChild?.remove();
       if (open) log.scrollTop = log.scrollHeight;
       else if (side === 'opponent') {
