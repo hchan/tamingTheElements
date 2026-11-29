@@ -30,14 +30,14 @@ import { logPathFor } from './e2e-server-policy';
 import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
-import { parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
+import { LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, runQueued, QueueBusy } from './e2e-route-remote';
 import { retryOn89, retryOpts } from './e2e-retry';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
-export { parseArgs, route, UsageError } from './e2e-route-args';
+export { parseArgs, route, UsageError, LineFilterError, LINE_FILTER_EXIT } from './e2e-route-args';
 export { repeatOf, testsOf, pickLane } from './e2e-route-lanes';
 export type { Counter } from './e2e-route-lanes';
 export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
@@ -288,7 +288,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     return await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
-    return e instanceof PcError ? e.code : 2;
+    return e instanceof PcError ? e.code : e instanceof LineFilterError ? LINE_FILTER_EXIT : 2;
   }
 }
 
