@@ -1,4 +1,4 @@
-import type { Command } from '../../core';
+import type { Agent, Command } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -12,6 +12,8 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   readonly mode?: DummyMode;
   /** The recorded clip the dummy loads (used by its `playback` mode). */
   readonly clip?: readonly Command[];
+  /** Makes the dummy replay this agent instead of following `mode`. */
+  readonly ghost?: Agent;
   /** Hands the caller the dummy so a menu can switch its mode while the match runs. */
   readonly onDummy?: (d: TrainingDummy) => void;
   /** Called once per match with the Arena scene, the render view and the frame alpha (view-only mounts, e.g. the hitbox overlay). */
@@ -27,6 +29,7 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
   });
   const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE);
   if (o.clip) dummy.loadClip(o.clip);
+  if (o.ghost) dummy.setGhost(o.ghost);
   o.onDummy?.(dummy);
   const arcadeView: ArenaLaunch['arcadeView'] = (arena, v, alpha) => {
     base.arcadeView?.(arena, v, alpha);
@@ -42,6 +45,8 @@ export interface TrainingSession {
   setMode(mode: DummyMode): void;
   /** The recorded dummy clip: loaded into the live dummy now and kept for every restart. */
   setClip(clip: readonly Command[]): void;
+  /** Replays this agent through the dummy (undefined returns to the chosen mode); kept for every restart. Restarts the match so the replay begins at tick 0. */
+  setGhost(make: (() => Agent) | undefined): void;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -56,8 +61,9 @@ export function trainingSession(
   let dummy: TrainingDummy | undefined;
   let mode = DEFAULT_DUMMY_MODE;
   let clip: readonly Command[] = [];
+  let ghost: (() => Agent) | undefined;
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, clip, onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, clip, ...(ghost ? { ghost: ghost() } : {}), onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,
@@ -68,6 +74,10 @@ export function trainingSession(
     setClip: (c) => {
       clip = c;
       dummy?.loadClip(c);
+    },
+    setGhost: (make) => {
+      ghost = make;
+      launch();
     },
     reset: launch,
   };
