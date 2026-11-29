@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -21,3 +21,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 - splash-s6: enqueue, then merge via merge:queue.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-splash-s6(1).
+
+Shipped (2026-11-28): skill-progress already on main (.claude/skills/progress-of-ideas-getting-done-and-merges); splash-s6 cherry-picked as ea2ba128a on merge-misc-skill-splash.
