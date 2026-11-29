@@ -25,6 +25,7 @@ import { abilityMotion, edgeSquash, type MotionInput } from './pose-motion';
 import { PoseSlots } from './pose-slots';
 import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
+import { PoseCc } from './pose-cc';
 import { drawnCharacters } from './pose-probe';
 export type { PoseState, SheetDrawn };
 
@@ -84,6 +85,7 @@ export class PoseLayer {
   private readonly ghosts: GhostPool;
   private readonly projectiles: PoseProjectiles;
   private readonly shake = new ShakeDecay();
+  private readonly cc: PoseCc;
   private readonly depth = new PoseDepthState(this.clk);
   /** Melee boxes and the per-character ability smoothing state (lunge, settle, squeeze, last Hurricane hit). */
   private readonly abil = new PoseMelee(this.clk, {
@@ -95,6 +97,7 @@ export class PoseLayer {
 
   constructor(private readonly deps: PoseLayerDeps) {
     this.vfx = new PoseVfx(deps.scene);
+    this.cc = new PoseCc(deps.scene);
     this.book = new SheetBook(deps.scene, deps.sheets ?? createFrameResolver(generatedSheets), deps.sheetBase ?? '');
     this.ghosts = new GhostPool(deps.scene, this.clk, this.book);
     this.projectiles = new PoseProjectiles(this.clk, (id) => deps.projectiles.peek(id), this.vfx, this.ghosts, (p) => this.casterOf(p));
@@ -297,6 +300,8 @@ export class PoseLayer {
       if (e !== 0 && !edgeSquash(p, e, this.clk.animMs - (this.s.edgeAt[i] ?? 0))) this.s.edge[i] = 0;
     }
     const lungeTrail = ar ? this.arcadePose(p, c, i, ar, dt, ddx, ddy, dist) : false;
+    // Crowd-control body look (cc-pose.ts): hold and release poses plus the frost tint, from the overlay's tracker.
+    this.cc.apply(p, img, c, i, m, this.clk.reduced);
     // Portrait rigs (boxed frames, ADR-0020) bake their own weighty motion: no runtime squash and stretch on top (owner: no
     // bouncy squash; it also made the painted body jump ~5% in height). Lean, offsets and fades still apply.
     if (sheet && sheet.box.w !== sheet.rect.w) {
