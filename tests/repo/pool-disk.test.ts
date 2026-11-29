@@ -1,0 +1,30 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { EXIT_DISK_LOW, FAKE_FREE_ENV, LAUNCH_FLOOR_GB, diskVerdict, freeGb, parseDfGb } from '../../tools/ci/pool-disk';
+
+describe('pool disk floor', () => {
+  it('launches all above the floor, at most one below', () => {
+    expect(diskVerdict(LAUNCH_FLOOR_GB, 5)).toMatchObject({ low: false, maxLaunch: 5 });
+    expect(diskVerdict(LAUNCH_FLOOR_GB - 0.1, 5)).toMatchObject({ low: true, maxLaunch: 1 });
+    expect(diskVerdict(3, 0).maxLaunch).toBe(0);
+    expect(diskVerdict(12.34, 4).line).toContain('12.3 GB free');
+  });
+  it('parses df output and honours the injected value', () => {
+    expect(parseDfGb('Filesystem 1024-blocks Used Available Capacity Mounted\nx 9 1 2097152 1% /\n')).toBe(2);
+    expect(parseDfGb('junk')).toBeUndefined();
+    expect(freeGb('/', { [FAKE_FREE_ENV]: '7.5' })).toBe(7.5);
+  });
+  it('pool:check --disk exits 15 when low and 0 when ok, independent of the host disk', () => {
+    mkdirSync('.scratch/pool-disk', { recursive: true });
+    writeFileSync('.scratch/pool-disk/.keep', '');
+    const run = (gb: string): number => {
+      try {
+        execFileSync('npx', ['tsx', 'tools/ci/pool-check.ts', '--disk', '--want', '3'], { env: { ...process.env, [FAKE_FREE_ENV]: gb }, stdio: 'pipe' });
+        return 0;
+      } catch (e) { return (e as { status: number }).status; }
+    };
+    expect(run('5')).toBe(EXIT_DISK_LOW);
+    expect(run('500')).toBe(0);
+  }, 60_000);
+});
