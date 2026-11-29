@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -25,6 +25,8 @@ export const EXIT_NO_IDEA = 13;
 export const EXIT_SIM_BLOCKED = 14;
 /** 15 is taken by `--disk`. */
 export const EXIT_SIM_NO_LIE = 16;
+/** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
+export const EXIT_GATED = 17;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
 export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
@@ -133,6 +135,9 @@ export { isSimBlocked };
 /** Listed files that make a brief a sim brief; with an explicit `--sim no` they are a contradiction (exit 16). */
 export const simNoViolations = (b: { files: readonly string[] }): string[] => b.files.filter((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
 
+/** `--claim`: a gated shippedReason is not done; it gets EXIT_GATED instead of EXIT_DONE. */
+export const splitShipped = (r: string | undefined): { done?: string; gated?: string } => (isGatedFinish(r) ? { gated: r } : r ? { done: r } : {});
+
 /** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
   const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
@@ -232,8 +237,9 @@ function main(): number {
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
+    const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
-      || shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git) !== undefined, hold);
+      || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)));
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);
@@ -241,7 +247,7 @@ function main(): number {
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
     const shown = new Set(part.shown.map((c) => c.slug));
     const running = new Set([...claims.values()].map((c) => c.slug));
-    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync) !== undefined || shippedReason(slug, text, subjects, git) !== undefined;
+    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
     return part.shown.length ? 0 : 1;
   }
@@ -261,10 +267,13 @@ function main(): number {
   }
   const root = lockRootFor(common);
   const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
-  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync)
-    ?? (claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n')));
+  const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
+  const split = splitShipped(shippedOrGated);
+  const gatedWhy = split.gated;
+  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync) ?? split.done;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
-  const gate = lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
+  const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
+    : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
   const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());

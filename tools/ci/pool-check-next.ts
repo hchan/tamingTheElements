@@ -111,7 +111,7 @@ export function dryReport(n: number): string[] {
   return out;
 }
 
-export type HideReason = 'done' | 'sim-held' | 'archon' | 'gems' | 'art';
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art';
 const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidden: Record<HideReason, number> }
@@ -119,10 +119,12 @@ export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidd
 /** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, Archon and gems ideas (by slug), and art-class ideas. First matching reason counts. */
 export function partitionNext(
   cands: readonly { slug: string; cls: IdeaClass }[], isDone: (slug: string) => boolean, simHold: boolean,
+  isGated: (slug: string) => boolean = () => false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0 } };
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0 } };
   for (const c of cands) {
     if (isDone(c.slug)) out.hidden.done++;
+    else if (isGated(c.slug)) out.hidden.gated++;
     else if (simHold && c.cls === 'sim') out.hidden['sim-held']++;
     else if (ARCHON_SLUG.test(c.slug)) out.hidden.archon++;
     else if (GEMS_SLUG.test(c.slug)) out.hidden.gems++;
@@ -132,7 +134,7 @@ export function partitionNext(
   return out;
 }
 
-/** One line: `hidden N: a done, b sim-held, c archon, d gems, e art` (zero reasons omitted; `hidden 0` when none). */
+/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art` (zero reasons omitted; `hidden 0` when none). */
 export function hiddenLine(h: Record<HideReason, number>): string {
   const keys = Object.keys(h) as HideReason[];
   const total = keys.reduce((n, k) => n + h[k], 0);
@@ -155,6 +157,9 @@ export function classifyIdea(text: string): IdeaClass {
   if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
   return 'small';
 }
+
+/** True when a `finishedReason`/`shippedReason` answer means gated (not shipped). */
+export const isGatedFinish = (r: string | undefined): boolean => r?.startsWith('gated: ') === true;
 
 /** Idea-filing merges reuse the slug but do not mean the builder finished. */
 const FILING_MERGE = /\bMerge (?:File|Add idea|Close) /;

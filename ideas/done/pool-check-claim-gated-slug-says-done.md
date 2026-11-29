@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -13,3 +13,7 @@ Work: in `tools/ci/pool-check.ts` give gated ideas their own reason and exit cod
 Files: `tools/ci/pool-check.ts`, `tools/ci/pool-check-next.ts`, `tests/repo/pool-check.test.ts`, `tests/repo/pool-next.test.ts`.
 
 Acceptance: gated slug claim prints a gated reason, not done; `--next` counts gated separately; gate:commit green.
+
+## Progress
+
+- 2026-11-29: done. `--claim` on a gated slug exits 17 (EXIT_GATED) with the gated reason; `--next` counts gated separately (`N gated`). Exit 10 stays for truly done ideas.
