@@ -7,7 +7,7 @@ import { hash01 } from './grim-fx';
  */
 export const CRIMSON_SPRITE = 'crimsonFire';
 export const CRIMSON_TICKS = 12;
-export const CRIMSON_COLOR = 0xb4301c;
+export const CRIMSON_COLOR = 0xd8481f;
 const REACH = 80;
 const HALF_WIDTH = 20;
 
@@ -51,6 +51,6 @@ export interface CrimsonPen {
 export function paintCrimsonFan(glow: CrimsonPen, f: CrimsonFan): void {
   const [a, b, c] = f.tri;
   if (!a || !b || !c) return;
-  glow.fillStyle(CRIMSON_COLOR, 0.22 * f.alpha).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
+  glow.fillStyle(CRIMSON_COLOR, 0.55 * f.alpha).fillTriangle(a.x, a.y, b.x, b.y, c.x, c.y);
   for (const e of f.embers) glow.fillStyle(0xffb060, 0.85 * f.alpha).fillCircle(e.x, e.y, e.r);
 }
