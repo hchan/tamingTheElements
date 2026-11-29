@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: no | size: S | note: evidence only, for the backend session; no specs edited, no browsers run
 ---

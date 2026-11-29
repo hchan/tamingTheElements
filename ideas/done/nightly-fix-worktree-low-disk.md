@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 ---
 # Nightly fix: "could not prepare the fix worktree" on a near-full disk
 
@@ -13,3 +13,5 @@ Do:
 
 Also still owed: a fresh green full e2e of main (the last one, at c4cabb0, was red).
 Progress (nightly-fix-worktree-low-disk): disk gate and `blocked: disk` done with tests (tools/ci/nightly-fix-loop.ts). Still open: reuse one fix worktree across nights (prep still removes and re-adds).
+
+Progress (2026-11-29, stale sweep): reuse of one fix worktree shipped (d0368cbad, merge 4c60ce9ec). The fresh green full e2e of main is a nightly outcome, tracked by nightly-not-pushed-2026-11-29.
