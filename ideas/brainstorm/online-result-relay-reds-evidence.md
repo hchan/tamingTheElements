@@ -63,3 +63,13 @@ Nothing proven yet. If the 11-29 06:00 run still shows `Received: 109.9...` the 
 - Both layout fixes (`ba109630b` via merge `ec598eade`, and `6aacfcc02`) are ancestors of current main; the DOM test for the hidden quick-match intro (`online-quick-screen.dom.test.ts`) is already in. No further client-side cause found for the `109.9` top offset, so no new code or failing-first test was needed.
 - Raw nightly data (`tte-gate/`) is not reachable from this worktree; the table above is the only record. Still open: read the 2026-11-29 06:00 result. Green means closed; a different error on these 8 titles is the relay-side evidence to hand over.
 - Backend session: nothing to send now (no arrival counts, match ids or RESULT_ACK gaps exist for these reds).
+
+## Progress (2026-11-29, evidence compile for the backend session)
+
+Source re-read at 2026-11-29 00:26 MST: `tte-gate/nightly-history.jsonl`, `nightly-status.json`, `nightly.log`. No URLs, hosts, addresses or keys recorded.
+
+- Newest collected run: 2026-11-28 18:20 UTC, sha 8057dd35, raw id `raw-20261128-182005-full-81ed2b`, red, exit 1, duration 9,560,655 ms (about 2 h 39 m). Counts: 558 total, 544 passed, 13 failed, 0 flaky, 1 skipped, 8 known-red.
+- Of the 13 failures, 8 are `online-result.spec.ts`: the same 8 titles listed above (match agreed, Play again, dropped socket resume, binary frames, hidden tab, opponent gone after stall timeout, chat both ways, chat off). The other 5 are not online: `a11y`, `arcade-tag`, `arena-smoke`, `battle-teardown`, `parity/golden-paths` (9b).
+- The 11-29 06:00 UTC run (sha c4cabb08, raw id `raw-20261129-060008-full-ec2585`) is still `pending, submitted, not collected yet`. It is the first run that includes the two layout fixes, so it decides this idea. Re-read `nightly-status.json` once it is collected: online-result reds 0 means closed; the same `Received: 109.9...` means a client layout cause; any other error on these titles is the relay-side evidence.
+- Per-test error text is only kept for the 06:00 UTC 11-28 run (`nightly-results.json`, replaced each run); history rows carry only file and title, so the 18:20 run's error lines are not recoverable. `nightly.log` is a summary and contains no `109.9`, no "Opponent found" timeout and no RESULT_ACK line.
+- Relay arrivals, match ids and frame counts: none exist for these reds. Every failure stops before any match frames are sent (pairing and Ready passed; the assertion is the client `#game` top offset). Nothing to send to the backend session now. If the 11-29 run shows a non-layout error, ask for a `tools/live-match.ts` pass (address from env, at most 150 client frames/s, one runner) to collect arrivals and match ids.
