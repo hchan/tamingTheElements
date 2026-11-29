@@ -93,13 +93,13 @@ export function submit(d: Deps): number {
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
+  if (precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
   const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
   startWatcher(d);
-  precheck(d, wt, sha);
   return 0;
 }
 
@@ -112,17 +112,20 @@ function startWatcher(d: Deps): void {
   }
 }
 
-/** After the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. Never throws, never changes the submit exit code. */
-export function precheck(d: Deps, wt: string, sha: string): void {
+/** Before the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. 'fail' means the caller must not submit. Never throws. */
+export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
   try {
     const env = noPushEnv(d.env);
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
     const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
+    mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
     for (const l of describePrecheck(s).slice(0, 1)) d.out(`nightly: ${l}\n`);
+    return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    return 'error';
   }
 }
 
