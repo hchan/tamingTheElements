@@ -4,6 +4,7 @@ import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
 import { create as createInput, type PickInputHandlers } from './pick-input';
+import { nextCursor } from './roster-cursor';
 import { teamStack, type StackRow, type TeamStack, type TeamStackProps } from './team-stack';
 
 /**
@@ -286,9 +287,7 @@ function rowClick(c: Ctx, s: SideIx, i: number): void {
 function moveCursor(c: Ctx, s: SideIx, dx: number, dy: number): void {
   const n = c.order.length;
   const cur = c.cursor[s];
-  let next = cur + dx + dy * c.columns();
-  if (dx !== 0) next = Math.max(0, Math.min(n - 1, next));
-  else if (next < 0 || next >= n) next = cur;
+  const next = nextCursor(cur, n, c.columns(), dx, dy);
   c.cursor[s] = next;
   c.focus = next;
   refresh(c);
