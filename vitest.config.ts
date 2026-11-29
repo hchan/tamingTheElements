@@ -65,7 +65,7 @@ export default defineConfig({
       {
         // DOM unit tests for src/ui and src/game (menus, pause dialog, touch controls): happy-dom, `*.dom.test.ts` next to the code.
         resolve: { alias },
-        test: { name: 'dom', environment: 'happy-dom', testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
+        test: { name: 'dom', environment: 'happy-dom', setupFiles: ['tests/setup/dom-no-network.ts'], testTimeout: TEST_TIMEOUT_MS, hookTimeout: TEST_TIMEOUT_MS, include: ['src/**/*.dom.test.ts'] },
       },
       {
         resolve: { alias },

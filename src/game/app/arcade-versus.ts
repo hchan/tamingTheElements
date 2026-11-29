@@ -220,11 +220,12 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     battle.append(el('h1', 'heading', 'Loading...'));
     focusHeading(battle);
     const pick = lastPick;
-    const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
     // The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser.
     import('./arcade-setup')
       .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
         if (epoch !== mine) return;
+        // Inside the chain so a throwing clock reaches the error screen below.
+        const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
         const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
         const base: ArenaLaunch = arcadeLaunch(pick, matchSeed, {
           onView: (v) => { watchTouch(buttons, v); },
