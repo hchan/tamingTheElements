@@ -92,7 +92,8 @@ test('combo pop: the milestone pop peak frame', async ({ page }, info) => {
   await save(page, info, 'combo-pop-peak', false);
   const c = JSON.parse(dbg) as { scale: number; popMax: number; hits: number };
   expect(n, 'the combo counter never reached 3 hits').toBeGreaterThanOrEqual(3);
-  // Finding, not a gate: the pop is capped by room under the HUD ceiling (popMax), which is 1 at 1280x720 here, so scale stays 1.
+  // The counter keeps room under the HUD ceiling for the pop (popMax was 1 at 1280x720: counter top 163 vs ceiling 161).
+  expect(c.popMax, 'no room under the HUD ceiling for the combo pop').toBeGreaterThan(1);
   test.info().annotations.push({ type: 'pop', description: `scale=${String(c.scale)} popMax=${String(c.popMax)} hits=${String(c.hits)}` });
   expect(errors).toEqual([]);
 });
