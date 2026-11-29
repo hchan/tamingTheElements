@@ -24,7 +24,19 @@ describe('nightly-fix command (fake runner)', () => {
     expect(out).toContain('(no force)');
     expect(out).toContain('FULL e2e');
     expect(out).toContain('--restricted');
-    expect(calls).toEqual([]);
+    expect(calls.filter((c) => !c.startsWith('claude ') || !c.includes('reply ok'))).toEqual([]);
+  });
+  it('dry run prints auth: ok when the probe passes', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps())).toBe(0);
+    expect(out).toContain('auth: ok');
+    expect(calls.filter((c) => c.includes('reply ok'))).toHaveLength(1);
+  });
+  it('dry run prints auth: FAILED when the probe fails, without leaking its output', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps({ env: { ANTHROPIC_API_KEY: 'sk-secret-value-123' }, preflight: { code: 1, stdout: 'Not logged in sk-secret-value-123', stderr: '' } }))).toBe(0);
+    expect(out).toContain('auth: FAILED (re-authenticate claude)');
+    expect(out).not.toContain('sk-secret-value-123');
   });
   it('refuses with a Mac override in the environment', () => {
     writeRed();
