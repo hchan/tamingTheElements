@@ -90,6 +90,11 @@ describe('arcadePickView (DOM)', () => {
     }
   });
 
+  it('keeps the always-visible arena hint to 40 characters or fewer (Versus density)', () => {
+    mount();
+    expect((document.getElementById('arcadeStageHint')?.textContent ?? 'x'.repeat(99)).length).toBeLessThanOrEqual(40);
+  });
+
   it('keeps the team hint short enough to sit clear of the Fight bar at 1280x720 (idea-b67)', () => {
     mount();
     change(sel('arcadeSize'), '2');

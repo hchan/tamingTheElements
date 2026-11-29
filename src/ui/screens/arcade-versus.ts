@@ -275,7 +275,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       if (!start.disabled) form.requestSubmit();
     },
   });
-  const stageBase = 'The arena starts on this element and follows the Weather.';
+  const stageBase = 'Starts here, then follows the Weather.';
   const stageHint = el('p', 'heroHint', stageBase);
   stageHint.id = 'arcadeStageHint';
   const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
