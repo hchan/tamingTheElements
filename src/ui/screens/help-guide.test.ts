@@ -31,6 +31,12 @@ describe('help guide data', () => {
     expect(sky?.text).toMatch(/Weather cast/);
   });
 
+  it('has a Changing sky lesson saying weather changes during a fight', () => {
+    const t = LESSONS.find((l) => l.title === 'Changing sky');
+    expect(t?.text).toMatch(/change during a fight/);
+    expect(t?.text).toMatch(/SKY badge/);
+  });
+
   it('covers every lesson the idea names and the picker remove paths, without banned words', () => {
     const titles = LESSONS.map((l) => l.title).join(' ');
     for (const w of ['Move', 'Attack', 'Dash', 'Guard', 'Charge', 'Weather', 'Super', 'Tag']) expect(titles).toContain(w);

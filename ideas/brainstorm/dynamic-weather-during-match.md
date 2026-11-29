@@ -23,3 +23,6 @@ Open questions are decided in [dynamic-weather-design-note](../done/dynamic-weat
 Goal: finish D1-D5 view work.
 Next step: D1 part 2 view hook in weather-particles-view.ts; then D2 overlays, D5 badge plus Help text. Unproven: haze blur in real WebGL (needs a real-game screenshot, SwiftShader run).
 Files: src/game/**/weather-particles-view.ts, weather overlay code, Help screen. Size M. Sim-blocked: no (view-only first). Shared files: none.
+
+## Shipped
+- 2026-11-28 (D5 Help text): Help lesson "Changing sky" (src/ui/screens/help-guide.ts) says weather changes during a fight and to watch the SKY badge. Test in help-guide.test.ts. Remaining: overlays, badge, sim phase 2.
