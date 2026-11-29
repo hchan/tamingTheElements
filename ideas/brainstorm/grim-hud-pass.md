@@ -41,3 +41,4 @@ Still cartoony: hero sprite size, "Rain!" call overlapping FIGHT in the first fr
 Status: bars, tiles, banner, chips, fonts graded; remaining: hero sprite size/outline, portrait tints, Classic bar text. (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+- Progress 2026-11-28: Classic action-bar slot text now uses HUD_FONT (no Arial left in src/game/hud/, pinned by tests/repo/hud-no-arial.test.ts). Remaining: hero sprite size/outline, portrait tints.

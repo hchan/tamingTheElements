@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { crisp, phoneBoost } from '../boot/viewport';
 import { lookup } from '../views/projectile-view';
 import { wearAiIcon } from './ability-icon-art';
+import { HUD_FONT } from './hud-ctx';
 import { ACTION_SHEET, COOLDOWN_COLOR, ICON_FRAME, ICON_PAD, READY_FLASH_COLOR, SHEET_CELL, SHEET_COLS, SLOT_SIDE, fitIcon, fitTextScale, gradedTexture, slotParts, slotWord, type ActionSlot, type CooldownLook, type GroupHeader } from './action-bar';
 
 /** Where the 1280x720 screen sits in world px: top-left `x`,`y` and world px per logical px (`scale`). Identity for a fixed camera. */
@@ -166,7 +167,7 @@ export abstract class ActionBarSlotArt {
         0, 0, '',
         crisp(this.scene, this.styled
           ? { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: size, fontStyle: 'bold', color: '#e0d8c6', stroke: '#0a0806', strokeThickness: 3 }
-          : { fontFamily: 'Arial', fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }),
+          : { fontFamily: HUD_FONT, fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }),
       );
       t.setDepth(101);
       this.texts[i] = t;
