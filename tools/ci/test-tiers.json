@@ -43,6 +43,7 @@
     "arcade-floor-contrast-shots.spec.ts": "P2",
     "arcade-super.spec.ts": "P1",
     "arcade-tag.spec.ts": "P1",
+    "tag-busy-line.spec.ts": "P1",
     "arcade-terrain.spec.ts": "P1",
     "arcade-trap.spec.ts": "P1",
     "arcade-weather.spec.ts": "P1",
