@@ -18,6 +18,7 @@ import { SPECK_RIM, SPORE_VIEW_TICKS, sporeProcedural, sporeSpecks } from './spo
 import { LURE_COLOR, LURE_CORE, LURE_POP, LURE_SPRITE, LURE_TICKS, lureOrb } from './glimmaw-fx';
 import { BELL_POP, BELL_SPRITE, BELL_TICKS, MOTE_SPRITE, MOTE_TICKS, PULL_POP, PULL_SPRITE, PULL_TICKS, abyssalPull, bellPulse, paintBell, paintMote, paintPull, staticMote } from './hyalia-zephra-abyssor-fx';
 import { CHAOS_SPRITE, CHAOS_TICKS, chaosGather, paintChaosGather } from './chaos-orb-cue';
+import { boulderPath, paintBoulderPath } from './boulder-path-fx';
 import { mountStingFx } from './sting-fx';
 import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, popLook, snagLash } from './ability-aura';
 
@@ -71,7 +72,7 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
   let drawn: { id: number; kind: string; shape: string }[] = [];
   let pops: Pop[] = [];
   let lashes: { team: number; x: number; y: number; dir: number; born: number }[] = [];
-  let kfx: { kind: 'bite' | 'spray' | 'gore' | 'hide' | 'hurl' | 'roll' | 'hurlhit' | 'rollhit' | 'coil' | 'breath' | 'skitter' | 'spore' | 'mend' | 'lure' | 'bellp' | 'mote' | 'pull' | 'chaos'; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
+  let kfx: { kind: 'bite' | 'spray' | 'gore' | 'hide' | 'hurl' | 'roll' | 'hurlhit' | 'rollhit' | 'rollpath' | 'coil' | 'breath' | 'skitter' | 'spore' | 'mend' | 'lure' | 'bellp' | 'mote' | 'pull' | 'chaos'; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
   let lashDrawn: { team: number; age: number }[] = [];
   const aim = new Map<number, { x: number; y: number; dir: number }>();
   /** Each fighter's sim box (top-left, size), for FX drawn to a melee hitbox. */
@@ -196,6 +197,7 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         const box = me && (k.kind === 'coil' || k.kind === 'breath') ? meleeBox(at.dir, me.x, me.y, me.w, me.h, size.w, size.h) : undefined;
         kfx.push({ kind: k.kind, ...at, born: now, box });
         // Quarrak's rock bursts where its flight ends: born in the future, drawn from then (age < 0 holds below).
+        if (k.kind === 'roll') kfx.push({ kind: 'rollpath', ...at, born: now });
         if (k.kind === 'hurl' || k.kind === 'roll') kfx.push({ kind: k.kind === 'hurl' ? 'hurlhit' : 'rollhit', ...at, born: now + (k.kind === 'hurl' ? HURL_FLIGHT : ROLL_FLIGHT) });
         if (k.kind !== 'bite' && k.kind !== 'hurl' && k.kind !== 'roll' && k.kind !== 'spore' && k.kind !== 'mote' && k.kind !== 'chaos') {
           const py = anchor.get(team)?.y ?? at.y - 8;
@@ -211,6 +213,12 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         if (!h) return false;
         paintRockHit(gfx, glow, h);
         return age <= (f.kind === 'hurlhit' ? HURL_HIT_TICKS : ROLL_HIT_TICKS);
+      }
+      if (f.kind === 'rollpath') {
+        const m = boulderPath(f.x, f.y, f.dir, age, reduced);
+        if (!m) return false;
+        paintBoulderPath(gfx, m);
+        return true;
       }
       if (f.kind === 'bite') {
         const b = emberBite(f.x, f.y, f.dir, age, reduced);
