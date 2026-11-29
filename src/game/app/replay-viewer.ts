@@ -18,8 +18,16 @@ export interface ViewerDeps {
   readonly initial?: () => ReplayFile | undefined;
 }
 
+const REPLAY_TICKS_PER_SECOND = 50;
+
+/** m:ss for a tick count at the fixed 50 Hz sim rate (whole seconds, rounded down). */
+export function formatReplayClock(tick: number): string {
+  const secs = Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND);
+  return `${String(Math.floor(secs / 60))}:${String(secs % 60).padStart(2, '0')}`;
+}
+
 export function describeStatus(s: PlaybackStatus): string {
-  const at = `tick ${String(s.tick)} / ${String(s.total)}`;
+  const at = `tick ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
   if (s.state === 'ok') return `OK: all hashes verified (${at})`;
   if (s.state === 'diverged') return `DIVERGED at tick ${String(s.divergentTick ?? s.tick)}`;
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x, ${at}`;
