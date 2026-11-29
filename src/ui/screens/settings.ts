@@ -417,7 +417,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     audio.append(audioControls());
     const display = section('Display', 'settingsDisplay');
     display.append(
-      radioGroup('displaySettings', 'Display Size', DISPLAY_SCALE, save.displaySettings, DEFAULT_DISPLAY_SCALE),
+      radioGroup('displaySettings', 'Size', DISPLAY_SCALE, save.displaySettings, DEFAULT_DISPLAY_SCALE),
       gameSpeedControls(),
       accessibilityGroup(save),
     );
