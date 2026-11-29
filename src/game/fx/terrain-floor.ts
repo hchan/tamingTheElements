@@ -97,7 +97,7 @@ export interface TileFloor {
   destroy(): void;
 }
 
-const tune = (): TerrainTune | undefined => (import.meta.env.DEV || import.meta.env.MODE === 'test' ? (window as { __TTE_TERRAIN_TUNE__?: TerrainTune }).__TTE_TERRAIN_TUNE__ : undefined);
+const tune = (): TerrainTune | undefined => ((import.meta.env.DEV || import.meta.env.MODE === 'test') && typeof window !== 'undefined' ? (window as { __TTE_TERRAIN_TUNE__?: TerrainTune }).__TTE_TERRAIN_TUNE__ : undefined);
 
 /** `base` is Vite's BASE_URL; `seed` the match seed. */
 export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, depth: number): TileFloor {
