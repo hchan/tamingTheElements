@@ -105,7 +105,7 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
     },
     actionSlots: () =>
       c.actionBar()?.currentSlots.map((s) => ({
-        x: s.x, y: s.y, size: s.size, cmd: s.cmd, kind: s.kind, label: s.label, disabled: s.disabled, highlight: s.highlight,
+        x: s.x, y: s.y, size: s.size, cmd: s.cmd, kind: s.kind, label: s.label, sprite: s.sprite, note: s.note, disabled: s.disabled, highlight: s.highlight,
       })) ?? [],
     actionBarScreen: () => c.actionBar()?.screenSlots() ?? [],
     actionBar2Screen: () => c.actionBar2()?.screenSlots() ?? [],
