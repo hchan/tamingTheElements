@@ -106,6 +106,10 @@ describe('pool-check', () => {
     expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
   });
 
+  it('parseArgs treats --shared none as no shared files', () => {
+    expect(parseArgs(['s', '--shared', 'none'])?.brief.shared).toEqual([]);
+    expect(parseArgs(['s', '--shared', 'None,a'])?.brief.shared).toEqual(['a']);
+  });
   it('parseArgs', () => {
     const p = parseArgs(['s', '--files', 'a,b', '--sim', 'yes', '--claim']);
     expect(p?.brief).toEqual({ slug: 's', files: ['a', 'b'], shared: [], sim: true });
