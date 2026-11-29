@@ -14,6 +14,8 @@ export interface ViewerDeps {
   /** Present only when recording is enabled; lists the last saved playtests. */
   readonly replays: ReplayStore | undefined;
   readonly forceNoWebgl: boolean;
+  /** A replay to open as soon as the screen mounts (the results screen's "Watch replay"). */
+  readonly initial?: () => ReplayFile | undefined;
 }
 
 export function describeStatus(s: PlaybackStatus): string {
@@ -261,6 +263,9 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
             status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
           });
       });
+
+      const first = deps.initial?.();
+      if (first) void open(first);
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;
