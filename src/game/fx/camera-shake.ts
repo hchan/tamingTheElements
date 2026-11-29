@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { registerFxProbe } from './fx-probe';
 
 /**
  * Camera shake without Phaser's matrix offset. `Camera.shake` translates the camera matrix after the view is built, and in
@@ -12,10 +13,18 @@ export function mountShakeScroll(scene: Phaser.Scene): void {
   fx.preRender = (): void => undefined;
   let dx = 0;
   let dy = 0;
+  /** The offset of the latest render (the `hitFx` test probe's read-out; 0 when no shake ran). */
+  let appliedX = 0;
+  let appliedY = 0;
+  registerFxProbe(scene, 'shake', () => ({ x: appliedX, y: appliedY }));
   const before = (): void => {
+    appliedX = 0;
+    appliedY = 0;
     if (!fx.isRunning) return;
     dx = Math.round(fx._offsetX / cam.zoom);
     dy = Math.round(fx._offsetY / cam.zoom);
+    appliedX = dx;
+    appliedY = dy;
     cam.scrollX -= dx;
     cam.scrollY -= dy;
   };

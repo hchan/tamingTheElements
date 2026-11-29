@@ -20,6 +20,7 @@ import {
   type SimEvent,
   type SimWorld,
 } from '@core/index';
+import { readHitFx } from '../fx/fx-probe';
 import { shockSeek, shockState } from '../fx/shock-view';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { FixedStepDriver } from '../loop/fixed-step-driver';
@@ -65,7 +66,7 @@ export interface ArenaProbeContext {
 
 type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
 
-type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim';
+type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim' | 'hitFx';
 
 type SetterProbeKeys = 'setMeter' | 'setRoundsWon' | 'setWeatherCharge' | 'setWeather' | 'grantStatus';
 
@@ -174,6 +175,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     },
     fx: fxProbe(c),
     camera: () => import('../fx/arena-pan').then((m) => ({ ...m.panFraming(scene), camZoom: scene.cameras.main.zoom / resolutionOf(scene), scrollX: scene.cameras.main.worldView.x, centerY: scene.cameras.main.worldView.centerY, viewHeight: viewHeight(scene), floorScreenY: (LOGICAL_HEIGHT - scene.cameras.main.worldView.y) * scene.cameras.main.zoom / resolutionOf(scene) })),
+    hitFx: () => readHitFx(scene),
     shockFx: () => Promise.resolve(shockState(scene)),
     shockSeek: (ms) => {
       shockSeek(scene, ms);
