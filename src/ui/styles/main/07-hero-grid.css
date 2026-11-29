@@ -241,6 +241,35 @@
   text-transform: uppercase;
   opacity: 0.8;
 }
+.heroDetailsTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.85em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.heroDetailsTitle::-webkit-details-marker {
+  display: none;
+}
+.heroDetailsTitle::before {
+  content: '+';
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+  font-weight: 700;
+}
+.heroDetails[open] > .heroDetailsTitle::before {
+  content: '\2212';
+}
+.heroDetailsTitle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .heroAbilities {
   display: flex;
   flex-direction: column;
