@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt } from './ambient-weather';
-import { CastDuck, PHASE_FADE_MS, PhaseFade, STATE_INTENSITY, ambientWeight } from './ambient-weather-view';
+import { CastDuck, PHASE_FADE_MS, PhaseFade, STATE_INTENSITY, ambientWeight, stageParticleKind } from './ambient-weather-view';
 
 /** First tick (after the opening clear) where water's ambient is a non-clear state. */
 function firstRainTick(seed: number): number {
@@ -66,5 +66,15 @@ describe('CastDuck (cast weather wins)', () => {
 
   it('void has no ambient states', () => {
     expect(AMBIENT_STATES.void).toEqual([]);
+  });
+});
+
+describe('stageParticleKind (no doubled particles)', () => {
+  it('yields to the overlay layers of any state that has them, and runs when the overlay is clear', () => {
+    for (const state of Object.values(AMBIENT_STATES).flat()) expect(stageParticleKind(2, 0.5, state, false)).toBe(0);
+    expect(stageParticleKind(2, 0.5, 'clear', false)).toBe(2);
+    expect(stageParticleKind(2, 0, 'clear', false)).toBe(0);
+    // Reduced motion: the overlay draws nothing, so the stage kind keeps its still look.
+    expect(stageParticleKind(2, 0.5, 'rain', true)).toBe(2);
   });
 });
