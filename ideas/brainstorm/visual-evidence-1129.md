@@ -16,8 +16,13 @@ Headless Chromium (SwiftShader), 1280x720, dev server on port 7570 from this wor
 | nykra-void-try | Nykra (teal) on the dark Void floor against Eternal Void, facing right. | Teal body is readable on the near-black floor. I could not tell the lavender rim by eye. The rim applies only when `firstBackdropElement` returns `void` (hero element void, floor `void`); here the floor is the Void arena through the foe, but Nykra's own element is water, so the rim may not be active in this setup. Unverified, needs a check that `floorElement` is `void` in a real Nykra-on-Void fight. |
 | tour-select | World Tour hero picker: 24 cards grouped by element, each portrait over the element's tile; Nykra, Abyssor, Zephra, Kindrel show their portrait cleanly over the tile; detail panel on the right shows the portrait. | Nothing wrong. Card faces are small (about 50 px) so fine detail is lost, expected. |
 
+## Re-shoot after the contrast merge (2026-11-29, headless 1280x720, same script, main c9bc2fdd8)
+
+- Abyssor on the water floor: a pale rim/halo now separates the dark teal body from the blue floor; tentacles, head and trunk read clearly. Facing still correct (flipX true, head right). Verdict: resolved.
+- Zephra on the air floor: the pale body now has a visible darker edge and reads against the lavender floor; still small (about 90 px) but the wings and head silhouette are legible. Facing correct. Verdict: resolved (size is a design matter, not contrast).
+
 ## Open items
 
-- Verify the Void rim for Nykra actually fires (see nykra-void-try) with a probe on `floorElement`; if it does not, `firstBackdropElement` needs to return `void` for the Void arena when the foe is the Void boss.
-- Abyssor on the water floor and Zephra on the air floor are low contrast; art or a rim-light entry could be a follow-up (not filed as a build).
+- Verify the Void rim for Nykra actually fires (see nykra-void-try) with a probe on `floorElement`; owned by another builder (af614c59d4c66ff52). Move this file to ideas/done once that is recorded.
+- Abyssor/Zephra contrast: done, see above.
 - No hero still faces the wrong way in these shots.
