@@ -48,6 +48,12 @@ describe('trainingPanel', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(p.state()).toBe(DEFAULT_TRAINING_PANEL);
   });
+  it('shows the combo readout line', () => {
+    const { p } = make();
+    expect(btn(p.root, 'combo').textContent).toBe('Combo: none');
+    p.setCombo({ hits: 3, damage: 20.6 });
+    expect(btn(p.root, 'combo').textContent).toBe('Combo: 3 hits, 21 damage');
+  });
   it('shows no banned player words', () => {
     const { p } = make();
     expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
