@@ -116,6 +116,26 @@ export function preflightBlocker(r: { code: number; stdout: string; stderr: stri
   return `claude not authenticated in the nightly env (see ~/.config/tte/claude-env): ${scrub(text.replace(/\s+/g, ' ').trim()).slice(0, 160)}`;
 }
 
+// ---- a failed claude call explains itself ----
+const DENY_NOISE = /^Permission deny rule /;
+/** The args without the prompt (the value after -p), for logs. */
+const argsNoPrompt = (args: readonly string[]): string => args.filter((_, i) => !(i > 0 && args[i - 1] === '-p')).join(' ');
+type FailedCall = { code: number; signal?: string | undefined; timedOut?: boolean | undefined; stdout: string; stderr: string };
+/** One-line reason for a failed claude call: the last 2 non-empty output lines (CLI deny-rule warnings skipped), else the facts (exit, empty streams, args, binary path). Redacted. */
+export function claudeFailureWhy(r: FailedCall, args: readonly string[], whichClaude: string): string {
+  const lines = `${r.stderr}\n${r.stdout}`.split('\n').map((l) => l.trim()).filter((l) => l && !DENY_NOISE.test(l));
+  if (lines.length) return redact(lines.slice(-2).join(' | ')).slice(0, 160);
+  const flags = argsNoPrompt(args).replace(/--settings \{.*?\} /, '');
+  return redact(`no output (stdout ${r.stdout.trim() ? 'not ' : ''}empty, stderr ${r.stderr.trim() ? 'only CLI warnings' : 'empty'}; args ${flags}; claude at ${whichClaude || 'not found on PATH'}; full text in nightly-fix-claude-fail-*.txt)`).slice(0, 500);
+}
+/** Full text of a failed call for the file next to the status json: facts, then stderr and stdout, redacted and path-scrubbed. The prompt is left out. */
+export function claudeFailureFile(r: FailedCall, args: readonly string[], whichClaude: string, attempt: number): string {
+  return `${[
+    `attempt: ${String(attempt)}`, `exit: ${String(r.code)}`, `signal: ${r.signal ?? 'none'}`, `timedOut: ${String(Boolean(r.timedOut))}`,
+    `claude: ${whichClaude || 'not found on PATH'}`, `args (prompt omitted): ${argsNoPrompt(args)}`, '--- stderr ---', scrub(r.stderr), '--- stdout ---', scrub(r.stdout),
+  ].join('\n')}\n`;
+}
+
 export function buildPrompt(f: Failure, round: number, previous: string): string {
   return [
     `You are fixing one red nightly e2e test of tamingTheElements (Phaser 4 + TypeScript). Round ${String(round)} (the harness stops a failure that repeats an earlier attempt: take a different approach each round).`,

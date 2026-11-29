@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readStatus } from './nightly-e2e';
 import {
-  addsSkipMarkers, blockingReds, buildPrompt, byTier, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, classifyReds, claudeArgs, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, scrub, deadlineReached, deadlineFor, dedupeRefs, localDay, errorTail, extractFailures,
+  addsSkipMarkers, blockingReds, buildPrompt, byTier, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, claudeFailureFile, claudeFailureWhy, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, classifyReds, claudeArgs, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, scrub, deadlineReached, deadlineFor, dedupeRefs, localDay, errorTail, extractFailures,
   forbiddenTouched, FULL_RUN_MS, fullRunIncomplete, GATE_TIMEOUT_MS, judgeFullRun, knownRedProposal, landBlockers, mergeSubject, needsFullRun, noPushEnv, parseNulList, parseTriage,
   redsVerdict, RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, shouldRun, slug, specPath, statusUsable, titlePassed, triage, verifyVerdict,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome, type VerifyRound,
@@ -236,12 +236,24 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
         writeSpent(d.statusDir, stamp, roundsStarted);
         const marker = join(d.statusDir, `nightly-fix-marker-${String(rounds)}`);
         writeFileSync(marker, '');
-        const callClaude = (): FixRun => sh(fixWt, 'claude', claudeArgs(buildPrompt(f, rounds, previous)), capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
+        const cArgs = claudeArgs(buildPrompt(f, rounds, previous));
+        const callClaude = (): FixRun => sh(fixWt, 'claude', cArgs, capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
         let c = callClaude();
         // One retry for a non-timeout failure (a transient exit 1 stopped a whole night with no push, 2026-11-28).
-        if (childFailed(c) && !c.timedOut && !c.signal && !deadlineReached(startMs, d.now())) c = callClaude();
+        const dumps: string[] = [];
+        const whichClaude = (): string => sh(fixWt, 'which', ['claude'], undefined, claudeEnv(d.env)).stdout.trim();
+        const dump = (r: FixRun, n: number): void => {
+          if (childFailed(r)) dumps.push(claudeFailureFile(r, cArgs, whichClaude(), n));
+        };
+        dump(c, 1);
+        if (childFailed(c) && !c.timedOut && !c.signal && !deadlineReached(startMs, d.now())) {
+          c = callClaude();
+          dump(c, 2);
+        }
         if (childFailed(c)) {
-          const why = redact(`${c.stderr}\n${c.stdout}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 160);
+          // The full stderr/stdout of each failed call goes next to the status json (redacted), so an empty reason is still traceable.
+          writeFileSync(join(d.statusDir, `nightly-fix-claude-fail-${String(rounds)}.txt`), dumps.join('\n'));
+          const why = claudeFailureWhy(c, cArgs, whichClaude());
           stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''}); stopping, nothing is recorded`;
           put('unfixed', rounds, stopped);
           reset(head0);
