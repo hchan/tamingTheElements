@@ -13,9 +13,11 @@ const W = 1920;
 const FLOOR_H = 536;
 const STAGES = ['fire', 'water', 'earth', 'air'] as const;
 type Stage = (typeof STAGES)[number];
-/** Measured mean RGB per floor. Fire 41.4 is the file on main at writing; the darker-lava change (about 27.6) lowers it, so lower fire here when it lands. */
-const MEASURED_MEAN: Record<Stage, number> = { fire: 41.4, water: 94.6, earth: 58.8, air: 112.0 };
+/** Measured mean RGB per floor (2026-11-28). Fire 27.6 is the darker lava floor (a066ec097). */
+const MEASURED_MEAN: Record<Stage, number> = { fire: 27.6, water: 94.6, earth: 58.8, air: 112.0 };
 const TOLERANCE = 5;
+/** Fire is only capped from above, tighter than the others: measured + 2. */
+const FIRE_CAP_MARGIN = 2;
 
 /** Mean (R+G+B)/3 per floor. Tiny decoder: 8-bit colormap, non-interlaced. */
 function floorMeans(buf: Buffer): number[] {
@@ -70,10 +72,10 @@ function floorMeans(buf: Buffer): number[] {
 describe('arena floor contrast', () => {
   const means = floorMeans(readFileSync(resolve(import.meta.dirname, '../../public/assets/img/arenafloor.png')));
   STAGES.forEach((stage, i) => {
-    it(`${stage} floor mean stays within ${String(TOLERANCE)} of its measurement`, () => {
+    it(`${stage} floor mean stays within ${String(stage === 'fire' ? FIRE_CAP_MARGIN : TOLERANCE)} of its measurement`, () => {
       const m = means[i] ?? -1;
       const want = MEASURED_MEAN[stage];
-      expect(m, `${stage} mean ${m.toFixed(1)}`).toBeLessThanOrEqual(want + TOLERANCE);
+      expect(m, `${stage} mean ${m.toFixed(1)}`).toBeLessThanOrEqual(want + (stage === 'fire' ? FIRE_CAP_MARGIN : TOLERANCE));
       if (stage !== 'fire') expect(m, `${stage} mean ${m.toFixed(1)}`).toBeGreaterThanOrEqual(want - TOLERANCE);
     });
   });
