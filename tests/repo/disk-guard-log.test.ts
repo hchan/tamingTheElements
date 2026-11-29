@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -27,5 +27,24 @@ describe('disk-guard trend log line', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('disk-guard tick wrapper', () => {
+  const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
+
+  it('is executable and passes the mode through to disk-guard.sh', () => {
+    expect(statSync(TICK).mode & 0o100).toBeTruthy();
+    const out = execFileSync('sh', [TICK, 'line'], {
+      encoding: 'utf8',
+      env: { ...process.env, NOW_ISO: 'T', FREE_GB: '5', USED_PCT: '9', REMOVED: '0' },
+    });
+    expect(out).toBe('T free=5G used=9% worktrees_removed=0\n');
+  });
+
+  it('defaults to mode go with tier 1 at 120 GB', () => {
+    const src = readFileSync(TICK, 'utf8');
+    expect(src).toContain('T1_GB=${T1_GB:-120}');
+    expect(src).toContain('"${1:-go}"');
   });
 });
