@@ -3,6 +3,7 @@ import { CcTracker, makeRead } from '../fx/cc-fx';
 import { shareCcTracker } from '../fx/cc-share';
 import { FROZEN_TINT } from './character-view-parts';
 import { PoseCc } from './pose-cc';
+import { CC_DOWNED_ROT, CC_ROT_MAX } from './cc-pose';
 import { resetPose } from './pose-math';
 import { char, rig, FakeImage } from './pose-layer-test-kit';
 
@@ -49,8 +50,20 @@ describe('PoseCc wiring', () => {
     const p = fresh();
     cc.apply(p, img as never, char({ id: 1 }), 1, 0, false);
     expect(p.oy).toBeGreaterThan(5);
-    expect(Math.abs(p.rot)).toBeGreaterThan(5);
+    expect(Math.abs(p.rot)).toBeGreaterThan(CC_ROT_MAX);
     expect(img.tint).toBeUndefined();
+  });
+
+  it('downed tip exceeds the generic clamp and is gone after release', () => {
+    const { cc, t, img } = setup();
+    for (let k = 0; k < 20; k++) t.update(1, 10 + k, { ...makeRead(), downedLeft: 60 });
+    const p = fresh();
+    cc.apply(p, img as never, char({ id: 1 }), 1, 0, false);
+    expect(Math.abs(p.rot)).toBeGreaterThanOrEqual(CC_DOWNED_ROT * 0.9);
+    for (let k = 0; k < 60; k++) t.update(1, 40 + k, makeRead());
+    const q = fresh();
+    cc.apply(q, img as never, char({ id: 1 }), 1, 0, false);
+    expect(Math.abs(q.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
   });
 
   it('a release beat poses the body after the hold ends', () => {

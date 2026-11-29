@@ -15,6 +15,9 @@ export type CcFamily = 'legged' | 'winged' | 'column' | 'mass' | 'flame' | 'ston
 export const CC_ROT_MAX = 8;
 export const CC_OFFSET_MAX = 6;
 export const CC_ALPHA_MIN = 0.7;
+/** Downed only: tipped over about the feet (deg) and sunk (px). Bypasses the generic clamp so the hero reads as lying down. */
+export const CC_DOWNED_ROT = 75;
+export const CC_DOWNED_OY = 10;
 
 export interface CcStyle {
   /** Multiplies the family amplitude. */
@@ -116,10 +119,9 @@ export function applyCcPose(p: Pose, kind: CcKindOrNone, family: CcFamily, style
     return;
   }
   if (kind === 'downed') {
-    // Down on the ground: sunk and tipped to the clamp, held still.
-    d.oy = CC_OFFSET_MAX * h;
-    d.rot = CC_ROT_MAX * s * h;
-    commit(p, d);
+    // Down on the ground: tipped well past the generic clamp and sunk, held still (the hold eases in with h).
+    p.oy += CC_DOWNED_OY * h;
+    p.rot += CC_DOWNED_ROT * s * h;
     return;
   }
   const sw = sway(kind);
