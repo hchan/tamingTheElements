@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: small
@@ -14,3 +14,5 @@ The `.helpJump` nav (src/ui/screens/help.ts:114) renders its label and the first
 Fix: in the help CSS make the chip row wrap (`flex-wrap: wrap`) or `justify-content: flex-start` with horizontal scroll; add a check in responsive.spec.ts that every `.helpJumpBtn` has x >= 0 at 800x600.
 
 Files: the help screen CSS, tests/e2e/responsive.spec.ts.
+
+Done 2026-11-29: help.css narrow-window block makes the chip grid three shrinkable columns; CSS check in help.dom.test.ts. The responsive.spec.ts bounding-box check stays with the builder holding that file.
