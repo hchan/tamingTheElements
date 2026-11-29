@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter } from '@core/index';
 import { CharacterView, setFloorElement } from './character-view';
 import { floorRim } from './floor-rim';
+import { BRIGHT_PALE } from './character-view-parts';
 
 type Fake = Record<string, unknown> & { vis: boolean; tint: number };
 
@@ -29,6 +30,16 @@ describe('floor rim light (QA r57)', () => {
     expect(floorRim('kindrel', 'water')).toBeUndefined();
     expect(floorRim('nykra', 'fire')).toBeUndefined();
     expect(floorRim('kindrel', undefined)).toBeUndefined();
+  });
+
+  it('Abyssor on water gets a rim, nowhere else', () => {
+    expect(floorRim('abyssor', 'water')).toBeDefined();
+    expect(floorRim('abyssor', 'fire')).toBeUndefined();
+    expect(floorRim('zephra', 'water')).toBeUndefined();
+  });
+
+  it('Zephra (pale glow) gets the dark pool on the bright air floor instead of a pale glow', () => {
+    expect(BRIGHT_PALE.has('zephra')).toBe(true);
   });
 
   it('CharacterView draws the rim for Kindrel on lava, and not on another floor', () => {
