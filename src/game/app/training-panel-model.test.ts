@@ -15,7 +15,7 @@ import {
 describe('training panel model', () => {
   it('lists reset, infinite meter, dummy in order', () => {
     const rows = trainingPanelRows(DEFAULT_TRAINING_PANEL);
-    expect(rows.map((r) => r.id)).toEqual(['reset', 'infiniteMeter', 'dummyMode', 'showHitboxes']);
+    expect(rows.map((r) => r.id)).toEqual(['reset', 'infiniteMeter', 'dummyMode', 'showHitboxes', 'showInputs']);
     expect(rows[2]).toMatchObject({ value: 'stand', valueLabel: 'Stand' });
   });
 
@@ -24,7 +24,7 @@ describe('training panel model', () => {
   });
 
   it('reset requests a reset and keeps options', () => {
-    const s = { dummyMode: 'guard', infiniteMeter: true, showHitboxes: false } as const;
+    const s = { dummyMode: 'guard', infiniteMeter: true, showHitboxes: false, showInputs: true } as const;
     expect(applyTrainingPanelAction(s, { type: 'reset' })).toEqual({
       state: s,
       resetRequested: true,
@@ -59,6 +59,13 @@ describe('training panel model', () => {
     const r = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'toggleShowHitboxes' });
     expect(r.state.showHitboxes).toBe(true);
     expect(trainingPanelRows(r.state)[3]).toMatchObject({ id: 'showHitboxes', on: true });
+  });
+
+  it('toggles the live input display (on by default)', () => {
+    expect(DEFAULT_TRAINING_PANEL.showInputs).toBe(true);
+    const r = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'toggleShowInputs' });
+    expect(r.state.showInputs).toBe(false);
+    expect(trainingPanelRows(r.state)[4]).toMatchObject({ id: 'showInputs', on: false });
   });
 
   it('formats frame data of the last move', () => {

@@ -62,7 +62,10 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
   let session: TrainingSession | undefined;
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
-    onChange: (s) => { session?.setMode(s.dummyMode); },
+    onChange: (s) => {
+      session?.setMode(s.dummyMode);
+      history.setVisible(s.showInputs);
+    },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
