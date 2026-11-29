@@ -235,8 +235,25 @@ export function ageText(s: NightlyStatus, nowMs: number): string {
   return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
 }
 
+/** Short sha of the newest commit that touched a spec file since the nightly sha, or undefined. */
+export type TouchedSince = (file: string) => string | undefined;
+
+/** Builds a TouchedSince from an injected git runner (args after `git`, returns stdout). A git failure means "unknown", never an error. */
+export function makeTouchedSince(git: (args: readonly string[]) => string, nightlySha: string): TouchedSince {
+  return (file) => {
+    // Playwright reports the file relative to testDir.
+    const path = file.startsWith('tests/') ? file : `tests/e2e/${file}`;
+    try {
+      const sha = git(['log', '-1', '--format=%H', `${nightlySha}..main`, '--', path]).trim();
+      return /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 7) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
-export function describeStatus(s: NightlyStatus | undefined, nowMs: number): string[] {
+export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
   const short = s.sha.slice(0, 7);
   const out: string[] = [];
@@ -244,7 +261,11 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number): str
   else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt}, ${ageText(s, nowMs)})`);
   else if (s.state === 'red') {
     out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(s.failed.length)} failed, ${String(s.unrecorded.length)} not recorded as known-red`);
-    for (const t of s.failed) out.push(`  ${t.file}: ${t.title}`);
+    for (const t of s.failed) {
+      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
+      const since = unrec ? touchedSince?.(t.file) : undefined;
+      out.push(`  ${t.file}: ${t.title}${since ? ` (touched since: ${since})` : ''}`);
+    }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
   if (s.collectTail?.length) {
     out.push('  collect stderr tail:');

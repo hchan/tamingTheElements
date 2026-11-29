@@ -18,6 +18,7 @@ import {
   prevTotalFromHistory,
   HISTORY_MAX,
   prepReasonLines,
+  makeTouchedSince,
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
@@ -159,6 +160,44 @@ describe('countPreviewExited', () => {
     const a = 'x\npreview EXITED unexpectedly after 1 s: code 1\npreview EXITED unexpectedly after 2 s: code 1\n';
     expect(countPreviewExited([a, 'gave up: too many (3 restarts)\n'])).toBe(3);
     expect(countPreviewExited([])).toBe(0);
+  });
+});
+
+describe('touched since (stale unrecorded reds)', () => {
+  const red = {
+    ...pendingStatus(SHA, 'raw-1', '2026-11-19T00:00:00Z'),
+    state: 'red' as const,
+    finishedAt: '2026-11-19T07:00:00Z',
+    failed: [{ file: 'weather-d5-help.spec.ts', title: 'a' }, { file: 'other.spec.ts', title: 'b' }],
+    unrecorded: [{ file: 'weather-d5-help.spec.ts', title: 'a' }, { file: 'other.spec.ts', title: 'b' }],
+  };
+  const now = Date.parse('2026-11-19T09:00:00Z');
+  it('makeTouchedSince asks git log <sha>..main for the spec path and returns the newest short sha', () => {
+    const calls: string[][] = [];
+    const f = makeTouchedSince((args) => {
+      calls.push([...args]);
+      return args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa\n' : '';
+    }, SHA);
+    expect(f('weather-d5-help.spec.ts')).toBe('ceed448');
+    expect(f('other.spec.ts')).toBeUndefined();
+    expect(calls[0]).toEqual(['log', '-1', '--format=%H', `${SHA}..main`, '--', 'tests/e2e/weather-d5-help.spec.ts']);
+  });
+  it('prints "touched since: <sha>" only for reds whose spec changed', () => {
+    const f = makeTouchedSince((args) => (args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa' : ''), SHA);
+    const text = describeStatus(red, now, f).join('\n');
+    expect(text).toContain('weather-d5-help.spec.ts: a (touched since: ceed448)');
+    expect(text).toContain('other.spec.ts: b');
+    expect(text).not.toContain('b (touched');
+    expect(describeStatus(red, now).join('\n')).not.toContain('touched since');
+  });
+  it('only unrecorded reds are annotated, and a throwing git is ignored', () => {
+    const known = { ...red, unrecorded: [] };
+    expect(describeStatus(known, now, () => 'abc1234').join('\n')).not.toContain('touched since');
+    expect(makeTouchedSince(() => { throw new Error('no git'); }, SHA)('x.spec.ts')).toBeUndefined();
+  });
+  it('morningReport passes the lookup through', () => {
+    const out = morningReport({ status: red, fix: undefined, push: undefined, nowMs: now, touchedSince: () => 'abc1234' });
+    expect(out.join('\n')).toContain('(touched since: abc1234)');
   });
 });
 

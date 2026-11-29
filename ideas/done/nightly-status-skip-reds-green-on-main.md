@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -11,3 +11,5 @@ The 2026-11-29 nightly listed `weather-d5-help.spec.ts` as an unrecorded red, bu
 
 Files: tools/ci/nightly-status.ts (or its formatter), tests/repo for it
 Acceptance: a red with a later commit on its spec prints "touched since: <sha>".
+
+Progress 2026-11-29: done. `makeTouchedSince` (tools/ci/nightly-status.ts) wraps an injected git runner; `describeStatus` and `morningReport` take an optional lookup and `nightly:status` wires it. Test: tests/repo/nightly-status.test.ts.
