@@ -15,6 +15,7 @@ import {
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, treeKey, writeStamp } from './gate-git';
+import { redBlock } from './gate-red';
 import { CONCURRENT, PNPM_RUN, runConcurrent, runStep } from './gate-steps';
 
 export { T1_STEPS, NEUTRAL, UsageError, parseArgs, refusal, childEnv, routerArgv, parseRanOn, isT1Neutral, e2eFingerprint, pushVerify, hookMayRunT1, pruneList, summaryLine } from './gate-pure';
@@ -57,9 +58,14 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promi
   let failedTail = '';
   const tails: Record<string, string> = {};
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
+  const shown: { name: string; out: string; code: number }[] = [];
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
-    if (!a.hook && !a.json) process.stdout.write(`--- ${step} ---\n${r.out}`);
+    shown.push({ name: step, out: r.out, code: r.code });
   }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log));
+  if (!a.hook && !a.json) {
+    process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
+    for (const r of shown) process.stdout.write(`--- ${r.name} ---\n${r.out}`);
+  }
   const pairFail = pair.find((r) => r.code !== 0 && r.code !== 143) ?? pair.find((r) => r.code !== 0);
   // a step killed by fail-fast is not a result of its own
   for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) {
