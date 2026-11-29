@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { classifyIdea } from '../../tools/ci/pool-check-next';
+import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
 import {
   brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
@@ -147,5 +147,23 @@ describe('shippedReason', () => {
     expect(shippedReason('x', 'status: done\n# T', [])).toMatch(/done/);
     expect(shippedReason('x', text, ['Merge Merge y (x)'])).toMatch(/merged/);
     expect(shippedReason('x', text, ['Something else'])).toBeUndefined();
+  });
+});
+
+describe('pool:check --next blockers', () => {
+  const ctx = { isDone: (s: string) => s === 'old', running: new Set(['busy']), simHold: true };
+  const idea = (slug: string, text = ''): { slug: string; text: string } => ({ slug, text });
+  it('names the blocker of each unlaunchable idea and omits launchable ones', () => {
+    expect(blockerLines([
+      idea('old'), idea('busy'), idea('roster24-x'), idea('itch-pack'), idea('simy', 'touches src/core'),
+      idea('api', 'needs the backend session'), idea('free', 'sim: no\nplain'),
+    ], ctx)).toEqual([
+      'blocked api: backend', 'blocked busy: running', 'blocked itch-pack: itch', 'blocked old: done',
+      'blocked roster24-x: owner', 'blocked simy: sim',
+    ]);
+  });
+  it('caps long lists', () => {
+    const many = Array.from({ length: 5 }, (_, i) => idea(`roster24-${String(i)}`));
+    expect(blockerLines(many, ctx, 2)).toHaveLength(3);
   });
 });
