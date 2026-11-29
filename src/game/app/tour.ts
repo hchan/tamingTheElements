@@ -28,7 +28,7 @@ import { tourHour } from './tour-hour';
 import { bonusElementFor, bonusStageDue, bonusTier, bonusTierLabel } from './bonus-stage-model';
 import { bonusResultLines, bonusStageView } from './bonus-stage-view';
 import { grantReward } from './bonus-stage-store';
-import { runSummary } from './tour-summary';
+import { appendEarnedTitle, runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /**
@@ -249,6 +249,7 @@ export function tourScreen(deps: TourDeps): Screen {
         onAgain: () => { clearRun(deps.storage); showPick(); },
       });
       show(victory);
+      void appendEarnedTitle(victory);
       victory.querySelector<HTMLElement>('#tourAgain')?.focus();
     } else if (r.status === 'over') {
       const sum = runSummary(r, raceLabel);
