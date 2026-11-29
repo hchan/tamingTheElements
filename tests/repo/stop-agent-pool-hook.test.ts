@@ -96,8 +96,12 @@ describe('stop-agent-pool hook', () => {
     mkdirSync(join(locks, 'bgjobs'), { recursive: true });
     const env = { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '2', TTE_LOCK_ROOT: locks };
     const input = '{"session_id":"s1"}';
-    const claim = (since: number): void => writeFileSync(join(locks, 'claims', 'x.json'), JSON.stringify({ key: 'x', slug: 'wt-x', worktree: '/wt/x', since }));
-    const job = (pid: number): void => writeFileSync(join(locks, 'bgjobs', 'x.json'), JSON.stringify({ worktree: '/wt/x', pid }));
+    const claim = (since: number): void => {
+      writeFileSync(join(locks, 'claims', 'x.json'), JSON.stringify({ key: 'x', slug: 'wt-x', worktree: '/wt/x', since }));
+    };
+    const job = (pid: number): void => {
+      writeFileSync(join(locks, 'bgjobs', 'x.json'), JSON.stringify({ worktree: '/wt/x', pid }));
+    };
     expect(run(root, input, env)).toBe(2);
     claim(Date.now());
     expect(run(root, input, env)).toBe(2); // claim alone is not enough
