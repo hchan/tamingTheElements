@@ -1,0 +1,14 @@
+---
+status: brainstorm
+---
+# Nightly fix: "could not prepare the fix worktree" on a near-full disk
+
+Night of 2026-11-28/29: `nightly:status` said `NOT PUSHED: could not prepare the fix worktree` (red-unfixed for c4cabb0 at 07:54Z). Free disk was 12-16 GB at the time (each worktree is about 1.1 GB, 460+ registered).
+The two reds it was meant to fix (responsive, weather-d5-help) were already fixed on main by day builders.
+
+Do:
+- Before creating the fix worktree, run `tools/ci/disk-guard.sh`; if still under the floor, record `blocked: disk` (not the generic message) in the status file.
+- Reuse one fix worktree across nights instead of creating a new one.
+- Test: a fake low-disk probe makes the job report `blocked: disk`.
+
+Also still owed: a fresh green full e2e of main (the last one, at c4cabb0, was red).
