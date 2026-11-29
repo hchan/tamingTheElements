@@ -32,7 +32,7 @@ import type { ActionBarView } from '../hud/action-bar-view';
 import type { StageAmbient } from '../fx/stage-ambient-view';
 import type { AmbientState } from '../fx/ambient-weather';
 import type { EntityViewPool } from '../views/entity-view-pool';
-import type { CharacterView } from '../views/character-view';
+import { floorElementNow, type CharacterView } from '../views/character-view';
 import type { KeyboardAgent } from '../input/keyboard-agent';
 import type { SwapFeedback } from './swap-feedback';
 import type { ArenaLaunch } from './launch';
@@ -196,6 +196,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     }),
     viewsReady: () => (!c.arcadeHud() || c.rounds() !== undefined) && scene.scene.isActive(HUD_SCENE),
     tag: () => import('../hud/tag-view').then((m) => m.tagState(scene)),
+    floorElement: floorElementNow,
     terrain: () => import('../fx/terrain-view').then((m) => m.terrainState(scene)),
     traps: () => import('../fx/trap-view').then((m) => m.trapState(scene)),
     hazard: () => import('../fx/hazard-view').then((m) => m.hazardState(scene)),
