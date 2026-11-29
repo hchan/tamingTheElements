@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -18,3 +18,5 @@ Files: src/game/scenes/arena-probe.ts, src/game/scenes/Hud.ts, a test.
 ## Extra evidence (2026-11-29)
 
 Curomo vs Pax Arcade start (e2e-curomo-arcade-arena-never-ready) also times out waiting for the arena to become ready, on both the PC and the Mac, and the same on unmodified main. Same symptom, likely same cause; no separate idea filed.
+## Resolution (2026-11-29)
+Cause: an import cycle across Vite chunks (weather-view -> ambient-weather-view -> ambient-overlays-view -> weather-view). `ambient-overlays.ts` destructured `LAYERS` at module load, while it was still uninitialised, so the chunk threw `r is not iterable`, the round-view chain never mounted and `viewsReady()` stayed false. Introduced by dynamic-weather-phase1 (d19ee92ea), which made ambient-weather-view import ambient-overlays-view. Fix: `OVERLAY_LAYERS` reads the layers lazily (getters). Test: `src/game/fx/ambient-overlays-cycle.test.ts`.
