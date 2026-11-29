@@ -8,7 +8,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, staleForkMessage, tail, withMergeLockAsync } from './merge-queue-pure';
+import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, redVerdict, riskLaneLine, slowCheckLine, tail, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -113,11 +113,24 @@ async function main(): Promise<number> {
   return r.value;
 }
 
+/** `git rebase <main HEAD>` inside the branch's worktree; aborts and returns false on conflict or when the branch has no worktree. */
+function rebaseInWorktree(branch: string): boolean {
+  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
+  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  if (!path) return false;
+  const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
+  if (r.status !== 0) spawnSync('git', ['rebase', '--abort'], { cwd: path });
+  return r.status === 0;
+}
+
 async function mergeLocked(args: Args): Promise<number> {
-  const stale = args.allowStale ? undefined : staleForkMessage(args.branch, forkBehind(args.branch, process.cwd()));
-  if (stale) {
-    console.error(`merge:queue: ${stale}`);
-    return EXIT_STALE_FORK;
+  if (!args.allowStale) {
+    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch) });
+    if (!fresh.ok) {
+      console.error(`merge:queue: ${fresh.message}`);
+      return EXIT_STALE_FORK;
+    }
+    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; auto-rebased onto main once`);
   }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);

@@ -183,3 +183,19 @@ export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_
   if (behind <= max) return undefined;
   return `${branch} forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merging could silently revert newer main work. To rebase: git checkout -B ${branch} main and redo, or git rebase main in its worktree; or pass --allow-stale.`;
 }
+
+export interface ForkFreshDeps {
+  behind: () => number;
+  /** Rebases the branch onto main in its own worktree; true on success (a failed rebase must be aborted by the callee). */
+  rebase: () => boolean;
+}
+export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
+
+/** Stale-fork gate with one auto-rebase: a stale branch is rebased once and rechecked; refuses only if the rebase fails or it is still stale. */
+export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_FORK_BEHIND): ForkFresh {
+  const first = staleForkMessage(branch, deps.behind(), max);
+  if (!first) return { ok: true, rebased: false };
+  if (!deps.rebase()) return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
+  const again = staleForkMessage(branch, deps.behind(), max);
+  return again ? { ok: false, message: again } : { ok: true, rebased: true };
+}
