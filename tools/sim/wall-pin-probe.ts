@@ -16,6 +16,7 @@ import { SimEventKind } from '../../src/core/sim/events';
 import { createMatch } from '../../src/core/sim/match';
 import { ARCADE_E, ArcadeE, EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { step } from '../../src/core/sim/step';
+import { wallHoldBypass } from './wall-pin-cmd';
 import { makeAgent, matchSeed, xpForLevel } from './run-match';
 
 const { values } = parseArgs({
@@ -43,6 +44,8 @@ interface Row {
   postWallTicks: number; overlapTicks: number; overlapFreeTicks: number; overlapFree2: number; gaps: number[]; wall48: number; overlapWall48: number; wallGaps: number[]; meanGap: number; hits: number; clampedPx: number; maxStuck: number;
 }
 const rows: Row[] = [];
+// AI (team 1) command class on ticks where the boxes overlap with team 0 within 48 px of a wall, per p2 hero: the cmd-path trace.
+const bypassTally = new Map<string, Map<string, number>>();
 for (const p1 of p1Races) for (const p2 of p2Races) for (let seed = 1; seed <= seeds; seed++) {
   const world = createMatch({
     simVersion: SIM_VERSION, seed: matchSeed(0x5eed, seed), flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
@@ -64,7 +67,8 @@ for (const p1 of p1Races) for (const p2 of p2Races) for (let seed = 1; seed <= s
   for (let t = 1; t <= 50 * 99; t++) {
     const xBefore = s.x[a] ?? 0;
     const kb = s.arcade[a * ARCADE_E + ArcadeE.kbVx] ?? 0;
-    const ev = step(world, collectCommands(world, agents));
+    const cmds = collectCommands(world, agents);
+    const ev = step(world, cmds);
     const x = s.x[a] ?? 0;
     // knockback the wall swallowed this tick: attempted step minus the step taken (Q4 -> px)
     const wanted = kb / 16;
@@ -81,6 +85,10 @@ for (const p1 of p1Races) for (const p2 of p2Races) for (let seed = 1; seed <= s
       const near = x - PF.x <= 48 || PF.x + PF.w - (x + wA) <= 48;
       const ov = dx < (wA + (s.w[b] ?? 0)) / 2 && dy < ((s.h[a] ?? 0) + (s.h[b] ?? 0)) / 2;
       if (near) { wall48++; wallGaps.push(dx); if (ov) overlapWall48++; }
+      if (near && ov) {
+        const m = bypassTally.get(p2) ?? new Map<string, number>(); bypassTally.set(p2, m);
+        const k = wallHoldBypass(cmds[1]); m.set(k, (m.get(k) ?? 0) + 1);
+      }
       if (dx < (wA + (s.w[b] ?? 0)) / 2 && dy < ((s.h[a] ?? 0) + (s.h[b] ?? 0)) / 2) {
         overlapTicks++;
         // a foe that is stunned or rooted is excluded from the AI's step-apart rule
@@ -124,3 +132,4 @@ const pooled = (label: string, rs: Row[]): void => {
 };
 pooled('ALL', rows);
 for (const p2 of p2Races) pooled(p2, rows.filter((r) => r.p2 === p2));
+for (const [hero, m] of bypassTally) console.log(`OVERLAP-CMD ${hero.padEnd(10)} ${[...m].map(([k, n]) => `${k}=${n}`).join(' ')}`);
