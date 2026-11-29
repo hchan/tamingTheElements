@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
 import { STREAKS_BY_STRENGTH, STREAK_FAN, STREAK_MS, STREAK_POOL, coreFrame, streakFrame, tintTowardsWhite } from './hit-feel';
+import { registerFxProbe } from './fx-probe';
 import { EARTH_DUST, MARK_CAP, STILL_POSE, gravityDrop, markAlpha, markRimWidth, markStyleFor, stillAlpha, type MarkStyle } from './hit-mark';
 
 /**
@@ -135,6 +136,7 @@ export function createStreakLayer(scene: Phaser.Scene, paused: () => boolean, hi
   let gfx: Phaser.GameObjects.Graphics | undefined;
   let rim: Phaser.GameObjects.Graphics | undefined;
   let attached = false;
+  registerFxProbe(scene, 'streaks', () => ({ count: streaks.length, age: streaks.length === 0 ? 0 : Math.min(...streaks.map((s) => s.age)) }));
   const detach = (): void => {
     if (!attached) return;
     attached = false;

@@ -52,6 +52,7 @@ for (const [element, hero] of FLOORS) {
 // The pan camera eases on real frames: let it settle on the pair first, or the foe sits off screen (or behind a big hero) in the shot.
 interface Cam { centerX: number; camZoom: number; scrollX: number; centerY: number; viewHeight: number }
 const camera = (page: Page): Promise<Cam> => page.evaluate<Cam>('window.__TTE__.arena.camera()');
+const hitFx = (page: Page): Promise<{ streaks: number; streakAge: number; shakeX: number; shakeY: number }> => page.evaluate('window.__TTE__.arena.hitFx()');
 async function settleCamera(page: Page): Promise<void> {
   let last = Number.NaN;
   for (let i = 0; i < 40; i++) {
@@ -62,11 +63,10 @@ async function settleCamera(page: Page): Promise<void> {
   }
   throw new Error('the camera never settled');
 }
-/** The shake offset in logical px: the drawn view's left edge minus the framing centre's (the shake moves only the scroll, for the render). */
+/** The shake offset applied to the scroll in the latest drawn frame, in logical px (the hitFx probe). */
 async function shakeOffset(page: Page): Promise<number> {
   await frames(page);
-  const c = await camera(page);
-  return c.scrollX - (c.centerX - 640 / c.camZoom);
+  return (await hitFx(page)).shakeX;
 }
 interface Landed { hero: number; foe: number; foeX: number; foeY: number }
 async function landHit(page: Page): Promise<Landed> {
@@ -86,27 +86,6 @@ async function landHit(page: Page): Promise<Landed> {
   throw new Error('the blow never landed');
 }
 
-/** Counts the streak-coloured pixels (saturated gold, which the floors and heroes barely reach) of PNGs inside a clip given in logical 1280x720 px (decoded in the page; the string keeps the DOM types out of this file). */
-function streakPixels(page: Page, pngs: Buffer[], clip: { x: number; y: number; w: number; h: number }): Promise<number[]> {
-  const args = JSON.stringify({ pngs: pngs.map((p) => p.toString('base64')), clip });
-  return page.evaluate<number[]>(`(async () => {
-    const { pngs, clip } = ${args};
-    const out = [];
-    for (const s of pngs) {
-      const bmp = await createImageBitmap(await (await fetch('data:image/png;base64,' + s)).blob());
-      const k = bmp.width / 1280;
-      const cv = new OffscreenCanvas(Math.round(clip.w * k), Math.round(clip.h * k));
-      const g = cv.getContext('2d');
-      g.drawImage(bmp, clip.x * k, clip.y * k, clip.w * k, clip.h * k, 0, 0, cv.width, cv.height);
-      const d = g.getImageData(0, 0, cv.width, cv.height).data;
-      let n = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] >= 245 && d[i + 1] >= 170 && d[i + 1] <= 225 && d[i + 2] <= 130) n++;
-      out.push(Math.round(n / (k * k)));
-    }
-    return out;
-  })()`);
-}
-
 test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -114,21 +93,21 @@ test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
   const cam = await camera(page);
   // The impact on screen, in logical px: both fighters must be in frame for the shot to mean anything.
   const sx = (hit.foeX - cam.scrollX) * cam.camZoom;
-  const sy = (hit.foeY - (cam.centerY - cam.viewHeight / 2)) * cam.camZoom;
   expect(sx).toBeGreaterThan(100);
   expect(sx).toBeLessThan(1180);
-  const clip = { x: Math.max(0, sx - 220), y: Math.max(0, sy - 220), w: 440, h: 440 };
-  const landing = await shot(page, info, 'streak-fan-landing');
+  await shot(page, info, 'streak-fan-landing');
+  const fan = await hitFx(page);
   await page.evaluate('window.__TTE__.arena.ageFx(true)');
-  const aged = await shot(page, info, 'streak-fan-aged');
-  const aged2 = await shot(page, info, 'streak-fan-aged-2');
+  await shot(page, info, 'streak-fan-aged');
+  const thin = await hitFx(page);
+  await shot(page, info, 'streak-fan-aged-2');
+  const gone = await hitFx(page);
   await page.evaluate('window.__TTE__.arena.ageFx(false)');
+  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone }), contentType: 'application/json' });
   // The fan (9 streaks, 260 ms) shows at the landing; on aged frames it has thinned to a few faded darts and then none.
-  const [fan = 0, thin = 0, gone = 0] = await streakPixels(page, [landing, aged, aged2], clip);
-  await info.attach('streak-fan-counts.json', { body: JSON.stringify({ fan, thin, gone, clip }), contentType: 'application/json' });
-  expect(fan).toBeGreaterThan(400);
-  expect(thin).toBeLessThan(fan * 0.6);
-  expect(gone).toBeLessThan(fan * 0.3);
+  expect(fan.streaks).toBeGreaterThanOrEqual(9);
+  expect(thin.streaks).toBeLessThan(fan.streaks);
+  expect(gone.streaks).toBe(0);
   expect(errors).toEqual([]);
 });
 

@@ -133,6 +133,8 @@ export interface ArenaProbe {
    */
   /** Arcade pan camera (WP 38b): framing centre x and zoom, the camera's real zoom over the fit zoom and the world x of the view's left edge (logical units; Phaser's raw scrollX also depends on the render resolution, so it is not used). */
   camera(): Promise<{ centerX: number; zoom: number; camZoom: number; scrollX: number }>;
+  /** Hit view effects as live: streak pieces and the newest one's age (ms), and the shake offset applied to the scroll in the latest render (logical px). */
+  hitFx(): { streaks: number; streakAge: number; shakeX: number; shakeY: number };
   /** The KO wash and hit rings (renderer-only): wash desaturation 0..0.7, ring count; undefined before the first one. */
   shockFx(): Promise<{ washAge: number; wash: number; rings: number; superNumbers: number; pops: number; superNumberSize: number; held: number } | undefined>;
   /** Jumps a running wash and its rings to `ms` in and draws that frame, so a screenshot can catch the peak with the sim paused. */
