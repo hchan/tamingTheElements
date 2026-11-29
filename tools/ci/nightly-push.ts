@@ -244,14 +244,32 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     return false;
   }
   const lines = text.split('\n').filter(Boolean);
-  const last = lastCleanRun(lines, tonightSha);
+  let last = lastCleanRun(lines, tonightSha);
+  let stale: NightlyStatus | undefined;
+  if (last) {
+    d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
+    // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
+    if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
+      stale = last;
+      last = undefined;
+    }
+  }
   if (last) {
     d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
     pushCleanNight(d, last, startMs);
     return true;
   }
   const carried = carriedOverRed(lines, tonightSha);
-  if (!carried) return false;
+  if (!carried) {
+    if (stale) {
+      const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(),
+        blockers: [`last green full run ${stale.sha.slice(0, 7)} is older than origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`] };
+      mkdirSync(d.statusDir, { recursive: true });
+      writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+      for (const l of describePush(s)) d.out(`${l}\n`);
+    }
+    return false;
+  }
   d.out(`push second chance: no clean run; reds at ${carried.sha.slice(0, 7)} were all red in the previous run too\n`);
   pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs);
   return true;

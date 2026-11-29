@@ -334,4 +334,26 @@ describe('push second chance: the last sha whose full run had no new reds', () =
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('pushLastGreen skips a last green run that origin/main does not descend from and asks for a fresh run', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-stale-'));
+    try {
+      const calls: string[] = [];
+      const out: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: (l) => out.push(l), run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '', code = 0) => ({ code, stdout, stderr: '' });
+        if (args[0] === 'merge-base' && args[2] === 'origin/main') return ok('', 1);
+        if (args[0] === 'rev-list') return ok('2\n');
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green(A)}\n${newRed(B)}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(false);
+      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([]);
+      const st = JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; blockers: string[] };
+      expect(st.pushed).toBe(false);
+      expect(st.blockers.join(' ')).toContain('fresh green full run of current main is needed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
