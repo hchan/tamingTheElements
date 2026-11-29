@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 added: 2026-11-29
 ---
 # Test columnEnvelope scaling and alphaPm ghost alpha in pose-projectiles
