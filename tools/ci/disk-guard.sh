@@ -281,7 +281,9 @@ tier6() {
     case "${p##*/}" in agent-*) ;; *) continue;; esac
     case "$b" in DETACHED|main) continue;; esac
     git -C "$REPO" merge-base --is-ancestor "$b" main 2>/dev/null || continue
-    case "$(lock_state "$(lock_reason "$p")")" in live) echo "skip locked worktree (owner pid alive): $p"; continue;; esac
+    case "$(lock_state "$(lock_reason "$p")")" in
+      live) lock_recent "$p" && { echo "skip locked worktree (owner pid alive, changed in last ${LOCK_LIVE_MIN:-30} min): $p"; continue; };;
+    esac  # a live coordinator pid on an idle, merged worktree says nothing: finished agents are reclaimable
     busy "$p" && continue
     for a in .scratch/remote-e2e .scratch/pc-shots .scratch/headless-shots playwright-report test-results; do
       [ -e "$p/$a" ] && rmpath "$p/$a"
@@ -290,4 +292,9 @@ tier6() {
 }
 if tier_due 6 "$T6"; then run_body tier6; fi
 tier_done
+top_worktrees() {  # the five largest worktrees (du), so a human sees where the space is
+  echo "five largest worktrees:"
+  du -sk "$WT"/* 2>/dev/null | sort -rn | head -n 5 | awk '{printf "  %.1fG %s\n", $1/1048576, $2}'
+}
+top_worktrees
 if [ "$MODE" = go ]; then fail_summary; echo "free after: $(free_gb)G (was ${avail}G)"; fi
