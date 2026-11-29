@@ -6,6 +6,7 @@ import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { redact } from './redact';
+import { writeNamedShots } from './e2e-shot-names';
 import { dropStaleShots, type SourcePlan } from './pc-snapshot';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
@@ -155,6 +156,8 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
   } else w(`PC e2e ${id} ${sha.slice(0, 7)} ${lane} x${String(workers)}: no results.json (state ${st.state}, rc ${String(st.rc)})\n`);
   const shots = copyShots(dir, env);
   if (shots > 0) w(`screenshots: ${String(shots)} copied to ${env['SHOT_DIR'] ?? ''}\n`);
+  const named = writeNamedShots(dir);
+  if (named.length > 0) w(`named screenshots: ${String(named.length)} in .scratch/remote-e2e/${id}/shots-named/\n`);
   const rp = join(dir, 'report.md');
   if (existsSync(rp)) w(`${readFileSync(rp, 'utf8').split('\n')[0] ?? ''}\nreport: .scratch/remote-e2e/${id}/report.md\n`);
   const hp = join(dir, 'health.csv');
