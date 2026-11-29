@@ -203,6 +203,8 @@ export interface ArenaProbe {
     particles: number; sparks: number; backdrop: string; nextBackdrop: number; badge: string;
     chips: readonly { x: number; y: number; w: number; h: number; alpha: number }[];
   } | undefined>;
+  /** The floor element the character views rim-light against this frame (Nykra's lavender rim keys on 'void'), or undefined. */
+  floorElement(): string | undefined;
   /** Arcade only (async: a lazy chunk): the trap markers drawn on the last frame (WP 39b), or undefined before the view mounts. */
   traps(): Promise<readonly { kind: number; x: number; y: number; team: number; label: string; alpha: number; drawnL: number; drawnR: number }[] | undefined>;
   /** Arcade only (async: a lazy chunk): the stage hazard drawn on the last frame (empty with none live), or undefined before the view mounts. */

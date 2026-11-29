@@ -22,6 +22,8 @@ let floorElement: string | undefined;
 export function setFloorElement(el: string | undefined): void {
   floorElement = el;
 }
+/** The floor element last set (test probe only). */
+export const floorElementNow = (): string | undefined => floorElement;
 /** The Arena says whether the floor this frame is the bright air stage (display only; one view per scene, so a module flag is enough). */
 export function setBrightFloor(on: boolean): void {
   brightFloor = on;

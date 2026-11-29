@@ -3,6 +3,7 @@
   "defaultTier": "P1",
   "files": {
     "damage-number-shot.spec.ts": "P2",
+    "nykra-void-rim.spec.ts": "P2",
     "headless-fixed-tick-shots.spec.ts": "P2",
     "hit-debris-shot.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
