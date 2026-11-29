@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { skipLine } from '../../tools/ci/mq-runner-pure';
 import { findResult, waitForResult } from '../../tools/ci/mq-wait-pure';
-import { mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+import { EXIT_HEAD_NOT_MAIN, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
 const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
@@ -16,7 +16,7 @@ describe('mq-add', () => {
     const { d, calls, out } = mk(0, [], 0);
     expect(mqAdd(args(['b', 's']), d)).toBe(3);
     expect(calls).toEqual([]);
-    expect(out).toEqual(['refused b: 0 commits ahead of main, commit first']);
+    expect(out).toEqual([skipLine('b'), 'refused b: 0 commits ahead of main, commit first']);
   });
   it('runner skip line is shared and logged', () => {
     expect(skipLine('b')).toBe('mq: skip b (0 ahead or missing)');
@@ -65,6 +65,20 @@ describe('mq-add', () => {
     expect(m.out[0]).toContain('ideas/done/foo.md');
     expect(mqAdd(args(['b', 's', '--allow-note-only']), mk(0, ['ideas/done/foo.md']).d)).toBe(0);
     expect(mqAdd(args(['b', 's']), mk(0, ['ideas/done/foo.md', 'tools/ci/a.md']).d)).toBe(0);
+  });
+});
+
+describe('mq-add head guard', () => {
+  it('refuses when the main checkout is not on main with a code distinct from rc 7', () => {
+    const m = mk(0);
+    expect(mqAdd(args(['b', 's']), { ...m.d, head: () => 'worktree-x' })).toBe(EXIT_HEAD_NOT_MAIN);
+    expect(EXIT_HEAD_NOT_MAIN).not.toBe(7);
+    expect(m.calls).toEqual([]);
+    expect(m.out[0]).toContain('not main');
+    expect(mqAdd(args(['b', 's']), { ...m.d, head: () => '' })).toBe(EXIT_HEAD_NOT_MAIN);
+  });
+  it('queues when HEAD is main', () => {
+    expect(mqAdd(args(['b', 's']), { ...mk(0).d, head: () => 'main' })).toBe(0);
   });
 });
 
