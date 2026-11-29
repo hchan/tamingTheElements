@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -29,3 +29,7 @@ Needs `pnpm gpu:setup` to deploy; the coordinator does that, not the builder.
 ## DO NOT
 
 No change to `e2e-route.ts`. No PC access from the builder. Do not hold the `cpu-short` lane used by `pc:gate` longer than the gpu pause.
+
+## Shipped
+
+2026-11-28: `watchdog_tick` pauses cpu-short and cpu-full (`--wait`) on thermal, RAM or GPU above 80 C and starts them when clear; admin pause stays gpu-only; 4 tests in `test_ctl.py`. Needs `pnpm gpu:setup`.
