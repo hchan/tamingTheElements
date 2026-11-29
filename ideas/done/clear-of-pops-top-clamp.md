@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -22,3 +22,7 @@ View only, no src/core.
 ## Acceptance
 
 `vitest run src/game/hud` green, eslint, typecheck. Tests: a full-height wall of pops leaves the number inside the frame (added in hud-numbers.test.ts); a `clearOfPops` unit case where the lift would exit the frame.
+
+## Progress
+
+Done: `clearOfPops` and `HudNumbers` clamp the lifted number inside the frame (merged earlier); status corrected so tests/repo/ideas-queue.test.ts passes.
