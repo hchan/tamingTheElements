@@ -140,8 +140,6 @@ export function mountWeatherView(
   let callReduced = false;
   /** The round banners (ROUND n held until FIGHT!, then FIGHT! for a second) own the centre: the called line waits for them. */
   let bannerUntil = Number.NEGATIVE_INFINITY;
-  /** How far (px) the badge slid down to clear the status chips; the called line moves with it. */
-  let badgeShift = 0;
   const drawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
   const skyHud = ambientHud();
   const sky = { text: '', alpha: 0, top: 0 };
@@ -214,7 +212,6 @@ export function mountWeatherView(
     // Slide the badge under any status chip it would hide (a second chip row reaches it); the called line follows it down.
     const badgeTop = clearOfChips(statusChips(), badgeBox.x, badgeBox.x + badgeBox.w, BADGE_Y - 4, badgeBox.h);
     const by0 = badgeTop + 4;
-    badgeShift = badgeTop - (BADGE_Y - 4);
     const fill = badgeFill(left, w);
     badgeBox.y = badgeTop;
     if (label === drawn.label && kind === drawn.kind && fill === drawn.fill && badgeTop === drawn.badgeTop) return;
