@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
 let root: string;
@@ -105,9 +105,22 @@ describe('cpu-slot', () => {
     expect(lockHolder({ root }, 'cpu-slot-1')).toBeUndefined();
   });
 
-  it('main exits 75 when every slot is held', async () => {
+  it('decideWait: high load falls back after the short cap, a busy slot waits longer', () => {
+    expect(decideWait(30, 21, 10_000)).toBe('wait');
+    expect(decideWait(30, 21, 200_000)).toBe('run-manual-fallback');
+    expect(decideWait(5, 21, 200_000)).toBe('wait');
+    expect(decideWait(5, 21, 31 * 60_000)).toBe('run-manual-fallback');
+  });
+
+  it('main runs the manual fallback (not a silent 75) when the wait is over', async () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
-    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30' };
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' };
+    expect(await main(node('process.exit(0)'), env)).toBe(7);
+  });
+
+  it('main exits 75 when every slot is held and no fallback is configured', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
+    const env = { TTE_CPU_FALLBACK_CMD: '', TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30' };
     expect(await main(node('process.exit(0)'), env)).toBe(75);
   });
 

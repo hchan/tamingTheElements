@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -15,6 +15,8 @@ import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
 export const CPU_POLL_MS = 10_000;
 export const CPU_WAIT_TIMEOUT_MS = 30 * 60_000;
+/** Max wait while load1 is above the cap: then run the manual fallback instead of stalling (gate-commit-cpu-slot-fast-fail). */
+export const CPU_LOAD_WAIT_MS = 3 * 60_000;
 type Env = Record<string, string | undefined>;
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
@@ -30,6 +32,12 @@ export function shouldWaitForLoad(load1: number, cap: number): boolean {
   return cap > 0 && load1 > cap;
 }
 
+/** Pure wait-vs-fallback decision: high load waits at most loadWaitMs, a busy slot at most slotWaitMs. */
+export function decideWait(load1: number, cap: number, waitedMs: number, loadWaitMs = CPU_LOAD_WAIT_MS, slotWaitMs = CPU_WAIT_TIMEOUT_MS): 'wait' | 'run-manual-fallback' {
+  const limit = shouldWaitForLoad(load1, cap) ? Math.min(loadWaitMs, slotWaitMs) : slotWaitMs;
+  return waitedMs >= limit ? 'run-manual-fallback' : 'wait';
+}
+
 /** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
 export const MANUAL_FALLBACK = [
   'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
@@ -43,7 +51,7 @@ export function isPassthrough(env: Env): boolean {
   return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
   /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
@@ -77,7 +85,6 @@ export function waitMessage(pos: number, total: number, waitedMs: number, load: 
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
   const opts = { root: w.root, maxAgeMs: 4 * 3600_000 };
   const start = w.now();
-  const deadline = start + w.timeoutMs;
   const ticket = `cpu-wait-${String(process.pid)}`;
   let ticketed = false;
   let lastLog = -Infinity;
@@ -90,7 +97,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         }
         if (w.queue && acquireLock(opts, RESERVED_SLOT, makeOwner(cmd, w.now()))) return RESERVED_SLOT;
       }
-      if (w.now() >= deadline) return undefined;
+      if (decideWait(w.load(), w.cap, w.now() - start, w.loadTimeoutMs ?? CPU_LOAD_WAIT_MS, w.timeoutMs) === 'run-manual-fallback') return undefined;
       if (w.log) {
         if (!ticketed) ticketed = acquireLock(opts, ticket, makeOwner(cmd, start));
         if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
@@ -145,12 +152,15 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? CPU_LOAD_WAIT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (m) => process.stderr.write(m + '\n'),
   }, cmd.join(' '));
   if (!name) {
-    process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n' + MANUAL_FALLBACK + '\n');
-    return EXIT_CPU_SLOT_TIMEOUT;
+    process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
+    const fb = env['TTE_CPU_FALLBACK_CMD'];
+    if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
+    return run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1' });
   }
   const rel = (): void => { releaseLock({ root }, name); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });
