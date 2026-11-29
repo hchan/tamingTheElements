@@ -60,7 +60,11 @@ export function morningReport(i: MorningInput): string[] {
     const why = push?.blockers[0] ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
     head = `NOT PUSHED: ${why}`;
   }
-  const out = [head, ...describeStatus(status, i.nowMs)];
+  const out = [head];
+  // The claude auth preflight blocker leads the report even when an earlier blocker (a push blocker) supplied the headline.
+  const auth = [...(push?.blockers ?? []), ...(fix?.blockers ?? [])].find((b) => b.startsWith('claude not authenticated'));
+  if (auth && head !== `NOT PUSHED: ${auth}`) out.push(`PREFLIGHT BLOCKER: ${auth}`);
+  out.push(...describeStatus(status, i.nowMs));
   const f = describeFix(fix);
   if (f.length) out.push(...f);
   else if (status?.state === 'red' && status.unrecorded.length) {
