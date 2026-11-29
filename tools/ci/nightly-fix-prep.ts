@@ -142,7 +142,10 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
     }
     if (add.code !== 0) return stepWhy('git worktree add', add);
     let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
-    if (inst.code !== 0 && !inst.timedOut) inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+    if (inst.code !== 0 && !inst.timedOut) {
+      rmSync(join(wt, 'node_modules'), { recursive: true, force: true }); // a half-written tree (ENOSPC, killed install) of a reused worktree would fail every later night: retry from a clean one
+      inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+    }
     return inst.code === 0 ? '' : stepWhy('pnpm install', inst);
   };
 

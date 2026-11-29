@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fix, type FixDeps } from '../../tools/ci/nightly-fix';
@@ -54,6 +54,28 @@ describe('nightly-fix prep failure reason', () => {
     fix(wrap((l) => (l.includes('pnpm install') ? { code: 1, stderr: 'ERR_PNPM_X' } : undefined)), false, {});
     expect(calls.filter((c) => c.includes('pnpm install'))).toHaveLength(2);
     expect(status().blockers.join(' ')).toContain('pnpm install exit 1: ERR_PNPM_X');
+  });
+  it('a failed install wipes a half-written node_modules before its one retry', () => {
+    writeRed();
+    const d = deps();
+    let n = 0;
+    let leftover: boolean | undefined;
+    fix({
+      ...d,
+      run: (cmd, args, cwd, env, timeout) => {
+        if (![cmd, ...args].join(' ').includes('pnpm install')) return d.run(cmd, args, cwd, env, timeout);
+        n += 1;
+        if (n === 1) {
+          mkdirSync(join(cwd, 'node_modules'), { recursive: true });
+          writeFileSync(join(cwd, 'node_modules', 'half'), 'x');
+          return { code: 1, stdout: '', stderr: 'ENOSPC' };
+        }
+        leftover = existsSync(join(cwd, 'node_modules', 'half'));
+        return { code: 0, stdout: '', stderr: '' };
+      },
+    }, false, {});
+    expect(n).toBeGreaterThanOrEqual(2);
+    expect(leftover).toBe(false);
   });
   it('a flaky install that passes on the retry does not block', () => {
     writeRed();
