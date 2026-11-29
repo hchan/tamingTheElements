@@ -44,7 +44,7 @@ export function heroDrillSteps(hero: CharacterId): readonly TutorialStep[] {
     if (!lesson || !id || !which) return;
     steps.push({ id, scene: stage, title: `Drill ${String(steps.length + 1)}: ${lessonName(hero, box)}`, prompt: `${lesson.line} Try: ${lesson.tip}`, target: { kind: 'ability', which } });
   });
-  steps.push({ id: 'super', scene: stage, title: `Drill ${String(steps.length + 1)}: Super`, prompt: 'Landing hits fills the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } });
+  steps.push({ id: 'super', scene: stage, title: `Drill ${String(steps.length + 1)}: Super`, prompt: 'Landing hits fill the Super bar. When the Super slot lights up, press it.', target: { kind: 'super' } });
   return steps;
 }
 
