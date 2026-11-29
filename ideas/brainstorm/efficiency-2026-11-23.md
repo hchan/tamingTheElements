@@ -116,3 +116,5 @@ Remaining, and why no builder slice was taken (each needs a shared file, a coord
 6. List-only leftovers: refresh e2e-durations.json after green runs, auto-close needs-human nightly reports after a later green run, vitest `isolate: false` for core, slow-tier ranking.
 
 Progress 2026-11-28: moved back to brainstorm; planner dry run only, nothing built and no active branch.
+
+Progress (2026-11-28, ideas hygiene): d162b902b merged the efficiency plan only. Remains: the numbered Remaining items in the Plan section.

@@ -27,3 +27,5 @@ Status (2026-11-28 repo-side audit): steps 2-4 are built and unit-tested: `tools
 Remaining, all needing a real PC run or the coordinator: (1) `pnpm e2e:flake --repeat 20` on the current reds; (2) coordinator creates `.claude/flake-nightly.on` after a dry-run night looks right and adds the CLAUDE.md etiquette line.
 
 Progress 2026-11-28: moved back to brainstorm; plan only, ledger, slice picker and nightly slot not started, no active branch.
+
+Progress (2026-11-28, ideas hygiene): b301b4e20 merged ledger, hunt and nightly-flake tooling. Remains: the 20x repeat on current reds and enabling the nightly slice (PC/coordinator).
