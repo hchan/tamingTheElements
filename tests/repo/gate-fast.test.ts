@@ -19,6 +19,15 @@ describe('gate-fast planSteps', () => {
     expect(p.chain.map((s) => s.name)).toEqual(['test:dom', 'test:core', 'test:repo']);
     expect(p.chain[1]?.args).toContain('main');
   });
+  it('runs the ideas link and queue tests by name only when a file under ideas/ changed', () => {
+    const withIdeas = planSteps(['ideas/brainstorm/x.md'], 'HEAD~1', []).chain;
+    const step = withIdeas.find((s) => s.name === 'test:ideas');
+    expect(step?.args).toEqual(expect.arrayContaining(['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts']));
+    expect(withIdeas.findIndex((s) => s.name === 'test:ideas')).toBeLessThan(withIdeas.findIndex((s) => s.name === 'test:repo'));
+    for (const c of [['docs/x.md'], ['src/ui/a.ts'], ['tests/repo/ideas-links.test.ts']]) {
+      expect(planSteps(c, 'HEAD~1', []).chain.some((s) => s.name === 'test:ideas')).toBe(false);
+    }
+  });
   it('caches eslint per worktree under the gitignored .scratch and typechecks incrementally', () => {
     const args = planSteps(['src/ui/a.ts'], 'HEAD~1', ['src/ui/a.ts']).parallel[0]?.args ?? [];
     expect(args).toContain('--cache');
