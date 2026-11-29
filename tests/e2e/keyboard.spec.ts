@@ -15,10 +15,11 @@ async function activeText(page: Page): Promise<string> {
 }
 
 /** Tabs until the focused control's text starts with `text`; fails rather than looping forever. */
-async function tabTo(page: Page, text: string, max = 40): Promise<void> {
+async function tabTo(page: Page, text: string, max = 40, exact = false): Promise<void> {
   for (let i = 0; i < max; i++) {
     await page.keyboard.press('Tab');
-    if ((await activeText(page)).startsWith(text)) return;
+    const now = await activeText(page);
+    if (exact ? now === text : now.startsWith(text)) return;
   }
   throw new Error(`Tab never reached "${text}" in ${String(max)} presses (last: "${await activeText(page)}")`);
 }
@@ -97,7 +98,8 @@ test.describe('keyboard-only menu navigation', () => {
       const stops = await page.locator(
         '#menu :is(a[href],button:not([disabled]),input:not([disabled]),select,textarea,summary,[tabindex]:not([tabindex="-1"]))',
       ).count();
-      await tabTo(page, 'Back', stops + 2); // +2: the BODY stop and one spare; a real trap never reaches Back
+      // Exact match: the Help sections each carry a "Back to top, from ..." button that startsWith('Back') also matched; Enter on it scrolls and never leaves (the 2026-11-29 nightly red).
+      await tabTo(page, 'Back', stops + 2, true); // +2: the BODY stop and one spare; a real trap never reaches Back
       await page.keyboard.press('Enter');
       await waitForRoute(page, '#main');
     });
