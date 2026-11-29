@@ -41,11 +41,9 @@ for (const [label, cmd] of [['light', LIGHT], ['super', SUPER]] as const) {
       landed = (await hpOf(page, f.id)) < start;
     }
     expect(landed, 'the blow landed').toBe(true);
-    let tick = 0;
     for (const [t, n] of AFTER) {
       if (n > 0) await page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
-      tick = t;
-      await shot(page, info, `burst-${label}-t${String(tick).padStart(2, '0')}`);
+      await shot(page, info, `burst-${label}-t${String(t).padStart(2, '0')}`);
     }
     expect(errors).toEqual([]);
   });
