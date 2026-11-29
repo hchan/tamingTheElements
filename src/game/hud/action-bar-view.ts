@@ -160,7 +160,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.drawHeaders(g, grouped?.headers ?? []);
     if (!this.mirror) {
       this.drawHint(bar?.tick ?? 0);
-      this.drawStun(extras);
+      this.drawStun(extras, this.slots.some((s) => s.kind === 'swap'));
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -358,8 +358,8 @@ export class ActionBarView extends ActionBarSlotArt {
   }
 
   /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
-  private drawStun(extras: ArcadeBar | undefined): void {
-    const line = stunLine(extras);
+  private drawStun(extras: ArcadeBar | undefined, hasTag: boolean): void {
+    const line = stunLine(extras, hasTag);
     if (line === undefined) {
       this.stunText?.setVisible(false);
       return;

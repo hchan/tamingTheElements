@@ -13,6 +13,8 @@ describe('stunLine', () => {
   it('names a stun, with the tag lock when the tag slot is stunned (2v2)', () => {
     expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s', stunTicks: 30 })).toBe('Stunned 0.6s: tag and actions locked');
     expect(stunLine({ ...base, runBlock: 'stunned' })).toBe('Stunned: actions locked');
+    // 1v1 has no Tag slot: the line must not mention it.
+    expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s', stunTicks: 30 }, false)).toBe('Stunned 0.6s: actions locked');
   });
   it('names a Snag root', () => {
     expect(stunLine({ ...base, runBlock: 'rooted' })).toBe("Rooted: can't run");
