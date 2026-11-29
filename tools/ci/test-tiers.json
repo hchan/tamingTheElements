@@ -101,6 +101,7 @@
     "online-quick.spec.ts": "P0",
     "online-lobby-live.spec.ts": "P1",
     "online-result.spec.ts": "P0",
+    "online-p2-action-bar.spec.ts": "P1",
     "own-element-fx.spec.ts": "P1",
     "pad-deadzone.spec.ts": "P1",
     "pause-menu.spec.ts": "P0",

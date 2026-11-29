@@ -178,14 +178,14 @@ test("online player 2 action bar shows the P2 hero's abilities, not P1's", async
   const { a, b } = await startMatch(browser, { ticks: 3000 });
   const read = (p: Page): Promise<BarRead> =>
     p.evaluate<BarRead>(`(() => { const h = window.__TTE__; return { side: h.net()?.side ?? -1, slots: JSON.stringify(h.arena.actionSlots().map((s) => [s.cmd, s.kind, s.label, s.sprite, s.note])), heroes: h.arena.heroLabels() }; })()`);
-  for (const p of [a, b]) await expect.poll(async () => (await read(p)).slots.length, { timeout: 30_000 }).toBeGreaterThan(10);
+  for (const p of [a, b]) await expect.poll(async () => (await read(p)).slots.length, { timeout: 30_000, message: 'the action bar shows its slots' }).toBeGreaterThan(10);
   const ra = await read(a);
   const rb = await read(b);
   console.log('P1', JSON.stringify(ra));
   console.log('P2', JSON.stringify(rb));
   expect(ra.side).toBe(0);
   expect(rb.side).toBe(1);
-  await a.screenshot({ path: 'test-results/online-p1-bar.png' });
-  await b.screenshot({ path: 'test-results/online-p2-bar.png' });
+  await a.screenshot({ path: '.scratch/online-p1-bar.png' });
+  await b.screenshot({ path: '.scratch/online-p2-bar.png' });
   expect(rb.slots).not.toBe(ra.slots);
 });
