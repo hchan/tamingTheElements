@@ -40,7 +40,7 @@ export function seasonId(isoDate: string): string | null {
   if (!m) return null;
   const month = Number(m[2]);
   if (month < 1 || month > 12) return null;
-  return `${m[1]}-S${Math.floor((month - 1) / 3) + 1}`;
+  return `${m[1] ?? ''}-S${String(Math.floor((month - 1) / 3) + 1)}`;
 }
 
 /** Rating carried into a new season (soft reset toward the start). */
@@ -74,5 +74,5 @@ export function recordMatch(rec: LadderRecord, season: string, opponent: number,
 
 /** Read-only text for a profile line, e.g. "Rating 1516 (3-1)". */
 export function ratingLine(rec: LadderRecord): string {
-  return `Rating ${rec.rating} (${rec.wins}-${rec.losses})`;
+  return `Rating ${String(rec.rating)} (${String(rec.wins)}-${String(rec.losses)})`;
 }
