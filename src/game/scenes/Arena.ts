@@ -38,6 +38,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
 
 import { type Announcer, LowHealthWatch } from '../a11y/announcer';
+import { togglePause } from './arena-pause';
 import type { PauseDialog } from '../a11y/pause-dialog';
 import { SwapFeedback } from './swap-feedback';
 import { mountArenaInput } from './arena-input';
@@ -379,16 +380,8 @@ export class Arena extends Phaser.Scene {
   }
 
   private togglePause(): void {
-    const driver = this.driver;
     // A shared online match cannot be paused by one side.
-    if (!driver || this.ended || this.session) return;
-    if (driver.isPausedFor('user')) driver.resume('user');
-    else driver.pause('user');
-    // A key held across the dialog must not replay on resume.
-    this.keyboard?.releaseAll();
-    this.second?.releaseAll();
-    if (driver.isPausedFor('user')) this.pauseDialog?.open();
-    else this.pauseDialog?.close();
+    togglePause({ driver: this.driver, ended: this.ended, online: !!this.session, keyboard: this.keyboard, second: this.second, dialog: this.pauseDialog });
   }
 
   override update(): void {
