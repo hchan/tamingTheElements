@@ -1,0 +1,27 @@
+---
+status: idea
+added: 2026-11-29
+---
+
+# Long function splits: redo on main (sim: no | size: small per slice)
+
+Stale `wt-long-*` branches split long functions, but their bases are old and the diffs conflict with current main, so they cannot be merged as they are. The split still applies; redo each on main as its own small slice (one function, one file group, no behaviour change). The branch only shows how the split was cut; do not cherry-pick. Related backlog (merge, not redo): [merge-fx-view-splits](merge-fx-view-splits.md), [merge-long-app-splits](merge-long-app-splits.md). No existing idea covers these redos (grepped ideas/ for the function names and `wt-long`).
+
+Line counts are measurements on main 8fbb5b9f2 (opening `{` of the function line to its closing `}` at column 0, by awk). None touch src/core, goldens or shared files.
+
+## Slices (function, file, lines now, old branch, slice)
+- OPEN slice: mountWeatherView, src/game/fx/weather-view.ts (file 464), 314 lines; wt-long-fx10 and wt-long-tools8; conflicts with the SKY badge change 1a69da69a. Slice: re-cut on top of the SKY badge, pulling sky, particle and badge painting into helpers beside weather-view.ts.
+- OPEN slice: mountTerrainView, src/game/fx/terrain-view.ts (file 394), 338 lines; wt-long-views4. Slice: extract body tracker, near marking, chip layout and fade helpers.
+- OPEN slice: mountCcView, src/game/fx/cc-view.ts (file 436), 356 lines; wt-long-fx4. Slice: extract per-status painters out of the mount closure.
+- OPEN slice: mountHazardView, src/game/fx/hazard-view.ts (file 371), 224 lines; wt-long-fx6. Slice: extract the per-hazard draw and update helpers.
+- OPEN slice: echo-afterimage split, mountEchoAfterimage in src/game/fx/echo-afterimage.ts (file 159), 99 lines; wt-long-fx16. Slice: pull the ghost pool and placement into helpers.
+- OPEN slice: spark pool split, src/game/fx/phaser-fx-sink.ts (file 225, SPARK_POOL 64); wt-long-fx8. Slice: move the pooled spark dots and their update listener into their own module.
+- OPEN slice: paintKfx extraction, wt-long-fx9. No `paintKfx` symbol exists on main (measured: `grep -rn paintKfx src tools` is empty), so first read the branch diff to find which main function it targets, then extract.
+- OPEN slice: idleLines, src/game/fx/idle-aura.ts (file 328), 75 lines; wt-long-fx15. Slice: split per-element line generation out of idleLines (idle-aura tests call it directly, keep its signature).
+- OPEN slice: mountOnlineChat, src/game/app/online-chat.ts (file 234), 122 lines; wt-long-app17. Slice: extract view wiring and send/receive handlers.
+- OPEN slice: firstRunHint, src/game/app/first-run-hint.ts (file 352), 112 lines; wt-long-app16. Slice: extract card build and dismiss logic (css test and dom tests pin the markup).
+- OPEN slice: mountTutorial, src/game/app/tutorial.ts (file 185), 131 lines; wt-long-app5. Slice: extract step rendering and navigation.
+- OPEN slice: renderSmooth, tools/assets/bake-rig-smooth.ts (file not counted), 133 lines; wt-long-misc12. Slice: split sampling, part placement and compositing; bake output must stay byte-identical.
+
+## Acceptance per slice
+Same behaviour: the function's existing tests pass unchanged, `pnpm gate:fast` green, no function over about 100 lines after the split where practical.
