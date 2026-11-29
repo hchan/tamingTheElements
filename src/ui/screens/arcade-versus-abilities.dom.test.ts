@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { arcadePickView } from './arcade-versus';
+import { ARCADE_SNAG_SLOT } from '@core/menu-index';
 import { ABILITY_NAMES, ALL_ABILITIES, CHARACTERS, type CharacterId } from '@core/index';
 
 afterEach(() => {
@@ -34,5 +35,27 @@ describe('Versus slot card abilities, from the real roster data', () => {
     expect(chips.length).toBeGreaterThan(0);
     expect(chips.join(' ')).not.toMatch(/\?\)/);
     expect(document.getElementById('arcadePick')?.textContent ?? '').not.toMatch(/capture|classic|ruleset|arcade/i);
+  });
+
+  it("the panel of the focused hero lists that hero's abilities, and follows hover", () => {
+    document.body.append(
+      arcadePickView({
+        races: HEROES.map((h): CharacterId => h.id),
+        levels: [{ value: '1', label: 'Level 1' }],
+        current: { player: HEROES[0]?.id ?? 'lavax', enemy: HEROES[1]?.id ?? 'lavax', level: '1', size: '1', mode: 'ai' },
+        onStart: vi.fn(),
+      }),
+    );
+    const names = (): string[] => [...document.querySelectorAll('.heroPanel .heroAbilityName b')].map((e) => e.textContent);
+    const expectedFor = (id: string): string[] =>
+      (CHARACTERS.find((c) => c.id === id)?.abilities ?? []).flatMap((aid, slot) => (slot === ARCADE_SNAG_SLOT[id as CharacterId] ? ['Snag'] : (ABILITY_NAMES.get(aid) ?? [])));
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('.heroTile')];
+    const current = tiles.find((t) => t.getAttribute('aria-current') === 'true');
+    expect(names()).toEqual(expectedFor(current?.dataset['hero'] ?? ''));
+    const other = tiles.find((t) => t !== current);
+    other?.dispatchEvent(new Event('pointerenter'));
+    expect(names().length).toBeGreaterThan(0);
+    expect(names()).toEqual(expectedFor(other?.dataset['hero'] ?? ''));
+    expect(document.querySelector('.heroPanel')?.textContent ?? '').not.toMatch(/capture|classic|ruleset|arcade/i);
   });
 });
