@@ -5,6 +5,7 @@ import {
   CC_FRAMES, CC_GYRE_COLOR, CC_LINE_STRIDE, CC_LOOKS, CC_TIER_CAPS, CcLineKind, CcTracker, MAX_CC_PARTS_TOTAL, MAX_CC_SEGS_TOTAL, ccParts,
   ccReleaseParts, makeCcOut, makeRead, releaseTicks, type CcKindOrNone, type CcRead, type CcRelease,
 } from './cc-fx';
+import { shareCcTracker } from './cc-share';
 import { FlashGate } from './flash-gate';
 import { hash01, mute } from './grim-fx';
 import type { IdleTier } from './idle-aura';
@@ -149,6 +150,7 @@ export function mountCcView(
   pos: () => number = alpha,
 ): (events: readonly SimEvent[]) => void {
   const tracker = new CcTracker(SLOTS);
+  shareCcTracker(arena, tracker);
   const gate = new FlashGate();
   const out = makeCcOut(CC_TIER_CAPS.full.parts, CC_TIER_CAPS.full.segs);
   const read: CcRead = makeRead();
