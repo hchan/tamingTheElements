@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { barFill, elementCue, elementGlyph, fillSegments, fraction, shade } from './bars';
+import { barFill, benchBar, elementCue, elementGlyph, fillSegments, fraction, mainBar, shade, sideOffset } from './bars';
 
 describe('fraction', () => {
   it('is value over max, clamped to 0..1', () => {
@@ -60,5 +60,21 @@ describe('barFill mirror (P2 drains toward the outer edge)', () => {
     expect(f.restX).toBe(120);
     expect(fillSegments(m, f, [10, 10])).toEqual([[190, 200], [170, 180], [150, 160]]);
     expect(fillSegments(g, barFill(g, 50, 100, 80), null)).toEqual([[100, 150]]);
+  });
+});
+
+describe('Classic mainBar and benchBar stay left-anchored for both teams (legacy topHUD, PARITY U10)', () => {
+  it('neither bar sets mirror, and the fill grows from minX on the right half too', () => {
+    for (const team of [0, 1]) {
+      const x = sideOffset(team);
+      for (const g of [mainBar(x), benchBar(x, 0), benchBar(x, 2)]) {
+        expect(g.mirror).toBeUndefined();
+        const f = barFill(g, 50, 100, 100);
+        expect(f.startX).toBe(g.minX);
+        expect(f.curX).toBeGreaterThan(g.minX);
+        expect(f.curX).toBeLessThan(g.maxX);
+      }
+    }
+    expect(barFill(mainBar(sideOffset(1)), 50, 100, 100).curX).toBe(760 + 220);
   });
 });
