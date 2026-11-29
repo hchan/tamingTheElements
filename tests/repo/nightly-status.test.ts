@@ -122,6 +122,23 @@ describe('failed list covers every failed test', () => {
   });
 });
 
+describe('nightly report lists every failure (counts agree with the list)', () => {
+  it('collapsed repeats keep their multiplicity and each line carries its known-red status', () => {
+    const rep = { file: 'responsive.spec.ts', title: 'fits' };
+    const failed = [...Array.from({ length: 8 }, () => rep), { file: 'w.spec.ts', title: 'sky' }];
+    const st = finishStatus(pendingStatus(SHA, 'raw-1', '2026-11-29T06:00:00Z'), 1, { passed: 1, failed, flaky: [] }, [{ file: 'tests/e2e/w.spec.ts', titleIncludes: 'sky' }], '2026-11-29T07:00:00Z', 'PC');
+    const out = describeStatus(st, Date.parse('2026-11-29T08:00:00Z'));
+    expect(out[0]).toContain('9 failed in 2 listed specs, 8 not recorded as known-red');
+    expect(out.join('\n')).toContain('[NEW] responsive.spec.ts: fits (x8)');
+    expect(out.join('\n')).toContain('[known-red] w.spec.ts: sky');
+    expect(out.join('\n')).not.toContain('WARNING: 9 failures counted');
+  });
+  it('warns when the list is shorter than the counts', () => {
+    const st = { ...finishStatus(pendingStatus(SHA, 'raw-1', 's'), 1, { passed: 0, failed: [{ file: 'a', title: 'x' }], flaky: [] }, [], 'f', 'PC'), counts: { total: 9, passed: 0, failed: 9, flaky: 0, skipped: 0, knownRed: 0 } };
+    expect(describeStatus(st, 0).join('\n')).toContain('WARNING: 9 failures counted but 1 listed');
+  });
+});
+
 describe('duration and counts', () => {
   const prev = pendingStatus(SHA, 'raw-1', '2026-11-19T22:00:00Z');
   const res = { passed: 1465, failed: [{ file: 'a', title: 'x' }, { file: 'b', title: 'y' }, { file: 'c', title: 'z' }], flaky: Array.from({ length: 9 }, (_, i) => ({ file: 'f', title: String(i) })), skipped: 3 };
