@@ -1,0 +1,11 @@
+---
+status: idea
+added: 2026-11-29
+sim: no
+size: S
+blocked-by: none
+---
+
+# Headless hit-stop and shake: real assertions
+
+In `tests/e2e/headless-fixed-tick-shots.spec.ts` the hit-stop test only checks that the sim holds, and the shake test only that the probe returns a boolean. Assert the view-clock hold during hit-stop, and a nonzero camera offset when shake is on.
