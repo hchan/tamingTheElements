@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -10,3 +10,5 @@ Seen in headless fight shots (details in `visual-evidence-1129.md`, branch `work
 Options: a per-hero rim-light entry, a floor tint adjustment, or art tweaks.
 
 Acceptance: before/after real-game screenshots of both fights.
+
+Shipped: commit d73937b3f on main.
