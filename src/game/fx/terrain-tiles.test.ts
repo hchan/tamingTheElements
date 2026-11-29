@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BORDER_CORNER_BASE, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
+import { BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -46,7 +46,9 @@ describe('tileGrid', () => {
 describe('floor contrast per stage', () => {
   it('lowers the air stage (4) only: fainter details and a veil over the painted floor', () => {
     expect(tileDetailAlpha(4)).toBeLessThan(0.6);
-    expect(floorVeilAlpha(4)).toBeGreaterThan(0.2);
+    expect(floorVeilAlpha(4)).toBe(0.5); // picked from .scratch/terrain-tuning shots (0 / 0.32 / 0.5): fighters and patch rings read best
+    expect(BORDER_STRENGTH).toBe(0.34);
+    expect(BORDER_FADE).toBe(14);
     for (const s of [1, 2, 3]) {
       expect(tileDetailAlpha(s)).toBe(1);
       expect(floorVeilAlpha(s)).toBe(0);
