@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseArgs } from '../../tools/ci/merge-queue';
-import { cheapCheckSteps, flagExists, isFrozen, OPTIMISTIC_FLAG, postMergeMode } from '../../tools/ci/merge-queue-pure';
+import { cheapCheckSteps, ratchetTestsFor, flagExists, isFrozen, OPTIMISTIC_FLAG, postMergeMode } from '../../tools/ci/merge-queue-pure';
 
 const safe = ['src/ui/menu.ts', 'docs/x.md'];
 const base = { flagOn: true, frozen: false, fix: false, changed: safe };
@@ -45,6 +45,14 @@ describe('optimistic merge switch', () => {
   it('cheap check is typecheck plus eslint of existing changed source files', () => {
     expect(cheapCheckSteps(['a.ts', 'gone.ts', 'b.md'], (p) => p !== 'gone.ts')).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'a.ts']]);
     expect(cheapCheckSteps(['b.md'], () => true)).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise']]);
+  });
+  it('cheap check adds only the repo ratchets relevant to the changed paths', () => {
+    expect(ratchetTestsFor(['tests/e2e/x.spec.ts'])).toEqual(expect.arrayContaining(['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts']));
+    expect(ratchetTestsFor(['src/game/a.ts'])).toEqual(['tests/repo/file-size.test.ts']);
+    expect(ratchetTestsFor(['docs/REPO-MAP.md'])).toEqual(['tests/repo/repo-map.test.ts']);
+    expect(ratchetTestsFor(['docs/x.md', 'tools/a.ts'])).toEqual([]);
+    const steps = cheapCheckSteps(['tests/e2e/x.spec.ts'], () => false);
+    expect(steps[steps.length - 1]).toEqual(expect.arrayContaining(['vitest', '--project', 'repo', 'tests/repo/test-tiers.test.ts']));
   });
   it('parses --fix', () => {
     expect(parseArgs(['--fix', 'b', 's'])?.fix).toBe(true);
