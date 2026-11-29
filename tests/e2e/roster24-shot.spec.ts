@@ -70,6 +70,7 @@ const CASTS = [
 
 for (const c of CASTS) {
   test(`${c.hero} ${c.name}: cast shots, no page errors`, async ({ page }, testInfo) => {
+    test.slow(); // SwiftShader FX plus 3 canvas shots hit the 60 s cap under load (varying heroes), so triple it
     const errors = collectErrors(page);
     const frames = (): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
     await page.goto(`${START}&ff=arcade,roster24#arcade`);
