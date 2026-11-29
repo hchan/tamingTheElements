@@ -30,7 +30,7 @@ describe('tests/** stay DOM-free', () => {
     const offenders: string[] = [];
     for (const f of files) {
       for (const m of readFileSync(resolve(root, f), 'utf8').matchAll(IMPORT)) {
-        const target = m[1]!.replace(/^(\.\.\/)+/, '');
+        const target = (m[1] ?? '').replace(/^(\.\.\/)+/, '');
         if (!SAFE.has(target)) offenders.push(`${f} imports ${target}`);
       }
     }
