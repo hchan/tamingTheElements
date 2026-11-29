@@ -11,7 +11,7 @@ Line counts are measurements on main 8fbb5b9f2 (opening `{` of the function line
 
 ## Slices (function, file, lines now, old branch, slice)
 - OPEN slice: mountWeatherView, src/game/fx/weather-view.ts (file 464), 314 lines; wt-long-fx10 and wt-long-tools8; conflicts with the SKY badge change 1a69da69a. Slice: re-cut on top of the SKY badge, pulling sky, particle and badge painting into helpers beside weather-view.ts.
-- OPEN slice: mountTerrainView, src/game/fx/terrain-view.ts (file 394), 338 lines; wt-long-views4. Slice: extract body tracker, near marking, chip layout and fade helpers.
+- DONE slice: mountTerrainView, src/game/fx/terrain-view.ts (file 394), 338 lines; wt-long-views4. Slice: extract body tracker, near marking, chip layout and fade helpers. Done 2026-11-29: createBodyTracker, markNear, layoutChipLabels, fadeChips (338 to 223 lines; still over 120, stays grandfathered).
 - OPEN slice: mountCcView, src/game/fx/cc-view.ts (file 436), 356 lines; wt-long-fx4. Slice: extract per-status painters out of the mount closure.
 - OPEN slice: mountHazardView, src/game/fx/hazard-view.ts (file 371), 224 lines; wt-long-fx6. Slice: extract the per-hazard draw and update helpers.
 - OPEN slice: echo-afterimage split, mountEchoAfterimage in src/game/fx/echo-afterimage.ts (file 159), 99 lines; wt-long-fx16. Slice: pull the ghost pool and placement into helpers.
