@@ -63,3 +63,11 @@ describe('disk-guard failure reasons', () => {
     expect(run('ok', 'true')).toBe('done: ok\n');
   });
 });
+
+describe('coordinator tick points at the in-repo disk guard', () => {
+  it('coordinator-loop.md calls tools/ci/disk-guard-tick.sh and not the claudetmp copy', () => {
+    const doc = readFileSync(join(process.cwd(), '.claude/rules/coordinator-loop.md'), 'utf8');
+    expect(doc).toContain('sh tools/ci/disk-guard-tick.sh');
+    expect(doc).not.toMatch(/run[^.\n]*~\/claudetmp\/disk-guard\.sh/);
+  });
+});
