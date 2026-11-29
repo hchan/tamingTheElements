@@ -25,4 +25,5 @@ Next step: D1 part 2 view hook in weather-particles-view.ts; then D2 overlays, D
 Files: src/game/**/weather-particles-view.ts, weather overlay code, Help screen. Size M. Sim-blocked: no (view-only first). Shared files: none.
 
 ## Shipped
+- 2026-11-28 (weather-particles-view hook): already wired; `createWeatherParticles` is called by weather-view.ts and ambient-weather-view.ts. Pinned by new tests in weather-particles-view.test.ts (set/no-op/clear, reduced motion makes none, fade and freeze reach every emitter). Remaining: haze blur in real WebGL screenshot.
 - 2026-11-28 (D5 Help text): Help lesson "Changing sky" (src/ui/screens/help-guide.ts) says weather changes during a fight and to watch the SKY badge. Test in help-guide.test.ts. Remaining: overlays, badge, sim phase 2.
