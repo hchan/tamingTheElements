@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { EntityFlag, SimEventKind, type RenderCharacter, type RenderArcade, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
+import { SimEventKind, type RenderCharacter, type RenderArcade, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import { poseHoldMs } from '../fx/hit-feel';
 import { smoothKindForDef } from '../fx/ability-smooth';
 import { PoseVfx } from './pose-vfx';
@@ -7,7 +7,6 @@ import { tagEntryOf } from './tag-entry';
 import { CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
 import { FX_ELEMENTS } from './pose-vfx-math';
 import { createFrameResolver, generatedSheets, walkTime, type FrameResolver, type SheetFrame } from '../assets/sheet-frames';
-import type { Action } from '../assets/sheet-spec';
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
 import { idleLookOf } from '../platform/idle-look';
@@ -27,6 +26,7 @@ import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
 import { drawnCharacters } from './pose-probe';
+import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, GUARD_ROW_MS, HURRICANE_REPEAT_MS, KIND_ACTION, LUNGE_HOLD_MS, SUPER_CHARGE_MS } from './pose-layer-consts';
 export type { PoseState, SheetDrawn };
 
 /**
@@ -40,19 +40,6 @@ export type { PoseState, SheetDrawn };
  * shake decays instead of stopping dead. View only: nothing here reads or writes sim state, one `postupdate` listener,
  * a fixed pool of ghost Images, no allocation per frame; everything goes with the Arena.
  */
-
-const SUPER_CHARGE_MS = 700;
-const CHARGE_MS = 220;
-const DEAD_OR_BENCHED = EntityFlag.benched | EntityFlag.dead;
-/** Sheet row for each transient `PoseKind`. */
-const KIND_ACTION: readonly Action[] = ['idle', 'cast', 'hurt', 'dash', 'tagIn', 'victory'];
-const GUARD_ROW_MS = 140;
-/** Render-only extra pose hold when a lunge connects (ms), on top of the strength hold. */
-const LUNGE_HOLD_MS = 25;
-/** A second hit from the same Hurricane within this wall-ms gap is a repeat pulse (pulses come every 500 ms): no pose hold. */
-const HURRICANE_REPEAT_MS = 1500;
-/** Distance (px) between lunge afterimages. */
-const AFTER_GAP_PX = 16;
 
 export interface PoseLayerDeps {
   readonly scene: Phaser.Scene;
