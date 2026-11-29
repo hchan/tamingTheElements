@@ -113,10 +113,12 @@ export function dryReport(n: number): string[] {
 
 /** Kinds no coordinator builder can take (backend/relay session, owner, art session); `pool:check --next --all` shows them. */
 export const NON_BUILDER_KINDS: ReadonlySet<string> = new Set(['relay', 'owner', 'art']);
-export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'non-builder';
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'non-builder';
 const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
+/** Front matter or body `sim: yes` line (also `... | sim: yes | ...`): a sim-bound brief, hidden from `--next` unless `--all`. */
+export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text);
 export function hasBlockedBy(text: string): boolean {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
@@ -130,8 +132,9 @@ export function partitionNext(
   isGated: (slug: string) => boolean = () => false,
   isBlocked: (slug: string) => boolean = () => false,
   showAll = false,
+  isSimYes: (slug: string) => boolean = () => false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'non-builder': 0 } };
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, 'non-builder': 0 } };
   for (const c of cands) {
     if (isDone(c.slug)) out.hidden.done++;
     else if (isGated(c.slug)) out.hidden.gated++;
@@ -140,6 +143,7 @@ export function partitionNext(
     else if (GEMS_SLUG.test(c.slug)) out.hidden.gems++;
     else if (c.cls === 'art') out.hidden.art++;
     else if (isBlocked(c.slug)) out.hidden.blocked++;
+    else if (!showAll && isSimYes(c.slug)) out.hidden['sim-yes']++;
     else if (!showAll && c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) out.hidden['non-builder']++;
     else out.shown.push(c);
   }
@@ -206,7 +210,8 @@ export function allFilesTouchedSince(files: readonly string[], since: string, gi
   return files.every((f) => git(['log', '-1', '--format=%H', `--since=${since}T00:00:00`, 'main', '--', f]).trim() !== '');
 }
 
-const STOP_NOTE = /HARD STOP|\bblocked\b|already on main/i;
+/** Also a Progress line starting `done` (after an optional date) or `view-only slice done`; `DONE slice:` lines are handled by slicesFinished. */
+const STOP_NOTE = /HARD STOP|\bblocked\b|already on main|view-only slice (?:is )?done|^[-*\s]*(?:\d{4}-\d{2}-\d{2}\s+)?done\b(?!\s+slice)/i;
 /** A last builder's `## Progress` section saying HARD STOP, blocked or already on main: hide the idea from `--next`. Returns the matching line. */
 export function progressStop(text: string): string | undefined {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);

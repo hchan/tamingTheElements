@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -40,7 +40,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'non-builder': 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, 'non-builder': 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -53,6 +53,30 @@ describe('pool:check --next filtering', () => {
     const p = partitionNext([c('a', 'small'), c('b', 'sim')], () => false, false);
     expect(p.shown).toHaveLength(2);
     expect(hiddenLine(p.hidden)).toBe('hidden 0');
+  });
+});
+
+describe('sim: yes and done-progress hiding', () => {
+  const c = (slug: string) => ({ slug, cls: 'sim' as const });
+  it('hasSimYes reads sim: yes lines, also inside a pipe line', () => {
+    expect(hasSimYes('---\nsim: yes\n---\n# x')).toBe(true);
+    expect(hasSimYes('---\nsize: S | Sim: yes\n---\n')).toBe(true);
+    expect(hasSimYes('sim: no')).toBe(false);
+    expect(hasSimYes('# x\nthe sim: yes is prose?')).toBe(false);
+  });
+  it('hides sim-yes ideas without a hold, but --all shows them', () => {
+    const yes = (s: string) => s === 'b';
+    const p = partitionNext([c('a'), c('b')], () => false, false, () => false, () => false, false, yes);
+    expect(p.shown.map((x) => x.slug)).toEqual(['a']);
+    expect(hiddenLine(p.hidden)).toBe('hidden 1: 1 sim-yes');
+    expect(partitionNext([c('a'), c('b')], () => false, false, () => false, () => false, true, yes).shown).toHaveLength(2);
+  });
+  it('hides ideas whose Progress says done or view-only slice done', () => {
+    const t = (n: string) => `---\nstatus: idea\n---\n# x\n## Progress\n- 2026-11-29 ${n}\n`;
+    expect(finishedReason('x', t('done, merged'), [])).toContain('done');
+    expect(finishedReason('x', t('view-only slice done'), [])).toContain('view-only');
+    expect(finishedReason('x', t('undone work remains'), [])).toBeUndefined();
+    expect(finishedReason('x', '# x\n## Progress\n- DONE slice: a\n- OPEN slice: b\n', [])).toBeUndefined();
   });
 });
 
