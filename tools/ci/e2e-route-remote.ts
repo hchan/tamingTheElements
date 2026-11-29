@@ -75,7 +75,7 @@ export interface Deps {
   out: { write(c: string | Buffer): unknown };
   err: { write(c: string | Buffer): unknown };
   follow?: pc.FollowOpts;
-  /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily. */
+  /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily (the real queueClient provides `ahead`). */
   queue?: QueueClient & {
     /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
     ahead?(rawId: string): Promise<number>;
