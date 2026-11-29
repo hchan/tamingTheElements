@@ -23,7 +23,6 @@
     "src/game/hud/round-view.ts",
     "src/game/hud/tag-view.ts",
     "src/game/platform/storage/idb-save-store.ts",
-    "src/game/scenes/Arena.ts",
     "src/game/views/pose-layer.ts",
     "src/ui/screens/garrison.ts",
     "src/ui/screens/key-bindings.ts",
