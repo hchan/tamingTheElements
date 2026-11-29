@@ -56,6 +56,10 @@ describe('arcadePickView (DOM)', () => {
     expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeStage']);
     expect(opts.contains(mode)).toBe(false);
+    // One grid holds all four rows (Who plays first), so CSS can align them as two columns with one label width.
+    const grid = document.getElementById('arcadeOptsGrid') as HTMLElement;
+    expect(grid.classList.contains('vsOptGrid')).toBe(true);
+    expect([...grid.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeStage']);
     const help = document.getElementById('arcadeLocalHelp') as HTMLDetailsElement;
     expect(help.tagName).toBe('DETAILS');
     expect(help.open).toBe(false);
