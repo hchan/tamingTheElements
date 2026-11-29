@@ -14,6 +14,8 @@ all three below are only imported by their own tests. The lobby is mounted from 
 `mountLobby`, and `startLive()` ~l.346 via `startQuickLobby` in `online-lobby-link.ts`). Wire them in three small slices (one PR each is fine,
 all touch `online-quick.ts`, so one builder at a time).
 
+Status 2026-11-29: slices 1 and 2 wired (name field, chat dock via `onState`/`onConnected`); slice 3 (RematchWire) still open.
+
 ## 1. Display-name control (`src/game/app/display-name-control.ts`, `createDisplayNameControl`)
 
 - Today the name is only read: `online-quick-deps.ts` `liveLobby.name` calls `ensureDisplayName(safeStorage(), rng)`; the player cannot edit it.

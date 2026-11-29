@@ -19,10 +19,12 @@ import {
   applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
 import { QuickSetup } from './online-quick-setup';
-import { mountOnlineChat, type OnlineChat } from './online-chat';
+import type { OnlineChat } from './online-chat';
+import { mountLobbyChatDock, type LobbyChatDock } from './lobby-chat-dock';
+import { createDisplayNameControl } from './display-name-control';
 import { createChatSetting } from './online-chat-setting';
 import { mountLobby, type MountedLobby } from './online-lobby';
-import { heroElementByte, startQuickLobby, type QuickLobby } from './online-lobby-link';
+import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -41,7 +43,6 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let state: QuickState = 'idle';
   let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
   let client: OnlineClient | undefined;
-  /** The socket is open (connect() succeeded and no final close yet). */
   let connected = false;
   let queueConfirmed = false;
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
@@ -64,6 +65,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let restAfter = false;
   let onPageHide: (() => void) | undefined;
   let chat: OnlineChat | undefined;
+  let dock: LobbyChatDock | undefined;
+  let myName: string | undefined;
+  const nameNow = (): string => myName ?? deps.liveLobby?.name() ?? deps.lobby?.name() ?? '';
   let offTab: (() => void) | undefined;
   const store = restStore(deps.storage);
 
@@ -324,20 +328,11 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   };
   /** Open games on their own socket; a match there makes that socket this screen's client. */
   const startLive = (): void => {
-    const lv = deps.liveLobby;
-    if (!lv || !view) return;
+    if (!deps.liveLobby || !view) return;
     stopLive();
     if (!liveWanted) {
-      // No socket until the player asks: the relay's lobby capability is only known from a WELCOME, so a visit that never wants
-      // the list must not open a second ticketed connection (lobby-10c).
-      const ask = document.createElement('div');
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.id = 'lobbyShow';
-      btn.className = 'menuButton onlineBig onlineQuiet';
-      btn.textContent = 'Show open games';
-      btn.addEventListener('click', () => { liveWanted = true; ask.remove(); startLive(); });
-      ask.append(btn);
+      // No socket until the player asks (lobby-10c).
+      const ask = showListButton(() => { liveWanted = true; ask.remove(); startLive(); });
       view.root.querySelector('#quickBack')?.before(ask);
       live = { holder: ask, stop: () => { ask.remove(); } };
       return;
@@ -347,7 +342,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       client: deps.client,
       now: deps.now,
       after: deps.after,
-      name: lv.name,
+      name: nameNow,
+      onConnected: (c) => { dock?.attach(c); },
+      onState: (s) => { dock?.sync(s); },
       element: () => (view ? heroElementByte(view.pick().race) : 0),
       adopt: (c, e) => {
         if (g !== gen) { c.close(); return; }
@@ -447,6 +444,8 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     offTab = undefined;
     chat?.destroy();
     chat = undefined;
+    dock = undefined;
+    myName = undefined;
     lobby?.stop();
     lobby = undefined;
     stopLive();
@@ -463,12 +462,15 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       view = createQuickView({ find, cancel, ready, retry, reload: () => { window.location.reload(); }, again, leave, report: saveReport });
       container.append(view.root);
       offTab = installTabWrap(() => view?.root ?? null);
-      chat = mountOnlineChat(view.root, deps.now);
+      dock = mountLobbyChatDock(view.root, deps.now);
+      chat = dock.chat;
       view.root.querySelector('#quickPick')?.after(createChatSetting(chat));
+      if (deps.nameStorage && (deps.lobby || deps.liveLobby)) {
+        view.root.querySelector('#quickBack')?.before(createDisplayNameControl(deps.nameStorage, nameNow(), (n) => { myName = n; }).root);
+      }
       if (deps.lobby) {
-        // Open games sit above Back; absent while no service offers them.
         const holder = document.createElement('div');
-        lobby = mountLobby(holder, deps.lobby);
+        lobby = mountLobby(holder, { ...deps.lobby, name: nameNow, onState: (s) => { dock?.sync(s); } });
         view.root.querySelector('#quickBack')?.before(lobby.view.root);
       } else startLive();
       set('idle', IDLE_TEXT);
