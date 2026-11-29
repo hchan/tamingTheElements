@@ -5,6 +5,7 @@ import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-fe
 import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
+import { floorRim } from './floor-rim';
 import {
   AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
@@ -16,6 +17,11 @@ export {
 } from './character-view-parts';
 
 let brightFloor = false;
+let floorElement: string | undefined;
+/** The element of the floor drawn this frame (display only); Kindrel on lava and Nykra on Void get a rim light (floor-rim.ts). */
+export function setFloorElement(el: string | undefined): void {
+  floorElement = el;
+}
 /** The Arena says whether the floor this frame is the bright air stage (display only; one view per scene, so a module flag is enough). */
 export function setBrightFloor(on: boolean): void {
   brightFloor = on;
@@ -277,7 +283,8 @@ export class CharacterView {
 
   /** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
   private placeGlow(sprite: string, x: number, y: number, w: number, h: number): void {
-    if (!GLOW_SPRITES.has(sprite) || (brightFloor && BRIGHT_PALE.has(sprite))) {
+    const rim = floorRim(sprite, floorElement);
+    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloor && BRIGHT_PALE.has(sprite))) {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       return;
@@ -287,15 +294,15 @@ export class CharacterView {
       if (!key) return;
       this.glow = this.scene.add.image(0, 0, key).setTint(GLOW_TINT).setAlpha(GLOW_ALPHA).setBlendMode(1);
     }
-    const tint = GLOW_TINT_BY_SPRITE[sprite] ?? GLOW_TINT;
+    const tint = rim?.tint ?? GLOW_TINT_BY_SPRITE[sprite] ?? GLOW_TINT;
     const lavax = sprite === 'lavax';
     const softKey = lavax ? softGlowTexture(this.scene) : undefined;
-    this.glow.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(lavax ? LAVAX_GLOW_ALPHA : GLOW_ALPHA);
+    this.glow.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_GLOW_ALPHA : GLOW_ALPHA);
     this.glow.setVisible(true).setDepth(this.image.depth - 0.5);
     this.glow.setPosition(x + w / 2, y + h * 0.66).setDisplaySize(w * 1.15, h * 0.62);
     // A pale rim of light around the body (a soft halo just behind the sprite) so a dark or translucent hero keeps its outline on a dark floor.
     this.halo ??= this.scene.add.image(0, 0, this.glow.texture.key).setTint(GLOW_TINT).setAlpha(HALO_ALPHA).setBlendMode(1);
-    this.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(this.image.depth - 0.4);
+    this.halo.setTexture(softKey ?? GLOW_KEY).setTint(tint).setAlpha(rim ? rim.alpha : lavax ? LAVAX_HALO_ALPHA : HALO_ALPHA).setVisible(true).setDepth(this.image.depth - 0.4);
     this.halo.setPosition(x + w / 2, y + h * 0.5).setDisplaySize(w * (sprite === 'lavax' ? 1.75 : 1.5), h * (sprite === 'lavax' ? 1.5 : 1.35));
   }
 
