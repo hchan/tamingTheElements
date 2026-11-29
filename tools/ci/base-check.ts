@@ -1,0 +1,43 @@
+/**
+ * Builder base check: `pnpm exec tsx tools/ci/base-check.ts [--fix]` run in a worktree before any work.
+ * Builder worktrees are often cut from a stale base and then report reds main already fixed. Prints one line
+ * (`fresh`, `behind <n>`, or `diverged: <n> own commits, <m> behind`); exits 0 when HEAD contains main, else 9.
+ * `--fix` resets the branch to main (`git checkout -B <branch> main`) only when the worktree is clean and has no
+ * commits of its own; a branch with own commits is never touched (rebase by hand).
+ */
+import { spawnSync } from 'node:child_process';
+
+export const EXIT_BASE_STALE = 9;
+
+export type BaseVerdict = { kind: 'fresh' } | { kind: 'behind'; behind: number } | { kind: 'diverged'; ahead: number; behind: number };
+
+export const classifyBase = (ahead: number, behind: number): BaseVerdict =>
+  behind === 0 ? { kind: 'fresh' } : ahead === 0 ? { kind: 'behind', behind } : { kind: 'diverged', ahead, behind };
+
+export const describeBase = (v: BaseVerdict): string =>
+  v.kind === 'fresh' ? 'fresh' : v.kind === 'behind' ? `behind ${String(v.behind)}` : `diverged: ${String(v.ahead)} own commits, ${String(v.behind)} behind`;
+
+/** A reset is safe only for a clean worktree sitting purely behind main. */
+export const canReset = (v: BaseVerdict, dirty: boolean): boolean => v.kind === 'behind' && !dirty;
+
+const git = (args: string[]): { rc: number; out: string } => {
+  const r = spawnSync('git', args, { encoding: 'utf8' });
+  return { rc: r.status ?? 1, out: r.stdout.trim() };
+};
+
+if (process.argv[1]?.endsWith('base-check.ts')) {
+  const count = (range: string): number => Number(git(['rev-list', '--count', range]).out);
+  const v = classifyBase(count('main..HEAD'), count('HEAD..main'));
+  console.log(describeBase(v));
+  if (v.kind === 'fresh') process.exit(0);
+  if (process.argv.includes('--fix')) {
+    const branch = git(['branch', '--show-current']).out;
+    if (!canReset(v, git(['status', '--porcelain']).out !== '')) {
+      console.log('not reset: worktree dirty or has own commits; rebase by hand');
+    } else if (branch && git(['checkout', '-B', branch, 'main']).rc === 0) {
+      console.log(`reset ${branch} to main; run corepack pnpm install --frozen-lockfile if node_modules is missing`);
+      process.exit(0);
+    }
+  }
+  process.exit(EXIT_BASE_STALE);
+}

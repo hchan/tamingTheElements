@@ -1,0 +1,26 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { canReset, classifyBase, describeBase } from '../../tools/ci/base-check';
+
+describe('base-check', () => {
+  it('classifies fresh, behind and diverged bases', () => {
+    expect(classifyBase(0, 0)).toEqual({ kind: 'fresh' });
+    expect(classifyBase(3, 0)).toEqual({ kind: 'fresh' });
+    expect(classifyBase(0, 120)).toEqual({ kind: 'behind', behind: 120 });
+    expect(classifyBase(2, 5)).toEqual({ kind: 'diverged', ahead: 2, behind: 5 });
+  });
+  it('describes each verdict on one line', () => {
+    expect(describeBase(classifyBase(0, 0))).toBe('fresh');
+    expect(describeBase(classifyBase(0, 7))).toBe('behind 7');
+    expect(describeBase(classifyBase(1, 7))).toBe('diverged: 1 own commits, 7 behind');
+  });
+  it('resets only a clean worktree that is purely behind', () => {
+    expect(canReset(classifyBase(0, 7), false)).toBe(true);
+    expect(canReset(classifyBase(0, 7), true)).toBe(false);
+    expect(canReset(classifyBase(1, 7), false)).toBe(false);
+    expect(canReset(classifyBase(0, 0), false)).toBe(false);
+  });
+  it('the builder brief tells agents to run the base check', () => {
+    expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('tools/ci/base-check.ts --fix');
+  });
+});
