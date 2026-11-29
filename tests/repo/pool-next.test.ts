@@ -39,8 +39,14 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, 'sim-held': 2, art: 1 });
+    expect(p.hidden).toEqual({ done: 1, 'sim-held': 2, archon: 0, gems: 0, art: 1 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
+  });
+  it('hides Archon and gems ideas by slug, even when small', () => {
+    const p = partitionNext([c('archon-bits', 'small'), c('gems-shop', 'small'), c('x-gem', 'small'), c('archonaut', 'small'), c('ok', 'small')], () => false, false);
+    expect(p.shown.map((x) => x.slug)).toEqual(['archonaut', 'ok']);
+    expect(p.hidden).toMatchObject({ archon: 1, gems: 2 });
+    expect(hiddenLine(p.hidden)).toBe('hidden 3: 1 archon, 2 gems');
   });
   it('keeps sim ideas without a hold and prints hidden 0 when nothing is hidden', () => {
     const p = partitionNext([c('a', 'small'), c('b', 'sim')], () => false, false);
