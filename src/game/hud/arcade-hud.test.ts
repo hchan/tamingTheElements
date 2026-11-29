@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
+  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, COMBO_POP_SCALE, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
   SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
   numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, NUMBER_CALL_HOLD_MS, numberHeld, hudFrame, viewOfCamera,
 } from './arcade-hud';
@@ -143,6 +143,19 @@ describe('combo counter', () => {
     expect(comboAlpha(c)).toBeCloseTo(0.5);
     m.update(150, [0, 0], [0, 0]);
     expect(c.hits).toBe(0);
+  });
+  it('pop peaks at COMBO_POP_SCALE and settles on a 1 - t^2 curve with the same scale-time integral as the old linear 0.4 pop', () => {
+    const c = new ArcadeHudModel().combos[0];
+    c.pop = 0;
+    expect(comboScale(c, false)).toBeCloseTo(1 + COMBO_POP_SCALE);
+    c.pop = COMBO_POP_MS / 2;
+    expect(comboScale(c, false)).toBeCloseTo(1 + COMBO_POP_SCALE * 0.75);
+    let area = 0;
+    for (let ms = 0; ms < COMBO_POP_MS; ms++) {
+      c.pop = ms + 0.5;
+      area += comboScale(c, false) - 1;
+    }
+    expect(area / COMBO_POP_MS).toBeCloseTo(0.2, 2);
   });
   it('labels hits and rounded damage', () => {
     expect(comboLabel(4, 41.6)).toBe('4 HITS\n42 DMG');
