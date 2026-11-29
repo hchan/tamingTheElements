@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # e2e via the job server: soak evidence, then make the queue the default for full runs
 
-Slice 3 of [e2e-on-the-job-server](e2e-on-the-job-server.md). Blocked by [e2e-queue-watchdog-cpu-lanes](e2e-queue-watchdog-cpu-lanes.md) and
+Slice 3 of [e2e-on-the-job-server](e2e-on-the-job-server.md). Blocked by [e2e-queue-watchdog-cpu-lanes](../done/e2e-queue-watchdog-cpu-lanes.md) and
 about a week of `TTE_E2E_VIA_QUEUE=1` use (the nightly job already submits that way, see docs/TESTING.md).
 
 ## Goal

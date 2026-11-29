@@ -81,7 +81,7 @@ The design is partly built; the "Steps if approved" list is out of date. Read of
   needed beyond documenting 97 as "PC refused or not set up"; 95 is never produced on the queue path.
 - **Soak and default flip:** slice 3.
 
-Slices (each <= 3 files, none in `src/core`): [e2e-queue-short-lane](e2e-queue-short-lane.md), [e2e-queue-watchdog-cpu-lanes](e2e-queue-watchdog-cpu-lanes.md),
+Slices (each <= 3 files, none in `src/core`): [e2e-queue-short-lane](e2e-queue-short-lane.md), [e2e-queue-watchdog-cpu-lanes](../done/e2e-queue-watchdog-cpu-lanes.md),
 [e2e-queue-default-flip](e2e-queue-default-flip.md). Order: 2, 1, then 3 after the soak.
 
 Progress: 2026-11-28 design answered and sliced into 3 ideas (no code changed); parent stays `idea` until slice 3 ships.

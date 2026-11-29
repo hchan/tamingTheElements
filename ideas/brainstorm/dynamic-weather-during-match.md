@@ -17,7 +17,7 @@ Why: weather is currently a fixed per-arena layer; changing weather adds drama a
 
 ## Design settled (2026-11-27)
 
-Open questions are decided in [dynamic-weather-design-note](dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../brainstorm/weather-particle-art.md). Status is planned; build briefs D1 to D5.
+Open questions are decided in [dynamic-weather-design-note](../done/dynamic-weather-design-note.md): cast weather overrides ambient while active, per-stage states, 3 s crossfade, seeded schedule (view-only first, then sim), reduced-motion and flash-gate rules, and file ownership versus [weather-particle-art](../brainstorm/weather-particle-art.md). Status is planned; build briefs D1 to D5.
 
 ## Remaining (2026-11-27)
 Goal: finish D1-D5 view work.

@@ -80,7 +80,7 @@ effects can be AI behaviour rather than kit strength.
 
 ## Verdict (re-measure, 2026-11-28, measurement; no src/core, golden or baseline change)
 
-- Build: main `e545bf2f9`. Method as in [balance-24-report-morblass.md](../brainstorm/balance-24-report-morblass.md): `runPairing` (tools/sim/run-match.ts), `--ruleset arcade --roster full` (24 heroes), scripted vs scripted, echo and pax each vs the other 23 heroes, 16 seeds per pairing from 201 and again from 301, 2v2 uses the full-roster fixed partners (not random partners). Normal = ai-level 3, Hard = ai-level 5. Scratch `.scratch/bm/m.ts`; raw lines in `~/claudetmp/progress/balance-echo-pax.log`. n = 368 per seed set, 736 pooled, SE about 1.8 pp, 0 draws.
+- Build: main `e545bf2f9`. Method as in [balance-24-report-morblass.md](balance-24-report-morblass.md): `runPairing` (tools/sim/run-match.ts), `--ruleset arcade --roster full` (24 heroes), scripted vs scripted, echo and pax each vs the other 23 heroes, 16 seeds per pairing from 201 and again from 301, 2v2 uses the full-roster fixed partners (not random partners). Normal = ai-level 3, Hard = ai-level 5. Scratch `.scratch/bm/m.ts`; raw lines in `~/claudetmp/progress/balance-echo-pax.log`. n = 368 per seed set, 736 pooled, SE about 1.8 pp, 0 draws.
 
 | Race / cell | Seeds 201 | Seeds 301 | Pooled (n=736) |
 |---|---|---|---|

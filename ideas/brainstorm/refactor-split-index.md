@@ -12,7 +12,7 @@ Order: render-only files first (cheap, Sonnet, no golden risk), biggest first; s
 1. [src/game/scenes/Hud.ts](../done/refactor-split-Hud.md) (done, now 239 lines)
 2. [src/ui/screens/arcade-versus.ts](../done/refactor-split-arcade-versus.md) (done, now 390 lines)
 3. [src/game/views/pose-layer.ts](../done/refactor-split-pose-layer.md) (done, now 499 lines)
-4. [src/game/scenes/Arena.ts](refactor-split-Arena.md) (open, 824 lines)
+4. [src/game/scenes/Arena.ts](../done/refactor-split-Arena.md) (open, 824 lines)
 5. [src/game/fx/defence-view.ts](../done/refactor-split-defence-view.md) (done, now 484 lines)
 6. [src/game/hud/action-bar.ts](../done/refactor-split-action-bar.md) (done, now 496 lines)
 7. [src/game/fx/terrain-view.ts](../done/refactor-split-terrain-view.md) (done, now 487 lines, with terrain-view-consts.ts, terrain-chip-icons.ts, terrain-particle-paint.ts and terrain-view-util.ts)
