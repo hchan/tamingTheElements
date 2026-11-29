@@ -10,3 +10,7 @@ Goal: `pnpm pool:check --next` hides ideas the pool cannot launch and says how m
 Files: `tools/ci/pool-check.ts` (`--next` branch), `tools/ci/pool-check-next.ts` (`partitionNext`, `hiddenLine`), `tests/repo/pool-next.test.ts`.
 
 Acceptance: pool-next vitest file green, eslint on touched files, typecheck, `pnpm pool:check --next | head` shows the filtered list plus the hidden line.
+
+## Addendum 2026-11-29
+
+Also hide ideas an earlier builder already finished (the builder's report is in, the branch is queued or merged) and ideas whose named files already match `done` (the change is already on main). Today these show up in `--next` and get relaunched. Test: a slug with a finished builder, and one whose listed files are already changed on main, must land in the hidden count.
