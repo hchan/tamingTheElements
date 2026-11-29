@@ -1,15 +1,31 @@
 /** The PC (remote) path of the e2e router: job spec, upload, follow, report, queue path, admin commands; split out of e2e-route.ts. */
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { statfsSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { redact } from './redact';
-import type { SourcePlan } from './pc-snapshot';
+import { dropStaleShots, type SourcePlan } from './pc-snapshot';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
+
+const GIB = 1073741824;
+/** Free-disk floors for the result fetch: under TRIM traces (*.zip) stay on the PC; under SKIP nothing is fetched. */
+export const FETCH_TRIM_BELOW = 3 * GIB;
+export const FETCH_SKIP_BELOW = 300 * 1048576;
+export type FetchPlan = { skip: true } | { skip: false; capMb: number | undefined };
+export const fetchPlan = (freeBytes: number | undefined): FetchPlan =>
+  freeBytes === undefined || freeBytes >= FETCH_TRIM_BELOW ? { skip: false, capMb: undefined } : freeBytes < FETCH_SKIP_BELOW ? { skip: true } : { skip: false, capMb: 0 };
+const freeBytesOf = (dir: string): number | undefined => {
+  try {
+    const s = statfsSync(dir);
+    return s.bavail * s.bsize;
+  } catch {
+    return undefined;
+  }
+};
 
 const FLAKE_SUMMARY = '.scratch/pc-flake-summary.json';
 /** Where specs write screenshots on the PC when the caller set SHOT_DIR; fetched into out/fetch and copied to the local SHOT_DIR. */
@@ -99,7 +115,7 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
     env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}) },
-    fetch: [...p.fetch, ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
+    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
     preflight: true,
     direct: !flake,
   };
@@ -221,8 +237,13 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
   if (st.state !== 'lost' && code === 93) note.stage = 'memory';
   if (st.state !== 'unreachable') {
     mkdirSync(dir, { recursive: true });
+    const fp = fetchPlan(freeBytesOf(dir));
     try {
-      await pc.fetchResults(d.remote, id, dir);
+      if (fp.skip) d.err.write(`Mac disk under 300 MB free: results left on the PC (job ${id}); free space, then pnpm e2e:remote -- --pc-attach ${id}\n`);
+      else {
+        if (fp.capMb === 0) d.err.write('Mac disk under 3 GB free: fetching without traces (*.zip)\n');
+        await (fp.capMb === undefined ? pc.fetchResults(d.remote, id, dir) : pc.fetchResults(d.remote, id, dir, fp.capMb));
+      }
     } catch (e) {
       d.err.write(`${redact((e as Error).message)}\n`);
       if (code === 0) {
