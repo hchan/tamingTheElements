@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # Versus ability chips wrap at word boundaries
 
-Source: [menu-density-audit](menu-density-audit.md). In the Versus side panels the ability chips break mid-word ("Translucen t Flame"): the chip rule uses `overflow-wrap: anywhere`, which lets a break fall between any two letters even when a space is available.
+Source: [menu-density-audit](../done/menu-density-audit.md). In the Versus side panels the ability chips break mid-word ("Translucen t Flame"): the chip rule uses `overflow-wrap: anywhere`, which lets a break fall between any two letters even when a space is available.
 
 Goal: chips wrap at word boundaries (`overflow-wrap: break-word`; a single word wider than the card may still break) at 1280x720 and 1920x1080, with the full name always visible. CSS first; no new markup. A `title`/`aria-label` truncation is the fallback only if wrapping cannot fit.
 
