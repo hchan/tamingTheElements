@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { realPcDeps, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
+import { redBlock } from './gate-red';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -105,6 +106,7 @@ async function main(): Promise<number> {
   ]);
   const results = [...par, ...chain];
   let bad = 0;
+  process.stdout.write(redBlock(results.filter((r) => r.code !== 0)));
   for (const r of results) {
     if (r.code !== 0) {
       bad++;
