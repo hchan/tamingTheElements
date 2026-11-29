@@ -7,6 +7,7 @@ import {
   type TrainingPanelRow,
   type TrainingPanelState,
 } from './training-panel-model';
+import { comboText, type ComboReadout } from './training-combo';
 import { el } from '../../ui/dom';
 
 export interface TrainingPanelHandle {
@@ -17,6 +18,8 @@ export interface TrainingPanelHandle {
   dispatch(action: TrainingPanelAction): void;
   /** Show the phases of the last move (undefined clears it). */
   setFrameData(fd: FrameData | undefined): void;
+  /** Show the live or last finished combo (undefined clears it). */
+  setCombo(c: ComboReadout | undefined): void;
 }
 
 export interface TrainingPanelOptions {
@@ -39,6 +42,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   root.setAttribute('aria-label', 'Training options');
   let state = o.initial;
   let frameData: FrameData | undefined;
+  let combo: ComboReadout | undefined;
 
   function render(): void {
     const active = document.activeElement;
@@ -54,7 +58,15 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
         return b;
       }),
       frameLine(),
+      comboLine(),
     );
+  }
+
+  function comboLine(): HTMLElement {
+    const p = el('div', 'trainingCombo', comboText(combo));
+    p.dataset.row = 'combo';
+    p.setAttribute('role', 'status');
+    return p;
   }
 
   function frameLine(): HTMLElement {
@@ -80,6 +92,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     dispatch,
     setFrameData(fd) {
       frameData = fd;
+      render();
+    },
+    setCombo(c) {
+      combo = c;
       render();
     },
   };

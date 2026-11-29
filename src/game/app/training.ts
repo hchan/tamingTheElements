@@ -4,6 +4,7 @@ import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { ComboTracker } from './training-combo';
 import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
@@ -121,12 +122,15 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
         // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
         const casts = new LastCastTracker();
+        const combos = new ComboTracker();
         void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
           if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
         });
         arena.events.on('update', () => {
           const fd = casts.poll(view);
           if (fd) panel.setFrameData(fd);
+          const combo = combos.poll(view);
+          if (combo) panel.setCombo(combo);
         });
       });
       session.start();
