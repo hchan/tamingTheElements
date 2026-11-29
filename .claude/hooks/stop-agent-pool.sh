@@ -2,7 +2,7 @@
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
 # Target = $TTE_POOL_TARGET (default 10). "Running" = this session's agent-*.output files
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
-# Root: $TTE_AGENT_OUTPUT_ROOT, else ${TMPDIR:-/tmp}/claude-<uid>. Unknown root or session -> allow the stop.
+# Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 28 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
@@ -15,8 +15,16 @@ active=0
 case "$in" in *'"stop_hook_active":true'*|*'"stop_hook_active": true'*) active=1;; esac
 sid=$(printf '%s' "$in" | sed -n 's/.*"session_id" *: *"\([A-Za-z0-9_-]*\)".*/\1/p' | head -n 1)
 [ -n "$sid" ] || exit 0
-root="${TTE_AGENT_OUTPUT_ROOT:-${TMPDIR:-/tmp}/claude-$(id -u)}"
-[ -d "$root" ] || exit 0
+# On macOS $TMPDIR is /var/folders/..., but Claude Code writes task output under /private/tmp/claude-<uid>, so try each candidate
+# and keep the first that holds this session's tasks dir (a missing $TMPDIR/claude-<uid> used to make the hook allow every stop).
+root=""
+if [ -n "${TTE_AGENT_OUTPUT_ROOT:-}" ]; then root="$TTE_AGENT_OUTPUT_ROOT"; else
+  uid=$(id -u)
+  for c in $(printf '%s' "${TTE_AGENT_OUTPUT_ROOTS:-${TMPDIR:-/tmp}/claude-$uid:/private/tmp/claude-$uid:/tmp/claude-$uid}" | tr ':' ' '); do
+    for d in "$c"/*/"$sid"/tasks; do [ -d "$d" ] && { root="$c"; break 2; }; done
+  done
+fi
+[ -n "$root" ] && [ -d "$root" ] || exit 0
 target="${TTE_POOL_TARGET:-10}"
 case "$target" in ''|*[!0-9]*) target=10;; esac
 load="${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}"
