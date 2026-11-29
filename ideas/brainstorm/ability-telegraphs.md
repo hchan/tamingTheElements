@@ -16,3 +16,5 @@ Follow-up from ability-audit (static graphics pass, docs/ABILITY-AUDIT.md). Grou
 Status: slices 1-2 shipped (danger-view.ts, Chaos halo); open: sim wind-up delay (SIM_VERSION bump) and halo screenshots on other floors (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): 58e399448 shipped slices 1-2 (danger outline, Chaos halo). Remains: sim wind-up delay (SIM_VERSION bump), halo screenshots on non-void floors.
+
+Progress (2026-11-28, chaos-halo-floors): shot the Eternal Void casting Chaos Bolt and Orb against fire, water, earth and air heroes (`tests/e2e/chaos-halo-floors-shot.spec.ts`, long gate, 4 passed on the PC; shots in the run's `.scratch/chaos-halo/chaos-{bolt,orb}-{floor}.png`). Verdict: readable on water and air (violet disc and halo stand out on the blue-grey floors); acceptable but dim on fire and earth (dark brown floors, the small ~40 px bolt is the weakest; the halo helps but it is the least contrast of the four). No floor is unreadable, no change made. Owed: a P2 entry for this spec in tools/ci/test-tiers.json (shared, not edited).
