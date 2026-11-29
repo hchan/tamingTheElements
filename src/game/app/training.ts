@@ -122,13 +122,16 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
       session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
         // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
         const casts = new LastCastTracker();
+        const foeCasts = new LastCastTracker(1);
         const combos = new ComboTracker();
         void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
           if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
         });
         arena.events.on('update', () => {
           const fd = casts.poll(view);
-          if (fd) panel.setFrameData(fd);
+          if (fd) panel.setFrameData(fd, 0);
+          const foeFd = foeCasts.poll(view);
+          if (foeFd) panel.setFrameData(foeFd, 1);
           const combo = combos.poll(view);
           if (combo) panel.setCombo(combo);
         });

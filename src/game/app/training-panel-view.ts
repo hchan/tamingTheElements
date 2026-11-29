@@ -16,8 +16,8 @@ export interface TrainingPanelHandle {
   state(): TrainingPanelState;
   /** Apply an action as a button press would (keyboard shortcuts reuse this). */
   dispatch(action: TrainingPanelAction): void;
-  /** Show the phases of the last move (undefined clears it). */
-  setFrameData(fd: FrameData | undefined): void;
+  /** Show the phases of the last move of `team` (0 the player, 1 the foe; `label` names the move). */
+  setFrameData(fd: (FrameData & { readonly label?: string }) | undefined, team?: number): void;
   /** Show the live or last finished combo (undefined clears it). */
   setCombo(c: ComboReadout | undefined): void;
 }
@@ -41,7 +41,8 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', 'Training options');
   let state = o.initial;
-  let frameData: FrameData | undefined;
+  let frameData: (FrameData & { readonly label?: string }) | undefined;
+  let foeFrameData: (FrameData & { readonly label?: string }) | undefined;
   let combo: ComboReadout | undefined;
 
   function render(): void {
@@ -57,7 +58,8 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
         if (row.id === focused) queueMicrotask(() => { b.focus(); });
         return b;
       }),
-      frameLine(),
+      frameLine(frameData, 'frameData', ''),
+      ...(foeFrameData ? [frameLine(foeFrameData, 'frameDataFoe', 'Foe ')] : []),
       comboLine(),
     );
   }
@@ -69,9 +71,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     return p;
   }
 
-  function frameLine(): HTMLElement {
-    const p = el('div', 'trainingFrameData', frameDataText(frameData));
-    p.dataset.row = 'frameData';
+  function frameLine(fd: (FrameData & { readonly label?: string }) | undefined, row: string, who: string): HTMLElement {
+    const text = frameDataText(fd);
+    const p = el('div', 'trainingFrameData', fd?.label ? `${who}${fd.label}: ${text}` : `${who}${text}`);
+    p.dataset.row = row;
     p.setAttribute('role', 'status');
     return p;
   }
@@ -90,8 +93,9 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     root,
     state: () => state,
     dispatch,
-    setFrameData(fd) {
-      frameData = fd;
+    setFrameData(fd, team = 0) {
+      if (team === 0) frameData = fd;
+      else foeFrameData = fd;
       render();
     },
     setCombo(c) {
