@@ -27,7 +27,13 @@ function rig(arcade = false) {
   clk.arcade = arcade;
   const views = new Map<number, { image: FakeNode; glow: FakeNode }>();
   const calls: string[] = [];
-  const ghosts = { fadeProjectile: (...a: unknown[]) => calls.push(`ghost:${String(a[0])}:${String(a[4])}`) };
+  const ghostAlphas: number[] = [];
+  const ghosts = {
+    fadeProjectile: (...a: unknown[]) => {
+      ghostAlphas.push(a[3] as number);
+      calls.push(`ghost:${String(a[0])}:${String(a[4])}`);
+    },
+  };
   const vfx = { trail: () => calls.push('trail'), impact: () => calls.push('impact') };
   const casts: number[] = [];
   const pp = new PoseProjectiles(
@@ -42,9 +48,9 @@ function rig(arcade = false) {
     views.set(id, v);
     return v;
   };
-  return { clk, pp, view, calls, casts };
+  return { clk, pp, view, calls, casts, ghostAlphas };
 }
-const proj = (id: number, sprite = 'bolt'): RenderProjectile => ({ id, sprite, alphaPm: 1000 }) as unknown as RenderProjectile;
+const proj = (id: number, sprite = 'bolt', alphaPm = 1000): RenderProjectile => ({ id, sprite, alphaPm }) as unknown as RenderProjectile;
 
 describe('PoseProjectiles', () => {
   it('ignores a projectile with no view', () => {
@@ -152,5 +158,73 @@ describe('PoseProjectiles', () => {
     clk.frameNo++;
     pp.update(proj(1 + SLOTS));
     expect(v2.image.scaleX).toBeCloseTo(0.6);
+  });
+
+  describe('tornado column envelope', () => {
+    const at = (ageMs: number, reduced = false) => {
+      const { clk, pp, view } = rig();
+      clk.reduced = reduced;
+      const v = view(7);
+      clk.animMs = 0;
+      pp.update(proj(7, 'tornado'));
+      v.image.setScale(1, 1).setAlpha(1).setPosition(10, 20);
+      v.glow.setScale(1, 1).setAlpha(1);
+      clk.animMs = ageMs;
+      clk.frameNo++;
+      pp.update(proj(7, 'tornado'));
+      return v;
+    };
+
+    it('start: scaleY 0.2, alpha 0, base pinned by lifting y', () => {
+      const v = at(0);
+      expect(v.image.scaleX).toBe(1);
+      expect(v.image.scaleY).toBeCloseTo(0.2);
+      expect(v.image.alpha).toBeCloseTo(0);
+      expect(v.image.y).toBeCloseTo(20 + (0.8 * 30) / 2);
+      expect(v.glow.scaleY).toBeCloseTo(0.2);
+    });
+
+    it('middle of the grow-in: scaleY 0.6, alpha 0.5', () => {
+      const v = at(125);
+      expect(v.image.scaleY).toBeCloseTo(0.6);
+      expect(v.image.alpha).toBeCloseTo(0.5);
+      expect(v.image.y).toBeCloseTo(20 + (0.4 * 30) / 2);
+    });
+
+    it('end of the grow-in: full size, no lift', () => {
+      const v = at(250);
+      expect(v.image.scaleY).toBeCloseTo(1);
+      expect(v.image.alpha).toBeCloseTo(1);
+      expect(v.image.y).toBeCloseTo(20);
+    });
+
+    it('reduced motion keeps scaleY 1 and only fades alpha', () => {
+      const v = at(0, true);
+      expect(v.image.scaleY).toBe(1);
+      expect(v.image.alpha).toBeCloseTo(0);
+      expect(v.image.y).toBe(20);
+    });
+  });
+
+  describe('ghost alpha from alphaPm', () => {
+    it.each([[0, 0], [500, 0.5], [1000, 1]])('alphaPm %i fades the ghost from %f', (pm, want) => {
+      const { clk, pp, view, ghostAlphas } = rig();
+      view(4);
+      pp.update(proj(4, 'bolt', pm));
+      clk.frameNo++;
+      pp.endFrame();
+      expect(ghostAlphas).toEqual([want]);
+    });
+
+    it('uses the last drawn alpha', () => {
+      const { clk, pp, view, ghostAlphas } = rig();
+      view(4);
+      pp.update(proj(4, 'bolt', 1000));
+      clk.frameNo++;
+      pp.update(proj(4, 'bolt', 250));
+      clk.frameNo++;
+      pp.endFrame();
+      expect(ghostAlphas).toEqual([0.25]);
+    });
   });
 });
