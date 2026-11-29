@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-27
 ---
 
