@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { waitForArena } from './support/wait';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // Super cinematic in the browser (WP-arcade-super-view): dim, element cut-in, camera punch-in; reduced motion keeps the
@@ -92,11 +93,11 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
-  await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`)).toBe('ROUND 1');
+  await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`), { message: 'round HUD shows ROUND 1' }).toBe('ROUND 1');
   await cast(page, 5);
-  await expect.poll(async () => (await superFx(page))?.name).toBeTruthy();
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'super cut-in shows' }).toBeTruthy();
   await frames(page);
   expect(await visible()).toBe(false);
   if (process.env['SHOT_DIR']) await page.locator('#game canvas').screenshot({ path: `${process.env['SHOT_DIR']}/fight-banner-super.png` });
