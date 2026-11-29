@@ -44,7 +44,6 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   const field = el('div', 'bonusField');
   page.append(el('h1', 'heading', `Bonus Stage: ${theme.name}`), el('p', undefined, 'Smash every barrel and crystal before time runs out.'), status, field);
 
-  let stopTimer: (() => void) | undefined;
   let finished = false;
   const render = (): void => {
     status.textContent = `Time ${String(Math.ceil(state.ticksLeft / BONUS_TICKS_PER_SECOND))} s, score ${String(state.score)}`;
@@ -52,7 +51,7 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
   const finish = (): void => {
     if (finished) return;
     finished = true;
-    stopTimer?.();
+    stopTimer();
     o.onDone(state);
   };
   for (const t of BONUS_TARGETS[o.element]) {
@@ -70,12 +69,12 @@ export function bonusStageView(o: BonusStageOptions): { readonly view: HTMLEleme
     }
   }
   render();
-  stopTimer = (o.schedule ?? realSchedule)(() => {
+  const stopTimer = (o.schedule ?? realSchedule)(() => {
     state = bonusStageTick(state);
     render();
     if (bonusStageDone(state)) finish();
   });
-  return { view: page, stop: () => { finished = true; stopTimer?.(); } };
+  return { view: page, stop: () => { finished = true; stopTimer(); } };
 }
 
 /** The result card text: tier word and score. */
