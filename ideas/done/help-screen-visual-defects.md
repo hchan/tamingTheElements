@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 ---
@@ -19,3 +19,7 @@ Defects seen:
 7. The screenshot spec only captures the viewport; add a fullPage shot or one per opened section so lower sections (Controls, Moves, Key Bindings) get reviewed.
 
 Likely files: the Help stylesheet in `src/ui` and `main.css` (shared file, one agent at a time).
+
+## Progress
+
+2026-11-29: fixed in src/ui/styles/main.css (tail block): intro/jump spacing, pill Back link, flowing centred chips, opaque panel (0.96), theme font on panel lists, aligned lesson columns. Item 4: the theme font is Georgia (var(--default-font)), intended; the panel lists now use it explicitly. Spec takes a fullPage shot (item 7).
