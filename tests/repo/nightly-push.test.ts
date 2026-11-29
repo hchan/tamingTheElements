@@ -6,6 +6,7 @@ import { carriedOverRed, lastCleanRun, pushLastGreen, type PushDeps } from '../.
 import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
+import { redsAreUnrelated } from '../../tools/ci/nightly-red-unrelated';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 const SHA = 'c'.repeat(40);
@@ -355,5 +356,31 @@ describe('push second chance: the last sha whose full run had no new reds', () =
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('redsAreUnrelated (pure, not wired into the push)', () => {
+  const imports: Record<string, string[]> = {
+    'tests/e2e/a.spec.ts': ['@playwright/test', './fixtures/game', '../../src/ui/menu'],
+    'tests/e2e/b.spec.ts': ['@playwright/test'],
+  };
+  const read = (f: string) => imports[f];
+  it('unrelated when neither the spec nor its imports changed', () => {
+    expect(redsAreUnrelated(['docs/x.md', 'tools/ci/y.ts'], ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'], read)).toBe(true);
+  });
+  it('related when the spec itself changed', () => {
+    expect(redsAreUnrelated(['tests/e2e/b.spec.ts'], ['tests/e2e/b.spec.ts'], read)).toBe(false);
+  });
+  it('related when a red spec imports a changed file (extension and index resolution)', () => {
+    expect(redsAreUnrelated(['src/ui/menu.ts'], ['tests/e2e/a.spec.ts'], read)).toBe(false);
+    expect(redsAreUnrelated(['tests/e2e/fixtures/game/index.ts'], ['tests/e2e/a.spec.ts'], read)).toBe(false);
+  });
+  it('unknown is related: unreadable spec, no reds, or a global config change', () => {
+    expect(redsAreUnrelated(['docs/x.md'], ['tests/e2e/missing.spec.ts'], read)).toBe(false);
+    expect(redsAreUnrelated(['docs/x.md'], [], read)).toBe(false);
+    expect(redsAreUnrelated(['pnpm-lock.yaml'], ['tests/e2e/b.spec.ts'], read)).toBe(false);
+  });
+  it('one related red among unrelated ones makes the set related', () => {
+    expect(redsAreUnrelated(['src/ui/menu.ts'], ['tests/e2e/b.spec.ts', 'tests/e2e/a.spec.ts'], read)).toBe(false);
   });
 });
