@@ -1,10 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -135,5 +136,35 @@ describe('pool:check --next finished ideas', () => {
     expect(finishedReason('x', t('- DONE slice: a\n- OPEN slice: b\n'), [])).toBeUndefined();
     expect(finishedReason('x', t('- OPEN slice: b\n'), [])).toBeUndefined();
     expect(finishedReason('x', '# x\n- DONE slice: a\n', [])).toBeUndefined();
+  });
+});
+
+describe('--next hides ideas whose Files already changed on main', () => {
+  const idea = (files: string) => `---\nstatus: idea\nadded: 2026-11-29\n---\n# x\n\nFiles: ${files}.\n`;
+  const sh = (args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8' });
+  const commit = (file: string, date: string) => {
+    mkdirSync(join(root, 'tools'), { recursive: true });
+    writeFileSync(join(root, file), `${date}\n`);
+    sh(['add', file]);
+    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-m', file, '--date', `${date}T12:00:00`], { cwd: root, env: { ...process.env, GIT_COMMITTER_DATE: `${date}T12:00:00` } });
+  };
+
+  it('parses the Files line (backticks or commas)', () => {
+    expect(ideaFiles(idea('`tools/a.ts`, `tests/b.test.ts`'))).toEqual(['tools/a.ts', 'tests/b.test.ts']);
+    expect(ideaFiles(idea('tools/a.ts, docs/b.md'))).toEqual(['tools/a.ts', 'docs/b.md']);
+    expect(ideaFiles('# x\nno files here')).toEqual([]);
+  });
+  it('requires every listed file to have a commit since the added date', () => {
+    sh(['init', '-q', '-b', 'main']);
+    commit('tools/a.ts', '2026-11-20');
+    commit('tools/b.ts', '2026-11-29');
+    const git = (a: string[]) => sh(a);
+    expect(allFilesTouchedSince(['tools/b.ts'], '2026-11-29', git)).toBe(true);
+    expect(allFilesTouchedSince(['tools/a.ts', 'tools/b.ts'], '2026-11-29', git)).toBe(false);
+    expect(allFilesTouchedSince(['tools/a.ts', 'tools/b.ts'], '2026-11-01', git)).toBe(true);
+    const fin = (t: string) => finishedReason('x', t, [], (files, since) => allFilesTouchedSince(files, since, git));
+    expect(fin(idea('`tools/b.ts`'))).toContain('touched on main since 2026-11-29');
+    expect(fin(idea('`tools/a.ts`, `tools/b.ts`'))).toBeUndefined();
+    expect(finishedReason('x', idea('`tools/b.ts`'), [])).toBeUndefined();
   });
 });
