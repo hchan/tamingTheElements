@@ -76,8 +76,17 @@ idle="$root/tte-idle-$sid"; s=$(cat "$idle" 2>/dev/null); case "$s" in ''|*[!0-9
 if [ "$n" -eq 0 ]; then s=$((s+1)); else s=0; fi
 printf '%s\n' "$s" > "$idle" 2>/dev/null
 if [ "$n" -lt "$target" ]; then
+  # Cap the order at pool:check --disk's maxLaunch (disk under the floor means at most 1) and name the measured GB.
+  want=$((target-n)); dnote=""
+  hroot="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+  if [ -n "$hroot" ] && [ -x "$hroot/node_modules/.bin/tsx" ]; then
+    dj=$(cd "$hroot" && node_modules/.bin/tsx tools/ci/pool-check.ts --disk --want "$want" 2>/dev/null | head -n 1)
+    ml=$(printf '%s' "$dj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
+    gb=$(printf '%s' "$dj" | sed -n 's/.*"freeGb" *: *\([0-9.]*\).*/\1/p')
+    if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
+  fi
   {
-    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $((target-n)) builders in ONE message (parallel Agent calls; pool:check --claim each) before ending this turn; one launch is not enough. Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
+    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
     if [ "$s" -ge 3 ]; then
