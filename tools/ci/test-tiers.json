@@ -16,6 +16,7 @@
     "wipe-pop-shots.spec.ts": "P2",
     "training-panel.spec.ts": "P2",
     "training-live.spec.ts": "P2",
+    "training-clip.spec.ts": "P2",
     "tour-windup.spec.ts": "P1",
     "tour-map-regions.spec.ts": "P2",
     "picker-1920.spec.ts": "P2",
