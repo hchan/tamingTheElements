@@ -48,13 +48,40 @@ for (const c of CASES) {
     const k = box.width / 1280;
     const cx = box.x + (at.x + at.w / 2 - at.cam.scrollX) * at.cam.camZoom * k;
     const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
-    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 240), y: Math.max(0, cy - 190), width: 480, height: 260 } });
+    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 260), y: Math.max(0, cy - 190), width: 640, height: 260 } });
     await test.info().attach(`cc-${c.name}`, { body, contentType: 'image/png' });
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
       writeFileSync(`${SHOT_DIR}/cc-${c.name}.png`, body);
     }
     expect(errors).toEqual([]);
+    await page.evaluate(`window.__TTE__.settled()`);
+  });
+}
+
+// Mid-rise tilt (long gate: visual, about 5 s each): the drawn rotation against the smoothstep ease from the downed tip (RISE_TICKS long, one tick = 20 ms).
+const RISE_TICKS = 10;
+const DOWNED_DEG = 75;
+const TILT_TOL_DEG = 6;
+for (const t of [2, 5, 7]) {
+  test(`downed rise tilt after ${String(t)} of ${String(RISE_TICKS)} ticks`, async ({ page }) => {
+    await page.goto(`${START}&ff=arcade,cc#arcade`);
+    await page.getByLabel('Your race').selectOption('curomo');
+    await page.getByLabel('AI race').selectOption('pax');
+    await page.getByRole('button', { name: 'Fight!' }).click();
+    await waitForArena(page);
+    const card = page.getByRole('button', { name: 'Got it' });
+    if (await card.isVisible()) await card.click();
+    await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
+    const id = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); a.grantStatus(f.id, 12, ${String(RISE_HOLD)}); return f.id; })()`);
+    await page.evaluate(`window.__TTE__.arena.step(${String(RISE_HOLD + t)})`);
+    await frames(page);
+    const rot = await page.evaluate<number | undefined>(`window.__TTE__.arena.sheets().then((s) => s && s.characters.find((c) => c.id === ${String(id)})?.rotation)`);
+    const fade = 1 - t / RISE_TICKS;
+    const want = DOWNED_DEG * fade * fade * (3 - 2 * fade);
+    console.log(`rise tilt t=${String(t)} measured=${String(rot === undefined ? rot : (Math.abs(rot) * 180) / Math.PI)} want=${String(want)}`);
+    expect(rot).toBeDefined();
+    expect(Math.abs((Math.abs(rot ?? 0) * 180) / Math.PI - want)).toBeLessThanOrEqual(TILT_TOL_DEG);
     await page.evaluate(`window.__TTE__.settled()`);
   });
 }
