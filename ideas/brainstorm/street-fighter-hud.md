@@ -3,7 +3,7 @@ status: idea
 added: 2026-11-13
 ---
 
-Status (2026-11-27 triage): slim top bar, action bar and chip-drain shipped; remaining: terrain-owned crowd band, bar fill mirroring, Classic HUD untouched.
+Status (2026-11-29): slim top bar, action bar, chip-drain and P2 bar fill mirroring (86ad343bf) shipped. Real-game headless shot (fire floor, 1280x720, headless-fixed-tick-shots mirror case, PC run 20261129-084109-short-518d6a) shows the crowd band reading through the light scrim with bench portraits hanging into it: acceptable, no scrim change needed. Remaining: only a Classic-ruleset HUD screenshot comparison (no Classic shot taken yet; the HUD code looks shared, so likely a check not a build).
 
 # Street Fighter style HUD
 
@@ -16,3 +16,5 @@ Open: the arena crowd band is terrain-owned (only covered by a scrim); bars do n
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Progress (2026-11-28, ideas hygiene): 6b1210365 shipped the slim HUD and action bar. Remains: terrain crowd band, bar fill mirroring, Classic HUD.
+
+Progress (2026-11-29): crowd band scrim verified by screenshot (acceptable, closed). Bar mirroring done. Open: one Classic-ruleset HUD shot to confirm it matches the slim HUD.
