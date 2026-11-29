@@ -14,5 +14,21 @@ test('World Tour map lists element regions with words for status and the path to
   await expect(regions.first()).toContainText(/cleared, Next$/);
   await expect(regions.last()).toContainText('(Boss)');
   await expect(page.locator('#tourRegions .tsPathToBoss')).toHaveText('8 stages to the boss.');
-  await page.locator('#tourStage').screenshot({ path: '.scratch/sf-world-map-tour2/map.png' });
+  // tour-map-svg-hidden-in-card: the winding-path SVG is shown on the card, not display:none.
+  const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(100);
+  expect(box?.height ?? 0).toBeGreaterThan(50);
+  await page.locator('#tourStage').screenshot({ path: '.scratch/tour-map-svg/stage1.png' });
+});
+
+test('World Tour map picture stays visible mid-tour with regions cleared', async ({ page }) => {
+  await page.goto(`${START}&ff=arcade#main`);
+  await page.evaluate(`localStorage.setItem('tte.tour.v1', '{"v":1,"seed":7,"hero":["fiara","rokcore","curomo"],"stage":4,"continues":2,"status":"playing"}')`);
+  await page.goto(`${START}&ff=arcade#tour`);
+  await page.getByRole('button', { name: 'Resume' }).click();
+  await expect(page.locator('#tourPins li[data-state="cleared"]').first()).toBeVisible();
+  const box = await page.locator('#tourStage #tourMap > svg').boundingBox();
+  expect(box?.width ?? 0).toBeGreaterThan(100);
+  expect(box?.height ?? 0).toBeGreaterThan(50);
+  await page.locator('#tourStage').screenshot({ path: '.scratch/tour-map-svg/mid.png' });
 });
