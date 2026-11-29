@@ -7,7 +7,7 @@
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
- * (or a sim brief) while the sim hold is on, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * (or a sim brief) while the sim hold is on, 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
@@ -23,6 +23,8 @@ export const EXIT_SHARED_BUSY = 11;
 export const EXIT_SIM_BUSY = 12;
 export const EXIT_NO_IDEA = 13;
 export const EXIT_SIM_BLOCKED = 14;
+/** 15 is taken by `--disk`. */
+export const EXIT_SIM_NO_LIE = 16;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
 export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
@@ -114,6 +116,9 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
 /** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
 export { isSimBlocked };
 
+/** Listed files that make a brief a sim brief; with an explicit `--sim no` they are a contradiction (exit 16). */
+export const simNoViolations = (b: { files: readonly string[] }): string[] => b.files.filter((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
+
 /** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
   const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
@@ -151,24 +156,24 @@ const readOnMain =(rel: string): string | undefined => {
   try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
 };
 
-export interface Parsed { brief: Brief; probes: string[]; claim: boolean; force: boolean }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, claim: false, force: false };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--files') o.files = list(argv[++i]);
     else if (a === '--shared') o.shared = list(argv[++i]);
     else if (a === '--probe') o.probes = list(argv[++i]);
-    else if (a === '--sim') o.sim = argv[++i] === 'yes';
+    else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--force') o.force = true;
     else if (!a.startsWith('--') && !slug) slug = a;
     else return undefined;
   }
   if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
-  return { brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
+  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
 }
 
 const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -235,7 +240,9 @@ function main(): number {
   }
   const root = lockRootFor(common);
   const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
-  const gate = !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
+  const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
+  const gate = lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
+    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
   const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));

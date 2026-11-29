@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyIdea } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -102,6 +102,22 @@ describe('pool-check', () => {
   it('--next tags a Sim-blocked idea [sim] (fixture text)', () => {
     expect(classifyIdea('---\nstatus: idea\n---\n# x\n\nSim-blocked: yes\n')).toBe('sim');
     expect(classifyIdea('# x\n\nSim-blocked: no\n')).toBe('small');
+  });
+
+  it('--next honours front matter `sim: no` over a "src/core" mention, and `sim: yes` forces sim', () => {
+    const fm = (sim: string): string => `---\nstatus: idea\nadded: 2026-11-29\n${sim}\n---\n# x\n\nNo src/core, no golden; art-free.\n`;
+    expect(classifyIdea(fm('sim: no | size: S | blocked-by: none'))).toBe('small');
+    expect(classifyIdea(fm('sim: no'))).toBe('small');
+    expect(classifyIdea(fm('sim: yes | size: S'))).toBe('sim');
+    expect(classifyIdea('# x\n\nTouches src/core.\n')).toBe('sim');
+  });
+
+  it('--sim no --claim refuses sim paths with exit 16; plain --claim parse is unchanged', () => {
+    expect(EXIT_SIM_NO_LIE).toBe(16);
+    expect(parseArgs(['s', '--sim', 'no', '--files', 'src/core/a.ts'])?.simNo).toBe(true);
+    expect(parseArgs(['s', '--files', 'src/core/a.ts'])?.simNo).toBe(false);
+    expect(simNoViolations({ files: ['./src/core/a.ts', 'tools/ci/x.ts', 'tests/fixtures/replays/g.json'] })).toEqual(['./src/core/a.ts', 'tests/fixtures/replays/g.json']);
+    expect(simNoViolations({ files: ['tools/ci/x.ts'] })).toEqual([]);
   });
 
   it('claim gate: missing idea file gives 13; sim-blocked idea under hold gives 14; otherwise allowed', () => {
