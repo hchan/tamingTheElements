@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { IdleMotifKind } from '../platform/idle-look';
-import { MOTIF_MAX_OY_PX, MOTIF_MAX_ROT_DEG, MOTIF_MIN_ALPHA, MOTIF_MS, applyIdleMotif, wave } from './idle-motif';
+import { ECHO_GHOST_JITTER, ECHO_GHOST_PERIOD, ECHO_GHOST_SPAN, echoGhostDue, MOTIF_MAX_OY_PX, MOTIF_MAX_ROT_DEG, MOTIF_MIN_ALPHA, MOTIF_MS, applyIdleMotif, wave } from './idle-motif';
 import { resetPose, type Pose } from './pose-math';
 
 const KINDS: IdleMotifKind[] = ['hover', 'heave', 'wingFlex', 'sway', 'wobble', 'pulse'];
@@ -91,5 +91,29 @@ describe('applyIdleMotif adds nothing', () => {
     applyIdleMotif(full, 'sway', MOTIF_MS.sway / 2, 1, false, false);
     applyIdleMotif(half, 'sway', MOTIF_MS.sway / 2, 0.5, false, false);
     expect(Math.abs(half.rot)).toBeCloseTo(Math.abs(full.rot) / 2, 9);
+  });
+});
+
+describe('echoGhostDue', () => {
+  const starts = (salt: number, ticks: number): number[] => {
+    const out: number[] = [];
+    for (let t = 0; t < ticks; t++) if (echoGhostDue(t, salt) && !echoGhostDue(t - 1, salt)) out.push(t);
+    return out;
+  };
+  it('opens one window per period, inside the jitter, 3 ticks long', () => {
+    const s = starts(0, ECHO_GHOST_PERIOD * 20);
+    expect(s.length).toBe(20);
+    s.forEach((t, n) => {
+      expect(t - n * ECHO_GHOST_PERIOD).toBeGreaterThanOrEqual(0);
+      expect(t - n * ECHO_GHOST_PERIOD).toBeLessThan(ECHO_GHOST_JITTER);
+    });
+    let on = 0;
+    for (let t = 0; t < ECHO_GHOST_PERIOD * 20; t++) if (echoGhostDue(t, 0)) on++;
+    expect(on).toBe(20 * ECHO_GHOST_SPAN);
+  });
+  it('is deterministic, varies by salt, and never fires before tick 0', () => {
+    expect(starts(1, 1000)).toEqual(starts(1, 1000));
+    expect(starts(0, 2000)).not.toEqual(starts(1, 2000));
+    expect(echoGhostDue(-5, 0)).toBe(false);
   });
 });
