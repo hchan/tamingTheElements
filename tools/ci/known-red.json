@@ -1,4 +1,32 @@
 {
   "schema": 1,
-  "entries": []
+  "entries": [
+    {
+      "file": "tests/e2e/responsive.spec.ts",
+      "titleIncludes": "menu, help, garrison and battle fit the viewport",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/done/responsive-spec-red-again-2026-11-29.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+    },
+    {
+      "file": "tests/e2e/roster24-shot.spec.ts",
+      "titleIncludes": "ouroth wyrm-coil: cast shots, no page errors",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/done/roster24-shot-ouroth-flaky.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+    },
+    {
+      "file": "tests/e2e/tour-tile-name-size.spec.ts",
+      "titleIncludes": "tour tile names are 16 px and not clipped at 1280x720",
+      "tier": "P2",
+      "firstSeen": "2026-11-28",
+      "idea": "ideas/done/tour-tile-name-size-flaky.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+    }
+  ]
 }
