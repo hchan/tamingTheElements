@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
+import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // Super cinematic in the browser (WP-arcade-super-view): dim, element cut-in, camera punch-in; reduced motion keeps the
 // information and drops the motion; Classic never shows it; it adds no listeners. Page-side code is passed as
@@ -83,6 +84,28 @@ test('Arcade with reduced motion: no slide or punch-in, but the dim, band and na
   expect(f?.dim).toBeCloseTo(0.2, 2);
   expect(f?.bandAlpha).toBe(1);
   expect(await page.evaluate<boolean>(`window.__TTE__.arena.shaking()`)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async ({ page }) => {
+  // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
+  const errors = collectErrors(page);
+  const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
+  await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`), { message: 'round HUD shows ROUND 1' }).toBe('ROUND 1');
+  await cast(page, 5);
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'super cut-in shows' }).toBeTruthy();
+  await frames(page);
+  expect(await visible()).toBe(false);
+  if (process.env['SHOT_DIR']) await page.locator('#game canvas').screenshot({ path: `${process.env['SHOT_DIR']}/fight-banner-super.png` });
+  // Past the freeze the cut-in is gone and the dropped FIGHT! does not come back over the burst.
+  await page.evaluate(`window.__TTE__.arena.step(45)`);
+  await frames(page);
+  expect(await superFx(page)).toBeUndefined();
+  expect(await visible()).toBe(false);
   expect(errors).toEqual([]);
 });
 
