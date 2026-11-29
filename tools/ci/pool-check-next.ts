@@ -140,12 +140,15 @@ export function hiddenLine(h: Record<HideReason, number>): string {
   return total ? `hidden ${String(total)}: ${parts.join(', ')}` : 'hidden 0';
 }
 
+/** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
+export const isSimBlocked = (text: string): boolean => /^(##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*yes\b/im.test(text);
+
 export type IdeaClass = 'sim' | 'art' | 'epic' | 'small';
 /** Class tag for `--next`: sim beats art beats epic; everything else is small. Reads the front matter `class:` first. */
 export function classifyIdea(text: string): IdeaClass {
   const fm = /^class:\s*(sim|art|epic|small)\b/m.exec(text);
   if (fm) return fm[1] as IdeaClass;
-  if (TOUCHES_SIM.test(text)) return 'sim';
+  if (TOUCHES_SIM.test(text) || isSimBlocked(text)) return 'sim';
   if (/\b(art|sprites?|contact sheet)\b/i.test(text)) return 'art';
   if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
   return 'small';

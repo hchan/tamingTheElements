@@ -14,7 +14,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, dryReport, finishedReason, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, isSimBlocked, dryReport, finishedReason, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -110,12 +110,13 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
 }
 
 /** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
-export const isSimBlocked = (text: string): boolean => /^(##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*yes\b/im.test(text);
+export { isSimBlocked };
 
 /** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
   const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
   if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for ${slug} on main (ideas/brainstorm or ideas/in-progress)` };
+  if (!sim && isSimBlocked(text)) return { code: EXIT_SIM_BLOCKED, reason: 'idea is Sim-blocked: it is a sim brief, rerun with --sim yes' };
   if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
   return undefined;
 }
