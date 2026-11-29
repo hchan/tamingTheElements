@@ -7,6 +7,8 @@ Status (2026-11-27 triage): procedural tile floor shipped; remaining: patch auto
 
 Status (2026-11-29): lower-contrast air stage shipped on branch tile-air-contrast (view only): per-stage TILE_DETAIL_ALPHA / FLOOR_VEIL_ALPHA in terrain-tiles.ts, air detail tiles at 0.45 alpha and a 0.32 edge-colour veil over the painted floor (terrain-floor.ts). Still open: patch autotile borders, decoration variety, gameplay tiles, Lighting and Noise backgrounds.
 
+Status (2026-11-29, patch autotile borders): shipped on branch tilemap-environments (view only): pure patchCover/borderGrid in terrain-tiles.ts (4-bit N/E/S/W edge masks plus 4 outer corners, 19 tiles), a runtime canvas atlas (no asset file, patch colour at 0.34 alpha fading over 14 px) and a second tilemap layer in terrain-floor.ts rebuilt only when stage or patch rects change; terrain-view.ts passes ar.patches. Still open: hand-painted border art per element, decoration variety, gameplay tiles, Lighting and Noise backgrounds.
+
 # Randomised tilemap environments
 
 Fire, water, air, earth arenas as seeded tile maps with better art. Done: procedural tile floor under the terrain patches (view only). Open: patch autotile borders, lower-contrast air stage, decoration variety, gameplay tiles as a separate change, Lighting and Noise backgrounds.

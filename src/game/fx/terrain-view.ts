@@ -296,7 +296,7 @@ export function mountTerrainView(
     drawn.alpha = patchAlpha(ar.swapLeft, clock - landedAt, reduced);
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
-    tiles.update(scenery, drawn.alpha);
+    tiles.update(scenery, drawn.alpha, ar.patches, count);
     voidFloor.update(voidFight && stage > 0, drawn.alpha, clock * TICK_MS, reduced);
     earthLight.update(scenery, drawn.alpha, clock * TICK_MS, reduced, highContrast);
     stageArt.update(scenery, arena.cameras.main.midPoint.x, clock * TICK_MS, reduced);

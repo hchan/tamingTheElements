@@ -45,3 +45,53 @@ export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
 export const FLOOR_VEIL_ALPHA: readonly number[] = [0, 0, 0, 0.32];
 export const tileDetailAlpha = (stage: number): number => TILE_DETAIL_ALPHA[stage - 1] ?? 1;
 export const floorVeilAlpha = (stage: number): number => FLOOR_VEIL_ALPHA[stage - 1] ?? 0;
+
+/**
+ * Patch autotile borders (view only). The plain floor around a terrain patch gets a ring of border tiles so the patch's edge
+ * reads as a transition instead of a hard cut. Pure: patch rects in, a tile index grid out. A border cell is a cell the patches
+ * do not cover; indices 0-14 are the edge masks (bit N=1, E=2, S=4, W=8 set when that orthogonal neighbour is covered, mask - 1),
+ * 15-18 the outer corners (only a diagonal neighbour covered: NE, SE, SW, NW). -1 is no tile (covered or far from a patch).
+ */
+export const BORDER_N = 1;
+export const BORDER_E = 2;
+export const BORDER_S = 4;
+export const BORDER_W = 8;
+export const BORDER_TILES = 19;
+/** First corner index; corners run NE, SE, SW, NW. */
+export const BORDER_CORNER_BASE = 15;
+
+/** 1 for each `cols` x `rows` cell (tile size `tile`, top-left at (0, `originY`)) that a patch rect `[x, y, w, h]` overlaps. */
+export function patchCover(rects: readonly number[], count: number, cols: number, rows: number, originY: number, tile: number): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  for (let i = 0; i < count; i++) {
+    const x = rects[i * 4] ?? 0;
+    const y = (rects[i * 4 + 1] ?? 0) - originY;
+    const w = rects[i * 4 + 2] ?? 0;
+    const h = rects[i * 4 + 3] ?? 0;
+    if (w <= 0 || h <= 0) continue;
+    const c0 = Math.max(0, Math.floor(x / tile));
+    const c1 = Math.min(cols - 1, Math.ceil((x + w) / tile) - 1);
+    const r0 = Math.max(0, Math.floor(y / tile));
+    const r1 = Math.min(rows - 1, Math.ceil((y + h) / tile) - 1);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) out[r * cols + c] = 1;
+  }
+  return out;
+}
+
+/** The border index grid for a cover grid (see patchCover), row-major, -1 where there is no border tile. */
+export function borderGrid(cover: Uint8Array, cols: number, rows: number): number[] {
+  const at = (c: number, r: number): number => (c >= 0 && c < cols && r >= 0 && r < rows ? (cover[r * cols + c] ?? 0) : 0);
+  const out = new Array<number>(cols * rows).fill(-1);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (at(c, r)) continue;
+      const mask = (at(c, r - 1) ? BORDER_N : 0) | (at(c + 1, r) ? BORDER_E : 0) | (at(c, r + 1) ? BORDER_S : 0) | (at(c - 1, r) ? BORDER_W : 0);
+      if (mask > 0) out[r * cols + c] = mask - 1;
+      else if (at(c + 1, r - 1)) out[r * cols + c] = BORDER_CORNER_BASE;
+      else if (at(c + 1, r + 1)) out[r * cols + c] = BORDER_CORNER_BASE + 1;
+      else if (at(c - 1, r + 1)) out[r * cols + c] = BORDER_CORNER_BASE + 2;
+      else if (at(c - 1, r - 1)) out[r * cols + c] = BORDER_CORNER_BASE + 3;
+    }
+  }
+  return out;
+}
