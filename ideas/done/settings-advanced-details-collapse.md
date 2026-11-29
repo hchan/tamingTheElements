@@ -1,12 +1,12 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: no | size: S | blocked-by: none
 ---
 
 # Settings: collapse the Advanced/tester group by default
 
-Source: [menu-density-audit](../done/menu-density-audit.md) (Settings is about 2 screens; the Advanced tester options add several more).
+Source: [menu-density-audit](menu-density-audit.md) (Settings is about 2 screens; the Advanced tester options add several more).
 
 ## Goal
 
