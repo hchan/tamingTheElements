@@ -24,6 +24,7 @@ describe('trainingPanel', () => {
       'Infinite meter: Off',
       'Dummy: Stand',
       'Hitboxes: Off',
+      'Input display: On',
     ]);
   });
   it('toggle flips state, label and aria-pressed', () => {

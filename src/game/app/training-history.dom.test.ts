@@ -31,12 +31,13 @@ describe('training page input history', () => {
   it('hides and shows the history from the panel toggle', () => {
     const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
     const chips = page.root.querySelector('#inputDisplay') as HTMLElement;
-    const btn = page.root.querySelector('[data-row=showInputs]') as HTMLElement;
+    // The panel re-renders its buttons on every press, so look the row up each time.
+    const btn = (): HTMLElement => page.root.querySelector('[data-row=showInputs]') as HTMLElement;
     expect(chips.hidden).toBe(false);
-    btn.click();
+    btn().click();
     expect(chips.hidden).toBe(true);
-    expect(btn.textContent).toBe('Input display: Off');
-    btn.click();
+    expect(btn().textContent).toBe('Input display: Off');
+    btn().click();
     expect(chips.hidden).toBe(false);
     page.dispose();
   });
