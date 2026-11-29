@@ -107,7 +107,7 @@ rokcore 41.3, cyclonius 35.2, lavax 22.0.
 - [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md): split tag-ins in fun-metrics and judge whether tag is overused.
 - [wispera-team-dominance](../done/wispera-team-dominance.md): wispera is on the winning roster 71 to 77% of the time in teams.
 - [lavax-team-weakness](../done/lavax-team-weakness.md): lavax is 21 to 22% in teams and sinks any roster it joins.
-- [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md): rerun `partners` at 200+ seeds to make the pair table readable.
+- [team-pair-synergy-more-seeds](../done/team-pair-synergy-more-seeds.md): rerun `partners` at 200+ seeds to make the pair table readable.
 
 ## Findings: re-measure at SIM_VERSION 122 (2026-11-28, no src/core change)
 Harness unchanged: `tsx tools/sim/snag-trap-teams.mts snag 8 out.json` (66 pairings x 8 seeds = 528 matches, 2.2 M ticks, Arcade, Normal AI; 24 seeds
