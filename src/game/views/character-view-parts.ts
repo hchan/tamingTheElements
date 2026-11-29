@@ -143,7 +143,7 @@ export const FOE_FLOOR_SCALE_W = 1.6;
 export const FOE_FLOOR_H = 34;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
 export const BRIGHT_AURA_ALPHA = 0.7;
-export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo']);
+export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo', 'zephra']);
 
 /** The shared soft radial glow texture (64x64, white to transparent); undefined where no canvas is available (Node tests). */
 export function glowTexture(scene: Phaser.Scene): string | undefined {
