@@ -296,6 +296,20 @@ export function popMerges(ageMs: number, dx: number, dy: number): boolean {
   return ageMs >= 0 && ageMs < POP_MERGE_MS && Math.abs(dx) < POP_MERGE_PX && Math.abs(dy) < POP_MERGE_PX;
 }
 
+/** Vertical step (px) between pops that overlap in time and space but did not merge, and the most steps stacked. */
+export const POP_STAGGER_PX = 34;
+export const POP_STAGGER_MAX = 3;
+
+/** True when a pop at (`dx`, `dy`) from another live pop would print over it (same spot, any age). */
+export function popNear(dx: number, dy: number): boolean {
+  return Math.abs(dx) < POP_MERGE_PX && Math.abs(dy) < POP_MERGE_PX;
+}
+
+/** The y offset (negative = up) for a new pop with `near` live pops around its spot: one step each, at most POP_STAGGER_MAX. */
+export function popStaggerY(near: number): number {
+  return -POP_STAGGER_PX * Math.min(POP_STAGGER_MAX, Math.max(0, near));
+}
+
 /** Font size of the pop for a hit `strength` 0..2 (0: none, supers have their own gold number). */
 export function popSize(strength: number): number {
   if (!Number.isFinite(strength)) return 0;

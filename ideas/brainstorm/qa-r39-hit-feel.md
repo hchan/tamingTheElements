@@ -20,3 +20,7 @@ Still weak, ordered by value:
 4. The white core is a flat disc with no texture; at lava stage with a bright core it hides the foe's face for ~8 ticks. Smaller core, brighter ring, more shards.
 5. Attacker does not move: no lunge or recoil, only the foe moves (same as r38 note). Even a 4 px forward nudge plus 1-frame stretch on the attacker would add weight.
 6. No screen shake on a plain hit (reserved for supers is fine, but a 1-2 px 3-frame nudge is what MvC light hits have).
+
+## Progress (2026-11-28, hit-feel-pops agent)
+
+Items 2 and 3 were already addressed by 93e0267f6 (one lingering pop per plain hit, no HUD number alongside it; pops within 420 ms / 110 px merge); item 2 is not reproducible in code now. Remaining gap closed: a pop that lands past the merge window but near a live pop now starts one step (34 px, up to 3) higher (`popStaggerY`, `popNear` in hit-feel.ts, used by shock-view `pop`), so unmerged pops no longer print over each other. Open: items 1, 4, 5, 6 (4-6 were done 2026-11-14 per the earlier note; verify), HUD grey/gold numbers still rely on `clearOfPops`.
