@@ -198,7 +198,10 @@ export function classedCandidates(
   top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean, skip: (slug: string) => boolean = () => false,
 ): { slug: string; cls: IdeaClass; kind: BlockerKind }[] {
   const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
-  const bs = names(join(top, 'ideas/brainstorm')).map((slug) => ({ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }));
+  // An idea file can move mid-run (brainstorm -> in-progress): skip it instead of crashing with ENOENT.
+  const bs = names(join(top, 'ideas/brainstorm')).flatMap((slug) => {
+    try { return [{ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }]; } catch { return []; }
+  });
   const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
