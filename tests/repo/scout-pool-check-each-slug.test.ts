@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -13,6 +13,14 @@ describe('scout brief check', () => {
     expect(scoutBriefProblems('- a-b pool:check exit 0')).toEqual([]);
     expect(scoutBriefProblems('- a-b pool:check exit 11')).toEqual(['a-b: exit 11 but not marked dropped/blocked']);
     expect(scoutBriefProblems('- a-b pool:check exit 10 dropped')).toEqual([]);
+  });
+});
+
+describe('scout:check wiring', () => {
+  it('has a package script and is named in the coordinator loop', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['scout:check']).toBe('tsx tools/ci/scout-brief-check.ts');
+    expect(readFileSync('.claude/rules/coordinator-loop.md', 'utf8')).toContain('pnpm scout:check');
   });
 });
 
