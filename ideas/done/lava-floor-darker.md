@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -9,3 +9,5 @@ Art director approved (readability 4/5, beats shipped). Candidate generator: `.c
 
 Work: port the `fire()` edits into `tools/assets/stage-gen/arena-floor.py`, apply the glow 0.75x suggestion, regenerate `arenafloor.png`, confirm water/earth/air/void rows are byte-identical to the shipped atlas, check nothing pins the atlas hash, run affected tests, take a headless fire-arena screenshot into `.scratch/`.
 Acceptance: fire row darker, other rows unchanged, tests green.
+
+Done: 3101a34fb

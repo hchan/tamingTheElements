@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 # Hero idle sprite vs stage floor luminance measure
@@ -11,3 +11,5 @@ Files: tools/assets/hero-floor-contrast.ts (run `pnpm exec tsx tools/assets/hero
 Caveat: ESTIMATE. Floor and sprite are flat means; the real game adds tints, shadows, weather and the hero outline, and a floor has dark and light patches (the table also prints the floor p10/p90 spread). A flag is a prompt for a real-game screenshot, not a verdict.
 
 Accept: tool prints the table and exits 0; pairs under 1.5 are marked; eslint and typecheck clean.
+
+Done: e8710ceba

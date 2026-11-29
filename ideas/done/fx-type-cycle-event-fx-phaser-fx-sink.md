@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -18,3 +18,5 @@ Move the shared type (`FxSink`) into a small third module `src/game/fx/fx-sink.t
 ## Acceptance
 
 `corepack pnpm depcruise`, typecheck, eslint on touched files, `vitest run src/game/fx` green; every file under 500 lines.
+
+Done: 9df94faa6
