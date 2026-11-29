@@ -3,6 +3,9 @@ import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
+import { ghostAgent } from './replay-ghost';
+import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
+import type { ReplayFile } from '../../core';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
@@ -56,7 +59,11 @@ const phaserRunner: TrainingRunner = (host) => {
   };
 };
 
-export function createTrainingPage(doc: Document = document, runner?: TrainingRunner): TrainingPage {
+export function createTrainingPage(
+  doc: Document = document,
+  runner?: TrainingRunner,
+  replays: Pick<ReplayStore, 'list'> = createReplayStore(() => Date.now()),
+): TrainingPage {
   const root = el('div', 'menuPage trainingPage');
   const title = el('h1', 'heading', 'Training');
   const back = el('a', 'menuLink', 'Back');
@@ -67,10 +74,17 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
     chosenMode: () => panel.state().dummyMode,
     session: () => session,
   });
+  let newest: ReplayFile | undefined;
+  let ghost = DEFAULT_TRAINING_PANEL.ghost;
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
+      if (s.ghost !== ghost) {
+        ghost = s.ghost;
+        const replay = newest;
+        session?.setGhost(replay && s.ghost !== 'off' ? () => ghostAgent(replay, s.ghost as 'p1' | 'p2') : undefined);
+      }
       history.setVisible(s.showInputs);
     },
     onClipRequest: (req) => { clips.request(req); },
@@ -94,6 +108,7 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
 
   root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, back);
 
+  let disposed = false;
   const held = new Set<string>();
   const show = (): void => {
     const h = heldInput(held, getBindings());
@@ -121,9 +136,12 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
     history.sample([cmd, 0]);
     clips.sample(cmd);
   }, 20);
+  void replays.list().then((l) => {
+    newest = l[0]?.replay;
+    if (!disposed && newest) panel.dispatch({ type: 'setGhostAvailable', available: true });
+  }, () => undefined);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);
-  let disposed = false;
   if (match) {
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
     void import('./training-setup').then(({ trainingSession }) => {

@@ -8,13 +8,30 @@ export interface TrainingPanelState {
   readonly showHitboxes: boolean;
   /** Live recent-commands chips (src/game/app/input-display.ts). */
   readonly showInputs: boolean;
+  /** Which side of the newest saved replay the dummy replays (`off`: it follows `dummyMode`). */
+  readonly ghost: GhostChoice;
+  /** True when a replay is saved locally; without one the Ghost row is disabled. */
+  readonly ghostAvailable: boolean;
 }
+
+export const GHOST_CHOICES = ['off', 'p1', 'p2'] as const;
+export type GhostChoice = (typeof GHOST_CHOICES)[number];
+
+export const GHOST_LABELS: Readonly<Record<GhostChoice, string>> = {
+  off: 'Off',
+  p1: 'Last replay P1',
+  p2: 'Last replay P2',
+};
+
+export const GHOST_NONE_NOTE = 'Play a match first to save a replay';
 
 export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   dummyMode: 'stand',
   infiniteMeter: false,
   showHitboxes: false,
   showInputs: true,
+  ghost: 'off',
+  ghostAvailable: false,
 };
 
 export type TrainingPanelRow =
@@ -31,6 +48,16 @@ export type TrainingPanelRow =
       readonly label: string;
       readonly value: DummyMode;
       readonly valueLabel: string;
+    }
+  | {
+      readonly kind: 'ghost';
+      readonly id: 'ghost';
+      readonly label: string;
+      readonly value: GhostChoice;
+      readonly valueLabel: string;
+      readonly disabled: boolean;
+      /** Shown beside the row while it is disabled. */
+      readonly note?: string;
     };
 
 export type TrainingPanelAction =
@@ -39,7 +66,9 @@ export type TrainingPanelAction =
   | { readonly type: 'toggleShowHitboxes' }
   | { readonly type: 'toggleShowInputs' }
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
-  | { readonly type: 'setDummyMode'; readonly mode: DummyMode };
+  | { readonly type: 'setDummyMode'; readonly mode: DummyMode }
+  | { readonly type: 'cycleGhost' }
+  | { readonly type: 'setGhostAvailable'; readonly available: boolean };
 
 export const DUMMY_MODE_LABELS: Readonly<Record<DummyMode, string>> = {
   stand: 'Stand',
@@ -50,7 +79,7 @@ export const DUMMY_MODE_LABELS: Readonly<Record<DummyMode, string>> = {
   playback: 'Playback',
 };
 
-/** Rows in display order: reset, infinite meter, dummy behaviour. */
+/** Rows in display order: reset, infinite meter, dummy behaviour, hitboxes, inputs, ghost. */
 export function trainingPanelRows(state: TrainingPanelState): readonly TrainingPanelRow[] {
   return [
     { kind: 'action', id: 'reset', label: 'Reset position' },
@@ -64,6 +93,15 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
     },
     { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
     { kind: 'toggle', id: 'showInputs', label: 'Input display', on: state.showInputs },
+    {
+      kind: 'ghost',
+      id: 'ghost',
+      label: 'Ghost',
+      value: state.ghost,
+      valueLabel: GHOST_LABELS[state.ghost],
+      disabled: !state.ghostAvailable,
+      ...(state.ghostAvailable ? {} : { note: GHOST_NONE_NOTE }),
+    },
   ];
 }
 
@@ -88,6 +126,15 @@ export function applyTrainingPanelAction(
       return { state: { ...state, showInputs: !state.showInputs }, resetRequested: false };
     case 'setDummyMode':
       return { state: { ...state, dummyMode: action.mode }, resetRequested: false };
+    case 'cycleGhost': {
+      if (!state.ghostAvailable) return { state, resetRequested: false };
+      const i = GHOST_CHOICES.indexOf(state.ghost);
+      const next = GHOST_CHOICES[(i + 1) % GHOST_CHOICES.length] ?? 'off';
+      return { state: { ...state, ghost: next }, resetRequested: false };
+    }
+    case 'setGhostAvailable':
+      if (action.available === state.ghostAvailable) return { state, resetRequested: false };
+      return { state: { ...state, ghostAvailable: action.available, ghost: action.available ? state.ghost : 'off' }, resetRequested: false };
     case 'cycleDummyMode': {
       const n = DUMMY_MODES.length;
       const i = DUMMY_MODES.indexOf(state.dummyMode);

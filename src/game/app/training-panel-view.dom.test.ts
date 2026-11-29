@@ -25,6 +25,7 @@ describe('trainingPanel', () => {
       'Dummy: Stand',
       'Hitboxes: Off',
       'Input display: On',
+      'Ghost: Play a match first to save a replay',
     ]);
   });
   it('toggle flips state, label and aria-pressed', () => {
