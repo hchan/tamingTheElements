@@ -67,6 +67,13 @@
 #menu .menuPage.onlineQuick.onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y));
 }
+/* The lobby extras (name field, open games list or its Show button) are not state-hidden controls; in a match they pushed the arena down 32 px (PC e2e 2026-11-29). */
+#menu .menuPage.onlineQuick.onlineLive > .display-name,
+#menu .menuPage.onlineQuick.onlineLive > #lobby,
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobby),
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobbyShow) {
+  display: none;
+}
 #menu .menuPage.onlineQuick.onlineLive > #quickMenu {
   position: absolute;
   z-index: 30;
