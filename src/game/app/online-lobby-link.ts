@@ -39,6 +39,9 @@ export interface QuickLobbyOptions {
   /** The relay announced a match to the lobby's socket: the screen takes the client over and runs the usual pick and play. */
   readonly adopt: (c: OnlineClient, e: Extract<OnlineEvent, { t: 'match' }>) => void;
   readonly onFail: () => void;
+  /** The lobby's client once connected (the chat dock attaches to it) and each lobby state change. */
+  readonly onConnected?: (c: OnlineClient) => void;
+  readonly onState?: LobbyDeps['onState'];
 }
 
 export interface QuickLobby {
@@ -68,9 +71,10 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
   void c.connect().then((r) => {
     if (over) return;
     if (!r.ok) { o.onFail(); return; }
+    o.onConnected?.(c);
     mounted = mountLobby(holder, {
       link: clientLobbyLink(c), cfg: { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 }, now: o.now, after: o.after,
-      name: o.name, element: o.element, pingHint: () => pingHintFromRtt(c.rttMs()),
+      name: o.name, element: o.element, pingHint: () => pingHintFromRtt(c.rttMs()), onState: o.onState,
     });
   });
   return {
@@ -83,4 +87,17 @@ export function startQuickLobby(o: QuickLobbyOptions): QuickLobby {
       if (!taken) c.close();
     },
   };
+}
+
+/** The "Show open games" ask: no socket opens until the player presses it (lobby-10c). */
+export function showListButton(onClick: () => void): HTMLElement {
+  const ask = document.createElement('div');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'lobbyShow';
+  btn.className = 'menuButton onlineBig onlineQuiet';
+  btn.textContent = 'Show open games';
+  btn.addEventListener('click', onClick);
+  ask.append(btn);
+  return ask;
 }

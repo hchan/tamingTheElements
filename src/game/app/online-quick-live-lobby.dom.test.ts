@@ -72,4 +72,27 @@ describe('live open games list on the Online screen', () => {
     expect([pingBucket(0), pingBucket(6), pingBucket(7), pingBucket(15), pingBucket(16)]).toEqual(['', 'Near', 'Fair', 'Fair', 'Far']);
     expect(heroElementByte('nobody' as never)).toBe(4);
   });
+
+  it('shows the chat dock only once a friend joined my game, and keeps it through the pick', async () => {
+    const r = rig(undefined, { name: () => 'Wren' });
+    r.h.svc.caps = 3;
+    const n = r.mount();
+    const dock = (): boolean => !q(n, 'chatDock').hidden;
+    click(n, 'lobbyShow');
+    await run(r, 1500);
+    expect(dock()).toBe(false); // browsing
+    const ws = r.h.svc.sockets[0] as TestWs;
+    click(n, 'lobbyHost');
+    ws.serve(Uint8Array.of(0x21, ...new TextEncoder().encode('QWE234'), 2, 88));
+    await run(r, 50);
+    expect(dock()).toBe(false); // waiting alone in my own game
+    ws.serve(Uint8Array.of(0x23, 0));
+    await run(r, 50);
+    expect(dock()).toBe(true);
+    ws.serve(matchStart(0, 7, r.h.svc));
+    await run(r, 100);
+    expect(shown(n, 'quickReady')).toBe(true);
+    expect(dock()).toBe(true); // follows the pick
+    r.unmounts.forEach((u) => { u(); });
+  });
 });

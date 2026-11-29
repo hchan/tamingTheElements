@@ -1,4 +1,4 @@
-import { initialLobbyState, lobbyStep, type LobbyConfig, type LobbyEvent, type LobbyMatch } from '../net/ws/lobby-state';
+import { initialLobbyState, lobbyStep, type LobbyConfig, type LobbyEvent, type LobbyMatch, type LobbyState } from '../net/ws/lobby-state';
 import { createLobbyView, type LobbyView } from './online-lobby-view';
 
 /**
@@ -22,6 +22,8 @@ export interface LobbyDeps {
   /** Host's round trip as the wire hint (lobby-ping.ts `pingHintFromRtt`); 0 = unknown. */
   readonly pingHint?: () => number;
   readonly onMatch?: (m: LobbyMatch) => void;
+  /** Every state change after the reducer ran (the chat dock follows it). */
+  readonly onState?: (s: LobbyState) => void;
 }
 
 export const LOBBY_TICK_MS = 1000;
@@ -37,6 +39,7 @@ export function mountLobby(container: HTMLElement, d: LobbyDeps): MountedLobby {
     state = r.state;
     r.send.forEach((f) => { d.link.send(f); });
     view.render(state);
+    d.onState?.(state);
     if (state.match && !matched) {
       matched = true;
       d.onMatch?.(state.match);
