@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { appendPoolLog, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { appendPoolLog, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -119,5 +119,14 @@ describe('pool:check --next finished ideas', () => {
     const p = partitionNext([c('a'), c('b'), c('foo-wp')], (s) => finishedReason(s, texts[s] ?? '', subjects) !== undefined, false);
     expect(p.shown.map((x) => x.slug)).toEqual(['b']);
     expect(hiddenLine(p.hidden)).toBe('hidden 2: 2 done');
+  });
+  it('hides ideas whose Progress note says HARD STOP, blocked or already on main', () => {
+    const t = (n: string) => `---\nstatus: idea\n---\n# x\n## Progress\n- 2026-11-29 ${n}\n`;
+    expect(finishedReason('x', t('HARD STOP: nothing to do'), [])).toContain('HARD STOP');
+    expect(finishedReason('x', t('blocked on claim'), [])).toContain('blocked');
+    expect(finishedReason('x', t('Already on main at abc'), [])).toContain('Already on main');
+    expect(finishedReason('x', t('started, gate green'), [])).toBeUndefined();
+    expect(finishedReason('x', '# x\nblocked by nothing\n## Progress\n- ok\n## Later\n- blocked\n', [])).toBeUndefined();
+    expect(progressStop('# x')).toBeUndefined();
   });
 });

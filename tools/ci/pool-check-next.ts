@@ -154,6 +154,15 @@ export function classifyIdea(text: string): IdeaClass {
 /** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
 export function finishedReason(slug: string, text: string, mergeSubjects: readonly string[]): string | undefined {
   if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
+  const note = progressStop(text);
+  if (note) return `progress note: ${note}`;
   const m = mergeSubjects.find((s) => /\bMerge /.test(s) && s.trimEnd().endsWith(`(${slug})`));
   return m ? `merged: ${m}` : undefined;
+}
+
+const STOP_NOTE = /HARD STOP|\bblocked\b|already on main/i;
+/** A last builder's `## Progress` section saying HARD STOP, blocked or already on main: hide the idea from `--next`. Returns the matching line. */
+export function progressStop(text: string): string | undefined {
+  const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
+  return m ? (m[1] as string).split('\n').find((l) => STOP_NOTE.test(l))?.trim().slice(0, 100) : undefined;
 }
