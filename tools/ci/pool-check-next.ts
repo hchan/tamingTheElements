@@ -269,3 +269,17 @@ export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof 
   }).sort();
   return rows.length > max ? [...rows.slice(0, max), `blocked +${String(rows.length - max)} more`] : rows;
 }
+
+export type BlockerKind = 'art' | 'owner' | 'relay' | 'sim' | 'none';
+const RELAY_RE = /\bbackend\b|\brelay\b/i;
+const OWNER_KIND_RE = /\bowner (playtest|approval|decision)\b|\bowner-gated\b/i;
+const ART_KIND_RE = /\b(art session|art-gpu|art director)\b/i;
+
+/** One-word kind for `--next` (first match): owner, relay (backend/relay session), art (art session or art class), sim, else none. */
+export function blockerKind(text: string, slug = ''): BlockerKind {
+  if (HELD_SLUG.test(slug) || HELD_STATUS.test(text) || OWNER_BLOCKED.test(text) || OWNER_KIND_RE.test(text)) return 'owner';
+  if (RELAY_RE.test(text)) return 'relay';
+  if (ART_KIND_RE.test(text) || classifyIdea(text) === 'art') return 'art';
+  if (classifyIdea(text) === 'sim') return 'sim';
+  return 'none';
+}

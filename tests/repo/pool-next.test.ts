@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -216,5 +216,17 @@ describe('--next hides gated ideas (soak, owner, PC install, verify-only)', () =
     expect(p.shown.map((r) => r.slug)).toEqual(['ok']);
     expect(hiddenLine(p.hidden)).toBe('hidden 2: 1 done, 1 gated');
     expect(blockerLines([{ slug: 'x', text: t }, { slug: 'y', text: idea('Work.') }], ctx)).toEqual(['gated x: Soak: 3 days']);
+  });
+});
+
+describe('blockerKind', () => {
+  it('labels owner, relay, art, sim and none from idea text', () => {
+    expect(blockerKind('---\nblocked-by: owner\n---\nx')).toBe('owner');
+    expect(blockerKind('Needs the owner playtest first.')).toBe('owner');
+    expect(blockerKind('blocked on backend session')).toBe('relay');
+    expect(blockerKind('wait for the art session sheet')).toBe('art');
+    expect(blockerKind('Touches src/core/sim.ts')).toBe('sim');
+    expect(blockerKind('Small tooling tweak')).toBe('none');
+    expect(blockerKind('x', 'roster24-foo')).toBe('owner');
   });
 });
