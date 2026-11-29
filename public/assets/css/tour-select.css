@@ -118,8 +118,7 @@
 #tourStage .tsLives i { border-radius: 50%; }
 #tourStage .tsLives i.on { background: #ff7a5c; border-color: #ff7a5c; }
 
-/* The strip of nine stage tiles (the list from tour-map.ts). The SVG map is replaced by it. */
-#tourStage.tsGrim #tourMap > svg { display: none !important; }
+/* The winding-path SVG map shows above the strip of nine stage tiles (the list from tour-map.ts). */
 #tourStage #tourPins {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(8.5em, 100%), 1fr));
