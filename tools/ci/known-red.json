@@ -8,30 +8,6 @@
       "firstSeen": "2026-11-24",
       "idea": "ideas/brainstorm/pc-job-waiter-pkill-kills-holder-browser.md",
       "status": "open"
-    },
-    {
-      "file": "tests/e2e/status-ring.spec.ts",
-      "titleIncludes": "freeze and daze plates load lazily",
-      "tier": "P2",
-      "firstSeen": "2026-11-29",
-      "idea": "ideas/brainstorm/pc-job-waiter-pkill-kills-holder-browser.md",
-      "status": "open"
-    },
-    {
-      "file": "tests/e2e/roster24-shot.spec.ts",
-      "titleIncludes": "cast shots, no page errors",
-      "tier": "P2",
-      "firstSeen": "2026-11-28",
-      "idea": "ideas/done/roster24-shot-ouroth-flaky.md",
-      "status": "fixed"
-    },
-    {
-      "file": "tests/e2e/responsive.spec.ts",
-      "titleIncludes": "menu, help, garrison and battle fit the viewport",
-      "tier": "P1",
-      "firstSeen": "2026-11-28",
-      "idea": "ideas/done/known-red-add-nightly-2026-11-29.md",
-      "status": "open"
     }
   ]
 }
