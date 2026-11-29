@@ -8,6 +8,8 @@
  * and when its parent goes away (stdin pipe closed), so a killed run leaves no orphan.
  * Usage: tsx tools/ci/e2e-server.ts <port> [--mode m] [--out-dir d] [--base /b/]   (see playwright.config.ts)
  * Test hooks: TTE_E2E_SERVER_VITE_BIN, TTE_E2E_SERVER_LOG, TTE_E2E_SERVER_TIMING, TTE_E2E_SERVER_WATCH_PARENT=0.
+ * Opt-in TTE_E2E_HOLD_FRONT=1: vite preview runs on an internal free port and a TCP front (e2e-hold-front.ts) owns the public
+ * port, holding connections while the preview restarts so a test in the restart window waits instead of ERR_CONNECTION_REFUSED.
  */
 import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { appendFileSync, existsSync, fstatSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs';
@@ -15,7 +17,9 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { isatty } from 'node:tty';
+import { createServer } from 'node:net';
 import { e2eBuildDir } from './e2e-port';
+import { startHoldFront, type HoldFront } from './e2e-hold-front';
 import { ProbeTracker, type ProbeOutcome, classifyStderr, describeExit, logPathFor, parseLsof, parseServerArgs, restartDecision, timingFrom } from './e2e-server-policy';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -29,6 +33,18 @@ export function viteBinPath(env: Env): string {
   const bin = typeof pkg.bin === 'string' ? pkg.bin : pkg.bin['vite'];
   if (!bin) throw new Error('e2e-server: vite package has no bin entry');
   return join(dirname(pkgPath), bin);
+}
+
+/** A free port from the OS on localhost (the internal preview port behind the hold front). */
+function freePort(): Promise<number> {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.once('error', rej);
+    s.listen(0, 'localhost', () => {
+      const p = (s.address() as { port: number }).port;
+      s.close(() => res(p));
+    });
+  });
 }
 
 const noop = (): void => undefined;
@@ -141,6 +157,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     if (restartTimer) clearTimeout(restartTimer);
     const c = child;
     const finish = (): never => {
+      void front?.close();
       log(`stop: ${reason}`);
       process.exit(code);
     };
@@ -169,8 +186,16 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   }
   log(`build ok in ${((Date.now() - started) / 1000).toFixed(1)} s (mode ${mode}, outDir ${outDir}, base ${base})`);
 
+  let front: HoldFront | undefined;
+  let previewPort = port;
+  if (env['TTE_E2E_HOLD_FRONT'] === '1') {
+    previewPort = String(await freePort());
+    front = await startHoldFront({ listenPort: Number(port), upstreamPort: Number(previewPort), host: 'localhost' });
+    log(`hold front on port ${port} -> preview on internal port ${previewPort}`);
+  }
+
   const start = (): void => {
-    const c = spawn(process.execPath, [viteBin, 'preview', '--outDir', outDir, '--base', base, '--port', port, '--strictPort'], {
+    const c = spawn(process.execPath, [viteBin, 'preview', '--outDir', outDir, '--base', base, '--port', previewPort, '--strictPort'], {
       stdio: ['pipe', 'inherit', 'pipe'], // stdin stays an open pipe: `ignore` would show a future vite an instant EOF
     });
     child = c;

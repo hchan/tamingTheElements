@@ -26,3 +26,6 @@ A tiny TCP front on the e2e port that holds incoming connections while the previ
 Progress 2026-11-28: moved back to brainstorm; nothing built, no branch or recent commit, only worth building if supervisor restarts persist (the hold-front tool exists but is not wired).
 
 Progress (2026-11-28, ideas hygiene): df79fb47c merged only the hold-front tool (e2e-hold-front.ts, not wired into e2e-server.ts). Remains: wiring, only if the reopen trigger recurs.
+
+## Progress (2026-11-29, e2e-connection-holding-front)
+- Wired the front into `tools/ci/e2e-server.ts` behind opt-in `TTE_E2E_HOLD_FRONT=1` (preview on an internal free port, front on the public port). Test H in `tests/repo/e2e-server.test.ts` fails with the flag off. Default stays unchanged; making it default (and verifying on a PC e2e run) waits for the reopen trigger, so the idea stays in brainstorm.
