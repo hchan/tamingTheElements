@@ -16,6 +16,16 @@ const T0 = 1_000_000_000;
 const brief = (slug: string, o: Partial<Brief> = {}): Brief => ({ slug, files: [], shared: [], sim: false, ...o });
 
 describe('pool-check', () => {
+  it('parseArgs takes a path or .md slug and --flag=value; missing idea names slug and folders', () => {
+    expect(parseArgs(['ideas/brainstorm/zz.md', '--files=a', '--sim=no'])).toMatchObject({ simNo: true, brief: { slug: 'zz', files: ['a'] } });
+    expect(parseArgs(['zz', '--files', 'a', '--bogus'])).toBeUndefined();
+    const g = ideaGate('zz-nope', false, false, () => undefined);
+    expect(g?.code).toBe(EXIT_NO_IDEA);
+    expect(g?.reason).toContain('"zz-nope"');
+    expect(g?.reason).toContain('ideas/brainstorm/zz-nope.md');
+    expect(g?.reason).toContain('ideas/in-progress/zz-nope.md');
+  });
+
   it('a src/core file makes a sim:no brief a sim brief', () => {
     expect(isSimBrief(brief('a', { files: ['src/core/x.ts'] }))).toBe(true);
     expect(isSimBrief(brief('a', { files: ['src/ui/x.ts'] }))).toBe(false);
