@@ -187,3 +187,9 @@
     var(--splash-bg) center / cover no-repeat;
   border-radius: 0.6em;
 }
+
+/* Density (menu audit 1280x720): the narrow side panels wrap the stats line instead of cutting it ("HP 270 · S..."). */
+#menu #arcadePick .teamStack .tsStats {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
