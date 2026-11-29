@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAUNCH_FLOOR_GB } from '../../tools/ci/pool-disk';
@@ -131,7 +131,7 @@ describe('disk-guard tier 1 under the launch floor', () => {
     expect(readFileSync(SCRIPT, 'utf8')).toContain(`FLOOR=\${FLOOR_GB:-${String(LAUNCH_FLOOR_GB)}}`);
   });
 
-  function scenario(free: number): { removed: Record<string, boolean> } {
+  function scenario(free: number, locked = false, age = true): { removed: Record<string, boolean> } {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgf-'));
     const repo = join(dir, 'tamingTheElements');
@@ -158,6 +158,11 @@ describe('disk-guard tier 1 under the launch floor', () => {
       mk('unmerged', true); mk('fresh', false);
       for (const n of ['merged', 'busy', 'dirty']) git(repo, 'merge', '-q', '--no-ff', '-m', `m ${n}`, n);
       writeFileSync(join(dirty, 'u.txt'), 'u');
+      if (locked) git(repo, 'worktree', 'lock', '--reason', `claimed (pid ${String(process.pid)})`, join(wt, 'merged'));
+      if (locked && age) {
+        const old = new Date(Date.now() - 3 * 3600_000);
+        for (const f of [join(wt, 'merged'), join(wt, 'merged', 'merged.txt'), join(wt, 'merged', '.git')]) utimesSync(f, old, old);
+      }
       agent = spawn('sleep', ['60'], { cwd: busy, stdio: 'ignore' });
       writeFileSync(join(dir, 'free.txt'), `${String(free)}\n`);
       execFileSync('bash', [SCRIPT, 'go'], {
@@ -180,5 +185,13 @@ describe('disk-guard tier 1 under the launch floor', () => {
 
   it('above the floor the age filter still protects a recently touched merged worktree', () => {
     expect(scenario(30).removed.merged).toBe(false);
+  }, 60000);
+
+  it('removes a clean merged worktree whose lock names a live pid but which has been idle (stale session lock)', () => {
+    expect(scenario(10, true, true).removed.merged).toBe(true);
+  }, 60000);
+
+  it('keeps a locked worktree with a live pid that had a file change in the last 30 minutes', () => {
+    expect(scenario(10, true, false).removed.merged).toBe(false);
   }, 60000);
 });
