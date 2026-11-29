@@ -18,3 +18,5 @@ Duplicate: game13 is fully contained in game14 (shared commit 9472c2d3). Drop ga
 Unqueued: wt-long-fn needs queuing.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-long-fn(1) wt-long-game12(1) wt-long-game13(1) wt-long-game14(2) wt-long-game15(1).
+
+Progress (2026-11-29): merged wt-long-game14 (includes game13, so game13 is now redundant and can be dropped) and wt-long-game15. Still open: wt-long-audio, wt-long-fn, wt-long-game12.

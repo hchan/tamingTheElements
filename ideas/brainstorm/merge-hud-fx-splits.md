@@ -22,3 +22,5 @@ Finished one-commit refactor branches (no behaviour change), not yet on main. Qu
 All 8: merge via merge:queue (top-down, gate:fast after each).
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-long-hud16(1) wt-long-hud17(1) wt-long-hud3(1) wt-long-hud4(1) wt-long-hud5(1) wt-long-hud6(1) wt-long-misc11(1) wt-long-scenes14(1).
+
+Progress (2026-11-29): merged to local branch: wt-long-hud3 (round-result-view, dropped from longFunctionFiles), wt-long-hud6 (defence-pops; still has createPopBoard at 128 lines, so it stays in longFunctionFiles), wt-long-misc11 (signature-view, dropped from longFunctionFiles). Skipped as low value: wt-long-hud17. Still open: wt-long-hud4, hud5, hud16, scenes14.
