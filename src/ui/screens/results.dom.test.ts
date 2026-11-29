@@ -58,7 +58,7 @@ describe('results screens in the DOM', () => {
     expect(h.querySelector('.winQuote')?.textContent).toMatch(/^“.+”$/);
     expect(h.querySelector('.resultCaptured')?.textContent).toMatch(/^Aqua Level : \d+$/);
     expect(h.querySelector('.resultBanner')?.textContent).toContain(
-      'Capture is unlocked in chapter 2',
+      'Snag is unlocked in chapter 2',
     );
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
   });
