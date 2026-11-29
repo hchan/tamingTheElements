@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { duplicateIdeas, STALE_SECONDS, staleIdeas } from '../../tools/ci/ideas-stale';
+import { duplicateIdeas, moveBlocker, progressStillOpen, STALE_SECONDS, staleIdeas } from '../../tools/ci/ideas-stale';
 
 describe('ideas-stale', () => {
   const now = 1_000_000;
@@ -14,5 +14,16 @@ describe('ideas-stale', () => {
   it('finds slugs in both folders', () => {
     expect(duplicateIdeas(['a', 'nightly-red-self-heal', 'b'], ['nightly-red-self-heal', 'c'])).toEqual(['nightly-red-self-heal']);
     expect(duplicateIdeas(['a'], ['b'])).toEqual([]);
+  });
+  it('refuses to move slugs already done or in progress', () => {
+    expect(moveBlocker('a', '# a', ['a'], [])).toMatch(/done/);
+    expect(moveBlocker('a', '# a', [], ['a'])).toMatch(/in-progress/);
+    expect(moveBlocker('a', '# a', [], ['a'], 'in-progress')).toBeNull();
+  });
+  it('refuses to move a file whose Progress says Still open', () => {
+    const open = '# x\n\n## Progress\n- Still open: the e2e\n\n## Notes\nz\n';
+    expect(progressStillOpen(open)).toBe(true);
+    expect(progressStillOpen('# x\n## Progress\n- done\n## Notes\nStill open here\n')).toBe(false);
+    expect(moveBlocker('a', open, [], [], 'in-progress')).toMatch(/Still open/);
   });
 });
