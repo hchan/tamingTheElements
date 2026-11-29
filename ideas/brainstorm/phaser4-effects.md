@@ -13,3 +13,5 @@ Wipe transitions between menu, picker and arena; `SpriteGPULayer` weather ambien
 Status: partly built: low-life vignette and Arena fade-in wipe (src/game/scenes/scene-wipe.ts) exist; remains menu/picker wipes, SpriteGPULayer weather, Lighting/Noise backgrounds.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress 2026-11-28: Cinematic scene now fades in via playSceneWipe (reduced motion honoured through wipeReduced); menu/picker are DOM, so no further Phaser scene boundary exists for wipes.
