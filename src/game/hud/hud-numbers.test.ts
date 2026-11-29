@@ -140,4 +140,23 @@ describe('HudNumbers pops', () => {
     expect(b).toBeDefined();
     if (b) expect(overlaps(b, pop)).toBe(false);
   });
+
+  it('keeps a lifted number inside the HUD frame when pops stack to the top', () => {
+    const { hud, model, store } = setup();
+    model.spawn(640, 300, 7, false, false);
+    // A full-width wall of pops from the top of the frame to near the bottom: no side fits, so the number is lifted.
+    const wall: HudRect[] = [];
+    for (let y = 0; y < 700; y += 60) wall.push({ x: 0, y, w: 1280, h: 50 });
+    store.set(POP_RECTS_KEY, wall);
+    for (let i = 0; i < 3; i++) {
+      hud.collectObstacles(FRAME, FRAME);
+      hud.draw(model, FRAME, FRAME, 1, []);
+    }
+    const b = hud.boxes()[0];
+    expect(b).toBeDefined();
+    if (b) {
+      expect(b.y).toBeGreaterThanOrEqual(FRAME.y);
+      expect(b.y + b.h).toBeLessThanOrEqual(FRAME.y + FRAME.h);
+    }
+  });
 });
