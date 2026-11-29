@@ -1,5 +1,5 @@
 // Nightly fix loop, the per-night fix and verify loop (fixInner). Pure move out of nightly-fix.ts (the CLI entry, which re-exports the public names); nothing here imports nightly-fix.ts.
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readStatus } from './nightly-e2e';
@@ -95,12 +95,17 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   const prep = (wt: string, br: string): string => {
     const disk = diskBlocked();
     if (disk) return disk;
+    // Reuse the one fix worktree (and its node_modules) from an earlier night: reset it onto the tested commit instead of remove + add (about 1.1 GB each).
+    const reused = existsSync(join(wt, '.git')) && git(wt, 'reset', '--hard').code === 0 && git(wt, 'clean', '-fd').code === 0 && git(wt, 'checkout', '-f', '-B', br, st.sha).code === 0;
+    let add: FixRun = { code: 0, stdout: '', stderr: '' };
+    if (!reused) {
     // Self-heal, own scratch only: a locked worktree needs --force twice; a dir that git no longer knows is deleted; stale records are pruned.
     git(d.repo, 'worktree', 'remove', '--force', '--force', wt);
     rmSync(wt, { recursive: true, force: true });
     git(d.repo, 'worktree', 'prune');
-    let add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
-    if (add.code !== 0) {
+    add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+    }
+    if (!reused && add.code !== 0) {
       // `-B` refuses a branch that another worktree (e.g. a left-over at a different path) still has checked out: free our own branch only.
       const list = git(d.repo, 'worktree', 'list', '--porcelain').stdout.split(/\n\n+/);
       for (const rec of list) {
@@ -502,7 +507,7 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   const visual = visualTouched(verified.changed);
   // The merge and fix worktrees go before integration so the fix branch can be deleted once it is in M.
   git(d.repo, 'worktree', 'remove', '--force', mergeWt);
-  git(d.repo, 'worktree', 'remove', '--force', fixWt);
+  git(fixWt, 'checkout', '-f', '--detach', st.sha); // keep the fix worktree (and its node_modules) for the next night; detached, so its branch can go
   // A visual change is never integrated: main would carry it and the next clean-night push could push it unseen. M stays on its own branch.
   const hold = visual.length > 0;
   const ig = hold ? undefined : integrateMain(d, M, st.sha, stamp, startMs);

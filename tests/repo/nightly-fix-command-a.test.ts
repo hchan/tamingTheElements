@@ -73,10 +73,10 @@ describe('nightly-fix command (fake runner)', () => {
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('needs-human');
   });
-  it('reset cleans ignored files but keeps node_modules; the fix worktree and branch are removed afterwards', () => {
+  it('reset cleans ignored files but keeps node_modules; the fix worktree is kept (detached) and its branch removed afterwards', () => {
     go({ written: './.npmrc\n' });
     expect(calls).toContain('git clean -ffdx -e node_modules');
-    expect(calls.filter((c) => c.startsWith('git worktree remove')).length).toBeGreaterThan(1);
+    expect(calls.some((c) => c.startsWith('git checkout -f --detach'))).toBe(true);
     expect(calls.some((c) => c.startsWith('git branch -D nightly-fix/2026-11-20'))).toBe(true);
   });
   it('gate:commit red: no push, needs-human with a gate tail, the fixes stay on the kept branch', () => {

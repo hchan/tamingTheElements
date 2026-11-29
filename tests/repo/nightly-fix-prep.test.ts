@@ -1,6 +1,8 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fix, type FixDeps } from '../../tools/ci/nightly-fix';
-import { calls, deps, status, useHarness, writeRed } from './nightly-fix-harness';
+import { calls, deps, dir, status, useHarness, writeRed } from './nightly-fix-harness';
 
 const wrap = (over: (line: string) => { code: number; stdout?: string; stderr?: string; timedOut?: boolean } | undefined): FixDeps => {
   const d = deps();
@@ -82,5 +84,23 @@ describe('nightly-fix prep failure reason', () => {
     writeRed();
     fix(deps(), false, {});
     expect(calls.some((c) => c.startsWith('git worktree remove --force --force'))).toBe(true);
+  });
+  it('reuses an existing fix worktree (reset onto the tested commit) instead of remove + add', () => {
+    writeRed();
+    const wt = join(dir, 'repo', '.scratch', 'nightly-fix-wt');
+    mkdirSync(wt, { recursive: true });
+    writeFileSync(join(wt, '.git'), 'gitdir: elsewhere\n');
+    fix(deps(), false, {});
+    expect(calls.some((c) => c.startsWith('git checkout -f -B nightly-fix/'))).toBe(true);
+    expect(calls.some((c) => c.startsWith('git worktree add -B nightly-fix/'))).toBe(false);
+    expect(status().blockers.join(' ')).not.toContain('could not prepare');
+  });
+  it('falls back to remove + add when the reset of the old worktree fails', () => {
+    writeRed();
+    const wt = join(dir, 'repo', '.scratch', 'nightly-fix-wt');
+    mkdirSync(wt, { recursive: true });
+    writeFileSync(join(wt, '.git'), 'gitdir: elsewhere\n');
+    fix(wrap((l) => (l.startsWith('git reset --hard') ? { code: 128 } : undefined)), false, {});
+    expect(calls.some((c) => c.startsWith('git worktree add -B nightly-fix/'))).toBe(true);
   });
 });
