@@ -1,4 +1,4 @@
-import { ARCADE_SNAG_SLOT, SNAG_DESCRIPTION, getCharacter, type CharacterId } from '@core/index';
+import { ARCADE_SNAG_SLOT, SNAG_DESCRIPTION, getCharacter, type CharacterId } from '@core/menu-index';
 import { actionKeyLabel, type Bindings } from '../../game/platform/input/bindings';
 import { padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 
