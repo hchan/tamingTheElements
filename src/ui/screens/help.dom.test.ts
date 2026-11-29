@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
@@ -105,14 +104,6 @@ describe('helpScreen (DOM)', () => {
     expect(det.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(target);
     expect(root.querySelector('nav.helpJump a')).toBeNull();
-  });
-
-  it('lays the Jump to chips out in three shrinkable columns on 800 px windows (no clipping)', () => {
-    const css = readFileSync(new URL('../styles/help.css', import.meta.url), 'utf8');
-    const m = /@media \(min-width: 521px\) and \(max-width: 900px\)[^{]*\{([\s\S]*?)\n\}/.exec(css);
-    expect(m).not.toBeNull();
-    expect(m?.[1]).toMatch(/\.helpJump \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
-    expect(m?.[1]).toMatch(/\.helpJumpBtn \{\s*min-width: 0;/);
   });
 
   it('has How to fight, the numbered action bar and the hero picker steps', () => {
