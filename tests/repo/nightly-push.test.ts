@@ -68,6 +68,9 @@ interface Night {
   /** main is 3 commits past the tested sha (tested is an ancestor of main). */
   moved?: boolean;
   ahead?: string;
+  /** The tested sha is already inside origin/main; main's tip (OTHER) is `tipAhead` commits past origin/main. */
+  contained?: boolean;
+  tipAhead?: string;
   /** HEAD of the nightly worktree (default: the tested sha). */
   wtHead?: string;
   /** nightly-precheck.json contents. */
@@ -124,7 +127,9 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
         }
         if (line === 'git rev-parse HEAD') return ok(`${n.wtHead ?? SHA}\n`);
         if (line === `git merge-base --is-ancestor origin/main ${SHA}`) return ok('', n.diverged ? 1 : 0);
-        if (line === `git merge-base --is-ancestor ${SHA} origin/main`) return ok('', 1);
+        if (line === `git merge-base --is-ancestor ${SHA} origin/main`) return ok('', n.contained ? 0 : 1);
+        if (line === 'git rev-parse main') return ok(`${OTHER}\n`);
+        if (line === `git rev-list --count origin/main..${OTHER}`) return ok(`${n.tipAhead ?? '5'}\n`);
         if (line === `git merge-base --is-ancestor ${SHA} main`) return ok('', n.head === undefined || n.moved ? 0 : 1);
         if (line === `git rev-list --count origin/main..${SHA}`) return ok(`${n.ahead ?? '2'}\n`);
         if (line === `git rev-list --count ${SHA}..main`) return ok(n.moved ? '3\n' : '0\n');
@@ -194,6 +199,22 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['collect-and-fix'], deps({ dirty: true, head: OTHER, moved: true }))).toBe(0);
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
     expect(calls.some((c) => c.startsWith('git status') || c.startsWith('git symbolic-ref'))).toBe(false);
+  });
+  it('the tested run is already inside origin/main: gate the tip of main and push exactly it (plain fast-forward)', () => {
+    expect(main(['collect-and-fix'], deps({ contained: true, ahead: '0' }))).toBe(0);
+    expect(gates()).toHaveLength(1);
+    expect(calls).toContain(`git checkout --detach --force ${OTHER}`);
+    expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
+    expect(pushStatus()).toMatchObject({ pushed: true, untestedLocal: 0 });
+  });
+  it('the tested run is inside origin/main and main has nothing newer: nothing pushed', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', tipAhead: '0' }));
+    expect(pushes()).toEqual([]);
+    expect(pushStatus().pushed).toBe(false);
+  });
+  it('the tip of main is not pushed when its gate:commit fails', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', gate: 1 }));
+    expect(pushes()).toEqual([]);
   });
   it('gate:commit runs in the nightly worktree, not the main checkout', () => {
     main(['collect-and-fix'], deps({}));
@@ -349,7 +370,7 @@ describe('push second chance: the last sha whose full run had no new reds', () =
       const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: (l) => out.push(l), run: (cmd, args) => {
         calls.push(`${cmd} ${args.join(' ')}`);
         const ok = (stdout = '', code = 0) => ({ code, stdout, stderr: '' });
-        if (args[0] === 'merge-base' && args[2] === 'origin/main') return ok('', 1);
+        if (args[0] === 'merge-base' && args.includes('origin/main')) return ok('', 1);
         if (args[0] === 'rev-list') return ok('2\n');
         return ok();
       } };
