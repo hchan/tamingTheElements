@@ -111,7 +111,9 @@ export function dryReport(n: number): string[] {
   return out;
 }
 
-export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked';
+/** Kinds no coordinator builder can take (backend/relay session, owner, art session); `pool:check --next --all` shows them. */
+export const NON_BUILDER_KINDS: ReadonlySet<string> = new Set(['relay', 'owner', 'art']);
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'non-builder';
 const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
@@ -124,11 +126,12 @@ export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidd
 
 /** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, Archon and gems ideas (by slug), and art-class ideas. First matching reason counts. */
 export function partitionNext(
-  cands: readonly { slug: string; cls: IdeaClass }[], isDone: (slug: string) => boolean, simHold: boolean,
+  cands: readonly { slug: string; cls: IdeaClass; kind?: BlockerKind }[], isDone: (slug: string) => boolean, simHold: boolean,
   isGated: (slug: string) => boolean = () => false,
   isBlocked: (slug: string) => boolean = () => false,
+  showAll = false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0 } };
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'non-builder': 0 } };
   for (const c of cands) {
     if (isDone(c.slug)) out.hidden.done++;
     else if (isGated(c.slug)) out.hidden.gated++;
@@ -137,12 +140,13 @@ export function partitionNext(
     else if (GEMS_SLUG.test(c.slug)) out.hidden.gems++;
     else if (c.cls === 'art') out.hidden.art++;
     else if (isBlocked(c.slug)) out.hidden.blocked++;
+    else if (!showAll && c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) out.hidden['non-builder']++;
     else out.shown.push(c);
   }
   return out;
 }
 
-/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked` (zero reasons omitted; `hidden 0` when none). */
+/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h non-builder` (zero reasons omitted; `hidden 0` when none). */
 export function hiddenLine(h: Record<HideReason, number>): string {
   const keys = Object.keys(h) as HideReason[];
   const total = keys.reduce((n, k) => n + h[k], 0);
