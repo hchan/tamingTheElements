@@ -34,10 +34,22 @@ export interface SourcePlan {
   sha256?: string;
 }
 
+/** Repo-selecting variables a git hook or wrapper exports; they would point every call at the wrong repo or index. */
+export const AMBIENT_GIT_VARS = [
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE',
+] as const;
+
+export function cleanGitEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const k of AMBIENT_GIT_VARS) delete env[k];
+  return { ...env, ...extra };
+}
+
 function git(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
   return execFileSync('git', [...args], {
     cwd,
-    env: { ...process.env, ...env },
+    env: cleanGitEnv(env),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
