@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -13,3 +13,6 @@ Size: S
 
 ## Acceptance
 `pnpm exec eslint src/game/app/rating-elo.ts src/game/app/rating-elo.test.ts` is clean; behaviour unchanged (wrap numbers in String(), no logic edits); rating tests still pass.
+
+## Progress
+2026-11-29: done in branch rating-elo-lint; numbers wrapped in String(), eslint clean, no logic change.

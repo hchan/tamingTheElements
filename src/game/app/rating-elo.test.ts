@@ -50,6 +50,6 @@ describe('rating-elo', () => {
     expect(r.season).toBe('2026-S4');
     expect(r.wins).toBe(1);
     expect(r.rating).toBeGreaterThan(1600);
-    expect(ratingLine(r)).toBe(`Rating ${r.rating} (1-0)`);
+    expect(ratingLine(r)).toBe(`Rating ${String(r.rating)} (1-0)`);
   });
 });
