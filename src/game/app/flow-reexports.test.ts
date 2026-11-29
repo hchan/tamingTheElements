@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import * as helpers from '../../src/game/app/flow-helpers';
-import * as flow from '../../src/game/app/flow';
+import * as helpers from './flow-helpers';
+import * as flow from './flow';
 
 describe('flow.ts re-exports flow-helpers', () => {
   it.each(Object.keys(helpers))('%s is the same function', (name) => {
