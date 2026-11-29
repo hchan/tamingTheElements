@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
+import { isTestFile } from './redmain-fix-logic';
 
 export const MERGE_LOCK = 'merge';
 export const EXIT_MERGE_LOCKED = 6;
@@ -263,4 +264,14 @@ export function preexistingVerdict(i: { merged: readonly string[]; parent: reado
   const onParent = new Set(i.parent);
   const newSignatures = i.merged.filter((s) => !onParent.has(s) || i.changed.includes(s.split(': ')[0] as string));
   return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
+}
+
+export const EXIT_DELETED_TESTS = 9;
+const DELETE_OK = /split|delete|remove|drop|move/i;
+
+/** Refusal text when the branch deletes test files and its tip subject does not say split, delete, remove, drop or move; else undefined. */
+export function deletedTestsMessage(branch: string, deleted: readonly string[], tipSubject: string): string | undefined {
+  const tests = deleted.filter(isTestFile);
+  if (!tests.length || DELETE_OK.test(tipSubject)) return undefined;
+  return `${branch} deletes test file(s) (${tests.slice(0, 5).join(', ')}) but its tip subject "${tipSubject}" does not say split, delete, remove, drop or move; refusing. Reword the tip commit if the deletion is intended.`;
 }
