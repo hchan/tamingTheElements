@@ -5,7 +5,7 @@ import { EntityFlag, RoundPhase, SimEventKind, type RenderCharacter, type Render
 import type { Announcement } from '../a11y/announcer';
 import { coreDisplayWidth } from '../boot/viewport';
 import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
-import { LABEL_COLOR, hex } from './terrain-chip-icons';
+import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
 import { placeChipsIn, type ChipArrays } from './terrain-view-chips';
 import { backdropImage, drawBadgeArt, drawFloorArt, makeText, paintChip, type TerrainParts } from './terrain-view-draw';
 import { paintParticles, paintSparks } from './terrain-particle-paint';
@@ -21,7 +21,7 @@ import { mountStageShade, type StageShade } from './stage-shade';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import {
   MAX_PATCHES, MAX_SPARKS, PATCH_COLORS, PATCH_WORDS, STAGE_ELEMENTS, TICK_MS,
-  TerrainFx, badgeText, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
+  TerrainFx, badgeText, chipLayout, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
 /**
@@ -243,11 +243,16 @@ export function mountTerrainView(
       chipClear[i] = 0;
       chipX[i] = Number.NaN;
       t.setColor(highContrast ? hex(0xffffff) : LABEL_COLOR).setPosition(cx, cy);
-      paintChip(p.chips[i], stage, t.width, t.height, PATCH_COLORS[stage - 1] ?? 0xffffff, i, highContrast, cx, cy);
-      chipBox[i * 4] = cx - t.width / 2;
-      chipBox[i * 4 + 1] = cy - t.height;
-      chipBox[i * 4 + 2] = t.width;
-      chipBox[i * 4 + 3] = t.height;
+      // The plate grows to hold the element icon at its left; the label's origin shifts it right and up so it still sits at the chip's position.
+      const lay = chipLayout(t.width, t.height);
+      t.setOrigin(0.5 - lay.textDx / t.width, 1 + lay.textLift / t.height);
+      paintChip(p.chips[i], stage, lay.w, lay.h, PATCH_COLORS[stage - 1] ?? 0xffffff, i, highContrast, cx, cy);
+      const g = p.chips[i];
+      if (g) icon(g, stage, lay.iconDx, -lay.h / 2);
+      chipBox[i * 4] = cx - lay.w / 2;
+      chipBox[i * 4 + 1] = cy - lay.h;
+      chipBox[i * 4 + 2] = lay.w;
+      chipBox[i * 4 + 3] = lay.h;
     }
   };
 
