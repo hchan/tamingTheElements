@@ -60,6 +60,11 @@ export const FLUNG_MIN_SPEED = 4;
 /** An armed latch that never meets its stun is dropped after this many ticks. */
 export const LATCH_TIMEOUT_TICKS = 6;
 
+/**
+ * Release length in ticks. Fractional on purpose (slack and burst are 250 ms = 12.5 ticks): the only consumers are view-only
+ * progress `u = age / len` (continuous, age is fractional with the render alpha) and `len > integerAge` (whole ticks 0..12 show),
+ * so rounding would only stretch or shrink a 250 ms beat by 10 ms and gain nothing.
+ */
 export function releaseTicks(r: CcRelease, reduced: boolean): number {
   if (r === 'none') return 0;
   return (reduced ? REDUCED_RELEASE_MS : RELEASE_MS[r]) / TICK_MS;
