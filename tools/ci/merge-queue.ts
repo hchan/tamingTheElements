@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, canRevert, cheapCheckSteps, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -138,6 +138,10 @@ function rebaseInWorktree(branch: string): boolean {
 }
 
 async function mergeLocked(args: Args): Promise<number> {
+  if (alreadyMerged(args.branch, process.cwd())) {
+    console.log(`mq: skip ${args.branch} (already on main)`);
+    return 0;
+  }
   if (!args.allowStale) {
     const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch) });
     if (!fresh.ok) {
