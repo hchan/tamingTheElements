@@ -17,6 +17,7 @@
     "tour-splash-bench-layout.spec.ts": "P2",
     "wall-tuck-shots.spec.ts": "P2",
     "all-tuck-shots.spec.ts": "P2",
+    "headless-fixed-tick-shots.spec.ts": "P2",
     "a11y-features.spec.ts": "P1",
     "a11y-focus.spec.ts": "P1",
     "a11y-trap.spec.ts": "P2",
