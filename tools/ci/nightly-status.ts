@@ -9,6 +9,8 @@ export type NightlyState = 'pass' | 'red' | 'not-run' | 'pending';
 export interface TestRef {
   readonly file: string;
   readonly title: string;
+  /** Set (> 1) when identical file+title entries were collapsed into this one by dedupeByTitle. */
+  readonly times?: number;
 }
 export interface Counts {
   readonly total: number;
@@ -110,10 +112,16 @@ export function unrecordedFailures(failed: readonly TestRef[], known: readonly K
   return failed.filter((t) => !known.some((k) => same(t.file, k.file) && t.title.includes(k.titleIncludes)));
 }
 
-/** One entry per file+title (the same test under several viewport projects is one red); counts keep the raw totals. */
+/** One entry per file+title; collapsed repeats are kept as `times` so the list still adds up to the raw counts. */
 export function dedupeByTitle<T extends TestRef>(refs: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return refs.filter((t) => !seen.has(`${t.file}\0${t.title}`) && !!seen.add(`${t.file}\0${t.title}`));
+  const byKey = new Map<string, { ref: T; n: number }>();
+  for (const t of refs) {
+    const k = `${t.file}\0${t.title}`;
+    const e = byKey.get(k);
+    if (e) e.n += t.times ?? 1;
+    else byKey.set(k, { ref: t, n: t.times ?? 1 });
+  }
+  return [...byKey.values()].map(({ ref, n }) => (n > 1 ? { ...ref, times: n } : ref));
 }
 
 /** Map a router exit code to a state. Only a completed run with results can be pass or red; everything else is not-run. */
@@ -260,11 +268,15 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   if (s.state === 'pending') out.push(`nightly e2e: pending for ${short} (job ${s.rawId}); \`pnpm nightly:collect\` fetches it`);
   else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt}, ${ageText(s, nowMs)})`);
   else if (s.state === 'red') {
-    out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(s.failed.length)} failed, ${String(s.unrecorded.length)} not recorded as known-red`);
+    const listed = s.failed.reduce((n, t) => n + (t.times ?? 1), 0);
+    const total = s.counts?.failed ?? listed;
+    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title)).reduce((n, t) => n + (t.times ?? 1), 0);
+    out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(total)} failed in ${String(s.failed.length)} listed specs, ${String(total - known)} not recorded as known-red`);
+    if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
     for (const t of s.failed) {
       const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
       const since = unrec ? touchedSince?.(t.file) : undefined;
-      out.push(`  ${t.file}: ${t.title}${since ? ` (touched since: ${since})` : ''}`);
+      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
   if (s.collectTail?.length) {
