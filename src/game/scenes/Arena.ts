@@ -51,6 +51,8 @@ import type { MotionSmoother } from '../fx/ability-motion-view';
 import { ReplayCursor } from '../replay/cursor';
 import { DEMO_SETUP, buildMatchEnd, demoMatch, effectsHeld, syncArcadeBg } from './arena-logic';
 import { HUD_SCENE, type HudData } from './Hud';
+import { destroyArenaParts, removeProbeHook } from './arena-teardown';
+import { stepOnline } from './arena-online-step';
 import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
@@ -317,25 +319,10 @@ export class Arena extends Phaser.Scene {
     }
     let events: readonly SimEvent[];
     if (this.session) {
-      // Online: only our own side is read locally; the session swaps commands with the peer and steps the shared sim itself,
-      // or reports a stall (no step this call) while the peer's command is late.
-      const side = this.session.side;
-      const mine = collectCommands(world, side === 0 ? [this.agents[0], undefined] : [undefined, this.agents[0]])[side];
-      // Frame-advantage pacing (lockstep only: with rollback the advantage is the prediction lead, not a stall signal): a peer that runs ahead of its own best case skips an update now and then (the sim is unaffected).
-      if (this.pacing && this.pacer.shouldSkip(this.session.frameAdvantage())) return;
-      this.lastStepped = false;
-      const r = this.session.update(mine);
-      this.lastStepped = r.stepped;
-      this.launch?.net?.onStatus?.(r.status, this.session);
-      if (!r.stepped) {
-        if (r.status === 'desync' || r.status === 'forfeit') this.driver?.pause('ended');
-        // Rollback: the match end is only confirmed once the peer's last inputs arrive, which can happen on an update that steps
-        // nothing (found by the WP 11 soak under `?netsim=`): fall through to the end check below instead of never ending.
-        if (r.status !== 'ended') return;
-        events = [];
-      } else {
-        events = this.playOnce ? this.playOnce.fresh(r.events) : r.events;
-      }
+      const r = stepOnline({ world, session: this.session, agent: this.agents[0], pacer: this.pacer, pacing: this.pacing, playOnce: this.playOnce, launch: this.launch, pause: (why) => { this.driver?.pause(why); } });
+      if (r.stepped !== undefined) this.lastStepped = r.stepped;
+      if (!r.events) return;
+      events = r.events;
     } else {
       // Agents are consulted only when a side has no forced command. Consulting them never changes the sim
       // state (step alone mutates it), so forced and live ticks with the same commands hash the same.
@@ -457,30 +444,13 @@ export class Arena extends Phaser.Scene {
   private onShutdown(): void {
     for (const off of this.cleanups.splice(0)) off();
     this.draw.reset();
-    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-      const hook = window.__TTE__;
-      if (hook) {
-        delete hook.arena;
-        delete hook.scene;
-      }
-    }
+    removeProbeHook();
     // Remove only our own handler: removeAllListeners would also drop Phaser's internal scene hooks.
     this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.off(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
-    this.actionBar?.destroy();
-    this.actionBar2?.destroy();
+    destroyArenaParts({ actionBars: [this.actionBar, this.actionBar2], backdrop: this.backdrop, ambient: this.ambient, pool: this.pool, projPool: this.projPool, motion: this.motion });
     this.actionBar = this.actionBar2 = undefined;
-    this.lowLife = undefined;
-    this.backdrop?.destroy();
-    this.backdrop = undefined;
-    this.ambient?.destroy();
-    this.ambient = undefined;
-    this.pool?.forEachView((v) => { v.destroy(); });
-    this.pool?.clear();
-    this.projPool?.forEachView((v) => { v.destroy(); });
-    this.projPool?.clear();
-    this.pool = this.projPool = undefined;
-    this.motion?.clear();
+    this.lowLife = this.backdrop = this.ambient = this.pool = this.projPool = undefined;
     this.motion = this.fx = undefined;
     this.arcadeHud = undefined;
     this.rounds = undefined;
