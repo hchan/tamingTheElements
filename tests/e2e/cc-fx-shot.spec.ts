@@ -35,8 +35,14 @@ for (const c of CASES) {
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     const ids = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); return [m.id, f.id]; })()`);
     if (c.status !== 0) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(ids[1])}, ${String(c.status)}, ${String(c.hold ?? HOLD_TICKS)})`);
-    if (c.after === undefined) await page.evaluate(`window.__TTE__.arena.step(12)`);
-    else {
+    if (c.after === undefined) {
+      // Same reason: the downed hold eases in over 4 view frames, so the last ticks go one frame each.
+      await page.evaluate(`window.__TTE__.arena.step(7)`);
+      for (let i = 0; i < 5; i++) {
+        await page.evaluate(`window.__TTE__.arena.step(1)`);
+        await frames(page);
+      }
+    } else {
       // The CC view reads the tick once per frame: step the hold in one go, then the rise one tick (and frame) at a time so the beat is drawn.
       await page.evaluate(`window.__TTE__.arena.step(${String(c.hold ?? HOLD_TICKS)})`);
       for (let i = 0; i < c.after + 1; i++) {
