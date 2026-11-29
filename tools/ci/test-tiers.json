@@ -5,7 +5,6 @@
     "damage-number-shot.spec.ts": "P2",
     "headless-fixed-tick-shots.spec.ts": "P2",
     "hit-debris-shot.spec.ts": "P2",
-    "headless-hit-burst-shots.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
     "tour-hour.spec.ts": "P1",
