@@ -3,7 +3,7 @@ import { glowPair, hash01, paintEmbers, embers, softFill, softStroke, toPts } fr
 
 /**
  * In-world loops for the over-time and roster statuses (burning 18, venom 19, mending 20, wound 17, thorns 16), the caster-side
- * kindled prime (15) and the stronger super-armour shell (8). Split from status-fx-view.ts; same conventions: muted colours,
+ * kindled prime (15), the hidden CC ward (14) and the stronger super-armour shell (8). Split from status-fx-view.ts; same conventions: muted colours,
  * a distinct silhouette per status (licks, drips, rising pluses, slash, spikes, orbiting spark), `reduced` = a static pose.
  */
 type Pair = ReturnType<typeof glowPair>;
@@ -15,7 +15,7 @@ interface Body {
 }
 
 /** Statuses drawn by `drawDotLoop`. */
-export const DOT_LOOP_STATUSES: ReadonlySet<number> = new Set([8, 15, 16, 17, 18, 19, 20]);
+export const DOT_LOOP_STATUSES: ReadonlySet<number> = new Set([8, 14, 15, 16, 17, 18, 19, 20]);
 
 export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: Phaser.GameObjects.Graphics, status: number, color: number, b: Body, now: number, a: number, reduced: boolean, id: number): void {
   const cx = b.x + b.w / 2;
@@ -86,6 +86,17 @@ export function drawDotLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: 
         const r0 = b.w * 0.42;
         const r1 = b.w * (0.58 + hash01(i, id + 1) * 0.1) * s;
         softFill(gfx, [cx + px * r0 - py * 3, cy + py * r0 + px * 3, cx + px * r1, cy + py * r1, cx + px * r0 + py * 3, cy + py * r0 - px * 3], color, 4 * a);
+      }
+      break;
+    }
+    case 14: {
+      // WARD (hidden CC diminishing returns): a flat double seal ring at the feet with six slow-turning ticks; steady, no sparks.
+      const fy = b.y + b.h * 0.92;
+      softStroke(pair, toPts(ring(cx, fy, b.w * 0.55, b.h * 0.08)), true, color, 0.9 * a, 1.1);
+      softStroke(pair, toPts(ring(cx, fy, b.w * 0.4, b.h * 0.055)), true, color, 0.65 * a, 0.8);
+      for (let i = 0; i < 6; i++) {
+        const ang = (i / 6) * Math.PI * 2 + t * 0.02;
+        glow.fillStyle(color, 0.95 * a).fillCircle(cx + Math.cos(ang) * b.w * 0.55, fy + Math.sin(ang) * b.h * 0.08, 2.8);
       }
       break;
     }
