@@ -6,7 +6,7 @@ import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type
 import { displayScaleOf } from './display-scale';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import {
-  AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -323,17 +323,16 @@ export class CharacterView {
       this.foePip?.setVisible(false);
       return;
     }
-    const key = glowTexture(this.scene);
-    if (!key) return;
+    if (!foeCueTextures(this.scene)) return;
     const k = ghost ? 0.5 : 1;
-    this.foeRim ??= this.scene.add.image(0, 0, key).setTint(FOE_RIM_TINT);
+    this.foeRim ??= this.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_RIM_TINT);
     this.foeRim
       .setVisible(true)
       .setDepth(this.image.depth - 0.35)
       .setAlpha(FOE_RIM_ALPHA * k)
       .setPosition(x + w / 2, y + h * 0.52)
       .setDisplaySize(w * FOE_RIM_SCALE_W, h * FOE_RIM_SCALE_H);
-    this.foePip ??= this.scene.add.image(0, 0, key).setTint(FOE_PIP_TINT);
+    this.foePip ??= this.scene.add.image(0, 0, FOE_MARK_KEY).setTint(FOE_PIP_TINT);
     this.foePip
       .setVisible(true)
       .setDepth(this.image.depth + 0.5)

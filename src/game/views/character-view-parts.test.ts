@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT } from './character-view-parts';
+import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures } from './character-view-parts';
 
 type Rgb = readonly [number, number, number];
 const rgb = (c: number): Rgb => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -47,5 +47,11 @@ describe('mirror readability: the two sides of a same-hero match are told apart 
     expect(FOE_PIP_SIZE).toBeGreaterThanOrEqual(64);
     expect(FOE_RIM_ALPHA).toBeGreaterThanOrEqual(0.9);
     expect(FOE_RIM_SCALE_W).toBeGreaterThanOrEqual(1.8);
+  });
+
+  it('the foe cue uses its own crisp ring and chevron textures, and reports false without a canvas', () => {
+    expect(FOE_RING_KEY).not.toBe(FOE_MARK_KEY);
+    const scene = { textures: { exists: () => false, createCanvas: () => null } };
+    expect(foeCueTextures(scene as never)).toBe(false);
   });
 });
