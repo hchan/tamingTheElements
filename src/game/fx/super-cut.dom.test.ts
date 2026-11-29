@@ -6,7 +6,7 @@ vi.mock('./super-view', () => ({ superCut: mocks.superCut }));
 vi.mock('./cutin-view', () => ({ showCutin: mocks.showCutin }));
 vi.mock('./cutin-gate', () => ({ shouldCutin: mocks.shouldCutin }));
 
-import { superCutFx } from './super-cut';
+import { sceneLive, superCutFx } from './super-cut';
 
 const { superCut, showCutin, shouldCutin } = mocks;
 const scene = {} as Phaser.Scene;
@@ -63,5 +63,21 @@ describe('superCutFx', () => {
     run({}, undefined);
     await flush();
     expect(showCutin.mock.calls.map((c: unknown[]) => c[4])).toEqual([-1, 1, 1]);
+  });
+
+  it('skips the lazy chunks when the scene was destroyed before they resolved', async () => {
+    shouldCutin.mockReturnValue(true);
+    const dead = { sys: { settings: { status: 9 }, displayList: null } } as unknown as Phaser.Scene;
+    superCutFx(dead, {}, 'zephra', 100, 10, 60, false, () => 10, () => false, 3);
+    await flush();
+    expect(superCut).not.toHaveBeenCalled();
+    expect(showCutin).not.toHaveBeenCalled();
+  });
+
+  it('sceneLive: running scene live, shut down or null display list dead', () => {
+    const mk = (status: number, displayList: unknown): Phaser.Scene => ({ sys: { settings: { status }, displayList } }) as unknown as Phaser.Scene;
+    expect(sceneLive(mk(5, {}))).toBe(true);
+    expect(sceneLive(mk(8, {}))).toBe(false);
+    expect(sceneLive(mk(5, null))).toBe(false);
   });
 });
