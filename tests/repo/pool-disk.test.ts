@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { EXIT_DISK_LOW, FAKE_FREE_ENV, LAUNCH_FLOOR_GB, diskVerdict, freeGb, parseDfGb } from '../../tools/ci/pool-disk';
+import { EMERGENCY_FLOOR_GB, EXIT_DISK_LOW, FAKE_FREE_ENV, LAUNCH_FLOOR_GB, diskVerdict, freeGb, parseDfGb } from '../../tools/ci/pool-disk';
 
 describe('pool disk floor', () => {
   it('launches all above the floor, at most one below', () => {
@@ -9,6 +9,11 @@ describe('pool disk floor', () => {
     expect(diskVerdict(LAUNCH_FLOOR_GB - 0.1, 5)).toMatchObject({ low: true, maxLaunch: 1 });
     expect(diskVerdict(3, 0).maxLaunch).toBe(0);
     expect(diskVerdict(12.34, 4).line).toContain('12.3 GB free');
+  });
+  it('flags an emergency only under the emergency floor, which is below the launch floor', () => {
+    expect(EMERGENCY_FLOOR_GB).toBeLessThan(LAUNCH_FLOOR_GB);
+    expect(diskVerdict(EMERGENCY_FLOOR_GB - 0.1, 5).emergency).toBe(true);
+    expect(diskVerdict(EMERGENCY_FLOOR_GB, 5).emergency).toBe(false);
   });
   it('parses df output and honours the injected value', () => {
     expect(parseDfGb('Filesystem 1024-blocks Used Available Capacity Mounted\nx 9 1 2097152 1% /\n')).toBe(2);

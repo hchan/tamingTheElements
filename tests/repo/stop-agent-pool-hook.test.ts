@@ -191,4 +191,11 @@ describe('stop-agent-pool hook', () => {
     expect(ok.stderr).toContain('Launch 9 builders');
     expect(ok.stderr).not.toContain('launch at most');
   });
+  it('does not block under the disk emergency floor and says so', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '1' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('disk emergency: free space first');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5' }).status).toBe(2);
+  });
 });
