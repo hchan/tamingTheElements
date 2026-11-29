@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { AgentState, ObservationView } from '../../core';
-import { Cmd, NO_COMMAND } from '../../core';
+import { Cmd, NO_COMMAND, ReplayAgent } from '../../core';
 import { ClipRecorder, DUMMY_MODES, mirrorCommand, TrainingDummy } from './training-dummy';
 
 interface V { hp?: number; stun?: number; dashIn?: number; selfX?: number; oppX?: number; oppCombo?: number }
@@ -97,6 +97,15 @@ describe('TrainingDummy', () => {
       c.load(JSON.parse(JSON.stringify(d.save())) as AgentState);
       expect(script.slice(3).map((v, t) => c.observe(v, t + 3))).toEqual(script.slice(3).map((v, t) => d.observe(v, t + 3)));
     }
+  });
+
+  it('a ghost drives the dummy tick-exact, idles after its end, and clearing restores the mode', () => {
+    const d = new TrainingDummy('guard');
+    d.setGhost(new ReplayAgent([Cmd.left, Cmd.primary, Cmd.up], 'ghost-p1'));
+    expect([0, 1, 2, 3, 4].map((t) => d.observe(view(), t))).toEqual([Cmd.left, Cmd.primary, Cmd.up, NO_COMMAND, NO_COMMAND]);
+    d.setGhost(undefined);
+    expect(d.getMode()).toBe('guard');
+    expect(d.observe(view(), 5)).toBe(Cmd.guard);
   });
 
   it('load rejects a state of another kind', () => {
