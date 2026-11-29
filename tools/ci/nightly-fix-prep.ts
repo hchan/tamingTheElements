@@ -98,10 +98,10 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   }
   const sh = (cwd: string, cmd: string, args: string[], timeout?: number, env: Env = d.env): FixRun => d.run(cmd, args, cwd, env, timeout);
   const git = (cwd: string, ...a: string[]): FixRun => sh(cwd, 'git', a);
-  /** Why prep failed: the step, its exit or timeout and the last 2 output lines (redacted). Empty when prep succeeded. */
+  /** Why prep failed: the step, its exit or timeout and the full output (redacted, joined with ' | ', last 2000 chars: the root cause is often above pnpm's trailing ELIFECYCLE line). */
   const stepWhy = (step: string, r: FixRun): string => {
     const how = r.timedOut ? 'timed out' : `exit ${String(r.code)}`;
-    const tail = redact(`${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 300);
+    const tail = redact(`${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean).join(' | ')).slice(-2000);
     return `${step} ${how}${tail ? `: ${tail}` : ''}`;
   };
   /** Disk gate before creating a worktree (about 1.1 GB each): run the in-repo disk guard when under the floor; still under = `blocked: disk`. */
@@ -154,6 +154,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   life.tip = st.sha;
   life.prepared = true;
   const prepWhy = prep(fixWt, branch);
+  if (prepWhy) d.out(`nightly:fix: fix worktree prep failed: ${prepWhy}\n`); // the log keeps the same full text as the status blocker
   if (prepWhy) return done(false, [prepWhy.startsWith('blocked: disk') ? prepWhy : `could not prepare the fix worktree: ${prepWhy}`]);
   const active = unrecordedFailures(st.failed, loadKnownRed(fixWt));
   const stillRed = failures.filter((f) => active.some((a) => a.file === f.file && a.title === f.title));
