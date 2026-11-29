@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -11,3 +11,5 @@ added: 2026-11-27
 - Size: S
 - Sim-blocked: no
 - Shared files: none
+
+- Progress (2026-11-29): repo copy verified identical; global copy moved to ~/claudetmp/removed-skills/ by the coordinator.
