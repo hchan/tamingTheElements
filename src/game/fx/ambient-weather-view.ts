@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
 import { arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
-import { overlayStateFor } from './ambient-overlays';
+import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
@@ -31,6 +31,15 @@ export const AMBIENT_SHARE = 0.6;
 const SKY_DEPTH = -0.76;
 const ARENA_H = 720;
 const TALL_EXTRA = 2000;
+
+/**
+ * The stage-kind particle layers (the cast weather's presets) to run beside the overlay: none while the per-state overlay is
+ * drawing layers itself, since rain, sandstorm, wind and the shared haze/embers/splash layers are the same presets and would
+ * spawn twice. The sky tint is unaffected.
+ */
+export function stageParticleKind(kind: number, weight: number, overlay: AmbientState, reduced: boolean): number {
+  return weight > 0 && overlayLayers(overlay, reduced).length === 0 ? kind : 0;
+}
 
 /** Ambient strength 0..1 of `s` before the cast duck: intensity of `prev` and `state` mixed by the crossfade blend. */
 export function ambientWeight(s: AmbientSample, reduced: boolean): number {
@@ -151,7 +160,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const tintDef = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
     const tint = weight * AMBIENT_SHARE * tintDef[1];
     last = { state: s.state, prev: s.prev, blend: s.blend, duck: d, weight, tint };
-    wp.set(weight > 0 ? kind : 0, r, arcadePlayfield().w);
+    wp.set(stageParticleKind(kind, weight, overlay, r), r, arcadePlayfield().w);
     wp.setFade(weight * AMBIENT_SHARE);
     wp.setFrozen(emittersFrozen(sub, TICK_MS));
     const key = `${String(kind)}:${tint.toFixed(4)}`;
