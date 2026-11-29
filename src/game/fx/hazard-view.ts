@@ -145,6 +145,158 @@ export function chipClearX(cx: number, cy: number, w: number, h: number, rects: 
   return hit(cx) ? (cands.find((c) => c >= minX && c <= maxX && !hit(c)) ?? cx) : cx;
 }
 
+/** The hazard box and the frame facts the per-phase drawers share. */
+interface HazardDraw {
+  readonly kind: number;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  readonly dir: number;
+  readonly tick: number;
+  readonly reduced: boolean;
+  readonly col: number;
+  readonly alpha: number;
+  /** A live fighter stands in the box: the marks over it fade (foeOverlapAlpha). */
+  readonly onFighter: boolean;
+}
+
+/** The warning telegraph (lane, lava or earth look) drawn into `g`/`glow`; returns the direction marks drawn. */
+function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warnLeft: number, warnTotal: number): number {
+  const { kind, x, y, w, h, dir, tick, reduced, col, alpha, onFighter } = p;
+  const lane = kind === 2 || kind === 4;
+  let drawn: number;
+  // A dark underlay then the muted element outline: reads on any floor. A full-field tide gets only its chevrons and edge bars.
+  const light = HAZARD_LIGHTS[kind] ?? col;
+  g.fillStyle(lane ? 0x0a0e14 : col, lane ? 0.14 * alpha : 0.12 * alpha).fillRect(x, y, w, h);
+  if (lane) g.fillStyle(col, 0.3 * alpha).fillRect(x, y, w, h);
+  const gale = kind === 4;
+  g.lineStyle(6, 0x0a0806, (gale ? 0.25 : 0.5) * alpha).strokeRect(x, y, w, h);
+  // qa-r33: the gale's near-white outline and edge bars are the full-width rails that cut across fighters, so they fade to the chevron alpha.
+  g.lineStyle(gale ? 2 : 3, lane ? light : col, (gale ? 0.3 : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  if (lane) {
+    // Tide and gust (r20): bright edge bars, big edge arrows and the chevrons, all steady under reduced motion.
+    g.fillStyle(light, (gale ? 0.2 : 0.6) * alpha).fillRect(x, y, w, gale ? 2 : 5).fillRect(x, y + h - (gale ? 2 : 5), w, gale ? 2 : 5);
+    glow.fillStyle(light, (gale ? 0.04 : 0.08) * alpha).fillRect(x, y, w, h);
+    tideCountdown(g, x, y, w, h, dir, warnProgress(warnLeft, warnTotal), light, alpha);
+    const shift = chevronShift(tick, dir, 72, reduced);
+    edgeArrows(g, x, y, w, h, dir, light, gale ? 0.75 * alpha : alpha, gale);
+    drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? 0.32 : 0.5) * alpha, onFighter), false);
+  } else {
+    // Fire and earth warnings (r21): the fire tint firms with the countdown, the earth ring grows with it, so neither reads as a thin outline on a busy floor.
+    const pr = warnProgress(warnLeft, warnTotal);
+    if (kind === 1) {
+      const core = WARN_CORE[kind] ?? 0xffffff;
+      const ga = dangerGlyphAlpha(alpha);
+      const va = foeOverlapAlpha(Math.min(1, ga * 1.1), onFighter);
+      // The chevrons point up, so they scroll up (dir -1).
+      const shift = chevronShift(tick, -1, 64, reduced);
+      g.fillStyle(0x3a0c06, (0.3 + 0.3 * pr) * alpha).fillRect(x, y, w, h);
+      // Dark rim under white-hot bars and two columns of rising chevrons: the lava lane reads as danger, not decoration.
+      for (const [lw, c, a] of [[9, 0x0a0806, 0.5 * ga], [4, core, 0.9 * ga]] as const) g.lineStyle(lw, c, a).strokeRect(x + 4, y + 4, w - 8, h - 8);
+      g.fillStyle(0x0a0806, 0.5 * alpha).fillRect(x + w / 2 - 6, y + 10, 12, h - 20);
+      g.fillStyle(core, 0.9 * ga).fillRect(x + w / 2 - 4, y + h - 10 - (h - 20) * pr, 8, (h - 20) * pr);
+      drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, va) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, va);
+      // A lane that runs off the camera edge: chevrons on the border point at the hidden part (steady, so safe under reduced motion).
+      const cam = arena.cameras.main.worldView;
+      for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, core, Math.max(alpha, 0.8));
+    } else {
+      // Earth (art-director): the warning lies on the ground, never over the fighter: a hot amber-red disc and ring about 1.6x the
+      // fighter's width on the floor line, pulsing 0.5..1 at about 2 Hz, with large falling-rock chevrons above the fighter's head (the sprite is taller than the box, so 100 px above the box top).
+      const pa = earthPulse(tick, reduced);
+      const cx = x + w / 2;
+      const cy = y + h - 10;
+      const rw = w * 1.6 * (0.85 + 0.15 * pr); // the ring closes in on its full size as the strike nears (time-to-impact cue)
+      const rh = rw * 0.34;
+      g.fillStyle(EARTH_WARN, 0.25 * pa).fillEllipse(cx, cy, rw, rh);
+      g.lineStyle(9, 0x0a0806, 0.7 * pa).strokeEllipse(cx, cy, rw, rh);
+      g.lineStyle(3, EARTH_WARN, pa).strokeEllipse(cx, cy, rw, rh);
+      drawn = rockChevrons(g, cx, y - 100, rw * 0.8, pa, reduced ? 0 : tick % 24);
+      const cam = arena.cameras.main.worldView;
+      for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, EARTH_WARN, Math.max(alpha, 0.8));
+    }
+  }
+  return drawn;
+}
+
+
+/** The strike look (lava column, fallen rock, tide or gust wash) drawn into `g`/`glow`; returns the direction marks drawn. */
+function drawStrike(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw): number {
+  const { kind, x, y, w, h, dir, tick, reduced, col, alpha } = p;
+  let drawn = 0;
+  if (kind === 1) {
+    // Lava column: a dark smoky body under a soft additive core.
+    g.fillStyle(0x140805, 0.55 * alpha).fillRect(x, y, w, h);
+    g.fillStyle(col, 0.5 * alpha).fillRect(x + 8, y, w - 16, h);
+    glow.fillStyle(col, 0.35 * alpha).fillRect(x + w / 2 - 14, y, 28, h);
+    // r20: a white-hot core and bright rim so the strip separates from the orange floor.
+    g.fillStyle(0xfff0d8, 0.8 * alpha).fillRect(x + w / 2 - 9, y, 18, h);
+    glow.fillStyle(0xffe2b0, 0.4 * alpha).fillRect(x + w / 2 - 22, y, 44, h);
+    g.lineStyle(3, 0xfff0d8, 0.7 * alpha).strokeRect(x + 2, y + 2, w - 4, h - 4);
+    g.lineStyle(5, 0x0a0806, 0.5 * alpha).strokeRect(x - 2, y - 2, w + 4, h + 4);
+    // r30: as strong as the telegraph. Decorative only (outside the sim box): a wide heat bloom, ember tongues up the lane
+    // (still under reduced motion) and a warm screen-edge tint, so the strike reads at a glance on phone too.
+    glow.fillStyle(col, 0.14 * alpha).fillRect(x - 36, y - 10, w + 72, h + 20);
+    const rise = reduced ? 0 : (tick * 3) % 90;
+    for (let ey = y + h - rise; ey > y - 90; ey -= 90) {
+      for (const [ex, er] of [[x + w * 0.25, 7], [x + w * 0.75, 6], [x + w * 0.5, 9]] as const) {
+        const py = ey - ((ex * 7) % 40);
+        if (py < y - 20 || py > y + h) continue;
+        glow.fillStyle(0xffd890, 0.7 * alpha).fillCircle(ex, py, er);
+        g.fillStyle(0x3a0c06, 0.6 * alpha).fillCircle(ex, py, er * 0.5);
+      }
+    }
+    const cv = arena.cameras.main.worldView;
+    glow.fillStyle(col, 0.06 * alpha).fillRect(cv.x, cv.y, cv.width, cv.height);
+  } else if (kind === 3) {
+    // Fallen rock: a dark slab with a muted face and a crack.
+    g.fillStyle(0x0d0a07, 0.6 * alpha).fillRect(x, y, w, h);
+    g.fillStyle(col, 0.75 * alpha).fillRect(x + 10, y + 10, w - 20, h - 20);
+    g.lineStyle(3, 0x0d0a07, 0.7 * alpha).lineBetween(x + w * 0.3, y + 12, x + w * 0.5, y + h * 0.55).lineBetween(x + w * 0.5, y + h * 0.55, x + w * 0.42, y + h - 12);
+  } else {
+    // Tide and gust (r19): a darker body, bright edge bars, an additive wash and luminous chevrons with a dark halo.
+    const light = HAZARD_LIGHTS[kind] ?? 0xffffff;
+    g.fillStyle(0x0a0e14, 0.16 * alpha).fillRect(x, y, w, h);
+    g.fillStyle(col, 0.22 * alpha).fillRect(x, y, w, h);
+    // qa-r32: the gale's light is near-white, so its lane edges are thin and dim (a hard white line crossed the fighters); the tide keeps its brighter bars.
+    const edge = kind === 4 ? 2 : 3;
+    g.fillStyle(light, (kind === 4 ? 0.22 : 0.4) * alpha).fillRect(x, y, w, edge).fillRect(x, y + h - edge, w, edge);
+    glow.fillStyle(light, (kind === 4 ? 0.06 : 0.1) * alpha).fillRect(x, y, w, h);
+    // r30/r31: quiet chevrons (alpha 0.22, no streaks, no halo) and a thin edge bar, so a full-field tide reads as one wash behind the fighters, not a grid over them.
+    drawn = chevrons(g, x, y, w, h, dir, chevronShift(tick, dir, 72, reduced), light, 0.22 * alpha, false);
+  }
+  return drawn;
+}
+
+
+/** The rockfall impact dust (ring, puffs, debris) at the box, fading with `dust.alpha`. */
+function drawDust(g: Gfx, glow: Gfx, p: HazardDraw, dust: NonNullable<ReturnType<typeof dustLook>>): void {
+  const { x, y, w, h } = p;
+  // Rockfall impact: an expanding dust ring on the ground, soft puffs rolling out and angular debris thrown up (still, only fading, under reduced motion).
+  const cx = x + w / 2;
+  const cy = y + h / 2;
+  const rx = (w * 0.5 + 40) * (0.35 + 0.65 * dust.t);
+  const ry = (h * 0.28 + 16) * (0.35 + 0.65 * dust.t);
+  g.fillStyle(0x6a5236, 0.3 * dust.alpha).fillEllipse(cx, y + h - 6, rx * 2, ry * 2);
+  g.lineStyle(6, 0x3a2c1e, 0.55 * dust.alpha).strokeEllipse(cx, y + h - 6, rx * 2, ry * 2);
+  g.lineStyle(3, 0xf4e8c8, 0.9 * dust.alpha).strokeEllipse(cx, y + h - 6, rx * 2, ry * 2);
+  for (let i = 0; i < 8; i++) {
+    const [dx = 0, dy = 0] = DUST_DIRS[i] ?? [];
+    const spread = (0.4 + 0.6 * dust.t) * (w * 0.5 + 30);
+    const px = cx + dx * spread;
+    const py = y + h - 10 + dy * 14 * dust.t;
+    g.fillStyle(0x8a7050, 0.38 * dust.alpha).fillCircle(px, py, 18 + 16 * dust.t);
+    const lift = (1 - (2 * dust.t - 1) * (2 * dust.t - 1)) * (48 + (i % 3) * 20);
+    const dxp = cx + dx * (24 + 90 * dust.t) * (1 + (i % 2) * 0.3);
+    const dyp = cy - lift * (i % 2 === 0 ? 1 : 0.6);
+    const sz = 11 + (i % 3) * 5;
+    g.fillStyle(0x3a2c1e, dust.alpha).fillTriangle(dxp - sz, dyp + sz, dxp + sz, dyp + sz * 0.6, dxp - sz * 0.2, dyp - sz);
+    g.fillStyle(0xb08a5a, dust.alpha).fillTriangle(dxp - sz * 0.5, dyp + sz * 0.5, dxp + sz * 0.5, dyp + sz * 0.3, dxp - sz * 0.1, dyp - sz * 0.6);
+  }
+  glow.fillStyle(0xf0e4c8, 0.18 * dust.alpha).fillCircle(cx, cy, Math.min(w, h) * 0.45);
+}
+
+
 export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
   let parts: { g: Gfx; glow: Gfx } | undefined;
   let markers: HazardMarker[] = [];
@@ -214,107 +366,19 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     }
     const [reduced, onFighter] = [reduceMotion(), overlapsFighter((fn) => { view.forEachCharacter(fn); }, (f) => (f & (EntityFlag.benched | EntityFlag.dead)) === 0, { x, y, w, h })];
     const col = HAZARD_COLORS[kind] ?? 0xffffff;
-    const [tick, lane] = [view.tick, kind === 2 || kind === 4];
-    let alpha: number, drawn = 0;
+    const tick = view.tick;
+    const base = { kind, x, y, w, h, dir, tick, reduced, col, onFighter };
+    let alpha: number, drawn: number;
     if (wasWarn && warnLeft <= 0) strikeTick = tick;
     wasWarn = warnLeft > 0;
     if (warnLeft > 0) {
       warnTotal = Math.max(warnTotal, warnLeft);
       alpha = hazardWarnAlpha(warnLeft, warnTotal, tick, reduced);
-      // A dark underlay then the muted element outline: reads on any floor. A full-field tide gets only its chevrons and edge bars.
-      const light = HAZARD_LIGHTS[kind] ?? col;
-      g.fillStyle(lane ? 0x0a0e14 : col, lane ? 0.14 * alpha : 0.12 * alpha).fillRect(x, y, w, h);
-      if (lane) g.fillStyle(col, 0.3 * alpha).fillRect(x, y, w, h);
-      const gale = kind === 4;
-      g.lineStyle(6, 0x0a0806, (gale ? 0.25 : 0.5) * alpha).strokeRect(x, y, w, h);
-      // qa-r33: the gale's near-white outline and edge bars are the full-width rails that cut across fighters, so they fade to the chevron alpha.
-      g.lineStyle(gale ? 2 : 3, lane ? light : col, (gale ? 0.3 : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
-      if (lane) {
-        // Tide and gust (r20): bright edge bars, big edge arrows and the chevrons, all steady under reduced motion.
-        g.fillStyle(light, (gale ? 0.2 : 0.6) * alpha).fillRect(x, y, w, gale ? 2 : 5).fillRect(x, y + h - (gale ? 2 : 5), w, gale ? 2 : 5);
-        glow.fillStyle(light, (gale ? 0.04 : 0.08) * alpha).fillRect(x, y, w, h);
-        tideCountdown(g, x, y, w, h, dir, warnProgress(warnLeft, warnTotal), light, alpha);
-        const shift = chevronShift(tick, dir, 72, reduced);
-        edgeArrows(g, x, y, w, h, dir, light, gale ? 0.75 * alpha : alpha, gale);
-        drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? 0.32 : 0.5) * alpha, onFighter), false);
-      } else {
-        // Fire and earth warnings (r21): the fire tint firms with the countdown, the earth ring grows with it, so neither reads as a thin outline on a busy floor.
-        const pr = warnProgress(warnLeft, warnTotal);
-        if (kind === 1) {
-          const core = WARN_CORE[kind] ?? 0xffffff;
-          const ga = dangerGlyphAlpha(alpha);
-          const va = foeOverlapAlpha(Math.min(1, ga * 1.1), onFighter);
-          // The chevrons point up, so they scroll up (dir -1).
-          const shift = chevronShift(tick, -1, 64, reduced);
-          g.fillStyle(0x3a0c06, (0.3 + 0.3 * pr) * alpha).fillRect(x, y, w, h);
-          // Dark rim under white-hot bars and two columns of rising chevrons: the lava lane reads as danger, not decoration.
-          for (const [lw, c, a] of [[9, 0x0a0806, 0.5 * ga], [4, core, 0.9 * ga]] as const) g.lineStyle(lw, c, a).strokeRect(x + 4, y + 4, w - 8, h - 8);
-          g.fillStyle(0x0a0806, 0.5 * alpha).fillRect(x + w / 2 - 6, y + 10, 12, h - 20);
-          g.fillStyle(core, 0.9 * ga).fillRect(x + w / 2 - 4, y + h - 10 - (h - 20) * pr, 8, (h - 20) * pr);
-          drawn = vChevrons(g, x + w * 0.25, y, h, true, shift, core, va) + vChevrons(g, x + w * 0.75, y, h, true, shift + 32, core, va);
-          // A lane that runs off the camera edge: chevrons on the border point at the hidden part (steady, so safe under reduced motion).
-          const cam = arena.cameras.main.worldView;
-          for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, core, Math.max(alpha, 0.8));
-        } else {
-          // Earth (art-director): the warning lies on the ground, never over the fighter: a hot amber-red disc and ring about 1.6x the
-          // fighter's width on the floor line, pulsing 0.5..1 at about 2 Hz, with large falling-rock chevrons above the fighter's head (the sprite is taller than the box, so 100 px above the box top).
-          const pa = earthPulse(tick, reduced);
-          const cx = x + w / 2;
-          const cy = y + h - 10;
-          const rw = w * 1.6 * (0.85 + 0.15 * pr); // the ring closes in on its full size as the strike nears (time-to-impact cue)
-          const rh = rw * 0.34;
-          g.fillStyle(EARTH_WARN, 0.25 * pa).fillEllipse(cx, cy, rw, rh);
-          g.lineStyle(9, 0x0a0806, 0.7 * pa).strokeEllipse(cx, cy, rw, rh);
-          g.lineStyle(3, EARTH_WARN, pa).strokeEllipse(cx, cy, rw, rh);
-          drawn = rockChevrons(g, cx, y - 100, rw * 0.8, pa, reduced ? 0 : tick % 24);
-          const cam = arena.cameras.main.worldView;
-          for (const cue of edgeCues(cam, { x, y, w, h })) edgeChevron(g, cam, cue, EARTH_WARN, Math.max(alpha, 0.8));
-        }
-      }
+      drawn = drawWarning(arena, g, glow, { ...base, alpha }, warnLeft, warnTotal);
     } else {
       warnTotal = 1;
       alpha = Math.min(1, endLeft / 10 + 0.3);
-      if (kind === 1) {
-        // Lava column: a dark smoky body under a soft additive core.
-        g.fillStyle(0x140805, 0.55 * alpha).fillRect(x, y, w, h);
-        g.fillStyle(col, 0.5 * alpha).fillRect(x + 8, y, w - 16, h);
-        glow.fillStyle(col, 0.35 * alpha).fillRect(x + w / 2 - 14, y, 28, h);
-        // r20: a white-hot core and bright rim so the strip separates from the orange floor.
-        g.fillStyle(0xfff0d8, 0.8 * alpha).fillRect(x + w / 2 - 9, y, 18, h);
-        glow.fillStyle(0xffe2b0, 0.4 * alpha).fillRect(x + w / 2 - 22, y, 44, h);
-        g.lineStyle(3, 0xfff0d8, 0.7 * alpha).strokeRect(x + 2, y + 2, w - 4, h - 4);
-        g.lineStyle(5, 0x0a0806, 0.5 * alpha).strokeRect(x - 2, y - 2, w + 4, h + 4);
-        // r30: as strong as the telegraph. Decorative only (outside the sim box): a wide heat bloom, ember tongues up the lane
-        // (still under reduced motion) and a warm screen-edge tint, so the strike reads at a glance on phone too.
-        glow.fillStyle(col, 0.14 * alpha).fillRect(x - 36, y - 10, w + 72, h + 20);
-        const rise = reduced ? 0 : (tick * 3) % 90;
-        for (let ey = y + h - rise; ey > y - 90; ey -= 90) {
-          for (const [ex, er] of [[x + w * 0.25, 7], [x + w * 0.75, 6], [x + w * 0.5, 9]] as const) {
-            const py = ey - ((ex * 7) % 40);
-            if (py < y - 20 || py > y + h) continue;
-            glow.fillStyle(0xffd890, 0.7 * alpha).fillCircle(ex, py, er);
-            g.fillStyle(0x3a0c06, 0.6 * alpha).fillCircle(ex, py, er * 0.5);
-          }
-        }
-        const cv = arena.cameras.main.worldView;
-        glow.fillStyle(col, 0.06 * alpha).fillRect(cv.x, cv.y, cv.width, cv.height);
-      } else if (kind === 3) {
-        // Fallen rock: a dark slab with a muted face and a crack.
-        g.fillStyle(0x0d0a07, 0.6 * alpha).fillRect(x, y, w, h);
-        g.fillStyle(col, 0.75 * alpha).fillRect(x + 10, y + 10, w - 20, h - 20);
-        g.lineStyle(3, 0x0d0a07, 0.7 * alpha).lineBetween(x + w * 0.3, y + 12, x + w * 0.5, y + h * 0.55).lineBetween(x + w * 0.5, y + h * 0.55, x + w * 0.42, y + h - 12);
-      } else {
-        // Tide and gust (r19): a darker body, bright edge bars, an additive wash and luminous chevrons with a dark halo.
-        const light = HAZARD_LIGHTS[kind] ?? 0xffffff;
-        g.fillStyle(0x0a0e14, 0.16 * alpha).fillRect(x, y, w, h);
-        g.fillStyle(col, 0.22 * alpha).fillRect(x, y, w, h);
-        // qa-r32: the gale's light is near-white, so its lane edges are thin and dim (a hard white line crossed the fighters); the tide keeps its brighter bars.
-        const edge = kind === 4 ? 2 : 3;
-        g.fillStyle(light, (kind === 4 ? 0.22 : 0.4) * alpha).fillRect(x, y, w, edge).fillRect(x, y + h - edge, w, edge);
-        glow.fillStyle(light, (kind === 4 ? 0.06 : 0.1) * alpha).fillRect(x, y, w, h);
-        // r30/r31: quiet chevrons (alpha 0.22, no streaks, no halo) and a thin edge bar, so a full-field tide reads as one wash behind the fighters, not a grid over them.
-        drawn = chevrons(g, x, y, w, h, dir, chevronShift(tick, dir, 72, reduced), light, 0.22 * alpha, false);
-      }
+      drawn = drawStrike(arena, g, glow, { ...base, alpha });
     }
     const flash = warnLeft > 0 ? 0 : impactFlash(tick - strikeTick);
     // The strike flash is an outline plus a soft round burst (never a filled box: a pale rectangle round the fighter read as a render bug).
@@ -323,30 +387,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
       if (kind === 3) glow.fillStyle(0xf0e4c8, flash * 0.5).fillCircle(x + w / 2, y + h / 2, Math.min(w, h) * 0.3);
     }
     const dust = kind === 3 && warnLeft <= 0 ? dustLook(tick - strikeTick, reduced) : null;
-    if (dust) {
-      // Rockfall impact: an expanding dust ring on the ground, soft puffs rolling out and angular debris thrown up (still, only fading, under reduced motion).
-      const cx = x + w / 2;
-      const cy = y + h / 2;
-      const rx = (w * 0.5 + 40) * (0.35 + 0.65 * dust.t);
-      const ry = (h * 0.28 + 16) * (0.35 + 0.65 * dust.t);
-      g.fillStyle(0x6a5236, 0.3 * dust.alpha).fillEllipse(cx, y + h - 6, rx * 2, ry * 2);
-      g.lineStyle(6, 0x3a2c1e, 0.55 * dust.alpha).strokeEllipse(cx, y + h - 6, rx * 2, ry * 2);
-      g.lineStyle(3, 0xf4e8c8, 0.9 * dust.alpha).strokeEllipse(cx, y + h - 6, rx * 2, ry * 2);
-      for (let i = 0; i < 8; i++) {
-        const [dx = 0, dy = 0] = DUST_DIRS[i] ?? [];
-        const spread = (0.4 + 0.6 * dust.t) * (w * 0.5 + 30);
-        const px = cx + dx * spread;
-        const py = y + h - 10 + dy * 14 * dust.t;
-        g.fillStyle(0x8a7050, 0.38 * dust.alpha).fillCircle(px, py, 18 + 16 * dust.t);
-        const lift = (1 - (2 * dust.t - 1) * (2 * dust.t - 1)) * (48 + (i % 3) * 20);
-        const dxp = cx + dx * (24 + 90 * dust.t) * (1 + (i % 2) * 0.3);
-        const dyp = cy - lift * (i % 2 === 0 ? 1 : 0.6);
-        const sz = 11 + (i % 3) * 5;
-        g.fillStyle(0x3a2c1e, dust.alpha).fillTriangle(dxp - sz, dyp + sz, dxp + sz, dyp + sz * 0.6, dxp - sz * 0.2, dyp - sz);
-        g.fillStyle(0xb08a5a, dust.alpha).fillTriangle(dxp - sz * 0.5, dyp + sz * 0.5, dxp + sz * 0.5, dyp + sz * 0.3, dxp - sz * 0.1, dyp - sz * 0.6);
-      }
-      glow.fillStyle(0xf0e4c8, 0.18 * dust.alpha).fillCircle(cx, cy, Math.min(w, h) * 0.45);
-    }
+    if (dust) drawDust(g, glow, { ...base, alpha }, dust);
     if (kind === 3 && warnLeft <= 0 && tick === strikeTick && !reduced) arena.cameras.main.shake(140, 0.004);
     // The rockfall chip rides the stage-edge band like TIDE and GUST (the clamp), so it never covers the ground marks.
     chip(warnLeft > 0 ? hazardLabel(kind, warnLeft) : '', x, kind === 3 ? -1e6 : y, w, alpha);
