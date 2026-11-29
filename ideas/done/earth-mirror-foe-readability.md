@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 ---
 
@@ -12,3 +12,5 @@ Try a subtle foe-side outline or tint on same-silhouette matchups. Needs a real-
 ## Built (2026-11-28)
 
 Foe-side aura (crimson, x1.6 alpha) and ground shadow (crimson, wider, 0.95 alpha) in `character-view.ts` (team !== 0). Screenshot: `.scratch/earth-mirror/after2.png` (before: after.png is a weaker first try). No sprite tint, so hero art is untouched.
+
+Shipped: 151e7c3e9 Merge Merge earth-mirror-foe-readability (earth-mirror-foe-readability)

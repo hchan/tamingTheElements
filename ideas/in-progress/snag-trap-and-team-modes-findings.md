@@ -101,12 +101,12 @@ rokcore 41.3, cyclonius 35.2, lavax 22.0.
 
 ## Follow-up ideas (each its own file)
 - [snag-trap-ai-combo](../brainstorm/snag-trap-ai-combo.md): teach the AI to Snag into its own trap (or lay a trap, then rope the foe over it).
-- [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md): longest no-control streak is 8.4 s; find what stacks past the 3 s cap.
+- [control-streak-8s-investigation](../done/control-streak-8s-investigation.md): longest no-control streak is 8.4 s; find what stacks past the 3 s cap.
 - [team-mode-3v3-spread](../brainstorm/team-mode-3v3-spread.md): re-measured with random partners: still about 50 pp, from two outlier races.
 - [team-harness-random-partners](../done/team-harness-random-partners.md): done (mode `partners`); the pair-synergy table needs more seeds.
 - [tag-swap-forced-vs-voluntary](../brainstorm/tag-swap-forced-vs-voluntary.md): split tag-ins in fun-metrics and judge whether tag is overused.
 - [wispera-team-dominance](../done/wispera-team-dominance.md): wispera is on the winning roster 71 to 77% of the time in teams.
-- [lavax-team-weakness](../in-progress/lavax-team-weakness.md): lavax is 21 to 22% in teams and sinks any roster it joins.
+- [lavax-team-weakness](../done/lavax-team-weakness.md): lavax is 21 to 22% in teams and sinks any roster it joins.
 - [team-pair-synergy-more-seeds](../brainstorm/team-pair-synergy-more-seeds.md): rerun `partners` at 200+ seeds to make the pair table readable.
 
 ## Findings: re-measure at SIM_VERSION 122 (2026-11-28, no src/core change)
@@ -140,4 +140,4 @@ teams at v122). Scratch output: `.scratch/snag/snag.json` (not committed).
 
 ## Follow-up ideas (new)
 - [snag-freed-rate-shift](../brainstorm/snag-freed-rate-shift.md): find why 65% of roots end freed at v122 (was 0.9%) and whether Snag still holds its intended 1 s.
-- Reuse existing [control-streak-8s-investigation](../brainstorm/control-streak-8s-investigation.md): rerun at 24 seeds and close it if the maximum stays near 4 s.
+- Reuse existing [control-streak-8s-investigation](../done/control-streak-8s-investigation.md): rerun at 24 seeds and close it if the maximum stays near 4 s.
