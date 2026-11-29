@@ -66,6 +66,10 @@ describe('slotTip', () => {
       expect(tip.text).not.toBe('');
     }
   });
+  it('elemental slot with element 0 falls back to a non-empty title', () => {
+    expect(slotTip({ kind: 'elemental', cmd: 0, element: 0 }).title).not.toBe('');
+    expect(slotTip({ kind: 'elemental', cmd: 0 }).title).not.toBe('');
+  });
   it('trap falls back to the generic Trap name and text without an element', () => {
     expect(slotTip({ kind: 'trap', cmd: 0 })).toEqual({ title: 'Trap', text: COMMON_EFFECT.trap });
   });
