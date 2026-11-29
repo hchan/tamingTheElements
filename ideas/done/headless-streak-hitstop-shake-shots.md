@@ -6,7 +6,7 @@ sim: no | size: S
 
 # Headless fixed-tick shots: streak fan, hit-stop, camera shake
 
-Goal: close the last open items of [headless-screenshot-followups](../brainstorm/headless-screenshot-followups.md): one test each in tests/e2e/headless-fixed-tick-shots.spec.ts for the streak fan, the hit-stop and the camera shake, driven by `__TTE__.arena` (step, place, setMeter, ageFx, shaking) with manual=1, seed 7. No src change.
+Goal: close the last open items of [headless-screenshot-followups](./headless-screenshot-followups.md): one test each in tests/e2e/headless-fixed-tick-shots.spec.ts for the streak fan, the hit-stop and the camera shake, driven by `__TTE__.arena` (step, place, setMeter, ageFx, shaking) with manual=1, seed 7. No src change.
 
 Acceptance: the three tests pass via the e2e router (`e2e ran on:` line copied), screenshots in `.scratch/headless-shots/`, typecheck and eslint clean.
 

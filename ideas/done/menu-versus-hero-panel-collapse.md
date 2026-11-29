@@ -8,7 +8,7 @@ parent: menu-cleanup
 
 # Versus: hide the hero panel until a hero is picked
 
-Slice of [menu-cleanup](../brainstorm/menu-cleanup.md), the last open item of MENU-B (filed as its own slug because `pool:check --claim` refuses `menu-cleanup`: a merge subject on main already names it, code 10).
+Slice of [menu-cleanup](./menu-cleanup.md), the last open item of MENU-B (filed as its own slug because `pool:check --claim` refuses `menu-cleanup`: a merge subject on main already names it, code 10).
 
 Goal: on the Versus screen the hero panel is shown next to the picker at all times; show it only once a hero is picked (or collapse it to one line), so the screen has one primary action.
 
