@@ -71,3 +71,26 @@ describe('coordinator tick points at the in-repo disk guard', () => {
     expect(doc).not.toMatch(/run[^.\n]*~\/claudetmp\/disk-guard\.sh/);
   });
 });
+
+describe('disk-guard locked worktrees', () => {
+  const state = (reason: string) =>
+    execFileSync('bash', [SCRIPT, 'lockstate', reason], { encoding: 'utf8', env: { ...process.env, DISK_GUARD_LOG: '/dev/null' } }).trim();
+
+  it('treats an unlocked worktree as none', () => {
+    expect(state('')).toBe('none');
+  });
+
+  it('treats a lock whose pid is dead as stale (unlock before remove)', () => {
+    expect(state('claude agent agent-x (pid 2147483000 start Fri Nov 27 17:13:45 2026)')).toBe('stale');
+  });
+
+  it('treats a lock whose pid is alive as live (skip and log)', () => {
+    expect(state(`claude agent agent-x (pid ${String(process.pid)} start now)`)).toBe('live');
+  });
+
+  it('tier 1 unlocks stale locks and skips live ones', () => {
+    const src = readFileSync(SCRIPT, 'utf8');
+    expect(src).toContain('worktree unlock');
+    expect(src).toContain('skip locked worktree');
+  });
+});
