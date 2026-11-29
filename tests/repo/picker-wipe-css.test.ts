@@ -16,7 +16,7 @@ describe('picker wipe css', () => {
     expect(css.indexOf('#arcadePick .heroGrid')).toBeGreaterThan(mediaAt);
   });
   it('uses filter only (no opacity, no clip-path)', () => {
-    const k = /@keyframes pickerWipe\s*\{[\s\S]*?\n  \}/.exec(css)?.[0] ?? '';
+    const k = /@keyframes pickerWipe\s*\{[\s\S]*?\n {2}\}/.exec(css)?.[0] ?? '';
     expect(k).toContain('filter');
     expect(k).not.toMatch(/opacity|clip-path/);
   });
