@@ -23,6 +23,7 @@ describe('trainingPanel', () => {
       'Reset position',
       'Infinite meter: Off',
       'Dummy: Stand',
+      'Hitboxes: Off',
     ]);
   });
   it('toggle flips state, label and aria-pressed', () => {

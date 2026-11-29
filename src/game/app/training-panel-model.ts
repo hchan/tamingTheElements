@@ -4,18 +4,21 @@ import { DUMMY_MODES, type DummyMode } from './training-dummy';
 export interface TrainingPanelState {
   readonly dummyMode: DummyMode;
   readonly infiniteMeter: boolean;
+  /** Render-only hitbox and hurtbox overlay (src/game/fx/hitbox-overlay.ts). */
+  readonly showHitboxes: boolean;
 }
 
 export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   dummyMode: 'stand',
   infiniteMeter: false,
+  showHitboxes: false,
 };
 
 export type TrainingPanelRow =
   | { readonly kind: 'action'; readonly id: 'reset'; readonly label: string }
   | {
       readonly kind: 'toggle';
-      readonly id: 'infiniteMeter';
+      readonly id: 'infiniteMeter' | 'showHitboxes';
       readonly label: string;
       readonly on: boolean;
     }
@@ -30,6 +33,7 @@ export type TrainingPanelRow =
 export type TrainingPanelAction =
   | { readonly type: 'reset' }
   | { readonly type: 'toggleInfiniteMeter' }
+  | { readonly type: 'toggleShowHitboxes' }
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode };
 
@@ -54,6 +58,7 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       value: state.dummyMode,
       valueLabel: DUMMY_MODE_LABELS[state.dummyMode],
     },
+    { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
   ];
 }
 
@@ -72,6 +77,8 @@ export function applyTrainingPanelAction(
       return { state, resetRequested: true };
     case 'toggleInfiniteMeter':
       return { state: { ...state, infiniteMeter: !state.infiniteMeter }, resetRequested: false };
+    case 'toggleShowHitboxes':
+      return { state: { ...state, showHitboxes: !state.showHitboxes }, resetRequested: false };
     case 'setDummyMode':
       return { state: { ...state, dummyMode: action.mode }, resetRequested: false };
     case 'cycleDummyMode': {
