@@ -6,6 +6,7 @@ import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el, navigateHash } from '../dom';
 import type { Screen } from './screen';
+import { titleForChapter } from './titles';
 
 export interface ObjectivesView {
   readonly title: string;
@@ -104,6 +105,12 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         for (const child of [...page.children]) if (child !== heading) child.remove();
         heading.textContent = view.title;
         page.setAttribute('aria-busy', 'false');
+        const earned = titleForChapter(save?.chapter ?? 0);
+        if (earned) {
+          const t = el('p', 'playerTitle', `Title: ${earned}`);
+          t.id = 'playerTitle';
+          page.append(t);
+        }
         for (const line of view.lines) page.append(el('p', 'objectiveLine', line));
         const notice = captureNotice(save?.chapter ?? 0, (d.captureKey ?? liveCaptureKey)());
         if (notice) page.append(noticeBox(notice));
