@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -15,3 +15,5 @@ Goal: on the Versus screen the hero panel is shown next to the picker at all tim
 Files: `src/ui/screens/arcade-versus.ts` (and its dom tests `arcade-versus-*.dom.test.ts`); no src/core.
 
 Acceptance: a dom test fails without the change (panel hidden before a pick, visible after); player-facing words unchanged (no Classic, Arcade, ruleset); a headless real-game screenshot of the Versus screen at 1280x720 and 800x600 in `.scratch/`; `pnpm gate:commit` green.
+
+Progress (2026-11-29, done): the Versus hero panel is hidden until the player's first own pick (suggested heroes do not count; a pick through the hidden select does). New `panelAfterPick` option on rosterView (roster-view.ts), set only by arcade-versus.ts, so the Play picker is unchanged. dom test arcade-versus-panel.dom.test.ts fails without it; e2e tests/e2e/versus-panel-collapse.spec.ts. Screenshots in `.scratch/versus-panel/`.
