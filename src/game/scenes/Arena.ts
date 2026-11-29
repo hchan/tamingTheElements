@@ -1,4 +1,5 @@
 import { mountShakeScroll } from '../fx/camera-shake';
+import { mountGpuLayerProbe } from './gpu-layer-probe';
 import type { LowLifeVignette } from '../fx/low-life-vignette';
 import { lingerSession } from '../net/linger';
 import { PlayOnce } from '../net/play-once';
@@ -278,6 +279,7 @@ export class Arena extends Phaser.Scene {
     // `&manual=1` starts paused so e2e controls every tick (no real-time ticks before the first step).
     if (new URLSearchParams(window.location.search).has('manual')) driver.pause();
     hook.scene = ARENA_SCENE;
+    hook.gpuLayer = (count) => mountGpuLayerProbe(this, count);
     hook.arena = createArenaProbe({
       scene: this, world, view, driver,
       launch: () => this.launch,

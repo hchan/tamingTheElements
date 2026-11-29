@@ -290,6 +290,8 @@ export interface TestHook {
   /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
   windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
+  /** Mounts a SpriteGPULayer rain of `count` quads over the arena (test builds only; frame-cost probe). */
+  gpuLayer?: (count: number) => { count: number; setVisible(v: boolean): void; destroy(): void };
   state(): HookState;
   /** Hash of the running arena's sim state, or 0 outside a battle. */
   hash(): number;
