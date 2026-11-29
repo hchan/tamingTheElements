@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- test indexes arrays whose length the spec fixes */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type KoParticleKind, type KoParticleSpec, REST_ALPHA, koParticles, particleEl } from './ko-collapse-particles';
 
