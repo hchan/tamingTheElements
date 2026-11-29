@@ -57,7 +57,7 @@ export function resultsView(ctx: ResultsContext): ResultsView {
   if (ctx.objectivesMet) {
     banner =
       ctx.chapter < 4
-        ? `Your objectives have been met for this chapter. Click on Current Objectives under the Main Menu to begin the next chapter${ctx.chapter === 1 ? ' (Capture is unlocked in chapter 2)' : ''}`
+        ? `Your objectives have been met for this chapter. Click on Current Objectives under the Main Menu to begin the next chapter${ctx.chapter === 1 ? ' (Snag is unlocked in chapter 2)' : ''}`
         : 'Congratulations, you have have finished this game.  Thanks for playing!';
   }
   return {
@@ -93,7 +93,7 @@ function renderView(page: HTMLElement, view: ResultsView, victory: boolean): voi
   if (view.quote !== '') page.append(el('p', 'winQuote', `“${view.quote}”`));
   for (const line of view.xpLines) page.append(el('p', 'resultXp', line));
   if (view.captured.length > 0) {
-    page.append(el('p', 'resultCapturedHeading', 'Captured:'));
+    page.append(el('p', 'resultCapturedHeading', 'Snagged:'));
     for (const c of view.captured) page.append(el('p', 'resultCaptured', c.text));
   }
   if (view.banner !== null) {
