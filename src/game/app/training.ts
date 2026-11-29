@@ -4,6 +4,7 @@ import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
 import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
@@ -61,12 +62,18 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
   const back = el('a', 'menuLink', 'Back');
   back.setAttribute('href', '#help');
   let session: TrainingSession | undefined;
+  const clips = createClipController({
+    showSlot: (s) => { panel.setClipSlot(s); },
+    chosenMode: () => panel.state().dummyMode,
+    session: () => session,
+  });
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
-      session?.setMode(s.dummyMode);
+      session?.setMode(clips.mode(s.dummyMode));
       history.setVisible(s.showInputs);
     },
+    onClipRequest: (req) => { clips.request(req); },
     onReset: () => { session?.reset(); },
   });
   const arena = el('div', 'trainingArena');
@@ -110,7 +117,9 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   const sampler = setInterval(() => {
-    history.sample([commandFromHeld(getBindings(), held, true, true), 0]);
+    const cmd = commandFromHeld(getBindings(), held, true, true);
+    history.sample([cmd, 0]);
+    clips.sample(cmd);
   }, 20);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);

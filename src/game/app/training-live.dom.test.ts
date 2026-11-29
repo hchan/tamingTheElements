@@ -42,3 +42,35 @@ describe('training page live match', () => {
     expect(launches).toHaveLength(2);
   });
 });
+
+describe('training page dummy clip', () => {
+  const status = (page: ReturnType<typeof createTrainingPage>): string =>
+    page.root.querySelector('[data-row=clipStatus]')?.textContent ?? '';
+
+  it('record, stop and clear drive the slot and the live dummy clip', async () => {
+    vi.useFakeTimers();
+    try {
+      const launches: ArenaLaunch[] = [];
+      const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+      await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+      const dummy = launches[0]?.enemy as TrainingDummy;
+      const loadClip = vi.spyOn(dummy, 'loadClip');
+      expect(status(page)).toBe('Dummy clip: none');
+
+      click(page, 'clipRecord');
+      expect(status(page)).toBe('Dummy clip: recording...');
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+      vi.advanceTimersByTime(100);
+      click(page, 'clipStop');
+      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
+      expect(loadClip.mock.lastCall?.[0].length).toBeGreaterThan(0);
+
+      click(page, 'clipClear');
+      expect(status(page)).toBe('Dummy clip: none');
+      expect(loadClip).toHaveBeenLastCalledWith([]);
+      page.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

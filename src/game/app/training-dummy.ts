@@ -15,6 +15,9 @@ export class ClipRecorder {
   get full(): boolean {
     return this.cmds.length >= this.limit;
   }
+  get length(): number {
+    return this.cmds.length;
+  }
   push(cmd: Command): void {
     if (!this.full) this.cmds.push(cmd);
   }

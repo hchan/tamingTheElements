@@ -1,3 +1,4 @@
+import type { Command } from '../../core';
 import type { ArenaLaunch } from '../scenes/launch';
 import { DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { arcadeLaunch, type ArcadeLaunchOptions, type ArcadeResult } from './arcade-setup';
@@ -9,6 +10,8 @@ export const DEFAULT_DUMMY_MODE: DummyMode = 'stand';
 export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView' | 'onRestart'> {
   readonly onResult: (r: ArcadeResult) => void;
   readonly mode?: DummyMode;
+  /** The recorded clip the dummy loads (used by its `playback` mode). */
+  readonly clip?: readonly Command[];
   /** Hands the caller the dummy so a menu can switch its mode while the match runs. */
   readonly onDummy?: (d: TrainingDummy) => void;
   /** Called once per match with the Arena scene, the render view and the frame alpha (view-only mounts, e.g. the hitbox overlay). */
@@ -23,6 +26,7 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
     replays: { add: () => Promise.resolve() },
   });
   const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE);
+  if (o.clip) dummy.loadClip(o.clip);
   o.onDummy?.(dummy);
   const arcadeView: ArenaLaunch['arcadeView'] = (arena, v, alpha) => {
     base.arcadeView?.(arena, v, alpha);
@@ -36,6 +40,8 @@ export interface TrainingSession {
   start(): void;
   /** The panel's dummy-mode choice: applied to the live dummy now and kept for every restart. */
   setMode(mode: DummyMode): void;
+  /** The recorded dummy clip: loaded into the live dummy now and kept for every restart. */
+  setClip(clip: readonly Command[]): void;
   /** The panel's Reset: a fresh match, same seed and pick. A finished match restarts the same way (no results screen here). */
   reset(): void;
 }
@@ -49,14 +55,19 @@ export function trainingSession(
 ): TrainingSession {
   let dummy: TrainingDummy | undefined;
   let mode = DEFAULT_DUMMY_MODE;
+  let clip: readonly Command[] = [];
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, clip, onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,
     setMode: (m) => {
       mode = m;
       dummy?.setMode(m);
+    },
+    setClip: (c) => {
+      clip = c;
+      dummy?.loadClip(c);
     },
     reset: launch,
   };
