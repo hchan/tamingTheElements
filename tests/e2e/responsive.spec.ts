@@ -49,13 +49,13 @@ interface Scroll {
 
 /**
  * Phaser re-fits and re-centres on its next scale refresh (after boot, a resize or a scene start), and under load that
- * refresh can land after the page is "ready". Retry the whole geometry check until it settles instead of sampling once.
+ * refresh can land after the page is "ready". Retry the whole geometry check until it settles instead of sampling once. The 30 s budget covers a loaded full-lane run (10 s went red once, 2026-11-29).
  */
 async function expectCanvasFits(page: Page): Promise<Rect> {
   let last: Rect | undefined;
   await expect(async () => {
     last = await checkCanvasFits(page);
-  }).toPass({ timeout: 10_000 });
+  }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1000] });
   return last as Rect;
 }
 
