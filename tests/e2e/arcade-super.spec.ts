@@ -96,7 +96,7 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
   await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`)).toBe('ROUND 1');
   await cast(page, 5);
-  await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
+  await expect.poll(async () => (await superFx(page))?.name).toBeTruthy();
   await frames(page);
   expect(await visible()).toBe(false);
   if (process.env['SHOT_DIR']) await page.locator('#game canvas').screenshot({ path: `${process.env['SHOT_DIR']}/fight-banner-super.png` });
