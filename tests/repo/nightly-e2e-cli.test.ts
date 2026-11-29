@@ -50,7 +50,7 @@ const submitRun = (routerCode = 0) => (cmd: string, args: readonly string[]): Ru
 describe('nightly-e2e submit', () => {
   it('queues the full suite on the PC and records pending', () => {
     expect(submit(deps(submitRun()))).toBe(0);
-    const router = calls.find((c) => c.cmd === 'corepack');
+    const router = calls.find((c) => c.args.includes('--full'));
     expect(router?.args).toEqual(expect.arrayContaining(['run', '--full', '--pc-detach']));
     expect(router?.env['TTE_E2E_VIA_QUEUE']).toBe('1');
     expect(router?.args.join(' ')).not.toMatch(/--local/);
@@ -73,7 +73,7 @@ describe('nightly-e2e submit', () => {
   });
 });
 
-describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
+describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)', () => {
   const gateRun = (gateCode: number, thrown = false) => (cmd: string, args: readonly string[]): RunResult => {
     if (cmd === 'corepack' && args.includes('gate:commit')) {
       if (thrown) throw new Error('spawn blew up');
@@ -82,9 +82,9 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     return submitRun()(cmd, args);
   };
   const order = (): string[] => calls.filter((c) => c.cmd === 'corepack').map((c) => (c.args.includes('gate:commit') ? 'gate' : c.args.includes('install') ? 'install' : 'router'));
-  it('runs gate:commit after the e2e is queued, without credentials, and records pass', () => {
+  it('runs gate:commit before the e2e is queued, without credentials, and records pass', () => {
     expect(submit(deps(gateRun(0), { GITHUB_TOKEN: 'x', PATH: '/bin' }))).toBe(0);
-    expect(order()).toEqual(['router', 'install', 'gate']);
+    expect(order()).toEqual(['install', 'gate', 'router']);
     const g = calls.find((c) => c.args.includes('gate:commit'));
     expect(g?.env['GITHUB_TOKEN']).toBeUndefined();
     expect(g?.env['GIT_CONFIG_KEY_0']).toBe('remote.origin.pushurl');
@@ -95,9 +95,14 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     status(deps(() => ok()));
     expect(out).toContain('precheck gate:commit at bbbbbbb: pass');
   });
-  it('a red gate still exits 0, keeps the queued status and records the last 30 lines', () => {
+  it('a red gate exits 0, does not submit, records not-run with the reason and the last 30 lines', () => {
     expect(submit(deps(gateRun(1)))).toBe(0);
-    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
+    expect(order()).toEqual(['install', 'gate']);
+    const st = readStatus(join(dir, 'gate'));
+    expect(st?.state).toBe('not-run');
+    expect(JSON.stringify(st)).toContain('precheck failed at bbbbbbb; not submitted');
+    expect(err).toContain('precheck failed at bbbbbbb; not submitted');
+    expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     const p = JSON.parse(readFileSync(join(dir, 'gate', 'nightly-precheck.json'), 'utf8')) as { pass: boolean; tail: string[] };
     expect(p.pass).toBe(false);
     expect(p.tail).toHaveLength(30);
@@ -107,13 +112,17 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00)', () => {
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
   });
-  it('a thrown gate run does not fail the submit', () => {
+  it('a thrown gate run does not fail or block the submit', () => {
     expect(submit(deps(gateRun(0, true)))).toBe(0);
     expect(err).toContain('precheck');
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('pending');
   });
-  it('runs no gate when the e2e could not be queued', () => {
-    expect(submit(deps(submitRun(94)))).toBe(0);
-    expect(order()).toEqual(['router']);
+  it('a passing gate still records not-run when the router cannot queue the e2e', () => {
+    const run = (cmd: string, args: readonly string[]): RunResult =>
+      cmd === 'corepack' && args.includes('--full') ? { code: 94, stdout: '', stderr: 'PC unreachable\n' } : gateRun(0)(cmd, args);
+    expect(submit(deps(run))).toBe(0);
+    expect(order()).toEqual(['install', 'gate', 'router']);
+    expect(readStatus(join(dir, 'gate'))?.state).toBe('not-run');
   });
 });
 
