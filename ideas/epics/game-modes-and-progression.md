@@ -12,7 +12,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [sf-world-map-tour](../brainstorm/sf-world-map-tour.md)
 - [sf-bonus-stages](../brainstorm/sf-bonus-stages.md)
 - [sf-grand-master-bosses](../brainstorm/sf-grand-master-bosses.md)
-- [sf-win-quotes](../brainstorm/sf-win-quotes.md)
+- [sf-win-quotes](../done/sf-win-quotes.md)
 - [arena-panning](../done/arena-panning.md)
 - [bomb-traps](../done/bomb-traps.md)
 - [more-heroes-abilities](../done/more-heroes-abilities.md)
@@ -32,7 +32,7 @@ Not bundled: more-heroes-abilities (overlaps the owner-gated roster24 epic, wait
 
 ### GM-1 Tour depth
 
-- Members: [sf-world-map-tour](../brainstorm/sf-world-map-tour.md), [sf-bonus-stages](../brainstorm/sf-bonus-stages.md), [sf-grand-master-bosses](../brainstorm/sf-grand-master-bosses.md), [sf-win-quotes](../brainstorm/sf-win-quotes.md), [game-modes-survival-daily-ladder](../brainstorm/game-modes-survival-daily-ladder.md)
+- Members: [sf-world-map-tour](../brainstorm/sf-world-map-tour.md), [sf-bonus-stages](../brainstorm/sf-bonus-stages.md), [sf-grand-master-bosses](../brainstorm/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../brainstorm/game-modes-survival-daily-ladder.md)
 - Size: L
 - Shared files: src/core/rules/*, src/game/scenes/* (Tour), src/core/index.ts, main.css
 - Flags: SIM for bonus stages and bosses (Opus plan), needs browser/e2e, menu stays five entries

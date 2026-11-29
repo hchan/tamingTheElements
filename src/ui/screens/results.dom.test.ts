@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
+import { OPPONENT_QUOTES } from './win-quotes';
 import { defeatScreen, setPendingResult, victoryScreen } from './results';
 import { pressTab } from '../tab-wrap-kit';
 
@@ -60,6 +61,14 @@ describe('results screens in the DOM', () => {
       'Capture is unlocked in chapter 2',
     );
     expect(h.querySelector('a.menuLink')?.getAttribute('href')).toBe('#main');
+  });
+
+  it('shows the opponent-keyed win quote when the losing lead hero has a rival line', () => {
+    setPendingResult({ report: win, chapter: 1, objectivesMet: false, opponent: 'Curomo' });
+    const h = mount(victoryScreen());
+    const lines = (OPPONENT_QUOTES['Fiara>Curomo'] ?? []).map((l) => `“${l}”`);
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines).toContain(h.querySelector('.winQuote')?.textContent);
   });
 
   it('continues to the garrison when the objectives are not met', () => {

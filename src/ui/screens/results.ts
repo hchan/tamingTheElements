@@ -12,6 +12,8 @@ export interface ResultsContext {
   readonly chapter: number;
   /** Whether the chapter objectives are met after the match was applied. */
   readonly objectivesMet: boolean;
+  /** Display name of the losing side's lead hero (e.g. `Curomo`); selects an opponent-keyed win quote when one exists. */
+  readonly opponent?: string | null;
 }
 
 export interface ResultsView {
@@ -67,7 +69,7 @@ export function resultsView(ctx: ResultsContext): ResultsView {
       text: `${c.characterName} Level : ${String(levelFromXp(c.experience))}`,
     })),
     banner,
-    quote: winQuote(xp?.characterName ?? null, xp?.after ?? 0),
+    quote: winQuote(xp?.characterName ?? null, xp?.after ?? 0, ctx.opponent),
     continueHref: ctx.objectivesMet ? '#main' : '#garrison',
   };
 }
