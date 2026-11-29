@@ -116,6 +116,24 @@ describe('arcadePickView (DOM)', () => {
     expect(marked()[0]?.classList.contains('vsCursor1')).toBe(true);
   });
 
+  it('hover only previews: the cursor ring stays on one tile, and a click on the hovered tile picks it', () => {
+    mount();
+    const tiles = [...document.querySelectorAll<HTMLButtonElement>('.heroTile')];
+    const ringed = (): HTMLButtonElement[] => tiles.filter((t) => t.classList.contains('vsCursor1'));
+    const cursorTile = ringed()[0];
+    expect(ringed()).toHaveLength(1);
+    const other = tiles.find((t) => t !== cursorTile);
+    other?.dispatchEvent(new Event('pointerenter'));
+    // The preview (aria-current, details panel) moved to the hovered tile; the cursor ring did not.
+    expect(other?.getAttribute('aria-current')).toBe('true');
+    expect(ringed()).toEqual([cursorTile]);
+    expect(other?.classList.contains('vsCursor1')).toBe(false);
+    expect(other?.getAttribute('aria-pressed')).not.toBe('true');
+    other?.click();
+    expect(other?.getAttribute('aria-pressed')).toBe('true');
+    expect(ringed()).toHaveLength(1);
+  });
+
   it('Space on a focused stack row picks from the cursor and does not remove the hero', () => {
     mount();
     document.querySelectorAll<HTMLButtonElement>('.heroTile')[2]?.click();
