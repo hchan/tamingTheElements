@@ -17,3 +17,5 @@ Progress (2026-11-28, ideas hygiene): 3d19b8c3a shipped the replay input display
 Progress (2026-11-29, replay sharing): the viewer has a "Copy replay text" button and a paste box with "Load pasted text" (`src/game/app/replay-share.ts`: `TTE-REPLAY1:` plus base64 of the same JSON as the file; raw JSON also accepted). Pasted text goes through parseReplayChecked and the playback hash verification. Remains: training dummy with frame data, live input display, ghosts, share link/URL.
 
 Progress (2026-11-29, ghost source): `src/game/app/replay-ghost.ts` turns a saved replay's P1 or P2 stream into a per-tick command source (`ghostSource`) or a `ReplayAgent` (`ghostAgent`); exact replay, idle after the end, unit-tested, no src/core change. Remains: wiring a ghost into a training/versus setup and UI picker, training dummy frame data.
+
+Shipped 2026-11-29: elapsed / total clock (m:ss at 50 Hz) next to the tick counter in the viewer's visible progress text (`formatReplayClock`, `src/game/app/replay-viewer.ts`); not in the screen-reader announcement. Still open: ghost opponents, sharing (replay export/import and training assists are with other agents).
