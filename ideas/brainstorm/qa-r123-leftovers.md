@@ -1,0 +1,41 @@
+---
+status: idea
+added: 2026-11-27
+source: qa-r123-findings.md (open items)
+---
+
+# QA r123 leftovers
+
+Split from qa-r123-findings (closed 2026-11-27, idea-b28) after checking main at 313113977. Item 3 (Key Bindings opens scrolled down) is fixed in code: `src/ui/router.ts` scrolls to the top on every route change. r124 saw it on an older build, so confirm with one real-game screenshot. The items below are still open.
+
+## 1. Help "Jump to" chips ragged
+
+Chips wrap 2 / 3 / 5 per row with the label inline (`src/ui/screens/help.ts:101`). Layout is in shared `main.css`, so it needs a non-shared style or an owner-approved CSS change. Severity low.
+
+## 2. Picker "More below" chip overlaps the list
+
+The `data-more` cue is set in `src/ui/dom.ts:28`; the chip sits on the sticky bar edge and cuts the intro line (r124 `02-versus.png`, `04-picker-2v2.png`). Placement is CSS. Severity low.
+
+## 3. Key labels disagree between the table, the bar and Help
+
+Defaults in `src/game/platform/input/bindings.ts` are Super X/9, Dash E/7, Charge H/5. Help (`src/ui/screens/help-guide.ts:36-40`) and the bar show the number keys only. Digit5 is shared with Swap 3 on purpose (SHARED_CODE), so pick one primary label per action for the bar and Help. Touches the shared action bar. Severity low.
+
+## 4. Tour card shows no per-hero life
+
+Stage 2+ can start with the lead nearly dead (r123), though r124 did not reproduce it. The "Your team" row in `src/ui/screens/tour.ts` should show life per hero. Severity medium.
+
+## 5. Super cut-in band covers status chips
+
+The Titan Slam band (r123 `62-super-1.png`, r124 `52-super-a.png`) sits over the ADREN and SAFE chips and the combo text. Decide whether HUD chips dim or hide during the cut-in. The fix would touch shared fx and HUD files. Severity low.
+
+## 6. No wind-up cue before the Tour rush
+
+The foe holds at 232 px, then rushes with no flash or growl. A short telegraph would mark the fight start. r124 found the opening lively, so priority is low.
+
+## 7. Heavy hits have no hit-stop
+
+Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `src/game` has no hit-stop code. A presentation-only freeze is possible in the game layer. A sim-side freeze would change src/core and goldens, so it needs a design call first. Severity low.
+
+## 8. Obstacle blasts stun with no cue
+
+In r123 a naive attack-only bot dealt no damage: its first shots hit a rock obstacle and stunned the player. Blasts that hit terrain need a clearer cue. Severity low.
