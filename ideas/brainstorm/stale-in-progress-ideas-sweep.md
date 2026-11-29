@@ -14,7 +14,7 @@ These `ideas/in-progress/` files have had no commits for 19 to 20 hours (measure
 - [crowd-control-animations](../brainstorm/crowd-control-animations.md)
 - [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md)
 - [merge-a11y-series](../in-progress/merge-a11y-series.md)
-- [merge-app-scene-tests](../in-progress/merge-app-scene-tests.md)
+- [merge-app-scene-tests](../done/merge-app-scene-tests.md)
 
 Related: [brainstorm-stale-sweep-2](../done/brainstorm-stale-sweep-2.md).
 

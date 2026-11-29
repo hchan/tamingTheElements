@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-27
 ---
 
@@ -23,3 +23,5 @@ Next step: merge via merge:queue (all queued).
 Progress 2026-11-28: branch check: wt-gap-plat3 is merged (0 ahead); wt-gap-scenes3, wt-gap-scenes4 and wt-gap-ui10 are each still 1 commit ahead of main, unmerged.
 
 Progress 2026-11-29: still live. wt-gap-scenes3, wt-gap-scenes4 and wt-gap-ui10 are each still 1 commit ahead of main and unmerged; wt-gap-plat3 is merged.
+
+Done 2026-11-29: all four branches resolved. wt-gap-plat3 was merged earlier. wt-gap-scenes3, wt-gap-scenes4 and wt-gap-ui10 were already on main as rebased copies (44857a0cc announceEarlyTag, c48fba638 feedCleanse/playCasts, 1494effeb settings-touch plus 21cce2c5b guide-icons iconSvg); cherry-picks conflicted add/add and the main versions cover the same cases, so the branch copies were dropped. The wt-gap-* branches can be deleted.
