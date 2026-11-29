@@ -123,6 +123,16 @@ describe('pool-check', () => {
     expect(doneReason('support-bench-hud', [], () => 'abc Merge bench support event adapter (support-bench-hud)\n', b)).toBeUndefined();
   });
 
+  it('status: done front matter under brainstorm or in-progress counts as done (stale location)', () => {
+    const rd = (d: string) => (rel: string): string | undefined => (rel === `${d}/s.md` ? '---\nstatus: done\n---\n# s\n' : undefined);
+    const bs = (p: string): boolean => p === 'ideas/brainstorm/s.md';
+    expect(doneReason('s', [], () => '', bs, rd('ideas/brainstorm'))).toMatch(/stale location, move to ideas\/done/);
+    expect(doneReason('s', [], () => '', () => false, rd('ideas/in-progress'))).toMatch(/stale location/);
+    expect(doneReason('s', [], () => '', bs, () => '---\nstatus: open\n---\n')).toBeUndefined();
+    expect(doneReason('s', [], () => '', bs, () => '# s\nstatus: done in body\n')).toBeUndefined();
+    expect(doneReason('s', [], () => '', bs)).toBeUndefined();
+  });
+
   it('a filing merge does not count as shipping the slug (doneReason and shippedReason)', () => {
     const f = () => 'abc1234 Merge Merge follow-up filing 7 (s)\ndef5678 File idea s\n';
     expect(doneReason('s', [], f, () => false)).toBeUndefined();
