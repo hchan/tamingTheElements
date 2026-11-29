@@ -136,13 +136,14 @@ export function claudeFailureFile(r: FailedCall, args: readonly string[], whichC
   ].join('\n')}\n`;
 }
 
-export function buildPrompt(f: Failure, round: number, previous: string): string {
+export function buildPrompt(f: Failure, round: number, previous: string, gateNote = ''): string {
   return [
     `You are fixing one red nightly e2e test of tamingTheElements (Phaser 4 + TypeScript). Round ${String(round)} (the harness stops a failure that repeats an earlier attempt: take a different approach each round).`,
     `Spec: ${specPath(f.file)}`,
     `Title: ${f.title}`,
     `Error:\n${f.message}`,
     f.tracePath ? `Playwright trace (on the PC run, may not be readable here): ${f.tracePath}` : '',
+    gateNote ? `Also red at this commit: ${gateNote}. Fix it too when it is in your allowed area; otherwise say needs-human.` : '',
     previous ? `Your previous attempt did not turn it green. Router output of the re-run:\n${previous}` : '',
     'Find the cause (test timing or a missing wait, an app race, or a real regression) and make the smallest fix in the test or in src/ outside src/core.',
     'Hard stops: never edit src/core, tests/fixtures (goldens, baselines), SIM_VERSION, tools/**, tests/repo/**, eslint/tsconfig/playwright/vitest/depcruise config, docs/REPO-MAP.md, the asset manifest, package.json, lockfiles, .claude, .github or anything credential-like. If the fix needs one of those, change nothing and answer needs-human.',

@@ -13,6 +13,7 @@ import { integrateMain, keepMerged, pushMerged } from './nightly-fix-land';
 import type { PrepCtx } from './nightly-fix-prep';
 import { hhmm, NO_BLOCK, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
 import type { FixRun, Ref } from './nightly-fix-types';
+import { precheckNote, readPrecheck } from './nightly-precheck';
 import { GATE_TAIL_LINES } from './nightly-push';
 import { parseRawId, parseResults, type Results } from './nightly-status';
 import { redact } from './redact';
@@ -21,6 +22,7 @@ import { redact } from './redact';
 export function attemptAndVerify(ctx: PrepCtx): number {
   const { d, st, json, results, life, stamp, branch, startMs, fixWt, mergeWt, sh, git, done, todo } = ctx;
   let seq = 0;
+  const gateNote = precheckNote(readPrecheck(d.statusDir), st.sha);
   /** Re-run one spec on the PC (never the Mac) and read its JSON: green = exit 0 and the title ended `passed` (not skipped). */
   const rerun = (cwd: string, f: Ref): { stop: boolean; green: boolean; code: number; tail: string; error: string; timedOut: boolean } => {
     const jsonOut = join(d.statusDir, `nightly-fix-rerun-${String(++seq)}.json`);
@@ -128,7 +130,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         writeSpent(d.statusDir, stamp, roundsStarted);
         const marker = join(d.statusDir, `nightly-fix-marker-${String(rounds)}`);
         writeFileSync(marker, '');
-        const cArgs = claudeArgs(buildPrompt(f, rounds, previous));
+        const cArgs = claudeArgs(buildPrompt(f, rounds, previous, gateNote));
         const callClaude = (): FixRun => sh(fixWt, 'claude', cArgs, capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
         let c = callClaude();
         // One retry for a non-timeout failure (a transient exit 1 stopped a whole night with no push, 2026-11-28).
@@ -146,8 +148,9 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           // The full stderr/stdout of each failed call goes next to the status json (redacted), so an empty reason is still traceable.
           writeFileSync(join(d.statusDir, `nightly-fix-claude-fail-${String(rounds)}.txt`), dumps.join('\n'));
           const why = claudeFailureWhy(c, cArgs, whichClaude());
-          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)))}; stopping, nothing is recorded`;
-          put('unfixed', rounds, stopped);
+          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)))}; stopping, nothing is recorded${gateNote ? `; needs-human: ${gateNote}` : ''}`;
+          // A red precheck gives the human the failing names even though claude never answered (2026-11-28/29: nothing was recorded).
+          put(gateNote ? 'needs-human' : 'unfixed', rounds, stopped);
           reset(head0);
           break;
         }
