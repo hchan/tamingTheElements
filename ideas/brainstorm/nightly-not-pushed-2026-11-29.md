@@ -24,3 +24,10 @@ Do next:
 ## Update (2026-11-29, re-diagnosis on main 4c38d952e)
 
 Items 1 and 2 are already on main: the fix-worktree prep self-heals and names its step (6a1d3e654, 79ac3b71c), and `pushLastGreen` now reports a stale last green instead of pushing it. The `.git/tte-gate` status files predate those commits, so `nightly:status` still shows the old blockers. `nightly:fix --dry-run` now plans cleanly for c4cabb0. Still open: item 3. The responsive red (Training help link made 7 chips, spec expects 6) is not fixed; the weather-d5-help Sky locator was (cdd213160). The only way to clear NOT PUSHED is a fresh full run of current main; the precheck gate:commit failure at c4cabb0 has no recorded reason (tail was cut), so rerun `gate:commit` on main to see whether it is real.
+
+## Update (2026-11-29, builder re-check on main c7f684ad2)
+
+Both messages were traced; no new code needed.
+- "could not prepare the fix worktree" (tools/ci/nightly-fix-loop.ts, prep step): covered by 6a1d3e654 (self-heal locked or branch-held worktree), 79ac3b71c (names the failing step) and 0af324c8e (low-disk prep, `blocked: disk`). The recorded status file predates them.
+- "origin/main is not an ancestor of the tested commit (diverged)" (tools/ci/nightly-push.ts, nightly-fix-loop.ts, nightly-fix-logic-land.ts): origin/main (pushed 2026-11-28 outside this job) is ahead of the stale last-green run 396f450; that divergence is not a code bug. abf406759 now says "last green full run is older than origin/main" and asks for a fresh run. Not ours to fix.
+- Remaining: item 3 only (fresh full run of current main; responsive chip count red).
