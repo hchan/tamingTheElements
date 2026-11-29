@@ -140,7 +140,7 @@
 #arcadePick .vsAbility {
   /* Wraps inside the card (a long name like "Translucent Flame (Buff)" must not cross the border). */
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 #arcadePick .vsUnpicked .vsSlotName {
   font-weight: normal;
