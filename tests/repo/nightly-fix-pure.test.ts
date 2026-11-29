@@ -342,6 +342,13 @@ describe('one-screen morning report (pure render)', () => {
   const pushed: PushStatus = { schema: 1, verdict: 'known-red', sha: SHA, pushed: true, blockers: [], untestedLocal: 2, finishedAt: 't' };
   const now = new Date('2026-11-25T08:00:00Z').getTime();
 
+  it('surfaces the claude preflight blocker at the top even behind another push blocker', () => {
+    const auth = 'claude not authenticated in the nightly env (see ~/.config/tte/claude-env): Not logged in';
+    const p: PushStatus = { schema: 1, verdict: 'new-red', sha: SHA, pushed: false, blockers: ['gate:commit red'], untestedLocal: 0, finishedAt: 't' };
+    const t = morningReport({ status: night([]), fix: fix('needs-human', false, [], { blockers: [auth] }), push: p, nowMs: now });
+    expect(t[0]).toBe('NOT PUSHED: gate:commit red');
+    expect(t[1]).toBe(`PREFLIGHT BLOCKER: ${auth}`);
+  });
   it('pushed: first line PUSHED, count of untested local commits', () => {
     const t = morningReport({ status: night([]), fix: undefined, push: pushed, nowMs: now });
     expect(t[0]).toBe('PUSHED aaaaaaa to origin/main');

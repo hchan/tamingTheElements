@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { launchdEnv } from '../../tools/ci/nightly-claude-check';
 
@@ -10,5 +11,9 @@ describe('nightly claude-check env', () => {
     expect(e).not.toHaveProperty('GITHUB_TOKEN');
     expect(e).not.toHaveProperty('SSH_AUTH_SOCK');
     expect(e['TTE_CLAUDE_ENV_FILE']).toBe('/f');
+  });
+  it('is wired as the nightly:claude-check script in package.json', () => {
+    const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
+    expect(pkg.scripts['nightly:claude-check']).toBe('tsx tools/ci/nightly-claude-check.ts');
   });
 });
