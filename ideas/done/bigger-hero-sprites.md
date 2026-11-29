@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 sim: no (view only, hero-scale.ts) | size: small | blocked-by: none
 ---
@@ -23,3 +23,5 @@ Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 Progress (2026-11-28, ideas hygiene): 91b1d63db shipped Arcade 2x scale and shadow. Remains: Classic 1.4x, hit-spark anchors, shadow tuning.
 
 Progress (2026-11-29): hit-spark/ring anchors in defence-view now use the drawn body (bodyAnchor in hero-scale.ts, tested). Remains: Classic 1.4x, shadow tuning.
+
+Done (2026-11-29, closed): Arcade 2x scale, ground shadow (foe tint, ghost alpha, depth pose) and body-anchored sparks all shipped. The two leftovers are closed by decision, no code change: Classic keeps its deliberate 1.4x (CLASSIC_SPRITE_SCALE, legacy-parity look, not the player-facing game) and the shadow strengths (0.55 own, 0.95 foe, 0.25 ghost) are already tuned for mirror readability. Reopen as a new idea with a screenshot if either should change.

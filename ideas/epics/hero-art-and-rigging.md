@@ -23,7 +23,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [hero-sprite-grading](../done/hero-sprite-grading.md) (in progress): Grim grade for hero sprites and HUD portraits. Owner feedback: the hero art reads bright and cartoony, with hard black outlines, next to the grim terrain and icons.
 - [hero-rig-from-portraits](../brainstorm/hero-rig-from-portraits.md) (in progress): Hero rigs from the painted portraits. Owner: the portraits look great, the in-game sprites "look soooo ugly" (thick outlines, flat fills, blurry upscale).
 - [portraits-from-baked-sheets](../done/portraits-from-baked-sheets.md) (done): Portraits and icons from the baked hero sheets. The HUD portrait, hero-select grid and panel, Versus pick tiles, garrison avatars and character details all read the legacy-layout strip
-- [bigger-hero-sprites](../brainstorm/bigger-hero-sprites.md) (in progress): Giant heroes (in progress). Owner feedback: heroes were about 60 px in a 1750 px arena and got lost.
+- [bigger-hero-sprites](../done/bigger-hero-sprites.md) (in progress): Giant heroes (in progress). Owner feedback: heroes were about 60 px in a 1750 px arena and got lost.
 - [elemental-heroes-grim](../done/elemental-heroes-grim.md) (in progress): Ishimi, Morblass and Echo as grim elemental beings. Owner directive: not humanoid. Ishimi is a hunched mass of dripping murky slime with tendrils and many glowing eyes, Morblass a towering glacier beast
 - [hero-elemental-being-pax-treenoc-fiara](../done/hero-elemental-being-pax-treenoc-fiara.md) (in progress): Pax, Treenoc and Fiara as grim elemental beings. Redone via tools/assets/rig-gen/pax.py (dark granite boulder colossus, ember fissures, basalt shard ridge), treenoc.py (gnarled bark beast, root legs,
 - [hero-elemental-being-sindarosa-rokcore](../done/hero-elemental-being-sindarosa-rokcore.md) (in progress): Sindarosa and Rokcore as grim elemental beings. Redone via tools/assets/rig-gen/sindarosa.py and rokcore.py (charred horned flame beast, mossy rock golem with amber core), same part ids, sheet layou
@@ -40,7 +40,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### HA-1 Sprite audit and cleanup
 
-- Members: [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md), [sprite-cleanup-upscale-outline-pass](../brainstorm/sprite-cleanup-upscale-outline-pass.md), [opaque-bbox-tuck](../done/opaque-bbox-tuck.md), [hero-sprite-grading](../done/hero-sprite-grading.md), [bigger-hero-sprites](../brainstorm/bigger-hero-sprites.md)
+- Members: [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md), [sprite-cleanup-upscale-outline-pass](../brainstorm/sprite-cleanup-upscale-outline-pass.md), [opaque-bbox-tuck](../done/opaque-bbox-tuck.md), [hero-sprite-grading](../done/hero-sprite-grading.md), [bigger-hero-sprites](../done/bigger-hero-sprites.md)
 - Size: L
 - Shared files: asset manifest, public/assets/heroes/*, src/game/fx/hero-grade.ts
 - Flags: PC-offloadable, needs browser/e2e (screenshots), owner sees a sheet first
