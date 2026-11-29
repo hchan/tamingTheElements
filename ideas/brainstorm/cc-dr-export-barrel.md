@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 added: 2026-11-29
 ---
 # Export CC_DR_RESET_TICKS from the core barrel
