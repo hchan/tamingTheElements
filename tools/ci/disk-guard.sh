@@ -1,0 +1,130 @@
+#!/bin/bash
+# disk-guard-v2.sh - tiered disk guard for the tamingTheElements Mac.
+# Usage:  disk-guard-v2.sh          dry run, tiers chosen by free space (prints "would ...")
+#         disk-guard-v2.sh report   dry run of ALL tiers, ignoring thresholds (for testing)
+#         disk-guard-v2.sh go       apply the tiers that the free space calls for
+# Env overrides: T1_GB=60 T3_GB=40 T4_GB=25 RATE_GB=15 IDLE_MIN=60
+# Tiers: 1 merged/idle/clean worktrees (node_modules first), 2 real node_modules in idle
+# worktrees, 3 regenerable artefacts + stale .scratch, 4 package-manager caches.
+# Never touches: nightly-wt, worktrees with unmerged commits, chain* branches, hero-sd/hf,
+# audio/weights, audio/.venv, sdvenv. Rate log: ~/claudetmp/disk-log.tsv (epoch, free GB).
+# Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
+#   <ISO UTC time> free=<N>G used=<N>% worktrees_removed=<N>
+# `disk-guard.sh line` prints a line from FREE_GB, USED_PCT, REMOVED, NOW_ISO (for the format test).
+set -u
+MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
+LOG=$HOME/claudetmp/disk-log.tsv
+T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+free_gb() { df -k /System/Volumes/Data | awk 'NR==2{printf "%d", $4/1048576}'; }
+used_pct() { df -k /System/Volumes/Data | awk 'NR==2{gsub("%","",$5); printf "%d", $5}'; }
+trend_line() { printf '%s free=%sG used=%s%% worktrees_removed=%s\n' "$1" "$2" "$3" "$4"; }
+if [ "$MODE" = line ]; then trend_line "${NOW_ISO:-}" "${FREE_GB:-}" "${USED_PCT:-}" "${REMOVED:-0}"; exit 0; fi
+TREND_LOG=${DISK_GUARD_LOG:-$HOME/Library/Logs/dev.tte.disk-guard.log}
+removed=0
+log_trend() {  # append this run's line; never let logging fail the guard
+  mkdir -p "$(dirname "$TREND_LOG")" 2>/dev/null
+  trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
+}
+trap log_trend EXIT
+now=$(date +%s); avail=$(free_gb)
+
+# --- rate guard: compare with the oldest sample from the last 60-90 min ---
+mkdir -p "$(dirname "$LOG")" 2>/dev/null
+printf '%s\t%s\n' "$now" "$avail" >> "$LOG"
+tail -n 2000 "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"
+prev=$(awk -v n="$now" '$1>=n-5400 && $1<=n-3600 {print $2; exit}' "$LOG")
+drop=0; [ -n "$prev" ] && drop=$((prev - avail))
+ratemsg=""; [ "$drop" -gt "$RATE" ] && ratemsg="WARN free space fell ${drop}G in the last hour (${prev}G -> ${avail}G)"
+
+nwt=$(ls -1 "$WT" 2>/dev/null | wc -l | tr -d ' ')
+if [ "$MODE" != report ] && [ "$avail" -ge "$T1" ]; then
+  echo "disk ok: ${avail}G free (tier1 <${T1}G), ${nwt} worktrees, 1h change -${drop}G${ratemsg:+ | $ratemsg}"
+  exit 0
+fi
+[ -n "$ratemsg" ] && echo "$ratemsg"
+echo "disk: ${avail}G free, ${nwt} worktrees, mode=$MODE"
+
+protected() {  # refuse anything on the never-touch list
+  case "$1" in *nightly-wt*|*hero-sd/hf*|*audio/weights*|*audio/.venv*|*sdvenv*) return 0;; esac
+  return 1
+}
+act() {  # act <description> <command...>
+  local d=$1; shift
+  if [ "$MODE" = go ]; then "$@" >/dev/null 2>&1 && echo "done: $d" || echo "FAILED: $d"; else echo "would: $d"; fi
+}
+rmpath() { protected "$1" && { echo "skip protected: $1"; return; }; act "rm -rf $1 ($(du -sh "$1" 2>/dev/null | cut -f1))" rm -rf "$1"; }
+
+# Busy = some process has its cwd or a command-line argument inside the path.
+BUSY=$( { lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; ps -axww -o command= 2>/dev/null; } | grep -o "$WT/[^/ ]*" | sort -u)
+busy() { printf '%s\n' "$BUSY" | grep -qxF "$1"; }
+idle() {  # no file (outside node_modules) and no commit/checkout (HEAD, logs/HEAD) in IDLE minutes;
+  # the index is ignored on purpose: any `git status` (this script, coord tools) rewrites it.
+  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  [ -n "$gd" ] && [ -n "$(find "$gd/HEAD" "$gd/logs/HEAD" -mmin -"$IDLE" 2>/dev/null)" ] && return 1
+  [ -z "$(find "$1" -name node_modules -prune -o -mmin -"$IDLE" -print -quit 2>/dev/null)" ]
+}
+merged() {  # branch has nothing that main lacks (ancestor, or every commit patch-equivalent)
+  local b=$1
+  [ "$(git -C "$REPO" rev-list --count "main..$b" 2>/dev/null || echo 1)" = 0 ] && return 0
+  [ -z "$(git -C "$REPO" cherry main "$b" 2>/dev/null | grep '^+')" ]
+}
+clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modules | head -1)" ]; }
+
+# worktree list: "<path> <branch|DETACHED>"
+WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{print p" "$2} /^detached/{print p" DETACHED"}' | grep "^$WT/")
+
+# --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
+if [ "$MODE" = report ] || [ "$avail" -lt "$T1" ]; then
+  echo "== tier 1: merged/clean/idle worktrees"
+  kept_done=0
+  while read -r p b; do
+    b=${b#refs/heads/}
+    protected "$p" && continue
+    case "$b" in DETACHED|chain*|*/chain*) continue;; esac
+    if ! merged "$b"; then
+      # idea/WP merged on main under the branch's id, but commits differ: list only, never remove
+      id=${b#wt-}; git -C "$REPO" log main --since=30.days --format=%s | grep -qF "($id)" && kept_done=$((kept_done+1))
+      continue
+    fi
+    idle "$p" && ! busy "$p" && clean "$p" || continue
+    [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
+    act "git worktree remove $p ($b)" git -C "$REPO" worktree remove --force "$p"
+    [ "$MODE" = go ] && [ ! -d "$p" ] && removed=$((removed+1))
+  done <<< "$WTL"
+  [ "$kept_done" -gt 0 ] && echo "kept $kept_done worktrees whose idea merged but whose own commits are not in main (owner call)"
+  [ "$MODE" = go ] && git -C "$REPO" worktree prune
+fi
+
+# --- tier 2: real node_modules in idle worktrees (APFS clones: frees little, see report) ---
+if [ "$MODE" = report ] || [ "$avail" -lt "$T2" ]; then
+  echo "== tier 2: real node_modules in idle worktrees"
+  for p in "$WT"/*; do
+    [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] || continue
+    protected "$p" && continue
+    idle "$p" && ! busy "$p" && rmpath "$p/node_modules"
+  done
+fi
+
+# --- tier 3: regenerable artefacts + stale scratch ---
+if [ "$MODE" = report ] || [ "$avail" -lt "$T3" ]; then
+  echo "== tier 3: test-results, dist, playwright artefacts, stale .scratch"
+  for p in "$WT"/*; do
+    protected "$p" && continue
+    idle "$p" && ! busy "$p" || continue
+    for a in test-results playwright-report blob-report dist; do [ -e "$p/$a" ] && rmpath "$p/$a"; done
+    [ -d "$p/.scratch" ] && find "$p/.scratch" -mindepth 1 -maxdepth 1 -mtime +7 ! -name '*.md' 2>/dev/null |
+      while read -r s; do rmpath "$s"; done
+  done
+  for a in test-results playwright-report blob-report; do [ -e "$REPO/$a" ] && rmpath "$REPO/$a"; done
+  find "$REPO/.scratch" -mindepth 1 -maxdepth 1 -mtime +3 ! -name nightly-wt ! -name '*.md' 2>/dev/null |
+    while read -r s; do rmpath "$s"; done
+fi
+
+# --- tier 4: package-manager and tool caches (all re-downloadable) ---
+if [ "$MODE" = report ] || [ "$avail" -lt "$T4" ]; then
+  echo "== tier 4: caches"
+  act "pnpm store prune ($(du -sh "$HOME/Library/pnpm/store" 2>/dev/null | cut -f1))" sh -c "cd '$REPO' && corepack pnpm store prune"
+  command -v pip3 >/dev/null && act "pip cache purge ($(du -sh "$HOME/Library/Caches/pip" 2>/dev/null | cut -f1))" pip3 cache purge
+  [ -d "$HOME/Library/Caches/trivy" ] && rmpath "$HOME/Library/Caches/trivy"
+fi
+[ "$MODE" = go ] && echo "free after: $(free_gb)G (was ${avail}G)"
