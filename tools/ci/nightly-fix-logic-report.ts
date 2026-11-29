@@ -1,6 +1,6 @@
 // Nightly fix loop, final state, names and the morning report. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
 import type { PushStatus } from './nightly-push';
-import { describeStatus, type NightlyStatus } from './nightly-status';
+import { describeStatus, prepReasonLines, type NightlyStatus } from './nightly-status';
 import { redact } from './redact';
 import { specPath } from './nightly-fix-logic-paths';
 import type { FailureResult, FixState, FixStatus } from './nightly-fix-logic-types';
@@ -65,6 +65,7 @@ export function morningReport(i: MorningInput): string[] {
   const auth = [...(push?.blockers ?? []), ...(fix?.blockers ?? [])].find((b) => b.startsWith('claude not authenticated'));
   if (auth && head !== `NOT PUSHED: ${auth}`) out.push(`PREFLIGHT BLOCKER: ${auth}`);
   out.push(...describeStatus(status, i.nowMs));
+  out.push(...prepReasonLines(fix?.blockers ?? []));
   const f = describeFix(fix);
   if (f.length) out.push(...f);
   else if (status?.state === 'red' && status.unrecorded.length) {

@@ -259,6 +259,14 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number): str
   return out;
 }
 
+export const PREP_REASON_PREFIX = 'could not prepare the fix worktree: ';
+
+/** The fix-prep failure reason (nightly-fix-prep.ts stores `could not prepare the fix worktree: <why>` as a blocker) on its own labelled line; empty when none. */
+export function prepReasonLines(blockers: readonly string[]): string[] {
+  const b = blockers.find((x) => x.startsWith(PREP_REASON_PREFIX));
+  return b ? [`fix worktree prep failed: ${b.slice(PREP_REASON_PREFIX.length)}`] : [];
+}
+
 /** Newest-last history, trimmed to HISTORY_MAX lines. */
 export function appendHistory(lines: readonly string[], s: NightlyStatus): string[] {
   return [...lines, JSON.stringify(s)].slice(-HISTORY_MAX);
