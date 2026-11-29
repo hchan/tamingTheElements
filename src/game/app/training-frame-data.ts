@@ -12,7 +12,7 @@ export function frameDataFor(sprite: string, cooldownTicks: number): FrameData |
   if (!def) return undefined;
   const startup = def.delayAfterAttackTicks ?? 0;
   const active = Math.max(1, def.durationTicks ?? 1);
-  return { startup, active, recovery: Math.max(0, cooldownTicks - startup - active) };
+  return { startup, active, recovery: Math.max(0, cooldownTicks - startup - active), startupKnown: def.delayAfterAttackTicks !== undefined };
 }
 
 /** Watches team 0's action bar: a slot whose ready tick moved forward was just cast (the first sight only records it). */

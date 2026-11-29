@@ -73,6 +73,9 @@ describe('training panel model', () => {
     expect(frameDataText({ startup: 4, active: 3, recovery: 12 })).toBe(
       'Startup 4f / Active 3f / Recovery 12f (total 19f)',
     );
+    expect(frameDataText({ startup: 0, active: 3, recovery: 12, startupKnown: false })).toBe(
+      'Startup n/a / Active 3f / Recovery 12f (total 15f)',
+    );
   });
 });
 
