@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -11,3 +11,5 @@ Pin the Versus ability chips in a dom test with real Fiara data: .vsAbility text
 Files: src/ui/screens/team-stack.dom.test.ts
 
 Acceptance: extended test green; breaking a chip text fails it.
+
+Progress 2026-11-29: shipped as versus-abilities-dom-test-real-hero-data (436cabb48); this duplicate closed.
