@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 added: 2026-11-29
 ---
 # Test pose-layer.ts smoothing arrays against pose-layer-test-kit
