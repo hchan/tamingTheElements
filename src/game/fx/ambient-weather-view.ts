@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
 import { arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
+import { overlayStateFor } from './ambient-overlays';
+import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSample, type AmbientState } from './ambient-weather';
@@ -109,6 +111,11 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
   let sub = 0;
   let last: Omit<AmbientViewState, 'emitters'> = { state: 'clear', prev: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
   let lastKey = '';
+  let overlay: AmbientState = 'clear';
+  // Edge-triggered so a manual set (tests) holds until the schedule's own state changes; retried until the overlay mounts.
+  const drive = (next: AmbientState): void => {
+    if (next !== overlay && setAmbientOverlay(arena, next)) overlay = next;
+  };
 
   const draw = (_time: number, delta: number): void => {
     const tick = view.tick;
@@ -128,6 +135,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
       held = { kind: STAGE_KIND[element], base: (ambientWeight(s, r) * d) / BLEND_FULL };
     } else if (f === 0 || !held) {
       held = undefined;
+      drive('clear');
       if (lastKey !== '') {
         sky.clear();
         wp.set(0, r, 0);
@@ -135,6 +143,8 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
       }
       return;
     }
+    // Per-state layers (fog bank, storm rain, ash, lightning...) follow the schedule; the cast weather and phase end clear them.
+    drive(overlayStateFor(s, d, active));
     // Inactive but still fading out: keep drawing the last kind at its last strength times the falling master fade.
     const kind = held.kind;
     const weight = (held.base * f) / BLEND_FULL;
@@ -153,6 +163,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
   const off = (): void => {
     arena.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     states.delete(arena);
+    setAmbientOverlay(arena, 'clear');
     wp.destroy();
     sky.destroy();
   };

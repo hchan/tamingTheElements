@@ -3,7 +3,7 @@ import { ELEMENTS } from '@core/index';
 import { AMBIENT_STATES, type AmbientState } from './ambient-weather';
 import { FLASH_MIN_GAP_TICKS } from './flash-gate';
 import {
-  FLASH_PEAK, FLASH_TICKS, Lightning, OVERLAY_LAYERS, STRIKE_WINDOW_TICKS, flashAlpha, hasLightning, overlayLayers, strikeTick,
+  FLASH_PEAK, FLASH_TICKS, Lightning, OVERLAY_LAYERS, STRIKE_WINDOW_TICKS, flashAlpha, hasLightning, overlayLayers, overlayStateFor, strikeTick,
 } from './ambient-overlays';
 import { AMBIENT_LAYERS, LAYERS, WEATHER_TEXTURES } from './weather-particles';
 
@@ -78,5 +78,17 @@ describe('lightning', () => {
     expect(flashAlpha(0)).toBe(FLASH_PEAK);
     expect(flashAlpha(FLASH_TICKS)).toBe(0);
     expect(flashAlpha(-1)).toBe(0);
+  });
+});
+
+describe('overlayStateFor', () => {
+  const s = (blend: number) => ({ state: 'storm' as const, prev: 'rain' as const, blend });
+  it('switches from the old to the new state at the crossfade midpoint', () => {
+    expect(overlayStateFor(s(499), 1000, true)).toBe('rain');
+    expect(overlayStateFor(s(500), 1000, true)).toBe('storm');
+  });
+  it('is clear while a cast weather ducks the ambient or the ambient is off', () => {
+    expect(overlayStateFor(s(1000), 499, true)).toBe('clear');
+    expect(overlayStateFor(s(1000), 1000, false)).toBe('clear');
   });
 });

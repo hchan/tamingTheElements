@@ -59,6 +59,30 @@ test('mid-crossfade shows a partial tint and particles; a cast weather ducks it;
   expect(errors).toEqual([]);
 });
 
+test('the schedule drives the per-state overlay layers, and a cast weather clears them', async ({ page }) => {
+  test.setTimeout(240_000);
+  const errors = collectErrors(page);
+  await demo(page);
+  const overlay = (): Promise<{ state: string; emitters: number }> =>
+    page.evaluate(`window.__TTE__.arena.ambientOverlay()`);
+  let a = await ambient(page);
+  for (let i = 0; i < 200 && !(a.state !== 'clear' && a.blend === 1000); i++) {
+    await step(page, 25);
+    a = await ambient(page);
+  }
+  await frames(page, 5);
+  const o = await overlay();
+  expect(o.state).toBe(a.state);
+  expect(o.emitters).toBeGreaterThan(0);
+  await frames(page, 30);
+  await shot(page, 'overlay-state');
+  await page.evaluate(`window.__TTE__.arena.setWeather(2, 0)`);
+  await step(page, 200);
+  await frames(page, 5);
+  expect((await overlay()).state).toBe('clear');
+  expect(errors).toEqual([]);
+});
+
 test('reduced motion: the state shows as a still tint with no emitters and no crossfade', async ({ page }) => {
   test.setTimeout(240_000);
   const errors = collectErrors(page);

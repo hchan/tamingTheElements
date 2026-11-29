@@ -86,3 +86,12 @@ export class Lightning {
     return this.allowed ? flashAlpha(tick - s) : 0;
   }
 }
+
+/**
+ * The state whose overlay layers run for an ambient sample: the new state once its crossfade passes the midpoint, the old one
+ * before; `clear` while a cast weather has the sky (`duck` under half) or the ambient is off. Drives `setAmbientOverlay`.
+ */
+export function overlayStateFor(s: { readonly state: AmbientState; readonly prev: AmbientState; readonly blend: number }, duck: number, on: boolean): AmbientState {
+  if (!on || duck < 500) return 'clear';
+  return s.blend >= 500 ? s.state : s.prev;
+}
