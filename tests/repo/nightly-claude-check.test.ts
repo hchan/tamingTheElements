@@ -12,6 +12,10 @@ describe('nightly claude-check env', () => {
     expect(e).not.toHaveProperty('SSH_AUTH_SOCK');
     expect(e['TTE_CLAUDE_ENV_FILE']).toBe('/f');
   });
+  it('puts ~/.local/bin (where claude lives) on the PATH, so the check does not report ENOENT', () => {
+    expect(launchdEnv({ HOME: '/h' })['PATH']?.split(':')).toContain('/h/.local/bin');
+    expect(launchdEnv({})['PATH']).not.toContain('undefined');
+  });
   it('is wired as the nightly:claude-check script in package.json', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
     expect(pkg.scripts['nightly:claude-check']).toBe('tsx tools/ci/nightly-claude-check.ts');
