@@ -8,7 +8,7 @@ import { encodePacket } from '../src/core/net/packet';
 import { decodeFrame } from '../src/core/relay/codec';
 import { decodeText } from '../src/core/relay/text-codec';
 import { encodeText as encodeWsText, decodeText as decodeWsText } from '../src/game/net/ws/text-codec';
-import { runLobbyPass, type LobbyLink } from './live-lobby-smoke';
+import { runLobbyJoinSmoke, runLobbyPass, type LobbyLink, type LobbyRig } from './live-lobby-smoke';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
 import { BATCH_GAP_MS, DRAIN_MAX_MS, INPUT_GAP_MS, LOBBY_PASS_RUNS, STEP_TIMEOUT_MS } from './live-match-constants';
 import { badVersion, HELP, runPaired, SCENARIOS, type Peer, type Rig, type Scenario } from './live-match-scenarios';
@@ -120,6 +120,24 @@ function linkOf(s: Side): LobbyLink {
   return { send: (f) => { ws.send(encodeWsText(f)); }, take: () => inbox.splice(0) };
 }
 
+/** --lobby and --lobby-join are stand-alone modes (only --trace may join them); at most one of them. */
+export type LobbyMode = 'lobby' | 'lobby-join';
+export function lobbyModeOf(flags: readonly string[]): LobbyMode | undefined | 'bad' {
+  const modes = (['lobby', 'lobby-join'] as const).filter((m) => flags.includes(`--${m}`));
+  if (modes.length === 0) return undefined;
+  const others = flags.filter((x) => x !== '--trace');
+  return modes.length === 1 && others.length === 1 ? modes[0] : 'bad';
+}
+
+/** Runs the chosen lobby mode over two connected links: --lobby is the 12-run pass, --lobby-join one host/guest run (2 frames; both sockets end in a match, so it cannot repeat on them). Returns the exit code. */
+export async function runLobbyMode(mode: LobbyMode, rig: LobbyRig, links: () => { host: LobbyLink; guest: LobbyLink }): Promise<number> {
+  if (mode === 'lobby') return runLobbyPass(rig, LOBBY_PASS_RUNS, links);
+  const { host, guest } = links();
+  const r = await runLobbyJoinSmoke(rig, host, guest);
+  rig.step(`lobby-join: ${r.ok ? 'OK' : 'FAILED'} (${String(r.frames)} frames sent)`);
+  return r.ok ? 0 : 1;
+}
+
 async function waitFor<T>(label: string, f: () => T | undefined): Promise<T> {
   const end = Date.now() + STEP_TIMEOUT_MS;
   for (;;) {
@@ -136,9 +154,10 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
   const flags = argv.filter((x) => x.startsWith('--'));
   const traceFlag = flags.includes('--trace');
   const scenarios = flags.filter((x) => (SCENARIOS as readonly string[]).includes(x.slice(2)));
-  const known = new Set(['--inputs', '--trace', '--help', '--lobby', ...SCENARIOS.map((x) => `--${x}`)]);
+  const known = new Set(['--inputs', '--trace', '--help', '--lobby', '--lobby-join', ...SCENARIOS.map((x) => `--${x}`)]);
   if (flags.includes('--help')) { out(HELP); return 0; }
-  if (flags.some((x) => !known.has(x)) || scenarios.length > 1 || ((scenarios.length === 1 || flags.includes('--lobby')) && (scripted || flags.length > 1 + Number(traceFlag)))) { out(`bad flags (see --help): ${redact(flags.join(' '))}`); return 2; }
+  const lobbyMode = lobbyModeOf(flags);
+  if (flags.some((x) => !known.has(x)) || scenarios.length > 1 || lobbyMode === 'bad' || ((scenarios.length === 1 || lobbyMode !== undefined) && (scripted || flags.length > 1 + Number(traceFlag)))) { out(`bad flags (see --help): ${redact(flags.join(' '))}`); return 2; }
   const scenario = scenarios[0]?.slice(2) as Scenario | undefined;
   traceOn = process.argv.includes('--trace') || env['TTE_TRACE'] === '1';
   const cfg = parseOnlineUrl(env['TTE_RELAY_URL']);
@@ -158,13 +177,13 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
   if (scenario === 'bad-version') {
     try { const ok = await badVersion(rig, SIM_VERSION); step(ok ? 'OK' : 'FAIL: bad-version'); return ok ? 0 : 1; } catch (e) { step(`FAIL: ${redact(e instanceof Error ? e.message : String(e))}`); return 1; } finally { for (const s of spawned) s.c.close(); }
   }
-  if (flags.includes('--lobby')) {
+  if (lobbyMode !== undefined) {
     try {
       for (const s of [a, b]) {
         const r = await s.c.connect();
         if (!r.ok) throw new Error(`${s.name} connect: ${r.failure.kind}`);
       }
-      return await runLobbyPass({ sleep, now: () => performance.now(), step }, LOBBY_PASS_RUNS, () => ({ host: linkOf(a), guest: linkOf(b) }));
+      return await runLobbyMode(lobbyMode, { sleep, now: () => performance.now(), step }, () => ({ host: linkOf(a), guest: linkOf(b) }));
     } catch (e) { step(`FAIL: ${redact(e instanceof Error ? e.message : String(e))}`); return 1; } finally { a.c.close(); b.c.close(); }
   }
   try {
