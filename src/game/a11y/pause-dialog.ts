@@ -33,12 +33,17 @@ export interface PauseDialog {
   destroy(): void;
 }
 
-/**
- * Modal pause overlay: `role="dialog"` with `aria-modal`, focus moves in on open and back on close,
- * Tab and Shift+Tab cycle inside it, and Escape resumes.
- */
-export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
-  const host = opts.host ?? document.body;
+function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = id;
+  b.className = 'menuButton';
+  b.textContent = text;
+  if (onClick) b.addEventListener('click', onClick);
+  return b;
+}
+
+function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box: HTMLElement; resume: HTMLButtonElement } {
   const backdrop = document.createElement('div');
   backdrop.id = 'pauseOverlay';
   backdrop.className = 'pauseBackdrop';
@@ -57,53 +62,46 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
   const hint = document.createElement('p');
   hint.id = 'pauseHint';
   hint.textContent = pauseHint();
-  const resume = document.createElement('button');
-  resume.type = 'button';
-  resume.id = 'pauseResume';
-  resume.className = 'menuButton';
-  resume.textContent = 'Resume';
+  const resume = menuButton('pauseResume', 'Resume');
   const exit = document.createElement('a');
   exit.id = 'pauseExit';
   exit.className = 'menuButton';
   exit.href = '#main';
   exit.textContent = 'Quit to menu';
   box.append(title, hint, resume);
-  if (opts.onRestart) {
-    const restart = document.createElement('button');
-    restart.type = 'button';
-    restart.id = 'pauseRestart';
-    restart.className = 'menuButton';
-    restart.textContent = 'Restart';
-    restart.addEventListener('click', opts.onRestart);
-    box.append(restart);
-  }
-  if (opts.onTester) {
-    const tester = document.createElement('button');
-    tester.type = 'button';
-    tester.id = 'pauseTester';
-    tester.className = 'menuButton';
-    tester.textContent = 'Tester options';
-    tester.addEventListener('click', opts.onTester);
-    box.append(tester);
-  }
+  if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
+  if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);
+  return { backdrop, box, resume };
+}
+
+function buildPauseButton(onPause: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'pauseButton';
+  button.className = 'pauseButton';
+  button.textContent = 'Pause';
+  button.setAttribute('aria-label', 'Pause');
+  button.addEventListener('click', onPause);
+  return button;
+}
+
+/**
+ * Modal pause overlay: `role="dialog"` with `aria-modal`, focus moves in on open and back on close,
+ * Tab and Shift+Tab cycle inside it, and Escape resumes.
+ */
+export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
+  const host = opts.host ?? document.body;
+  const { backdrop, box, resume } = buildDialogDom(opts);
   host.append(backdrop);
 
   let open = false;
   let returnTo: Element | null = null;
 
-  let button: HTMLButtonElement | null = null;
-  if (opts.onPause) {
-    button = document.createElement('button');
-    button.type = 'button';
-    button.id = 'pauseButton';
-    button.className = 'pauseButton';
-    button.textContent = 'Pause';
-    button.setAttribute('aria-label', 'Pause');
-    button.addEventListener('click', opts.onPause);
-    host.append(button);
-  }
+  const button = opts.onPause ? buildPauseButton(opts.onPause) : null;
+  if (button) host.append(button);
+
 
   const onKey = (e: KeyboardEvent): void => {
     if (!open) {
