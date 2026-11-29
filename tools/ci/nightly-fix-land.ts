@@ -172,7 +172,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   if (first.length || o === '') return refused(first.length ? first : ['main ref unreadable'], o);
   if (isAnc(M, o)) return { how: 'already', refusals: [], main: o, postFailures: [], changed: [] };
 
-  const { mt, p, conflicts, markersClean, df, forbidden, extra } = probeMergeTree(g, o, M);
+  const { mt, p, conflicts, markersClean, forbidden, extra } = probeMergeTree(g, o, M);
   const second = [...integrationRefusals({ ...base, mergeTreeClean: mt.code === 0 ? p !== '' : mt.code === 1 ? false : undefined, markersClean, forbidden }), ...extra];
   if (second.length) return refused(conflicts.length ? [...second, `conflicting paths: ${conflicts.join(', ')}`] : second, o);
   // Re-check everything another process could have changed since the first look, right before writing.
