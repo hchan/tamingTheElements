@@ -92,7 +92,7 @@ export interface Deps {
   out: { write(c: string | Buffer): unknown };
   err: { write(c: string | Buffer): unknown };
   follow?: pc.FollowOpts;
-  /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily (the real queueClient provides `ahead`). */
+  /** Queue client for the queue path (default for the full lane, opt out with TTE_E2E_VIA_QUEUE=0; the short lane with TTE_E2E_VIA_QUEUE=short); main builds it lazily (the real queueClient provides `ahead`). */
   queue?: QueueClient & {
     /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
     ahead?(rawId: string): Promise<number>;
@@ -259,8 +259,11 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
   return code;
 }
 
-/** Opt-in queue path: the full lane with TTE_E2E_VIA_QUEUE=1, the short lane with TTE_E2E_VIA_QUEUE=short. */
-export const viaQueue = (env: Env, lane: LaneName): boolean => (env['TTE_E2E_VIA_QUEUE'] === '1' && lane === 'full') || (env['TTE_E2E_VIA_QUEUE'] === 'short' && lane === 'short');
+/** Queue opt-out: TTE_E2E_VIA_QUEUE=0 keeps the direct lock path (the fallback). */
+export const queueEnabled = (env: Env): boolean => env['TTE_E2E_VIA_QUEUE'] !== '0';
+/** Default queue path (owner flip 2026-11-28): full lane unless TTE_E2E_VIA_QUEUE=0 or =short; the short lane only with =short. */
+export const viaQueue = (env: Env, lane: LaneName): boolean =>
+  lane === 'full' ? queueEnabled(env) && env['TTE_E2E_VIA_QUEUE'] !== 'short' : env['TTE_E2E_VIA_QUEUE'] === 'short';
 
 /** The short lane's queue was still busy after the wait limit; our own job was cancelled and the caller may fall back. */
 export class QueueBusy extends Error {

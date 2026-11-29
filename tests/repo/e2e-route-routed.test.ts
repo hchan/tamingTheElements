@@ -59,7 +59,7 @@ describe('runPc against the fake ssh', () => {
     it('PC down: --pc, --pc-detach, --full and fallback=fail never reach the Mac (exit 94)', async () => {
       for (const args of [['run', '--pc'], ['run', '--pc', '--pc-detach'], ['run', '--full'], ['run', '--pc-fallback', 'fail']]) {
         const io = fakeIo([DOWN]);
-        expect(await runRouted(P(...args), {}, root, deps(okBody), io)).toBe(94);
+        expect(await runRouted(P(...args), { TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody), io)).toBe(94);
         expect(io.macRuns).toEqual([]);
       }
       const io = fakeIo([DOWN]);
@@ -69,7 +69,7 @@ describe('runPc against the fake ssh', () => {
 
     it('TTE_ALLOW_MAC_E2E=1 lifts the short-only limit', async () => {
       const io = fakeIo([DOWN]);
-      expect(await runRouted(P('run', '--full'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps(okBody), io)).toBe(0);
+      expect(await runRouted(P('run', '--full'), { TTE_ALLOW_MAC_E2E: '1', TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody), io)).toBe(0);
       expect(io.macRuns).toHaveLength(1);
     });
 

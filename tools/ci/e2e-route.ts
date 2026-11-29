@@ -35,7 +35,7 @@ import { queueClient } from '../gpu-queue/client';
 import { LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
-import { viaQueue, runQueued, QueueBusy } from './e2e-route-remote';
+import { viaQueue, queueEnabled, runQueued, QueueBusy } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
 import { retryOn89, retryOpts } from './e2e-retry';
 
@@ -43,7 +43,7 @@ export type { Kind, Parsed, Route } from './e2e-route-args';
 export { parseArgs, route, UsageError, LineFilterError, LINE_FILTER_EXIT } from './e2e-route-args';
 export { repeatOf, testsOf, pickLane } from './e2e-route-lanes';
 export type { Counter } from './e2e-route-lanes';
-export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
+export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, queueEnabled, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
 export type { Summary, Deps, Note, RemoteOpts } from './e2e-route-remote';
 export { redact, remoteAlias };
 
@@ -250,7 +250,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     const remote = defaultRemote(alias as string, env);
     const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
-    if (env['TTE_E2E_VIA_QUEUE'] === '1' || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
+    if (queueEnabled(env) || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {
       for (const s of ['SIGINT', 'SIGTERM'] as const) {

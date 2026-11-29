@@ -65,9 +65,9 @@ describe('runPc against the fake ssh', () => {
         return { code, io, err, out };
       };
 
-      it('flag off with --full: the old path, the queue is never touched', async () => {
+      it('opt-out (=0) with --full: the old path, the queue is never touched', async () => {
         const q = fakeQueue();
-        const { code, io } = await run(['run', '--full'], q, {});
+        const { code, io } = await run(['run', '--full'], q, { TTE_E2E_VIA_QUEUE: '0' });
         expect(code).toBe(0);
         expect(q.submits).toEqual([]);
         expect(io.noted).toEqual([0]);
