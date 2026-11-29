@@ -46,6 +46,35 @@ function finish(hero: CharacterId | undefined, overlay: TutorialOverlay | undefi
   overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
 }
 
+/** A sim DOM event as a lesson event, or undefined when the lessons ignore it. */
+function parseSimEvent(e: Event): TutorialEvent | undefined {
+  const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
+  if (d.kind === 'hit') return { kind: 'hit', ability: d.ability ?? -1 };
+  return EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
+}
+
+type Registry = { get(key: string): unknown; set(key: string, v: unknown): unknown };
+
+/** The launch options with the arena's action bar and registry captured after each view update. */
+function withBarProbe<L extends { arcadeView?: (arena: never, v: never, alpha: never) => void }>(launch: L, capture: (bar: BarProbe | undefined, registry: Registry | undefined) => void): L {
+  return {
+    ...launch,
+    arcadeView: (arena: never, v: never, alpha: never) => {
+      launch.arcadeView?.(arena, v, alpha);
+      const a = arena as unknown as { actionBar?: BarProbe; registry?: Registry };
+      capture(a.actionBar, a.registry);
+    },
+  };
+}
+
+/** A fresh `#battle` node appended to the container. */
+function newBattleNode(container: HTMLElement): HTMLElement {
+  const node = el('div');
+  node.id = 'battle';
+  container.append(node);
+  return node;
+}
+
 let stop: (() => void) | undefined;
 
 export function mountTutorial(container: HTMLElement): void {
@@ -61,9 +90,8 @@ export function mountTutorial(container: HTMLElement): void {
   let battle: HTMLElement | undefined;
   let overlay: TutorialOverlay | undefined;
   let bar: BarProbe | undefined;
-  let timer: number | undefined;
-  let canvasHost: HTMLElement | undefined;
-  let registry: { get(key: string): unknown; set(key: string, v: unknown): unknown } | undefined;
+  let timer: number | undefined, canvasHost: HTMLElement | undefined;
+  let registry: Registry | undefined;
 
   const reduced = (): boolean => getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -107,8 +135,7 @@ export function mountTutorial(container: HTMLElement): void {
   };
 
   const onSim = (e: Event): void => {
-    const d = (e as CustomEvent<{ kind: string; ability?: number }>).detail;
-    const ev: TutorialEvent | undefined = d.kind === 'hit' ? { kind: 'hit', ability: d.ability ?? -1 } : EVENT_KINDS.has(d.kind) ? ({ kind: d.kind } as TutorialEvent) : undefined;
+    const ev = parseSimEvent(e);
     if (ev) feed(ev);
   };
 
@@ -119,9 +146,7 @@ export function mountTutorial(container: HTMLElement): void {
     if (game) destroyGame(game, battle);
     else battle?.remove();
     game = bar = registry = undefined;
-    battle = el('div');
-    battle.id = 'battle';
-    container.append(battle);
+    battle = newBattleNode(container);
     if (!detectWebgl(flags.forceNoWebgl, () => document.createElement('canvas'))) {
       showWebglError(battle);
       return;
@@ -137,14 +162,7 @@ export function mountTutorial(container: HTMLElement): void {
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
-        const withBar: typeof launch = {
-          ...launch,
-          arcadeView: (arena, v, alpha) => {
-            launch.arcadeView?.(arena, v, alpha);
-            bar = (arena as unknown as { actionBar?: BarProbe }).actionBar;
-            registry = arena.registry;
-          },
-        };
+        const withBar = withBarProbe(launch, (b, r) => { bar = b; registry = r; });
         const host = el('div');
         host.id = 'game';
         node.replaceChildren(host);
