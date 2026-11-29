@@ -13,3 +13,9 @@ added: 2026-11-11
 - repo-score run after each commit batch (Docs and Port progress not yet scored).
 
 Progress (2026-11-28, ideas hygiene): 38493d4f9 only edited a bullet. Backlog items remain open.
+
+## Progress (2026-11-29)
+
+- Event-log box: `git grep` finds no event-log/feed element in src, ui or index.html; already removed. Item done.
+- Hard AI stalemates: fixed earlier (ARCADE_AI_STALE_TICKS escape in `arcade-steer.ts`, `arcade-kit.ts`), pinned by `tests/repo/arcade-stale-seeds.test.ts` and the balance baselines (stalemates counted). Item done.
+- Remaining: scene wipe transitions (not small; needs a Phaser filter slice), memory-file dedupe (owner decision), stale worktree cleanup (not a repo change), repo-score runs (process).
