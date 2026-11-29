@@ -113,6 +113,23 @@ function trapTab(box: HTMLElement, e: KeyboardEvent): void {
   items[next]?.focus();
 }
 
+/** One checkbox option row (input, label, hint) appended to `parent`; returns the input. */
+function createOptionRow(parent: HTMLElement, session: TesterSession, def: OptionDef): HTMLInputElement {
+  const row = el('div', 'settingsOption');
+  const input = el('input');
+  input.type = 'checkbox';
+  input.id = `tester-opt-${def.key}`;
+  input.checked = session.options[def.key];
+  input.setAttribute('aria-describedby', `${input.id}-hint`);
+  const label = el('label', undefined, def.label);
+  label.htmlFor = input.id;
+  const hint = el('div', 'info', def.hint);
+  hint.id = `${input.id}-hint`;
+  row.append(input, ' ', label, hint);
+  parent.append(row);
+  return input;
+}
+
 /** Opens the tester panel (modal DOM). Escape or Close dismisses it and returns focus to where it came from. */
 export function openTesterPanel(deps: PanelDeps): void {
   if (open) return;
@@ -141,18 +158,7 @@ export function openTesterPanel(deps: PanelDeps): void {
       : 'God mode is OFF. Tick it under Options for full health, or use Full cheat.';
   };
   const addRow = (parent: HTMLElement, def: OptionDef): void => {
-    const row = el('div', 'settingsOption');
-    const input = el('input');
-    input.type = 'checkbox';
-    input.id = `tester-opt-${def.key}`;
-    input.checked = session.options[def.key];
-    input.setAttribute('aria-describedby', `${input.id}-hint`);
-    const label = el('label', undefined, def.label);
-    label.htmlFor = input.id;
-    const hint = el('div', 'info', def.hint);
-    hint.id = `${input.id}-hint`;
-    row.append(input, ' ', label, hint);
-    parent.append(row);
+    const input = createOptionRow(parent, session, def);
     inputs.set(def.key, input);
     input.addEventListener('change', () => {
       if (def.key === 'keepProgress') {
