@@ -126,9 +126,11 @@ describe('applyCcRelease', () => {
           for (let ms = -10; ms <= len + 40; ms += 5) {
             const p = fresh();
             applyCcRelease(p, rel, family, loud, ms, -1, reduced);
-            expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+            // The rise beat eases from the downed tip, so it is bounded by that instead.
+            const free = rel === 'rise' && !reduced;
+            expect(Math.abs(p.rot)).toBeLessThanOrEqual(free ? CC_DOWNED_ROT : CC_ROT_MAX);
             expect(Math.abs(p.ox)).toBeLessThanOrEqual(CC_OFFSET_MAX);
-            expect(Math.abs(p.oy)).toBeLessThanOrEqual(CC_OFFSET_MAX);
+            expect(Math.abs(p.oy)).toBeLessThanOrEqual(free ? CC_DOWNED_OY : CC_OFFSET_MAX);
             expect(p.alpha).toBeGreaterThanOrEqual(CC_ALPHA_MIN);
             expect(p.sx).toBe(1);
             expect(p.sy).toBe(1);
@@ -150,6 +152,31 @@ describe('applyCcRelease', () => {
       expect(p.oy).toBe(0);
       expect(p.alpha).toBeLessThan(1);
     }
+  });
+  it('rise eases from the downed tip down to upright and is 0 after the beat', () => {
+    const len = RELEASE_MS['rise'];
+    let prevRot = Infinity;
+    let prevOy = Infinity;
+    for (let ms = 0; ms < len; ms += 5) {
+      const p = fresh();
+      applyCcRelease(p, 'rise', 'legged', ccStyleOf('x'), ms, 1, false);
+      expect(p.rot).toBeLessThanOrEqual(prevRot);
+      expect(p.oy).toBeLessThanOrEqual(prevOy);
+      prevRot = p.rot;
+      prevOy = p.oy;
+    }
+    const start = fresh();
+    applyCcRelease(start, 'rise', 'legged', ccStyleOf('x'), 0, 1, false);
+    expect(start.rot).toBeCloseTo(CC_DOWNED_ROT, 5);
+    expect(start.oy).toBeCloseTo(CC_DOWNED_OY, 5);
+    const mid = fresh();
+    applyCcRelease(mid, 'rise', 'legged', ccStyleOf('x'), len / 2, 1, false);
+    expect(mid.rot).toBeGreaterThan(0);
+    expect(mid.rot).toBeLessThan(CC_DOWNED_ROT);
+    const end = fresh();
+    applyCcRelease(end, 'rise', 'legged', ccStyleOf('x'), len, 1, false);
+    expect(end).toEqual(fresh());
+    expect(prevRot).toBeGreaterThan(0);
   });
   it('shake-off wobbles sideways and flames flare up on release', () => {
     let maxOx = 0;
