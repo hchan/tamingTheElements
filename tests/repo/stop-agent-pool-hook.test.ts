@@ -89,6 +89,30 @@ describe('stop-agent-pool hook', () => {
     ]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
+  it('counts a finished builder with a held claim and a live background job as running', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    mkdirSync(join(locks, 'claims'), { recursive: true });
+    mkdirSync(join(locks, 'bgjobs'), { recursive: true });
+    const env = { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '2', TTE_LOCK_ROOT: locks };
+    const input = '{"session_id":"s1"}';
+    const claim = (since: number): void => {
+      writeFileSync(join(locks, 'claims', 'x.json'), JSON.stringify({ key: 'x', slug: 'wt-x', worktree: '/wt/x', since }));
+    };
+    const job = (pid: number): void => {
+      writeFileSync(join(locks, 'bgjobs', 'x.json'), JSON.stringify({ worktree: '/wt/x', pid }));
+    };
+    expect(run(root, input, env)).toBe(2);
+    claim(Date.now());
+    expect(run(root, input, env)).toBe(2); // claim alone is not enough
+    job(process.pid);
+    expect(run(root, input, env)).toBe(0);
+    job(2147483646);
+    expect(run(root, input, env)).toBe(2); // dead job
+    job(process.pid);
+    claim(Date.now() - 7 * 3600_000);
+    expect(run(root, input, env)).toBe(2); // stale claim
+  });
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);
     const active = '{"session_id":"s1","stop_hook_active":true}';
