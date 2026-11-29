@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no | size: S | blocked-by: none
 ---
@@ -11,3 +11,5 @@ Task: run `corepack pnpm test` in a fresh worktree, name the two failing tests, 
 Files: found by the run. Acceptance: `gate:commit` green on the merged main.
 
 Progress (2026-11-29, two-reds): `pnpm test` on main 2b988dca0 passed twice (867 files, 11416 passed, 0 failed), so the two reds did not reproduce. Likely load-dependent flake in a slow (239 s) run; the log never named the tests. Left open: next red gate:commit must capture the failing test names (vitest reporter output) before any fix or known-red record.
+
+Progress (2026-11-29): fixed raw wait in water-props-shot (waitForArena), TRAILER built without a literal address, ideas links, test-tiers entry; the repo project is green.
