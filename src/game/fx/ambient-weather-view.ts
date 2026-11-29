@@ -59,6 +59,27 @@ export class CastDuck {
   }
 }
 
+/** Phase fade: the whole ambient layer eases in when a match starts and out when the Arcade view ends (ms, wall clock). */
+export const PHASE_FADE_MS = 1000;
+
+/**
+ * View-only master fade 0..BLEND_FULL between phases: rises while the ambient is active (match start), falls when it is not
+ * (phase end, void stage), `dtMs` per frame. Reduced motion snaps to the target; a bad dt also snaps.
+ */
+export class PhaseFade {
+  private level = 0;
+
+  step(dtMs: number, active: boolean, reduced: boolean): number {
+    const target = active ? BLEND_FULL : 0;
+    if (reduced || !(dtMs >= 0)) this.level = target;
+    else {
+      const d = Math.ceil((dtMs * BLEND_FULL) / PHASE_FADE_MS);
+      this.level = target > this.level ? Math.min(target, this.level + d) : Math.max(target, this.level - d);
+    }
+    return this.level;
+  }
+}
+
 export interface AmbientViewState {
   /** The ambient state sampled, its crossfade blend and the cast duck (per mille), the resulting strength 0..1, tint alpha, emitters. */
   readonly state: AmbientState;
@@ -82,6 +103,8 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
   const wp = createWeatherParticles(arena);
   const duck = new CastDuck();
+  const fade = new PhaseFade();
+  let held: { kind: number; base: number } | undefined;
   let drawnTick = view.tick;
   let sub = 0;
   let last: Omit<AmbientViewState, 'emitters'> = { state: 'clear', prev: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
@@ -95,7 +118,16 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const ar = view.arcade();
     const element = STAGES[(ar?.stage ?? 0) - 1];
     const r = reduced();
-    if (!ar || !element || AMBIENT_STATES[element].length === 0) {
+    const active = !!ar && !!element && AMBIENT_STATES[element].length > 0;
+    const f = fade.step(delta, active, r);
+    let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
+    let d = BLEND_FULL;
+    if (ar && element && active) {
+      s = ambientAt(element, seed, tick);
+      d = duck.step(tick, ar.weather !== 0, r);
+      held = { kind: STAGE_KIND[element], base: (ambientWeight(s, r) * d) / BLEND_FULL };
+    } else if (f === 0 || !held) {
+      held = undefined;
       if (lastKey !== '') {
         sky.clear();
         wp.set(0, r, 0);
@@ -103,10 +135,9 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
       }
       return;
     }
-    const kind = STAGE_KIND[element];
-    const s = ambientAt(element, seed, tick);
-    const d = duck.step(tick, ar.weather !== 0, r);
-    const weight = (ambientWeight(s, r) * d) / BLEND_FULL;
+    // Inactive but still fading out: keep drawing the last kind at its last strength times the falling master fade.
+    const kind = held.kind;
+    const weight = (held.base * f) / BLEND_FULL;
     const tintDef = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
     const tint = weight * AMBIENT_SHARE * tintDef[1];
     last = { state: s.state, prev: s.prev, blend: s.blend, duck: d, weight, tint };
