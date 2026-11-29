@@ -48,3 +48,7 @@ export function resolveBrief(branch: string, subject: string, rc: number, existi
   if (existingReady.split('\n').some((l) => l.startsWith(`- ${slug} |`))) return '';
   return `- ${slug} | size:S | files: | shared: | sim:no | probe:\n  note: rc ${String(rc)} ${why}; resolve against current main and requeue branch ${branch} ("${subject}")\n`;
 }
+
+/** Runner log file name (inside ~/claudetmp); the skip line is appended here as well as printed. */
+export const RUNNER_LOG = 'mq-runner.log';
+export const skipLine = (branch: string): string => `mq: skip ${branch} (0 ahead or missing)`;
