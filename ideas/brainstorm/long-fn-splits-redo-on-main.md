@@ -19,7 +19,7 @@ Line counts are measurements on main 8fbb5b9f2 (opening `{` of the function line
 - OPEN slice: paintKfx extraction, wt-long-fx9. No `paintKfx` symbol exists on main (measured: `grep -rn paintKfx src tools` is empty), so first read the branch diff to find which main function it targets, then extract.
 - OPEN slice: idleLines, src/game/fx/idle-aura.ts (file 328), 75 lines; wt-long-fx15. Slice: split per-element line generation out of idleLines (idle-aura tests call it directly, keep its signature).
 - OPEN slice: mountOnlineChat, src/game/app/online-chat.ts (file 234), 122 lines; wt-long-app17. Slice: extract view wiring and send/receive handlers.
-- OPEN slice: firstRunHint, src/game/app/first-run-hint.ts (file 352), 112 lines; wt-long-app16. Slice: extract card build and dismiss logic (css test and dom tests pin the markup).
+- DONE slice: firstRunHint, src/game/app/first-run-hint.ts (file 352), 112 lines; wt-long-app16. Slice: extract card build and dismiss logic (css test and dom tests pin the markup). Done 2026-11-29: buildCard, isNonMoveKey, removeAfterFade, watchBusy; touch copy stays removed.
 - OPEN slice: mountTutorial, src/game/app/tutorial.ts (file 185), 131 lines; wt-long-app5. Slice: extract step rendering and navigation.
 - OPEN slice: renderSmooth, tools/assets/bake-rig-smooth.ts (file not counted), 133 lines; wt-long-misc12. Slice: split sampling, part placement and compositing; bake output must stay byte-identical.
 
