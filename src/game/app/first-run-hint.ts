@@ -237,6 +237,48 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
   };
 }
 
+/** The card element with its text and Got it button (listeners are wired by `firstRunHint`). */
+function buildCard(snag: boolean, snagSlot: number | undefined, partner: boolean, names: readonly [string, string] | undefined): { card: HTMLElement; done: HTMLElement } {
+  const card = el('div', 'firstRunHint');
+  card.id = 'firstRunHint';
+  card.setAttribute('role', 'note');
+  card.append(el('h2', undefined, 'First blood'));
+  // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
+  const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
+  // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
+  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(getBindings(), snag, partner, names)));
+  else for (const line of firstRunLines(getBindings(), snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
+  if (!short) card.append(el('p', 'firstRunMore', 'Every key is listed under Help, Controls.'));
+  const done = el('button', 'firstRunDone', 'Got it');
+  done.setAttribute('type', 'button');
+  return { card, done };
+}
+
+/** Tab, Escape and modifier keys alone are not a move. */
+function isNonMoveKey(e: Event): boolean {
+  return e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta');
+}
+
+/** Removes the card once its opacity transition ends, or after FIRST_RUN_REMOVE_MS, whichever comes first. */
+function removeAfterFade(card: HTMLElement, removeCard: () => void): void {
+  const gone = window.setTimeout(removeCard, FIRST_RUN_REMOVE_MS);
+  card.addEventListener('transitionend', (e) => {
+    if (e.target !== card || e.propertyName !== 'opacity') return;
+    window.clearTimeout(gone);
+    removeCard();
+  });
+}
+
+/** Polls `busy` until the card has ended; a live super cut or tag call removes the card on the spot. */
+function watchBusy(busy: () => boolean, ended: () => boolean, fadeNow: () => void): void {
+  const watch = (): void => {
+    if (ended()) return;
+    if (busy()) fadeNow();
+    else window.setTimeout(watch, IDLE_POLL_MS);
+  };
+  window.setTimeout(watch, IDLE_POLL_MS);
+}
+
 /** The card, or null when it was already seen. */
 export function firstRunHint(
   store: Store | undefined = defaultStore(),
@@ -253,18 +295,7 @@ export function firstRunHint(
   names?: readonly [string, string],
 ): HTMLElement | null {
   if (firstRunSeen(store)) return null;
-  const card = el('div', 'firstRunHint');
-  card.id = 'firstRunHint';
-  card.setAttribute('role', 'note');
-  card.append(el('h2', undefined, 'First blood'));
-  // On a short window (1280x720) the card shrinks and drops its footer so it ends above the hero's wings instead of covering them.
-  const short = typeof window !== 'undefined' && window.innerHeight <= COMPACT_BELOW;
-  // A short keyboard window gets one line (QA r31), not three; phones keep their own lines (CSS trims them).
-  if (short && window.innerHeight > 500) card.append(el('p', 'firstRunOne', firstRunShortLine(getBindings(), snag, partner, names)));
-  else for (const line of firstRunLines(getBindings(), snag, snagSlot, partner, names)) card.append(el('p', undefined, line));
-  if (!short) card.append(el('p', 'firstRunMore', 'Every key is listed under Help, Controls.'));
-  const done = el('button', 'firstRunDone', 'Got it');
-  done.setAttribute('type', 'button');
+  const { card, done } = buildCard(snag, snagSlot, partner, names);
   done.addEventListener('click', () => {
     window.clearTimeout(timer);
     window.removeEventListener('keydown', onInput, true);
@@ -296,12 +327,7 @@ export function firstRunHint(
     markSeen(store);
     card.classList.add('firstRunFade');
     // The cut and tag listeners stay until the card is gone: a tap on Super starts this fade first, and the card (still on screen for 1.5 s) must leave at once when the cut-in starts (QA r91).
-    const gone = window.setTimeout(removeCard, FIRST_RUN_REMOVE_MS);
-    card.addEventListener('transitionend', (e) => {
-      if (e.target !== card || e.propertyName !== 'opacity') return;
-      window.clearTimeout(gone);
-      removeCard();
-    });
+    removeAfterFade(card, removeCard);
   };
   /** The fight has run FIGHT_SETTLED_TICKS past FIGHT!: fade on fight time. Under the rotate overlay it is ignored; the wall-clock timer stays the fallback. */
   const onSettled = (): void => {
@@ -315,7 +341,7 @@ export function firstRunHint(
   };
   const onInput = (e: Event): void => {
     // Tab, Escape and modifier keys alone are not a move; a click on Got it is handled by the button.
-    if (e instanceof KeyboardEvent && (e.key === 'Tab' || e.key === 'Escape' || e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta')) return;
+    if (isNonMoveKey(e)) return;
     if (e.target instanceof Node && card.contains(e.target)) return;
     // A tap on the rotate overlay (Play anyway) is not the player's first move in the arena.
     if (rotateBlocked()) return;
@@ -327,14 +353,7 @@ export function firstRunHint(
   whenReady((busy) => {
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
-    if (busy) {
-      const watch = (): void => {
-        if (ended) return;
-        if (busy()) fadeNow();
-        else window.setTimeout(watch, IDLE_POLL_MS);
-      };
-      window.setTimeout(watch, IDLE_POLL_MS);
-    }
+    if (busy) watchBusy(busy, () => ended, fadeNow);
     // The fade clock starts once the rotate overlay (if any) is gone, so the card is never timed out unseen behind it.
     const arm = (): void => {
       timer = window.setTimeout(rotateBlocked() ? arm : fade, rotateBlocked() ? 250 : fadeMs);
