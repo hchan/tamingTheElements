@@ -274,6 +274,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     races: o.races,
     fields: () => f,
     sides: SIDE_NAMES,
+    panelAfterPick: true,
     changed: () => form.dispatchEvent(new Event('change')),
     fight: () => {
       if (!start.disabled) form.requestSubmit();

@@ -59,6 +59,8 @@ export interface RosterOptions {
   readonly changed: () => void;
   /** Starts the match (the Fight! button or key). */
   readonly fight: () => void;
+  /** Versus: keep the hero panel hidden until the player's first own pick. */
+  panelAfterPick?: boolean;
   /** Random source for the Random key (tests inject a seeded one). */
   readonly rng?: () => number;
   /** DOM id of a stack row by select name (default `roster-<name>`; the tour keeps `tourSlotN`). */
@@ -224,6 +226,8 @@ function refresh(c: Ctx): void {
   if (!isLocal(c) && c.aim === 1 && model.allMine(c.teams[1])) c.aim = 0;
   for (const s of SIDES) c.stacks[s].update(stackProps(c, s));
   renderTiles(c);
+  // The hero panel waits for the player's first own pick (suggested heroes do not count), so the screen has one primary action.
+  if (c.o.panelAfterPick === true) c.panel.node.hidden = !c.teams.some((t) => t.slots.some((x) => x?.mine === true));
   const shown = c.order[c.focus];
   const size = String(openOf(c, 0).length);
   // A Team-size change shows another life for the same hero, so it redraws too.
