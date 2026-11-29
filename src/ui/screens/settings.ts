@@ -5,24 +5,17 @@ import {
   DIFFICULTY,
   DISPLAY_SCALE,
   GARRISON_SORT_ORDER,
-  fullGarrison,
-  metaIdSource,
   newEmptyState,
-  seedSfc32,
   type SaveV1,
 } from '@core/menu-index';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
-import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import {
-  applyPrefsToDocument,
   applyPrefsToSave,
-  getPrefs,
   readOsPrefs,
   resolvePrefs,
   savedPrefs,
-  setSavedPrefs,
   type OsA11y,
 } from '../../game/platform/a11y/prefs';
 import {
@@ -30,19 +23,27 @@ import {
   readTouchLayout,
   writeTouchLayout,
 } from '../../game/platform/a11y/touch-layout';
+import {
+  applyA11y,
+  applyUiScale,
+  audioControls,
+  cheatsButton,
+  recordControls,
+  section,
+  testerControls,
+  transferControls,
+} from './settings-sections';
 import { hasTouchScreen, readTouchForm, touchGroup } from './settings-touch';
-import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
-import { parseBindings, setBindings } from '../../game/platform/input/bindings';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
-import { describeError, prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { describeError } from '../../game/platform/storage/export-import';
 import { tester } from '../../game/platform/tester/session';
-import { requestOpenTesterPanel } from '../tester/install';
-import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { loadSave as readSave } from './main-menu';
 import type { Screen } from './screen';
+
+export { applyA11y, applyUiScale, audioControls };
 
 /** Raw form values; radio values arrive as strings but are normalised to numbers. */
 export interface SettingsForm {
@@ -84,16 +85,6 @@ export function applySettings(save: SaveV1, form: SettingsForm, os: OsA11y = rea
   );
 }
 
-/** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
-export function applyA11y(save: SaveV1): void {
-  setSavedPrefs(savedPrefs(save));
-  applyPrefsToDocument(getPrefs());
-}
-
-export function applyUiScale(scale: number, root: HTMLElement = document.documentElement): void {
-  root.style.setProperty('--ui-scale', String(scale));
-  root.style.setProperty('--canvas-fraction', String(canvasFraction(scale)));
-}
 
 export function loadSave(): SaveV1 {
   try {
@@ -179,185 +170,6 @@ function readForm(form: HTMLFormElement): SettingsForm {
   };
 }
 
-function download(file: { filename: string; text: string }): void {
-  const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-  const a = el('a');
-  a.href = url;
-  a.download = file.filename;
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
-}
-
-/** Export save / Import save buttons with a status line for validation errors. */
-function transferControls(store: SaveStore, onImported: (save: SaveV1) => void, notice = ''): HTMLElement {
-  const box = el('div', 'settingsTransfer');
-  const status = el('div', 'settingsStatus');
-  status.setAttribute('role', 'status');
-  status.textContent = notice;
-
-  const exportBtn = el('button', 'menuButton', 'Export save');
-  exportBtn.type = 'button';
-  exportBtn.addEventListener('click', () => {
-    void prepareExport(store).then((r) => {
-      if (r.ok) {
-        download(r.value);
-        status.textContent = `Exported ${r.value.filename}`;
-      } else {
-        status.textContent = r.message;
-      }
-    });
-  });
-
-  const fileInput = el('input');
-  fileInput.type = 'file';
-  fileInput.accept = 'application/json,.json';
-  fileInput.hidden = true;
-  fileInput.addEventListener('change', () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = '';
-    if (!file) return;
-    void file
-      .text()
-      .then((text) =>
-        runImport(store, text, () => window.confirm('Importing will overwrite your current save. Continue?')),
-      )
-      .then((out) => {
-        if (out.status === 'imported') {
-          applyUiScale(out.save.displaySettings);
-          applyA11y(out.save);
-          setBindings(parseBindings(out.save.keyBindings));
-          onImported(out.save);
-        } else {
-          status.textContent = out.status === 'error' ? out.message : 'Import cancelled.';
-        }
-      })
-      .catch((e: unknown) => {
-        status.textContent = `Import failed: ${e instanceof Error ? e.message : String(e)}`;
-      });
-  });
-
-  const importBtn = el('button', 'menuButton', 'Import save');
-  importBtn.type = 'button';
-  importBtn.addEventListener('click', () => {
-    fileInput.click();
-  });
-
-  box.append(exportBtn, importBtn, fileInput, status);
-  return box;
-}
-
-const VOLUME_LABELS: Readonly<Record<VolumeBus, string>> = { music: 'Music volume', sfx: 'Sound effects volume' };
-
-/** Immediate (not part of Save, device-local) volume sliders; the next battle uses them. */
-export function audioControls(): HTMLElement {
-  const box = el('fieldset', 'settingsGroup');
-  box.append(el('legend', 'heading', 'Audio'));
-  const vols = readVolumes(window.localStorage);
-  for (const bus of VOLUME_BUSES) {
-    const row = el('div', 'settingsOption');
-    const id = `volume-${bus}`;
-    const lab = el('label', undefined, VOLUME_LABELS[bus]);
-    lab.htmlFor = id;
-    const input = el('input');
-    input.type = 'range';
-    input.id = id;
-    input.name = id;
-    input.min = '0';
-    input.max = '100';
-    input.step = '5';
-    input.value = String(Math.round(vols[bus] * 100));
-    // A bare number says nothing about the scale; announce "40 percent" (as the gamepad deadzone slider does).
-    const speak = (): void => {
-      input.setAttribute('aria-valuetext', `${input.value} percent`);
-    };
-    speak();
-    input.addEventListener('input', speak);
-    input.addEventListener('change', () => {
-      speak();
-      writeVolume(bus, Number(input.value) / 100, window.localStorage);
-    });
-    row.append(lab, ' ', input);
-    box.append(row);
-  }
-  return box;
-}
-
-/** Immediate (not part of Save) checkbox: local-only playtest recording, default off. */
-function recordControls(): HTMLElement {
-  const box = el('div', 'settingsGroup');
-  const row = el('label', 'settingsOption');
-  const input = el('input');
-  input.type = 'checkbox';
-  input.id = 'recordPlaytests';
-  input.checked = getRecordSetting();
-  input.addEventListener('change', () => {
-    setRecordSetting(input.checked);
-  });
-  row.append(input, ' Record playtests (kept on this device only)');
-  const viewer = el('a', 'menuButton', 'Replay viewer');
-  viewer.href = '#replay';
-  box.append(row, viewer);
-  return box;
-}
-
-/** Tester mode (docs/TESTER-MODE.md) as one checkbox: ticking it unlocks a full garrison (every race, level 15) in a throwaway save. */
-function testerControls(store: SaveStore): HTMLElement {
-  const box = el('div', 'settingsGroup');
-  const row = el('label', 'settingsOption');
-  const input = el('input');
-  input.type = 'checkbox';
-  input.id = 'unlockGarrison';
-  input.checked = tester.enabled;
-  const status = el('div', 'settingsStatus');
-  status.id = 'testerCodeStatus';
-  status.setAttribute('role', 'status');
-  input.addEventListener('change', () => {
-    if (!input.checked) {
-      tester.disable();
-      status.textContent = 'Tester mode is off.';
-      return;
-    }
-    tester.enable();
-    tester.applyFullCheat();
-    const now = Date.now();
-    void store.load().then(async (r) => {
-      if (!r.ok) return;
-      await store.save(fullGarrison(r.value, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
-      status.textContent = 'Full garrison unlocked (tester mode: progress is not saved). Turn it off from the TESTER MODE badge or here.';
-    });
-  });
-  row.append(input, ' Unlock full garrison (tester mode, progress not saved)');
-  box.append(row, status);
-  return box;
-}
-
-/** The old main-menu Cheats / Tester options switch (the Konami code still works): same ids, now on Settings. */
-function cheatsButton(): HTMLElement {
-  const t = el('button', 'menuButton', tester.enabled ? 'Tester options' : 'Cheats');
-  t.type = 'button';
-  t.id = tester.enabled ? 'testerOptionsMenu' : 'cheatsMenu';
-  t.addEventListener('click', () => {
-    const first = !tester.enabled;
-    if (first) {
-      tester.enable();
-      t.textContent = 'Tester options';
-      t.id = 'testerOptionsMenu';
-    }
-    requestOpenTesterPanel(first);
-  });
-  return t;
-}
-
-/** A collapsible settings section; every section but Advanced starts open. */
-function section(title: string, id: string, open = id !== 'settingsAdvanced'): HTMLDetailsElement {
-  const d = el('details', 'settingsSection');
-  d.id = id;
-  d.open = open;
-  d.append(el('summary', 'settingsSummary', title));
-  return d;
-}
 
 /** `store` is the app's shared save store, so the battle (which loads from it) sees the same save. */
 export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now())): Screen {
