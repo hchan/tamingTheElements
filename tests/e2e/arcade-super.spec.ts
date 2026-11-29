@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // Super cinematic in the browser (WP-arcade-super-view): dim, element cut-in, camera punch-in; reduced motion keeps the
 // information and drops the motion; Classic never shows it; it adds no listeners. Page-side code is passed as
@@ -90,7 +90,8 @@ test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not 
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
   const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds()?.visible`);
-  await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByRole('button', { name: 'Fight!' }).click();
   await page.waitForFunction(ARENA_READY);
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
   await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds()?.main`)).toBe('ROUND 1');
