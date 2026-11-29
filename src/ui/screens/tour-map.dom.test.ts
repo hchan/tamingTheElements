@@ -56,3 +56,27 @@ describe('elementGlyph', () => {
     expect(elementGlyph('nonsense').querySelector('circle')).not.toBeNull();
   });
 });
+
+describe('tourMapView regions', () => {
+  const view = tourMapView(mapLayout(['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'], 4, false), true);
+  const regions = [...view.querySelectorAll<HTMLElement>('#tourRegions li')];
+  it('lists the five element regions in visit order with the boss last', () => {
+    expect(regions.map((r) => r.dataset['region'])).toEqual(['fire', 'earth', 'water', 'air', 'void']);
+    expect(regions[4]?.textContent).toContain('(Boss)');
+  });
+  it('states each status in words and keeps one keyboard stop', () => {
+    expect(regions.map((r) => r.dataset['status'])).toEqual(['current', 'partial', 'partial', 'partial', 'locked']);
+    expect(regions[0]?.textContent).toBe('Fire: 1 of 2 cleared, Next');
+    expect(regions[4]?.textContent).toBe('Void (Boss): 0 of 1 cleared, Locked');
+    expect(regions.filter((r) => r.tabIndex === 0)).toHaveLength(1);
+    expect(view.querySelectorAll('[aria-current]')).toHaveLength(1);
+  });
+  it('says how far the boss is', () => {
+    expect(view.querySelector('.tsPathToBoss')?.textContent).toBe('4 stages to the boss.');
+  });
+  it('shows a finished tour as cleared', () => {
+    const won = tourMapView(mapLayout(['fire', 'void'], 2, true), true);
+    expect(won.querySelector('.tsPathToBoss')?.textContent).toBe('The Void is beaten. Tour complete.');
+    expect([...won.querySelectorAll<HTMLElement>('#tourRegions li')].every((r) => r.dataset['status'] === 'cleared')).toBe(true);
+  });
+});
