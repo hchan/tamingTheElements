@@ -194,7 +194,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
   const make = (fit: boolean): { view: CharacterView; made: Fake[] } => {
     const made: Fake[] = [];
     const scene = {
-      textures: { exists: (k: string) => /glow/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
+      textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
       add: {
         image: (): Fake => {
           const f: Fake = { x: 0, y: 0, depth: 0, texture: { key: 'glow' } };
@@ -224,7 +224,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
     const tints = (team: number): number[] => {
       const seen: number[] = [];
       const scene = {
-        textures: { exists: (k: string) => /glow/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
+        textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
         add: {
           image: (): Fake => {
             const f: Fake = { x: 0, y: 0, depth: 0, texture: { key: 'glow' } };
