@@ -81,6 +81,13 @@ describe('cpu-slot', () => {
     expect(shouldWaitForLoad(99, 0)).toBe(false);
   });
 
+  it('skipLoadWait: load over the cap at start returns undefined without sleeping', async () => {
+    let slept = 0;
+    const got = await acquireSlot(wait({ cap: 4, load: () => 9, skipLoadWait: true, sleep: () => { slept++; return Promise.resolve(); } }), 'a');
+    expect(got).toBeUndefined();
+    expect(slept).toBe(0);
+  });
+
   it('waits while load is above cap, then proceeds', async () => {
     const loads = [9, 9, 1];
     const got = await acquireSlot(wait({ cap: 4, load: () => loads.shift() ?? 0 }), 'a');
