@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 ---
 
@@ -14,3 +14,7 @@ Nightly full e2e (2026-11-28, main d162b902b): `tests/e2e/roster24-shot.spec.ts`
 - Cause: load-induced timeout (estimate, not reproduced in isolation). Each cast test does a goto, a menu pick, `waitForArena` (30 s action cap), three `step` + double-rAF + canvas screenshot rounds; under SwiftShader contention the sum can pass 60 s. Nothing ouroth-specific in the spec.
 - No spec change made: a fix (`test.slow()` on the cast loop) cannot be verified without reproducing the failure, and a spec that passes without it proves nothing. Revisit only if it recurs outside a full run; then add `test.slow()` to the CASTS loop and repeat-run under load.
 - `tools/ci/known-red.json` entry (titleIncludes "cast shots, no page errors", P2) stays open; not edited here (outside this WP's files).
+
+## Shipped (2026-11-28)
+
+Verified on main 4ffb4f480: spec green on 3 of 3 PC short-lane runs (jobs 20261129-004919-short-ca42dd, 20261129-010748-short-4e84bf, 20261129-013843-short-25686c); known-red entry set to fixed.
