@@ -12,6 +12,7 @@
     "garrison-hover-shot.spec.ts": "P2",
     "hero-details-shot.spec.ts": "P2",
     "weather-d5-help.spec.ts": "P2",
+    "wipe-pop-shots.spec.ts": "P2",
     "training-panel.spec.ts": "P2",
     "training-live.spec.ts": "P2",
     "tour-windup.spec.ts": "P1",
