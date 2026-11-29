@@ -49,6 +49,8 @@ export interface CleanPushInput {
   readonly originIsAncestor: boolean;
   /** The commit the full run tested is `main` or an ancestor of it (main may have moved on; the tested commit is what is pushed). */
   readonly testedIsAncestor: boolean;
+  /** The tested commit is itself an ancestor of origin/main (the run is older than what is already pushed, not a divergence). */
+  readonly testedBehindOrigin?: boolean;
   readonly hasCommits: boolean;
   readonly gateCommitOk: boolean;
 }
@@ -59,7 +61,11 @@ export function cleanPushBlockers(i: CleanPushInput): string[] {
   if (i.verdict === 'new-red') out.push('the full run has new (unrecorded) reds; no plain push');
   if (i.verdict === 'not-run') out.push('no completed full run (not-run, pending or stale); no push');
   if (!i.noEnvOverride) out.push(`one of ${BLOCKING_ENV.join(', ')} is set; no push`);
-  if (!i.originIsAncestor) out.push('origin/main is not an ancestor of the tested commit (diverged); no push, never forced');
+  if (!i.originIsAncestor) {
+    out.push(i.testedBehindOrigin
+      ? 'the tested commit is older than origin/main (already contained in it); a fresh green full run of current main is needed, nothing pushed'
+      : 'origin/main is not an ancestor of the tested commit (diverged); no push, never forced');
+  }
   if (!i.testedIsAncestor) out.push('the tested commit is not an ancestor of main (history changed since the full run); not pushed');
   if (!i.hasCommits) out.push('the tested commit has nothing to push');
   if (!i.gateCommitOk) out.push('gate:commit failed on the tested commit');
@@ -149,6 +155,7 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     noEnvOverride: !BLOCKING_ENV.some((k) => d.env[k]),
     originIsAncestor: git('merge-base', '--is-ancestor', 'origin/main', tested).code === 0,
     testedIsAncestor: testedOk(),
+    testedBehindOrigin: tested !== '' && git('merge-base', '--is-ancestor', tested, 'origin/main').code === 0,
     hasCommits: Number.isFinite(count) && count > 0,
     gateCommitOk: true,
   };
@@ -278,6 +285,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const lines = text.split('\n').filter(Boolean);
   let last = lastCleanRun(lines, tonightSha);
   let stale: NightlyStatus | undefined;
+  let staleBehind = false;
   // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).
   const unrelated = last ? unrelatedRed(d, lines, tonightSha, last.sha) : undefined;
   if (unrelated) {
@@ -290,6 +298,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
     if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
       stale = last;
+      staleBehind = d.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], d.repo, d.env).code === 0;
       last = undefined;
     }
   }
@@ -302,7 +311,9 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   if (!carried) {
     if (stale) {
       const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(),
-        blockers: [`last green full run ${stale.sha.slice(0, 7)} is older than origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`] };
+        blockers: [staleBehind
+          ? `last green full run ${stale.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
+          : `last green full run ${stale.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`] };
       mkdirSync(d.statusDir, { recursive: true });
       writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
       for (const l of describePush(s)) d.out(`${l}\n`);
