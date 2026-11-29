@@ -151,12 +151,13 @@ export function createQuickView(h: QuickHandlers): QuickView {
     },
     say(text) {
       status.textContent = text;
+      status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
       if (text !== '' && root.classList.contains('onlineLive')) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
     },
     fail(text) {
       failBox.textContent = text;
       failBox.hidden = text === '';
-      status.hidden = text !== ''; // the alert already says it; the status line would print the same text twice
+      status.hidden = text !== '' || status.textContent === ''; // the alert already says it; the status line would print the same text twice
     },
     link(text) {
       link.textContent = text;
