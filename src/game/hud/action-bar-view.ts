@@ -4,12 +4,13 @@ import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolu
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { readyGlow } from './arcade-hud';
+import { stunLine } from './stun-line';
 import { mute } from '../fx/grim-fx';
 import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
-import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type GroupedBar, type KeyLabels } from './action-bar';
+import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
 
@@ -20,6 +21,7 @@ export class ActionBarView extends ActionBarSlotArt {
   private readonly back: Phaser.GameObjects.Graphics;
   private slots: ActionSlot[] = [];
   private hint: Phaser.GameObjects.Text | undefined;
+  private stunText: Phaser.GameObjects.Text | undefined;
   /** Last progress and ready-flash start (ms) per box, so any kind that comes back ready flashes the same way. */
   private readonly lastProgress = new Map<string, number>();
   private readonly flashStart = new Map<string, number>();
@@ -158,6 +160,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.drawHeaders(g, grouped?.headers ?? []);
     if (!this.mirror) {
       this.drawHint(bar?.tick ?? 0);
+      this.drawStun(extras, ar && extras ? ar.stunLeft(Math.max(0, ar.active(this.team === 1 ? 1 : 0))) : 0);
       this.drawTip(now);
       if (extras && this.frame % 5 === 1) syncTouchOverlays(this.screenSlots().map((r, i) => ({ ...r, touch: this.slots[i]?.touch ?? '' })), this.scene.game.canvas);
     }
@@ -275,6 +278,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.gfx.destroy();
     this.back.destroy();
     this.hint?.destroy();
+    this.stunText?.destroy();
     this.icons.forEach((o) => { o.destroy(); });
     this.texts.forEach((o) => { o.destroy(); });
     this.notes.forEach((o) => { o.destroy(); });
@@ -351,6 +355,21 @@ export class ActionBarView extends ActionBarSlotArt {
     const w = this.tipText.width;
     const at = tipPlacement(s, w, this.tipText.height);
     this.tipText.setVisible(true).setPosition(this.wx(at.x), this.wy(at.y)).setScale(sc);
+  }
+
+  /** Big "why can't I act" line centred above the bar while the active hero is stunned or rooted (QA r119). */
+  private drawStun(extras: ArcadeBar | undefined, ticks: number): void {
+    const line = stunLine(extras, ticks);
+    if (line === undefined) {
+      this.stunText?.setVisible(false);
+      return;
+    }
+    this.stunText ??= this.scene.add.text(
+      0, 0, '',
+      crisp(this.scene, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
+    ).setDepth(104).setOrigin(0.5, 1);
+    this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(this.panelTop - 6)).setScale(this.box.scale);
+    if (this.stunText.text !== line) this.stunText.setText(line);
   }
 
   private drawHint(tick: number): void {
