@@ -1,5 +1,6 @@
 ---
 status: idea
+progress: 2026-11-28 test added in src/testing/net/online-client-connect.test.ts (fails without the setting, proven)
 added: 2026-11-28
 sim: no | size: S | blocked-by: none
 ---
