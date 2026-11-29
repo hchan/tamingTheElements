@@ -184,6 +184,8 @@ export class EventFx {
     const el = this.opts.elementOf?.(e['attacker'] ?? -1);
     if (el) this.sink.impact?.(target, el);
     this.sink.streaks?.(e['attacker'] ?? -1, target, color, strength, el);
+    const victim = this.opts.elementOf?.(target);
+    if (victim) this.sink.debris?.(e['attacker'] ?? -1, target, victim, strength);
     this.sink.recoil?.(e['attacker'] ?? -1, target, strength); this.sink.lunge?.(e['attacker'] ?? -1, target, strength);
     if (strength >= RING_MIN_STRENGTH) this.sink.ring?.(target, color, strength);
     const n = SPARKS_BY_STRENGTH[strength] ?? HIT_PARTICLES; this.sink.burst(target, this.fill(n), n, color, el);

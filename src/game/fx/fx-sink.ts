@@ -19,6 +19,8 @@ export interface FxSink {
   superHit?(target: number, amount: number, fraction: number, flash: boolean, reduced: boolean): void;
   /** Directional spark fan from `target` away from `attacker` in `color`, by strength 0..3 (optional; never called under reduced motion). */
   streaks?(attacker: number, target: number, color: number, strength: number, element?: Element): void;
+  /** Pieces of the victim's own `element` shed from `target`, thrown away from `attacker`, by strength 0..3 (optional; never called under reduced motion). */
+  debris?(attacker: number, target: number, element: Element, strength: number): void;
   /** Squash-and-recoil of `target` away from `attacker` over the hit-stop and just after, by strength 0..3 (optional; never called under reduced motion). */
   recoil?(attacker: number, target: number, strength: number): void;
   /** Attacker steps towards `target` as the blow lands, by strength 0..3 (optional; never called under reduced motion). */

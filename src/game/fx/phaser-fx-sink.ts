@@ -5,6 +5,7 @@ import { sparkStyleFor } from './hit-feel';
 import { FlashGate } from './flash-gate';
 import { createImpactLayer } from './impact-view';
 import { createStreakLayer } from './hit-streak-view';
+import { createDebrisLayer } from './hit-debris-view';
 import { createFrostLayer } from './frost-view';
 import { createSignatureLayer } from './signature-view';
 import { createShockLayer } from './shock-view';
@@ -119,6 +120,7 @@ export function createPhaserFxSink(
   const gate = new FlashGate();
   const impacts = createImpactLayer(scene, paused);
   const streakLayer = createStreakLayer(scene, paused, highContrast);
+  const debrisLayer = createDebrisLayer(scene, paused);
   const shock = createShockLayer(scene, paused);
   const frost = createFrostLayer(scene, paused);
   const signature = createSignatureLayer(scene, paused);
@@ -193,6 +195,10 @@ export function createPhaserFxSink(
     streaks(attacker, target, color, strength, element): void {
       const p = centre(target);
       if (p) streakLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), color, strength, element);
+    },
+    debris(attacker, target, element, strength): void {
+      const p = centre(target);
+      if (p) debrisLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), element, strength);
     },
     recoil(attacker, target, strength): void {
       const p = centre(target);
