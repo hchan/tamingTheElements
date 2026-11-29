@@ -45,4 +45,25 @@ describe('nightly-fix prep failure reason', () => {
     expect(calls.filter((c) => c.includes('pnpm install'))).toHaveLength(1);
     expect(status().blockers.join(' ')).toContain('pnpm install timed out');
   });
+  it('frees its own branch held by a left-over worktree at another path and retries the add', () => {
+    writeRed();
+    let adds = 0;
+    fix(
+      wrap((l) => {
+        if (l.startsWith('git worktree add -B')) return ++adds === 1 ? { code: 128, stderr: "fatal: 'nightly-fix/x' is already used by worktree at '/old/place'" } : { code: 0 };
+        if (l.startsWith('git worktree list')) return { code: 0, stdout: 'worktree /repo\nbranch refs/heads/main\n\nworktree /old/place\nbranch refs/heads/nightly-fix/2026-11-20\n' };
+        return undefined;
+      }),
+      false,
+      {},
+    );
+    expect(adds).toBe(2);
+    expect(calls).toContain('git worktree remove --force --force /old/place');
+    expect(status().blockers.join(' ')).not.toContain('could not prepare');
+  });
+  it('removes a locked fix worktree (double --force)', () => {
+    writeRed();
+    fix(deps(), false, {});
+    expect(calls.some((c) => c.startsWith('git worktree remove --force --force'))).toBe(true);
+  });
 });
