@@ -122,6 +122,17 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     root = join(g.status === 0 ? g.stdout.trim() : process.cwd(), 'tte-cpu-slots');
   }
   mkdirSync(root, { recursive: true });
+  // gate:fast dedupe (gate-fast-dedupe.ts): reuse a green or in-flight identical run before taking a slot.
+  const dd = await (await import('./gate-fast-dedupe')).dedupeFast(cmd, root, env, (m) => process.stderr.write(m + '\n'));
+  if (dd?.kind === 'hit') return 0;
+  try {
+    return await withSlot(cmd, env, root);
+  } finally {
+    dd?.release();
+  }
+}
+
+async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
