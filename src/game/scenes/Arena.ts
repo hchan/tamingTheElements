@@ -267,6 +267,7 @@ export class Arena extends Phaser.Scene {
         audio: () => this.audio,
         announcer: () => this.announcer,
         inputDelay: () => this.session?.inputDelay ?? 0,
+        side: () => this.localSide(),
       });
       this.swapNotice = notice;
       this.cleanups.push(() => { notice.destroy(); this.swapNotice = undefined; });
@@ -331,7 +332,8 @@ export class Arena extends Phaser.Scene {
       const c = f0 === undefined || f1 === undefined ? collectCommands(world, this.agents) : [0, 0];
       const final: [number, number] = [f0 ?? c[0] ?? 0, f1 ?? c[1] ?? 0];
       this.launch?.recorder?.record(world, final);
-      announceEarlyTag(this.announcer, this.view, final[0]);
+      const side = this.localSide();
+      announceEarlyTag(this.announcer, this.view, final[side], side);
       const tester = this.launch?.tester?.session;
       if (tester) applyTickCheats(world, tester.tickCheats());
       events = step(world, final);

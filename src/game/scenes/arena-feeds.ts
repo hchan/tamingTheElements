@@ -93,9 +93,9 @@ export function pollLowHealth(
 }
 
 /** 2v2: a Tag press while the bench cooldown runs gets a live-region "Tag ready in N seconds." (the sim ignores it). */
-export function announceEarlyTag(announcer: Announcer | undefined, view: RenderView | undefined, cmd: number): void {
+export function announceEarlyTag(announcer: Announcer | undefined, view: RenderView | undefined, cmd: number, side: 0 | 1 = 0): void {
   if ((cmd & TAG_BITS) === 0) return;
-  const bar = view?.actionBar(0);
+  const bar = view?.actionBar(side);
   if (!bar || bar.swaps.length === 0) return;
   const line = tagNotReady(bar.swapReadyTick - bar.tick);
   if (line) announcer?.say(line);
