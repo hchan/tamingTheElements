@@ -76,7 +76,7 @@
 }
 /* The Eternal Void: the painted portrait (no baked sheet), whole, over a dark violet swirl. */
 #tourStage .tsFoe .tsFace.tsVoid {
-  background-size: contain;
+  background-size: contain, cover;
   background-position: center;
   background-color: #1d1236;
   image-rendering: auto;
@@ -434,7 +434,8 @@ html[data-high-contrast='true'] #tourSplash .vsCard .vsFighter .heroFace { filte
 /* idea tour-card-portrait-consistency: every Tour face is the painted portrait (Large), whole, over an element-tinted pool, so Wispera and Echo
    no longer show the blurry scaled-up baked strip beside painted Sindarosa. */
 #tourStage .tsFoe .tsFace.tsPainted {
-  background-size: contain;
+  /* Portrait whole, over the element's painted stage tile (tour-select.ts faceBackground). */
+  background-size: contain, cover;
   background-position: center;
   background-repeat: no-repeat;
   background-color: #2a2250;
