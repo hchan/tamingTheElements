@@ -35,6 +35,8 @@
     "arcade-pan.spec.ts": "P1",
     "arcade-rounds.spec.ts": "P1",
     "arcade-stage-floors.spec.ts": "P1",
+    "arcade-floor-contrast-shots.spec.ts": "P2",
+    "headless-fixed-tick-shots.spec.ts": "P2",
     "arcade-super.spec.ts": "P1",
     "arcade-tag.spec.ts": "P1",
     "arcade-terrain.spec.ts": "P1",
