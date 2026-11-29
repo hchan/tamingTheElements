@@ -22,6 +22,12 @@
     column-gap: 3em;
   }
 }
+/* Seven nowrap chips do not fit one row at 800 px (a chip overflowed 3 px left of the viewport): 4 + 3 below 1000 px. */
+@media (min-width: 521px) and (max-width: 999px) and (min-height: 501px) {
+  #menu ul.helpLinks {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 #menu a.helpBackTop {
   display: inline-flex;
   align-items: center;
