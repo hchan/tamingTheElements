@@ -200,6 +200,15 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       }),
     );
     if (view) loadResultFx(view, r);
+    // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
+    if (view && canJoinIn(r.pick)) {
+      const mine = epoch;
+      offJoin = mountJoinIn(view, ARCADE_RACES, raceLabel, (hero) => {
+        if (epoch !== mine) return;
+        lastPick = joinedPick(r.pick, hero);
+        startBattle();
+      });
+    }
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
     listenEscape((e) => {
