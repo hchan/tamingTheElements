@@ -226,3 +226,33 @@ export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_F
   const again = staleForkMessage(branch, deps.behind(), max);
   return again ? { ok: false, message: again } : { ok: true, rebased: true };
 }
+
+const relTo = (root: string, p: string): string => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
+
+/** `file: message` signatures (no line numbers) of the eslint (stylish) and tsc errors in a check's output; `root` is stripped from paths. */
+export function failureSignatures(output: string, root: string): string[] {
+  const sigs = new Set<string>();
+  let file = '';
+  for (const raw of output.split('\n')) {
+    const line = raw.replace(/\u001b\[[0-9;]*m/g, '');
+    const tsc = /^(.+?)\(\d+,\d+\): error (TS\d+: .*)$/.exec(line);
+    if (tsc) sigs.add(`${relTo(root, tsc[1] as string)}: ${tsc[2] as string}`);
+    else if (/^\S.*\.(?:ts|tsx|js|mjs|cjs)$/.test(line)) file = relTo(root, line.trim());
+    else {
+      const es = /^\s+\d+:\d+\s+error\s+(.*?)\s{2,}(\S+)\s*$/.exec(line);
+      if (es && file) sigs.add(`${file}: ${es[1] as string} (${es[2] as string})`);
+    }
+  }
+  return [...sigs];
+}
+
+/**
+ * A failure is pre-existing only when every failing signature also fails on the parent and none sits in a file the merge changed.
+ * With no parsable signatures (other tools) the step-level answer decides: pre-existing when the step also failed on the parent.
+ */
+export function preexistingVerdict(i: { merged: readonly string[]; parent: readonly string[]; changed: readonly string[]; parentStepFailed: boolean }): { preexisting: boolean; newSignatures: string[] } {
+  if (!i.merged.length) return { preexisting: i.parentStepFailed, newSignatures: [] };
+  const onParent = new Set(i.parent);
+  const newSignatures = i.merged.filter((s) => !onParent.has(s) || i.changed.includes(s.split(': ')[0] as string));
+  return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
+}
