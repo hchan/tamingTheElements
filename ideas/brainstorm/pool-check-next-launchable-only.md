@@ -1,0 +1,12 @@
+---
+status: idea
+added: 2026-11-28
+---
+
+# pool:check --next prints only launchable candidates
+
+Goal: `pnpm pool:check --next` hides ideas the pool cannot launch and says how many it hid: done/ghost ideas (exit-10 logic), sim-class ideas while the sim hold is on or the night is NOT PUSHED, and art-class ideas. Output ends with one line such as `hidden 12: 5 done, 4 sim-held, 3 art`. Exit codes and the per-slug check are unchanged.
+
+Files: `tools/ci/pool-check.ts` (`--next` branch), `tools/ci/pool-check-next.ts` (`partitionNext`, `hiddenLine`), `tests/repo/pool-next.test.ts`.
+
+Acceptance: pool-next vitest file green, eslint on touched files, typecheck, `pnpm pool:check --next | head` shows the filtered list plus the hidden line.

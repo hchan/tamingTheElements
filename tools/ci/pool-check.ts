@@ -12,9 +12,9 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { coordDir, parseReady, readCoord } from './coord-state';
+import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, dryReport, type IdeaClass, launchableIdeas, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { classifyIdea, dryReport, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -202,12 +202,13 @@ function main(): number {
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
-    const hold = simHoldActive(top);
+    const hold = simHoldActive(top) || nightlyLine(common, Date.now()).startsWith('NOT PUSHED');
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
-    const cands = classedCandidates(top, claims, hold,
-      (slug) => doneReason(slug, [], git, existsSync) !== undefined || ideaGate(slug, false, hold, readTop) !== undefined);
-    console.log(nextOutput(undefined, cands));
-    return cands.length ? 0 : 1;
+    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
+    const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined, hold);
+    console.log(nextOutput(undefined, part.shown));
+    console.log(hiddenLine(part.hidden));
+    return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
     const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
