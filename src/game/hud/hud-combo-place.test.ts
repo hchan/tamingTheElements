@@ -164,4 +164,17 @@ describe('HudCombo.placeComboText (anchored mode)', () => {
     expect(overlaps(free, card)).toBe(true);
     expect(overlaps(hit, card)).toBe(false);
   });
+
+  it('falls back to the band slot at full alpha when stuck under a tutorial card', () => {
+    const { scene } = fakeScene();
+    const hud = new HudCombo(scene, flags, deps());
+    const from = { x: 0, y: 0, w: 1280, h: 720 };
+    const wall = { x: -500, y: -500, w: 2400, h: 2400 };
+    hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, [[], [], [wall]], 1, false);
+    const t = hud.texts[0];
+    expect(t?.visible).toBe(true);
+    expect(t?.originX).toBe(0);
+    expect(t?.x).toBe(MARGIN);
+    expect(t?.alpha).toBeGreaterThan(0.9);
+  });
 });

@@ -5,7 +5,7 @@ import { CHIP_RECTS_KEY, COMBO_RECTS_KEY, comboAlpha, comboLabel, comboScale, pr
 import { HUD_WIDTH } from './bars';
 import { comboCutFadeOf } from './combo-cut';
 import { styleCombatText } from './combat-text';
-import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
+import { COMBO_GAP, comboMode, overlapsAny, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
 import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
@@ -149,6 +149,16 @@ export class HudCombo {
       tr.baseY = b0;
       tr.fresh = fresh;
     }
+    if (out.stuck && hudAvoid && this.coveredBy(hudAvoid, out.x, out.y, t.width, t.height)) {
+      // Stuck under a tutorial lesson card: take the band slot (clear of the card) at full strength instead of a faint, overlapped counter.
+      this.stuckMixes[team] = 0;
+      this.modes[team] = 'band';
+      t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(102);
+      t.setPosition(team === 0 ? COMBO_MARGIN : comboRightX(HUD_WIDTH, COMBO_MARGIN, this.pauseLeft()), COMBO_Y);
+      t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
+      t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+      return;
+    }
     const mix = (this.stuckMixes[team] = stuckMix(this.stuckMixes[team], out.stuck, this.flags.frameMs, reduced));
     const alpha = comboAlpha(c) * dim;
     t.setPosition(out.x, out.y)
@@ -156,6 +166,12 @@ export class HudCombo {
       .setAlpha(stuckAlpha(alpha, mix))
       .setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
+  }
+
+  /** True when the bottom-centre-anchored box (x, y, w, h) overlaps any published HUD avoid rect (the tutorial card). */
+  private coveredBy(hudAvoid: HudRect[][], x: number, y: number, w: number, h: number): boolean {
+    for (const list of hudAvoid) if (overlapsAny(x, y, w / 2, h, list, list.length, 0)) return true;
+    return false;
   }
 
   /** The HUD furniture an anchored counter stays under, in `ceilRects`: status chips, name/life labels, SUPER labels, bench chips and the tag pill. */
