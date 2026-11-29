@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-15
+sim: yes (Fire Blast knockback/stun; goldens/balance) | size: small | blocked-by: balance work
 ---
 
 # fading-hit-strength

@@ -1,6 +1,7 @@
 ---
 status: in-progress
 added: 2026-11-26
+sim: no (netcode harness; src/core/net only if a real bug) | size: medium | blocked-by: quiet Mac or PC run to separate rig noise from a real stall
 ---
 
 # Live browser match stalls (found 2026-11-26)

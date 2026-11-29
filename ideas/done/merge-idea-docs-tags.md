@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -18,3 +18,5 @@ All: touches src/core, goldens or shared files: no.
 Next step for each: merge via merge:queue. Note: if any idea file was moved or edited on main since, expect a trivial conflict; re-tag.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-idea-docs11(1) wt-idea-docs12(1).
+
+Shipped (2026-11-28): docs11 and docs12 cherry-picked onto main on branch merge-idea-docs-tags. Files moved since to ideas/done or in-progress got the tag in their new location; the stale brainstorm copy of corner-pushback-y-walls (tag from docs11) was applied in ideas/in-progress. No file was skipped.

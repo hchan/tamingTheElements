@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-18
+sim: no (tools/ci) | size: small | blocked-by: none (mostly merged; remaining items in file)
 ---
 
 # Run the e2e suite on the GPU PC

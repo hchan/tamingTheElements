@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-15
+sim: yes (Hard AI wall logic; goldens/balance) | size: small | blocked-by: none (owner deferred 3c)
 ---
 
 # Hard AI corner release

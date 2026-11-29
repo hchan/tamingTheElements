@@ -1,6 +1,7 @@
 ---
 status: done
 added: 2026-11-20
+sim: no (src/game, src/ui deletions) | size: medium | blocked-by: owner confirm touch UI goes entirely
 ---
 
 # Touch/phone src code left after the phone e2e deletion (follow-up WP; verify each before removing)

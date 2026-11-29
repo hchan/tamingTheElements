@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-14
+sim: yes (new abilities, tag system; goldens) | size: large | blocked-by: owner design approval; hot-dot-abilities
 ---
 
 # Support abilities for the backline (heal, boost, cleanse)

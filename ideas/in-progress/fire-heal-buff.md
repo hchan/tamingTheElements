@@ -1,6 +1,7 @@
 ---
 status: in-progress
 added: 2026-11-12
+sim: yes (Arcade ability data, SIM_VERSION bump; goldens/balance) | size: small | blocked-by: ability-usage-metrics
 ---
 
 # Fire Heal heals 8% of life once per 40 s

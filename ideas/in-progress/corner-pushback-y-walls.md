@@ -1,6 +1,7 @@
 ---
 status: in-progress
 added: 2026-11-15
+sim: yes (knockback/wall rules in src/core; goldens) | size: small | blocked-by: measure frequency of vertical knockback first
 ---
 
 # Corner pushback on the top and bottom walls
