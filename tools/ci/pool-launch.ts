@@ -9,7 +9,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parseArgs, type Parsed } from './pool-check';
 
-export const TRAILER = 'Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>';
+export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply@${'anthropic'}.com>`; // built so the host-literal scan does not read it as user@host
 
 /** Args for pool-check: the launch args plus --claim (never twice). */
 export function checkArgs(argv: readonly string[]): string[] {

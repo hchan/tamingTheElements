@@ -8,7 +8,7 @@ parent: menu-cleanup
 
 # Menu density audit at desktop sizes
 
-Slice of [menu-cleanup](../brainstorm/menu-cleanup.md) (its last open item after MENU-B, see [menu-versus-hero-panel-collapse](../brainstorm/menu-versus-hero-panel-collapse.md)). Desktop only (phone and touch work is dropped).
+Slice of [menu-cleanup](../brainstorm/menu-cleanup.md) (its last open item after MENU-B, see [menu-versus-hero-panel-collapse](menu-versus-hero-panel-collapse.md)). Desktop only (phone and touch work is dropped).
 
 Goal: screenshot every menu screen (World Tour, Versus, Online, Settings, Help) headless at 1280x720 and 800x600, list for each the primary action and any element that competes with it (extra paragraphs, duplicate buttons, long hints), and fix at most three clear offenders with the smallest text or layout change.
 

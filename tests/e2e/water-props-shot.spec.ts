@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Water stage terrain props (ice floes, puddles, reeds; view only). Screenshot to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -12,7 +13,7 @@ test('water stage shows terrain props', async ({ page }, info) => {
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(111)`);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
