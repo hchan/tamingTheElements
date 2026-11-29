@@ -44,6 +44,40 @@ test('curomo drill: the Snag box (slot 2) only completes on a Snag hit, not on t
   expect(errors).toEqual([]);
 });
 
+test('hero panel: Details then Practise opens the drill for that hero', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.locator('.heroTile', { hasText: 'Curomo' }).click();
+  const details = page.locator('details.heroDetails').first();
+  await details.locator('summary.heroDetailsTitle').click();
+  await expect(details).toHaveAttribute('open', '');
+  // Practise sits inside the nested "Learn this hero" disclosure.
+  await details.locator('summary.heroLessonTitle').click();
+  await details.locator('.heroPractise').click();
+  await expect(page).toHaveURL(/#tutorial\?hero=curomo$/);
+  await waitForArena(page);
+  await page.evaluate(PAST_BANNER);
+  await expect(page.locator('#tutorialTitle')).toContainText('Drill 1');
+  expect(errors).toEqual([]);
+});
+
+test('curomo drill: one Snag hit completes only the Snag step (exactly one step advances, Super stays pending)', async ({ page }) => {
+  await open(page, 'curomo');
+  const title = page.locator('#tutorialTitle');
+  const hit = async (key: string): Promise<void> => {
+    await page.evaluate('window.__TTE__.arena.place(0, 1200, 380, 0)');
+    await page.keyboard.down(key);
+    await page.evaluate('window.__TTE__.arena.stepLive(10)');
+    await page.keyboard.up(key);
+    await page.evaluate('window.__TTE__.arena.stepLive(80)');
+  };
+  await hit('Digit1');
+  await expect(title).toContainText('Drill 2: Snag');
+  await hit('Digit2');
+  await expect(title).toHaveText(/^Drill 3: Super/);
+  await expect(title).not.toContainText('Drill 4');
+});
+
 test('an unknown hero slug falls back to the plain lessons', async ({ page }) => {
   await open(page, 'nobody');
   await expect(page.locator('#tutorialTitle')).toContainText('Lesson 1');
