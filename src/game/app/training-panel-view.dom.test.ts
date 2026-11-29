@@ -54,6 +54,46 @@ describe('trainingPanel', () => {
     p.setCombo({ hits: 3, damage: 20.6 });
     expect(btn(p.root, 'combo').textContent).toBe('Combo: 3 hits, 21 damage');
   });
+  describe('clip rows', () => {
+    const withClip = () => {
+      const onClipRequest = vi.fn();
+      const p = trainingPanel({ initial: DEFAULT_TRAINING_PANEL, onChange: vi.fn(), onReset: vi.fn(), onClipRequest });
+      return { p, onClipRequest };
+    };
+    it('are absent without onClipRequest', () => {
+      const { p } = make();
+      expect(p.root.querySelector('[data-row=clipStatus]')).toBeNull();
+      expect(p.root.querySelector('[data-row=clipRecord]')).toBeNull();
+    });
+    it('empty slot shows status and a record button', () => {
+      const { p, onClipRequest } = withClip();
+      expect(btn(p.root, 'clipStatus').textContent).toBe('Dummy clip: none');
+      expect(p.root.querySelector('[data-row=clipClear]')).toBeNull();
+      btn(p.root, 'clipRecord').click();
+      expect(onClipRequest).toHaveBeenCalledWith('record');
+    });
+    it('recording shows a stop button', () => {
+      const { p, onClipRequest } = withClip();
+      p.setClipSlot({ phase: 'recording' });
+      expect(btn(p.root, 'clipStatus').textContent).toBe('Dummy clip: recording...');
+      expect(p.root.querySelector('[data-row=clipRecord]')).toBeNull();
+      btn(p.root, 'clipStop').click();
+      expect(onClipRequest).toHaveBeenCalledWith('stop');
+    });
+    it('ready shows length, re-record and clear', () => {
+      const { p, onClipRequest } = withClip();
+      p.setClipSlot({ phase: 'ready', ticks: 100 });
+      expect(btn(p.root, 'clipStatus').textContent).toBe('Dummy clip: 100f (2.0s)');
+      btn(p.root, 'clipClear').click();
+      expect(onClipRequest).toHaveBeenCalledWith('clear');
+      btn(p.root, 'clipRecord');
+    });
+    it('shows no banned words', () => {
+      const { p } = withClip();
+      p.setClipSlot({ phase: 'ready', ticks: 50 });
+      expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+    });
+  });
   it('shows no banned player words', () => {
     const { p } = make();
     expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);

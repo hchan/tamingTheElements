@@ -1,5 +1,8 @@
 import {
   applyTrainingPanelAction,
+  clipSlotText,
+  type ClipSlot,
+  EMPTY_CLIP_SLOT,
   frameDataText,
   type FrameData,
   trainingPanelRows,
@@ -20,12 +23,18 @@ export interface TrainingPanelHandle {
   setFrameData(fd: (FrameData & { readonly label?: string }) | undefined, team?: number): void;
   /** Show the live or last finished combo (undefined clears it). */
   setCombo(c: ComboReadout | undefined): void;
+  /** Show the dummy clip slot (only rendered when `onClipRequest` was given). */
+  setClipSlot(slot: ClipSlot): void;
 }
+
+export type ClipRequest = 'record' | 'stop' | 'clear';
 
 export interface TrainingPanelOptions {
   readonly initial: TrainingPanelState;
   readonly onChange: (state: TrainingPanelState) => void;
   readonly onReset: () => void;
+  /** Presence enables the clip rows; the caller owns the recorder and answers with `setClipSlot`. */
+  readonly onClipRequest?: (request: ClipRequest) => void;
 }
 
 const pressAction = (row: TrainingPanelRow): TrainingPanelAction =>
@@ -44,6 +53,26 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
   let frameData: (FrameData & { readonly label?: string }) | undefined;
   let foeFrameData: (FrameData & { readonly label?: string }) | undefined;
   let combo: ComboReadout | undefined;
+  let clip: ClipSlot = EMPTY_CLIP_SLOT;
+
+  function clipRows(): HTMLElement[] {
+    const request = o.onClipRequest;
+    if (!request) return [];
+    const p = el('div', 'trainingClip', clipSlotText(clip));
+    p.dataset.row = 'clipStatus';
+    p.setAttribute('role', 'status');
+    const toggle = clip.phase === 'recording'
+      ? { id: 'clipStop', label: 'Stop recording', req: 'stop' as const }
+      : { id: 'clipRecord', label: 'Record dummy', req: 'record' as const };
+    const buttons = [toggle, ...(clip.phase === 'ready' ? [{ id: 'clipClear', label: 'Clear clip', req: 'clear' as const }] : [])].map((c) => {
+      const b = el('button', 'trainingRow', c.label);
+      b.type = 'button';
+      b.dataset.row = c.id;
+      b.addEventListener('click', () => { request(c.req); });
+      return b;
+    });
+    return [p, ...buttons];
+  }
 
   function render(): void {
     const active = document.activeElement;
@@ -61,6 +90,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
       frameLine(frameData, 'frameData', ''),
       ...(foeFrameData ? [frameLine(foeFrameData, 'frameDataFoe', 'Foe ')] : []),
       comboLine(),
+      ...clipRows(),
     );
   }
 
@@ -100,6 +130,10 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
     },
     setCombo(c) {
       combo = c;
+      render();
+    },
+    setClipSlot(slot) {
+      clip = slot;
       render();
     },
   };
