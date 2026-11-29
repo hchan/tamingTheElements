@@ -10,7 +10,7 @@ test('Help lists the Sky lesson without banned words', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
-  const sky = page.locator('.helpSteps li', { hasText: 'Sky.' });
+  const sky = page.locator('.helpSteps li', { hasText: /^Sky\./ });
   await expect(sky).toBeVisible();
   await expect(sky).toContainText('SKY badge');
   await expect(sky).not.toContainText(/classic|arcade|ruleset|capture/i);
