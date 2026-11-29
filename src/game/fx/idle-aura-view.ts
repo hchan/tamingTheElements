@@ -34,7 +34,7 @@ const STRIKE_LOG_MAX = 64;
 /** The pure parts are sized for a faint accent; at the real 160 px hero they need a lift to read (size x2.8, alpha x3.2). */
 const SIZE_BOOST = 3.8;
 const ALPHA_BOOST = 5;
-/** Line shapes (licks, arcs, cracks, sheen) get the same lift: alpha x2.4 and a thicker stroke. */
+/** Line shapes (arcs, cracks, sheen) get the same lift: alpha x2.4 and a thicker stroke. */
 const LINE_BOOST = 2.4;
 /**
  * Per-hero luminous halo (a soft additive glow of the element's light behind the body): the one thing that must read at phone
@@ -53,8 +53,8 @@ export function haloAlpha(element: string, pulse: number, amount: number, dim: n
 const MAX_HALOS = 4;
 /** Per-tick movement (px) under which a hero counts as standing (pose-math STAND_SPEED 20 px/s at 50 Hz). */
 const STAND_STEP = 0.4;
-/** Parts drawn flatter than tall (ground shapes). */
-const FLAT: Readonly<Record<string, number>> = { puddle: 0.3, ripple: 0.3, kick: 0.5, dust: 0.5 };
+/** Parts drawn flatter than tall (ground shapes), or taller than wide (flame tongues). */
+const FLAT: Readonly<Record<string, number>> = { flame: 2.2, puddle: 0.3, ripple: 0.3, kick: 0.5, dust: 0.5 };
 /** Earth cracks: a dark burnt-umber core with an amber edge. */
 const CRACK_CORE = 0x6a4a20;
 const CRACK_EDGE = 0xe0a030;
@@ -137,7 +137,7 @@ interface Slot {
   sprite: string;
 }
 
-const KIND_FRONT = [true, true, false, false, false]; // lick, arc in front; crack, sheen, sonar behind
+const KIND_FRONT = [true, true, false, false, false]; // arc in front; crack, sheen, sonar behind
 
 export function mountIdleAuraView(
   arena: Phaser.Scene,
@@ -286,7 +286,7 @@ export function mountIdleAuraView(
       const y1 = LINES[o + 1] ?? 0;
       const x2 = LINES[o + 2] ?? 0;
       const y2 = LINES[o + 3] ?? 0;
-      const col = kind === LineKind.crack ? COLOR_OF[2] ?? 0 : COLOR_OF[kind === LineKind.lick ? 0 : kind === LineKind.sheen ? 3 : 1] ?? 0;
+      const col = kind === LineKind.crack ? COLOR_OF[2] ?? 0 : COLOR_OF[kind === LineKind.sheen ? 3 : 1] ?? 0;
       const crack = kind === LineKind.crack;
       if (contrastNow) g.lineStyle(4, 0x000000, 0.5 * a).lineBetween(x1, y1, x2, y2);
       else if (crack) g.lineStyle(12, CRACK_EDGE, a * 0.3).lineBetween(x1, y1, x2, y2);

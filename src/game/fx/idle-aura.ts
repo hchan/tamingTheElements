@@ -29,6 +29,13 @@ function fireParts(look: IdleLook, b: Box, c: IdleCtx, out: IdlePart[], start: n
       i = put(out, i, cap, b.x + (0.25 + 0.5 * hash01(k, s + 21)) * b.w, b.y + (0.3 + 0.5 * hash01(k, s + 22)) * b.h, 3 * sc + 1, a, 0, 'ember', SEAM, true, front);
     }
   }
+  for (let k = 0, nF = count(4, c, b, 2); k < nF; k++) {
+    const top = k >= 2;
+    const fl = c.reduced ? 0.5 : tri(t / (18 + 7 * k) + hash01(k, s + 100));
+    const lean = c.reduced ? 0 : (tri(t / (30 + 5 * k) + hash01(k, s + 101)) - 0.5) * 0.5;
+    const base = b.y + (top ? 0.14 : 0.34) * b.h;
+    i = put(out, i, cap, b.x + (top ? (k === 2 ? 0.4 : 0.6) : k === 0 ? 0.1 : 0.9) * b.w, base - (0.08 + 0.05 * fl) * b.h, (0.08 + 0.03 * fl) * b.w, (top ? 0.1 : 0.14) * (0.7 + 0.3 * fl) * inten, lean, 'flame', EMBER, true, front);
+  }
   const nE = count(6, c, b, 3);
   for (let k = 0; k < nE; k++) {
     const l = life(k, s, t, 80, 140, c.reduced);
@@ -232,7 +239,7 @@ function seg(lines: Float32Array, n: number, cap: number, x1: number, y1: number
 }
 
 /**
- * Writes this hero's line shapes (licks, arcs, cracks, sheen, sonar ring) into `lines` from segment `start` and returns how
+ * Writes this hero's line shapes (arcs, cracks, sheen, sonar ring) into `lines` from segment `start` and returns how
  * many segments it wrote. Alphas are final (intensity applied), strikes at most 0.55.
  */
 export function idleLines(look: IdleLook, b: Box, c: IdleCtx, lines: Float32Array, start: number): number {
@@ -248,22 +255,7 @@ export function idleLines(look: IdleLook, b: Box, c: IdleCtx, lines: Float32Arra
   const by = b.y + b.h;
   let n = start;
 
-  if (el === 'fire') {
-    const nL = count(4, c, b, 2);
-    for (let k = 0; k < nL; k++) {
-      const crown = k >= 2;
-      const bx = b.x + (crown ? (k === 2 ? 0.4 : 0.6) : k === 0 ? 0.15 : 0.85) * b.w;
-      const base = b.y + (crown ? 0.12 : 0.32) * b.h;
-      const bw = b.w * 0.2;
-      const flick = c.reduced ? 0.5 : tri(t / (18 + 7 * k) + hash01(k, s + 100));
-      const th = (0.22 + 0.12 * flick) * b.h;
-      const tx = bx + (c.reduced ? 0 : (tri(t / (30 + 5 * k) + hash01(k, s + 101)) - 0.5) * bw * 0.8);
-      const a = (crown ? 0.28 : 0.4) * (0.7 + 0.3 * flick) * inten;
-      n = seg(lines, n, cap, bx - bw / 2, base, tx, base - th, a, LineKind.lick);
-      n = seg(lines, n, cap, tx, base - th, bx + bw / 2, base, a, LineKind.lick);
-      n = seg(lines, n, cap, bx + bw / 2, base, bx - bw / 2, base, a * 0.6, LineKind.lick);
-    }
-  } else if (el === 'air') {
+  if (el === 'air') {
     if (!c.reduced && c.strike >= 0 && caps.bolts > 0) {
       const a = 0.5 * Math.min(1, inten) * (1 - c.strike / 6);
       const nB = Math.min(caps.bolts, hash01(c.strike, s + 110) < 0.5 ? 1 : 2);
