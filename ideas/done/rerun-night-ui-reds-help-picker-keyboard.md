@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -14,3 +14,5 @@ Do: `corepack pnpm e2e -- <the four specs>` through the router; for each red, fi
 Files: tests/e2e/help-controls.spec.ts, tests/e2e/hero-unselect.spec.ts, tests/e2e/keyboard.spec.ts, tests/e2e/picker-bar.spec.ts (read; edit only what a red needs). Do not touch tools/ci/known-red.json (shared, claimed elsewhere).
 Sim-blocked: no
 Shared files: none
+
+Progress: 2026-11-29 all four specs already green on main 889d695 (39 passed, 0 failed, PC short lane job 20261129-145343-short-0c0e30). No fix needed.
