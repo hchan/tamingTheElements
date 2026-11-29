@@ -1,6 +1,6 @@
 ---
 status: idea
-triaged: real (large, subjective feel; most items done, 3 small leftovers, needs human real-time look)
+triaged: owner-look (renderer side done and verified against main 2026-11-29; only a human real-time look remains)
 added: 2026-11-14
 ---
 
@@ -129,3 +129,9 @@ Still open here: ember/shard hit layer, human real-time look.
 ### Progress (2026-11-29, defender debris)
 
 Ember/shard hit layer done (presentation only): on every non-reduced hit the VICTIM sheds 2/4/6/8 pieces of its own element (fire embers rise, water droplets fall, earth rock chips drop, air wisps hang, void violet shards) thrown along the blow, under the attacker's contact mark. Pure maths `src/game/fx/hit-debris.ts` (fixed direction table, no RNG), Graphics layer `hit-debris-view.ts`, `FxSink.debris` called from `EventFx` with the victim's element; none under reduced motion; held while paused. Unit tests `hit-debris.test.ts`. Shot via `headless-fixed-tick-shots.spec.ts` (moved from the deleted hit-burst spec; its light-hit case, 140 px gap too far, was dropped, not carried over) (lavax vs fiara, `.scratch/hit-debris/`). Still open: (a) attacker-displacement assertion in hit-feel-capture, (b) FIGHT! under the super effect, human real-time look. Stays in brainstorm.
+
+## Open list (2026-11-29, owner-look)
+
+Renderer side is done: streaks, hit-stop, recoil, lunge, shake, pop merge, ghost bar, chip depth, ember/shard debris, FIGHT! yielding to supers, and the attacker-displacement assertion (`tests/e2e/hit-feel-capture.spec.ts`). The old "attacker does not move / attacker-displacement" item is stale and dropped (lunge is implemented and asserted).
+
+Only open item: an owner look at real-time plain-hit feel in a live headless-free session (SwiftShader frame times hide the 40-120 ms hold, so stills cannot judge it). Kept here as owner-look; close it when the owner signs off.
