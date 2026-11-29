@@ -1,12 +1,12 @@
 {
  "glimmaw_victory": {
-  "approved": "out/r971-glimmaw-vic_60160_d0.35.png",
+  "approved": "glimmaw_win.png",
   "reviewer": "art-director",
-  "date": "2026-11-23",
+  "date": "2026-11-29",
   "beats_shipped": true,
   "facing": "right",
-  "note": "same turtle as matte 96303; head raised, full body, flat grey bg",
-  "source": "r971-glimmaw-vic_60160_d0.35.png"
+  "note": "seal-turtle matte 96303 (unwarped, 4.2/5), replaces the rejected angler-fish still; source has no alpha, keyed by victory-key.py",
+  "source": "glimmaw_win.png"
  },
  "brazgor_victory": {
   "approved": "brazgor_win.png",
