@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # e2e via the job server: short lane with a max queue wait
 
-Slice 1 of [e2e-on-the-job-server](../brainstorm/e2e-on-the-job-server.md). Today `viaQueue` in `tools/ci/e2e-route-remote.ts` is true only for the
+Slice 1 of [e2e-on-the-job-server](./e2e-on-the-job-server.md). Today `viaQueue` in `tools/ci/e2e-route-remote.ts` is true only for the
 full lane (`TTE_E2E_VIA_QUEUE=1`), and `routeQueued` in `tools/ci/e2e-route.ts` skips the probe, the wait and the Mac.
 
 ## Goal
