@@ -32,6 +32,7 @@ vi.mock('../boot/phaser-config', () => ({
 vi.mock('@core/lazy-index', () => ({
   validateReplay: (r: unknown) => (h.validate ? h.validate(r) : { ok: true, value: r }),
   parseReplayChecked: (t: string) => (h.parse ? h.parse(t) : { ok: true, value: JSON.parse(t) as unknown }),
+  serializeReplay: (r: unknown) => JSON.stringify(r),
   setupFromHeader: (hd: unknown) => ({ fromHeader: hd }),
 }));
 
@@ -171,6 +172,31 @@ describe('replay viewer screen', () => {
     toggle.click();
     expect($('inputDisplay').hidden).toBe(false);
     expect($('inputList1').textContent).toBe('→ A×2·×2');
+  });
+
+  it('copies the open replay as share text and loads it back from pasted text', async () => {
+    const writes: string[] = [];
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { writes.push(t); return Promise.resolve(); } }, configurable: true });
+    mount();
+    $('replayCopyText').click();
+    expect($('replayStatus').textContent).toBe('Open a replay first.');
+    await chooseFile(JSON.stringify(replayOf(SIM_VERSION, 77)));
+    $('replayCopyText').click();
+    await flush();
+    expect($('replayStatus').textContent).toBe('Replay text copied.');
+    expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
+
+    const paste = $<HTMLTextAreaElement>('replayPaste');
+    paste.value = writes[0] ?? '';
+    $('replayLoadText').click();
+    await flush();
+    expect(h.created).toHaveLength(2);
+    expect((h.created[1]?.launch.playback?.replay.header as { tickCount: number }).tickCount).toBe(77);
+
+    paste.value = 'nonsense';
+    $('replayLoadText').click();
+    expect($('replayStatus').textContent).toBe('Not replay text.');
+    expect(h.created).toHaveLength(2);
   });
 
   it('ignores an empty file selection', async () => {

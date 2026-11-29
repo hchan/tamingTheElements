@@ -1,0 +1,30 @@
+/** Copy-text sharing for replays: the same JSON as the .replay.json file, wrapped so it survives chat apps. */
+export const SHARE_PREFIX = 'TTE-REPLAY1:';
+
+/** Wraps serialized replay JSON as one line of copyable text. */
+export function encodeShareText(json: string): string {
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return SHARE_PREFIX + btoa(bin);
+}
+
+export type ShareDecode = { readonly ok: true; readonly json: string } | { readonly ok: false; readonly message: string };
+
+/**
+ * Turns pasted text back into replay JSON. Accepts the share text or a raw .replay.json body; the result still goes
+ * through parseReplayChecked and the playback hash verification, so a damaged paste is rejected there.
+ */
+export function decodeShareText(text: string): ShareDecode {
+  const t = text.trim();
+  if (t === '') return { ok: false, message: 'Paste replay text first.' };
+  if (t.startsWith('{')) return { ok: true, json: t };
+  if (!t.startsWith(SHARE_PREFIX)) return { ok: false, message: 'Not replay text.' };
+  try {
+    const bin = atob(t.slice(SHARE_PREFIX.length).replace(/\s+/g, ''));
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    return { ok: true, json: new TextDecoder('utf-8', { fatal: true }).decode(bytes) };
+  } catch {
+    return { ok: false, message: 'Replay text is damaged.' };
+  }
+}
