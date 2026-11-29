@@ -161,3 +161,47 @@ test('a chained combo on the idle foe shows the counter clear of the lesson card
   expect(overlap, `the combo counter ${JSON.stringify({ x: k.x, y: k.y, w: k.w, h: k.h })} overlaps the lesson card ${JSON.stringify(p)}`).toBe(false);
   expect(errors).toEqual([]);
 });
+
+// Mid-arena the lesson card spans the foe's head, so the anchored counter cannot clear it; it takes the band slot (full alpha, beside the card) instead of staying faint under it.
+test('a chained combo mid-arena puts the counter in the band slot, not stuck under the lesson card', async ({ page }) => {
+  test.slow();
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  await expect(page.locator('#tutorialCard')).toBeVisible();
+  const hits = await page.evaluate<number>(`(async () => {
+    const a = window.__TTE__.arena;
+    const raf = () => new Promise((r) => requestAnimationFrame(r));
+    const [me, foe] = a.characters();
+    a.place(me.id, 700, 380, 0);
+    let n = 0;
+    for (let t = 0; t < 300 && n < 2; t++) {
+      a.place(foe.id, 780, 380, 4);
+      a.step(1, [t < 20 ? 64 : 32, 0]);
+      await raf();
+      const c = a.fx().comboBoxes.find((b) => b.team === 0);
+      n = c ? c.hits : 0;
+    }
+    return n;
+  })()`);
+  expect(hits, 'the idle tutorial foe was never chained to 2 hits').toBeGreaterThanOrEqual(2);
+  type Box = { x: number; y: number; w: number; h: number };
+  type Counter = Box & { mode: string; stuck: boolean; alpha: number };
+  await page.evaluate('window.__TTE__.arena.ageFx(true)');
+  let c: Counter | undefined;
+  for (let i = 0; i < 60; i++) {
+    await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    c = await page.evaluate<Counter | undefined>(`window.__TTE__.arena.fx().comboBoxes.find((b) => b.team === 0)`);
+    if (c?.mode === 'band') break;
+  }
+  await page.screenshot({ path: '.scratch/tutorial-combo-stuck-under-card/mid-arena.png' });
+  await page.evaluate('window.__TTE__.arena.ageFx(false)');
+  const k = c as Counter;
+  expect(k, 'no combo counter for team 0').toBeDefined();
+  const card = (await page.locator('#tutorialCard').boundingBox()) as { x: number; y: number; width: number; height: number };
+  const overlap = k.x < card.x + card.width && card.x < k.x + k.w && k.y < card.y + card.height && card.y < k.y + k.h;
+  expect(k.mode, `the counter stayed anchored (stuck) under the card: ${JSON.stringify(k)}`).toBe('band');
+  expect(k.alpha, 'the counter is faint').toBeGreaterThan(0.9);
+  expect(overlap, `the counter ${JSON.stringify(k)} overlaps the card ${JSON.stringify(card)}`).toBe(false);
+  expect(errors).toEqual([]);
+});
