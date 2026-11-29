@@ -187,7 +187,7 @@ OUT=$JOB/out
 PGID=$$
 mkdir -p "$OUT/test-results" "$OUT/fetch" "$BASE/locks"
 echo $$ > "$JOB/pgid"; cp "$JOB/pgid" "$JOB/pid"
-T0=$SECONDS; TQ=0; TS=0; TR=0; SAMPLER=0
+T0=$SECONDS; TQ=0; TS=0; TR=0; SAMPLER=0; HOLDING=0
 ${gate ? '' : 'export TTE_E2E_LOCAL=1\n'}export TMPDIR=$BASE/${lane.tmp}
 
 status() { # state rc result
@@ -203,7 +203,8 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   [ "$SAMPLER" -gt 0 ] && kill "$SAMPLER" 2>/dev/null
   [ -f "$JOB/killed-mem" ] && rc=93
   case $rc in 0) res=ok ;; 1) res=fail ;; esac
-  pkill -f -- "--user-data-dir=$TMPDIR" 2>/dev/null
+  # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
+  [ "$HOLDING" = 1 ] && pkill -f -- "--user-data-dir=$TMPDIR" 2>/dev/null
   status done "$rc" "$res"
   kill -TERM -- "-$PGID" 2>/dev/null
   exit "$rc"
@@ -220,6 +221,7 @@ until flock -w ${Math.min(60, waitSec)} 9; do
   echo "queued behind $(cat "$LOCK.holder" 2>/dev/null || echo unknown)"
   [ $((SECONDS - T0)) -ge ${waitSec} ] && { echo "PC busy: lock wait timed out"; fail 95; }
 done
+HOLDING=1
 echo ${id} > "$LOCK.holder"
 GW=$SECONDS
 while :; do
