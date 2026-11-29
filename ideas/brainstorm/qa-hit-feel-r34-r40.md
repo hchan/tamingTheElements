@@ -113,3 +113,15 @@ Already met, no code change needed:
 - r40 attacker-displacement assertion: the same spec already asserts the attacker's drawn x lunges toward the foe over `LUNGE_TICKS` (at least 4 px, never backwards) and that the defender recoils at least 10 px monotonically. So triage item (a) is done.
 - r39 items 4-6 (smaller tinted core, attacker lunge, light-hit camera nudge): present in src per the 2026-11-14 progress notes and the unit tests.
 Still open: FIGHT! text under the super effect, ember/shard hit layer, human real-time look.
+
+## Screenshot check (2026-11-28, headless real game)
+
+Setup: dev server on port 5417, headless Chromium via `.scratch/fight-text/shot.mjs`, `?hero=fiara&foe=rokcore&manual=1&seed=7`,
+`__TTE__.arena.setMeter(0, 1000)`, stepped to tick 90, then `step(1, [1<<13, 0])` (the super command bit) and one screenshot per
+tick 88-101 (`.scratch/fight-text/t88.png` .. `t101.png`; the sim is stepped one tick per frame, so the numbers are +1 vs the plan).
+
+Result: FIGHT! is NOT covered or drawn under the super effect. Ticks 88-91 show FIGHT! clean (t91 is the cast tick, the burst has
+not drawn yet). From t92 FIGHT! is gone and the PHOENIX RISE cut-in band (y 120-260) plus the burst shows alone, and no FIGHT!
+text appears again through t101. That is the designed behaviour: `fightYields` (qa-r43) drops the FIGHT! banner when a super cuts in,
+pinned by `src/game/hud/banner-lanes.test.ts`. The "FIGHT! text under the super effect" item is therefore closed; no code change.
+Still open here: ember/shard hit layer, human real-time look.
