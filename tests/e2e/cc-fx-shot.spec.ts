@@ -35,7 +35,21 @@ for (const c of CASES) {
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     const ids = await page.evaluate<[number, number]>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); return [m.id, f.id]; })()`);
     if (c.status !== 0) await page.evaluate(`window.__TTE__.arena.grantStatus(${String(ids[1])}, ${String(c.status)}, ${String(c.hold ?? HOLD_TICKS)})`);
-    await page.evaluate(`window.__TTE__.arena.step(${String(c.after === undefined ? 12 : (c.hold ?? HOLD_TICKS) + c.after)})`);
+    if (c.after === undefined) {
+      // Same reason: the downed hold eases in over 4 view frames, so the last ticks go one frame each.
+      await page.evaluate(`window.__TTE__.arena.step(7)`);
+      for (let i = 0; i < 5; i++) {
+        await page.evaluate(`window.__TTE__.arena.step(1)`);
+        await frames(page);
+      }
+    } else {
+      // The CC view reads the tick once per frame: step the hold in one go, then the rise one tick (and frame) at a time so the beat is drawn.
+      await page.evaluate(`window.__TTE__.arena.step(${String(c.hold ?? HOLD_TICKS)})`);
+      for (let i = 0; i < c.after + 1; i++) {
+        await page.evaluate(`window.__TTE__.arena.step(1)`);
+        await frames(page);
+      }
+    }
     await frames(page);
     const p = await page.evaluate<{ heroes: { id: number; kind: string; parts: number; segs: number }[] }>(`window.__TTE__.arena.ccFx()`);
     const h = p.heroes.find((k) => k.id === ids[1]);
@@ -48,7 +62,7 @@ for (const c of CASES) {
     const k = box.width / 1280;
     const cx = box.x + (at.x + at.w / 2 - at.cam.scrollX) * at.cam.camZoom * k;
     const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
-    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 240), y: Math.max(0, cy - 190), width: 480, height: 260 } });
+    const body = await page.screenshot({ clip: { x: Math.max(0, cx - 260), y: Math.max(0, cy - 190), width: 640, height: 260 } });
     await test.info().attach(`cc-${c.name}`, { body, contentType: 'image/png' });
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
@@ -58,3 +72,37 @@ for (const c of CASES) {
     await page.evaluate(`window.__TTE__.settled()`);
   });
 }
+
+// Mid-rise tilt (long gate: visual, about 10 s): the drawn rotation, one view frame per tick, against the smoothstep ease from the downed tip.
+// The CC view reads the tick once per frame, so a burst `step(n)` would collapse the whole rise into its first frame; step one tick at a time.
+const RISE_TICKS = 10;
+const DOWNED_DEG = 75;
+const TILT_TOL_DEG = 1;
+test('downed rise tilt follows the smoothstep at 25/50/75 %', async ({ page }) => {
+  await page.goto(`${START}&ff=arcade,cc#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  const card = page.getByRole('button', { name: 'Got it' });
+  if (await card.isVisible()) await card.click();
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
+  const id = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); a.grantStatus(f.id, 12, ${String(RISE_HOLD)}); return f.id; })()`);
+  const degs: number[] = [];
+  for (let i = 0; i < RISE_HOLD + RISE_TICKS + 4; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    await frames(page);
+    const rot = await page.evaluate<number | undefined>(`window.__TTE__.arena.sheets().then((s) => s && s.characters.find((c) => c.id === ${String(id)})?.rotation)`);
+    degs.push(Math.round((Math.abs(rot ?? NaN) * 180) / Math.PI * 10) / 10);
+  }
+  // The last frame at the held tip is rise tick 0; ticks 2, 5 and 7 (20, 50, 70 %) are the whole-tick samples nearest 25/50/75 %.
+  const r0 = degs.lastIndexOf(DOWNED_DEG);
+  expect(r0).toBeGreaterThan(0);
+  for (const k of [2, 5, 7]) {
+    const fade = 1 - k / RISE_TICKS;
+    const want = DOWNED_DEG * fade * fade * (3 - 2 * fade);
+    expect(Math.abs((degs[r0 + k] ?? NaN) - want), `rise tick ${String(k)}: ${String(degs[r0 + k])} vs ${String(want)} deg`).toBeLessThanOrEqual(TILT_TOL_DEG);
+  }
+  expect(degs[r0 + RISE_TICKS]).toBe(0);
+  await page.evaluate(`window.__TTE__.settled()`);
+});
