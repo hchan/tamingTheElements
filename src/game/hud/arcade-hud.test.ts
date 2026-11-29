@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, COMBO_POP_SCALE, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
   SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
-  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, NUMBER_CALL_HOLD_MS, numberHeld, hudFrame, viewOfCamera,
+  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_TOP, NUMBER_POP_GAP, NUMBER_CALL_HOLD_MS, numberHeld, hudFrame, viewOfCamera,
 } from './arcade-hud';
 import { dashSegments } from './bars';
 import { CHIP_Y, SLIM_BAR_Y, SLIM_LINE_MAX, SLIM_H, chipRect, slimBar } from './slim-hud';
@@ -299,6 +299,11 @@ describe('projectToHud', () => {
 describe('clearOfPops', () => {
   const frame = { x: 0, y: 0, w: 1280, h: 720 };
   const out = { x: 0, y: 0 };
+  it('never lifts above the HUD band when a full-height wall of pops stands in the way', () => {
+    const wall = { x: 0, y: 0, w: 1280, h: 700 };
+    const r = clearOfPops(600, 400, 30, 30, frame, [wall], 1, out);
+    expect(r.y).toBe(NUMBER_TOP + 30);
+  });
   const hits = (x: number, y: number, hw: number, h: number, r: { x: number; y: number; w: number; h: number }): boolean =>
     x + hw > r.x && x - hw < r.x + r.w && y > r.y && y - h < r.y + r.h;
   it('leaves a number alone when nothing touches it', () => {

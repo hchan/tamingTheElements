@@ -455,8 +455,9 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
     }
     if (!lifted) break;
   }
+  // Stay inside the frame: a tall stack of obstacles may not push the number above the HUD band (overlap beats leaving the frame).
   out.x = x;
-  out.y = y;
+  out.y = Math.max(y, NUMBER_TOP + h);
   return out;
 }
 
