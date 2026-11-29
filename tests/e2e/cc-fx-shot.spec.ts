@@ -63,7 +63,7 @@ for (const c of CASES) {
 const RISE_TICKS = 10;
 const DOWNED_DEG = 75;
 const TILT_TOL_DEG = 6;
-for (const t of [2, 5, 7]) {
+for (const t of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]) {
   test(`downed rise tilt after ${String(t)} of ${String(RISE_TICKS)} ticks`, async ({ page }) => {
     await page.goto(`${START}&ff=arcade,cc#arcade`);
     await page.getByLabel('Your race').selectOption('curomo');
