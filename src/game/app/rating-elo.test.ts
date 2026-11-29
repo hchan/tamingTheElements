@@ -44,7 +44,8 @@ describe('rating-elo', () => {
     let r = newRecord('2026-S3');
     r = recordMatch(r, '2026-S3', 1500, 'win');
     r = recordMatch(r, '2026-S3', 1500, 'loss');
-    expect(r).toMatchObject({ wins: 1, losses: 1, rating: 1500 });
+    // 1516 after the win, then 1516 + 32 * (0 - 0.523) rounds to 1499
+    expect(r).toMatchObject({ wins: 1, losses: 1, rating: 1499 });
     r = recordMatch({ ...r, rating: 1700 }, '2026-S4', 1600, 'win');
     expect(r.season).toBe('2026-S4');
     expect(r.wins).toBe(1);
