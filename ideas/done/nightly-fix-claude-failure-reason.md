@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 ---
 
@@ -23,3 +23,7 @@ The 2026-11-29 02:00 fix job stopped with `claude failed (exit 1); stopping, not
 ## Follow-ups
 
 - If the silent failure repeats, read the new file first; consider dropping the `Write(...)` deny rules (the CLI says Edit rules cover them).
+
+## Findings: already shipped
+
+Merged as 574f8b226 (6e7e6e911). Verified 2026-11-29.

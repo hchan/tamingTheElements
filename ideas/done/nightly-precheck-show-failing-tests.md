@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: small
@@ -12,3 +12,7 @@ size: small
 Work: in tools/ci/nightly-precheck.ts keep the first failing stage name and the lines containing FAIL/Error (about 15 lines) instead of the plain tail, and print them in nightly-status.ts. Test with a sample log (passes then one failure).
 
 Files: tools/ci/nightly-precheck.ts, tools/ci/nightly-status.ts, a test.
+
+## Findings: already shipped
+
+Shipped by bf74efdbd: `failureLines` in tools/ci/nightly-precheck.ts keeps failure lines (colour codes stripped) instead of the plain tail. Verified 2026-11-29.
