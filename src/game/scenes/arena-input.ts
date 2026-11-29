@@ -26,6 +26,8 @@ export interface ArenaInputContext {
   readonly arcade: boolean;
   /** An online match: no Escape pause, no button (a shared match cannot be paused by one side). */
   readonly online: boolean;
+  /** The team the local player controls (LockstepSession.side online; 0 otherwise). Their action bar, clock and bench are this team's. */
+  readonly side?: 0 | 1;
   readonly swapNotice: () => SwapFeedback | undefined;
   readonly audio: () => { audio: { handleInputEffect(e: { kind: 'toggleMute' }): void } } | undefined;
   readonly togglePause: () => void;
@@ -61,7 +63,7 @@ function createPlayerOne(ctx: ArenaInputContext): KeyboardAgent {
     arcade,
     tabRun: true, // bare Tab on the page or canvas is Run (Player 1 only; docs/ACCESSIBILITY.md)
     // A swap sent on a tick where the game clock stood still (hit-stop, KO slow motion) is sent again on the next one.
-    clock: () => view.actionBar(0)?.tick ?? 0,
+    clock: () => view.actionBar(ctx.side ?? 0)?.tick ?? 0,
     onSwap: (swaps) => { ctx.swapNotice()?.noteSwap(swaps); },
     onAction: (bits) => { ctx.swapNotice()?.noteAction(bits); },
     onEffect: (e) => {
@@ -110,7 +112,7 @@ function createActionBar(ctx: ArenaInputContext, keyboard: KeyboardAgent): Actio
       ctx.clicks.push(cmd);
       keyboard.press(cmd);
     },
-    0,
+    ctx.side ?? 0,
     labels,
     true,
     arcade ? () => screenBox(scene) : undefined,
@@ -133,7 +135,7 @@ export function mountArenaInput(ctx: ArenaInputContext): ArenaInput {
   const pauseDialog = createPause(ctx);
   if (tester) {
     cleanups.push(
-      tester.session.attachArena({ cheat: (c) => { ctx.cheat(c); }, bench: () => benchRows(world, 0), arcade: world.state.arcade.length > 0 }),
+      tester.session.attachArena({ cheat: (c) => { ctx.cheat(c); }, bench: () => benchRows(world, ctx.side ?? 0), arcade: world.state.arcade.length > 0 }),
     );
   }
   const live = createLiveRegion();
