@@ -26,6 +26,7 @@
     "pc:probe": "tsx tools/ci/pc-probe.ts",
     "pc:gate": "tsx tools/ci/pc-gate.ts",
     "worktree:prune": "tsx tools/dev/worktree-prune.ts",
+    "agents:quiet": "tsx tools/dev/quiet-agents.ts",
     "gpu:submit": "tsx tools/gpu-queue/jobs.ts submit",
     "gpu:status": "tsx tools/gpu-queue/jobs.ts status",
     "gpu:list": "tsx tools/gpu-queue/jobs.ts list",
