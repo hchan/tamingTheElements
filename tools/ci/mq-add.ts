@@ -2,7 +2,7 @@
  * Merge-queue add helper: `pnpm exec tsx tools/ci/mq-add.ts <branch> "<subject>" [--slug <slug>] [--files a,b] [--fix] [--cleanup]`.
  * Prints `queued <branch>`, runs `pnpm merge:queue`, prints `rc <n>`, and on rc 0 releases the pool claim
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
- * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3;
+ * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
  * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
  */
@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, waitForResult } from './mq-wait-pure';
 
 export const EXIT_SCRATCH = 2;
@@ -17,6 +18,8 @@ export const EXIT_USAGE = 64;
 export const EXIT_NO_COMMITS = 3;
 export const EXIT_LINT = 4;
 export const EXIT_NOTE_ONLY = 5;
+/** Main checkout is not on main; distinct from merge:queue rc 7 (reverted on a new red) and the runner log rcs. */
+export const EXIT_HEAD_NOT_MAIN = 65;
 
 export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number }
 
@@ -59,13 +62,21 @@ export interface MqDeps {
   diff: (branch: string) => string[];
   /** Commits the branch has ahead of main (`git rev-list --count main..<branch>`); 0 when missing. */
   ahead: (branch: string) => number;
+  /** Branch checked out in the main checkout (`git branch --show-current`); undefined skips the guard. */
+  head?: () => string;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
 }
 
 export function mqAdd(a: MqAddArgs, d: MqDeps): number {
+  const head = d.head?.();
+  if (head !== undefined && head !== 'main') {
+    d.log(`refused ${a.branch}: main checkout is on '${head || 'detached HEAD'}', not main`);
+    return EXIT_HEAD_NOT_MAIN;
+  }
   if (d.ahead(a.branch) === 0) {
+    d.log(skipLine(a.branch));
     d.log(`refused ${a.branch}: 0 commits ahead of main, commit first`);
     return EXIT_NO_COMMITS;
   }
@@ -116,6 +127,7 @@ const real: MqDeps = {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;
   },
+  head: () => spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(),
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs) => {
     const dir = join(homedir(), 'claudetmp');
