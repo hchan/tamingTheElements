@@ -26,7 +26,7 @@ Per hero n = 23 x 16 = 368 games, SE = sqrt(.44 x .56 / 368) = 2.6 pp. Raw JSON 
 
 - Re-measure rank 20 of 24 (abyssor 59.5 top, morblass 34.2 bottom). Inside the standing 2v2 bound (.35-.65) and 1.0 pp under the 45 % band edge (0.4 SE).
 - The two runs differ by 5.4 pp, 1.2 combined SE (4.4 pp): consistent with one true rate near 42 % plus sampling noise. The 38.6 reading was partly low luck.
-- Per-opponent (durrok wins-losses, 16 games each): 0-16 vs echo, wispera, ouroth, vortigal; 1-15 quarrak; 2-14 treenoc; 3-13 umbrel; 4-12 rokcore, zephra. 15-1 vs abyssor, 15-1 vs lavax, 14-2 vs sindarosa, brazgor, glimmaw, 14-2... Lopsided pairings (partner-dependent, fixed 2v2 partner per race) drive the spread, not a uniform weakness.
+- Per-opponent (durrok wins-losses, 16 games each): 0-16 vs echo, wispera, ouroth, vortigal; 1-15 quarrak; 2-14 treenoc; 3-13 umbrel; 4-12 rokcore, zephra. Best: 15-1 vs abyssor and lavax, 14-2 vs sindarosa, brazgor and glimmaw... Lopsided pairings (partner-dependent, fixed 2v2 partner per race) drive the spread, not a uniform weakness.
 
 **Verdict: noise (not a confirmed outlier).** Pooled 42.2 % is a mild low (1.3 SE under 45), within bounds, and the rank moved from 22 to 20. No retune warranted on this evidence.
 
