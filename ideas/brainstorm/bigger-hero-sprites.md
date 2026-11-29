@@ -21,3 +21,5 @@ Status: Arcade 2x scale and shadows shipped (hero-scale.ts); open: Classic 1.4x,
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Progress (2026-11-28, ideas hygiene): 91b1d63db shipped Arcade 2x scale and shadow. Remains: Classic 1.4x, hit-spark anchors, shadow tuning.
+
+Progress (2026-11-29): hit-spark/ring anchors in defence-view now use the drawn body (bodyAnchor in hero-scale.ts, tested). Remains: Classic 1.4x, shadow tuning.
