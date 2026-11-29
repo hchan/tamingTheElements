@@ -282,7 +282,7 @@ function main(): number {
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
     const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
-      return doneReason(r.slug, r.probe, git, existsSync, readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
+      return doneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
@@ -291,7 +291,7 @@ function main(): number {
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
-    const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync, readTop) !== undefined
+    const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
@@ -303,7 +303,7 @@ function main(): number {
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
     const shown = new Set(part.shown.map((c) => c.slug));
     const running = new Set([...claims.values()].map((c) => c.slug));
-    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync, readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
+    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
     return part.shown.length ? 0 : 1;
   }
