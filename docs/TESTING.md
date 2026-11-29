@@ -341,6 +341,18 @@ Line 1 is the verdict: **BLOCKED** (a new repeating red in a P0 or P1 test: fail
 and need no PC: `python3 -m unittest discover -s tools/gpu-queue` (also run by `tests/repo/gpu-ctl-py.test.ts`, skipped without
 python3) and `tests/repo/gpu-jobs-cli.test.ts` (fake ssh in `tests/repo/fixtures/fake-ssh.sh`). Full e2e can use it as raw jobs on the `cpu-full` lane (see "Routing e2e to the PC").
 
+## Verifying a red e2e fix
+
+The interactive form of "Fix means verified on main" (CLAUDE.md). Run every step through the e2e router and never rerun a red on the other machine.
+
+1. Classify on the unfixed base: 3 runs of the failing spec. 3 red is deterministic, mixed is a load flake, 3 green is not reproducible (report it, change nothing).
+2. Write a one-line root cause from the trace or the code before editing.
+3. The fix removes the cause: no `waitForTimeout`, no raw sleeps, no retries or `.skip`; wait on `__TTE__.settled()` or a state predicate.
+4. After the fix: `pnpm e2e -- <spec> --repeat-each=5` must be 5 of 5 green.
+5. Merge, then run the same specs 3 of 3 green on the merged main through the router.
+6. Cap 3 rounds (fix, 5 of 5, merge, 3 of 3), then report needs-human with each round's result. The nightly fix loop has no cap, see "Nightly loop stops".
+7. Copy every `e2e ran on:` line into the report; exits 89/94/95/96 are reported, not worked around.
+
 ## Optimistic CI and the PC gate
 
 With the opt-in switches in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md), builders run `pnpm check:builder` (targeted, load-capped) and `merge:queue`

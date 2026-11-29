@@ -146,6 +146,7 @@ export function buildPrompt(f: Failure, round: number, previous: string): string
     previous ? `Your previous attempt did not turn it green. Router output of the re-run:\n${previous}` : '',
     'Find the cause (test timing or a missing wait, an app race, or a real regression) and make the smallest fix in the test or in src/ outside src/core.',
     'Hard stops: never edit src/core, tests/fixtures (goldens, baselines), SIM_VERSION, tools/**, tests/repo/**, eslint/tsconfig/playwright/vitest/depcruise config, docs/REPO-MAP.md, the asset manifest, package.json, lockfiles, .claude, .github or anything credential-like. If the fix needs one of those, change nothing and answer needs-human.',
+    'Verify protocol (docs/TESTING.md "Verifying a red e2e fix"): state a one-line root cause before editing, and remove the cause (no waitForTimeout, no raw sleeps); the harness does the re-runs.',
     'You have file tools only (no shell). Do not edit known-red.json or add .skip/.fixme/.only/test.fail/retries; the harness commits, runs the checks and re-runs the spec on the PC.',
     'If you judge it a one-off environment flake (no code change is justified), change nothing and say so.',
     'End your answer with exactly one line: TRIAGE: {"verdict":"fixed|flaky|needs-human","reason":"<one sentence>"}',
