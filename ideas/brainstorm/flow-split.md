@@ -3,8 +3,10 @@ status: idea
 added: 2026-11-29
 ---
 
-# Split src/game/app/flow.ts below 450 lines
+# Split flow.ts (494 lines)
 
-Move-only split: put the constants and pure helpers into a helper beside flow-kit.ts and re-export them from the old module so imports stay unchanged. Add a test that the re-exports equal the new module's exports. Existing tests stay green; no behaviour change. Source: ~/claudetmp/plans/s-slices-3.md (planner 2026-11-29, line counts 483-500, no prior split commit).
+sim: no | size: small | render-only
 
-Acceptance: file under 450 lines, gate:fast green. Claim docs/REPO-MAP.md first if a new file must be listed there.
+Move screen helpers from src/game/app/flow.ts into a new file beside flow-kit.ts and re-export. flow.test.ts unchanged; run the dom flow tests.
+
+Acceptance: move-only, re-exports keep imports, file under 450 lines, existing tests unchanged plus a re-export identity check, gate:fast green. No REPO-MAP edit unless a test requires it.

@@ -3,8 +3,10 @@ status: idea
 added: 2026-11-29
 ---
 
-# Split src/game/fx/idle-aura.ts below 450 lines
+# Split idle-aura.ts (486 lines)
 
-Move-only split: put the constants and pure helpers into a pure look-helper module and re-export them from the old module so imports stay unchanged. Add a test that the re-exports equal the new module's exports. Existing tests stay green; no behaviour change. Source: ~/claudetmp/plans/s-slices-3.md (planner 2026-11-29, line counts 483-500, no prior split commit).
+sim: no | size: small | render-only
 
-Acceptance: file under 450 lines, gate:fast green. Claim docs/REPO-MAP.md first if a new file must be listed there.
+Move the remaining pure look helpers from src/game/fx/idle-aura.ts (schedule already split in b2eedef83) into a new idle-aura-look.ts and re-export.
+
+Acceptance: move-only, re-exports keep imports, file under 450 lines, existing tests unchanged plus a re-export identity check, gate:fast green. No REPO-MAP edit unless a test requires it.

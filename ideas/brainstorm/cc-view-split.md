@@ -3,8 +3,10 @@ status: idea
 added: 2026-11-29
 ---
 
-# Split src/game/fx/cc-view.ts below 450 lines
+# Split cc-view.ts (499 lines)
 
-Move-only split: put the constants and pure helpers into cc-view-parts.ts (check existing cc-fx-parts.ts/cc-share.ts names) and re-export them from the old module so imports stay unchanged. Add a test that the re-exports equal the new module's exports. Existing tests stay green; no behaviour change. Source: ~/claudetmp/plans/s-slices-3.md (planner 2026-11-29, line counts 483-500, no prior split commit).
+sim: no | size: small | render-only
 
-Acceptance: file under 450 lines, gate:fast green. Claim docs/REPO-MAP.md first if a new file must be listed there.
+Move pure helpers from src/game/fx/cc-view.ts into src/game/fx/cc-view-parts.ts (check cc-fx-parts and cc-share names first) and re-export. Add a re-export identity check in cc-view.test.ts; the size budget in tests may be lowered.
+
+Acceptance: move-only, re-exports keep imports, file under 450 lines, existing tests unchanged plus a re-export identity check, gate:fast green. No REPO-MAP edit unless a test requires it.
