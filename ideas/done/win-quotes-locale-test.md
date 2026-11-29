@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 added: 2026-11-29
 ---
 # Unit test for src/ui/screens/win-quotes-locale.ts
