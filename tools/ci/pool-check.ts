@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -179,9 +179,9 @@ export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (re
 }
 
 /** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
-export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass })[]): string {
+export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind })[]): string {
   if (ready) return ready;
-  const line = (c: string | { slug: string; cls: IdeaClass }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]`);
+  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}`);
   return candidates.length ? candidates.map(line).join('\n') : 'none';
 }
 
@@ -193,13 +193,13 @@ export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Cl
 /** Like brainstormCandidates, minus slugs `skip` rejects (done / ghost / sim-blocked), each with its class tag. */
 export function classedCandidates(
   top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean, skip: (slug: string) => boolean = () => false,
-): { slug: string; cls: IdeaClass }[] {
+): { slug: string; cls: IdeaClass; kind: BlockerKind }[] {
   const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
   const bs = names(join(top, 'ideas/brainstorm')).map((slug) => ({ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }));
   const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? '') }));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
 }
 
 const readOnMain =(rel: string): string | undefined => {
