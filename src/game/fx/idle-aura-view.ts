@@ -8,6 +8,7 @@ import {
   type IdleCtx, type IdleTier,
 } from './idle-aura';
 import { CELL, paintCell } from './idle-aura-paint';
+import { haloStyle } from './idle-halo';
 import { ELEMENT_COLORS } from './element-colors';
 import { hash01, mute } from './grim-fx';
 import { tri } from '../views/pose-anim';
@@ -40,11 +41,8 @@ const LINE_BOOST = 2.4;
  * Per-hero luminous halo (a soft additive glow of the element's light behind the body): the one thing that must read at phone
  * scale. Width/height as box multiples, peak alpha, and a bright element light (not the muted particle tint).
  */
-const HALO_W = 2.1;
-const HALO_H = 1.6;
 const HALO_ALPHA = 0.7;
-const HALO_COLOR: Readonly<Record<string, number>> = { fire: 0xff8a2c, air: 0xa8d0ff, earth: 0xd09030, water: 0x3f8cff, void: 0x9a6bff };
-/** Per-element scale on the halo alpha: the amber earth disc blends with the brown bodies (Treenoc, Rokcore) and reads as a ghost, so it is held near 0.55 absolute. */
+/** Per-element scale on the halo alpha: earth is a dark flat pall held near 0.55 absolute so it never reads as a ghost over the brown bodies. */
 export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.55 / 0.7 };
 /** Peak alpha of one hero's halo. Pure. */
 export function haloAlpha(element: string, pulse: number, amount: number, dim: number, highContrast: boolean): number {
@@ -182,6 +180,7 @@ export function mountIdleAuraView(
   let statusCount = 0;
   const haloData = new Float32Array(MAX_HALOS * 5); // x, y, w, h, alpha
   const haloColor: number[] = [0, 0, 0, 0];
+  const haloAdd: boolean[] = [true, true, true, true];
   const onStatus = (st: { id: number }): void => {
     if (STATUS_LOOKS[st.id] || AURAS.some((a) => a.status === st.id)) statusCount++;
   };
@@ -247,11 +246,13 @@ export function mountIdleAuraView(
       const o = nHalo * 5;
       const pulse = reducedNow ? 0.85 : 0.8 + 0.2 * tri(fracTick / 70 + hash01(0, s.salt));
       haloData[o] = box.x + box.w / 2;
-      haloData[o + 1] = box.y + box.h * 0.55;
-      haloData[o + 2] = box.w * HALO_W;
-      haloData[o + 3] = box.h * HALO_H;
+      const hs = haloStyle(look.element);
+      haloData[o + 1] = box.y + box.h * hs.cy;
+      haloData[o + 2] = box.w * hs.w;
+      haloData[o + 3] = box.h * hs.h;
       haloData[o + 4] = haloAlpha(look.element, pulse, look.amount, ctx.dim, contrastNow);
-      haloColor[nHalo] = HALO_COLOR[look.element] ?? 0xffffff;
+      haloColor[nHalo] = hs.color;
+      haloAdd[nHalo] = hs.add;
       nHalo++;
     }
     const p0 = nPart;
@@ -334,7 +335,8 @@ export function mountIdleAuraView(
       sh.setVisible(true).setPosition(haloData[o] ?? 0, (haloData[o + 1] ?? 0) + 4).setScale((haloData[o + 2] ?? 0) * 1.1 / CELL, (haloData[o + 3] ?? 0) * 1.1 / CELL)
         .setAlpha(Math.min(0.6, (haloData[o + 4] ?? 0) * 0.55));
       im.setVisible(true).setPosition(haloData[o] ?? 0, haloData[o + 1] ?? 0).setScale((haloData[o + 2] ?? 0) / CELL, (haloData[o + 3] ?? 0) / CELL)
-        .setAlpha(haloData[o + 4] ?? 0).setTint(haloColor[i] ?? 0xffffff);
+        .setAlpha(haloData[o + 4] ?? 0).setTint(haloColor[i] ?? 0xffffff).setBlendMode(haloAdd[i] ? ADD : 0);
+      if (!haloAdd[i]) sh.setVisible(false);
     }
 
     // Four passes keep the batches few: back normal, back additive, front normal, front additive.
