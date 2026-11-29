@@ -19,7 +19,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[3]
 PROV = ROOT / "tools/assets/victory-gen/provenance"
 HEROES = {
-    "glimmaw": "r971-glimmaw-vic_60160_d0.35.png",
+    "glimmaw": "glimmaw_win.png",
     "brazgor": "brazgor_win.png",
     "kindrel": "kindrel_win.png",
     "vortigal": "vortigal_win.png",

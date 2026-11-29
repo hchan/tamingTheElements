@@ -8,7 +8,7 @@ const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).
 
 // hero -> approved source file in PROV, its sha256, the installed still's sha256 (tools/assets/victory-gen/victory-key.py)
 const STILLS: Record<string, { src: string; srcSha: string; outSha: string; facing: string }> = {
-  glimmaw: { src: 'r971-glimmaw-vic_60160_d0.35.png', srcSha: 'c7199f4d1f28c33538c6e7a8cb13523e142178dcaa0b284dc75472829476a31d', outSha: '9c3445430f2dba2fccf56c066b6985a7fc856748d3705082299f0f605ff2e331', facing: 'right' },
+  glimmaw: { src: 'glimmaw_win.png', srcSha: '524a8865446ca84eab70651010cdd802fb06113c2d746ad22c2c4752e48ce477', outSha: '13616fa60964af9ceeff19dd03ccb25e4a23ca9cc99678486668d143503bf7a9', facing: 'right' },
   brazgor: { src: 'brazgor_win.png', srcSha: 'a308a1880391d951e6417f0e9fc93f20e434be6d28e6053bad93d5f01bd047cd', outSha: 'd1073fe8920618c0b124cdbb424415acb2a5c764e4e000efb027570e27993a13', facing: 'left' },
   kindrel: { src: 'kindrel_win.png', srcSha: 'dc168f538eb3443d0e8bda371794b15e92e746915f69875a4934c07522cef236', outSha: '20050092e3be3c14347a320b7c34ebe88aff7e3ae3c2b13ccdee612fbce44041', facing: 'right' },
   vortigal: { src: 'vortigal_win.png', srcSha: 'ac71f89b859aee9ae7984fd60768bcf8563f43f16f0f7386fcb52e0f069991d0', outSha: '14638ea39dd9703a22b31b7b59e321b2b21f1e58b5946abe52b31a9971ef144d', facing: 'right' },
