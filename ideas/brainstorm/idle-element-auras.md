@@ -37,3 +37,7 @@ Met by code and tests (no further work):
 Remaining follow-ups (art or rig work, not done here):
 - Per-hero idle motion beyond the element aura (dragon smoke and wing flex, tree sway and leaf drop, Wispera pulse) needs per-sprite rig frames or flags in `src/game/views/locomotion.ts`; the 12 roster24 heroes need rigs first (hero-rigs.md).
 - Owner look review of earth (pebbles, glowing cracks, moss) and water (caustics, droplets, wet sheen) against the starting points above; no art generated.
+
+## IA9 re-port (2026-11-29)
+
+IA8 flame tongues were already on main. IA9 earth halo ported onto main: `src/game/fx/idle-halo.ts` gives earth a dark, flat, normal-blend dust pall at the feet (fire, air, water, void keep the additive glow); main's amber crack edge and halo alpha pins are kept.
