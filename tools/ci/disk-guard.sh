@@ -91,6 +91,16 @@ act() {  # act <description> <command...>; on failure print WHY (the command's o
     fi
   else echo "would: $d"; fi
 }
+lock_state() {  # lock_state <lock reason text|empty>: "none" (not locked), "stale" (pid dead or unknown), "live" (pid alive)
+  local r=$1 pid
+  [ -n "$r" ] || { echo none; return; }
+  pid=$(printf '%s' "$r" | sed -n 's/.*(pid \([0-9][0-9]*\).*/\1/p')
+  if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then echo live; else echo stale; fi
+}
+lock_reason() {  # the lock line of worktree $1 after "locked" (a bare "locked" gives "-"), empty when not locked
+  git -C "$REPO" worktree list --porcelain | awk -v w="worktree $1" '$0==w{f=1;next} f&&/^$/{exit} f&&/^locked/{sub(/^locked ?/,""); print ($0==""?"-":$0); exit}'
+}
+if [ "$MODE" = lockstate ]; then lock_state "${2:-}"; exit 0; fi  # test only
 # `disk-guard.sh try <description> <command...>` runs one action as in mode go (for the failure-message test).
 if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; exit 0; fi
 if [ "$MODE" = go ]; then  # single instance
@@ -162,8 +172,10 @@ tier1() {
     fi
     idle "$p" && ! busy "$p" && clean "$p" || continue
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
-    git -C "$REPO" worktree list --porcelain | grep -A4 -xF "worktree $p" | grep -q '^locked' &&
-      echo "note: $p is locked (git worktree unlock needed)"
+    case "$(lock_state "$(lock_reason "$p")")" in
+      live) echo "skip locked worktree (owner pid alive): $p"; continue;;
+      stale) act "git worktree unlock $p (stale lock)" git -C "$REPO" worktree unlock "$p";;
+    esac
     act "git worktree remove $p ($b)" git -C "$REPO" worktree remove --force "$p"
     [ "$MODE" = go ] && [ ! -d "$p" ] && printf x >> "$RMF"
   done <<< "$WTL"
