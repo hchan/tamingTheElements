@@ -223,10 +223,7 @@ export class Arena extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
   }
 
-  /** The team the local player controls: the lockstep side online, else 0. */
-  private localSide(): 0 | 1 {
-    return this.session?.side === 1 || this.launch?.net?.side === 1 ? 1 : 0;
-  }
+  private localSide(): 0 | 1 { return this.session?.side === 1 || this.launch?.net?.side === 1 ? 1 : 0; } // the lockstep side online, else 0
 
   /** Mounts keyboard/pause input, visibility handling, audio and the swap notice (the part of `create` that depends on how the match was launched). */
   private mountInputAndAudio(world: SimWorld, view: RenderView, arcade: boolean, driver: FixedStepDriver, isPlayback: boolean): void {
