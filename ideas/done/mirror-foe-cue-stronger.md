@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: no | size: S | blocked-by: none
 ---
@@ -15,3 +15,7 @@ Acceptance: `vitest run src/game/views`, eslint, typecheck green; before/after h
 ## Progress 2026-11-28
 
 Built on branch worktree-agent-a35ca59e2db6e64cb (not merged). Open question: pip is a round dot, not a chevron (the glow texture is the only cheap texture); an owner pick on shape and on whether the cue should show in non-mirror matches (it does today: any team != 0).
+
+## Done 2026-11-29
+
+Rim alpha 0.95, pip 76 px / alpha 1 (landed on main as ea6d3fdd3; tests pin the floors). Treenoc mirror shot (seed 7, tick 140) shows a clear red halo and head pip.
