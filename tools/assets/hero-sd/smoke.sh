@@ -36,9 +36,14 @@ run gen "$PY" -I "$S/gen.py" "$S"
 run cut "$PY" -I "$HERE/cut.py" zephra "$S/painting.png" --out "$S/portrait-400.png"
 run metrics "$PY" -I "$HERE/metrics.py" "$S/portrait-400.png"
 run gaps "$PY" -I "$HERE/gaps.py" "$S/blockin" "$S/brief.json"
-if [ -f "$HERE/blockin.py" ]; then
-  echo "FAIL blockin.py exists but smoke.sh does not wire it yet (add a determinism run)"; rc=1
+# blockin.py determinism: two runs of the real brazgor brief into the default (gitignored) out dir, hash every output file.
+BO="$ROOT/imgWorkArea/hero-sd/brazgor/blockin"
+blockin_hash() { "$PY" -I "$HERE/blockin.py" brazgor >/dev/null && (cd "$BO" && find . -type f ! -name preview.png | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256); }
+if h1=$(blockin_hash) && h2=$(blockin_hash); then
+  if [ "$h1" = "$h2" ] && [ -n "$h1" ]; then echo "PASS blockin determinism"; else echo "FAIL blockin determinism (two runs differ)"; rc=1; fi
 else
-  echo "SKIP blockin (blockin.py is not on main)"
+  echo "FAIL blockin (run failed)"; rc=1
 fi
+if git -C "$ROOT" check-ignore -q "imgWorkArea/hero-sd/brazgor/blockin/init.png"; then echo "PASS blockin output is gitignored"; else echo "FAIL blockin output is not gitignored"; rc=1; fi
+run preview "$PY" -I "$HERE/preview.py" "$BO"
 exit $rc
