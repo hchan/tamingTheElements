@@ -27,7 +27,15 @@ describe('nightly-fix prep failure reason', () => {
     const b = status().blockers.join(' ');
     expect(b).toContain('could not prepare the fix worktree: git worktree add exit 128');
     expect(b).toContain('b | fatal: already exists');
-    expect(b).not.toContain('a |');
+    expect(b).toContain('a | b | fatal: already exists'); // the full output is kept, not just the last 2 lines
+  });
+  it('keeps the root cause above a trailing boilerplate line, in the status and the log', () => {
+    writeRed();
+    const out: string[] = [];
+    const d = wrap((l) => (l.includes('pnpm install') ? { code: 1, stderr: 'ENOSPC: no space left on device, write\nmore\nlines\nof\nnoise\nELIFECYCLE Command failed' } : undefined));
+    fix({ ...d, out: (s) => { out.push(s); d.out(s); } }, false, {});
+    expect(status().blockers.join(' ')).toContain('ENOSPC: no space left on device');
+    expect(out.join('')).toContain('ENOSPC: no space left on device');
   });
   it('a silent git worktree add failure (no output at all, both attempts) still names step and exit', () => {
     writeRed();
