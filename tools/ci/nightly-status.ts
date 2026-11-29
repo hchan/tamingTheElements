@@ -88,9 +88,11 @@ export function parseResults(json: unknown): Results {
       // Full title (describe path + spec title): the same spec title under two describes is two reds, not one.
       const ref = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
       const statuses = (spec.tests ?? []).map((t) => t.status);
-      if (statuses.includes('unexpected')) failed.push(ref);
-      else if (statuses.includes('flaky')) flaky.push(ref);
-      else if (statuses.includes('expected')) passed++;
+      // One entry per test (a spec runs once per project/repeat): Playwright's stats count tests, so the list must too.
+      const bad = statuses.filter((x) => x === 'unexpected').length;
+      for (let i = 0; i < bad; i++) failed.push(ref);
+      if (bad === 0) for (const x of statuses) if (x === 'flaky') flaky.push(ref);
+      passed += statuses.filter((x) => x === 'expected').length;
     }
     for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f, c.title && c.title !== f && c.title !== c.file ? [...path, c.title] : path);
   };

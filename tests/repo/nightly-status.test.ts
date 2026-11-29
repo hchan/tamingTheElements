@@ -35,6 +35,17 @@ describe('parseResults', () => {
     expect(r.failed).toEqual([{ file: 'b.spec.ts', title: 'inner > bad' }]);
     expect(r.flaky).toEqual([{ file: 'c.spec.ts', title: 'inner > wobbly' }]);
   });
+  it('lists every failed test: one entry per test of a spec, and the status list adds up to the failed count (c4cabb0)', () => {
+    const viewports = ['800x600', '1024x768', '1280x720'].map((v) => ({ title: `viewport ${v}`, specs: [spec('r.spec.ts', 'fits', 'unexpected')] }));
+    const root = { suites: [{ title: 'r.spec.ts', file: 'r.spec.ts', suites: viewports }, { title: 'w.spec.ts', file: 'w.spec.ts', specs: [spec('w.spec.ts', 'help', 'unexpected', 'unexpected', 'expected')] }] };
+    const r = parseResults(root);
+    expect(r.failed).toHaveLength(5);
+    expect(r.passed).toBe(1);
+    const s = finishStatus(pendingStatus(SHA, 'raw-1', '2026-11-29T06:00:00Z'), 1, r, [], '2026-11-29T08:00:00Z', 'pc');
+    expect(s.counts?.failed).toBe(5);
+    expect(s.failed.reduce((n, t) => n + (t.times ?? 1), 0)).toBe(5);
+    expect(describeStatus(s, Date.parse('2026-11-29T09:00:00Z')).join('\n')).not.toContain('list is incomplete');
+  });
   it('tolerates garbage', () => {
     expect(parseResults(null)).toEqual({ passed: 0, failed: [], flaky: [], skipped: 0 });
     expect(parseResults({ suites: 3 }).passed).toBe(0);
