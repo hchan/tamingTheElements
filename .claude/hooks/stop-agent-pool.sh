@@ -4,6 +4,9 @@
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 28 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
+# A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
+# background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run) counts as running.
+# Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
@@ -45,6 +48,25 @@ for d in "$root"/*/"$sid"/tasks; do
     tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' || n=$((n+1))
   done
 done
+# Waiting builders: distinct worktrees with a fresh claim and a live registered background job.
+lroot="${TTE_LOCK_ROOT:-}"
+if [ -z "$lroot" ]; then gc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$gc" ] && lroot="$gc/tte-locks"; fi
+if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
+  nowms=$(( $(date +%s) * 1000 )); seen=""
+  for j in "$lroot"/bgjobs/*.json; do
+    [ -f "$j" ] || continue
+    jw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$j" | head -n 1)
+    jp=$(sed -n 's/.*"pid" *: *\([0-9][0-9]*\).*/\1/p' "$j" | head -n 1)
+    [ -n "$jw" ] && [ -n "$jp" ] && kill -0 "$jp" 2>/dev/null || continue
+    case " $seen " in *" $jw "*) continue;; esac
+    for c in "$lroot"/claims/*.json; do
+      [ -f "$c" ] || continue
+      cw=$(sed -n 's/.*"worktree" *: *"\([^"]*\)".*/\1/p' "$c" | head -n 1)
+      cs=$(sed -n 's/.*"since" *: *\([0-9][0-9]*\).*/\1/p' "$c" | head -n 1)
+      [ "$cw" = "$jw" ] && [ -n "$cs" ] && [ $((nowms - cs)) -le 21600000 ] && { n=$((n+1)); seen="$seen $jw"; break; }
+    done
+  done
+fi
 blk="$root/tte-blocks-$sid"; bn=$(cat "$blk" 2>/dev/null); case "$bn" in ''|*[!0-9]*) bn=0;; esac
 if [ "$n" -ge "$target" ]; then printf '0\n' > "$blk" 2>/dev/null; exit 0; fi
 if [ "$active" -eq 1 ] && [ "$bn" -ge "${TTE_POOL_MAX_BLOCKS:-4}" ]; then exit 0; fi
