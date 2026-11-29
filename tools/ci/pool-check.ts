@@ -1,6 +1,7 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
+ * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
@@ -13,6 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
+import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
 import { classifyIdea, isSimBlocked, dryReport, finishedReason, hiddenLine, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
@@ -173,6 +175,12 @@ const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
 
 function main(): number {
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  if (process.argv[2] === '--disk') {
+    const wi = process.argv.indexOf('--want');
+    const v = diskVerdict(freeGb(dirname(common)), wi > 0 ? Number(process.argv[wi + 1]) || 1 : 1);
+    console.log(JSON.stringify(v));
+    return v.low ? EXIT_DISK_LOW : 0;
+  }
   if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;
@@ -222,7 +230,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next | --ideas | --report');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const root = lockRootFor(common);
