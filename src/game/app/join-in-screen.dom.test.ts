@@ -1,0 +1,34 @@
+import { describe, expect, it, vi } from 'vitest';
+import { canJoinIn, joinInKeyEvent, joinedPick, mountJoinIn } from './join-in-screen';
+import { DEFAULT_PICK, VOID_BOSS } from './arcade-pick';
+import { JOIN_IN_START } from './join-in-model';
+
+describe('join-in screen', () => {
+  it('offers join only in a 1v1 against the AI', () => {
+    expect(canJoinIn(DEFAULT_PICK)).toBe(true);
+    expect(canJoinIn({ ...DEFAULT_PICK, local: true })).toBe(false);
+    expect(canJoinIn({ ...DEFAULT_PICK, partner: DEFAULT_PICK.enemy })).toBe(false);
+    expect(canJoinIn({ ...DEFAULT_PICK, enemy: VOID_BOSS })).toBe(false);
+  });
+  it('puts the human on the AI side', () => {
+    const p = joinedPick(DEFAULT_PICK, DEFAULT_PICK.player);
+    expect(p).toMatchObject({ local: true, enemy: DEFAULT_PICK.player, player: DEFAULT_PICK.player, enemyBench: [] });
+  });
+  it('maps keys', () => {
+    expect(joinInKeyEvent({ phase: 'open', hero: null }, 'J')).toEqual({ type: 'press' });
+    expect(joinInKeyEvent(JOIN_IN_START, 'j')).toBeNull();
+    expect(joinInKeyEvent({ phase: 'picking', hero: null }, 'Escape')).toEqual({ type: 'cancel' });
+  });
+  it('key, pick button, then onJoin once; dispose removes the overlay', () => {
+    const host = document.createElement('div');
+    const onJoin = vi.fn();
+    const off = mountJoinIn(host, [DEFAULT_PICK.player, DEFAULT_PICK.enemy], (h) => h, onJoin);
+    expect(host.textContent).toContain('Press to join in');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+    expect(host.textContent).toContain('Pick your hero');
+    host.querySelectorAll('button')[1]?.click();
+    expect(onJoin).toHaveBeenCalledWith(DEFAULT_PICK.enemy);
+    off();
+    expect(host.querySelector('#joinIn')).toBeNull();
+  });
+});
