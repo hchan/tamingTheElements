@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { arcadePickView, raceLabel, select, type PickValues } from './arcade-versus';
+import { arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
 import { change, mount, sel } from './arcade-versus-kit';
 import type { CharacterId } from '@core/index';
 
@@ -197,5 +197,20 @@ describe('arcadePickView (DOM)', () => {
     s.value = 'lavax';
     s.dispatchEvent(new Event('change', { bubbles: true }));
     expect(document.querySelector('.heroPanel .heroName')?.textContent).toBe('Lavax');
+  });
+});
+
+describe('Versus intro line (menu-cleanup)', () => {
+  it('is one short line per mode, points to Online, and uses no mode words', () => {
+    mount();
+    const intro = (): string => document.getElementById('arcadeIntro')?.textContent ?? '';
+    expect(intro()).toBe(VERSUS_INTRO_AI);
+    change(sel('arcadeMode'), 'local');
+    expect(intro()).toBe(VERSUS_INTRO_LOCAL);
+    for (const t of [VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL]) {
+      expect(t.length).toBeLessThanOrEqual(80);
+      expect(t).toContain('Online');
+      expect(t).not.toMatch(/classic|arcade|ruleset|capture/i);
+    }
   });
 });

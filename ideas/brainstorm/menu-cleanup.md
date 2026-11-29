@@ -32,3 +32,5 @@ Status: MENU-A/D/E done (main, Play, Help, Online intros); remaining: Versus her
 Progress (2026-11-28, ideas hygiene): 085c516e1 shipped MENU-A/D/E intros. Remains: Versus hero panel (B) and density audit.
 
 Progress (2026-11-28, MENU-B hero panel): the hero panel keeps portrait, name, blurb and stats in view; abilities and "Learn this hero" now sit behind a closed "Details" disclosure (`details.heroDetails` in hero-panel.ts), remembered across heroes. Shared with the Play picker. dom test in hero-panel.dom.test.ts. Follow-up: no CSS for `.heroDetailsTitle` (uses browser default summary); styling needs main/*.css. Density audit still open.
+
+Progress (2026-11-29, MENU-B density): the Versus intro is one short line per mode (VERSUS_INTRO_LOCAL / VERSUS_INTRO_AI in arcade-versus.ts, 80 characters or fewer, points to Online; dom test in arcade-versus-form.dom.test.ts). The `.heroDetailsTitle` CSS follow-up above is stale: 07-hero-grid.css already styles it. Screenshot: `.scratch/menu-cleanup/versus-1280.png`. Still open: Versus option density (Who plays/Team/AI level/Arena rows) and the two hint lines under the roster.
