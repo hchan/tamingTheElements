@@ -126,6 +126,10 @@ describe('pool:check --ideas (running dry)', () => {
     const bs = [idea('a'), idea('b'), idea('c'), idea('d', 'held'), idea('roster24-x'), idea('e')];
     expect(launchableIdeas(bs, new Set(['b']), new Set(['c']))).toEqual(['a', 'e']);
   });
+  it('skips a done-dir slug and an idea whose front matter says status: done', () => {
+    const bs = [idea('live'), idea('in-done-dir'), idea('stale-file', 'done')];
+    expect(launchableIdeas(bs, new Set(['in-done-dir']), new Set())).toEqual(['live']);
+  });
   it('drops plan-only ideas and ideas blocked on PC/GPU/art/backend', () => {
     const bs = [idea('a'), { slug: 'p', text: '---\nstatus: idea\n---\n# x\n## Plan\n1. do' }, { slug: 'g', text: '# x\nBlocked on the GPU PC queue' },
       { slug: 'b', text: '# x\nneeds the backend session' }, { slug: 'n', text: '# x\nthe plan below mentions nothing' }];

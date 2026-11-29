@@ -58,7 +58,9 @@ const GYRE_COLOR = mute(0x9ab0b8);
 const FROST_COLOR = mute(0xb4d4de, 0.8, 1);
 const DOWN_COLOR = mute(0xe0cc9a, 0.9, 1);
 const SILENCE_COLOR = mute(0xc8b0e8, 0.9, 1);
-const DAZE_COLOR = mute(0xe0c070, 0.85, 1);
+const DAZE_COLOR = mute(0xffe070, 1, 1);
+/** Dark twin drawn first under each dazed mote so it keeps an outline against light arena floors. */
+const DAZE_RIM = 0x2a1c0c;
 
 function addPart(out: CcOut, cap: number, x: number, y: number, size: number, alpha: number, rot: number, frame: string, color: number, front: boolean, behind = false): void {
   if (out.nParts >= cap || out.nParts >= out.parts.length) return;
@@ -197,7 +199,8 @@ export function ccParts(kind: CcKindOrNone, b: Box, ageTicks: number, leftTicks:
     }
     case 'dazed':
       // Motes orbit the body (the ring on the feet stays); a reduced-motion hero keeps them parked.
-      addOrbit(out, caps.parts, cx, b.y + b.h * 0.45, b.w * 0.55, b.h * 0.07, b.h * 0.02, 3, t / 70, sz * 1.1, 1, 'mote', DAZE_COLOR);
+      addOrbit(out, caps.parts, cx, b.y + b.h * 0.45, b.w * 0.55, b.h * 0.07, b.h * 0.02, 3, t / 70, sz * 1.75, 0.85, 'mote', DAZE_RIM);
+      addOrbit(out, caps.parts, cx, b.y + b.h * 0.45, b.w * 0.55, b.h * 0.07, b.h * 0.02, 3, t / 70, sz * 1.15, 1, 'mote', DAZE_COLOR);
       break;
     case 'flung': {
       for (let i = 0; i < 4; i++) {

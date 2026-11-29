@@ -216,7 +216,9 @@ export interface ArenaProbe {
   /** Every visible HUD text with its effective CSS px size and screen box (phone legibility checks). */
   hudTextSizes(): { text: string; px: number; x: number; y: number; w: number; h: number; ox: number; oy: number }[];
   /** The buff auras and heal pops drawn on the last frame (ability-graphics-audit-defects). */
-  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[] } | undefined>;
+  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[]; castFx: number } | undefined>;
+  /** Rake slashes, rock debris, hoof shockwaves and lure rings drawn on the last frame (all 0 once the effects have cleared). */
+  abilityMotion(): Promise<{ slashes: number; debris: number; shockwaves: number; lureRings: number } | undefined>;
   /** Dev/test only: gives an entity a timed status (a StatusId) for `ticks` sim ticks. */
   grantStatus(id: number, status: number, ticks: number): void;
   /** Hero status effects drawn on the last frame (buff-debuff-animation). */

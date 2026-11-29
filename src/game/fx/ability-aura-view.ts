@@ -39,6 +39,8 @@ export interface AbilityFxProbe {
   readonly pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[];
   /** Snag cast lashes live on the last frame (team, view ticks since the cast). */
   readonly lashes: readonly { team: number; age: number }[];
+  /** Live per-ability cast fx (rake, hurl, hoof crash, lure orb, ...) not yet aged out: 0 once they have cleared. */
+  readonly castFx: number;
 }
 
 const states = new WeakMap<Phaser.Scene, () => AbilityFxProbe>();
@@ -440,5 +442,5 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);
-  states.set(arena, () => ({ auras: drawn, pops: pops.map((p) => ({ id: p.id, word: p.word, x: p.text?.x ?? p.x, y: p.text?.y ?? p.y, top: (p.text?.y ?? p.y) - (p.text?.displayHeight ?? 0), hudTop: ceils.get(p.id)?.hudTop ?? 0, hudX0: ceils.get(p.id)?.hudX0 ?? 0, hudX1: ceils.get(p.id)?.hudX1 ?? 0, ceil: ceils.get(p.id)?.ceil ?? 0 })), lashes: lashDrawn }));
+  states.set(arena, () => ({ auras: drawn, pops: pops.map((p) => ({ id: p.id, word: p.word, x: p.text?.x ?? p.x, y: p.text?.y ?? p.y, top: (p.text?.y ?? p.y) - (p.text?.displayHeight ?? 0), hudTop: ceils.get(p.id)?.hudTop ?? 0, hudX0: ceils.get(p.id)?.hudX0 ?? 0, hudX1: ceils.get(p.id)?.hudX1 ?? 0, ceil: ceils.get(p.id)?.ceil ?? 0 })), lashes: lashDrawn, castFx: kfx.length }));
 }
