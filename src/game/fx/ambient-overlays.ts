@@ -10,22 +10,27 @@ import type { AmbientState } from './ambient-weather';
  * through `FlashGate`, and reduced motion gets no layers and no flash (decision 8).
  */
 
-const [SUN, RAIN, SAND, GALE] = LAYERS as unknown as readonly [readonly WeatherLayer[], readonly WeatherLayer[], readonly WeatherLayer[], readonly WeatherLayer[]];
-const pick = (from: readonly WeatherLayer[], ...ids: string[]): readonly WeatherLayer[] => from.filter((l) => ids.includes(l.id));
+type Layers = readonly WeatherLayer[];
+const pick = (from: Layers, ...ids: string[]): Layers => from.filter((l) => ids.includes(l.id));
+const cast = (i: number): Layers => (LAYERS as readonly Layers[])[i] ?? [];
 
-/** Layers per non-clear ambient state; `clear` has none. */
-export const OVERLAY_LAYERS: Readonly<Record<AmbientState, readonly WeatherLayer[]>> = {
+/**
+ * Layers per non-clear ambient state; `clear` has none. Getters, not values: the weather-view chunk (weather-particles) and this
+ * module sit in an import cycle (weather-view -> ambient-weather-view -> ambient-overlays-view -> weather-view), so reading `LAYERS`
+ * at module load threw "not iterable" in the built game and the whole Arcade HUD never became ready (arena-views-ready-stays-false).
+ */
+export const OVERLAY_LAYERS: Readonly<Record<AmbientState, Layers>> = {
   clear: [],
-  heatHaze: [AMBIENT_LAYERS.heatShimmer, ...pick(SUN, 'sunHaze')],
-  ashFall: [AMBIENT_LAYERS.ashPall, AMBIENT_LAYERS.ashFlakes, ...pick(SUN, 'embers')],
-  rain: RAIN,
-  storm: [AMBIENT_LAYERS.stormRain, ...pick(RAIN, 'rainFog', 'splash')],
-  fog: [AMBIENT_LAYERS.fogBank, AMBIENT_LAYERS.fogDrift],
-  dust: [AMBIENT_LAYERS.dustVeil, AMBIENT_LAYERS.dustMotes],
-  sandstorm: SAND,
-  wind: GALE,
+  get heatHaze() { return [AMBIENT_LAYERS.heatShimmer, ...pick(cast(0), 'sunHaze')]; },
+  get ashFall() { return [AMBIENT_LAYERS.ashPall, AMBIENT_LAYERS.ashFlakes, ...pick(cast(0), 'embers')]; },
+  get rain() { return cast(1); },
+  get storm() { return [AMBIENT_LAYERS.stormRain, ...pick(cast(1), 'rainFog', 'splash')]; },
+  get fog() { return [AMBIENT_LAYERS.fogBank, AMBIENT_LAYERS.fogDrift]; },
+  get dust() { return [AMBIENT_LAYERS.dustVeil, AMBIENT_LAYERS.dustMotes]; },
+  get sandstorm() { return cast(2); },
+  get wind() { return cast(3); },
   // Dry lightning: wind-blown haze and dust only, no rain.
-  lightning: pick(GALE, 'windHaze', 'windDust'),
+  get lightning() { return pick(cast(3), 'windHaze', 'windDust'); },
 };
 
 /** Layers to run for `state`; none under reduced motion. */
