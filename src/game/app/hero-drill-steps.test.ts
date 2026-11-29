@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_SNAG_SLOT, characterId, getCharacter } from '@core/index';
+import { ARCADE_SNAG_SLOT, characterId, getCharacter, SNAG_ABILITY } from '@core/index';
 import { SNAG_LESSON } from '@ui/screens/ability-lessons';
 import { ARCADE_RACES } from './arcade-pick';
-import { advanceDrill, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
+import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
-/** Fake def indices: the slug is the ability id of the hero under test, 99 is a trap hit (no slug). */
+/** Fake def indices: the slug is the ability id of the hero under test, 99 is the Snag rope hit. */
 const slugs =
   (ids: readonly string[]) =>
   (i: number): string =>
-    i === 99 ? '' : (ids[i] ?? '');
+    i === 99 ? SNAG_ABILITY : (ids[i] ?? '');
 
 describe('hero drill steps', () => {
   it('has a drill for every released hero, ending on Super, in player words', () => {
@@ -69,11 +69,22 @@ describe('hero drill steps', () => {
     expect(advanceDrill(p, hero, steps, SUPER, slugAt)).toBe(p);
   });
 
-  it('completes a Snag box on a trap hit', () => {
+  it('completes a Snag box on a rope hit', () => {
     const hero = characterId('wispera');
     const steps = heroDrillSteps(hero);
     const slugAt = slugs(getCharacter(hero).abilities);
     expect(advanceDrill(initialProgress(), hero, steps, hit(1), slugAt).index).toBe(0);
     expect(advanceDrill(initialProgress(), hero, steps, hit(99), slugAt).index).toBe(1);
+  });
+});
+
+describe('drill route hash', () => {
+  it('reads a released hero slug and ignores everything else', () => {
+    const hero = ARCADE_RACES[0] as string;
+    expect(drillHeroFromHash(`#tutorial?hero=${hero}`)).toBe(hero);
+    expect(drillHeroFromHash(drillHash(ARCADE_RACES[0] as never))).toBe(hero);
+    expect(drillHeroFromHash('#tutorial')).toBeUndefined();
+    expect(drillHeroFromHash('#tutorial?hero=nobody')).toBeUndefined();
+    expect(drillHeroFromHash('#tutorial?hero=__proto__')).toBeUndefined();
   });
 });

@@ -1,3 +1,4 @@
+import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
@@ -5,16 +6,19 @@ import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
 import { getUiFlags } from '../platform/flags';
+import { markHeroLessonDone } from '../platform/hero-lesson-done';
 import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
+import { advanceDrill, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { publishCardAvoid } from './tutorial-avoid';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
-import { advance, currentStep, initialProgress, isFinished, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialTarget } from './tutorial-steps';
+import { advance, initialProgress, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialStep, type TutorialTarget } from './tutorial-steps';
 
 /**
  * The `#tutorial` route (Help > Practice), its own chunk: the real fight against an idle foe, with the lesson card, a ring over
- * the slot to use and a Skip button laid over it. No save store, no recording. If the match ends before the lessons are done
+ * the slot to use and a Skip button laid over it. `#tutorial?hero=<slug>` runs that hero's drill (hero-drill-steps.ts) instead: its own
+ * hero against a fixed foe, one step per ability box, then Super; Skip and the end go back to Versus. No save store, no recording. If the match ends before the lessons are done
  * (the foe is knocked out for good), the fight restarts and the lesson progress is kept.
  */
 export const SIM_EVENT = 'tte:sim-event';
@@ -34,12 +38,24 @@ export function slotIndex(slots: readonly Pick<ActionSlot, 'kind' | 'cmd'>[], ta
   return slots.findIndex((s) => s.kind === target.kind);
 }
 
+/** The end of the lessons: the plain ones set the how-to-play flag, a hero drill sets that hero's "Done" chip and goes back to Versus. */
+function finish(hero: CharacterId | undefined, overlay: TutorialOverlay | undefined): void {
+  if (hero) markHeroLessonDone(hero);
+  else setTutorialDone(true);
+  const done = hero ? 'Drill done. Pick this hero in Versus and try it for real.' : 'You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.';
+  overlay?.showDone(done, hero ? 'Back to Versus' : undefined);
+}
+
 let stop: (() => void) | undefined;
 
 export function mountTutorial(container: HTMLElement): void {
   stop?.();
   const flags = getUiFlags(window.location.search);
   let epoch = 0;
+  const drill = drillHeroFromHash(window.location.hash);
+  const steps: readonly TutorialStep[] = drill ? heroDrillSteps(drill) : TUTORIAL_STEPS;
+  const currentStep = (p: TutorialProgress): TutorialStep | undefined => steps[p.index];
+  const isFinished = (p: TutorialProgress): boolean => p.index >= steps.length;
   let progress: TutorialProgress = initialProgress();
   let game: GameHandle | undefined;
   let battle: HTMLElement | undefined;
@@ -52,10 +68,8 @@ export function mountTutorial(container: HTMLElement): void {
   const reduced = (): boolean => getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const refresh = (): void => {
-    const step = currentStep(progress);
-    overlay?.setLesson(step ?? null, progress.index, TUTORIAL_STEPS.length);
-    if (isFinished(progress)) setTutorialDone(true);
-    if (isFinished(progress)) overlay?.showDone('You know the basics: attack, abilities, the Super, elements, Weather, Cleanse, Guard and the four terrain patches. Pick a hero in Versus to try them for real.');
+    overlay?.setLesson(currentStep(progress) ?? null, progress.index, steps.length);
+    if (isFinished(progress)) finish(drill, overlay);
   };
 
   const place = (): void => {
@@ -85,7 +99,7 @@ export function mountTutorial(container: HTMLElement): void {
   /** One more event for the lessons; a lesson on another scene restarts the fight there (the progress is kept). */
   const feed = (ev: TutorialEvent): void => {
     const before = currentStep(progress)?.scene;
-    progress = advance(progress, ev);
+    progress = drill ? advanceDrill(progress, drill, steps, ev) : advance(progress, ev);
     refresh();
     place();
     const after = currentStep(progress)?.scene;
@@ -98,9 +112,7 @@ export function mountTutorial(container: HTMLElement): void {
     if (ev) feed(ev);
   };
 
-  const leave = (): void => {
-    navigateHash('help');
-  };
+  const leave = (): void => { navigateHash(drill ? 'versus' : 'help'); };
 
   const startBattle = (): void => {
     const mine = ++epoch;
@@ -120,7 +132,7 @@ export function mountTutorial(container: HTMLElement): void {
     void import('../boot/phaser-config')
       .then(({ createGame }) => {
         if (epoch !== mine) return;
-        const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), currentStep(progress)?.scene ?? 'fire', {
+        const launch = tutorialLaunch(flags.seed ?? (Date.now() >>> 0), (drill ? heroDrillScene(drill) : undefined) ?? currentStep(progress)?.scene ?? 'fire', {
           onRestart: () => { if (epoch === mine) startBattle(); },
           // The foe never fights back, so a finished match only means the lessons are not done yet: go again, progress kept.
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
