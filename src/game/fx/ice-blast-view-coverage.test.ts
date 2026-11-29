@@ -3,7 +3,7 @@ import { ABILITIES_B, StatusId } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { isHostile } from '../hud/buffs';
 
-// Pins the view-side mapping of Ice Blast (ideas/brainstorm/ability-telegraphs.md coverage audit): a debuff projectile, so it has
+// Pins the view-side mapping of Ice Blast (ideas/done/ability-telegraphs.md coverage audit): a debuff projectile, so it has
 // no danger-zone box; its telegraph is the projectile sprite, the slow-sheet effect sprite and the hostile SLOW chip.
 const ice = ABILITIES_B.find((a) => a.id === 'ice-blast');
 
