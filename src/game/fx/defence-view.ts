@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale, drawnBox, fitToBox, visualBox } from '../views/hero-scale';
+import { arcadeHeroScale, bodyAnchor, drawnBox, fitToBox, visualBox } from '../views/hero-scale';
 import { EntityFlag, arcadePlayfield, GUARD_MAX, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
@@ -140,11 +140,15 @@ export function mountDefenceView(
   const findBox = (e: RenderCharacter | RenderProjectile): void => {
     if (e.id !== seek || ('flags' in e && (e.flags & BENCHED_OR_DEAD) !== 0)) return;
     found++;
+    // Fighters: the drawn body (Arcade draws heroes bigger than their sim box, scaled about the feet; the same as event-fx headTop).
+    if ('flags' in e) {
+      bodyAnchor(e.x, e.y, e.w, e.h, view.arcade() ? arcadeHeroScale(e.h) : 1, pt, view.arcade() ? arcadePlayfield().w : undefined);
+      return;
+    }
     pt.x = e.x + e.w / 2;
     pt.y = e.y + e.h / 2;
     pt.size = Math.max(e.w, e.h) / 2;
-    // The drawn head top: Arcade draws heroes bigger than their sim box, scaled about the feet (the same as event-fx headTop).
-    pt.top = 'flags' in e ? Math.min(pt.y - pt.size, e.y - e.h * ((view.arcade() ? arcadeHeroScale(e.h) : 1) - 1)) : pt.y - pt.size;
+    pt.top = pt.y - pt.size;
   };
   const at = (id: number): boolean => {
     seek = id;

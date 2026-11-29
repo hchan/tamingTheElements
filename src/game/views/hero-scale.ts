@@ -186,3 +186,24 @@ export function clampSpanX(min: number, max: number, lo: number, hi: number): nu
   if (max > hi) return hi - max;
   return 0;
 }
+
+/** Where chip sparks, rings and word pops anchor on a body: the drawn centre, half size and head top. */
+export interface BodyAnchor {
+  x: number;
+  y: number;
+  size: number;
+  top: number;
+}
+
+/**
+ * The anchor of a body drawn at scale `k` about its feet centre (WP bigger-hero-sprites: hit sparks used the sim box, so they
+ * landed inside the bigger sprite). At k = 1 it is the sim box centre. Fills `out` (no allocation).
+ */
+export function bodyAnchor(x: number, y: number, w: number, h: number, k: number, out: BodyAnchor, worldW?: number): BodyAnchor {
+  const b = visualBox(x, y, w, h, k, { x: 0, y: 0, w: 0, h: 0 }, worldW);
+  out.x = b.x + b.w / 2;
+  out.y = b.y + b.h / 2;
+  out.size = Math.max(b.w, b.h) / 2;
+  out.top = b.y;
+  return out;
+}

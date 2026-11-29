@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, boxSpanX, clampSpanX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
+import { ARCADE_HERO_MAX_H, ARCADE_HERO_MIN_SCALE, ARCADE_HERO_SCALE, arcadeHeroScale, bodyAnchor, boxSpanX, clampSpanX, drawnBox, setFrameBox, visualBox, wallTuck, type BoxedImage, type Box } from './hero-scale';
 
 describe('hero-scale', () => {
   it('scales a normal hero 2x and caps giants', () => {
@@ -84,5 +84,17 @@ describe('clampSpanX (WALL-3a)', () => {
   });
   it('does nothing for a span wider than the room', () => {
     expect(clampSpanX(-5, 2000, 0, 1920)).toBe(0);
+  });
+});
+
+describe('bodyAnchor (hit-spark anchors)', () => {
+  const out = { x: 0, y: 0, size: 0, top: 0 };
+  it('is the sim box centre at k = 1', () => {
+    bodyAnchor(100, 200, 40, 80, 1, out);
+    expect(out).toEqual({ x: 120, y: 240, size: 40, top: 200 });
+  });
+  it('grows about the feet centre at 2x: centre rises, size and head top follow the drawn body', () => {
+    bodyAnchor(100, 200, 40, 80, 2, out);
+    expect(out).toEqual({ x: 120, y: 200, size: 80, top: 120 });
   });
 });
