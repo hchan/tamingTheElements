@@ -18,7 +18,7 @@ import { readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, notRunStatus, parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -163,7 +163,9 @@ export function status(d: Deps): number {
     /* no fix report yet */
   }
   // The same one-screen text as nightly-morning-report.md.
-  for (const l of morningReport({ status: readStatus(d.statusDir), fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime() })) d.out(`${l}\n`);
+  const st = readStatus(d.statusDir);
+  const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
   for (const l of describePrecheck(readPrecheck(d.statusDir))) d.out(`${l}\n`);
   return 0;
 }
