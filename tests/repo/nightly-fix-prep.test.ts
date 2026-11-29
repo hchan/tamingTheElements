@@ -29,6 +29,18 @@ describe('nightly-fix prep failure reason', () => {
     expect(b).toContain('b | fatal: already exists');
     expect(b).not.toContain('a |');
   });
+  it('a silent git worktree add failure (no output at all, both attempts) still names step and exit', () => {
+    writeRed();
+    fix(wrap((l) => (l.startsWith('git worktree add') ? { code: 1 } : undefined)), false, {});
+    const b = status().blockers;
+    expect(b).toHaveLength(1);
+    expect(b[0]).toMatch(/^could not prepare the fix worktree: git worktree add exit 1$/);
+  });
+  it('a silent pnpm install failure is never an empty reason', () => {
+    writeRed();
+    fix(wrap((l) => (l.includes('pnpm install') ? { code: 2 } : undefined)), false, {});
+    expect(status().blockers).toEqual(['could not prepare the fix worktree: pnpm install exit 2']);
+  });
   it('retries install once and names it when both fail', () => {
     writeRed();
     fix(wrap((l) => (l.includes('pnpm install') ? { code: 1, stderr: 'ERR_PNPM_X' } : undefined)), false, {});
