@@ -21,12 +21,15 @@
 # Lock: `go` takes $HOME/claudetmp/disk-guard.lock (mkdir + pid); a second `go` prints one line and exits 0 at once.
 # Time limit: each tier body runs in a background subshell for at most DISK_GUARD_TIER_SEC (default 300) seconds;
 # past that it is killed, `tier N stalled` is logged and the next tier runs.
+# Tier 1 under the launch floor (FLOOR_GB, default 20 = LAUNCH_FLOOR_GB in tools/ci/pool-disk.ts): the idle (age) filter is dropped,
+# so every merged, clean worktree without a running process goes, except fresh worktrees that never committed (no commit in
+# their HEAD reflog), which still need to be idle. Locked-by-live-pid, dirty and unmerged worktrees stay as always.
 # The coordinator tick runs `sh tools/ci/disk-guard.sh` (see ideas/done/disk-guard-wrapper-in-repo.md).
 # `disk-guard.sh line` prints a line from FREE_GB, USED_PCT, REMOVED, NOW_ISO (for the format test).
 set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
-T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; FIN=${FINISHED_MIN:-15}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
     local v; v=$(head -n 1 "$DISK_GUARD_FREE_SEQ"); [ "$(wc -l < "$DISK_GUARD_FREE_SEQ")" -gt 1 ] && sed -i.bak 1d "$DISK_GUARD_FREE_SEQ"
@@ -156,6 +159,10 @@ merged() {  # branch has nothing that main lacks (ancestor, or every commit patc
   [ "$(git -C "$REPO" rev-list --count "main..$b" 2>/dev/null || echo 1)" = 0 ] && return 0
   [ -z "$(git -C "$REPO" cherry main "$b" 2>/dev/null | grep '^+')" ]
 }
+has_commits() {  # the worktree's HEAD reflog records at least one commit (a fresh zero-commit worktree has none)
+  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  [ -n "$gd" ] && grep -qE '[[:space:]]commit' "$gd/logs/HEAD" 2>/dev/null
+}
 clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modules | head -1)" ]; }
 
 # worktree list: "<path> <branch|DETACHED>"
@@ -174,7 +181,8 @@ tier1() {
       id=${b#wt-}; git -C "$REPO" log main --since=30.days --format=%s | grep -qF "($id)" && kept_done=$((kept_done+1))
       continue
     fi
-    idle "$p" && ! busy "$p" && clean "$p" || continue
+    if [ "$avail" -lt "$FLOOR" ] && has_commits "$p"; then :; else idle "$p" || continue; fi  # under the floor age does not matter
+    ! busy "$p" && clean "$p" || continue
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
     case "$(lock_state "$(lock_reason "$p")")" in
       live) echo "skip locked worktree (owner pid alive): $p"; continue;;
