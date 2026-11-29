@@ -39,7 +39,7 @@ import { NEW_GAME_SCRIPT } from '../cinematics/chain';
 import type { Result, SaveStore } from '../platform/storage/save-store';
 import { describeError } from '../platform/storage/export-import';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
-import { downloadReplay } from './download';
+import { replayButtons } from './results-replay';
 import { destroyGame, type GameHandle } from './game-handle';
 import { replayViewerScreen } from './replay-viewer';
 
@@ -115,6 +115,8 @@ export class AppFlow {
   /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
   private opponentName: string | undefined;
   private lastReplay: ReplayFile | undefined;
+  /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
+  private readonly watching: ReplayFile[] = [];
   /** A finished match whose save failed; the results screen offers a retry. */
   private unsaved: SaveV1 | undefined;
   private saveError = '';
@@ -170,7 +172,7 @@ export class AppFlow {
       loading: () => this.battleScreen(),
       victory: () => this.resultsScreen(),
       replay: () =>
-        replayViewerScreen({ replays: this.recording() ? this.deps.replays : undefined, forceNoWebgl: this.deps.flags.forceNoWebgl }),
+        replayViewerScreen({ replays: this.recording() ? this.deps.replays : undefined, forceNoWebgl: this.deps.flags.forceNoWebgl, initial: () => this.watching.pop() }),
     };
   }
 
@@ -478,15 +480,7 @@ export class AppFlow {
     }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
     const replay = this.lastReplay;
-    if (replay) {
-      const dl = el('button', 'menuButton', 'Download replay');
-      dl.type = 'button';
-      dl.id = 'downloadReplay';
-      dl.addEventListener('click', () => {
-        void downloadReplay(replay);
-      });
-      page.append(dl);
-    }
+    if (replay) page.append(...replayButtons(replay, () => { this.watching.push(replay); this.deps.navigate('replay'); }));
   }
 }
 
