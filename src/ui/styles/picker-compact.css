@@ -137,3 +137,21 @@
     flex-wrap: wrap;
   }
 }
+
+/* Versus at 800x600: the Computer stack is about 130 px wide, so the number and role column left the detail 0 px wide and the name and
+   SUGGESTED tag spilled out to the right of an empty row box. The detail wraps below the number and role instead (menu-density-followups). */
+@media (max-width: 1000px) {
+  #arcadePick .teamStack .tsRow {
+    flex-wrap: wrap;
+  }
+  #arcadePick .teamStack .tsDetail {
+    flex: 1 1 100%;
+  }
+  #arcadePick .heroPanel .heroTop {
+    flex-wrap: wrap;
+  }
+  #arcadePick .heroPanel .heroTop > :not(.heroPortrait) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+}
