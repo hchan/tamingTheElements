@@ -24,7 +24,8 @@ function main(): number {
     const r = spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' });
     if (r.status !== 0) { console.log(`cpu-fallback FAIL: pnpm ${args.slice(0, 3).join(' ')}`); return r.status ?? 1; }
   }
-  console.log('cpu-fallback pass (manual fallback, not gate:commit)');
+  // cpu-slot.ts prints the pass line itself when it launched us (TTE_CPU_FALLBACK_AUTO=1).
+  if (process.env['TTE_CPU_FALLBACK_AUTO'] !== '1') console.log('cpu-fallback pass (manual fallback, not gate:commit)');
   return 0;
 }
 
