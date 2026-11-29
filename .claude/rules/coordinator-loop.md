@@ -1,6 +1,6 @@
 # Coordinator loop (always-10, owner 2026-11-28 (was 5))
 
-Applies to the coordinator session when `.claude/agent-pool.on` is on. Details: [docs/OPTIMISTIC-CI.md](../../docs/OPTIMISTIC-CI.md).
+Applies to the coordinator session when `.claude/agent-pool.on` is on. Details: [docs/OPTIMISTIC-CI.md](../../docs/OPTIMISTIC-CI.md). The Stop hook `.claude/hooks/stop-agent-pool.sh` is opt-in: it does nothing unless the coordinator session runs `touch .claude/agent-pool.on` (gitignored) or starts with `TTE_AGENT_POOL=1`.
 
 1. **Start of every cron tick:** run `pnpm coord:show` and list running agents. Do not rely on memory; the files are the state.
 2. **Keep 10 builders (owner 2026-11-28, raised from 5).** Refill from `ready.md` the moment one finishes, same turn. Before launching, `pnpm pool:check <slug> --files .. --shared .. --sim yes|no --claim`:

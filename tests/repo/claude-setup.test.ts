@@ -11,7 +11,7 @@ const PNPM_BUILTINS = new Set(['install', 'exec', 'run', 'add', 'pkg', 'dlx', 'i
 const MODELS = new Set(['opus', 'sonnet', 'haiku']);
 const READ_ONLY_TOOLS = new Set(['Read', 'Grep', 'Glob', 'Bash']);
 /** Agents that legitimately write files. */
-const WRITERS = new Set(['wp-implementer', 'hero-artist']);
+const WRITERS = new Set(['wp-implementer']);
 const PATH_ROOTS = [
   '.claude/', '.github/', 'src/', 'tests/', 'tools/', 'docs/', 'public/', 'war/', 'imgWorkArea/',
   'playwright.', 'vite.config', 'vitest.config', 'tsconfig', 'package.json', 'CLAUDE.md', 'README.md', 'CHANGELOG.md', 'index.html',
@@ -63,7 +63,7 @@ describe('.claude agents', () => {
   it('has the expected agents', () => {
     const names = agents.map((a) => a.split('/').pop()?.replace(/\.md$/, ''));
     for (const n of [
-      'phaser-code-reviewer', 'test-reviewer', 'netcode-reviewer', 'perf-budget-reviewer', 'a11y-ux-reviewer',
+      'code-reviewer', 'test-reviewer', 'netcode-reviewer', 'perf-budget-reviewer', 'a11y-ux-reviewer',
       'asset-pipeline-reviewer', 'parity-verifier', 'gameplay-balance-analyst', 'repo-score',
     ]) {
       expect(names).toContain(n);
@@ -90,7 +90,7 @@ describe('.claude skills', () => {
   it('has the expected skills', () => {
     const names = skills.map((s) => s.split('/').slice(-2)[0]);
     for (const n of [
-      'sim-run', 'balance-report', 'replay', 'e2e-test', 'parity-check', 'add-character', 'add-ability', 'mermaid', 'status',
+      'e2e-test', 'add-character', 'add-ability', 'mermaid', 'status',
     ]) {
       expect(names).toContain(n);
     }

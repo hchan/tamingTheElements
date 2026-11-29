@@ -1531,7 +1531,7 @@ How each is measured with existing tools, and what is new:
 
 Each package is one branch from `main`, at most about 400 LOC including tests, behind `rulesetArcade` (sim) or `?ff=arcade`
 (UI), merged with `Merge <what> (WP-arcade-<id>)`. "Sim" packages touch `src/core` and run the determinism-reviewer;
-"view" packages touch `src/game` and run the phaser-code-reviewer. Every sim package bumps `SIM_VERSION` (section 6).
+"view" packages touch `src/game` and run the code-reviewer. Every sim package bumps `SIM_VERSION` (section 6).
 
 ### MVP: the first fun slice
 

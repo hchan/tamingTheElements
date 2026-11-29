@@ -13,7 +13,7 @@ const BASE = typeof args?.base === 'string' && /^[\w./-]+$/.test(args.base) ? ar
 
 const DOMAINS = [
   { key: 'core', agentType: 'determinism-reviewer', scope: 'src/core/**, tools/sim/**, tools/gen/**, tests/fixtures/**' },
-  { key: 'app', agentType: 'phaser-code-reviewer', scope: 'src/game/**, src/ui/**, vite.config.ts, index.html, .github/**, tools/** except sim and gen' },
+  { key: 'app', agentType: 'code-reviewer', scope: 'src/game/**, src/ui/**, vite.config.ts, index.html, .github/**, tools/** except sim and gen' },
   { key: 'tests', agentType: 'test-reviewer', scope: 'tests/**, **/*.test.ts, vitest.config.ts, playwright*.config.ts' },
   { key: 'balance', agentType: 'gameplay-balance-analyst', scope: 'src/core/data/**, src/core/agents/**, tests/fixtures/balance/**' },
   { key: 'parity', agentType: 'parity-verifier', scope: 'docs/PARITY.md, tests/legacy/**, docs/legacy/**' },
