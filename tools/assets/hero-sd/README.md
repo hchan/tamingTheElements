@@ -10,6 +10,9 @@ ControlNet Union img2img, 3 strengths x 8 seeds) -> pick -> `paint.py refine` (S
   enforces the allow-list.
 - Python: a venv with torch (MPS), diffusers, transformers, accelerate, safetensors, Pillow, numpy (`~/claudetmp/sd/.venv`);
   `blockin.py`, `cut.py` and `metrics.py` need only numpy + Pillow. Run with `python -I`.
+- Smoke venv (numpy + Pillow only, no torch): `python3 -m venv ~/claudetmp/venvs/hero-sd && ~/claudetmp/venvs/hero-sd/bin/pip install -r tools/assets/hero-sd/requirements.txt`.
+  It outlives worktrees; `HERO_SD_VENV` overrides the path. `sh tools/assets/hero-sd/smoke.sh` runs cut, metrics and gaps on a
+  synthetic image in `.scratch/hero-sd-smoke/` (`python -I`), and `blockin.py` twice with a sha256 comparison once that script exists.
 - Heavy runs: 23:00-07:00 on AC power (`run-night.sh`). `paint.py candidates <hero> --smoke` is a 7 s, 512 px check for any time.
 - Scratch goes to `imgWorkArea/hero-sd/<hero>/` (blockin, cand, refined); only the chosen master plus its `gen.json`
   (models, revisions, prompt, seed, strength, scales, scheduler, versions) are committed. SD output is not bit-reproducible across
