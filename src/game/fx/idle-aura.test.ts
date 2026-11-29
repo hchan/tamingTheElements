@@ -122,6 +122,26 @@ describe('determinism and reduced motion', () => {
   });
 });
 
+describe('per-element idle params', () => {
+  const sig = (look: IdleLook, c: IdleCtx): string => {
+    const n = idleParts(look, BIG, c, PARTS, 0);
+    const l = idleLines(look, BIG, c, LINES, 0);
+    return JSON.stringify([PARTS.slice(0, n), Array.from(LINES.subarray(0, l * LINE_STRIDE))]);
+  };
+  it('each element default draws a different aura from every other element', () => {
+    const c = ctx({ age: 60, salt: 3 });
+    const seen = ELS.map((el) => sig(ELEMENT_IDLE_DEFAULTS[el], c));
+    expect(new Set(seen).size).toBe(ELS.length);
+  });
+  it('every element animates over time with motion on and holds still with reduced motion', () => {
+    for (const el of ELS) {
+      const look = ELEMENT_IDLE_DEFAULTS[el];
+      expect(sig(look, ctx({ age: 10, salt: 3 })), el).not.toBe(sig(look, ctx({ age: 70, salt: 3 })));
+      expect(sig(look, ctx({ age: 10, salt: 3, reduced: true })), el).toBe(sig(look, ctx({ age: 70, salt: 3, reduced: true })));
+    }
+  });
+});
+
 describe('air strikes', () => {
   it('strikeAge is deterministic, 3..5 ticks long, once per period', () => {
     for (const salt of [1, 7, 977, 12345]) {
