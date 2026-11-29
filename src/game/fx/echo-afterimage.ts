@@ -58,6 +58,31 @@ export interface EchoAfterimage {
   destroy(): void;
 }
 
+/** Pose the pooled copy `g` like `src`, shifted `dx` px sideways, at full alpha, FILL-tinted. */
+function styleCopy(g: Phaser.GameObjects.Image, src: Phaser.GameObjects.Image, dx: number): void {
+  g.setTexture(src.texture.key, src.frame.name).setOrigin(src.originX, src.originY).setFlipX(src.flipX).setScale(src.scaleX, src.scaleY)
+    .setRotation(src.rotation).setPosition(src.x + dx, src.y).setDepth(src.depth - GHOST_DEPTH_STEP)
+    .setTint(ECHO_TINT).setTintMode(TINT_FILL).setAlpha(ECHO_ALPHA).setVisible(true);
+}
+
+/** Position/alpha of a live copy of age `age` that trails `src` by `dx` (start offset). */
+function driftCopy(g: Phaser.GameObjects.Image | undefined, src: Phaser.GameObjects.Image, dx: number, age: number): void {
+  g?.setAlpha(echoAlpha(age)).setX(src.x + dx * (1 + (ECHO_DRIFT * age) / ECHO_LIFE_TICKS));
+}
+
+/** Slot already owned by `id`, else a free one, else slot 0 (steal). */
+function pickSlot(owner: Int32Array, id: number): number {
+  const mine = owner.indexOf(id);
+  if (mine >= 0) return mine;
+  return Math.max(0, owner.indexOf(-1));
+}
+
+function countLive(owner: Int32Array): number {
+  let live = 0;
+  for (let i = 0; i < owner.length; i++) if ((owner[i] ?? -1) >= 0) live++;
+  return live;
+}
+
 export function mountEchoAfterimage(
   scene: Phaser.Scene,
   view: RenderView,
@@ -70,7 +95,6 @@ export function mountEchoAfterimage(
   const dirX = new Float64Array(POOL);
   const period = new Map<number, number>();
   const gate = new FlashGate();
-  const tint = ECHO_TINT;
   let tick = 0;
   let lastTick = -1;
   let thrown = 0;
@@ -85,16 +109,12 @@ export function mountEchoAfterimage(
   };
 
   const throwCopy = (c: RenderCharacter, src: Phaser.GameObjects.Image): void => {
-    let i = owner.indexOf(c.id);
-    if (i < 0) i = owner.indexOf(-1);
-    if (i < 0) i = 0;
+    const i = pickSlot(owner, c.id);
     const g = (imgs[i] ??= scene.add.image(0, 0, '__DEFAULT').setVisible(false));
     owner[i] = c.id;
     born[i] = tick;
     dirX[i] = looksWest(c.sprite, src.flipX) ? ECHO_OFFSET_PX : -ECHO_OFFSET_PX;
-    g.setTexture(src.texture.key, src.frame.name).setOrigin(src.originX, src.originY).setFlipX(src.flipX).setScale(src.scaleX, src.scaleY)
-      .setRotation(src.rotation).setPosition(src.x + (dirX[i] ?? 0), src.y).setDepth(src.depth - GHOST_DEPTH_STEP)
-      .setTint(tint).setTintMode(TINT_FILL).setAlpha(ECHO_ALPHA).setVisible(true);
+    styleCopy(g, src, dirX[i] ?? 0);
     thrown++;
   };
 
@@ -106,9 +126,10 @@ export function mountEchoAfterimage(
       return;
     }
     seen.add(c.id);
-    const p = echoPeriod(c.id, tick);
     const prev = period.get(c.id);
-    period.set(c.id, p);    if (prev === undefined || prev === p || reduced || contrast) return;
+    const p = echoPeriod(c.id, tick);
+    period.set(c.id, p);
+    if (prev === undefined || prev === p || reduced || contrast) return;
     const src = fighters.peek(c.id)?.image;
     if (!src?.visible) return;
     if (Math.abs(c.x - c.px) + Math.abs(c.y - c.py) >= STAND_STEP) return;
@@ -139,15 +160,11 @@ export function mountEchoAfterimage(
         retire(i);
         continue;
       }
-      imgs[i]?.setAlpha(echoAlpha(age)).setX(src.x + (dirX[i] ?? 0) * (1 + (ECHO_DRIFT * age) / ECHO_LIFE_TICKS));
+      driftCopy(imgs[i], src, dirX[i] ?? 0, age);
     }
   };
 
-  states.set(scene, () => {
-    let live = 0;
-    for (let i = 0; i < POOL; i++) if ((owner[i] ?? -1) >= 0) live++;
-    return { live, thrown };
-  });
+  states.set(scene, () => ({ live: countLive(owner), thrown }));
   return {
     frame,
     destroy(): void {
