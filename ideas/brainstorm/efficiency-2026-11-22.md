@@ -21,7 +21,7 @@ Each idea carries one of three flags:
 - **coordinator**: git housekeeping or process, with no build.
 
 Related ideas:
-- [run-unit-gate-on-pc](../brainstorm/run-unit-gate-on-pc.md)
+- [run-unit-gate-on-pc](../done/run-unit-gate-on-pc.md)
 - [short-and-long-gate](../done/short-and-long-gate.md)
 - [nightly-fix-loop](../done/nightly-fix-loop.md)
 - [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2e-down.md)

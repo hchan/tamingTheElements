@@ -5,7 +5,7 @@ added: 2026-11-28
 
 # e2e via the job server: watchdog holds cpu lanes on thermal or RAM
 
-Slice 2 of [e2e-on-the-job-server](../brainstorm/e2e-on-the-job-server.md) (Option B there). `watchdog_tick` in `tools/gpu-queue/ctl.py` pauses and
+Slice 2 of [e2e-on-the-job-server](./e2e-on-the-job-server.md) (Option B there). `watchdog_tick` in `tools/gpu-queue/ctl.py` pauses and
 kills only group `gpu` (over 83 C, RAM under 4 GB for 30 s). The `cpu-short` and `cpu-full` groups (`LANES`, 1 slot each) have no
 guard, so a full e2e can start while the GPU is hot or RAM is low, and the gpu lane and a cpu lane run side by side.
 
