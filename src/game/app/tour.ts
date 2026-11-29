@@ -25,6 +25,9 @@ import { playSfx } from '../audio/sfx';
 import { mountWindupCue } from './tour-windup';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
 import { tourHour } from './tour-hour';
+import { bonusElementFor, bonusStageDue, bonusTier, bonusTierLabel } from './bonus-stage-model';
+import { bonusResultLines, bonusStageView } from './bonus-stage-view';
+import { grantReward } from './bonus-stage-store';
 import { runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
@@ -166,6 +169,37 @@ export function tourScreen(deps: TourDeps): Screen {
     run = next;
     saveRun(deps.storage, next);
     showRun();
+  };
+
+  /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
+  const afterFight = (r: TourRun, win: boolean): void => {
+    const next = advance(r, win);
+    const wins = r.stage + 1;
+    if (!win || !bonusStageDue(wins)) {
+      set(next);
+      return;
+    }
+    run = next;
+    saveRun(deps.storage, next);
+    const stage = bonusStageView({
+      element: bonusElementFor(wins),
+      onDone: (final) => {
+        const tier = bonusTier(final.score);
+        grantReward(deps.storage, tier);
+        show(
+          tourCardView({
+            id: 'bonusResult',
+            heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
+            lines: bonusResultLines(final),
+            actions: [{ id: 'bonusContinue', label: 'Continue', onClick: () => { showRun(); } }],
+            menu: false,
+          }),
+        );
+        document.getElementById('bonusContinue')?.focus();
+      },
+    });
+    show(stage.view);
+    offSplash = stage.stop;
   };
 
   const showPick = (): void => {
@@ -316,7 +350,7 @@ export function tourScreen(deps: TourDeps): Screen {
         if (epoch !== mine) return;
         const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
         const launch = tourLaunch(arcadeLaunch, deps, fight, buttons, (win) => {
-          if (epoch === mine) set(advance(r, win));
+          if (epoch === mine) afterFight(r, win);
         });
         const host = el('div');
         host.id = 'game';

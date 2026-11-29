@@ -35,3 +35,13 @@
   #tourStage #tourFight { min-height: 44px; font-size: 1em; width: min(100%, 16em); }
 }
 
+
+/* Bonus Stage (after every third tour win): a wrap of themed smash targets. */
+#bonusStage .bonusField { display: flex; flex-wrap: wrap; gap: 0.5em; justify-content: center; margin: 0.75em 0; }
+#bonusStage .bonusTarget { min-height: 44px; width: auto; }
+#bonusStage .bonusTarget.crystal { border-radius: 40% 40% 12% 12%; }
+#bonusStage .bonusTarget:disabled { opacity: 0.35; text-decoration: line-through; }
+#bonusStage[data-element='ice'] .bonusTarget { border-color: #8fd3ff; }
+#bonusStage[data-element='earth'] .bonusTarget { border-color: #b08a4a; }
+#bonusStage[data-element='fire'] .bonusTarget { border-color: #ff7a3a; }
+#bonusStage[data-element='air'] .bonusTarget { border-color: #cfe9d8; }
