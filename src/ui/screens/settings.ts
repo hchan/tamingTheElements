@@ -151,13 +151,13 @@ function accessibilityGroup(save: SaveV1): HTMLElement {
     checkbox(
       'reduceMotion',
       'Reduce motion',
-      'Turns off screen shake, particles and spinning animations. Follows your device setting until you change it.',
+      'Turns off screen shake, particles and spinning animations.',
       prefs.reduceMotion,
     ),
     checkbox(
       'highContrast',
       'High contrast',
-      'Stronger borders and a colour-blind-safe palette for health bars and status icons.',
+      'Stronger borders and a colour-blind-safe palette.',
       prefs.highContrast,
     ),
   );

@@ -113,6 +113,30 @@
   border-radius: 6px;
   font: inherit;
 }
+/* The Your-name row matches the Chat row: dark card, label left, dark input. */
+#menu .onlineQuick > label.display-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin: 0.6em 0;
+  padding: 0.4em 1em;
+  border: 1px solid #666;
+  border-radius: 8px;
+  background: rgba(20, 20, 40, 0.88);
+  color: #eee;
+  font-family: inherit;
+}
+#menu .onlineQuick > label.display-name input {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 0 0.7em;
+  background: #1b1b34;
+  color: #eee;
+  border: 1px solid #666;
+  border-radius: 6px;
+  font: inherit;
+}
 /* In a match the arena fills the viewport: the heading, intro and chat setting must not take layout space above #game. */
 #menu .onlineQuick.menuPage.onlineLive > h1,
 #menu .onlineQuick.menuPage.onlineLive > p.onlineIntro,
