@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { RING_ART, createRingArt, plateStyle, ringPath } from './status-ring-art';
-import { ringFrame } from './status-ring';
+import { SLOW_PLATE, ringFrame, saturation } from './status-ring';
 
 type Fn = (...a: unknown[]) => void;
 
@@ -82,9 +82,25 @@ describe('ring art path choice', () => {
   });
 });
 
+describe('slow plate extras', () => {
+  const body = { x: 100, y: 100, w: 80, h: 160 };
+  const base = { element: 'water', id: 1, body, now: 10, alpha: 1, fraction: 0.5, scale: 1, reduced: false, highContrast: false, plate: true } as const;
+  it('slow plate adds frosted fill, rim, ticks and a glyph in cold desaturated colours; other plates stay timer-only', () => {
+    const slow = ringFrame({ ...base, status: 6 });
+    expect(slow.segs.some((s) => s.fill && s.color === SLOW_PLATE.fill && s.far)).toBe(true);
+    expect(slow.segs.length).toBeGreaterThan(8);
+    expect(slow.motes.length).toBeGreaterThan(0);
+    for (const s of slow.segs) expect(saturation(s.color)).toBeLessThan(0.6);
+    expect(ringFrame({ ...base, status: 5 }).segs.length).toBe(1);
+  });
+});
+
 describe('plate style', () => {
-  it('draws slow amber with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0xd8a15a, alpha: 0.95, outlineAlpha: 0.6, outlineScale: 1.04 });
+  it('draws slow cold teal (not amber) with a dark outline on a water floor only', () => {
+    expect(plateStyle(6, 2)).toEqual({ tint: 0x8fb0b8, alpha: 0.9, outlineAlpha: 0.55, outlineScale: 1.04 });
+    const tint = plateStyle(6, 2).tint ?? 0;
+    expect(tint >> 16).toBeLessThan(tint & 255); // cold: blue above red
+    expect(saturation(tint)).toBeLessThan(0.4);
     for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });

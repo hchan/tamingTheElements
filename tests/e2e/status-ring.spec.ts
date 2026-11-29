@@ -194,9 +194,9 @@ test('freeze and daze plates load lazily and the rings keep drawing', async ({ p
 });
 
 // Long gate: slow (6) on the Arcade water floor. There is no separate water plate; plateStyle() tints slow.png amber with a dark outline, so this shoots that look for the art-director.
-test('slow ring on the water floor draws (shot)', async ({ page }) => {
-  const errors = collectErrors(page);
-  test.setTimeout(150_000);
+// Both frames (no status, slow) replay the same seeded run to the same tick with the same positions; only the status differs (art-director 2026-11-29).
+async function waterFrame(page: Page, withSlow: boolean): Promise<Buffer> {
+  if (withSlow) await page.goto('about:blank'); // the second frame must be a fresh load (a hash-only goto would keep the old arena)
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
@@ -215,13 +215,19 @@ test('slow ring on the water floor draws (shot)', async ({ page }) => {
   const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
   await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
   await frames(page);
-  const bare = await shot(page, 'water-none', me);
-  await grant(page, me, 6, 100);
+  if (withSlow) await grant(page, me, 6, 100);
   await frames(page);
   await page.evaluate(`window.__TTE__.arena.step(14, [0, 0])`);
   await frames(page);
-  await expect.poll(async () => (await rings(page))?.some((r) => r.id === me && r.status === 6), { message: 'slow ring' }).toBe(true);
-  const tile = await shot(page, 'water-slow', me);
+  if (withSlow) await expect.poll(async () => (await rings(page))?.some((r) => r.id === me && r.status === 6), { message: 'slow ring' }).toBe(true);
+  return shot(page, withSlow ? 'water-slow' : 'water-none', me);
+}
+
+test('slow ring on the water floor draws (shot)', async ({ page }) => {
+  const errors = collectErrors(page);
+  test.setTimeout(240_000);
+  const bare = await waterFrame(page, false);
+  const tile = await waterFrame(page, true);
   expect(tile.equals(bare), 'slow ring changes the crop on water').toBe(false);
   expect(errors).toEqual([]);
 });
