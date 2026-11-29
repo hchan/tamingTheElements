@@ -89,12 +89,12 @@ test('Arcade with reduced motion: no slide or punch-in, but the dim, band and na
 test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async ({ page }) => {
   // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
   const errors = collectErrors(page);
-  const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds()?.visible`);
+  const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.visible)`);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
   await page.waitForFunction(ARENA_READY);
   // The round HUD is a lazy chunk: wait for it, then the intro (tick 91) is where FIGHT! starts and the super is pressed.
-  await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds()?.main`)).toBe('ROUND 1');
+  await expect.poll(async () => page.evaluate<string | undefined>(`window.__TTE__.arena.rounds().then((r) => r?.main)`)).toBe('ROUND 1');
   await cast(page, 5);
   await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
   await frames(page);
