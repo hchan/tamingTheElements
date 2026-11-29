@@ -166,6 +166,8 @@ export function finishedReason(
   if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
   const note = progressStop(text);
   if (note) return `progress note: ${note}`;
+  const gate = gatedReason(text);
+  if (gate) return `gated: ${gate}`;
   if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
   const m = mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
   if (m) return `merged: ${m}`;
@@ -192,6 +194,24 @@ const STOP_NOTE = /HARD STOP|\bblocked\b|already on main/i;
 export function progressStop(text: string): string | undefined {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
   return m ? (m[1] as string).split('\n').find((l) => STOP_NOTE.test(l))?.trim().slice(0, 100) : undefined;
+}
+
+const PROGRESS_RE = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m;
+const GATE_LINE = /^[\s>*_-]*(Blocked by\b|Owner-gated:\s*yes\b|Soak:)/i;
+const VERIFY_ONLY = /verify only|Recommended known-red\.json change/i;
+
+/**
+ * Why an idea waits on something no builder can do (soak period, owner, PC install, or only a known-red.json edit after a verify run):
+ * a body line (outside `## Progress`) starting `Blocked by` / `Owner-gated: yes` / `Soak:`, or a last Progress line saying
+ * "verify only" / "Recommended known-red.json change". Returns the matching line, or undefined.
+ */
+export function gatedReason(text: string): string | undefined {
+  const prog = PROGRESS_RE.exec(text);
+  const body = prog ? text.replace(prog[0], '') : text;
+  const hit = body.split('\n').find((l) => GATE_LINE.test(l));
+  if (hit) return hit.trim().slice(0, 100);
+  const last = prog ? (prog[1] as string).split('\n').map((l) => l.trim()).filter(Boolean).pop() : undefined;
+  return last && VERIFY_ONLY.test(last) ? last.slice(0, 100) : undefined;
 }
 
 /** Progress lines `- DONE slice:` and `- OPEN slice:` (ideas/README.md): finished when at least one DONE line and no OPEN line. */
@@ -228,6 +248,11 @@ export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean;
 
 /** `blocked <slug>: <reason>` lines for blocked ideas, sorted by slug, capped at `max` with a `+N more` footer. */
 export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof blockerOf>[1], max = 40): string[] {
-  const rows = ideas.flatMap((i) => { const b = blockerOf(i, ctx); return b ? [`blocked ${i.slug}: ${b}`] : []; }).sort();
+  const rows = ideas.flatMap((i) => {
+    const g = gatedReason(i.text);
+    if (g && !i.text.match(/^status:\s*done\b/m)) return [`gated ${i.slug}: ${g}`];
+    const b = blockerOf(i, ctx);
+    return b ? [`blocked ${i.slug}: ${b}`] : [];
+  }).sort();
   return rows.length > max ? [...rows.slice(0, max), `blocked +${String(rows.length - max)} more`] : rows;
 }

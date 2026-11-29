@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -133,7 +133,7 @@ describe('pool:check --next finished ideas', () => {
     expect(finishedReason('x', t('blocked on claim'), [])).toContain('blocked');
     expect(finishedReason('x', t('Already on main at abc'), [])).toContain('Already on main');
     expect(finishedReason('x', t('started, gate green'), [])).toBeUndefined();
-    expect(finishedReason('x', '# x\nblocked by nothing\n## Progress\n- ok\n## Later\n- blocked\n', [])).toBeUndefined();
+    expect(finishedReason('x', '# x\nit is blocked on nothing\n## Progress\n- ok\n## Later\n- blocked\n', [])).toBeUndefined();
     expect(progressStop('# x')).toBeUndefined();
   });
   it('hides ideas whose Progress has DONE slices and no OPEN slice', () => {
@@ -172,5 +172,29 @@ describe('--next hides ideas whose Files already changed on main', () => {
     expect(fin(idea('`tools/b.ts`'))).toContain('touched on main since 2026-11-29');
     expect(fin(idea('`tools/a.ts`, `tools/b.ts`'))).toBeUndefined();
     expect(finishedReason('x', idea('`tools/b.ts`'), [])).toBeUndefined();
+  });
+});
+
+describe('--next hides gated ideas (soak, owner, PC install, verify-only)', () => {
+  const idea = (body: string, progress = '') => `---\nstatus: idea\nadded: 2026-11-29\n---\n# x\n\n${body}\n${progress ? `\n## Progress\n${progress}\n` : ''}`;
+  it('flags Blocked by / Owner-gated / Soak body lines', () => {
+    expect(gatedReason(idea('Blocked by the PC install of gpu-job-server.'))).toContain('Blocked by');
+    expect(gatedReason(idea('Owner-gated: yes'))).toContain('Owner-gated');
+    expect(gatedReason(idea('**Soak:** 7 days of nightly runs'))).toContain('Soak');
+    expect(gatedReason(idea('Work: this is not blocked by anything.'))).toBeUndefined();
+    expect(gatedReason(idea('Owner-gated: no'))).toBeUndefined();
+  });
+  it('flags a last Progress line saying verify only, ignores Progress gate words and earlier lines', () => {
+    expect(gatedReason(idea('Work.', '- ran\n- verify only, no code change'))).toContain('verify only');
+    expect(gatedReason(idea('Work.', '- Recommended known-red.json change: drop x'))).toContain('Recommended');
+    expect(gatedReason(idea('Work.', '- verify only\n- started a fix'))).toBeUndefined();
+    expect(gatedReason(idea('Work.', 'Blocked by nothing now'))).toBeUndefined();
+  });
+  it('hides a gated idea from --next (finishedReason) and prints gated lines, not blocked', () => {
+    const t = idea('Soak: 3 days', '- note');
+    expect(finishedReason('x', t, [])).toContain('gated: Soak: 3 days');
+    expect(finishedReason('x', idea('Work.'), [])).toBeUndefined();
+    const ctx = { isDone: () => false, running: new Set<string>(), simHold: false };
+    expect(blockerLines([{ slug: 'x', text: t }, { slug: 'y', text: idea('Work.') }], ctx)).toEqual(['gated x: Soak: 3 days']);
   });
 });

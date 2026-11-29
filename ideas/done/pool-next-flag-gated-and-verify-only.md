@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -14,3 +14,7 @@ Work: in `tools/ci/pool-check-next.ts`, add a `gatedReason` that hides an idea w
 Files: `tools/ci/pool-check-next.ts`, `tests/repo/pool-next.test.ts`.
 
 Acceptance: `pnpm pool:check --next` prints the gated ideas under `gated`, not `candidate`; tests pass; `gate:fast` green.
+
+## Progress
+
+- 2026-11-29 shipped: `gatedReason` in tools/ci/pool-check-next.ts; `finishedReason` hides gated ideas from `--next` (counted under `hidden ... done`), `blockerLines` prints `gated <slug>: <why>`. Caveat: `--claim` also goes through `shippedReason`, so a claim on a gated slug reports done; pool-check.ts was outside the WP files.
