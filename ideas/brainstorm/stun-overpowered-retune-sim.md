@@ -49,3 +49,5 @@ Apply one lever at a time in rank order, re-measure, stop when the targets below
 - Existing stun tests updated to the new constants (import them, no literals); a new test fails without lever 1 (Snag refused above 36 stun ticks).
 - determinism-reviewer pass (no `Date`, `Math.random`, transcendental `Math`; golden replays match in Node, Chromium, Firefox, WebKit).
 - `pnpm gate:commit` green in the worktree before merge.
+
+Progress (2026-11-28, ideas hygiene): a13f84ac7 merged only this slice idea. Nothing shipped; still blocked on sim claim and night push.

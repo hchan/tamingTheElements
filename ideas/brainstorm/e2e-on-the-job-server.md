@@ -85,3 +85,5 @@ Slices (each <= 3 files, none in `src/core`): [e2e-queue-short-lane](e2e-queue-s
 [e2e-queue-default-flip](e2e-queue-default-flip.md). Order: 2, 1, then 3 after the soak.
 
 Progress: 2026-11-28 design answered and sliced into 3 ideas (no code changed); parent stays `idea` until slice 3 ships.
+
+Progress (2026-11-28, ideas hygiene): 4e3d587a4 merged design answers and three slices (e2e-queue-short-lane, e2e-queue-watchdog-cpu-lanes, e2e-queue-default-flip). Remains: those slices and the soak.

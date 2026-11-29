@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -27,3 +27,5 @@ same options as `sim:match --tournament`). Two fresh seed sets, 201 and 301 (the
 - Outlier flagged in the report (2v2 Normal 56.0): does not hold as an outlier. Pooled 54.1 +/- 1.8 is inside 45-55 and well inside the standing 2v2 bound .35-.65 (BALANCE.md R5); it is about 2.3 SE above 50, a mild plus at most.
 - Hard modes are stable across all three seed sets (1v1 Hard about 59, 2v2 Hard about 36) but Hard is a separate, already wide tuning surface (see the report); no nykra-specific signal.
 - Recommended action: none. No retune, no SIM_VERSION bump. Close this idea as "noise / within bounds"; revisit only if a later full 16-seed tournament puts 2v2 Normal above 58.
+
+Shipped: 9850c2713 2026-11-28 (verdict: within bounds, no retune).

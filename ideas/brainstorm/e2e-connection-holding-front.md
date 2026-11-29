@@ -23,3 +23,5 @@ A tiny TCP front on the e2e port that holds incoming connections while the previ
 - Left: wire it into `tools/ci/e2e-server.ts` (front on the public e2e port, vite preview on an internal port from `e2e-port.ts`, Playwright baseURL unchanged), only if the supervisor log still shows restarts. Not wired now because other branches edit e2e-server.ts.
 
 Progress 2026-11-28: moved back to brainstorm; nothing built, no branch or recent commit, only worth building if supervisor restarts persist (the hold-front tool exists but is not wired).
+
+Progress (2026-11-28, ideas hygiene): df79fb47c merged only the hold-front tool (e2e-hold-front.ts, not wired into e2e-server.ts). Remains: wiring, only if the reopen trigger recurs.
