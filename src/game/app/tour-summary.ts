@@ -1,5 +1,27 @@
 import type { CharacterId } from '@core/index';
+import { el } from '@ui/dom';
+import { titleForChapter } from '@ui/screens/titles';
+import { browserStorage, createLocalSaveStore } from '../platform/storage/local-save-store';
+import { createMemoryStorage } from '../platform/storage/save-store';
 import { TOUR_CONTINUES, TOUR_STAGES, type TourRun } from './tour-model';
+
+/** Appends the earned title ("Title: X", as in Settings) to a results card once the save has loaded; nothing when untitled. */
+export async function appendEarnedTitle(
+  card: HTMLElement,
+  load: () => Promise<number | null> = loadSavedChapter,
+): Promise<void> {
+  const earned = titleForChapter((await load()) ?? 0);
+  if (!earned) return;
+  const row = el('p', 'playerTitle', `Title: ${earned}`);
+  row.id = 'tourPlayerTitle';
+  card.append(row);
+}
+
+async function loadSavedChapter(): Promise<number | null> {
+  const store = createLocalSaveStore(browserStorage() ?? createMemoryStorage(), () => Date.now());
+  const res = await store.load();
+  return res.ok ? res.value.chapter : null;
+}
 
 /** The numbers and words of the World Tour ending and Game Over cards (FUN-DESIGN 2.18, WP-tour-splash-ending). Pure. */
 export interface RunSummary {
