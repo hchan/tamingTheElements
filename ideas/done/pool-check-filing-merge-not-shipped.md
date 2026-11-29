@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -12,3 +12,7 @@ sim: no | size: S
 Files: tools/ci/pool-check.ts (shipped-merge matcher), tests/repo/pool-check.test.ts
 Tests: a case where the only commit naming the slug is a filing merge returns launchable; a real `Merge <what> (<slug>)` still returns 10.
 Acceptance: no `--force` needed after filing an idea.
+
+## Progress
+
+- 2026-11-29: DONE. isFilingSubject in tools/ci/pool-check.ts excludes filing merges from doneReason and shippedReason; test in tests/repo/pool-check.test.ts.

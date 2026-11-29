@@ -134,12 +134,15 @@ export function releaseClaims(root: string, slug: string): number {
   return n;
 }
 
+/** Filing commits (`Merge Merge follow-up filing ...`, subjects starting `File `) reuse the slug but ship nothing. */
+export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+)?(?:(?:Merge )+follow-up filing|File )/i.test(line.trim());
+
 export type Git = (args: string[]) => string;
 
 /** Pure-ish done check through an injected git runner and fs probe. Returns the reason, or undefined when not done. */
 export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean): string | undefined {
   if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
-  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l));
+  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l) && !isFilingSubject(l));
   // A merge that only recorded findings leaves the idea in brainstorm: not done (only ideas/done or an implementing merge counts).
   if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
@@ -153,7 +156,7 @@ const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(
  * or a commit subject on main equals the idea's H1 title (Merge prefixes and a trailing `(wp-id)` ignored). Undefined = not shipped.
  */
 export function shippedReason(slug: string, text: string, subjects: readonly string[], git?: Git): string | undefined {
-  const fin = finishedReason(slug, text, subjects, git && ((files, since) => allFilesTouchedSince(files, since, git)));
+  const fin = finishedReason(slug, text, subjects.filter((s) => !isFilingSubject(s)), git && ((files, since) => allFilesTouchedSince(files, since, git)));
   if (fin) return fin;
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim().toLowerCase();
   const hit = title ? subjects.find((s) => normSubject(s) === title) : undefined;
