@@ -79,6 +79,23 @@ describe('heroPanel trim (MENU-B)', () => {
   });
 });
 
+describe('heroPanel Details disclosure (MENU-B)', () => {
+  it('keeps abilities behind a closed Details, keeps stats visible, and remembers the choice', () => {
+    const p = heroPanel();
+    p.show(RACES[0] as CharacterId);
+    const d = (): HTMLDetailsElement => p.node.querySelector('details.heroDetails') as HTMLDetailsElement;
+    expect(d().open).toBe(false);
+    expect(d().querySelector('summary')?.textContent).toBe('Details');
+    expect(d().querySelectorAll('.heroAbility').length).toBeGreaterThan(0);
+    expect(p.node.querySelector('.heroStats')?.closest('details')).toBeNull();
+    d().open = true;
+    d().dispatchEvent(new Event('toggle'));
+    p.show(RACES[1] as CharacterId);
+    expect(d().open).toBe(true);
+    expect(p.node.textContent).not.toMatch(/Classic|Arcade|ruleset|Capture/);
+  });
+});
+
 describe('heroPanel Life row', () => {
   it('shows the injected starting life, else the raw data value', () => {
     const id = RACES[0] as CharacterId;

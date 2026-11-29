@@ -30,3 +30,5 @@ To do: audit every menu screen at 360 px and desktop, decide a simple hierarchy 
 Status: MENU-A/D/E done (main, Play, Help, Online intros); remaining: Versus hero panel (B) and density audit. (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): 085c516e1 shipped MENU-A/D/E intros. Remains: Versus hero panel (B) and density audit.
+
+Progress (2026-11-28, MENU-B hero panel): the hero panel keeps portrait, name, blurb and stats in view; abilities and "Learn this hero" now sit behind a closed "Details" disclosure (`details.heroDetails` in hero-panel.ts), remembered across heroes. Shared with the Play picker. dom test in hero-panel.dom.test.ts. Follow-up: no CSS for `.heroDetailsTitle` (uses browser default summary); styling needs main/*.css. Density audit still open.

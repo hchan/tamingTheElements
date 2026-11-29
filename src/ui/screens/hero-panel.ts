@@ -77,6 +77,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
   add.addEventListener('click', () => {
     onAdd?.();
   });
+  let detailsOpen = false; // the "Details" disclosure is closed until the player opens it, and stays as they left it for the next hero
   const show = (id: CharacterId): void => {
     const p = heroProfile(id, lifeOf?.(id));
     node.textContent = '';
@@ -114,7 +115,14 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     const lesson = heroLessonBlock(id);
     const top = el('div', 'heroTop');
     top.append(face, head);
-    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
+    // MENU-B: stats stay in view; abilities and the lesson sit behind a "Details" disclosure so the picker stays the main thing.
+    const details = el('details', 'heroDetails');
+    details.open = detailsOpen;
+    details.addEventListener('toggle', () => {
+      detailsOpen = details.open;
+    });
+    details.append(el('summary', 'heroDetailsTitle', 'Details'), el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
+    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, details);
   };
   const setAction = (label: string): void => {
     add.textContent = label;
