@@ -290,6 +290,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         break;
       case 'reconnecting':
         chat?.reconnecting();
+        if (state === 'ended') break; // a redial note after the end must not replace the end line
         view?.say(reconnectText(e.attempt));
         break;
       case 'reconnected':

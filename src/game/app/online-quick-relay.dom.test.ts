@@ -155,7 +155,7 @@ describe('online end line after a timeout', () => {
     r.h.svc.refuseSockets = 99; // the relay is gone for good: every redial is refused, so the client gives up and reports 'closed'
     ws.close(1006);
     await run(r, 300_000);
-    // The line is whatever the last redial note left (see ideas/brainstorm/online-quick-reconnect-line-after-end.md); it must not become the give-up failure.
+    expect(say(a)).toBe(CONNECTION_LOST_TEXT); // redial notes must not overwrite the end line
     expect(say(a)).not.toMatch(/keeps dropping/);
     expect(shown(a, 'quickFailure')).toBe(false);
     expect(shown(a, 'quickBack')).toBe(true);
