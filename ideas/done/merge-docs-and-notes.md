@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -12,4 +12,4 @@ Four finished one-commit branches, docs/idea text only, all queued. None touches
 - wt-docs-drift13 `28385b1d`: OPTIMISTIC-CI.md, plan path and pool target 10.
 - wt-ai-stun1 `26d2be06`: adds a sim-blocked repro note to ideas/brainstorm/ai-stunned-overlap-open-field.md.
 
-Progress (2026-11-28): not yet merged, still ahead of main: wt-docs-drift13(1).
+Shipped (2026-11-28): drift10, drift11, ai-stun1 were already on main (merge-backlog-sweep); drift13 landed on branch merge-docs-and-notes (conflict resolved: kept ideas/done/always-5-agents.md path plus the raised-to-10 note).
