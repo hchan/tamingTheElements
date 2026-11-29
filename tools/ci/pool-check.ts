@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -208,7 +208,7 @@ const readOnMain =(rel: string): string | undefined => {
 
 export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
-  const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   let slug: string | undefined;
   const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false };
   for (let i = 0; i < argv.length; i++) {
@@ -270,7 +270,8 @@ function main(): number {
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
-      || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)));
+      || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
+      (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -40,7 +40,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -53,6 +53,21 @@ describe('pool:check --next filtering', () => {
     const p = partitionNext([c('a', 'small'), c('b', 'sim')], () => false, false);
     expect(p.shown).toHaveLength(2);
     expect(hiddenLine(p.hidden)).toBe('hidden 0');
+  });
+});
+
+describe('blocked-by hiding', () => {
+  it('hasBlockedBy reads front matter only', () => {
+    expect(hasBlockedBy('---\nsim: no | size: S | blocked-by: none\n---\n# x')).toBe(false);
+    expect(hasBlockedBy('---\nsim: no | size: S | blocked-by: backend\n---\n# x')).toBe(true);
+    expect(hasBlockedBy('---\nblocked-by: owner\n---\n')).toBe(true);
+    expect(hasBlockedBy('---\nstatus: idea\n---\nblocked-by: x')).toBe(false);
+  });
+  it('partitionNext counts blocked in the hidden line', () => {
+    const c = (slug: string) => ({ slug, cls: 'small' as const });
+    const p = partitionNext([c('a'), c('b'), c('d')], () => false, false, () => false, (s) => s !== 'a');
+    expect(p.shown.map((x) => x.slug)).toEqual(['a']);
+    expect(hiddenLine(p.hidden)).toBe('hidden 2: 2 blocked');
   });
 });
 
