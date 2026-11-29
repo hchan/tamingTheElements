@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: in-progress
 ---
 # Nightly fix: "could not prepare the fix worktree" on a near-full disk
 
@@ -12,3 +12,5 @@ Do:
 - Test: a fake low-disk probe makes the job report `blocked: disk`.
 
 Also still owed: a fresh green full e2e of main (the last one, at c4cabb0, was red).
+
+Progress (nightly-fix-worktree-low-disk): disk gate and `blocked: disk` done with tests (tools/ci/nightly-fix-loop.ts). Still open: reuse one fix worktree across nights (prep still removes and re-adds).

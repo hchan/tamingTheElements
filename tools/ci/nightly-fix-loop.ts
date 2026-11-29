@@ -14,6 +14,7 @@ import { errTails, FIX_WT, hhmm, MERGE_WT, NO_BLOCK, readFixStatus, readSpent, r
 import type { Env, FixDeps, FixOpts, FixRun, Life, Ref } from './nightly-fix-types';
 import { GATE_TAIL_LINES, pushCleanNight, readPushStatus } from './nightly-push';
 import { parseRawId, parseResults, unrecordedFailures, type Results } from './nightly-status';
+import { LAUNCH_FLOOR_GB, parseDfGb } from './pool-disk';
 import { redact } from './redact';
 import { tierOf } from './test-tiers';
 
@@ -82,7 +83,18 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
     const tail = redact(`${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 300);
     return `${step} ${how}${tail ? `: ${tail}` : ''}`;
   };
+  /** Disk gate before creating a worktree (about 1.1 GB each): run the in-repo disk guard when under the floor; still under = `blocked: disk`. */
+  const diskBlocked = (): string => {
+    const before = parseDfGb(sh(d.repo, 'df', ['-Pk', d.repo]).stdout);
+    if (before === undefined || before >= LAUNCH_FLOOR_GB) return '';
+    sh(d.repo, 'bash', ['tools/ci/disk-guard.sh', 'go']);
+    const after = parseDfGb(sh(d.repo, 'df', ['-Pk', d.repo]).stdout);
+    if (after === undefined || after >= LAUNCH_FLOOR_GB) return '';
+    return `blocked: disk (${after.toFixed(1)} GB free after disk-guard, floor ${String(LAUNCH_FLOOR_GB)} GB)`;
+  };
   const prep = (wt: string, br: string): string => {
+    const disk = diskBlocked();
+    if (disk) return disk;
     // Self-heal, own scratch only: a locked worktree needs --force twice; a dir that git no longer knows is deleted; stale records are pruned.
     git(d.repo, 'worktree', 'remove', '--force', '--force', wt);
     rmSync(wt, { recursive: true, force: true });
@@ -157,7 +169,7 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   life.tip = st.sha;
   life.prepared = true;
   const prepWhy = prep(fixWt, branch);
-  if (prepWhy) return done(false, [`could not prepare the fix worktree: ${prepWhy}`]);
+  if (prepWhy) return done(false, [prepWhy.startsWith('blocked: disk') ? prepWhy : `could not prepare the fix worktree: ${prepWhy}`]);
   const active = unrecordedFailures(st.failed, loadKnownRed(fixWt));
   const stillRed = failures.filter((f) => active.some((a) => a.file === f.file && a.title === f.title));
   if (stillRed.length === 0) return done(false, ['every failure is already recorded in known-red.json on the tested commit']);
