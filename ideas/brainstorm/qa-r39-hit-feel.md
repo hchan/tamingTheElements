@@ -24,3 +24,7 @@ Still weak, ordered by value:
 ## Progress (2026-11-28, hit-feel-pops agent)
 
 Items 2 and 3 were already addressed by 93e0267f6 (one lingering pop per plain hit, no HUD number alongside it; pops within 420 ms / 110 px merge); item 2 is not reproducible in code now. Remaining gap closed: a pop that lands past the merge window but near a live pop now starts one step (34 px, up to 3) higher (`popStaggerY`, `popNear` in hit-feel.ts, used by shock-view `pop`), so unmerged pops no longer print over each other. Open: items 1, 4, 5, 6 (4-6 were done 2026-11-14 per the earlier note; verify), HUD grey/gold numbers still rely on `clearOfPops`.
+
+## Progress (2026-11-29, hit-feel-strike agent)
+
+Verified in code: item 1 (white chip-drain trail, `hud-bar-painter.ts`), 2-3 (above), 6 (plain-hit shake in `event-fx.ts`) are shipped. Item 5 shipped now: the attacker gets a 120 ms, 4 px push toward the foe plus a 6 % stretch on a landed Arcade hit (`strikeAt` in `pose-motion.ts`, set in `pose-layer.ts`; off under reduced motion). Item 4 (core texture, smaller core) is the only open item and is untested here; no screenshot taken (offset is 4 px). Idea stays in brainstorm for item 4.

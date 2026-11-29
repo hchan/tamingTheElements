@@ -80,7 +80,7 @@ export class PoseLayer {
     castFrom: (best, p) => { this.castFrom(best, p); },
     dustAt: (j) => { this.dustAt(j); },
   });
-  private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1 };
+  private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1, strikeAt: -1e9, strikeDir: 1 };
 
   constructor(private readonly deps: PoseLayerDeps) {
     this.vfx = new PoseVfx(deps.scene);
@@ -119,6 +119,10 @@ export class PoseLayer {
           if (kind === 'grab' && !this.clk.reduced) {
             this.abil.squeezeAt[t] = this.clk.fxMs;
             this.abil.squeezeDir[t] = (this.s.lx[a] ?? 0) >= (this.s.lx[t] ?? 0) ? 1 : -1;
+          }
+          if (!this.clk.reduced && a !== t) {
+            this.abil.strikeAt[a] = this.clk.fxMs;
+            this.abil.strikeDir[a] = (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1;
           }
           this.start(t, PoseKind.hurt, (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1, ((e['strength'] ?? 0) / 3));
           break;
@@ -332,6 +336,8 @@ export class PoseLayer {
     m.lunging = this.abil.lungeOn[i] === 1;
     m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
     m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
+    m.strikeAt = this.abil.strikeAt[i] ?? -1e9;
+    m.strikeDir = this.abil.strikeDir[i] ?? 1;
     return abilityMotion(p, m, ddx, ddy, dist, dt);
   }
 
