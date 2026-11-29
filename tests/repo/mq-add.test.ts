@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { skipLine } from '../../tools/ci/mq-runner-pure';
+import { findResult, waitForResult } from '../../tools/ci/mq-wait-pure';
 import { mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
 const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps; calls: string[][]; out: string[] } => {
@@ -64,5 +65,55 @@ describe('mq-add', () => {
     expect(m.out[0]).toContain('ideas/done/foo.md');
     expect(mqAdd(args(['b', 's', '--allow-note-only']), mk(0, ['ideas/done/foo.md']).d)).toBe(0);
     expect(mqAdd(args(['b', 's']), mk(0, ['ideas/done/foo.md', 'tools/ci/a.md']).d)).toBe(0);
+  });
+});
+
+describe('mq-add --wait', () => {
+  const lg = (r: { rc: number; line: string } | undefined): { d: MqDeps; out: string[]; calls: string[][] } => {
+    const m = mk(0);
+    return { ...m, d: { ...m.d, enqueueAndWait: () => r } };
+  };
+  it('parses --wait and --wait-min, default off', () => {
+    expect(args(['b', 's'])).toMatchObject({ wait: false, waitMin: 15 });
+    expect(args(['b', 's', '--wait', '--wait-min', '3'])).toMatchObject({ wait: true, waitMin: 3 });
+  });
+  it('success path prints the runner line, exits with its rc and releases the claim', () => {
+    const { d, out, calls } = lg({ rc: 0, line: 'mq: b rc=0' });
+    expect(mqAdd(args(['b', 's', '--wait']), d)).toBe(0);
+    expect(out).toContain('mq: b rc=0');
+    expect(calls.some((c) => c[0] === 'merge:queue')).toBe(false);
+    expect(calls).toContainEqual(['pool:check', '--release', 'b']);
+  });
+  it('failure rc is passed through without release', () => {
+    const { d, calls } = lg({ rc: 4, line: 'mq: b rc=4' });
+    expect(mqAdd(args(['b', 's', '--wait']), d)).toBe(4);
+    expect(calls).toEqual([]);
+  });
+  it('timeout path exits 124', () => {
+    const { d, out } = lg(undefined);
+    expect(mqAdd(args(['b', 's', '--wait', '--wait-min', '1']), d)).toBe(124);
+    expect(out.at(-1)).toContain('timeout');
+  });
+  it('without --wait the injected waiter is not used', () => {
+    const { d, calls } = lg({ rc: 9, line: 'x' });
+    expect(mqAdd(args(['b', 's']), d)).toBe(0);
+    expect(calls[0]).toEqual(['merge:queue', 'b', 's']);
+  });
+});
+
+describe('waitForResult', () => {
+  const run = (script: string[], timeoutMs: number): ReturnType<typeof waitForResult> => {
+    let t = 0;
+    let i = 0;
+    return waitForResult('b', timeoutMs, { readLog: () => script[Math.min(i, script.length - 1)] as string, now: () => t, sleep: (ms) => { t += ms; i++; } }, 1000);
+  };
+  it('ignores earlier lines, finds the branch result', () => {
+    expect(run(['mq: b rc=1\n', 'mq: b rc=1\nmq: other rc=0\n', 'mq: b rc=1\nmq: other rc=0\nmq: b rc=0\n'], 60000)).toEqual({ rc: 0, line: 'mq: b rc=0' });
+  });
+  it('maps a skip line to rc 3', () => {
+    expect(findResult('x\nmq: skip b (0 ahead or missing)\n', 'b')?.rc).toBe(3);
+  });
+  it('times out', () => {
+    expect(run(['', ''], 3000)).toBeUndefined();
   });
 });
