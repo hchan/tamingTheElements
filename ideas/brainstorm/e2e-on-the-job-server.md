@@ -63,3 +63,25 @@ One place that serialises e2e and art on the 4060 PC, instead of the router's ow
 
 - Should short e2e keep its Mac fallback when the queue is long? (Recommended: yes, with a max wait.)
 - Does night art ever need to preempt e2e? (Recommended: no.)
+
+## Answers from the code (2026-11-28)
+
+The design is partly built; the "Steps if approved" list is out of date. Read of `tools/ci/e2e-route.ts`, `e2e-route-remote.ts`, `tools/gpu-queue/ctl.py`:
+
+- **Already done:** `LANES = {gpu, cpu-short, cpu-full}` (1 slot each, `ensure()`), `submit-raw` (tar upload, `raw-<id>`, returns `ahead`),
+  `run-raw`, caps `raw-e2e`, and the router path `TTE_E2E_VIA_QUEUE=1` (`viaQueue`, `runQueued`, `followQueued`, attach and cancel by `raw-` id),
+  full lane only. `pc:gate` and `gate:fast --pc` use `cpu-short`. The nightly submits through the queue. So Q1 (new groups) is a no-op: they are named
+  `cpu-short`/`cpu-full`, not `e2e-*`, and `kind` is `raw`, not `e2e`.
+- **Open question: Mac fallback when the queue is long.** Yes, short runs only, with a max wait (`pcBusyWaitSec`, 600 s); on timeout cancel the own job
+  and fall back. Slice 1.
+- **Open question: does night art preempt e2e?** No. The gpu group only needs a start hold, see next.
+- **Thermal/RAM:** `watchdog_tick` guards only group `gpu`; cpu lanes are unguarded. Option B stands: pause (not kill) the cpu groups while the thermal or RAM
+  flag is set. Slice 2.
+- **Exit codes:** raw path already passes 93/94/97/130 through; 97 reaches the router as `PcError` code 97 (docs/TESTING.md line on queued full e2e). No new mapping
+  needed beyond documenting 97 as "PC refused or not set up"; 95 is never produced on the queue path.
+- **Soak and default flip:** slice 3.
+
+Slices (each <= 3 files, none in `src/core`): [e2e-queue-short-lane](e2e-queue-short-lane.md), [e2e-queue-watchdog-cpu-lanes](e2e-queue-watchdog-cpu-lanes.md),
+[e2e-queue-default-flip](e2e-queue-default-flip.md). Order: 2, 1, then 3 after the soak.
+
+Progress: 2026-11-28 design answered and sliced into 3 ideas (no code changed); parent stays `idea` until slice 3 ships.
