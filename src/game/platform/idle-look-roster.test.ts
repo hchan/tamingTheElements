@@ -37,7 +37,7 @@ describe('roster idle coverage', () => {
       const row = IDLE_LOOKS[c.sprite];
       if (!row) continue;
       const key = `${c.element}/${row.signature}/${row.motif}`;
-      expect(seen.get(key), `${c.sprite} duplicates ${seen.get(key)}`).toBeUndefined();
+      expect(seen.get(key), `${c.sprite} duplicates ${seen.get(key) ?? '?'}`).toBeUndefined();
       seen.set(key, c.sprite);
     }
   });
