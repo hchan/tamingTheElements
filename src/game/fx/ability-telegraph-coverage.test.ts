@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES, CHARACTERS } from '@core/index';
 import dangerViewSrc from './danger-view.ts?raw';
+import auraViewSrc from './ability-aura-view.ts?raw';
 
 /**
  * Coverage audit of ability-telegraphs (read-only: sim data in, no sim edit). Every ability of every hero (the 14 legacy plus the
@@ -16,13 +17,19 @@ const TELEGRAPH_BY_KIND: Readonly<Record<string, string>> = { melee: DANGER_VIEW
 const PROJECTILE = 'travelling sprite is visible in flight and has no wide hit box; the sprite itself is the cue';
 const SELF = 'self cast (buff or heal): no hit box to warn about; shown by the ability aura view (ability-aura.ts)';
 
+/** Cast cues that exist on main: ability id -> the module that draws it and the import the aura view must carry to wire it. */
+const CAST_CUE: Readonly<Record<string, { module: string; wiredBy: string }>> = {
+  'chaos-orb': { module: 'chaos-orb-cue.ts', wiredBy: "from './chaos-orb-cue'" },
+  'boulder-roll': { module: 'quarrak-fx.ts', wiredBy: "from './quarrak-fx'" },
+};
+
 const ALLOWLIST: Readonly<Record<string, string>> = {
   'shards-of-ice': PROJECTILE, tornado: PROJECTILE, 'wind-cone': PROJECTILE, stick: PROJECTILE,
-  'chaos-bolt': PROJECTILE, 'chaos-orb': `${PROJECTILE} (large and slow: GAP, no cast cue)`,
+  'chaos-bolt': PROJECTILE, 'chaos-orb': `${PROJECTILE} (large and slow; cast cue: gather flash, chaos-orb-cue.ts)`,
   fireball: PROJECTILE, 'circus-of-slime': PROJECTILE, 'slime-blast': PROJECTILE,
   'crimson-fire': `${PROJECTILE} (80x40 box larger than the see-through sprite: GAP)`,
   'ice-blast': PROJECTILE, icicles: PROJECTILE, 'rock-pellet': PROJECTILE, 'fire-blast': PROJECTILE, 'sonar-blast': PROJECTILE,
-  'cinder-spray': PROJECTILE, 'hurl-rock': PROJECTILE, 'boulder-roll': `${PROJECTILE} (large and slow: GAP, no cast cue)`,
+  'cinder-spray': PROJECTILE, 'hurl-rock': PROJECTILE, 'boulder-roll': `${PROJECTILE} (large and slow; cast cue: rolling boulder with dust, quarrak-fx.ts)`,
   'stinging-filament': PROJECTILE, 'bell-pulse': PROJECTILE, 'lure-orb': PROJECTILE, 'static-mote': PROJECTILE,
   'abyssal-pull': PROJECTILE, 'spore-burst': PROJECTILE,
   fade: SELF, 'fire-heal': SELF, 'fire-dance': SELF, adrenaline: SELF, 'rock-armour': SELF, 'translucent-flame': SELF,
@@ -52,6 +59,20 @@ describe('ability telegraph coverage', () => {
       expect(def, `allowlist id ${id} is not an ability`).toBeDefined();
       expect(TELEGRAPH_BY_KIND[def?.kind ?? ''], `${id} is melee and already telegraphed; drop it from the allowlist`).toBeUndefined();
       expect(heroAbilities.some((h) => h.id === id), `${id} belongs to no hero`).toBe(true);
+    }
+  });
+
+  it('allowlist reasons match the cast cues that exist (no stale "no cast cue" GAP)', () => {
+    for (const [id, reason] of Object.entries(ALLOWLIST)) {
+      const cue = CAST_CUE[id];
+      if (cue) {
+        expect(reason, `${id} has a cast cue (${cue.module}); its reason must say so`).toContain(`cast cue: `);
+        expect(reason, `${id} has a cast cue; drop "no cast cue"`).not.toMatch(/no cast cue/);
+        expect(reason).toContain(cue.module);
+        expect(auraViewSrc, `${cue.module} must be wired into ability-aura-view.ts`).toContain(cue.wiredBy);
+      } else {
+        expect(reason, `${id} claims a cast cue but is not in CAST_CUE`).not.toContain('cast cue:');
+      }
     }
   });
 
