@@ -34,3 +34,4 @@ Remaining routes (neither needed for playability): (a) head-only inpaint at 2x c
 Status: partly built: pilot pose contact sheet (e0cbd40f3), KO and victory stills for several heroes in public/assets/img/ko and victory; expression variants parked (43ac44558); remaining heroes outstanding.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+Why: heroes currently only show a neutral portrait; KO and win moments lack character (see [sf-win-quotes](../done/sf-win-quotes.md), [round-result-banner](../done/round-result-banner.md)).

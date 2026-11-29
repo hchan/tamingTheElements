@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 
@@ -13,3 +13,5 @@ Progress 2026-11-13: view-only text quotes on the results screens (src/ui/screen
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Progress (2026-11-28, ideas hygiene): 8b3aaaf7f shipped win quotes on result screens. Remains: victory pose/portraits, opponent-keyed quotes, localisation table.
+
+Shipped (2026-11-28, win-quotes-results): ResultsContext takes an optional `opponent` display name and resultsView passes it to winQuote, so OPPONENT_QUOTES lines show on the results screen. Still unwired in production: nothing outside tests calls setPendingResult yet, and the MatchReport carries no opponent. Not done: victory pose/portraits, localisation table.

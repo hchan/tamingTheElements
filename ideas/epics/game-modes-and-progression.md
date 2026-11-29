@@ -39,3 +39,5 @@ Not bundled: more-heroes-abilities (overlaps the owner-gated roster24 epic, wait
 - Parallel: Serial with SIM bundles and with MT-2 (Tour UI).
 
 Status: stalled 2026-11-28 (no member idea in in-progress; no recent commits)
+- [sf-win-quotes](../done/sf-win-quotes.md)
+- Members: [sf-world-map-tour](../brainstorm/sf-world-map-tour.md), [sf-bonus-stages](../brainstorm/sf-bonus-stages.md), [sf-grand-master-bosses](../brainstorm/sf-grand-master-bosses.md), [sf-win-quotes](../done/sf-win-quotes.md), [game-modes-survival-daily-ladder](../brainstorm/game-modes-survival-daily-ladder.md)
