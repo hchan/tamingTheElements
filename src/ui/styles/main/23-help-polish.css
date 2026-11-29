@@ -68,3 +68,16 @@
   margin: 0 0 0.3em;
   padding: 0;
 }
+/* Label for the page-link chips (help-more-help-chip-label); the slim short-window layout drops it. */
+#menu .helpMoreLabel {
+  margin: 0 0 0.4em;
+  text-align: left;
+  color: #fff;
+  font-size: 0.9em;
+  text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  #menu .helpMoreLabel {
+    display: none;
+  }
+}

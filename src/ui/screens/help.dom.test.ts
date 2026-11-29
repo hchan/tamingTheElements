@@ -106,6 +106,16 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('nav.helpJump a')).toBeNull();
   });
 
+  it('labels the page-link chips "More help", between the jump row and the links', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const label = root.querySelector('p.helpMoreLabel');
+    expect(label?.textContent).toBe('More help');
+    expect(label?.previousElementSibling?.classList.contains('helpJump')).toBe(true);
+    expect(label?.nextElementSibling?.classList.contains('helpLinks')).toBe(true);
+  });
+
   it('has How to fight, the numbered action bar and the hero picker steps', () => {
     const root = document.createElement('div');
     helpScreen().mount(root);
