@@ -359,7 +359,46 @@ describe('push second chance: the last sha whose full run had no new reds', () =
   });
 });
 
-describe('redsAreUnrelated (pure, not wired into the push)', () => {
+describe('pushLastGreen with unrelated reds', () => {
+  const A = 'a'.repeat(40);
+  const B = 'b'.repeat(40);
+  const green = JSON.stringify(finishStatus(pendingStatus(A, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
+  const newRed = JSON.stringify(finishStatus(pendingStatus(B, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'tests/e2e/a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
+  const pushed = (changed: string, spec: string | undefined): string[] => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-unrel-'));
+    try {
+      if (spec !== undefined) {
+        mkdirSync(join(dir, 'tests/e2e'), { recursive: true });
+        writeFileSync(join(dir, 'tests/e2e/a.spec.ts'), spec);
+      }
+      const calls: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+        if (args[0] === 'diff') return ok(changed);
+        if (args[0] === 'rev-list') return ok('2\n');
+        if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green}\n${newRed}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(true);
+      return calls.filter((c) => c.startsWith('git push'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const spec = "import { test } from '@playwright/test';\nimport { g } from '../../src/ui/menu';\n";
+  it('pushes tonight when the red spec and its imports are untouched by the diff', () => {
+    expect(pushed('docs/x.md\n', spec)).toEqual([`git push origin ${B}:main`]);
+  });
+  it('falls back to the last green sha when the diff touches the spec, an import, or the spec is unreadable', () => {
+    expect(pushed('tests/e2e/a.spec.ts\n', spec)).toEqual([`git push origin ${A}:main`]);
+    expect(pushed('src/ui/menu.ts\n', spec)).toEqual([`git push origin ${A}:main`]);
+    expect(pushed('docs/x.md\n', undefined)).toEqual([`git push origin ${A}:main`]);
+  });
+});
+
+describe('redsAreUnrelated (pure)', () => {
   const imports: Record<string, string[]> = {
     'tests/e2e/a.spec.ts': ['@playwright/test', './fixtures/game', '../../src/ui/menu'],
     'tests/e2e/b.spec.ts': ['@playwright/test'],
