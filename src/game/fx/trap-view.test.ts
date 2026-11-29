@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import { TRAP_BOX_PX, TrapKind, arcadePlayfield, type RenderArcade, type RenderView } from '@core/index';
+import { fakeScene } from './terrain-view-testkit';
+import { trapLabel } from './trap-fx';
+import { mountTrapView, trapState } from './trap-view';
+
+const TEXT_W = 120;
+
+interface FakeText {
+  x: number;
+  y: number;
+  displayWidth: number;
+  text: string;
+  destroyed: boolean;
+}
+
+/** Mounts the trap view on a fake scene; `traps` is the flat RenderArcade.traps block (stride TRAP_VIEW_STRIDE). */
+function mount(traps: number[]) {
+  const arena = fakeScene();
+  // The testkit's text fake has no displayWidth or x (its proxy would hand back functions), so give each text real geometry.
+  const texts: FakeText[] = [];
+  (arena.scene.add as unknown as { text: () => unknown }).text = () => {
+    const t = {
+      x: 0, y: 0, displayWidth: TEXT_W, text: '', destroyed: false,
+      setOrigin: () => t,
+      setDepth: () => t,
+      setAlpha: () => t,
+      setText: (s: string) => { t.text = s; return t; },
+      setPosition: (x: number, y: number) => { t.x = x; t.y = y; return t; },
+      setVisible: () => t,
+      destroy: () => { t.destroyed = true; },
+    };
+    texts.push(t);
+    return t;
+  };
+  const arcade = { traps } as unknown as RenderArcade;
+  const view = { tick: 100, arcade: () => arcade } as unknown as RenderView;
+  mountTrapView(arena.scene, view, () => false);
+  return { ...arena, texts, frame: () => { arena.events.emit('postupdate', 0, 16); } };
+}
+
+const slot = (kind: number, x: number, y: number, team: number, armLeft: number, lifeLeft: number): number[] => [kind, x, y, team, armLeft, lifeLeft];
+
+describe('trap view probe', () => {
+  it('is undefined before mount and holds no markers before the first frame', () => {
+    expect(trapState(fakeScene().scene)).toBeUndefined();
+    const m = mount([]);
+    expect(trapState(m.scene)).toEqual([]);
+    m.frame();
+    expect(trapState(m.scene)).toEqual([]);
+  });
+
+  it('one live trap gives one marker with its label and a drawn extent around x', () => {
+    const pf = arcadePlayfield();
+    const x = pf.x + pf.w / 2;
+    const m = mount([...slot(TrapKind.fireBomb, x, 400, 1, 20, 500), ...slot(0, 0, 0, 0, 0, 0)]);
+    m.frame();
+    const markers = trapState(m.scene) ?? [];
+    expect(markers).toHaveLength(1);
+    const [mk] = markers;
+    expect(mk?.label).toBe(trapLabel(TrapKind.fireBomb, 1, 20));
+    expect(mk?.label).toBe('Foe Fire Bomb (arming)');
+    expect(mk?.x).toBe(x);
+    expect(mk?.drawnL).toBeLessThanOrEqual(x);
+    expect(mk?.drawnR).toBeGreaterThanOrEqual(x);
+    expect((mk?.drawnR ?? 0) - (mk?.drawnL ?? 0)).toBeGreaterThanOrEqual(TRAP_BOX_PX);
+  });
+
+  it('an empty slot (kind 0) draws no marker', () => {
+    const m = mount(slot(0, 300, 300, 0, 0, 0));
+    m.frame();
+    expect(trapState(m.scene)).toEqual([]);
+  });
+
+  it('is undefined again after shutdown or destroy, with no listener or object left', () => {
+    for (const how of ['shutdown', 'destroy']) {
+      const m = mount(slot(TrapKind.spike, 600, 400, 0, 0, 500));
+      m.frame();
+      expect(trapState(m.scene)).toHaveLength(1);
+      m.events.emit(how);
+      expect(trapState(m.scene)).toBeUndefined();
+      expect(m.events.count).toBe(0);
+      expect(m.made.every((o) => o.destroyed)).toBe(true);
+    }
+  });
+});
