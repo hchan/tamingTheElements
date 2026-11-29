@@ -253,6 +253,21 @@ export function chipCentreX(cx: number, w: number, patchL: number, patchR: numbe
   return Math.max(lo, Math.min(hi, cx));
 }
 
+/** The chip's element icon box (the badge's ICON, 26) and the clear space left of it, between it and the plate's chamfered edge. */
+export const CHIP_ICON = 26;
+export const CHIP_ICON_PAD = 8;
+
+/** A floor chip's plate and where its parts sit, relative to the plate centre (iconDx, textDx) and its vertical lift (textLift). */
+export interface ChipLayout { w: number; h: number; iconDx: number; textDx: number; textLift: number }
+
+/** The chip rule: the plate is as tall as the label or the icon (plus 4), whichever is more; it is `textW` plus the icon slot wide; the label sits right of the icon, centred on the plate's height. */
+export function chipLayout(textW: number, textH: number): ChipLayout {
+  const h = Math.max(textH, CHIP_ICON + 4);
+  const slot = CHIP_ICON + CHIP_ICON_PAD;
+  const w = textW + slot;
+  return { w, h, iconDx: -w / 2 + CHIP_ICON_PAD + CHIP_ICON / 2, textDx: w / 2 - textW / 2, textLift: (h - textH) / 2 };
+}
+
 /**
  * Which patch carries the floor chip (qa-r112: four to six identical "FIRE x2" plates were noise at phone size, and one could sit on the
  * stick ring). Every patch of a layout is the same stage, so one word says it: the patch whose centre is nearest `midX` (the arena's
