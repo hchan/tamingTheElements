@@ -3,7 +3,11 @@ import { DUMMY_MODES } from './training-dummy';
 import {
   DEFAULT_TRAINING_PANEL,
   DUMMY_MODE_LABELS,
+  EMPTY_CLIP_SLOT,
+  applyClipSlotAction,
   applyTrainingPanelAction,
+  clipSlotText,
+  effectiveDummyMode,
   frameDataText,
   trainingPanelRows,
 } from './training-panel-model';
@@ -62,5 +66,30 @@ describe('training panel model', () => {
     expect(frameDataText({ startup: 4, active: 3, recovery: 12 })).toBe(
       'Startup 4f / Active 3f / Recovery 12f (total 19f)',
     );
+  });
+});
+
+describe('dummy clip slot', () => {
+  it('records then stores the clip length', () => {
+    const rec = applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'startRecording' });
+    expect(clipSlotText(rec)).toBe('Dummy clip: recording...');
+    const ready = applyClipSlotAction(rec, { type: 'stopRecording', ticks: 75 });
+    expect(ready).toEqual({ phase: 'ready', ticks: 75 });
+    expect(clipSlotText(ready)).toBe('Dummy clip: 75f (1.5s)');
+  });
+
+  it('ignores stop when not recording and empties on zero ticks', () => {
+    expect(applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'stopRecording', ticks: 9 })).toBe(EMPTY_CLIP_SLOT);
+    const rec = applyClipSlotAction(EMPTY_CLIP_SLOT, { type: 'startRecording' });
+    expect(applyClipSlotAction(rec, { type: 'stopRecording', ticks: 0 })).toEqual(EMPTY_CLIP_SLOT);
+  });
+
+  it('clear and re-record drop the old clip; playback needs a clip', () => {
+    const ready = { phase: 'ready', ticks: 10 } as const;
+    expect(applyClipSlotAction(ready, { type: 'clear' })).toEqual(EMPTY_CLIP_SLOT);
+    expect(applyClipSlotAction(ready, { type: 'startRecording' })).toEqual({ phase: 'recording' });
+    expect(effectiveDummyMode('playback', EMPTY_CLIP_SLOT)).toBe('stand');
+    expect(effectiveDummyMode('playback', ready)).toBe('playback');
+    expect(effectiveDummyMode('guard', EMPTY_CLIP_SLOT)).toBe('guard');
   });
 });

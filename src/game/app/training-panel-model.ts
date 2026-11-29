@@ -105,3 +105,48 @@ export function frameDataText(fd: FrameData | undefined): string {
   const total = fd.startup + fd.active + fd.recovery;
   return `Startup ${String(fd.startup)}f / Active ${String(fd.active)}f / Recovery ${String(fd.recovery)}f (total ${String(total)}f)`;
 }
+
+// --- Dummy clip recording (separate section) -------------------------------------------------
+
+/** Where the record-and-replay slot of the dummy stands. `ticks` is the clip length at 50 Hz. */
+export type ClipSlot =
+  | { readonly phase: 'empty' }
+  | { readonly phase: 'recording' }
+  | { readonly phase: 'ready'; readonly ticks: number };
+
+export const EMPTY_CLIP_SLOT: ClipSlot = { phase: 'empty' };
+
+export type ClipSlotAction =
+  | { readonly type: 'startRecording' }
+  | { readonly type: 'stopRecording'; readonly ticks: number }
+  | { readonly type: 'clear' };
+
+/** Start discards an old clip; stop with zero ticks leaves the slot empty; stop while not recording is ignored. */
+export function applyClipSlotAction(slot: ClipSlot, action: ClipSlotAction): ClipSlot {
+  switch (action.type) {
+    case 'startRecording':
+      return { phase: 'recording' };
+    case 'stopRecording':
+      if (slot.phase !== 'recording') return slot;
+      return action.ticks >= 1 ? { phase: 'ready', ticks: action.ticks | 0 } : EMPTY_CLIP_SLOT;
+    case 'clear':
+      return EMPTY_CLIP_SLOT;
+  }
+}
+
+/** Panel text for the slot; a ready clip shows its length in frames and seconds. */
+export function clipSlotText(slot: ClipSlot): string {
+  switch (slot.phase) {
+    case 'empty':
+      return 'Dummy clip: none';
+    case 'recording':
+      return 'Dummy clip: recording...';
+    case 'ready':
+      return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / 50).toFixed(1)}s)`;
+  }
+}
+
+/** Playback only makes sense with a clip, so the dummy falls back to Stand without one. */
+export function effectiveDummyMode(mode: DummyMode, slot: ClipSlot): DummyMode {
+  return mode === 'playback' && slot.phase !== 'ready' ? 'stand' : mode;
+}
