@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { abilityMotion, edgeSquash, type MotionInput } from './pose-motion';
+import { abilityMotion, edgeSquash, STRIKE_MS, STRIKE_PUSH_PX, type MotionInput } from './pose-motion';
 import { resetPose, type Pose } from './pose-math';
 
 const idle = (over: Partial<MotionInput> = {}): MotionInput => ({
@@ -9,6 +9,8 @@ const idle = (over: Partial<MotionInput> = {}): MotionInput => ({
   lunging: false,
   squeezeAt: -1e9,
   squeezeDir: 1,
+  strikeAt: -1e9,
+  strikeDir: 1,
   ...over,
 });
 const fresh = (): Pose => resetPose({ sx: 0, sy: 0, rot: 0, ox: 0, oy: 0, alpha: 0 });
@@ -57,6 +59,19 @@ describe('abilityMotion', () => {
     expect(p.ox).toBeCloseTo(-4, 5);
     expect(p.sx).toBeCloseTo(0.88, 5);
     expect(p.sy).toBeCloseTo(1.06, 5);
+  });
+
+  it('a landed hit nudges the attacker toward the foe at mid-bell, and not once over or when reduced', () => {
+    const p = fresh();
+    abilityMotion(p, idle({ strikeAt: 1000 - STRIKE_MS / 2, strikeDir: -1 }), 0, 0, 0, 20);
+    expect(p.ox).toBeCloseTo(-STRIKE_PUSH_PX, 5);
+    expect(p.sx).toBeGreaterThan(1);
+    const over = fresh();
+    abilityMotion(over, idle({ strikeAt: 1000 - STRIKE_MS - 1 }), 0, 0, 0, 20);
+    expect(over.ox).toBe(0);
+    const red = fresh();
+    abilityMotion(red, idle({ strikeAt: 1000 - 60, reduced: true }), 0, 0, 0, 20);
+    expect(red.ox).toBe(0);
   });
 });
 
