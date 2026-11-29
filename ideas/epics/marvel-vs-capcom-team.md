@@ -19,7 +19,7 @@ Member ideas (all in [../brainstorm/](../brainstorm/) unless moved; work them as
 - [mvc-dash-roll-cancel](../brainstorm/mvc-dash-roll-cancel.md)
 - [mvc-3v3-select-and-regen](../brainstorm/mvc-3v3-select-and-regen.md)
 - [mvc-match-end-rules](../done/mvc-match-end-rules.md)
-- [mvc-training-mode-assists](../brainstorm/mvc-training-mode-assists.md)
+- [mvc-training-mode-assists](../in-progress/mvc-training-mode-assists.md)
 - [tag-swap-forced-vs-voluntary](../done/tag-swap-forced-vs-voluntary.md)
 - [team-mode-3v3-spread](../brainstorm/team-mode-3v3-spread.md)
 
