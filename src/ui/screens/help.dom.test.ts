@@ -115,7 +115,7 @@ describe('helpScreen (DOM)', () => {
       document.body.append(root);
       helpScreen().mount(root);
       const target = document.getElementById('helpControlsHeading') as HTMLElement;
-      target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); }) as typeof target.scrollIntoView;
+      target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); });
       root.querySelectorAll<HTMLButtonElement>('nav.helpJump button')[1]?.click();
     };
     setSavedPrefs({ reduceMotion: true });
