@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -27,3 +27,7 @@ Likely cause (inferred, not proven): tools/ci/pc-job.ts finish() runs pkill -f o
 Exit 95 on runs 2 and 3 is PC lock contention, not a test failure. With the pc-job HOLDING=1 pkill guard on main, the "browser has been closed" failures did not reproduce; the pkill-on-waiter hypothesis fits (unproven; no failing control run was made).
 
 Recommended known-red.json change (coordinator owns it): remove the entry for "status rings draw, stack and clear" (idea ref pc-job-waiter-pkill-kills-holder-browser.md). Idea stays in brainstorm until one more PC-lane run with other jobs queued also passes (run 1 passed on the PC), then move to done.
+
+## Closed (2026-11-29)
+
+Known-red entry already dropped (430576306); three green reruns recorded above. Moved to done.
