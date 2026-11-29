@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 ---
 # pool:check --next prints the blocker kind
 
