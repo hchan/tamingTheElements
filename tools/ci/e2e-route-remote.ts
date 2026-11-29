@@ -76,7 +76,10 @@ export interface Deps {
   err: { write(c: string | Buffer): unknown };
   follow?: pc.FollowOpts;
   /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily. */
-  queue?: QueueClient;
+  queue?: QueueClient & {
+    /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
+    ahead?(rawId: string): Promise<number>;
+  };
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }
@@ -232,8 +235,22 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
   return code;
 }
 
-/** Opt-in queue path: only for the full lane and only with TTE_E2E_VIA_QUEUE=1. */
-export const viaQueue = (env: Env, lane: LaneName): boolean => env['TTE_E2E_VIA_QUEUE'] === '1' && lane === 'full';
+/** Opt-in queue path: the full lane with TTE_E2E_VIA_QUEUE=1, the short lane with TTE_E2E_VIA_QUEUE=short. */
+export const viaQueue = (env: Env, lane: LaneName): boolean => (env['TTE_E2E_VIA_QUEUE'] === '1' && lane === 'full') || (env['TTE_E2E_VIA_QUEUE'] === 'short' && lane === 'short');
+
+/** The short lane's queue was still busy after the wait limit; our own job was cancelled and the caller may fall back. */
+export class QueueBusy extends Error {
+  constructor(readonly rawId: string, readonly waitedSec: number) {
+    super(`queue busy: cancelled ${rawId} after ${String(waitedSec)} s`);
+  }
+}
+export interface QueuedOpts {
+  lane?: 'short' | 'full';
+  /** Short lane only: give up (cancel our job, throw QueueBusy) when jobs are still ahead after this many seconds. */
+  maxWaitSec?: number;
+  pollSec?: number;
+  sleep?: (sec: number) => Promise<void>;
+}
 
 const dirBytes = (dir: string): number =>
   readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirBytes(join(dir, e.name)) : statSync(join(dir, e.name)).size), 0);
@@ -242,31 +259,53 @@ const dirBytes = (dir: string): number =>
  * Full run through the PC job server's cpu-full queue (WP-Q3a). Every non-zero code is final: no Mac run, no resubmit.
  * `note.id` is set once a job was submitted.
  */
-export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note: Note = {}, signal?: AbortSignal): Promise<number> {
+export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note: Note = {}, signal?: AbortSignal, o: QueuedOpts = {}): Promise<number> {
   const q = d.queue;
   if (!q) throw new UsageError('queue client missing');
   refuseInteractive(p);
   if (!userToken(env)) throw new PcError('no job-server token: run pnpm gpu:setup or set TTE_JOBS_TOKEN', 97);
   if (!(await q.caps())) throw new PcError('PC unreachable or job server too old (no raw-e2e): run pnpm gpu:setup', pc.EXIT.unreachable);
-  const lane: LaneName = 'full';
+  const lane: LaneName = o.lane ?? 'full';
+  const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
   const id = newId(lane);
   note.lane = lane;
   const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim());
   const mb = dirBytes(jobDir) / 1048576;
   const cap = d.rawCapMb ?? 1024;
   if (mb > cap) throw new UsageError(`job dir is ${mb.toFixed(0)} MB, over the ${String(cap)} MB cap`);
-  d.err.write(`PC queue job ${id} (cpu-full, sha ${source.sha.slice(0, 7)}, ${mb.toFixed(1)} MB)\n`);
+  d.err.write(`PC queue job ${id} (${rawLane}, sha ${source.sha.slice(0, 7)}, ${mb.toFixed(1)} MB)\n`);
   note.stage = 'upload';
-  const rawId = await q.submitRaw('cpu-full', id, jobDir);
+  const rawId = await q.submitRaw(rawLane, id, jobDir);
   delete note.stage;
   note.id = rawId;
   rmSync(jobDir, { recursive: true, force: true });
-  d.err.write(`queued ${rawId} in cpu-full\n`);
+  d.err.write(`queued ${rawId} in ${rawLane}\n`);
   if (p.detach) {
     d.out.write(`detached: pnpm e2e:remote -- --pc-attach ${rawId} | --pc-cancel ${rawId}\n`);
     return 0;
   }
+  if (o.maxWaitSec !== undefined && q.ahead) await waitTurn(d, q.ahead.bind(q), rawId, o, signal);
   return await followQueued(d, q, rawId, id, source.sha, lane, workers, dir, env, note, signal);
+}
+
+/** Poll until nothing is ahead of our job; past maxWaitSec cancel only our own job and throw QueueBusy. */
+async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawId: string, o: QueuedOpts, signal?: AbortSignal): Promise<void> {
+  const q = d.queue as QueueClient;
+  const poll = o.pollSec ?? 30;
+  const sleep = o.sleep ?? ((s: number) => new Promise<void>((r) => setTimeout(r, s * 1000)));
+  let waited = 0;
+  for (;;) {
+    const n = await ahead(rawId).catch(() => 0);
+    if (n <= 0 || signal?.aborted) return;
+    if (waited >= (o.maxWaitSec ?? 0)) {
+      await q.cancelRaw(rawId).catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
+      d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);
+      throw new QueueBusy(rawId, waited);
+    }
+    const step = Math.min(poll, (o.maxWaitSec ?? 0) - waited);
+    await sleep(step);
+    waited += step;
+  }
 }
 
 /** Wait for a raw job, fetch its out/ and print the report. An abort cancels the job once and gives 130. */
