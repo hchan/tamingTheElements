@@ -11,6 +11,8 @@ export interface TrainingLaunchOptions extends Pick<ArcadeLaunchOptions, 'onView
   readonly mode?: DummyMode;
   /** Hands the caller the dummy so a menu can switch its mode while the match runs. */
   readonly onDummy?: (d: TrainingDummy) => void;
+  /** Called once per match with the Arena scene, the render view and the frame alpha (view-only mounts, e.g. the hitbox overlay). */
+  readonly onScene?: NonNullable<ArenaLaunch['arcadeView']>;
 }
 
 /** The Versus launch with the foe swapped for a TrainingDummy; nothing is recorded and no store is reachable. */
@@ -22,7 +24,11 @@ export function trainingLaunch(pick: ArcadePick, seed: number, o: TrainingLaunch
   });
   const dummy = new TrainingDummy(o.mode ?? DEFAULT_DUMMY_MODE);
   o.onDummy?.(dummy);
-  return { ...base, enemy: dummy };
+  const arcadeView: ArenaLaunch['arcadeView'] = (arena, v, alpha) => {
+    base.arcadeView?.(arena, v, alpha);
+    o.onScene?.(arena, v, alpha);
+  };
+  return { ...base, arcadeView, enemy: dummy };
 }
 
 export interface TrainingSession {
@@ -35,11 +41,16 @@ export interface TrainingSession {
 }
 
 /** Keeps the dummy and chosen mode between matches; `run` mounts each launch (the page destroys the previous one first). */
-export function trainingSession(run: (l: ArenaLaunch) => void, seed: number, pick: ArcadePick = DEFAULT_PICK): TrainingSession {
+export function trainingSession(
+  run: (l: ArenaLaunch) => void,
+  seed: number,
+  pick: ArcadePick = DEFAULT_PICK,
+  onScene?: TrainingLaunchOptions['onScene'],
+): TrainingSession {
   let dummy: TrainingDummy | undefined;
   let mode = DEFAULT_DUMMY_MODE;
   const launch = (): void => {
-    run(trainingLaunch(pick, seed, { mode, onDummy: (d) => { dummy = d; }, onResult: launch, onRestart: launch }));
+    run(trainingLaunch(pick, seed, { mode, onDummy: (d) => { dummy = d; }, ...(onScene ? { onScene } : {}), onResult: launch, onRestart: launch }));
   };
   return {
     start: launch,

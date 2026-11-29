@@ -4,6 +4,7 @@ import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { LastCastTracker } from './training-frame-data';
 import { trainingPanel } from './training-panel-view';
 import { destroyGame, type GameHandle } from './game-handle';
 import { detectWebgl } from '../boot/webgl-check';
@@ -114,7 +115,17 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
     const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
     void import('./training-setup').then(({ trainingSession }) => {
       if (disposed) return;
-      session = trainingSession(match.run, seed);
+      session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
+        // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
+        const casts = new LastCastTracker();
+        void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
+          if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
+        });
+        arena.events.on('update', () => {
+          const fd = casts.poll(view);
+          if (fd) panel.setFrameData(fd);
+        });
+      });
       session.start();
     });
   }
