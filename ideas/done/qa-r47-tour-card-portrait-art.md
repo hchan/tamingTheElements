@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+shipped: ea2881580 (portrait over the element's painted tile, the splash style; elementBackdrop on the card since splash-s3; tests tour-select.dom.test.ts, tour-card-portraits.spec.ts)
 added: 2026-11-27
 ---
 
