@@ -14,4 +14,4 @@ Owner wants Help to teach by doing: click action 1 and see it hit a dummy, see t
 - Completion persists (`tutorialDone`, localStorage) and Help shows a Done chip on Practice.
 - Escape returns from the lesson to Help (tested).
 - Melee lesson requests the reach ring on the dummy.
-- Per-hero lessons moved to [per-hero-ability-tutorials](../brainstorm/per-hero-ability-tutorials.md).
+- Per-hero lessons moved to [per-hero-ability-tutorials](per-hero-ability-tutorials.md).
