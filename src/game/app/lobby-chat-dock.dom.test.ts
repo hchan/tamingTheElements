@@ -90,7 +90,7 @@ describe('lobby chat dock', () => {
 
   it('sends no chat frame before a match exists (pre-match lobby chat is backend-blocked)', () => {
     dock.sync(st({ hosted: hosted(true) }));
-    expect(q('chatDock').hidden).toBe(true);
+    expect(q('chatDock').hidden).toBe(false); // the dock is shown once a friend joined, but no frame goes out before a match
     dock.chat.setPrefs({ ...dock.chat.prefs(), chatOn: true });
     (q('chatInput') as HTMLInputElement).value = 'hello';
     q('chatInput').dispatchEvent(new Event('input'));

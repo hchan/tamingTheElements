@@ -31,7 +31,8 @@ export function mountLobbyChatDock(parent: HTMLElement, now: () => number, view?
   let matchId: number | undefined;
   return {
     chat,
-    attach: (c) => { chat.attach(c); },
+    // Pre-match chat is backend-blocked: send nothing until a match exists.
+    attach: (c) => { chat.attach(new Proxy(c, { get: (t, k) => (k === 'sendChat' ? (x: string) => (matchId === undefined ? undefined : t.sendChat(x)) : Reflect.get(t, k) as unknown) })); },
     sync(s, after = 'pick') {
       const st = lobbyChatState(s, after);
       const nowTogether = st !== 'idle';
