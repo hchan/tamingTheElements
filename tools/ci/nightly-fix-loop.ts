@@ -83,10 +83,25 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
     return `${step} ${how}${tail ? `: ${tail}` : ''}`;
   };
   const prep = (wt: string, br: string): string => {
-    git(d.repo, 'worktree', 'remove', '--force', wt);
+    // Self-heal, own scratch only: a locked worktree needs --force twice; a dir that git no longer knows is deleted; stale records are pruned.
+    git(d.repo, 'worktree', 'remove', '--force', '--force', wt);
     rmSync(wt, { recursive: true, force: true });
     git(d.repo, 'worktree', 'prune');
-    const add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+    let add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+    if (add.code !== 0) {
+      // `-B` refuses a branch that another worktree (e.g. a left-over at a different path) still has checked out: free our own branch only.
+      const list = git(d.repo, 'worktree', 'list', '--porcelain').stdout.split(/\n\n+/);
+      for (const rec of list) {
+        const path = /^worktree (.+)$/m.exec(rec)?.[1];
+        if (path && resolve(path) !== resolve(d.repo) && new RegExp(`^branch refs/heads/${br}$`, 'm').test(rec)) {
+          git(d.repo, 'worktree', 'remove', '--force', '--force', path);
+        }
+      }
+      git(d.repo, 'worktree', 'prune');
+      rmSync(wt, { recursive: true, force: true });
+      const retry = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+      add = retry.code === 0 ? retry : { ...add, stderr: `${add.stderr}\n${retry.stderr}`, stdout: `${add.stdout}\n${retry.stdout}` };
+    }
     if (add.code !== 0) return stepWhy('git worktree add', add);
     let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
     if (inst.code !== 0 && !inst.timedOut) inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
