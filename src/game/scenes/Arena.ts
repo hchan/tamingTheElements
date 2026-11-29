@@ -418,7 +418,9 @@ export class Arena extends Phaser.Scene {
     this.draw.frameTick = tick; this.draw.frameAlpha = alpha; this.draw.frameLive = live;
     if (this.session) this.draw.smooth.begin(this.session.stats.rollbacks, this.session.simTick);
     setBrightFloor(arcade ? arcade.stage === 4 : false);
-    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement()) : undefined);
+    let voidFight = false;
+    view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
+    setFloorElement(arcade && arcade.stage > 0 ? firstBackdropElement(arcade.stage, view.heroElement(), voidFight) : undefined);
     this.motion?.advance(view.tick);
     pool.begin();
     view.forEachCharacter(this.draw.drawCharacter);
