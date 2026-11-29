@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_SHADOW_TINT } from './character-view-parts';
+import { AURA_ALPHA, AURA_TINT, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT } from './character-view-parts';
 
 type Rgb = readonly [number, number, number];
 const rgb = (c: number): Rgb => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
@@ -30,5 +30,20 @@ describe('mirror readability: the two sides of a same-hero match are told apart 
 
   it('the foe ground shadow is not black (the player shadow is 0x000000)', () => {
     expect(dist(0x000000, FOE_SHADOW_TINT)).toBeGreaterThanOrEqual(50);
+  });
+
+  it('the foe rim and head pip are bright crimson, visible, and reach past the dark aura (1.3 x 1.22)', () => {
+    for (const c of [FOE_RIM_TINT, FOE_PIP_TINT]) {
+      const [r, g, b] = rgb(c);
+      expect(r).toBeGreaterThanOrEqual(200);
+      expect(r).toBeGreaterThan(g * 2);
+      expect(r).toBeGreaterThan(b * 2);
+    }
+    expect(dist(FOE_RIM_TINT, AURA_TINT)).toBeGreaterThanOrEqual(200);
+    expect(FOE_RIM_ALPHA).toBeGreaterThanOrEqual(0.6);
+    expect(FOE_PIP_ALPHA).toBeGreaterThanOrEqual(0.8);
+    expect(FOE_RIM_SCALE_W).toBeGreaterThan(1.3);
+    expect(FOE_RIM_SCALE_H).toBeGreaterThan(1.22);
+    expect(FOE_PIP_SIZE).toBeGreaterThanOrEqual(20);
   });
 });
