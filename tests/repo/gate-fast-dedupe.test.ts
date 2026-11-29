@@ -19,8 +19,9 @@ describe('gate:fast dedupe before the cpu-slot', () => {
       lookup: () => lookup(c, 'fast'),
       claim: () => (held.has(name) ? false : (held.add(name), true)),
       release: () => held.delete(name),
-      sleep: async () => {
+      sleep: () => {
         onRun?.();
+        return Promise.resolve();
       },
       now: () => 0,
       log: () => undefined,
