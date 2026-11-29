@@ -10,3 +10,4 @@ Extend `src/game/app/hero-drill-steps.test.ts` so that for every hero, each dril
 Acceptance: the test fails if a step references an ability outside the hero's kit.
 
 Shipped in 034b71f93 (src/game/app/hero-drill-steps.test.ts).
+Shipped: commit 034b71f93 on main.

@@ -26,4 +26,4 @@ Audit 2026-11-29, headless, 1280x720 and 800x600 (PNGs in `.scratch/menu-density
 - Settings: Audio, Controls, Display open, Advanced closed, one intro line; Save is in a pinned bar. OK (page is 1475 px tall at 1280; sections are collapsible, left as is).
 - Help: intro, 6 jump chips plus 7 page-link chips that look the same (two rows), then 13 numbered lessons open. Mild competition, not fixed (see follow-up).
 
-One fix of the three allowed. Follow-ups: ideas/brainstorm/menu-density-followups.md.
+One fix of the three allowed. Follow-ups: ideas/done/menu-density-followups.md.
