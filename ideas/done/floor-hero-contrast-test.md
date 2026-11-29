@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 # Floor hero-contrast test
@@ -11,3 +11,5 @@ Files: tests/repo/arena-floor-contrast.test.ts (constants in one place, labelled
 Measured means (2026-11-28, main before the lava-floor-darker change): fire 41.4, water 94.6, earth 58.8, air 112.0. Fire is capped from above only (+5); the darker lava floor is about 27.6, so lower the fire constant once that change is on main.
 
 Accept: test green, eslint, typecheck. No sim, no src/core, no browsers.
+
+Done: 8ce086f52
