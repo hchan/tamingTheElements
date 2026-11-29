@@ -20,3 +20,5 @@ Finished unmerged refactor branches (chunk 06), all queued in a chain. Each spli
 
 Chain: all queued. Next step for every branch: merge via merge:queue.
 Conflict watch: app8 (tour.ts) and app16 (first-run-hint.ts) overlap wt-idea-touch; app15 and app17 are separate files (online-chat-view.ts vs online-chat.ts).
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-idea-touch(1) wt-long-app10(1) wt-long-app15(1) wt-long-app16(1) wt-long-app17(1) wt-long-app5(1) wt-long-app6(1) wt-long-app8(1) wt-long-app9(1).

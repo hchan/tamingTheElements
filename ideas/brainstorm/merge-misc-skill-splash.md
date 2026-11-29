@@ -19,3 +19,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 ## Next step
 - skill-progress: merge via merge:queue.
 - splash-s6: enqueue, then merge via merge:queue.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-splash-s6(1).

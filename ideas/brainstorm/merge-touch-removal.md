@@ -13,3 +13,5 @@ Finished unmerged branch (chunk 06). Follows the owner's no-phone/touch decision
 
 - Touches src/core, goldens or shared files: no (src/game/app only).
 - Conflict watch: tour.ts is also changed by wt-long-app8 and first-run-hint.ts by wt-long-app16 (see merge-long-app-splits). Merge touch first, then rebase the splits.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-idea-touch(1) wt-long-app16(1) wt-long-app8(1).
