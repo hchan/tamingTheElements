@@ -116,6 +116,13 @@ describe('pool-check', () => {
     expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
   });
 
+  it('evidence/slice merges naming an open brainstorm idea stay not-done', () => {
+    const here = (p: string): boolean => p === 'ideas/brainstorm/chat-lobby.md';
+    expect(doneReason('chat-lobby', [], () => 'abc Merge chat-lobby evidence note (chat-lobby)\n', here)).toBeUndefined();
+    const b = (p: string): boolean => p === 'ideas/brainstorm/support-bench-hud.md';
+    expect(doneReason('support-bench-hud', [], () => 'abc Merge bench support event adapter (support-bench-hud)\n', b)).toBeUndefined();
+  });
+
   it('a filing merge does not count as shipping the slug (doneReason and shippedReason)', () => {
     const f = () => 'abc1234 Merge Merge follow-up filing 7 (s)\ndef5678 File idea s\n';
     expect(doneReason('s', [], f, () => false)).toBeUndefined();

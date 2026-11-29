@@ -11,4 +11,4 @@ Builders lose about 3 minutes per `gate:commit` run waiting for a cpu-slot under
 
 Proposal: when load1 already exceeds the cap, go straight to `tools/ci/cpu-fallback.ts` instead of waiting for the slot. Add a test that fails without it (load above cap must not enter the slot wait).
 
-Related: [gate-commit-cpu-slot-fast-fail](gate-commit-cpu-slot-fast-fail.md) (same family; check for overlap before building and merge the two if the same code path).
+Related: [gate-commit-cpu-slot-fast-fail](../done/gate-commit-cpu-slot-fast-fail.md) (same family; check for overlap before building and merge the two if the same code path).
