@@ -25,6 +25,7 @@ import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
+import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import type { UiFlags } from '../platform/flags';
@@ -110,6 +111,8 @@ interface Pending {
 export class AppFlow {
   private pending: Pending | undefined;
   private report: MatchReport | undefined;
+  /** Display name of the opponent lead (keys of OPPONENT_QUOTES), for the victory quote. */
+  private opponentName: string | undefined;
   private lastReplay: ReplayFile | undefined;
   /** A finished match whose save failed; the results screen offers a retry. */
   private unsaved: SaveV1 | undefined;
@@ -348,6 +351,7 @@ export class AppFlow {
         { now: this.deps.now },
       );
       this.report = report;
+      this.opponentName = pending.ui.opponents[0]?.characterName;
       this.objectivesChapter = report.victory && objectivesMet(save) ? save.chapter : undefined;
       this.pending = undefined;
       const saved = await this.persist(save);
@@ -356,6 +360,7 @@ export class AppFlow {
     } catch (e) {
       // Without a result there is nothing to show: report and go back rather than leaving the arena frozen.
       this.report = undefined;
+      this.opponentName = undefined;
       this.saveError = `Could not apply the match result: ${e instanceof Error ? e.message : String(e)}`;
     }
     // The player may have left while the save was in flight; the result is stored but not navigated to.
@@ -465,6 +470,10 @@ export class AppFlow {
       );
       note.id = 'objectivesMet';
       page.append(note);
+    }
+    if (r.victory) {
+      const q = el('p', 'winQuote', `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
+      page.append(q);
     }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
     const replay = this.lastReplay;
