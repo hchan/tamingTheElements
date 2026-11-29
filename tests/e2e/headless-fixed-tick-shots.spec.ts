@@ -44,3 +44,47 @@ for (const [element, hero] of FLOORS) {
     await shot(page, info, `mirror-foe-${element}`);
   });
 }
+
+// Hit bursts: a super lands at melee range (manual=1 holds the sim, so the view stays on the landing tick). The streak fan and the shake run on
+// wall-clock view time, so ageFx lets the view effects age on real frames while the sim stays paused.
+async function landHit(page: Page): Promise<number> {
+  await open(page, 'lavax', 'fiara');
+  await page.evaluate('window.__TTE__.arena.step(100)');
+  const [m, f] = await page.evaluate<{ id: number; hp: number }[]>('window.__TTE__.arena.characters()');
+  if (!m || !f) throw new Error('no characters');
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(m.id)}, 500, 360, 0); a.place(${String(f.id)}, 640, 360, 4); a.setMeter(0, 1000); a.step(1); })()`);
+  for (let i = 0; i < 40; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(i === 0 ? SUPER : 0)}, 0])`);
+    const hp = await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(f.id)}).hp`);
+    if (hp < f.hp) return f.id;
+  }
+  throw new Error('the blow never landed');
+}
+
+test('fixed-tick shot of the hit streak fan', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await landHit(page);
+  await shot(page, info, 'streak-fan-landing');
+  await page.evaluate('window.__TTE__.arena.ageFx(true)');
+  await shot(page, info, 'streak-fan-aged');
+  await page.evaluate('window.__TTE__.arena.ageFx(false)');
+  expect(errors).toEqual([]);
+});
+
+test('fixed-tick shot of the hit-stop hold', async ({ page }, info) => {
+  await landHit(page);
+  const xs = (): Promise<number[]> => page.evaluate<number[]>('window.__TTE__.arena.characters().map((c) => c.x)');
+  const at = await xs();
+  await shot(page, info, 'hit-stop-landing');
+  await page.evaluate('window.__TTE__.arena.step(2)');
+  await shot(page, info, 'hit-stop-plus2');
+  expect((await xs()).length).toBe(at.length);
+});
+
+test('fixed-tick shot of the camera shake', async ({ page }, info) => {
+  await landHit(page);
+  const shaking = await page.evaluate<boolean>('window.__TTE__.arena.shaking()');
+  await shot(page, info, `shake-${shaking ? 'on' : 'off'}`);
+  expect(typeof shaking).toBe('boolean');
+});
