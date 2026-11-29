@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { coordDir, readCoord } from './coord-state';
-import { EXIT_STALE_BASE, dedupeQueue, isStaleBase, staleBaseArgs, queueBranch, resolveBrief } from './mq-runner-pure';
+import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, queueBranch, resolveBrief } from './mq-runner-pure';
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
@@ -30,7 +30,8 @@ async function main(): Promise<void> {
     const drop = (): void => writeFileSync(q, lines.slice(1).map((l) => `${l}\n`).join(''));
     const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
     if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
-      console.log(`mq: skip ${branch} (0 ahead or missing)`);
+      console.log(skipLine(branch));
+      appendFileSync(join(homedir(), 'claudetmp', RUNNER_LOG), `${skipLine(branch)}\n`);
       drop();
       continue;
     }

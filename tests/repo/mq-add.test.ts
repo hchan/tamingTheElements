@@ -1,14 +1,26 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { skipLine } from '../../tools/ci/mq-runner-pure';
 import { mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
-const mk = (rc: number, diff: string[] = []): { d: MqDeps; calls: string[][]; out: string[] } => {
+const mk = (rc: number, diff: string[] = [], ahead = 1): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
   const out: string[] = [];
-  return { calls, out, d: { pnpm: (a) => { calls.push(a); return a[0] === 'merge:queue' ? rc : 0; }, diff: () => diff, log: (l) => out.push(l) } };
+  return { calls, out, d: { pnpm: (a) => { calls.push(a); return a[0] === 'merge:queue' ? rc : 0; }, diff: () => diff, ahead: () => ahead, log: (l) => out.push(l) } };
 };
 const args = (argv: string[]): MqAddArgs => parseMqArgs(argv) as MqAddArgs;
 
 describe('mq-add', () => {
+  it('refuses a branch 0 commits ahead of main with rc 3', () => {
+    const { d, calls, out } = mk(0, [], 0);
+    expect(mqAdd(args(['b', 's']), d)).toBe(3);
+    expect(calls).toEqual([]);
+    expect(out).toEqual(['refused b: 0 commits ahead of main, commit first']);
+  });
+  it('runner skip line is shared and logged', () => {
+    expect(skipLine('b')).toBe('mq: skip b (0 ahead or missing)');
+    expect(readFileSync('tools/ci/mq-runner.ts', 'utf8')).toContain('RUNNER_LOG');
+  });
   it('parses slug default and flags', () => {
     expect(args(['worktree-foo', 'Merge foo (foo)', '--fix', '--files', 'a.ts,b.ts'])).toMatchObject({ branch: 'worktree-foo', slug: 'foo', files: ['a.ts', 'b.ts'], passthrough: ['--fix'] });
     expect(parseMqArgs(['only-one'])).toBeUndefined();
