@@ -71,11 +71,11 @@ export const BLOCKING_ENV: readonly string[] = ['CI', 'TTE_E2E_LOCAL', 'TTE_ALLO
 export const PUSH_ARGS: readonly string[] = ['push', 'origin', 'HEAD:main'];
 
 const ENV_KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|XDG_[A-Z_]+|ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|CLAUDE_CODE_OAUTH_TOKEN|NODE_OPTIONS)$/;
-/** Env for the re-run and gate:push children: no credentials, pushes disabled. Only the final push gets the real env. */
+/** Env for the re-run and gate:push children: no credentials, pushes disabled, and TTE_CPU_SLOT_SKIP=1 so an unattended gate:commit never exits 75 behind builders (cpu-slot.ts). Only the final push gets the real env. */
 export function noPushEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(SSH_AUTH_SOCK|GITHUB_TOKEN|GH_TOKEN|GIT_.*)$/.test(k)) out[k] = v;
-  return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
+  return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:', TTE_CPU_SLOT_SKIP: '1' };
 }
 const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
 /** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */

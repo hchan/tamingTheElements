@@ -1,7 +1,7 @@
 /**
  * `tsx tools/ci/cpu-slot.ts -- <cmd...>`: makes a heavy check single-flight. Takes one of TTE_CPU_SLOTS (default 2) named
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
- * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI and an ancestor-held slot are
+ * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -29,8 +29,17 @@ export function shouldWaitForLoad(load1: number, cap: number): boolean {
   return cap > 0 && load1 > cap;
 }
 
+/** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
+export const MANUAL_FALLBACK = [
+  'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
+  '  corepack pnpm exec eslint <changed files>',
+  '  corepack pnpm typecheck',
+  '  corepack pnpm depcruise',
+  '  corepack pnpm exec vitest related --run <changed files>',
+].join('\n');
+
 export function isPassthrough(env: Env): boolean {
-  return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_HELD'] === '1';
+  return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
 }
 
 export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number }
@@ -82,7 +91,7 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
   }, cmd.join(' '));
   if (!name) {
-    process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n');
+    process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n' + MANUAL_FALLBACK + '\n');
     return EXIT_CPU_SLOT_TIMEOUT;
   }
   const rel = (): void => { releaseLock({ root }, name); };

@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { acquireSlot, isPassthrough, main, shouldWaitForLoad, slotCount, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, main, shouldWaitForLoad, slotCount, type SlotWait } from '../../tools/ci/cpu-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
 let root: string;
@@ -60,6 +60,7 @@ describe('cpu-slot', () => {
     expect(isPassthrough({ TTE_CPU_SLOTS: '0' })).toBe(true);
     expect(isPassthrough({ TTE_CPU_SLOT_HELD: '1' })).toBe(true);
     expect(isPassthrough({ CI: '1' })).toBe(true);
+    expect(isPassthrough({ TTE_CPU_SLOT_SKIP: '1' })).toBe(true);
     expect(isPassthrough({})).toBe(false);
   });
 
@@ -76,5 +77,11 @@ describe('cpu-slot', () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
     const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30' };
     expect(await main(node('process.exit(0)'), env)).toBe(75);
+  });
+
+  it('exit 75 documents the manual fallback', () => {
+    expect(MANUAL_FALLBACK).toContain('eslint');
+    expect(MANUAL_FALLBACK).toContain('typecheck');
+    expect(MANUAL_FALLBACK).toContain('depcruise');
   });
 });
