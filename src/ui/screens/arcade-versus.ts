@@ -191,7 +191,11 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
     choice(select('stage', 'Arena', [{ value: '', label: 'Random' }, ...arenas], o.current.stage ?? ''), 'arcadeStageHint'),
   );
   const mode = [{ value: 'ai', label: 'Computer' }, { value: 'local', label: 'Two players, same screen' }];
-  return [choice(select('mode', 'Who plays', mode, o.current.mode)), strip];
+  // One two-column grid (Who plays | Team, AI level | Arena) with a shared label column; the strip dissolves into it (picker-compact.css).
+  const grid = el('div', 'vsOptGrid');
+  grid.id = 'arcadeOptsGrid';
+  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip);
+  return [grid];
 }
 
 /** The six hero selects: the FormData contract and the labels tests use; hidden from sight, Tab and assistive tech. */
