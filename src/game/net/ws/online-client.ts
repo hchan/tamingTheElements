@@ -8,6 +8,7 @@ import { decodeLobby, type Lobby } from './lobby-codec';
 import { BINARY_TYPE, gatewayEvent, inboundBytes } from './inbound';
 import { encodeText } from './text-codec';
 import { decodeFrame } from './wire';
+import { REMATCH_NO_REMATCH } from './rematch-protocol';
 import { CHAT_CAP_BIT, CHAT_MAX_BYTES, CHAT_TYPE, validateChatText } from './chat-rules';
 import { chatErrorSeq, decodeChat, encodeChat } from './chat-wire';
 
@@ -136,6 +137,8 @@ export class OnlineClient {
     return code !== undefined && this.lobbyAction([0x22, ...Array.from({ length: code.length }, (_, i) => code.charCodeAt(i))]);
   }
 
+  /** WELCOME caps of the live connection (bit2 = rematch). */
+  relayCaps(): number { return this.caps; }
   /** The relay offers chat (WELCOME caps bit0); read again after 'reconnected'. */
   chatSupported(): boolean { return (this.caps & CHAT_CAP_BIT) !== 0; }
 
@@ -353,6 +356,7 @@ export class OnlineClient {
     const e = b && decodeFrame(b);
     const tagged = e?.t === 'error' ? chatErrorSeq(e.detail) : undefined;
     if (e?.t === 'error' && tagged !== undefined) { this.onChatError({ seq: tagged, code: e.code, retryAfterSec: e.retryAfterSec }); return; } // One refused line: not a server error, no close.
+    if (e?.t === 'error' && e.code === REMATCH_NO_REMATCH && e.detail === 0) return; // The raw tap above told the rematch wire; not a server error.
     if (e?.t === 'error') {
       this.lastError = { code: e.code, retryAfterSec: e.retryAfterSec };
       this.serverError(e.code, e.retryAfterSec);

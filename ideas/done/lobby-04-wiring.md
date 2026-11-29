@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -14,7 +14,7 @@ all three below are only imported by their own tests. The lobby is mounted from 
 `mountLobby`, and `startLive()` ~l.346 via `startQuickLobby` in `online-lobby-link.ts`). Wire them in three small slices (one PR each is fine,
 all touch `online-quick.ts`, so one builder at a time).
 
-Status 2026-11-29: slices 1 and 2 wired (name field, chat dock via `onState`/`onConnected`); slice 3 (RematchWire) still open.
+Status 2026-11-29: slices 1 and 2 wired (name field, chat dock via `onState`/`onConnected`); slice 3 wired (`online-quick-rematch.ts`, `OnlineClient.relayCaps()` and the untagged no-rematch ERROR no longer surfaces as a server error).
 
 ## 1. Display-name control (`src/game/app/display-name-control.ts`, `createDisplayNameControl`)
 
