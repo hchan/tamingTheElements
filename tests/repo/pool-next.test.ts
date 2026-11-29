@@ -114,6 +114,12 @@ describe('pool:check --next finished ideas', () => {
     expect(finishedReason('baz', 'status: idea', subjects)).toBeUndefined();
     expect(finishedReason('new', 'status: idea', subjects)).toBeUndefined();
   });
+  it('ignores idea-filing merges but counts real builder merges', () => {
+    for (const f of ['Merge File x idea (x)', 'Merge Add idea x (x)', 'Merge Close x (x)']) {
+      expect(finishedReason('x', 'status: idea', [f])).toBeUndefined();
+    }
+    expect(finishedReason('x', 'status: idea', ['Merge Do x (x)'])).toContain('Merge Do x');
+  });
   it('lands finished ideas in the hidden done count', () => {
     const c = (slug: string) => ({ slug, cls: 'small' as const });
     const texts: Record<string, string> = { a: 'status: done', b: 'status: idea', 'foo-wp': 'status: idea' };

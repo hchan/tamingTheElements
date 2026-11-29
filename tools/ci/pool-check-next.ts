@@ -156,6 +156,9 @@ export function classifyIdea(text: string): IdeaClass {
   return 'small';
 }
 
+/** Idea-filing merges reuse the slug but do not mean the builder finished. */
+const FILING_MERGE = /\bMerge (?:File|Add idea|Close) /;
+
 /** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
 export function finishedReason(
   slug: string, text: string, mergeSubjects: readonly string[], filesOnMain?: (files: string[], since: string) => boolean,
@@ -164,7 +167,7 @@ export function finishedReason(
   const note = progressStop(text);
   if (note) return `progress note: ${note}`;
   if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
-  const m = mergeSubjects.find((s) => /\bMerge /.test(s) && s.trimEnd().endsWith(`(${slug})`));
+  const m = mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
   if (m) return `merged: ${m}`;
   const files = ideaFiles(text);
   const since = /^added:\s*(\d{4}-\d{2}-\d{2})/m.exec(text)?.[1];

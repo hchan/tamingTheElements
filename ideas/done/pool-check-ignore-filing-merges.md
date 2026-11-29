@@ -1,3 +1,6 @@
+---
+status: done
+---
 # pool:check must not read an idea-filing merge as "done"
 
 Files: tools/ci/pool-check-next.ts, tests/repo/pool-check-next.test.ts
@@ -12,3 +15,6 @@ Ignore subjects that start `Merge File ` (and `Merge Add idea `, `Merge Close `)
 
 ## Acceptance
 Test in the existing pool-check-next test file: a `Merge File x idea (x)` subject does not finish x; `Merge Do x (x)` still does. Fails without the change.
+
+## Progress
+2026-11-29: DONE. `finishedReason` skips `Merge File `, `Merge Add idea `, `Merge Close ` subjects (FILING_MERGE); test in tests/repo/pool-next.test.ts.
