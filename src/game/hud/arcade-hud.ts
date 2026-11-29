@@ -413,7 +413,7 @@ export const NUMBER_POP_GAP = 8;
 /**
  * Moves a damage number (centre x, bottom y, half width, height; HUD px) off every obstacle (a live pop, a call-out, or a number
  * already placed this frame) to the nearer free side, a tie going toward the frame centre; if neither side fits in the frame,
- * above the obstacle. At most 3 passes over the first `count` obstacles. Pure; writes and returns `out`.
+ * above the obstacle. At most 3 passes over the first `count` obstacles, then any obstacle still overlapped is cleared by lifting above it. Pure; writes and returns `out`.
  */
 export function clearOfPops(cx: number, bottomY: number, halfW: number, h: number, frame: HudRect, obstacles: readonly HudRect[], count: number, out: { x: number; y: number }): { x: number; y: number } {
   const lo = frame.x + NUMBER_MARGIN + halfW;
@@ -439,6 +439,19 @@ export function clearOfPops(cx: number, bottomY: number, halfW: number, h: numbe
       moved = true;
     }
     if (!moved) break;
+  }
+  // Ping-pong guard: if the passes ran out while still on an obstacle (a gap narrower than the number), lift above it. Each lift only
+  // moves up, so `count` rounds are enough to clear every obstacle.
+  for (let round = 0; round < count; round++) {
+    let lifted = false;
+    for (let i = 0; i < count; i++) {
+      const r = obstacles[i];
+      if (r && x + halfW + NUMBER_POP_GAP > r.x && x - halfW - NUMBER_POP_GAP < r.x + r.w && y + NUMBER_POP_GAP > r.y && y - h - NUMBER_POP_GAP < r.y + r.h) {
+        y = r.y - NUMBER_POP_GAP;
+        lifted = true;
+      }
+    }
+    if (!lifted) break;
   }
   out.x = x;
   out.y = y;

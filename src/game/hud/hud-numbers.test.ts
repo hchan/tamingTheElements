@@ -106,9 +106,8 @@ describe('HudNumbers pops', () => {
     expect(made.every((t) => !t.visible || t.text === '9')).toBe(true);
   });
 
-  // KNOWN-BUG:clear-of-pops-pingpong: clearOfPops (arcade-hud.ts, a shared file) ping-pongs between two obstacles whose gap is
-  // narrower than the number and ends its 3 passes on top of one of them. Plain+scaled+counter+plain at one spot overlap.
-  it.fails('keeps simultaneous multi-hit pops from overlapping each other', () => {
+  // clearOfPops used to ping-pong between two obstacles whose gap is narrower than the number; it now lifts above them.
+  it('keeps simultaneous multi-hit pops from overlapping each other', () => {
     const { hud, model } = setup();
     // Same spot, different kinds (plain, scaled, counter): none merge, so all are placed clear of each other.
     model.spawn(640, 360, 3, false, false);
