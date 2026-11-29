@@ -6,6 +6,7 @@ import { waitForArena } from './support/wait';
 // the ROUND/FIGHT banner, a super cut-in and the mirror-foe cue, on each element's floor. manual=1 holds the sim, so every shot is an
 // exact tick. Shots go to .scratch/headless-shots/ (or $SHOT_DIR); long gate (visual, about 5 s per case, no @smoke).
 const SUPER = 1 << 13;
+const LIGHT = 32;
 const FLOORS: ReadonlyArray<readonly [string, string]> = [['fire', 'lavax'], ['water', 'curomo'], ['air', 'echo'], ['earth', 'rokcore']];
 const DIR = process.env['SHOT_DIR'] ?? '.scratch/headless-shots';
 
@@ -69,17 +70,19 @@ async function shakeOffset(page: Page): Promise<number> {
   return (await hitFx(page)).shakeX;
 }
 interface Landed { hero: number; foe: number; foeX: number; foeY: number }
-async function landHit(page: Page): Promise<Landed> {
+async function landHit(page: Page, cmd = SUPER, gap = 140, hero = 'fiara'): Promise<Landed> {
   // Lavax is drawn about 500 px wide at melee range and hides the foe (and the fan on it), so the pair is two mid-size heroes.
-  await open(page, 'fiara', 'echo');
+  await open(page, hero, 'echo');
   await page.evaluate('window.__TTE__.arena.step(100)');
   const [m, f] = await page.evaluate<{ id: number; hp: number }[]>('window.__TTE__.arena.characters()');
   if (!m || !f) throw new Error('no characters');
-  // Melee range, but wide enough that the big Lavax body does not cover the foe.
-  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(m.id)}, 760, 360, 0); a.place(${String(f.id)}, 900, 360, 4); a.setMeter(0, 1000); a.step(1); })()`);
+  // Melee range (gap in px; a light blow reaches less far than a super), but wide enough that the big Lavax body does not cover the foe.
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; a.place(${String(m.id)}, ${String(900 - gap)}, 360, 0); a.place(${String(f.id)}, 900, 360, 4); a.setMeter(0, 1000); a.step(1); })()`);
   await settleCamera(page);
-  for (let i = 0; i < 40; i++) {
-    await page.evaluate(`window.__TTE__.arena.step(1, [${String(i === 0 ? SUPER : 0)}, 0])`);
+  // A super fires on one tick; a light projectile needs the button held to start and then time to fly.
+  const hold = cmd === SUPER ? 1 : 4;
+  for (let i = 0; i < 90; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1, [${String(i < hold ? cmd : 0)}, 0])`);
     const hp = await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.id === ${String(f.id)}).hp`);
     if (hp < f.hp) return { hero: m.id, foe: f.id, foeX: 900, foeY: 360 };
   }
@@ -144,4 +147,28 @@ test('fixed-tick shots of the camera shake, on and off', async ({ page }, info) 
   expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(false);
   expect(await shakeOffset(page)).toBe(0);
   await shot(page, info, 'shake-off');
+});
+
+test('fixed-tick light hit: streak count, hit-stop and shake via the probes', async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // A closer gap than the super case (the old 140 px light gap was too far), and Cyclonius's Wind Cone, a light hit on the secondary button.
+  const hit = await landHit(page, LIGHT, 80, 'cyclonius');
+  await shot(page, info, 'light-hit-landing');
+  const fan = await hitFx(page);
+  expect(fan.streaks).toBeGreaterThan(0);
+  const sweep = (): Promise<{ frozen: boolean }[]> => page.evaluate<{ frozen: boolean }[]>(`window.__TTE__.arena.sweepDrawn(${String(hit.hero)}, 1, [0, 0], 1)`);
+  expect((await sweep())[0]?.frozen).toBe(true);
+  expect(await page.evaluate<boolean>('window.__TTE__.arena.shaking()')).toBe(true);
+  let on = 0;
+  for (let i = 0; i < 6 && on === 0; i++) on = await shakeOffset(page);
+  expect(on).not.toBe(0);
+  await page.evaluate('window.__TTE__.arena.ageFx(true)');
+  await shot(page, info, 'light-hit-aged');
+  await shot(page, info, 'light-hit-aged-2');
+  const gone = await hitFx(page);
+  await page.evaluate('window.__TTE__.arena.ageFx(false)');
+  expect(gone.streaks).toBe(0);
+  await page.evaluate('window.__TTE__.settled()');
+  expect(errors).toEqual([]);
 });
