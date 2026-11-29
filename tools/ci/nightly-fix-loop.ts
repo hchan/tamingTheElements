@@ -76,12 +76,21 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   }
   const sh = (cwd: string, cmd: string, args: string[], timeout?: number, env: Env = d.env): FixRun => d.run(cmd, args, cwd, env, timeout);
   const git = (cwd: string, ...a: string[]): FixRun => sh(cwd, 'git', a);
-  const prep = (wt: string, br: string): boolean => {
+  /** Why prep failed: the step, its exit or timeout and the last 2 output lines (redacted). Empty when prep succeeded. */
+  const stepWhy = (step: string, r: FixRun): string => {
+    const how = r.timedOut ? 'timed out' : `exit ${String(r.code)}`;
+    const tail = redact(`${r.stdout}\n${r.stderr}`.split('\n').map((l) => l.trim()).filter(Boolean).slice(-2).join(' | ')).slice(0, 300);
+    return `${step} ${how}${tail ? `: ${tail}` : ''}`;
+  };
+  const prep = (wt: string, br: string): string => {
     git(d.repo, 'worktree', 'remove', '--force', wt);
     rmSync(wt, { recursive: true, force: true });
     git(d.repo, 'worktree', 'prune');
-    if (git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha).code !== 0) return false;
-    return sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())).code === 0;
+    const add = git(d.repo, 'worktree', 'add', '-B', br, wt, st.sha);
+    if (add.code !== 0) return stepWhy('git worktree add', add);
+    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
+    if (inst.code !== 0 && !inst.timedOut) inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+    return inst.code === 0 ? '' : stepWhy('pnpm install', inst);
   };
   let seq = 0;
   /** Re-run one spec on the PC (never the Mac) and read its JSON: green = exit 0 and the title ended `passed` (not skipped). */
@@ -132,7 +141,8 @@ export function fixInner(d: FixDeps, dry: boolean, opts: FixOpts, results: Failu
   if (!shaOnOrigin) return done(false, ['origin/main is not an ancestor of the tested commit (diverged); no fast-forward push, fix locally']);
   life.tip = st.sha;
   life.prepared = true;
-  if (!prep(fixWt, branch)) return done(false, ['could not prepare the fix worktree']);
+  const prepWhy = prep(fixWt, branch);
+  if (prepWhy) return done(false, [`could not prepare the fix worktree: ${prepWhy}`]);
   const active = unrecordedFailures(st.failed, loadKnownRed(fixWt));
   const stillRed = failures.filter((f) => active.some((a) => a.file === f.file && a.title === f.title));
   if (stillRed.length === 0) return done(false, ['every failure is already recorded in known-red.json on the tested commit']);
