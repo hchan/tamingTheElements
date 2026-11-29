@@ -163,7 +163,8 @@
     "ambient-overlays.spec.ts": "P2",
     "ambient-overlays-stages.spec.ts": "P2",
     "chaos-halo-floors-shot.spec.ts": "P2",
-    "crimson-fire-cue-shot.spec.ts": "P2"
+    "crimson-fire-cue-shot.spec.ts": "P2",
+    "procedural-fx-shots.spec.ts": "P2"
   },
   "overrides": [
     {
