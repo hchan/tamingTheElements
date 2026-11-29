@@ -12,3 +12,5 @@ Follow-up to [live-browser-match-stalls](../brainstorm/live-browser-match-stalls
 - If still slow at normal fps, the cause is not the driver cap; look at the relay frame cadence next.
 
 Shipped (2026-11-28, live-browser-tick-log): the probe now prints one line per page per second with session status, tick and ticks stepped (`tickLine` in tools/live-browser-match-lib.ts, unit-tested, address-free). The reruns themselves are still owed.
+
+Attempt 2026-11-29 (builder): blocked. `TTE_RELAY_URL` is unset in the builder environment, so no live run was made (multiplayer-loop rules 4 and 5: address from env only, never invented). Nothing offline is left to build: the tick-line probe already shipped. Rerun is owed by a session with `TTE_RELAY_URL` set: `pnpm online:live-browser` 4 or more times, one at a time, headless, then compare duration, gaps, "Connection lost" count and tick lines with the 2026-11-26 numbers.
