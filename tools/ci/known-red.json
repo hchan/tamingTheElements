@@ -6,8 +6,16 @@
       "titleIncludes": "status rings draw, stack and clear",
       "tier": "P2",
       "firstSeen": "2026-11-24",
-      "idea": "ideas/brainstorm/status-ring-draw-stack-timeout.md",
-      "status": "fixed"
+      "idea": "ideas/brainstorm/pc-job-waiter-pkill-kills-holder-browser.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/status-ring.spec.ts",
+      "titleIncludes": "freeze and daze plates load lazily",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/pc-job-waiter-pkill-kills-holder-browser.md",
+      "status": "open"
     },
     {
       "file": "tests/e2e/roster24-shot.spec.ts",
