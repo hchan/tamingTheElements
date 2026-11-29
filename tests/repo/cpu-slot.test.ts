@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
 let root: string;
@@ -116,6 +116,21 @@ describe('cpu-slot', () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
     const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' };
     expect(await main(node('process.exit(0)'), env)).toBe(7);
+  });
+
+  it('main exits 0 and prints the fallback-pass line only when the automatic fallback passes', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
+    const out: string[] = [];
+    const spy = vi.spyOn(process.stdout, 'write').mockImplementation((c) => { out.push(String(c)); return true; });
+    try {
+      expect(await main(node('process.exit(9)'), env)).toBe(0);
+      expect(out.join('')).toContain(FALLBACK_PASS_LINE);
+      out.length = 0;
+      expect(await main(node('process.exit(9)'), { ...env, TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
+      expect(out.join('')).not.toContain(FALLBACK_PASS_LINE);
+    } finally { spy.mockRestore(); }
+    expect(FALLBACK_PASS_LINE).toBe('cpu-fallback pass (manual fallback, not gate:commit)');
   });
 
   it('main exits 75 when every slot is held and no fallback is configured', async () => {

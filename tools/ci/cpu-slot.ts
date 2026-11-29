@@ -39,6 +39,9 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
 }
 
 /** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
+/** Printed when the automatic fallback passed in place of the full gate. */
+export const FALLBACK_PASS_LINE = 'cpu-fallback pass (manual fallback, not gate:commit)';
+
 export const MANUAL_FALLBACK = [
   'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
   '  corepack pnpm exec eslint <changed files>',
@@ -160,7 +163,10 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
     const fb = env['TTE_CPU_FALLBACK_CMD'];
     if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
-    return run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1' });
+    const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
+    // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
+    if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
+    return code;
   }
   const rel = (): void => { releaseLock({ root }, name); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });
