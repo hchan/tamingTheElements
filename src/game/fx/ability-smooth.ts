@@ -19,6 +19,17 @@ export const SMOOTH_KIND: Readonly<Record<string, SmoothKind>> = {
   tornado: 'column',
   wyrmCoil: 'grab',
   abyssalPull: 'pull',
+  // Roster24 stationary melee boxes (all drawn through ProjectileView melee with a clock, arena-draw.ts): grow-in and fade only.
+  // No ground ring: RING in ability-motion-view.ts has no entry for them.
+  emberBite: 'shock',
+  hoofCrash: 'shock',
+  kelpLash: 'shock',
+  forgeGore: 'shock',
+  abyssFlash: 'shock',
+  bristleStomp: 'shock',
+  scorchBreath: 'shock',
+  tentacleLash: 'shock',
+  talonRake: 'shock',
 };
 
 /** Smoothing kind for the ability def at `defIdx` (SimState.defId, an index into ALL_ABILITIES), or undefined. */
