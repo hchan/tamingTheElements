@@ -1,0 +1,10 @@
+---
+status: idea
+added: 2026-11-29
+---
+
+# Lavax clash-immune damage source (optional, softens 0% vs Morblass)
+
+sim: yes | size: medium | blocked-by: owner wants the pairing softened
+
+From [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md) (2026-11-28 findings, SIM_VERSION 122): Lavax loses 0/24 to Morblass because water beats fire in clashes (0 of 51 shots win). Option: a heavy attack or super tweak that is clash-immune. Needs a SIM_VERSION bump, golden and baseline re-record, `balance:compare`. Also check Morblass's super share (67.6% of damage in this pairing, 800 pm scale) as a cheaper lever. Opus plan first.

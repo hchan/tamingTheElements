@@ -18,3 +18,5 @@ Nine finished one-commit branches, all queued in a chain, each touching one `src
 - wt-a11y11 `7e2398f9`: Settings, name button size and side radio groups.
 
 Progress 2026-11-28: branch check: wt-a11y3,4,5,6,8,9,10,11 are merged into main (0 commits ahead); wt-a11y7 (Garrison aria-disabled) is still 1 commit ahead of main, unmerged.
+
+Progress 2026-11-29: still live. wt-a11y7 (Garrison aria-disabled) is still 1 commit ahead of main and unmerged; the other eight are merged.

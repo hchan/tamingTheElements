@@ -9,4 +9,4 @@ added: 2026-11-28
 
 - Needs a src/core change (sim claim): either let `forEachStatus` yield kindled, or add a `view.arcade().kindled(id)` accessor; not a sim-state change, so goldens should be unaffected. Check HUD chip code (`collectStatusChips`) still hides it (it reads STATUS_WORD, which has no kindled entry).
 - Then add 15 back to `STATUSES` in `tests/e2e/status-dot-hot.spec.ts`.
-- Slice of [cc-animations-dot-hot-overlays](../in-progress/cc-animations-dot-hot-overlays.md).
+- Slice of [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md).
