@@ -23,3 +23,17 @@ Owner idea (2026-11-14): even when standing still, every elemental should animat
 Owner request: "idle life for every hero". Applies to all 24 heroes: slight rigged movement even when standing still (breathing and sway, cloth and hair) plus automated per-element ambient effects (fire glow and embers, Wispera lightning crackle while still, water ripple, air swirl, earth dust). Uses the rig (the 12 roster24 heroes need their rigs first, see hero-rigs.md) plus procedural particles and shaders (Phaser 4 particles and filters skills). Render-only, no sim change; keep it cheap on phones (cap particle counts, share emitters, skip when off-screen). Size L. GPU-suitable: no (procedural). Owner-gated: no for effects; yes for any new art. Part of the standing rigging-refinement backlog in hero-rigs.md.
 
 Status: partly built: element idle auras in src/game/fx/idle-aura.ts and idle-aura.css (IA8, IA9); per-hero idle motion beyond the element aura unverified.
+
+## Coverage audit (2026-11-28, idle-auras WP)
+
+Met by code and tests (no further work):
+- Per-element aura, presentation only: `idle-aura.ts` (fire, air, earth, water, void) with disjoint shape sets (`idle-aura.test.ts` "shape sets"); a new unit test pins that every element's default draws a different aura, animates with motion on and holds still under reduced motion.
+- Reduced motion keeps a calm steady pose: `idle-aura.test.ts` "reduced motion does not depend on age", and e2e `idle-aura.spec.ts` "the aura holds still".
+- Frame budget: tier caps and `MAX_PARTS_TOTAL`/`MAX_SEGS_TOTAL` ("tier caps"), few crisp parts e2e.
+- Readability and hit box: parts stay in the expanded box, inner alpha cap, high-contrast parts, element visible in pixels (e2e), air strike flash budget.
+- Distinct from ability auras and status FX: shape-set disjointness test.
+- Menu showcase: `idle-aura-menu.spec.ts`, `idle-motif.spec.ts`.
+
+Remaining follow-ups (art or rig work, not done here):
+- Per-hero idle motion beyond the element aura (dragon smoke and wing flex, tree sway and leaf drop, Wispera pulse) needs per-sprite rig frames or flags in `src/game/views/locomotion.ts`; the 12 roster24 heroes need rigs first (hero-rigs.md).
+- Owner look review of earth (pebbles, glowing cracks, moss) and water (caustics, droplets, wet sheen) against the starting points above; no art generated.
