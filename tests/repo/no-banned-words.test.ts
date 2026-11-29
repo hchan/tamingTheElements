@@ -94,7 +94,40 @@ function findBanned(text: string): string[] {
   return hits;
 }
 
+const cssFiles = execFileSync('git', ['ls-files', '*.css'], { cwd: root, encoding: 'utf8' })
+  .split('\n')
+  .filter((f) => f.length > 0 && (f.startsWith('src/') || f.startsWith('public/')));
+
+/** Strings in CSS `content:` declarations (rendered by ::before/::after), comments stripped. */
+function findBannedCss(css: string): string[] {
+  const hits: string[] = [];
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' '));
+  for (const m of clean.matchAll(/\bcontent\s*:([^;}]*)/g)) {
+    const line = clean.slice(0, m.index).split('\n').length;
+    for (const q of (m[1] as string).matchAll(/'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"/g)) {
+      const text = q[1] ?? q[2] ?? '';
+      if (BANNED.test(text)) hits.push(`${String(line)}: ${text}`);
+    }
+  }
+  return hits;
+}
+
 describe('no banned player-facing words', () => {
+  it('CSS content: detector flags banned strings (fixture)', () => {
+    expect(findBannedCss(`.a::before { content: 'Classic mode' / ''; }`)).toHaveLength(1);
+    expect(findBannedCss(`.a::after { content: "Capture"; }`)).toHaveLength(1);
+    expect(findBannedCss(`.a { content: attr(data-arcade); } /* content: 'Arcade' */ .b { content: 'Next'; }`)).toHaveLength(0);
+  });
+
+  it('CSS content: strings show none of the banned words', () => {
+    expect(cssFiles.length).toBeGreaterThan(20);
+    const offenders: string[] = [];
+    for (const f of cssFiles) {
+      for (const h of findBannedCss(readFileSync(resolve(root, f), 'utf8'))) offenders.push(`${f}:${h}`);
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it('detector flags visible strings and ignores code-only ones', () => {
     expect(findBanned(`const a = 'Classic mode';`)).toHaveLength(1);
     expect(findBanned('const a = `Capture ${x}`;')).toHaveLength(1);
