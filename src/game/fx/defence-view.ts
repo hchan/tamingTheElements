@@ -6,11 +6,12 @@ import { createPopBoard } from './defence-pops';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
-import { halfPoint, revealSegs, ropeGrow } from './rope-arcs';
+import { drawRope } from './defence-rope';
+import { ropeGrow } from './rope-arcs';
 import { hidesSporeSprite } from './spore-specks';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_GAP, BREAK_COLOR, DefenceFx, FLASH_TICKS, GUARD_COLOR, GUARD_LOW_PM,
-  RING_TICKS, ROPE_COLOR, SPARK_TICKS, TICK_MS, ghostAlpha, guardFill, progress, ringRadius, type DefenceSink,
+  RING_TICKS, SPARK_TICKS, TICK_MS, ghostAlpha, guardFill, progress, ringRadius, type DefenceSink,
 } from './defence-fx';
 
 /**
@@ -46,8 +47,6 @@ const DASH_POOL = 2;
 const SLOTS = 64;
 const TRAIL = AFTERIMAGE_ALPHA.length * AFTERIMAGE_GAP + 1;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
-/** Snag root loops: [lift, colour, line width], dark under-rims first. */
-const ROPE_LOOPS: readonly (readonly [number, number, number])[] = [[0, 0x2a1a08, 6], [1, 0x2a1a08, 6], [0, ROPE_COLOR, 3], [1, ROPE_COLOR, 3]];
 const HIDDEN = Number.NEGATIVE_INFINITY;
 
 /** The Arena's character views by entity id (its `EntityViewPool`): each has the sprite drawn this frame. */
@@ -311,7 +310,6 @@ export function mountDefenceView(
   };
 
   const rootSince = new Float64Array(SLOTS).fill(-1);
-  const ropePt: [number, number] = [0, 0];
   let ar: RenderArcade | undefined;
   const fighterBox = { x: 0, y: 0, w: 0, h: 0 };
   const drawFighter = (c: RenderCharacter): void => {
@@ -326,34 +324,10 @@ export function mountDefenceView(
     const cx = bx + w / 2;
     const slot = c.id & (SLOTS - 1);
     if (ar.rooted(c.id)) {
-      // Snag (FUN-DESIGN 2.20): two rope loops round the feet, a dark rim under the rope colour (a shape cue). Pseudo-3D (P3D-3):
-      // the far half of each loop is behind the body, the near half over it, and the loops close in over a few view ticks.
       if ((rootSince[slot] ?? -1) < 0) rootSince[slot] = tick;
-      const grow = ropeGrow(tick - (rootSince[slot] ?? tick), reduced);
-      const fy = by + h * 0.88;
-      for (const [k, color, lw] of ROPE_LOOPS) {
-        const n = revealSegs(grow, k);
-        if (n <= 0) continue;
-        const rx = (w * (0.9 - k * 0.15)) / 2;
-        const ry = (h * 0.22) / 2;
-        const ey = fy - k * h * 0.12;
-        const lineW = highContrast ? lw + 2 : lw;
-        for (let f = 0; f < 2; f++) {
-          const far = f === 0;
-          const g = far ? ropeBack : over;
-          g.lineStyle(lineW, color, 1).beginPath();
-          for (let i = 0; i <= n; i++) {
-            halfPoint(far, i, ropePt);
-            if (i === 0) g.moveTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-            else g.lineTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-          }
-          g.strokePath();
-        }
-        if (color === ROPE_COLOR) {
-          drawn.rootBack += n;
-          drawn.rootFront += n;
-        }
-      }
+      const segs = drawRope(ropeBack, over, cx, by, w, h, ropeGrow(tick - (rootSince[slot] ?? tick), reduced), highContrast);
+      drawn.rootBack += segs;
+      drawn.rootFront += segs;
       drawn.roots++;
     } else rootSince[slot] = -1;
     const guarding = ar.guarding(c.id);
