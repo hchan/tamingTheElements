@@ -65,12 +65,8 @@ const SKIP = [
   'text over .menuBackdrop layers (fixed image layers)',
   'rgba()/color-mix() values with alpha (no opaque backdrop to composite on)',
 ];
-/** Known sub-AA pairs (see ideas/brainstorm/menu-css-contrast-failures.md); pinned so a fix must delete the entry. */
-const KNOWN_FAIL = new Set<string>([
-  'normal:--color-earth/--color-bg',
-  'high:--color-earth/--color-bg',
-  'normal:--color-fg/--color-ready-hover',
-]);
+/** Known sub-AA pairs; empty since the colours were fixed (ideas/done/menu-css-contrast-failures.md). */
+const KNOWN_FAIL = new Set<string>();
 
 describe('menu CSS text contrast (WCAG AA 4.5:1)', () => {
   it('has a documented skip list and finds help stylesheet content', () => {
