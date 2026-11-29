@@ -1,0 +1,41 @@
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const root = resolve(__dirname, '../..');
+const DIRS = ['brainstorm', 'in-progress', 'done'];
+
+/** Relative markdown links in ideas/*.md outside code fences that do not resolve. */
+function dangling(): string[] {
+  const bad: string[] = [];
+  for (const d of DIRS) {
+    const dir = join(root, 'ideas', d);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.md'))) {
+      const file = join(dir, f);
+      let fenced = false;
+      for (const line of readFileSync(file, 'utf8').split('\n')) {
+        if (/^\s*(```|~~~)/.test(line)) {
+          fenced = !fenced;
+          continue;
+        }
+        if (fenced) continue;
+        const text = line.replace(/`[^`]*`/g, '');
+        for (const m of text.matchAll(/\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)) {
+          const href = m[1] ?? '';
+          if (/^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith('#') || href.startsWith('/')) continue;
+          const path = href.split('#')[0]?.split('?')[0] ?? '';
+          if (path === '') continue;
+          if (!existsSync(resolve(dirname(file), path))) bad.push(`ideas/${d}/${f} -> ${href}`);
+        }
+      }
+    }
+  }
+  return bad;
+}
+
+describe('ideas links', () => {
+  it('every relative markdown link in ideas/{brainstorm,in-progress,done} resolves', () => {
+    expect(dangling()).toEqual([]);
+  });
+});

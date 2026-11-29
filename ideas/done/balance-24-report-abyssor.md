@@ -23,7 +23,7 @@ Command (through `tools/ci/cpu-slot.ts`, one sim process at a time), second seed
 | 2v2 Hard (ai 5) | 25.5 | 29.9 (110 W / 258 L) | 2.4 | 21 (top kindrel 80.7; bottom lavax 28.3) |
 
 - Normal: fell 6.5 pp and is back inside the standing 2v2 bounds (.35-.65); hero spread across all 24 is only sd 5.5 pp. Matchups: 16-0 vs echo and nykra, 0-16 vs durrok, 2-14 vs glimmaw. Verdict: **noise / mild strength, not an outlier needing a retune** (regression to the mean from a 63.0 first read).
-- Hard: stayed low (25.5, then 29.9), but all of Hard is wide (hero sd 16.9 pp, heroes from about 28 to 81). Abyssor is about -1.2 sd, inside that spread. 0-16 vs treenoc, kindrel, vortigal. Verdict: **persistently weak on Hard, but a property of the Hard AI spread** ([balance-24-report-hard-ai-spread](../brainstorm/balance-24-report-hard-ai-spread.md)), not of this hero alone.
+- Hard: stayed low (25.5, then 29.9), but all of Hard is wide (hero sd 16.9 pp, heroes from about 28 to 81). Abyssor is about -1.2 sd, inside that spread. 0-16 vs treenoc, kindrel, vortigal. Verdict: **persistently weak on Hard, but a property of the Hard AI spread** ([balance-24-report-hard-ai-spread](balance-24-report-hard-ai-spread.md)), not of this hero alone.
 
 Overall verdict: **noise** for the Normal outlier claim; no hero retune now.
 
