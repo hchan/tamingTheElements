@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
-import { lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
+import { carriedOverRed, lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
 import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
@@ -285,6 +285,34 @@ describe('push second chance: the last sha whose full run had no new reds', () =
     expect(lastCleanRun([green(A), newRed(B)], B)?.sha).toBe(A);
     expect(lastCleanRun([newRed(A)], B)).toBeUndefined();
     expect(lastCleanRun([], B)).toBeUndefined();
+  });
+  const red = (sha: string, titles: string[]): string => {
+    const failed = titles.map((title) => ({ file: 'a.spec.ts', title }));
+    return JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 1, { passed: 1, failed, flaky: [] }, [], 'f', 'PC'));
+  };
+  it('carriedOverRed: only when every unrecorded red was already failing in the previous run', () => {
+    expect(carriedOverRed([red(A, ['x', 'y']), red(B, ['x'])], B)?.sha).toBe(B);
+    expect(carriedOverRed([red(A, ['x']), red(B, ['x', 'z'])], B)).toBeUndefined();
+    expect(carriedOverRed([red(B, ['x'])], B)).toBeUndefined();
+    expect(carriedOverRed([green(A), red(B, ['x'])], B)).toBeUndefined();
+  });
+  it('pushLastGreen pushes tonight when no clean run exists but every red carried over', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-carry-'));
+    try {
+      const calls: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 20, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+        if (args[0] === 'rev-list') return ok('2\n');
+        if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${red(A, ['x'])}\n${red(B, ['x'])}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(true);
+      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([`git push origin ${B}:main`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   it('pushes exactly that sha (plain fast-forward), never HEAD or main; false without a clean run', () => {
     const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-second-'));

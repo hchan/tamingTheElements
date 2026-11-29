@@ -209,9 +209,32 @@ export function lastCleanRun(lines: readonly string[], exceptSha: string): Night
   return undefined;
 }
 
+/** Tonight's red run when every unrecorded red was already failing in the previous run (another sha): nothing new broke since. Compared by file and title. */
+export function carriedOverRed(lines: readonly string[], tonightSha: string): NightlyStatus | undefined {
+  const all: NightlyStatus[] = [];
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v) all.push(v);
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  const ti = all.map((s) => s.sha === tonightSha && s.state === 'red').lastIndexOf(true);
+  const tonight = all[ti];
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha)) return undefined;
+  const prev = all.slice(0, ti).reverse().find((s) => s.sha !== tonightSha && (s.state === 'red' || s.state === 'pass'));
+  if (!prev) return undefined;
+  const key = (t: { file: string; title: string }): string => `${t.file}\u0000${t.title}`;
+  const had = new Set(prev.failed.map(key));
+  return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
+}
+
 /**
  * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
- * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. Returns false when there is no such run.
+ * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. With no such run, tonight's own sha is
+ * pushed when all its reds were already red in the previous run (`carriedOverRed`, treated as known-red for this push only; the
+ * status reason says so). Returns false when there is neither.
  */
 export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number): boolean {
   let text = '';
@@ -220,9 +243,16 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   } catch {
     return false;
   }
-  const last = lastCleanRun(text.split('\n').filter(Boolean), tonightSha);
-  if (!last) return false;
-  d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
-  pushCleanNight(d, last, startMs);
+  const lines = text.split('\n').filter(Boolean);
+  const last = lastCleanRun(lines, tonightSha);
+  if (last) {
+    d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
+    pushCleanNight(d, last, startMs);
+    return true;
+  }
+  const carried = carriedOverRed(lines, tonightSha);
+  if (!carried) return false;
+  d.out(`push second chance: no clean run; reds at ${carried.sha.slice(0, 7)} were all red in the previous run too\n`);
+  pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs);
   return true;
 }
