@@ -4,6 +4,7 @@ import {
   DEFAULT_TRAINING_PANEL,
   DUMMY_MODE_LABELS,
   applyTrainingPanelAction,
+  frameDataText,
   trainingPanelRows,
 } from './training-panel-model';
 
@@ -54,5 +55,12 @@ describe('training panel model', () => {
     const r = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'toggleShowHitboxes' });
     expect(r.state.showHitboxes).toBe(true);
     expect(trainingPanelRows(r.state)[3]).toMatchObject({ id: 'showHitboxes', on: true });
+  });
+
+  it('formats frame data of the last move', () => {
+    expect(frameDataText(undefined)).toBe('Last move: none');
+    expect(frameDataText({ startup: 4, active: 3, recovery: 12 })).toBe(
+      'Startup 4f / Active 3f / Recovery 12f (total 19f)',
+    );
   });
 });
