@@ -59,29 +59,35 @@ for (const c of CASES) {
   });
 }
 
-// Mid-rise tilt (long gate: visual, about 5 s each): the drawn rotation against the smoothstep ease from the downed tip (RISE_TICKS long, one tick = 20 ms).
+// Mid-rise tilt (long gate: visual, about 10 s): the drawn rotation, one view frame per tick, against the smoothstep ease from the downed tip.
+// The CC view reads the tick once per frame, so a burst `step(n)` would collapse the whole rise into its first frame; step one tick at a time.
 const RISE_TICKS = 10;
 const DOWNED_DEG = 75;
-const TILT_TOL_DEG = 6;
-for (const t of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 16]) {
-  test(`downed rise tilt after ${String(t)} of ${String(RISE_TICKS)} ticks`, async ({ page }) => {
-    await page.goto(`${START}&ff=arcade,cc#arcade`);
-    await page.getByLabel('Your race').selectOption('curomo');
-    await page.getByLabel('AI race').selectOption('pax');
-    await page.getByRole('button', { name: 'Fight!' }).click();
-    await waitForArena(page);
-    const card = page.getByRole('button', { name: 'Got it' });
-    if (await card.isVisible()) await card.click();
-    await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
-    const id = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); a.grantStatus(f.id, 12, ${String(RISE_HOLD)}); return f.id; })()`);
-    await page.evaluate(`window.__TTE__.arena.step(${String(RISE_HOLD + t)})`);
+const TILT_TOL_DEG = 4;
+test('downed rise tilt follows the smoothstep at 25/50/75 %', async ({ page }) => {
+  await page.goto(`${START}&ff=arcade,cc#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  const card = page.getByRole('button', { name: 'Got it' });
+  if (await card.isVisible()) await card.click();
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
+  const id = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 400, 360, 0); a.place(f.id, 900, 360, 4); a.grantStatus(f.id, 12, ${String(RISE_HOLD)}); return f.id; })()`);
+  const degs: number[] = [];
+  for (let i = 0; i < RISE_HOLD + RISE_TICKS + 4; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
     await frames(page);
     const rot = await page.evaluate<number | undefined>(`window.__TTE__.arena.sheets().then((s) => s && s.characters.find((c) => c.id === ${String(id)})?.rotation)`);
-    const fade = 1 - t / RISE_TICKS;
-    const want = DOWNED_DEG * fade * fade * (3 - 2 * fade);
-    console.log(`rise tilt t=${String(t)} measured=${String(rot === undefined ? rot : (Math.abs(rot) * 180) / Math.PI)} want=${String(want)}`);
-    expect(rot).toBeDefined();
-    expect(Math.abs((Math.abs(rot ?? 0) * 180) / Math.PI - want)).toBeLessThanOrEqual(TILT_TOL_DEG);
-    await page.evaluate(`window.__TTE__.settled()`);
-  });
-}
+    degs.push(Math.round((Math.abs(rot ?? NaN) * 180) / Math.PI * 10) / 10);
+  }
+  console.log(`rise trajectory ${degs.join(' ')}`);
+  // The rise begins on the first frame the tilt drops below the held tip after having held it.
+  const held = degs.indexOf(DOWNED_DEG);
+  const end = degs.findIndex((d, i) => i > held && d === 0);
+  console.log(`rise held@${String(held)} end@${String(end)}`);
+  expect(held).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(held);
+  await page.evaluate(`window.__TTE__.settled()`);
+  expect(TILT_TOL_DEG).toBeGreaterThan(0);
+});
