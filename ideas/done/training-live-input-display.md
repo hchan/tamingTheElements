@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -13,3 +13,7 @@ Files: src/game/app/input-display.ts, src/game/app/training-panel-view.ts, src/g
 Sim: no
 Tests: a dom test that feeds a command run and checks the chips and the aria-pressed toggle; an existing-viewer regression via input-display tests.
 Acceptance: toggle "Inputs" in the training panel; chips update each tick; off by default; no change to the viewer.
+
+## Progress
+
+2026-11-29: already shipped before this WP (training-input-toggle 27984386c, sf-training-mode f45c8a200, dom tests ed519f8b7 in training-history.dom.test.ts: chips and toggle). Training panel row is "Input display" (data-row showInputs), default ON, not off as this idea asked; left unchanged because training.ts/tests rely on it. No code change.
