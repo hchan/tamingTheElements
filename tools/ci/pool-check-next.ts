@@ -179,3 +179,14 @@ export function slicesFinished(text: string): boolean {
   const lines = m ? (m[1] as string).split('\n') : [];
   return lines.some((l) => /^\s*[-*]\s*DONE slice:/i.test(l)) && !lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
 }
+
+/** `--next` lines for live claims: `in-flight <slug>: <keys> (<worktree>)`, one per slug, so a blocked candidate shows who holds what. */
+export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktree: string }>): string[] {
+  const by = new Map<string, { keys: string[]; worktree: string }>();
+  for (const [key, c] of claims) {
+    const e = by.get(c.slug) ?? { keys: [], worktree: c.worktree };
+    e.keys.push(key);
+    by.set(c.slug, e);
+  }
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${e.keys.sort().join(',')} (${e.worktree})`);
+}
