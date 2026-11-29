@@ -17,7 +17,10 @@ import {
   formatDuration,
   prevTotalFromHistory,
   HISTORY_MAX,
+  prepReasonLines,
 } from '../../tools/ci/nightly-status';
+
+import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
 
 const SHA = 'a'.repeat(40);
 const spec = (file: string, title: string, ...statuses: string[]) => ({ title, file, tests: statuses.map((status) => ({ status })) });
@@ -156,5 +159,19 @@ describe('countPreviewExited', () => {
     const a = 'x\npreview EXITED unexpectedly after 1 s: code 1\npreview EXITED unexpectedly after 2 s: code 1\n';
     expect(countPreviewExited([a, 'gave up: too many (3 restarts)\n'])).toBe(3);
     expect(countPreviewExited([])).toBe(0);
+  });
+});
+
+describe('fix-prep failure reason', () => {
+  const why = 'pnpm install: exit 1: ENOSPC';
+  it('prepReasonLines labels the reason on its own line', () => {
+    expect(prepReasonLines(['other', `could not prepare the fix worktree: ${why}`])).toEqual([`fix worktree prep failed: ${why}`]);
+    expect(prepReasonLines(['blocked: disk 3 GB free'])).toEqual([]);
+  });
+  it('nightly:status text (morningReport) carries the labelled line', () => {
+    const status = { ...pendingStatus(SHA, 'raw-1', '2026-11-19T00:00:00Z'), state: 'red' as const, finishedAt: '2026-11-19T07:00:00Z' };
+    const fix = { schema: 1, state: 'blocked', sha: SHA, pushed: false, finishedAt: '2026-11-19T08:00:00Z', results: [], blockers: [`could not prepare the fix worktree: ${why}`] } as unknown as FixStatus;
+    const out = morningReport({ status, fix, push: undefined, nowMs: Date.parse('2026-11-19T09:00:00Z') });
+    expect(out).toContain(`fix worktree prep failed: ${why}`);
   });
 });
