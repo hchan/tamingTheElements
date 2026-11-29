@@ -6,7 +6,10 @@ import { claudeEnv, preflightBlocker, PREFLIGHT_ARGS } from './nightly-fix-logic
 
 /** What launchd gives a job: HOME, USER, LOGNAME, TMPDIR, a short fixed PATH and the shell, nothing else (plus the optional claude-env file location). */
 export function launchdEnv(real: Readonly<Record<string, string | undefined>>): Record<string, string | undefined> {
-  const out: Record<string, string | undefined> = { PATH: '/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin', SHELL: '/bin/sh' };
+  // The installed plist carries the installer's PATH, which includes ~/.local/bin where the claude CLI lives; without it the check said ENOENT.
+  const home = real['HOME'];
+  const path = ['/usr/bin', '/bin', '/usr/sbin', '/sbin', '/opt/homebrew/bin', '/usr/local/bin', ...(home ? [`${home}/.local/bin`] : [])].join(':');
+  const out: Record<string, string | undefined> = { PATH: path, SHELL: '/bin/sh' };
   for (const k of ['HOME', 'USER', 'LOGNAME', 'TMPDIR'] as const) out[k] = real[k];
   if (real['TTE_CLAUDE_ENV_FILE']) out['TTE_CLAUDE_ENV_FILE'] = real['TTE_CLAUDE_ENV_FILE'];
   return out;
