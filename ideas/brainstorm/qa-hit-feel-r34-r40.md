@@ -125,3 +125,7 @@ not drawn yet). From t92 FIGHT! is gone and the PHOENIX RISE cut-in band (y 120-
 text appears again through t101. That is the designed behaviour: `fightYields` (qa-r43) drops the FIGHT! banner when a super cuts in,
 pinned by `src/game/hud/banner-lanes.test.ts`. The "FIGHT! text under the super effect" item is therefore closed; no code change.
 Still open here: ember/shard hit layer, human real-time look.
+
+### Progress (2026-11-29, defender debris)
+
+Ember/shard hit layer done (presentation only): on every non-reduced hit the VICTIM sheds 2/4/6/8 pieces of its own element (fire embers rise, water droplets fall, earth rock chips drop, air wisps hang, void violet shards) thrown along the blow, under the attacker's contact mark. Pure maths `src/game/fx/hit-debris.ts` (fixed direction table, no RNG), Graphics layer `hit-debris-view.ts`, `FxSink.debris` called from `EventFx` with the victim's element; none under reduced motion; held while paused. Unit tests `hit-debris.test.ts`. Shot via `headless-hit-burst-shots.spec.ts` (lavax vs fiara, `.scratch/hit-debris/`). Still open: (a) attacker-displacement assertion in hit-feel-capture, (b) FIGHT! under the super effect, human real-time look. Stays in brainstorm.
