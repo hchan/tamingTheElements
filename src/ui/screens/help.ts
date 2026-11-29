@@ -1,6 +1,7 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
@@ -107,7 +108,7 @@ export const HELP_SECTIONS: readonly { readonly label: string; readonly id: stri
 ];
 
 function focusHeading(t: HTMLElement): void {
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = getPrefs().reduceMotion;
   t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   t.setAttribute('tabindex', '-1');
   t.focus({ preventScroll: true });

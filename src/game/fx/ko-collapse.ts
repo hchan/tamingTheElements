@@ -1,3 +1,4 @@
+import { getPrefs } from '../platform/a11y/prefs';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 import { type KoParticleKind, koParticles, particleEl } from './ko-collapse-particles';
 
@@ -119,5 +120,5 @@ export function applyKoCollapse(root: HTMLElement, hero: string, side: 'main' | 
 /** Entry for the result screen: does nothing unless the gate passes. */
 export function showKoCollapse(root: HTMLElement, hero: string, side: 'main' | 'side', lost: boolean, search: string, devBuild: boolean, base: string): void {
   const spec = koCollapseFor(hero, lost, search, devBuild);
-  if (spec) applyKoCollapse(root, hero, side, spec, koCollapseUrl(base, hero), window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if (spec) applyKoCollapse(root, hero, side, spec, koCollapseUrl(base, hero), getPrefs().reduceMotion);
 }
