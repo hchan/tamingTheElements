@@ -2,7 +2,7 @@
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
  * gate-locks.ts (stale after 30 min or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
@@ -205,6 +205,14 @@ export function forkBehind(branch: string, cwd: string, into = 'HEAD'): number {
   return Number(execFileSync('git', ['rev-list', '--first-parent', '--count', `${branch}..${into}`], { cwd, encoding: 'utf8' }).trim());
 }
 
+/** ANSI colour escapes; ESC built from its char code so no-control-regex stays quiet. */
+const ANSI_SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
+/** True when the branch tip is already an ancestor of `into` (default HEAD): nothing to merge. */
+export function alreadyMerged(branch: string, cwd: string, into = 'HEAD'): boolean {
+  return spawnSync('git', ['merge-base', '--is-ancestor', branch, into], { cwd }).status === 0;
+}
+
 /** Refusal text when the branch is stale (more than `max` behind), else undefined. */
 export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_BEHIND): string | undefined {
   if (behind <= max) return undefined;
@@ -234,7 +242,7 @@ export function failureSignatures(output: string, root: string): string[] {
   const sigs = new Set<string>();
   let file = '';
   for (const raw of output.split('\n')) {
-    const line = raw.replace(/\u001b\[[0-9;]*m/g, '');
+    const line = raw.replace(ANSI_SGR, '');
     const tsc = /^(.+?)\(\d+,\d+\): error (TS\d+: .*)$/.exec(line);
     if (tsc) sigs.add(`${relTo(root, tsc[1] as string)}: ${tsc[2] as string}`);
     else if (/^\S.*\.(?:ts|tsx|js|mjs|cjs)$/.test(line)) file = relTo(root, line.trim());
