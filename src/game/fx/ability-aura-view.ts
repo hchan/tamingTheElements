@@ -17,6 +17,7 @@ import { MEND_COLOR, MEND_POP, MEND_SPRITE, MEND_TICKS, SPORE_COLOR, SPORE_DARK,
 import { SPECK_RIM, SPORE_VIEW_TICKS, sporeProcedural, sporeSpecks } from './spore-specks';
 import { LURE_COLOR, LURE_CORE, LURE_POP, LURE_SPRITE, LURE_TICKS, lureOrb } from './glimmaw-fx';
 import { BELL_POP, BELL_SPRITE, BELL_TICKS, MOTE_SPRITE, MOTE_TICKS, PULL_POP, PULL_SPRITE, PULL_TICKS, abyssalPull, bellPulse, paintBell, paintMote, paintPull, staticMote } from './hyalia-zephra-abyssor-fx';
+import { CHAOS_SPRITE, CHAOS_TICKS, chaosGather, paintChaosGather } from './chaos-orb-cue';
 import { mountStingFx } from './sting-fx';
 import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, popLook, snagLash } from './ability-aura';
 
@@ -70,7 +71,7 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
   let drawn: { id: number; kind: string; shape: string }[] = [];
   let pops: Pop[] = [];
   let lashes: { team: number; x: number; y: number; dir: number; born: number }[] = [];
-  let kfx: { kind: 'bite' | 'spray' | 'gore' | 'hide' | 'hurl' | 'roll' | 'hurlhit' | 'rollhit' | 'coil' | 'breath' | 'skitter' | 'spore' | 'mend' | 'lure' | 'bellp' | 'mote' | 'pull'; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
+  let kfx: { kind: 'bite' | 'spray' | 'gore' | 'hide' | 'hurl' | 'roll' | 'hurlhit' | 'rollhit' | 'coil' | 'breath' | 'skitter' | 'spore' | 'mend' | 'lure' | 'bellp' | 'mote' | 'pull' | 'chaos'; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
   let lashDrawn: { team: number; age: number }[] = [];
   const aim = new Map<number, { x: number; y: number; dir: number }>();
   /** Each fighter's sim box (top-left, size), for FX drawn to a melee hitbox. */
@@ -178,6 +179,8 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
       { sprite: BELL_SPRITE, kind: 'bellp' as const, word: BELL_POP, base: 28 },
       { sprite: MOTE_SPRITE, kind: 'mote' as const, word: '', base: 30 },
       { sprite: PULL_SPRITE, kind: 'pull' as const, word: PULL_POP, base: 32 },
+      // Chaos Orb cast cue (chaos-orb-cue.ts): violet gather at the hand, no word.
+      { sprite: CHAOS_SPRITE, kind: 'chaos' as const, word: '', base: 34 },
     ];
     for (const team of [0, 1]) {
       for (const k of kindrelCasts) {
@@ -194,7 +197,7 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         kfx.push({ kind: k.kind, ...at, born: now, box });
         // Quarrak's rock bursts where its flight ends: born in the future, drawn from then (age < 0 holds below).
         if (k.kind === 'hurl' || k.kind === 'roll') kfx.push({ kind: k.kind === 'hurl' ? 'hurlhit' : 'rollhit', ...at, born: now + (k.kind === 'hurl' ? HURL_FLIGHT : ROLL_FLIGHT) });
-        if (k.kind !== 'bite' && k.kind !== 'hurl' && k.kind !== 'roll' && k.kind !== 'spore' && k.kind !== 'mote') {
+        if (k.kind !== 'bite' && k.kind !== 'hurl' && k.kind !== 'roll' && k.kind !== 'spore' && k.kind !== 'mote' && k.kind !== 'chaos') {
           const py = anchor.get(team)?.y ?? at.y - 8;
           pops.push({ id: ++popId, word: k.word, team, x: at.x, y: py, lift: popLaneLift(pops, at.x, py), born: now, wait: new LaneWait(), seen: now });
         }
@@ -331,6 +334,12 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         if (!p) return false;
         paintPull(gfx, glow, p);
         return age <= PULL_TICKS;
+      }
+      if (f.kind === 'chaos') {
+        const c = chaosGather(f.x, f.y, f.dir, age, reduced);
+        if (!c) return false;
+        paintChaosGather(glow, c);
+        return age <= CHAOS_TICKS;
       }
       if (f.kind === 'lure') {
         const l = lureOrb(f.x, f.y, f.dir, age, reduced);
