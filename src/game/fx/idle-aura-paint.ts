@@ -35,6 +35,17 @@ function star(g: Ctx2D, cx: number, cy: number, r: number, thin: number): void {
 export function paintCell(g: Ctx2D, name: string, cx: number, cy: number): void {
   const h = CELL / 2;
   switch (name) {
+    case 'flame': {
+      // Teardrop tongue with a hooked tip, soft at the base: a bright core inside a fainter body.
+      const tongue = (k: number, a: number): void => {
+        g.fillStyle = `rgba(255,255,255,${String(a)})`;
+        g.beginPath(); g.moveTo(cx - 8 * k, cy + 14);
+        g.quadraticCurveTo(cx - 11 * k, cy - 1, cx - 2 * k, cy - 9); g.quadraticCurveTo(cx + 1 * k, cy - 13, cx + 5 * k, cy - 15);
+        g.quadraticCurveTo(cx + 3 * k, cy - 6, cx + 8 * k, cy + 1); g.quadraticCurveTo(cx + 11 * k, cy + 9, cx + 8 * k, cy + 14); g.closePath(); g.fill();
+      };
+      tongue(1, 0.55); tongue(0.55, 0.7); blob(g, cx, cy + 8, 9, 0.3, 0.6);
+      break;
+    }
     case 'ember': blob(g, cx, cy, h * 0.7, 0.3, 1); break;
     case 'ash': poly(g, cx, cy, [-7, -2, -2, -8, 6, -5, 8, 3, 1, 7, -6, 5], 0.85); break;
     case 'smoke': blob(g, cx, cy, h - 1, 0.1, 0.8); blob(g, cx + 4, cy - 3, h * 0.55, 0.2, 0.5); break;

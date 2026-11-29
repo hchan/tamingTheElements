@@ -5,7 +5,7 @@ import type { Box } from '../views/hero-scale';
 import { AURAS } from './ability-aura';
 import {
   BOX_MARGIN, INNER_ALPHA_MAX, LINES, LINE_STRIDE, MAX_PARTS_TOTAL, PARTS, StrikeBudget, TIER_CAPS, IDLE_SHAPES,
-  fxTier, idleLines, idleParts, makeCtx, makeParts, strikeAge, wallFade, type IdleCtx, type IdleTier,
+  fxTier, IDLE_FRAMES, idleLines, idleParts, makeCtx, makeParts, strikeAge, wallFade, type IdleCtx, type IdleTier,
 } from './idle-aura';
 import { STATUS_LOOKS } from './status-fx';
 
@@ -276,5 +276,32 @@ describe('fxTier', () => {
     expect(fxTier(false, 8, 40, 'min')).toBe('min');
     expect(fxTier(false, 8, 5, 'phone')).toBe('phone');
     expect(fxTier(false, 8, 5, 'min')).toBe('min');
+  });
+});
+
+describe('fire flame tongues (IA8)', () => {
+  const fire = ELEMENT_IDLE_DEFAULTS.fire;
+  const flames = (age: number, over: Partial<IdleCtx> = {}): { x: number; y: number; size: number }[] => {
+    const n = idleParts(fire, BIG, ctx({ age, salt: 5, ...over }), PARTS, 0);
+    return PARTS.slice(0, n).filter((p) => p.frame === 'flame').map((p) => ({ x: p.x, y: p.y, size: p.size }));
+  };
+  it('draws no line segments for fire (the triangle outlines are gone, QA r69)', () => {
+    for (let age = 0; age < 300; age += 11) expect(idleLines(fire, BIG, ctx({ age }), LINES, 0)).toBe(0);
+  });
+  it('emits at least 2 flame parts in the upper 60 percent of the box, none at the feet, deterministically', () => {
+    for (let age = 0; age < 300; age += 17) {
+      const f = flames(age);
+      expect(f.length).toBeGreaterThanOrEqual(2);
+      for (const p of f) expect(p.y).toBeLessThanOrEqual(BIG.y + 0.6 * BIG.h);
+      expect(flames(age)).toEqual(f);
+    }
+  });
+  it('flame size flickers with age, and holds still in reduced motion', () => {
+    expect(flames(3).map((p) => p.size)).not.toEqual(flames(40).map((p) => p.size));
+    expect(flames(3, { reduced: true })).toEqual(flames(999, { reduced: true }));
+  });
+  it('the atlas frame list holds flame and no lick', () => {
+    expect(IDLE_FRAMES).toContain('flame');
+    expect(IDLE_FRAMES).not.toContain('lick');
   });
 });

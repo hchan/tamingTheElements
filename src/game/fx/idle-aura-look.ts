@@ -8,7 +8,7 @@ import type { IdleTier } from './idle-aura-schedule';
 /**
  * Idle element auras (idea idle-element-auras): what stands around a hero that is not casting. Pure geometry and timing (no
  * Phaser, no clock, no sim state, no trig, no Math.random): the arena view (idle-aura-view.ts) turns the parts into pooled
- * images and the line segments into one shared Graphics. Shape and motion code the element, not hue: fire is tall licks and
+ * images and the line segments into one shared Graphics. Shape and motion code the element, not hue: fire is soft flame tongues at the shoulders and crown and
  * embers rising, air is zigzag arcs along the silhouette edge plus blinking sparks, earth is falling grit and a glowing floor
  * crack, water is beads that fall plus a slow sheen, void is diamonds drawn inward. Everything is written into preallocated
  * buffers. Reduced motion freezes the age, which gives a calm static composition.
@@ -16,18 +16,18 @@ import type { IdleTier } from './idle-aura-schedule';
 
 /** Which parts and line kinds each element may use. Disjoint from each other, from the ability auras and from the status icons. */
 export const IDLE_SHAPES: Readonly<Record<IdleElement, readonly string[]>> = {
-  fire: ['lick', 'ember', 'ash', 'smoke'],
+  fire: ['flame', 'ember', 'ash', 'smoke'],
   air: ['arc', 'spark', 'haze', 'kick', 'sonar'],
   earth: ['crack', 'grit', 'pebble', 'dust', 'leaf'],
   water: ['sheen', 'drop', 'puddle', 'ripple', 'bubble', 'mist'],
   void: ['diamond', 'glint'],
 };
 /** Shapes drawn as line segments; every other shape is a pooled image whose atlas frame has the shape's name. */
-export const IDLE_LINE_SHAPES: readonly string[] = ['lick', 'arc', 'sonar', 'crack', 'sheen'];
+export const IDLE_LINE_SHAPES: readonly string[] = ['arc', 'sonar', 'crack', 'sheen'];
 export const IDLE_FRAMES: readonly string[] = Object.values(IDLE_SHAPES).flat().filter((s) => !IDLE_LINE_SHAPES.includes(s));
 
 /** Line segment kinds (the last float of a segment). */
-export const LineKind = { lick: 0, arc: 1, crack: 2, sheen: 3, sonar: 4 } as const;
+export const LineKind = { arc: 1, crack: 2, sheen: 3, sonar: 4 } as const;
 export const LINE_STRIDE = 6; // x1, y1, x2, y2, alpha, kind
 
 export interface TierCaps {
