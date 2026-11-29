@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   countPreviewExited,
   appendHistory,
+  briefLine,
   describeStatus,
   exitReason,
   finishStatus,
@@ -211,6 +212,14 @@ describe('touched since (stale unrecorded reds)', () => {
     const known = { ...red, unrecorded: [] };
     expect(describeStatus(known, now, () => 'abc1234').join('\n')).not.toContain('touched since');
     expect(makeTouchedSince(() => { throw new Error('no git'); }, SHA)('x.spec.ts')).toBeUndefined();
+  });
+  it('prints a ready brief line per unrecorded red only', () => {
+    const f = makeTouchedSince((args) => (args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa' : ''), SHA);
+    const text = describeStatus({ ...red, failed: [...red.failed, { file: 'k.spec.ts', title: 'known' }] }, now, f).join('\n');
+    expect(text).toContain('brief: spec tests/e2e/weather-d5-help.spec.ts | title "a" | rerun `pnpm e2e -- tests/e2e/weather-d5-help.spec.ts` | commit since nightly: ceed448');
+    expect(text).toContain('brief: spec tests/e2e/other.spec.ts | title "b" | rerun `pnpm e2e -- tests/e2e/other.spec.ts`');
+    expect(text).not.toContain('k.spec.ts | title');
+    expect(briefLine({ file: 'tests/e2e/x.spec.ts', title: 't' })).not.toContain('commit since');
   });
   it('morningReport passes the lookup through', () => {
     const out = morningReport({ status: red, fix: undefined, push: undefined, nowMs: now, touchedSince: () => 'abc1234' });
