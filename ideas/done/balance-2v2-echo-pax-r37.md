@@ -95,7 +95,7 @@ effects can be AI behaviour rather than kit strength.
 
 - The r37 outliers are gone at Normal: echo 2v2 (was 57 to 62 in r37) is 45.8 and pax 2v2 (was 44 fixed / 64 random) is 44.9, both within about 5 pp of 50 and consistent across both seed sets; 1v1 Normal is 51.0 and 49.1. The several 2v2 life retunes after r37 (SIM_VERSION 60 to 86) closed this idea's goal.
 - Caveat: the 2v2 cells here are fixed-partner full-roster cells, which carry roster effect of about +-10 pp (see Findings), so 45 is not evidence of weakness; neither race is near the under-40 level of morblass.
-- New observation: 1v1 Hard (ai-level 5) is very high for both (echo 78.4, pax 84.8), far from the 50 band. Filed as [balance-1v1-hard-echo-pax-high.md](../brainstorm/balance-1v1-hard-echo-pax-high.md).
+- New observation: 1v1 Hard (ai-level 5) is very high for both (echo 78.4, pax 84.8), far from the 50 band. Filed as [balance-1v1-hard-echo-pax-high.md](./balance-1v1-hard-echo-pax-high.md).
 - Recommended action: no retune. Close this idea.
 
 Shipped: no code shipped by this re-measure; the goal was met by the SIM_VERSION 60 to 86 life retunes listed under Progress.

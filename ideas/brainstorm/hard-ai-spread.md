@@ -40,7 +40,7 @@ Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is
 ## Sources
 
 - [balance-24-report-abyssor](../done/balance-24-report-abyssor.md)
-- [balance-24-report-kindrel](balance-24-report-kindrel.md)
-- [balance-24-report-ishimi](balance-24-report-ishimi.md)
+- [balance-24-report-kindrel](../done/balance-24-report-kindrel.md)
+- [balance-24-report-ishimi](../done/balance-24-report-ishimi.md)
 - [balance-2v2-echo-pax-r37](../done/balance-2v2-echo-pax-r37.md)
-- [balance-1v1-hard-echo-pax-high](balance-1v1-hard-echo-pax-high.md)
+- [balance-1v1-hard-echo-pax-high](../done/balance-1v1-hard-echo-pax-high.md)
