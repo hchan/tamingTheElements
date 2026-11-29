@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: small
@@ -30,3 +30,13 @@ Machine lines:
 - e2e ran on: PC (job 20261129-104854-full-4d0c2a, full lane) -> exit 1
 
 Next: fix the help link row layout at 800x600 (CSS), then rerun. tools/ci/known-red.json has no entry for these specs.
+
+## Done (2026-11-29, verification builder, main 83427a9ed)
+
+The Help link fix (4 columns below 1000px) is on main. `pnpm e2e -- tests/e2e/responsive.spec.ts` x3, all 18 passed, 0 failed (including responsive.spec.ts:86 at 1280x720, which did not repeat its earlier red):
+
+- e2e ran on: PC (job 20261129-114755-short-5789f3, short lane) -> exit 0
+- e2e ran on: PC (job 20261129-115159-full-ab7ea3, full lane) -> exit 0
+- e2e ran on: PC (job 20261129-120416-full-1e82f2, full lane) -> exit 0
+
+Real-game screenshot (headless Chromium 800x600, Help): link chips are a 4-column grid (4 + 3), each 187x44 px at x = 8, 207, 406, 605, all inside the viewport, tap height 44. Verdict: the 4-column layout is good. A separate defect seen in the same shot (the "Jump to" chip row is clipped on the left) is filed as ideas/brainstorm/help-jump-chips-clipped-800x600.md.
