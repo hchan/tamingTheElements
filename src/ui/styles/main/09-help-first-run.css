@@ -185,3 +185,10 @@
   padding-left: 4px;
 }
 
+
+/* OS reduced motion: the first-run card appears and fades without the opacity transition (the Settings switch is handled globally). */
+@media (prefers-reduced-motion: reduce) {
+  .firstRunHint {
+    transition: none;
+  }
+}

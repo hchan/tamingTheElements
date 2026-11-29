@@ -33,3 +33,5 @@ Owner idea (2026-11-13): EVERYTHING, everywhere needs more animation in menus an
 Status: umbrella idea, no single deliverable; pieces land via other WPs (stage ambience, HUD tweens). (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28): reduced-motion audit of all CSS. Only gap was the first-run card opacity transition (OS setting); fixed. New tests/repo/css-reduced-motion.test.ts pins every animation/transition to no-preference, an OS reduce override, or an allowlist. No hover/focus micro-motion exists beyond menu-motion.css text-shadow/box-shadow (guarded).
