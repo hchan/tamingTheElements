@@ -230,8 +230,9 @@
 }
 .heroStatHint {
   flex-basis: 100%;
-  margin: 0;
+  margin: 0 0 0.5em;
   font-size: 0.8em;
+  line-height: 1.35;
   opacity: 0.7;
 }
 .heroAbilitiesTitle {
@@ -268,7 +269,7 @@
 }
 .heroDetailsTitle:focus-visible {
   outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
+  outline-offset: -3px;
 }
 .heroAbilities {
   display: flex;
