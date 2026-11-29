@@ -24,7 +24,7 @@ function fakeCorepack(exitCode: number): void {
   const bin = join(dir, 'bin');
   mkdirSync(bin);
   const f = join(bin, 'corepack');
-  writeFileSync(f, `#!/bin/sh\nfor i in $(seq 1 40); do echo "line$i" >&2; done\necho "argv:$*" >&2\nexit ${exitCode}\n`);
+  writeFileSync(f, `#!/bin/sh\nfor i in $(seq 1 40); do echo "line$i" >&2; done\necho "argv:$*" >&2\nexit ${String(exitCode)}\n`);
   chmodSync(f, 0o755);
   process.env['PATH'] = `${bin}:${oldPath ?? ''}`;
 }
