@@ -58,4 +58,25 @@ describe('Versus slot card abilities, from the real roster data', () => {
     expect(names()).toEqual(expectedFor(other?.dataset['hero'] ?? ''));
     expect(document.querySelector('.heroPanel')?.textContent ?? '').not.toMatch(/capture|classic|ruleset|arcade/i);
   });
+
+  it('a picked Fiara slot card gives its abilities as text, a tooltip and an accessible name', () => {
+    document.body.append(
+      arcadePickView({
+        races: HEROES.map((h): CharacterId => h.id),
+        levels: [{ value: '1', label: 'Level 1' }],
+        current: { player: 'fiara', enemy: HEROES[0]?.id ?? 'fiara', level: '1', size: '1', mode: 'ai' },
+        onStart: vi.fn(),
+      }),
+    );
+    const slot = [...document.querySelectorAll<HTMLElement>('#arcadePick .rosterSlot')].find((s) => s.textContent.includes('Fiara'));
+    expect(slot).toBeDefined();
+    const chips = [...(slot?.querySelectorAll('.vsAbility') ?? [])].map((e) => e.textContent);
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toMatch(/Fire Heal \(Heal\)/);
+    expect(chips[1]).toMatch(/Fireball \(Ranged\)/);
+    // The accessible name of a button is its visible text, so the chips must sit inside the slot text.
+    expect(slot?.textContent).toMatch(/Fire Heal \(Heal\)/);
+    expect(slot?.querySelector('.vsAbilities')?.getAttribute('title')).toBe('Abilities: Fire Heal, heal; Fireball, ranged.');
+    expect(document.getElementById('arcadePick')?.textContent ?? '').not.toMatch(/capture|classic|ruleset/i);
+  });
 });
