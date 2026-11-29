@@ -15,6 +15,7 @@ import {
   type SaveV1,
   type SimFlags,
 } from '@core/menu-index';
+import { matchOutcome } from './match-outcome';
 import { el } from '@ui/dom';
 import { defaultScreens, type ScreenTable } from '@ui/router';
 import { objectivesScreen } from '@ui/screens/objectives';
@@ -71,7 +72,7 @@ export function toCoreSetup(
 export function toOutcome(ui: UiSetup, save: Pick<SaveV1, 'garrison'>, end: MatchEnd): MatchOutcome {
   const hero = ui.heroes[end.activeSlot];
   return {
-    winner: end.winner,
+    winner: matchOutcome(end.winner, ui.mode === 'practice' ? 'practice' : 'battle'),
     practice: ui.mode === 'practice',
     activeIndex: save.garrison.findIndex((g) => g.id === hero?.id),
     capturedIndices: end.capturedIndices,
