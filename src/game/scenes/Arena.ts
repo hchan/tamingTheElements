@@ -468,9 +468,8 @@ export class Arena extends Phaser.Scene {
     this.events.off(Phaser.Scenes.Events.SHUTDOWN, this.shutdownHandler);
     this.events.off(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
     this.actionBar?.destroy();
-    this.actionBar = undefined;
     this.actionBar2?.destroy();
-    this.actionBar2 = undefined;
+    this.actionBar = this.actionBar2 = undefined;
     this.lowLife = undefined;
     this.backdrop?.destroy();
     this.backdrop = undefined;
@@ -480,11 +479,9 @@ export class Arena extends Phaser.Scene {
     this.pool?.clear();
     this.projPool?.forEachView((v) => { v.destroy(); });
     this.projPool?.clear();
-    this.pool = undefined;
-    this.projPool = undefined;
+    this.pool = this.projPool = undefined;
     this.motion?.clear();
-    this.motion = undefined;
-    this.fx = undefined;
+    this.motion = this.fx = undefined;
     this.arcadeHud = undefined;
     this.rounds = undefined;
     this.terrain = undefined;
