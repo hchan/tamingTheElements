@@ -15,6 +15,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
+import { redsAreUnrelated } from './nightly-red-unrelated';
 import { redact } from './redact';
 import { validateStatus, type NightlyStatus } from './nightly-status';
 
@@ -230,6 +231,37 @@ export function carriedOverRed(lines: readonly string[], tonightSha: string): Ni
   return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
 }
 
+/** Import specifiers (`from '..'`, `import('..')`, `import '..'`) of a repo file; undefined when unreadable. One level only. */
+export function readImportsFrom(repo: string): (file: string) => string[] | undefined {
+  return (file) => {
+    try {
+      const src = readFileSync(join(repo, file), 'utf8');
+      return [...src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1] ?? '');
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/** Tonight's newest red run, when every unrecorded red spec is unrelated to the files changed since `baseSha` (`redsAreUnrelated`; unknown is related). */
+export function unrelatedRed(d: PushDeps, lines: readonly string[], tonightSha: string, baseSha: string): NightlyStatus | undefined {
+  let tonight: NightlyStatus | undefined;
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v && v.sha === tonightSha && v.state === 'red') tonight = v;
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha) || tonight.unrecorded.length === 0) return undefined;
+  const diff = d.run('git', ['diff', '--name-only', `${baseSha}..${tonight.sha}`], d.repo, d.env);
+  if (diff.code !== 0) return undefined;
+  const changed = diff.stdout.split('\n').map((f) => f.trim()).filter(Boolean);
+  const specs = [...new Set(tonight.unrecorded.map((t) => t.file))];
+  return redsAreUnrelated(changed, specs, readImportsFrom(d.repo)) ? tonight : undefined;
+}
+
 /**
  * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
  * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. With no such run, tonight's own sha is
@@ -246,6 +278,13 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const lines = text.split('\n').filter(Boolean);
   let last = lastCleanRun(lines, tonightSha);
   let stale: NightlyStatus | undefined;
+  // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).
+  const unrelated = last ? unrelatedRed(d, lines, tonightSha, last.sha) : undefined;
+  if (unrelated) {
+    d.out(`push second chance: reds at ${unrelated.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
+    pushCleanNight(d, { ...unrelated, unrecorded: [], reason: `${unrelated.reason}; every red unrelated to the diff since the last green run` }, startMs);
+    return true;
+  }
   if (last) {
     d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
     // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
