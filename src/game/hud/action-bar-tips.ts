@@ -32,7 +32,7 @@ export function slotTip(s: Pick<ActionSlot, 'kind' | 'cmd' | 'element'> & { spri
     case 'capture': return { title: 'Snag', text: COMMON_EFFECT.snag };
     case 'swap': return { title: 'Tag', text: COMMON_EFFECT.tag };
     case 'trap': return { title: trapNameOfElement(s.element), text: trapTextOfElement(s.element) ?? COMMON_EFFECT.trap };
-    case 'elemental': return { title: elementalTitle(s.element ?? 0), text: elementalEffect(ELEMENT_BY_KIND[s.element ?? 0] ?? 'void') };
+    case 'elemental': return { title: elementalTitle(s.element ?? 0) || 'Element', text: elementalEffect(ELEMENT_BY_KIND[s.element ?? 0] ?? 'void') };
     case 'super': return { title: 'Super', text: COMMON_EFFECT.super };
     case 'guard': return { title: 'Guard', text: COMMON_EFFECT.guard };
     case 'dash': return { title: 'Dash', text: COMMON_EFFECT.dash };
