@@ -35,3 +35,13 @@ export function tileGrid(stage: number, seed: number, cols: number, rows: number
   }
   return out;
 }
+
+/**
+ * Per-stage floor contrast (view only), index = stage - 1 (fire, water, earth, air). The air stage's painted floor is pale and
+ * busy, so fighters and hit flashes read poorly on it: its sparse detail tiles are drawn fainter and a veil in the stage's own
+ * edge colour is laid over the painted floor, flattening its light and dark. 1 / 0 leave a stage as painted.
+ */
+export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
+export const FLOOR_VEIL_ALPHA: readonly number[] = [0, 0, 0, 0.32];
+export const tileDetailAlpha = (stage: number): number => TILE_DETAIL_ALPHA[stage - 1] ?? 1;
+export const floorVeilAlpha = (stage: number): number => FLOOR_VEIL_ALPHA[stage - 1] ?? 0;
