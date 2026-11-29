@@ -21,13 +21,14 @@ const SELF = 'self cast (buff or heal): no hit box to warn about; shown by the a
 const CAST_CUE: Readonly<Record<string, { module: string; wiredBy: string }>> = {
   'chaos-orb': { module: 'chaos-orb-cue.ts', wiredBy: "from './chaos-orb-cue'" },
   'boulder-roll': { module: 'quarrak-fx.ts', wiredBy: "from './quarrak-fx'" },
+  'crimson-fire': { module: 'crimson-fire-cue.ts', wiredBy: "from './crimson-fire-cue'" },
 };
 
 const ALLOWLIST: Readonly<Record<string, string>> = {
   'shards-of-ice': PROJECTILE, tornado: PROJECTILE, 'wind-cone': PROJECTILE, stick: PROJECTILE,
   'chaos-bolt': PROJECTILE, 'chaos-orb': `${PROJECTILE} (large and slow; cast cue: gather flash, chaos-orb-cue.ts)`,
   fireball: PROJECTILE, 'circus-of-slime': PROJECTILE, 'slime-blast': PROJECTILE,
-  'crimson-fire': `${PROJECTILE} (80x40 box larger than the see-through sprite: GAP)`,
+  'crimson-fire': `${PROJECTILE} (80x40 box larger than the see-through sprite; cast cue: red wedge over the box, crimson-fire-cue.ts)`,
   'ice-blast': PROJECTILE, icicles: PROJECTILE, 'rock-pellet': PROJECTILE, 'fire-blast': PROJECTILE, 'sonar-blast': PROJECTILE,
   'cinder-spray': PROJECTILE, 'hurl-rock': PROJECTILE, 'boulder-roll': `${PROJECTILE} (large and slow; cast cue: rolling boulder with dust, quarrak-fx.ts)`,
   'stinging-filament': PROJECTILE, 'bell-pulse': PROJECTILE, 'lure-orb': PROJECTILE, 'static-mote': PROJECTILE,
