@@ -67,6 +67,14 @@ describe('cpu-slot', () => {
     expect(acquireLock({ root }, 'cpu-slot-2', makeOwner('c'))).toBe(false);
   });
 
+  it('queue acquire uses the reserved slot when all normal slots are held; non-queue cannot', async () => {
+    expect(await acquireSlot(wait({ slots: 2 }), 'a')).toBe('cpu-slot-1');
+    expect(await acquireSlot(wait({ slots: 2 }), 'b')).toBe('cpu-slot-2');
+    expect(await acquireSlot(wait({ slots: 2, timeoutMs: 50 }), 'builder')).toBeUndefined();
+    expect(await acquireSlot(wait({ slots: 2, queue: true }), 'queue')).toBe('cpu-slot-q');
+    expect(await acquireSlot(wait({ slots: 2, queue: true, timeoutMs: 50 }), 'queue2')).toBeUndefined();
+  });
+
   it('load guard is pure', () => {
     expect(shouldWaitForLoad(5, 4)).toBe(true);
     expect(shouldWaitForLoad(4, 4)).toBe(false);

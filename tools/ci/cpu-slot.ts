@@ -2,7 +2,8 @@
  * `tsx tools/ci/cpu-slot.ts -- <cmd...>`: makes a heavy check single-flight. Takes one of TTE_CPU_SLOTS (default 2) named
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
- * pass-through. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
+ * cannot starve the merge queue; the default slot count is unchanged. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -44,7 +45,11 @@ export function isPassthrough(env: Env): boolean {
 
 export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
-  log?: (msg: string) => void; logEveryMs?: number }
+  log?: (msg: string) => void; logEveryMs?: number
+  /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
+  queue?: boolean }
+
+export const RESERVED_SLOT = 'cpu-slot-q';
 
 export const WAIT_LOG_MS = 30_000;
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -83,6 +88,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
           const name = `cpu-slot-${String(i)}`;
           if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
         }
+        if (w.queue && acquireLock(opts, RESERVED_SLOT, makeOwner(cmd, w.now()))) return RESERVED_SLOT;
       }
       if (w.now() >= deadline) return undefined;
       if (w.log) {
@@ -136,7 +142,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, load: () => loadavg()[0] ?? 0, now: Date.now,
+    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
