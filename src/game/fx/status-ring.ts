@@ -26,6 +26,9 @@ const LOOK: Readonly<Record<number, { c: number; g: number; w: number; a: number
   10: { c: 0xd9b44a, g: 0xcfcfc4, w: 3, a: 0.85 },
 };
 
+/** Slow plate on a cold stage: desaturated teal / steel (frosted fill, rim, ice ticks, droplet glyph). Saturation stays under 0.6. */
+export const SLOW_PLATE = { fill: 0x7f9fa8, rim: 0xa3bfc6, tick: 0xc4d6da, glyph: 0xd4e2e5 } as const;
+
 export interface RingBody {
   readonly x: number;
   readonly y: number;
@@ -218,6 +221,28 @@ function dazeShapes({ px, add, mote, t, rimC, glintC }: RingCtx): void {
   }
 }
 
+/** SLOW over a painted plate: frosted translucent fill (under the hero), an outer rim, drifting ice/droplet ticks and a droplet-with-chevron glyph on the front edge (shape identifies the status, not only colour). */
+function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number; reduced: boolean; rx: number; ry: number; cx: number; cy: number }): void {
+  const { px, arc, add, mote, t, reduced, rx, ry, cx, cy } = k;
+  add(arc(0, TAU, 28, 0.95).slice(0, 58), -1, SLOW_PLATE.fill, 0.28, 0, true, true);
+  add(arc(Math.PI, TAU, 24, 1.06), -1, SLOW_PLATE.rim, 0.7, 2);
+  add(arc(0, Math.PI, 24, 1.06), 1, SLOW_PLATE.rim, 0.85, 2.5);
+  for (let i = 0; i < 6; i++) {
+    const u = reduced ? 0.4 : (t * 0.006 + i / 6) % 1;
+    const ang = 0.35 + i * 1.05;
+    const [x, y] = px(ang, 1.12 - u * 0.1);
+    const fade = Math.sin(u * Math.PI);
+    if (i % 2 === 0) add([x - 2, y - 1, x + 2, y + 1], ang, SLOW_PLATE.tick, 0.8 * fade, 1.5);
+    else mote(x, y + u * 3, 1.6, 0.9 * fade, ang, SLOW_PLATE.tick);
+  }
+  // Glyph: teardrop with a downward chevron, centred on the front edge.
+  const gx = cx + rx * 0.62;
+  const gy = cy + ry * 1.12 + 1;
+  const drop = [gx, gy - 6, gx + 3.5, gy - 1, gx + 3, gy + 2, gx, gy + 3.5, gx - 3, gy + 2, gx - 3.5, gy - 1];
+  add(drop, 1, SLOW_PLATE.glyph, 0.95, 1.5, true, true);
+  add([gx - 3, gy + 6, gx, gy + 9, gx + 3, gy + 6], 1, SLOW_PLATE.glyph, 0.95, 1.5);
+}
+
 export function ringFrame(a: RingArgs): RingFrame {
   const { body: b, status, id, alpha, reduced } = a;
   const pal = ringPalette(status, a.element, a.highContrast);
@@ -248,7 +273,7 @@ export function ringFrame(a: RingArgs): RingFrame {
   // Shared: the rim (two halves) and the inner timer arc that drains with the status (a cue that is not colour).
   const o = LOOK[status];
   const rimC = o?.c ?? pal.rim;
-  const glintC = o?.g ?? pal.glint;
+  const glintC = a.plate && status === 6 ? SLOW_PLATE.glyph : (o?.g ?? pal.glint);
   const wob = status === 9 ? 2 / rx : 0;
   const kr = status === 6 && !reduced ? 1 - 0.08 * ((t * 0.01) % 1) : 1;
   const ph = t * 0.1;
@@ -260,7 +285,10 @@ export function ringFrame(a: RingArgs): RingFrame {
   const f = Math.max(0, Math.min(1, a.fraction));
   if (f > 0) add(arc(-Math.PI / 2, -Math.PI / 2 + f * TAU, 24, 0.8), 1, glintC, status === 9 ? 0.3 : 0.7, 2.5);
 
-  if (a.plate) return { cx, cy, rx, ry, segs, motes };
+  if (a.plate) {
+    if (status === 6) slowPlateExtras({ px, arc, add, mote, t, reduced, rx, ry, cx, cy });
+    return { cx, cy, rx, ry, segs, motes };
+  }
 
   const k: RingCtx = { px, arc, add, mote, t, id, reduced, pal, rimC, glintC, wob, kr, ph };
   if (status === 5) freezeShapes(k);
