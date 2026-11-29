@@ -22,4 +22,8 @@ Remaining: item 1 (cheaper hero-portrait-shot or a weekly visual lane) and all M
 ## Slice 2 (test-pyramid-shift-e2e-down, 2026-11-28)
 
 Moved: guide.spec count, heading, x1.25 and banned-word asserts to `src/ui/screens/guide.dom.test.ts` (e2e kept for the Help -> Guide -> Back navigation); menu-team-radio assertions (one radio named "2v2 tag team", no button with that name) to `src/ui/screens/arcade-versus-radio-name.dom.test.ts` (happy-dom needs an HTMLOptionElement.label shim). `menu-team-radio.spec.ts` is kept for now: deleting it also needs edits to tools/ci/e2e-durations.json, test-tiers.json and touched-specs.json (a tools/ci slice).
-Remaining: delete menu-team-radio.spec.ts plus its three tools/ci entries; versus-abilities (needs a roster-view dom test with real hero data), settings-sections, key-bindings-top (layout, stay e2e); item 1 and the M moves.
+## Slice 3 (test-pyramid-shift-e2e-down, 2026-11-29)
+
+Done: menu-team-radio.spec.ts and its tools/ci entries were already deleted on main by f9b2d2ef2 (delete-menu-team-radio-spec-and-tools-ci-entries); no reference remains. Confirmed the dom test guards the behaviour: mutating role='radio' to 'button' in src/ui/screens/arcade-versus.ts fails arcade-versus-radio-name.dom.test.ts (reverted).
+
+Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with real hero data), settings-sections, key-bindings-top (layout, stay e2e); item 1 and the M moves.
