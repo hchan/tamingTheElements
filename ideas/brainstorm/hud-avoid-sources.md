@@ -14,3 +14,4 @@ Done: the hazard warning chip (LAVA/TIDE/ROCKFALL/GUST + seconds) now publishes 
 Status: hazard chip publishes to tte.hudAvoid; remaining: tutorial prompts source and a dodge screenshot. (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): f9354e45c shipped the hazard chip source. Remains: tutorial prompts source and a dodge screenshot.
+Progress: tutorial prompt card now publishes to slot 2 of tte.hudAvoid (src/game/app/tutorial-avoid.ts, wired in tutorial.ts), cleared on hide, restart and teardown; unit-tested. No screenshot check.

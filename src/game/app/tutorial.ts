@@ -8,6 +8,7 @@ import { getUiFlags } from '../platform/flags';
 import { setTutorialDone } from '../platform/tutorial-setting';
 import type { ActionSlot } from '../hud/action-bar';
 import { destroyGame, type GameHandle } from './game-handle';
+import { publishCardAvoid } from './tutorial-avoid';
 import { ABILITY_CMD, tutorialLaunch } from './tutorial-setup';
 import { advance, currentStep, initialProgress, isFinished, TUTORIAL_STEPS, type TutorialEvent, type TutorialProgress, type TutorialTarget } from './tutorial-steps';
 
@@ -46,6 +47,7 @@ export function mountTutorial(container: HTMLElement): void {
   let bar: BarProbe | undefined;
   let timer: number | undefined;
   let canvasHost: HTMLElement | undefined;
+  let registry: { get(key: string): unknown; set(key: string, v: unknown): unknown } | undefined;
 
   const reduced = (): boolean => getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -57,6 +59,7 @@ export function mountTutorial(container: HTMLElement): void {
   };
 
   const place = (): void => {
+    publishCardAvoid(registry, overlay?.root, canvasHost);
     const step = currentStep(progress);
     const canvas = canvasHost?.querySelector('canvas');
     if (!overlay || !bar || !canvas || !step?.target) {
@@ -103,8 +106,7 @@ export function mountTutorial(container: HTMLElement): void {
     const mine = ++epoch;
     if (game) destroyGame(game, battle);
     else battle?.remove();
-    game = undefined;
-    bar = undefined;
+    game = bar = registry = undefined;
     battle = el('div');
     battle.id = 'battle';
     container.append(battle);
@@ -128,6 +130,7 @@ export function mountTutorial(container: HTMLElement): void {
           arcadeView: (arena, v, alpha) => {
             launch.arcadeView?.(arena, v, alpha);
             bar = (arena as unknown as { actionBar?: BarProbe }).actionBar;
+            registry = arena.registry;
           },
         };
         const host = el('div');
@@ -158,11 +161,9 @@ export function mountTutorial(container: HTMLElement): void {
     window.removeEventListener(SIM_EVENT, onSim);
     if (timer !== undefined) window.clearInterval(timer);
     timer = undefined;
+    publishCardAvoid(registry, undefined, undefined);
     destroyGame(game, battle);
-    game = undefined;
-    battle = undefined;
-    overlay = undefined;
-    bar = undefined;
+    game = battle = overlay = bar = registry = undefined;
     stop = undefined;
   };
 }
