@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -19,3 +19,7 @@ Not located within the budget. Candidates: the match-end scene teardown paths th
 ## Severity
 
 Minor (flaky, no visible effect on the results screen).
+
+## Resolution (2026-11-29)
+
+super-cut.ts lazy chunks (super-view, cutin-view) could resolve after the match-end teardown and draw on a destroyed scene (null displayList). Both now check `sceneLive(scene)` first; unit test in src/game/fx/super-cut.dom.test.ts. Cause inferred from the code, not reproduced under load: the other late scene.add callers were already guarded by viewCurrent/hudCurrent.
