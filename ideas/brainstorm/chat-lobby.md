@@ -27,3 +27,12 @@ Status: C6 button model built (`src/game/app/chat-emote-buttons-model.ts` plus t
 Status: C9 emote styles added (.chat-emotes, .chat-emote in src/ui/styles/online-chat.css); matches the send/mute button look.
 Status: C7 chat prefs module built (`src/game/net/ws/chat-prefs.ts` plus test, not wired; per-player mute ids need a relay peer token).
 Status: wire1 reportPeerLines glue (src/game/app/online-chat-report.ts, pure); report button not yet in the view.
+
+## Shipped (items 1-4, on main as of 2026-11-28)
+- Item 1: emote row in the dock (chat-emote-row.ts, chat-emote-buttons-model.ts, styles in online-chat.css).
+- Item 2: wordlist data file (chat-words.json, still ROT13).
+- Item 3: report button wired into online-chat.ts (chat-report.ts, online-chat-report.ts); local only, never sent to the relay.
+- Item 4: chat prefs (filter, mute all) persisted via chat-prefs.ts, wired in online-chat.ts.
+
+## Remaining, blocked by the backend
+blocked-by: backend (relay). Still open: item 5 lobby (pre-match) chat, and per-player mute (needs a relay peer token). Nothing else to build client-side until the backend session provides both.
