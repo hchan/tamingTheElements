@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -10,3 +10,7 @@ The nightly e2e red for this test did not reproduce. On 2026-11-29 `pnpm e2e -- 
 `e2e ran on: PC (job 20261129-080639-full-99e4fe, full lane) -> exit 0`
 
 Treat the nightly red as already fixed or flaky (no src/ui change made). If it returns, capture the viewport and the failing `need(slot).bottom` / `need(tile).bottom` versus `need(bar).top` numbers from the nightly report before changing layout. The earlier runs of this check were queued for about an hour behind busy PC lanes ("PC busy: lock wait timed out"); that is a router/lane issue, not a spec result.
+
+## Progress
+
+2026-11-29: closed. Three more repeat runs of `pnpm e2e -- picker-bar.spec.ts` on main bb1808262 all passed 13 of 13 (PC short lane, jobs 20261129-083546-short-459249, 20261129-084241-short-6424dd, 20261129-085508-short-325582; exit 0). No src change; reopen with the failing viewport and bottom/top numbers if the nightly red returns.
