@@ -188,6 +188,21 @@ describe('OnlineClient', () => {
     expect((h.svc.sockets[0] as TestWs & { binaryType?: string }).binaryType).toBe('arraybuffer'); // the contract value, not the constant
   });
 
+  it('has binaryType arraybuffer on the socket before the first message is handled', async () => {
+    const h = new Harness();
+    const seen: unknown[] = [];
+    const deps = h.deps(true, { WebSocket: ctor((url) => {
+      const ws = h.svc.makeSocket(url) as TestWs & { binaryType?: string };
+      const emit = ws.emit.bind(ws);
+      ws.emit = (type, ev): void => { if (type === 'message') seen.push(ws.binaryType); emit(type, ev); };
+      return ws;
+    }) });
+    const [r] = await Promise.all([new OnlineClient(deps).connect(), h.flush()]);
+    expect(r.ok).toBe(true);
+    expect(seen.length).toBeGreaterThan(0);
+    expect(seen.every((b) => b === 'arraybuffer')).toBe(true);
+  });
+
   it('an expired ticket (older than 60 s) is refused by the service', async () => {
     const h = new Harness();
     const deps = h.deps(true, { WebSocket: ctor((url) => { h.clock.ms += 61_000; return h.svc.makeSocket(url); }) });
