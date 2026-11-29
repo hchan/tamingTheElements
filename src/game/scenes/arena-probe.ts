@@ -109,8 +109,8 @@ function stateProbe(c: ArenaProbeContext): Pick<ArenaProbe, StateProbeKeys> {
     actionBarScreen: () => c.actionBar()?.screenSlots() ?? [],
     actionBar2Screen: () => c.actionBar2()?.screenSlots() ?? [],
     clicks: () => [...c.clicks()],
-    captureGranted: () => view.actionBar(0)?.capture !== undefined,
-    bench: () => benchRows(world, 0),
+    captureGranted: () => view.actionBar(c.session()?.side ?? 0)?.capture !== undefined,
+    bench: () => benchRows(world, c.session()?.side ?? 0),
     swapReadyTick: () => world.state.teams[TeamField.swapCooldownUntil] ?? 0,
     swapNotice: () => c.swapNotice()?.current ?? '',
     cheat: (ch) => {

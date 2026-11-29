@@ -223,12 +223,18 @@ export class Arena extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.DESTROY, this.shutdownHandler);
   }
 
+  /** The team the local player controls: the lockstep side online, else 0. */
+  private localSide(): 0 | 1 {
+    return this.session?.side === 1 || this.launch?.net?.side === 1 ? 1 : 0;
+  }
+
   /** Mounts keyboard/pause input, visibility handling, audio and the swap notice (the part of `create` that depends on how the match was launched). */
   private mountInputAndAudio(world: SimWorld, view: RenderView, arcade: boolean, driver: FixedStepDriver, isPlayback: boolean): void {
     if (this.launch && !isPlayback) {
       const input = mountArenaInput({
         scene: this, launch: this.launch, world, view, arcade,
         online: this.session !== undefined || this.launch.net !== undefined,
+        side: this.localSide(),
         swapNotice: () => this.swapNotice,
         audio: () => this.audio,
         togglePause: () => { this.togglePause(); },
@@ -415,7 +421,7 @@ export class Arena extends Phaser.Scene {
     // test hook's ageFx lets them age; the fx sink's pause check above uses the same rule.
     const live = !effectsHeld(driver.isPaused, this.fxAges, this.ended);
     const arcade = this.arcadeHud && view.arcade();
-    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1), arcade));
+    if (arcade) this.arcadeHud?.update(live ? this.game.loop.delta : 0, arcade.comboHits, arcade.comboDamage, arcade.meter, foeChips(view.actionBar(1 - this.localSide()), arcade, 1 - this.localSide()));
     // Who each combo's victim is this frame (indexed by the victim's team), so drawCharacter can feed the anchor.
     for (let t = 0; t < 2; t++) {
       const combo = arcade ? this.arcadeHud?.combos[t] : undefined;
