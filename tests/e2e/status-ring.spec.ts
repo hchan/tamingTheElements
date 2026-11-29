@@ -192,3 +192,36 @@ test('freeze and daze plates load lazily and the rings keep drawing', async ({ p
   await shot(page, 'plates-freeze-daze', left);
   expect(errors).toEqual([]);
 });
+
+// Long gate: slow (6) on the Arcade water floor. There is no separate water plate; plateStyle() tints slow.png amber with a dark outline, so this shoots that look for the art-director.
+test('slow ring on the water floor draws (shot)', async ({ page }) => {
+  const errors = collectErrors(page);
+  test.setTimeout(150_000);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  const card = page.getByRole('button', { name: 'Got it' });
+  if (await card.isVisible()) await card.click();
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+  // Curomo's weather swaps the stage to water after the telegraph (as arcade-stage-floors.spec.ts).
+  await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 14)}, 0])`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  expect(await page.evaluate<{ stage: number; backdrop: string } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage: 2, backdrop: 'water' });
+  const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  const bare = await shot(page, 'water-none', me);
+  await grant(page, me, 6, 100);
+  await frames(page);
+  await page.evaluate(`window.__TTE__.arena.step(14, [0, 0])`);
+  await frames(page);
+  await expect.poll(async () => (await rings(page))?.some((r) => r.id === me && r.status === 6), { message: 'slow ring' }).toBe(true);
+  const tile = await shot(page, 'water-slow', me);
+  expect(tile.equals(bare), 'slow ring changes the crop on water').toBe(false);
+  expect(errors).toEqual([]);
+});
