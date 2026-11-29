@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-23
 ---
 
@@ -114,3 +114,5 @@ Remaining, and why no builder slice was taken (each needs a shared file, a coord
 4. Item 9 quiet-agent script: new tools/dev file needs a REPO-MAP line (shared file), and agent output paths are unverified. Build when REPO-MAP is free.
 5. Item 10: confirm responsive.spec.ts cases are phone-only (owner order 2026-11-19), then delete them.
 6. List-only leftovers: refresh e2e-durations.json after green runs, auto-close needs-human nightly reports after a later green run, vitest `isolate: false` for core, slow-tier ranking.
+
+Progress 2026-11-28: moved back to brainstorm; planner dry run only, nothing built and no active branch.

@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 ---
 
@@ -11,3 +11,5 @@ Twice on 2026-11-28 `merge:queue` landed a merge whose cheap check FAILED and ma
 2. Ideas-only conflicts: when every conflicted path is under `ideas/`, union the bodies, keep one front matter with `status:` matching the folder, and continue. Any other conflict still aborts (exit 4).
 
 Logic lives in `tools/ci/merge-queue-pure.ts`; tests in `tests/repo/merge-queue-safety.test.ts`. Docs: `docs/OPTIMISTIC-CI.md`.
+
+Shipped: guard and ideas-only conflict auto-resolve merged in 1338ffc80 (in main, 2026-11-28).

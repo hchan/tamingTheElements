@@ -25,7 +25,7 @@ Related ideas:
 - [short-and-long-gate](../done/short-and-long-gate.md)
 - [nightly-fix-loop](../done/nightly-fix-loop.md)
 - [test-pyramid-shift-e2e-down](../in-progress/test-pyramid-shift-e2e-down.md)
-- [flake-hunt-load-testing](../in-progress/flake-hunt-load-testing.md)
+- [flake-hunt-load-testing](../brainstorm/flake-hunt-load-testing.md)
 
 The multiplayer session wrote its own review, in `.scratch/efficiency-2026-11-22.md` of the main checkout.
 

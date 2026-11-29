@@ -19,3 +19,5 @@ All branches are 1 commit ahead of main, test-only, none touch src/core, goldens
 Note: scenes3 and scenes4 both append to src/game/scenes/arena-feeds.test.ts, so the second merge may conflict (resolve by keeping both blocks); not duplicates.
 
 Next step: merge via merge:queue (all queued).
+
+Progress 2026-11-28: branch check: wt-gap-plat3 is merged (0 ahead); wt-gap-scenes3, wt-gap-scenes4 and wt-gap-ui10 are each still 1 commit ahead of main, unmerged.
