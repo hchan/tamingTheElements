@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, classifyIdea, finishedReason, isSimBlocked, dryReport, hiddenLine, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -119,8 +119,8 @@ const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(
  * Already-shipped check for `--claim` (and `--next`): the idea file says done / HARD STOP, a merge subject ends in `(<slug>)`,
  * or a commit subject on main equals the idea's H1 title (Merge prefixes and a trailing `(wp-id)` ignored). Undefined = not shipped.
  */
-export function shippedReason(slug: string, text: string, subjects: readonly string[]): string | undefined {
-  const fin = finishedReason(slug, text, subjects);
+export function shippedReason(slug: string, text: string, subjects: readonly string[], git?: Git): string | undefined {
+  const fin = finishedReason(slug, text, subjects, git && ((files, since) => allFilesTouchedSince(files, since, git)));
   if (fin) return fin;
   const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim().toLowerCase();
   const hit = title ? subjects.find((s) => normSubject(s) === title) : undefined;
@@ -233,7 +233,7 @@ function main(): number {
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, existsSync) !== undefined
-      || shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects) !== undefined, hold);
+      || shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git) !== undefined, hold);
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const l of inflightLines(claims)) console.log(l);
@@ -241,7 +241,7 @@ function main(): number {
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
     const shown = new Set(part.shown.map((c) => c.slug));
     const running = new Set([...claims.values()].map((c) => c.slug));
-    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync) !== undefined || shippedReason(slug, text, subjects) !== undefined;
+    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, existsSync) !== undefined || shippedReason(slug, text, subjects, git) !== undefined;
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
     return part.shown.length ? 0 : 1;
   }

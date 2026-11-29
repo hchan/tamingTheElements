@@ -157,13 +157,31 @@ export function classifyIdea(text: string): IdeaClass {
 }
 
 /** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
-export function finishedReason(slug: string, text: string, mergeSubjects: readonly string[]): string | undefined {
+export function finishedReason(
+  slug: string, text: string, mergeSubjects: readonly string[], filesOnMain?: (files: string[], since: string) => boolean,
+): string | undefined {
   if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
   const note = progressStop(text);
   if (note) return `progress note: ${note}`;
   if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
   const m = mergeSubjects.find((s) => /\bMerge /.test(s) && s.trimEnd().endsWith(`(${slug})`));
-  return m ? `merged: ${m}` : undefined;
+  if (m) return `merged: ${m}`;
+  const files = ideaFiles(text);
+  const since = /^added:\s*(\d{4}-\d{2}-\d{2})/m.exec(text)?.[1];
+  return filesOnMain && since && files.length && filesOnMain(files, since) ? `all Files touched on main since ${since}` : undefined;
+}
+
+/** Paths on an idea's `Files:` line: backticked tokens, else comma-separated; only tokens that look like paths (contain `/` or `.`). */
+export function ideaFiles(text: string): string[] {
+  const line = /^[\s*_-]*Files:[*_\s]*([^\n]*)$/im.exec(text)?.[1] ?? '';
+  const ticks = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string);
+  const raw = ticks.length ? ticks : line.split(',').map((t) => t.trim().replace(/[.;]$/, ''));
+  return raw.filter((t) => /^[\w@./-]+$/.test(t) && /[/.]/.test(t));
+}
+
+/** True when every file has at least one commit on main since `since` (YYYY-MM-DD); `git` is injected. */
+export function allFilesTouchedSince(files: readonly string[], since: string, git: (args: string[]) => string): boolean {
+  return files.every((f) => git(['log', '-1', '--format=%H', `--since=${since}T00:00:00`, 'main', '--', f]).trim() !== '');
 }
 
 const STOP_NOTE = /HARD STOP|\bblocked\b|already on main/i;
