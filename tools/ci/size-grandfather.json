@@ -15,7 +15,6 @@
     "src/game/fx/idle-aura.ts",
     "src/game/fx/shock-view.ts",
     "src/game/fx/signature-view.ts",
-    "src/game/fx/super-view.ts",
     "src/game/fx/terrain-view.ts",
     "src/game/fx/weather-view.ts",
     "src/game/hud/action-bar-view.ts",
