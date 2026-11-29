@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   FLAP_LIFT_PX, FLAP_MS, KNEE_DIP_PX, STEP_PX, WALK_FRAMES, applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, flapPhase,
-  kneeBend, locomotionOf, walkFrameBack, walkTimeBack,
+  SETTLE_PX_PER_MS, kneeBend, locomotionOf, settlePhase, walkFrameBack, walkTimeBack,
 } from './locomotion';
 import { ACTIONS } from '../assets/sheet-spec';
 import { frameIndex } from '../assets/sheet-frames';
@@ -73,6 +73,26 @@ describe('knee bend', () => {
     applyLocomotion(q, LEGS, 1, STEP_PX / 2, 0, false);
     expect(q.oy).toBeCloseTo(0, 9);
     expect(q.sy).toBeCloseTo(1, 9);
+  });
+});
+
+describe('settlePhase eases a stop to the nearest cycle start', () => {
+  const cycle = WALK_FRAMES * 30;
+  it('moves a mid-stride phase toward the nearest cycle start instead of snapping to 0', () => {
+    const next = settlePhase(cycle + 20, 20, false);
+    expect(next).toBeLessThan(cycle + 20);
+    expect(next).toBeGreaterThan(cycle);
+    expect(settlePhase(cycle - 20, 20, false)).toBeGreaterThan(cycle - 20);
+  });
+  it('arrives exactly on the boundary and stays there', () => {
+    let p = 50;
+    for (let k = 0; k < 40; k++) p = settlePhase(p, 20, false);
+    expect(p).toBe(0);
+    expect(settlePhase(cycle, 20, false)).toBe(cycle);
+    expect(settlePhase(70, 1, false)).toBeCloseTo(70 + SETTLE_PX_PER_MS, 6);
+  });
+  it('snaps at once under reduced motion', () => {
+    expect(settlePhase(cycle + 20, 20, true)).toBe(0);
   });
 });
 
