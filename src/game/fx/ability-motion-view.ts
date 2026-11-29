@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { lcg, unit } from '../views/pose-vfx-math';
 import { toPts } from './grim-fx';
-import { HOOF_COLOR, fxPos, HOOF_SPRITE, LURE_OUTLINE_COLOR, LURE_SPRITE, hoofShockwave, lureRings, RAKE_CORE_COLOR, RAKE_OUTLINE_COLOR, RAKE_SPRITE, ROCK_COLOR, ROCK_SPRITE, rakeSlashes, rockDebris } from './ability-aura';
+import { HOOF_COLOR, HOOF_FILL, HOOF_RING_COLOR, HOOF_RING_W, fxPos, HOOF_SPRITE, LURE_OUTLINE_COLOR, LURE_SPRITE, hoofShockwave, lureRings, RAKE_CORE_COLOR, RAKE_OUTLINE_COLOR, RAKE_SPRITE, ROCK_COLOR, ROCK_SPRITE, rakeSlashes, rockDebris } from './ability-aura';
 import { SMOOTH_KIND, THROW_RAMP_MS, smoothKindForDef, throwBlend, type SmoothKind } from './ability-smooth';
 
 /**
@@ -173,8 +173,9 @@ function drawMelee(gfx: Phaser.GameObjects.Graphics, ground: Phaser.GameObjects.
   }
   const sw = hoofShockwave(cx, y + p.h, p.w, age, p.id, reduced);
   if (!sw) return;
-  ground.lineStyle(7, RAKE_OUTLINE_COLOR, 0.3 * sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
-  ground.lineStyle(3, HOOF_COLOR, sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  ground.fillStyle(HOOF_COLOR, HOOF_FILL * sw.alpha).fillEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  ground.lineStyle(HOOF_RING_W + 4, 0x2e2214, 0.7 * sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
+  ground.lineStyle(HOOF_RING_W, HOOF_RING_COLOR, sw.alpha).strokeEllipse(cx, y + p.h, sw.rx * 2, sw.ry * 2);
   for (const c of sw.chips) gfx.fillStyle(HOOF_COLOR, c.alpha).fillPoints(toPts(c.pts), true);
   tally.shockwaves++;
 }
