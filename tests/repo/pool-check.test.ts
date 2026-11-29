@@ -117,7 +117,7 @@ describe('pool-check', () => {
   });
 
   it('a filing merge does not count as shipping the slug (doneReason and shippedReason)', () => {
-    const f = () => 'abc Merge Merge follow-up filing 7 (s)\ndef File idea s\n';
+    const f = () => 'abc1234 Merge Merge follow-up filing 7 (s)\ndef5678 File idea s\n';
     expect(doneReason('s', [], f, () => false)).toBeUndefined();
     expect(shippedReason('s', '---\nstatus: idea\n---\n# t\n', ['Merge Merge follow-up filing 7 (s)', 'File s'])).toBeUndefined();
     expect(doneReason('s', [], () => 'abc Merge Merge real thing (s)\n', () => false)).toMatch(/\(shipped\)/);
