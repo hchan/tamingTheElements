@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -21,3 +21,9 @@ Three router runs of `pnpm e2e -- tests/e2e/hero-unselect.spec.ts`, all on the P
 - 20261129-094523-short-81902a (short lane): 4 passed, exit 0
 
 The nightly red did not reproduce; likely load or flake in the nightly. Recommendation: drop any known-red.json entry for hero-unselect (coordinator edits it); re-open if it reds again in a nightly.
+
+## Findings (2026-11-29, hero-unselect-known-red-recheck)
+
+Five more router runs against main d8310b9ec, all on the PC, all 4 passed, exit 0 (8 of 8 green with the earlier three):
+- 20261129-104408-full-1ac366, 20261129-104516-short-b90e7d, 20261129-104538-full-bcad59, 20261129-104849-full-bd10d9, 20261129-104917-short-01261e
+`tools/ci/known-red.json` has no hero-unselect entry (only status-ring), so nothing to remove. Closed: not reproducible; reopen if a nightly reds again.
