@@ -241,13 +241,13 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
     expect(tints(0)).not.toContain(FOE_AURA_TINT);
     expect(tints(0)).not.toContain(FOE_SHADOW_TINT);
   });
-  it('a foe also gets a crimson rim glow and a head pip; the player gets neither', () => {
+  it('a foe also gets a crimson rim glow, a head pip and a floor ring; the player gets neither', () => {
     const count = (team: number): number => {
       const { view, made } = make(true);
       view.apply({ ...at(800), team }, 0, 1);
       return made.length;
     };
-    expect(count(1)).toBe(count(0) + 2);
+    expect(count(1)).toBe(count(0) + 3);
   });
   it('glow, halo and aura are centred on the drawn body in y (Arcade, 2x sprite spans 300..460)', () => {
     const { view, made } = make(true);

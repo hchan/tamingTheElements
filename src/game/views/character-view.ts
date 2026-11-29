@@ -6,7 +6,7 @@ import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type
 import { displayScaleOf } from './display-scale';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import {
-  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -31,6 +31,7 @@ export class CharacterView {
   /** Foe-only crimson rim glow and head pip (mirror readability). */
   private foeRim: Phaser.GameObjects.Image | undefined;
   private foePip: Phaser.GameObjects.Image | undefined;
+  private foeFloor: Phaser.GameObjects.Image | undefined;
   /** Soft elliptical ground shadow under the feet (Arcade, `fit`). */
   private shadow: Phaser.GameObjects.Image | undefined;
   /** The shadow as `placeShadow` last set it (the depth step offsets from these). */
@@ -133,6 +134,7 @@ export class CharacterView {
       this.aura?.setVisible(false);
       this.foeRim?.setVisible(false);
       this.foePip?.setVisible(false);
+      this.foeFloor?.setVisible(false);
       this.shadow?.setVisible(false);
       this.flashLeft = 0;
       this.holdLeft = 0;
@@ -321,6 +323,7 @@ export class CharacterView {
     if (!this.foe) {
       this.foeRim?.setVisible(false);
       this.foePip?.setVisible(false);
+      this.foeFloor?.setVisible(false);
       return;
     }
     if (!foeCueTextures(this.scene)) return;
@@ -339,6 +342,14 @@ export class CharacterView {
       .setAlpha(FOE_PIP_ALPHA * k)
       .setPosition(x + w / 2, y - FOE_PIP_GAP)
       .setDisplaySize(FOE_PIP_SIZE, FOE_PIP_SIZE);
+    // A flat crimson ring on the floor under the feet: the body-independent mark that still reads when both heroes share a sprite and palette.
+    this.foeFloor ??= this.scene.add.image(0, 0, FOE_RING_KEY).setTint(FOE_FLOOR_TINT);
+    this.foeFloor
+      .setVisible(true)
+      .setDepth(this.image.depth - 0.2)
+      .setAlpha(FOE_FLOOR_ALPHA * k)
+      .setPosition(x + w / 2, y + h - 4)
+      .setDisplaySize(w * FOE_FLOOR_SCALE_W, FOE_FLOOR_H);
   }
 
   /**
@@ -383,6 +394,7 @@ export class CharacterView {
     this.aura?.setVisible(false);
     this.foeRim?.setVisible(false);
     this.foePip?.setVisible(false);
+    this.foeFloor?.setVisible(false);
     this.shadow?.setVisible(false);
     this.image.setVisible(false);
     this.flashLeft = 0;
@@ -402,6 +414,7 @@ export class CharacterView {
     this.aura?.destroy();
     this.foeRim?.destroy();
     this.foePip?.destroy();
+    this.foeFloor?.destroy();
     this.shadow?.destroy();
     this.image.destroy();
   }

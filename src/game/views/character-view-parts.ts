@@ -136,6 +136,11 @@ export const FOE_PIP_ALPHA = 1;
 /** Pip diameter in logical px and its gap above the body top. */
 export const FOE_PIP_SIZE = 76;
 export const FOE_PIP_GAP = 14;
+/** Flat crimson floor ring under the foe's feet (mirror-foe-cue-faint-shot-evidence): a hard-edged ellipse wider than the body, independent of the sprite's palette. */
+export const FOE_FLOOR_TINT = 0xff2a38;
+export const FOE_FLOOR_ALPHA = 1;
+export const FOE_FLOOR_SCALE_W = 1.6;
+export const FOE_FLOOR_H = 34;
 /** On the bright air floor the pale beings (Echo, Wispera) lose their additive light (it washes out) and get a deeper, wider aura instead. */
 export const BRIGHT_AURA_ALPHA = 0.7;
 export const BRIGHT_PALE: ReadonlySet<string> = new Set(['wispera', 'echo']);
