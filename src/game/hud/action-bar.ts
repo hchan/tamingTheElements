@@ -256,6 +256,8 @@ export interface ArcadeBar {
   readonly swapBlock?: string;
   /** Why Run is refused right now ('rooted', 'stunned'), when the view can tell (QA r110); absent when nothing blocks it. */
   readonly runBlock?: RunBlock;
+  /** Game ticks of stun left on the active hero (QA r119); absent when not stunned. */
+  readonly stunTicks?: number;
 }
 
 /** Why a Run press does nothing besides its cooldown: a Snag root or a stun. */
@@ -272,6 +274,7 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
   return {
     ...(swapBlock !== undefined ? { swapBlock } : {}),
     ...(id >= 0 && ar.stunned(id) ? { runBlock: 'stunned' as const } : id >= 0 && ar.rooted(id) ? { runBlock: 'rooted' as const } : {}),
+    ...(id >= 0 && ar.stunned(id) ? { stunTicks: ar.stunLeft(id) } : {}),
     meter: ar.meter[team],
     weatherCharge: ar.weatherCharge[team],
     guard: id < 0 ? GUARD_MAX : ar.guard(id),

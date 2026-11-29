@@ -11,7 +11,7 @@ describe('stunLine', () => {
     expect(stunLine({ ...base, swapBlock: 'WAIT' })).toBeUndefined();
   });
   it('names a stun, with the tag lock when the tag slot is stunned (2v2)', () => {
-    expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s' }, 30)).toBe('Stunned 0.6s: tag and actions locked');
+    expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s', stunTicks: 30 })).toBe('Stunned 0.6s: tag and actions locked');
     expect(stunLine({ ...base, runBlock: 'stunned' })).toBe('Stunned: actions locked');
   });
   it('names a Snag root', () => {
