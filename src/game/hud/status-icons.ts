@@ -1,6 +1,6 @@
 import type { Element, RenderView } from '@core/index';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS, WEATHER_ELEMENTS, WEATHER_TICKS } from '@core/index';
-import { buffColor, elapsedFraction } from './buffs';
+import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { stunWord } from './stun-secs';
 
@@ -116,8 +116,10 @@ const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.burning]: 'BURN',
   [StatusId.venom]: 'VENOM',
   [StatusId.mending]: 'MEND',
+  // Wound bleeds (hostile); thorns reflects melee damage (friendly).
+  [StatusId.wound]: 'WOUND',
+  [StatusId.thorns]: 'THORNS',
 };
-const HOSTILE_STATUS: ReadonlySet<number> = new Set([StatusId.tornado, StatusId.iceBlast, StatusId.superSlow, StatusId.dazed, StatusId.iced, StatusId.downed, StatusId.silenced, StatusId.burning, StatusId.venom]);
 
 /** By `Weather` kind - 1: the word on the chip. */
 const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
