@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
-import { doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
+import { nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
 import { blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
@@ -216,6 +216,12 @@ describe('--next hides gated ideas (soak, owner, PC install, verify-only)', () =
     expect(p.shown.map((r) => r.slug)).toEqual(['ok']);
     expect(hiddenLine(p.hidden)).toBe('hidden 2: 1 done, 1 gated');
     expect(blockerLines([{ slug: 'x', text: t }, { slug: 'y', text: idea('Work.') }], ctx)).toEqual(['gated x: Soak: 3 days']);
+  });
+});
+
+describe('nextOutput blocker kind', () => {
+  it('prints kind= per candidate line', () => {
+    expect(nextOutput(undefined, [{ slug: 'a', cls: 'small', kind: 'relay' }, { slug: 'b', cls: 'art', kind: 'none' }])).toBe('candidate a [small] kind=relay\ncandidate b [art] kind=none');
   });
 });
 
