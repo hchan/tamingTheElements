@@ -121,7 +121,7 @@ interface Due {
 }
 
 interface Started {
-  readonly matchId: string;
+  readonly matchId: number;
   readonly inputDelay: number;
   readonly setup: MatchSetup;
 }
@@ -240,7 +240,7 @@ function buildReport(r: ReportIn): MeasureReport {
 /** Both sides report the result, then the clock runs on until the relay has compared them (bounded). */
 async function settle(
   clock: { ms: number }, drain: () => Promise<void>, transports: readonly [WebSocketTransport, WebSocketTransport],
-  sessions: readonly [LockstepSession, LockstepSession], finalHashes: readonly [number, number], matchId: string, events: readonly RelayEvent[],
+  sessions: readonly [LockstepSession, LockstepSession], finalHashes: readonly [number, number], matchId: number, events: readonly RelayEvent[],
 ): Promise<void> {
   for (const s of sessions) transports[s.side].sendResult(matchId, s.winner ?? 2, 0, s.simTick, finalHashes[s.side]);
   for (let i = 0; i < 2000 && !events.some((e) => e.kind === 'result'); i++) {
@@ -251,7 +251,7 @@ async function settle(
 }
 
 /** One sim step for a session (plus a paid catch-up step), then sends any new checkpoint hashes. */
-function stepSession(s: LockstepSession, script: ReturnType<typeof botScripts>, cu: CatchUp, catchUp: boolean, hashed: number[], transport: WebSocketTransport, matchId: string): void {
+function stepSession(s: LockstepSession, script: ReturnType<typeof botScripts>, cu: CatchUp, catchUp: boolean, hashed: number[], transport: WebSocketTransport, matchId: number): void {
   const r = s.update(script[s.side][s.nextStampTick] ?? 0);
   if (catchUp && cu.tick(r.stepped)) cu.paid(s.update(script[s.side][s.nextStampTick] ?? 0).stepped);
   const cps = s.checkpoints();

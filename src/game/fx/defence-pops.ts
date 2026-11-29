@@ -261,7 +261,7 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
     c.xLo = 0;
     c.xHi = 0;
     c.chips = undefined;
-    if (c.proj) {
+    if (c.proj && cam !== undefined) {
       viewOfCamera(cam, c.camView);
       hudFrame(vw, c.hudView, vh);
       c.s = c.camView.w / c.hudView.w; // world px per HUD px
