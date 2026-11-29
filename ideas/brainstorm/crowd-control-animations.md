@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-14
 ---
 
@@ -15,4 +15,9 @@ Owner idea (2026-11-14): the opponent needs a visible animation when dazed, snag
 
 Status: animation audit and new CC abilities not confirmed shipped; sim part queues behind other sim work (triaged 2026-11-27)
 
-Audit done 2026-11-28: [docs/CC-ANIMATION-AUDIT.md](../../docs/CC-ANIMATION-AUDIT.md). Renderer slices: [cc-animations-hard-cc-bodies](../done/cc-animations-hard-cc-bodies.md), [cc-animations-dot-hot-overlays](cc-animations-dot-hot-overlays.md). New CC abilities (sim) still open.
+Audit done 2026-11-28: [docs/CC-ANIMATION-AUDIT.md](../../docs/CC-ANIMATION-AUDIT.md). Renderer slices: [cc-animations-hard-cc-bodies](../done/cc-animations-hard-cc-bodies.md), [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md). New CC abilities (sim) still open.
+
+## Progress (2026-11-29)
+
+Moved back to brainstorm (stale sweep): renderer slices are done ([cc-animations-hard-cc-bodies](../done/cc-animations-hard-cc-bodies.md), [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md)); the OPEN slice is the new CC abilities (sim, Arcade), which queue behind other sim work, and no agent holds it.
+- OPEN slice: new crowd-control abilities (daze/gust, freeze/soak, root/entomb, blind) with diminishing returns

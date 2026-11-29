@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 # Lavax vs Morblass and the Lavax / Wispera team gap: mechanics and a ready fix
@@ -87,3 +87,7 @@ Re-measured with `tools/sim/team-weakness/trace.mts lavax morblass 24` and `pnpm
 Follow-ups (for an Opus planner, sim data, so not built here):
 1. Optional: give lavax a clash-immune damage source in 1v1 (heavy attack or super tweak; water-beats-fire clash is why 0 of 51 shots win), only if the owner wants the 0% pairing softened; needs SIM_VERSION bump, goldens and baselines, `balance:compare`.
 2. Check morblass super share (67.6% of all damage in this pairing) against its 800 pm super scale at SIM_VERSION 122; a lavax-specific counter may be cheaper there.
+
+## Done (2026-11-29, stale sweep)
+
+Analysis-only idea, closed: the 2026-11-28 findings record that the team-gap WP is obsolete (see [lavax-team-weakness](lavax-team-weakness.md), done) and the 1v1 pairing is accepted as a hard counter. The optional clash-immune follow-up is filed as [lavax-clash-immune-shot](../brainstorm/lavax-clash-immune-shot.md).

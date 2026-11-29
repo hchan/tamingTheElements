@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-12
 ---
 
@@ -15,3 +15,7 @@ Source of the idea: Archon II. If the strategic board is built, the AI needs a p
 - Files to name: new `src/core/board/{board-ai.ts,board-ai.test.ts,index.ts}`, export in `src/core/index.ts` (append-only), `docs/REPO-MAP.md` row (a test pins it), `docs/ARCHITECTURE.md` and a new ADR. Tests: same seed gives same move, never-illegal-move property test, scripted scenarios (adept threatened, power point free, low magic).
 - SIM_VERSION/golden impact: none expected (SIM_VERSION is 122; the board layer sits above the fight sim and its state is not in the sim hash), provided the board never writes `SimState`. Any change to fight start conditions (terrain or hp carry-over from the board) would be sim-changing and needs a bump plus golden re-record.
 - Follow-ups (max 2): (1) after the board layer design is approved, an Opus planner for the `src/core/board` AI above; (2) that planner should first confirm whether board state is serialised in the save format (`src/core/save/v1.ts`) and replay, since the AI must be reproducible there.
+
+## Progress (2026-11-29)
+
+Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds it. Blocked by [archon-board-layer](archon-board-layer.md) (design approval); nothing buildable until the board state exists.
