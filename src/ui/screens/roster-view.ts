@@ -204,6 +204,9 @@ function renderTiles(c: Ctx): void {
     }
     t.setAttribute('aria-pressed', String(any));
     t.classList.toggle('selectedGarrisonRow', any);
+    // The card whose hero the details panel shows is the one "current" card for assistive tech (hover and the cursor both move it).
+    if (c.focus === i) t.setAttribute('aria-current', 'true');
+    else t.removeAttribute('aria-current');
     t.classList.toggle('vsCursor1', c.cursor[0] === i);
     t.classList.toggle('vsCursor2', local && c.cursor[1] === i);
     const cur = t.querySelector<HTMLElement>('.vsCursors');

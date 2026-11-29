@@ -24,3 +24,7 @@ Evidence: hero-*.png, hero2/3-*.png, pick-*.png, tour-*.png (~/claudetmp/qa6/).
 ## Progress (hero-contrast agent, 2026-11-14)
 
 Sprites part: shared rim light landed (contact shadow already exists in Arcade) (see qa-r7-hero-contrast-and-sprite-look.md). Remaining legacy heroes still low-res; more portrait rigs (ADR-0020) would finish it. The Versus defaults part is owned elsewhere.
+
+## Progress (picker-aria agent, 2026-11-28)
+
+Versus selected-card part: the "You: X" panel label is already gone from src. Remaining gap was hover: the panel followed the pointer while only the keyboard cursor card was highlighted, and nothing told screen readers which card the panel shows. `roster-view.ts` now sets `aria-current="true"` on exactly the card whose hero the panel shows (`aria-pressed` keeps meaning "picked into a team"); DOM test in `arcade-versus-roster.dom.test.ts` pins card == panel hero after mount, hover and keys (fails without the change). Follow-up: a real-game screenshot of the Versus picker (no browser run here). The sprite part and the AI opening-aggression check remain open.
