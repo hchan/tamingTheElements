@@ -8,6 +8,8 @@
  * recorded for that sha blocks without a re-run; a failed gate's full output goes to tte-gate/nightly-push-gate.log), no Mac-lane env override, before the hard stop. What is pushed is exactly the tested commit,
  * `git push origin <tested-sha>:main` (plain fast-forward, never forced); commits merged after it (untested) stay local and are
  * counted in the status file (`untestedLocal`). A tested sha that is not an ancestor of main (history rewritten) still blocks.
+ * When the tested commit is already contained in origin/main (a stale green run: nothing newer was e2e-tested), the tip of main is
+ * pushed instead if it fast-forwards origin/main and passes `gate:commit` (gate-tested, not e2e-tested).
  * A new (unrecorded) red never pushes here: that night goes to the fix loop. After a push, the Pages build is dispatched (best effort; the daily cron is the fallback). Report: tte-gate/nightly-push-status.json.
  * Tests: tests/repo/nightly-push.test.ts.
  */
@@ -144,11 +146,21 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     return 0;
   };
   git('fetch', 'origin', 'main');
-  const tested = st.sha;
-  const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
   const num = (r: { stdout: string }): number => Number.parseInt(r.stdout.trim(), 10);
+  let tested = st.sha;
+  // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
+  // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
+  let tipFallback = false;
+  if (tested !== '' && git('merge-base', '--is-ancestor', tested, 'origin/main').code === 0 && git('merge-base', '--is-ancestor', 'origin/main', 'main').code === 0) {
+    const tip = git('rev-parse', 'main').stdout.trim();
+    if (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(tip) && num(git('rev-list', '--count', `origin/main..${tip}`)) > 0) {
+      tested = tip;
+      tipFallback = true;
+    }
+  }
+  const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
   const count = num(git('rev-list', '--count', `origin/main..${tested}`));
-  const moved = num(git('rev-list', '--count', `${tested}..main`));
+  const moved = tipFallback ? 0 : num(git('rev-list', '--count', `${tested}..main`));
   untested = Number.isFinite(moved) && moved > 0 ? moved : 0;
   const cheap: CleanPushInput = {
     verdict,
@@ -296,10 +308,13 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   if (last) {
     d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
     // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
+    // A run already contained in origin/main goes on: pushCleanNight pushes the gated tip of main instead (or says why not).
     if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
-      stale = last;
       staleBehind = d.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], d.repo, d.env).code === 0;
-      last = undefined;
+      if (!staleBehind) {
+        stale = last;
+        last = undefined;
+      }
     }
   }
   if (last) {
