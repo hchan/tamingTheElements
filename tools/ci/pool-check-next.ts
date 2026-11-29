@@ -81,6 +81,8 @@ export const DRY_THRESHOLD = 5;
 /** Owner-gated (ideas/README.md "Owner-gated, do not queue"): never launchable by the pool. */
 const HELD_SLUG = /^roster24/;
 const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
+/** Front matter `status: done` (a finished idea still filed under brainstorm). */
+const DONE_STATUS = /^status:\s*done\b/m;
 const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
 
 export interface IdeaFile { slug: string; text: string }
@@ -99,7 +101,7 @@ export function launchableIdeas(
   brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>, simHold = false,
 ): string[] {
   return brainstorm
-    .filter((i) => !taken.has(i.slug) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text) && !OWNER_BLOCKED.test(i.text)
+    .filter((i) => !taken.has(i.slug) && !DONE_STATUS.test(i.text) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text) && !OWNER_BLOCKED.test(i.text)
       && !PLAN_SECTION.test(i.text) && !BLOCKED_ON.test(i.text) && !(simHold && TOUCHES_SIM.test(i.text)))
     .map((i) => i.slug);
 }
