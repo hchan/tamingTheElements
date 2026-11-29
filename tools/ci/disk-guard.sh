@@ -9,6 +9,10 @@
 # Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
 # checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
 # playwright-report, blob-report, dist) go; source, branches and commits stay.
+# Tier 6: fetched e2e output in agent-* worktrees whose branch is an ancestor of main (git merge-base --is-ancestor) and
+# that are not locked by a live pid: .scratch/remote-e2e, .scratch/pc-shots, .scratch/headless-shots, playwright-report,
+# test-results go (each deletion logged with its size); source, branches, other .scratch files and non-agent-* worktrees
+# (gpu-job-server) stay. Runs after tier 5, threshold T6_GB (default T1_GB).
 # Never touches: nightly-wt, worktrees with unmerged commits, chain* branches, hero-sd/hf,
 # audio/weights, audio/.venv, sdvenv. Rate log: ~/claudetmp/disk-log.tsv (epoch, free GB).
 # Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
@@ -22,7 +26,7 @@
 set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
-T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; FIN=${FINISHED_MIN:-15}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; FIN=${FINISHED_MIN:-15}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
     local v; v=$(head -n 1 "$DISK_GUARD_FREE_SEQ"); [ "$(wc -l < "$DISK_GUARD_FREE_SEQ")" -gt 1 ] && sed -i.bak 1d "$DISK_GUARD_FREE_SEQ"
@@ -246,4 +250,23 @@ tier5() {
 }
 if tier_due 5 "$T5"; then run_body tier5; fi
 tier_done
-[ "$MODE" = go ] && echo "free after: $(free_gb)G (was ${avail}G)"
+
+# --- tier 6: fetched e2e output of finished (merged) agent worktrees ---
+tier6() {
+  echo "== tier 6: e2e scratch of merged agent worktrees (remote-e2e, pc-shots, headless-shots, reports)"
+  while read -r p b; do
+    b=${b#refs/heads/}
+    protected "$p" && continue
+    case "${p##*/}" in agent-*) ;; *) continue;; esac
+    case "$b" in DETACHED|main) continue;; esac
+    git -C "$REPO" merge-base --is-ancestor "$b" main 2>/dev/null || continue
+    case "$(lock_state "$(lock_reason "$p")")" in live) echo "skip locked worktree (owner pid alive): $p"; continue;; esac
+    busy "$p" && continue
+    for a in .scratch/remote-e2e .scratch/pc-shots .scratch/headless-shots playwright-report test-results; do
+      [ -e "$p/$a" ] && rmpath "$p/$a"
+    done
+  done <<< "$WTL"
+}
+if tier_due 6 "$T6"; then run_body tier6; fi
+tier_done
+if [ "$MODE" = go ]; then echo "free after: $(free_gb)G (was ${avail}G)"; fi
