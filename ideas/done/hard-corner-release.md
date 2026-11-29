@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-15
 ---
 
@@ -15,3 +15,5 @@ Throwaway harness (not committed): Arcade 1v1, team 0 = scripted level 3 (Normal
 - So the corner pin is rare and short on this sample. The x-axis WALL-3b hold (wall-pin-probe) already bounds side-wall time; no corner hold was seen beyond about 1.3 s. Not measured: team-1 corners, 2v2/3v3, other levels, a larger seed count (a few hundred matches would tighten the 8% figure).
 - Proposed rule sketch (3c, not built): when the foe box is within 48 px of a side wall and within 48 px of the top/bottom edge, a Hard AI treats the corner like the WALL-3b gap case: it backs off to keep a gap of at least 160 px (or steps out along the free axis) for at least 0.5 s after each hit instead of closing in.
 - Sim/golden impact: it changes AI commands in src/core/agents, so it needs a SIM_VERSION bump, re-recorded Arcade goldens/baselines and balance:record (stated reason in the commit), and the single sim slot. Given 0.05% corner time the benefit looks small; recommend leaving it parked unless a wider sample (Hard vs Hard, 2v2) shows long pins.
+
+Shipped: d91f31f4b Merge Merge hard corner pin findings (hard-corner-release)

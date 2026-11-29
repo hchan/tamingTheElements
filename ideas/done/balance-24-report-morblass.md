@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -27,3 +27,5 @@ From [docs/BALANCE-24-REPORT.md](../../docs/BALANCE-24-REPORT.md) (seed 41, 8 se
 - Recommended action: no retune yet. Next S step: check the 2v2 partner assigned to morblass (partner offset n/2 in the full roster) and whether a different partner moves 2v2 Normal above 40; if the partner explains it, fix the pairing, not the hero. Only if morblass stays under 40 with neutral partners is an M retune (SIM_VERSION bump, golden/baseline re-record with a stated reason, owner-gated) justified.
 
 Progress (2026-11-28, ideas hygiene): 07f54025c shipped the re-measure verdict (outlier holds, team play weak). Remains: check the 2v2 partner assignment; retune (M, owner-gated) only if still under 40 with neutral partners.
+
+Shipped: 07f54025c Merge Morblass balance re-measure verdict (balance-24-report-morblass)

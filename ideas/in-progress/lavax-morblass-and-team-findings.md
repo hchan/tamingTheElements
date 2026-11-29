@@ -4,7 +4,7 @@ added: 2026-11-12
 ---
 # Lavax vs Morblass and the Lavax / Wispera team gap: mechanics and a ready fix
 
-Analysis only (no src change). Follow-up to [lavax-team-weakness](../in-progress/lavax-team-weakness.md), [wispera-team-dominance](../done/wispera-team-dominance.md) and
+Analysis only (no src change). Follow-up to [lavax-team-weakness](../done/lavax-team-weakness.md), [wispera-team-dominance](../done/wispera-team-dominance.md) and
 [arcade-low-races-analysis](../done/arcade-low-races-analysis.md). Tools (all in `tools/sim/team-weakness/`):
 `trace.mts` (projectile economy per pairing), `timeline.mts` (tick log of one match), `mods.mts` (a `--import` preload that mutates the runtime
 tables for what-ifs: `TTE_MODS="life:lavax=900,cd:icicles=20,def:icicles.maxActive=2,hp:..,dmg:.." tsx --import ./tools/sim/team-weakness/mods.mts <harness>`).
@@ -81,7 +81,7 @@ Re-measured with `tools/sim/team-weakness/trace.mts lavax morblass 24` and `pnpm
 
 - 1v1 lavax vs morblass is still 0/24 (95% CI 0 to 13.8%), all 24 ended by KO, 50.8 s per match, 2.1 rounds. The hard counter section 1 describes still holds.
 - Mechanism changed in degree, same in kind: lavax shots fired 35.7 per match (was about 24 eaten of 24), clashes lost 51.2 and won 0 (morblass icicles 73 fired, 51.2 clash wins); lavax damage 104 vs morblass 837 (was 205 / 873). Lavax is stunned 7.0 s of 38.8 s in fight (18%), morblass 1.1 s (3%), a smaller stun-lock than the 57% / 26% at SIM_VERSION 38 (arcade stun changes since). Lavax fires from about 530 px (was 156), so the old close-range cadence picture no longer applies. Damage by ability over 24 matches: super 67.6%, icicles 18.8%, crimson-fire 1.2%: Morblass's super (with its 800 pm scale, SIM_VERSION 122) does most of the work, and lavax's crimson-fire contributes almost nothing.
-- Section 3 "Recommended WP" is OBSOLETE and must not be applied: `ARCADE_2V2_LIFE_PM` is now lavax 826, wispera 577, morblass 842 (the table was re-fitted at SIM_VERSION 108/118/120, and 2v2 also multiplies by `ARCADE_2V2_LIFE_SCALE_PM` 1300). Setting lavax 900 / wispera 700 would raise wispera above today's 577. The team gap it fixed is gone: see [lavax-team-weakness](../in-progress/lavax-team-weakness.md) (lavax 44.7% 2v2, 46.6% 3v3, within noise of the field mean). Section 2 conclusion stands: do not chase the 1v1 pairing with kit tweaks.
+- Section 3 "Recommended WP" is OBSOLETE and must not be applied: `ARCADE_2V2_LIFE_PM` is now lavax 826, wispera 577, morblass 842 (the table was re-fitted at SIM_VERSION 108/118/120, and 2v2 also multiplies by `ARCADE_2V2_LIFE_SCALE_PM` 1300). Setting lavax 900 / wispera 700 would raise wispera above today's 577. The team gap it fixed is gone: see [lavax-team-weakness](../done/lavax-team-weakness.md) (lavax 44.7% 2v2, 46.6% 3v3, within noise of the field mean). Section 2 conclusion stands: do not chase the 1v1 pairing with kit tweaks.
 - Not re-run: the section 2 what-if table (mods.mts) and the harder-AI recheck; neither is needed once the team fix is dropped.
 
 Follow-ups (for an Opus planner, sim data, so not built here):

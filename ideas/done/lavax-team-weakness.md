@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-12
 ---
 # Lavax is the weakest team race
@@ -7,7 +7,7 @@ added: 2026-11-12
 Lavax wins 20.6% (2v2) and 22.0% (3v3) of its rosters and its pairs sit at 6 to 20% (ishimi+lavax 6.3%, cyclonius+lavax 7.8%). Check whether the AI
 plays lavax badly in teams (tag-in position, kit used only for the lead?) or the kit is weak without 1v1 spacing. Compare with its 1v1 rate.
 
-Source: [snag-trap-and-team-modes-findings.md](snag-trap-and-team-modes-findings.md) section 3.
+Source: [snag-trap-and-team-modes-findings.md](../in-progress/snag-trap-and-team-modes-findings.md) section 3.
 
 ## Findings (2026-11-28, measurement only, SIM_VERSION 122, no src/core edits)
 
@@ -30,3 +30,5 @@ Ranked proposal:
 2. Optional, low value: re-run with 20+ seeds (n about 400 per race) to pin lavax within +-5 pp; harness only.
 3. Optional: lavax has a single damaging attack (crimson-fire) and a lightly used buff; a fire-dance buff or a tag-in AI tweak for buff users would change the sim (SIM_VERSION bump, goldens and baselines re-recorded, balance:compare). Not justified by the numbers.
 4. Pair outliers (lavax+sindarosa 0/10, both fire, n small): check with 20 seeds before acting; a pairing question, not a lavax kit one.
+
+Shipped: bf76b085f Merge Merge lavax-team-weakness-measure (lavax-team-weakness)

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -35,3 +35,5 @@ Holds. The Hard-AI spread is real and not seed noise.
 - Not done here: no second ai-level (4) point and no stalemate recount.
 
 Progress (2026-11-28, ideas hygiene): 9952b390c shipped the re-measure verdict (spread is real, r=0.98). Remains: AI-level-5 behaviour review of the extreme heroes; no retune from this evidence.
+
+Shipped: 9952b390c Merge Hard AI spread re-measure verdict (balance-24-report-hard-ai-spread)

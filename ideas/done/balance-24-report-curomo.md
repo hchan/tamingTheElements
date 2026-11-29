@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 added: 2026-11-28
 ---
 
@@ -34,3 +34,5 @@ All four cells reproduce within 1.5 pp (under 1 SE) on an independent seed set: 
 **Proposed retune sketch (not applied).** Nothing for Normal. For Hard, wait for the hard-ai-spread outcome (AI behaviour at level 5 likely drives the spread more than hero stats).
 If curomo is still above about 70 afterwards, trim the stat or ability that makes it strongest in 2v2 by about 5-10 % (main damage or cooldown in `src/data`, chosen after reading the 2v2 matrix),
 then SIM_VERSION bump, golden/baseline re-record with the reason "curomo 2v2 retune", and re-measure on seed 7001 plus a third set. Owner-gated (released hero).
+
+Shipped: 9572f8638 Merge Curomo balance re-measure verdict (balance-24-report-curomo)
