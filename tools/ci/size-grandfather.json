@@ -13,7 +13,6 @@
     "src/game/fx/hazard-view.ts",
     "src/game/fx/idle-aura-view.ts",
     "src/game/fx/idle-aura.ts",
-    "src/game/fx/shock-view.ts",
     "src/game/fx/signature-view.ts",
     "src/game/fx/terrain-view.ts",
     "src/game/fx/weather-view.ts",
