@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHARACTERS } from '@core/index';
 import { CC_PRIORITY, RELEASE_MS, REDUCED_RELEASE_MS, type CcRelease } from '../fx/cc-fx';
 import {
-  CC_ALPHA_MIN, CC_OFFSET_MAX, CC_ROT_MAX, CC_STYLE, applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf, type CcFamily,
+  CC_ALPHA_MIN, CC_DOWNED_OY, CC_DOWNED_ROT, CC_OFFSET_MAX, CC_ROT_MAX, CC_STYLE, applyCcPose, applyCcRelease, ccFamilyOf, ccStyleOf, type CcFamily,
 } from './cc-pose';
 import { resetPose, type Pose } from './pose-math';
 
@@ -45,9 +45,10 @@ describe('applyCcPose bounds', () => {
               for (const side of [-1, 1]) {
                 const p = fresh();
                 applyCcPose(p, kind, family, style, 1, ms, side, 1, reduced);
-                expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+                // Downed is the one kind allowed past the generic clamp (it has its own bounds, below).
+                expect(Math.abs(p.rot)).toBeLessThanOrEqual(kind === 'downed' ? CC_DOWNED_ROT : CC_ROT_MAX);
                 expect(Math.abs(p.ox)).toBeLessThanOrEqual(CC_OFFSET_MAX);
-                expect(Math.abs(p.oy)).toBeLessThanOrEqual(CC_OFFSET_MAX);
+                expect(Math.abs(p.oy)).toBeLessThanOrEqual(kind === 'downed' ? CC_DOWNED_OY : CC_OFFSET_MAX);
                 expect(p.alpha).toBeGreaterThanOrEqual(CC_ALPHA_MIN);
                 expect(p.alpha).toBeLessThanOrEqual(1);
                 expect(p.sx).toBe(1);
@@ -58,6 +59,18 @@ describe('applyCcPose bounds', () => {
         }
       }
     }
+  });
+  it('downed tips past the generic clamp, eases in with the hold, and is thrown by side', () => {
+    const a = fresh();
+    const half = fresh();
+    const l = fresh();
+    applyCcPose(a, 'downed', 'legged', ccStyleOf('x'), 1, 0, 1, 0, false);
+    applyCcPose(half, 'downed', 'legged', ccStyleOf('x'), 0.5, 0, 1, 0, false);
+    applyCcPose(l, 'downed', 'legged', ccStyleOf('x'), 1, 0, -1, 0, false);
+    expect(a.rot).toBeGreaterThan(CC_ROT_MAX * 4);
+    expect(a.oy).toBeGreaterThan(CC_OFFSET_MAX);
+    expect(half.rot).toBeCloseTo(a.rot / 2);
+    expect(l.rot).toBe(-a.rot);
   });
   it('reduced motion ignores the age', () => {
     for (const kind of CC_PRIORITY) {
