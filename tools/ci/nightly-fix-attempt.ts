@@ -8,6 +8,7 @@ import {
   RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, slug, specPath, titlePassed, triage, verifyVerdict,
   type Failure, type FailureResult, type FixState, type FixStatus, type VerifyRound,
 } from './nightly-fix-logic';
+import { claudeExitDiag } from './nightly-fix-claude-diag';
 import { integrateMain, keepMerged, pushMerged } from './nightly-fix-land';
 import type { PrepCtx } from './nightly-fix-prep';
 import { hhmm, NO_BLOCK, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
@@ -145,7 +146,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           // The full stderr/stdout of each failed call goes next to the status json (redacted), so an empty reason is still traceable.
           writeFileSync(join(d.statusDir, `nightly-fix-claude-fail-${String(rounds)}.txt`), dumps.join('\n'));
           const why = claudeFailureWhy(c, cArgs, whichClaude());
-          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''}); stopping, nothing is recorded`;
+          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)))}; stopping, nothing is recorded`;
           put('unfixed', rounds, stopped);
           reset(head0);
           break;
