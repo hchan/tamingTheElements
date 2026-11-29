@@ -11,7 +11,7 @@ These `ideas/in-progress/` files have had no commits for 19 to 20 hours (measure
 
 - [archon-board-ai](../brainstorm/archon-board-ai.md)
 - [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md)
-- [crowd-control-animations](../brainstorm/crowd-control-animations.md)
+- [crowd-control-animations](../done/crowd-control-animations.md)
 - [lavax-morblass-and-team-findings](../done/lavax-morblass-and-team-findings.md)
 - [merge-a11y-series](../done/merge-a11y-series.md)
 - [merge-app-scene-tests](./merge-app-scene-tests.md)
