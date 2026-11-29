@@ -88,7 +88,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     if (!d.viewCurrent()) return;
     const smoother = new m.MotionSmoother({ positionOf: d.simPositionOf, reduced });
     d.setMotion(smoother);
-    m.mountAbilityMotionView(scene, view, smoother, reduced);
+    m.mountAbilityMotionView(scene, view, smoother, reduced, d.framePos);
   });
   // Idle element auras around every active hero (idle-element-auras, its own lazy chunk).
   void import('../fx/idle-aura-view').then((m) => {

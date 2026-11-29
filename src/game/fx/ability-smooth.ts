@@ -32,6 +32,9 @@ export const SMOOTH_KIND: Readonly<Record<string, SmoothKind>> = {
   talonRake: 'shock',
 };
 
+/** Melee sprites drawn procedurally by ability-motion-view.ts (generated art failed review): their sprite stays hidden. */
+export const PROCEDURAL_MELEE: ReadonlySet<string> = new Set(['talonRake', 'hoofCrash']);
+
 /** Smoothing kind for the ability def at `defIdx` (SimState.defId, an index into ALL_ABILITIES), or undefined. */
 export function smoothKindForDef(defIdx: number): SmoothKind | undefined {
   if (!Number.isInteger(defIdx) || defIdx < 0) return undefined;
