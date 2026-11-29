@@ -103,10 +103,8 @@ export type Git = (args: string[]) => string;
 export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean): string | undefined {
   if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
   const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l));
-  if (merges.length) {
-    const kind = exists(`ideas/brainstorm/${slug}.md`) ? 'recorded findings only, idea still in brainstorm' : 'shipped';
-    return `merge on main (${kind}): ${merges[0]}`;
-  }
+  // A merge that only recorded findings leaves the idea in brainstorm: not done (only ideas/done or an implementing merge counts).
+  if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
 }

@@ -82,6 +82,10 @@ describe('pool:check --ideas (running dry)', () => {
     expect(launchableIdeas(bs, new Set(), new Set())).toEqual(['a', 's', 'c', 'g']);
     expect(launchableIdeas(bs, new Set(), new Set(), true)).toEqual(['a']);
   });
+  it('skips ideas whose blocked-by starts with owner', () => {
+    const bs = [idea('a'), { slug: 'o', text: '---\nstatus: idea\nblocked-by: owner approval\n---\n# x' }, { slug: 'k', text: '---\nblocked-by: art session\n---\n# x' }];
+    expect(launchableIdeas(bs, new Set(), new Set())).toEqual(['a', 'k']);
+  });
   it('simHoldActive reads the env or the marker file', () => {
     expect(simHoldActive(root, {})).toBe(false);
     expect(simHoldActive(root, { TTE_SIM_HOLD: '1' })).toBe(true);

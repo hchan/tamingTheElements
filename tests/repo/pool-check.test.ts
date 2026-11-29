@@ -86,7 +86,8 @@ describe('pool-check', () => {
     expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:small', 'epicy:epic', 'plain:small', 'simmy:sim']);
     expect(nextOutput(undefined, out)).toContain('candidate simmy [sim]');
     const g = () => 'abc Merge s (wp)\n';
-    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toMatch(/findings only.*brainstorm/);
+    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toBeUndefined();
+    expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md' || p === 'ideas/done/s.md')).toMatch(/done file/);
     expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
   });
 
