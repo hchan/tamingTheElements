@@ -149,3 +149,15 @@ export function cardColorFor(element: number): string {
   }
   return `#${out.toString(16).padStart(6, '0')}`;
 }
+
+/** Texture key of the lazily loaded round plate for a stage element (splash S6). */
+export const roundPlateKey = (element: string): string => `splash:plate-${element}`;
+
+/**
+ * What sits behind an intro banner (ROUND n): the splash plate once its texture is loaded, else the dark band (a texture
+ * miss or a late load never delays or changes FIGHT!). 'none' for banners that carry neither (big calls, no banner). Pure.
+ */
+export function roundBackingFor(main: string, plateLoaded: boolean): 'plate' | 'band' | 'none' {
+  if (main === '' || bannerSizeFor(main) > 1) return 'none';
+  return isIntroBanner(main) && plateLoaded ? 'plate' : 'band';
+}
