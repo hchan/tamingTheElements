@@ -86,6 +86,23 @@ test('Arcade with reduced motion: no slide or punch-in, but the dim, band and na
   expect(errors).toEqual([]);
 });
 
+test('Arcade: a super pressed during FIGHT! takes the centre; the banner is not drawn under it and does not return', async ({ page }) => {
+  // fight-banner-overlap-super-effect: the lane rule (banner-lanes.ts) drops FIGHT! while the cut-in is up, so the two never overlap.
+  const errors = collectErrors(page);
+  const visible = (): Promise<boolean | undefined> => page.evaluate<boolean | undefined>(`window.__TTE__.arena.rounds()?.visible`);
+  await castSuper(page, 'arenaDemo,arcade', 5);
+  await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
+  await frames(page);
+  expect(await visible()).toBe(false);
+  if (process.env['SHOT_DIR']) await page.locator('#game canvas').screenshot({ path: `${process.env['SHOT_DIR']}/fight-banner-super.png` });
+  // Past the freeze the cut-in is gone and the dropped FIGHT! does not come back over the burst.
+  await page.evaluate(`window.__TTE__.arena.step(45)`);
+  await frames(page);
+  expect(await superFx(page)).toBeUndefined();
+  expect(await visible()).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test('Classic: the super bit does nothing and no cinematic shows', async ({ page }) => {
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo', 5);
