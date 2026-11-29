@@ -234,7 +234,10 @@ a.menuLink {
   cursor: pointer;
 }
 .garrisonRow:hover {
-  box-shadow: 1px 1px 1px 1px #fff;
+  box-shadow: 0 0 0 3px #fff;
+}
+.garrisonRow:not(.selectedGarrisonRow):hover {
+  background-color: #3c3c64;
 }
 .selectedGarrisonRow {
   background-color: #000080;
