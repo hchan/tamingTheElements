@@ -16,7 +16,7 @@ describe('Versus stack ability chips wrap instead of overflowing or clipping', (
     const chip = rule('#menu #arcadePick .teamStack .vsAbility');
     expect(chip).toMatch(/white-space:\s*normal/);
     expect(chip).toMatch(/overflow:\s*visible/);
-    expect(chip).toMatch(/overflow-wrap:\s*anywhere/);
+    expect(chip).toMatch(/overflow-wrap:\s*break-word/);
     const group = rule('#menu #arcadePick .teamStack .vsAbilities');
     expect(group).toMatch(/flex-wrap:\s*wrap/);
     expect(group).toMatch(/max-width:\s*100%/);
