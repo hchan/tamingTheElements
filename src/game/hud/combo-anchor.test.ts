@@ -177,6 +177,11 @@ describe('placeCombo', () => {
     const o = run(newPlaceState(), base({ b0: 170, ceilRects: [chip], ceilCount: 1 }));
     expect(o.popMax).toBeCloseTo(COMBO_POP_MAX, 6);
   });
+  it('slides far enough that the popped counter still clears the obstacle by the gap', () => {
+    const rect: HudRect = { x: 600, y: 120, w: 80, h: 200 };
+    const o = run(newPlaceState(), base({ obstacles: [rect], count: 1, b0: 320 }));
+    expect(o.popMax).toBeCloseTo(COMBO_POP_MAX, 6);
+  });
   it('clamps to the frame at both walls, and in a wide frame', () => {
     const left = run(newPlaceState(), base({ headX: 10 }));
     expect(left.x).toBe(16 + W / 2);

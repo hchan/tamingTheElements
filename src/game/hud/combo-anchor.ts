@@ -232,7 +232,7 @@ export function placeCombo(st: PlaceState, i: PlaceInput, lane: HudRect, out: Pl
     // Lift above what it overlaps, then keep under the ceiling.
     const lifted = withCeil(i.headX, lift(i.headX, i.b0, halfW, h, i.obstacles, i.count, COMBO_GAP));
     if (!take(i.headX, lifted)) {
-      const slid = slide(i.headX, withCeil(i.headX, i.b0), halfW, h, i.obstacles, i.count, COMBO_GAP, xLo, xHi, maxSlide, centre, i.headX);
+      const slid = slide(i.headX, withCeil(i.headX, i.b0), halfW * COMBO_POP_MAX /* clear by the popped half-width, or obstacleCap drops popMax to 1 */, h, i.obstacles, i.count, COMBO_GAP, xLo, xHi, maxSlide, centre, i.headX);
       const sb = withCeil(slid, lift(slid, withCeil(slid, i.b0), halfW, h, i.obstacles, i.count, COMBO_GAP));
       if (!take(slid, sb)) {
         const dropped = drop(i.headX, i.b0, halfW, h, i.obstacles, i.count, COMBO_GAP, i.b0);
