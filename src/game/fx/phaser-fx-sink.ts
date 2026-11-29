@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
-import type { FxSink } from './event-fx';
+import type { FxSink } from './fx-sink';
 import { sparkStyleFor } from './hit-feel';
 import { FlashGate } from './flash-gate';
 import { createImpactLayer } from './impact-view';
