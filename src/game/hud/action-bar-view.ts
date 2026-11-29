@@ -119,13 +119,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.box = this.place?.() ?? IDENTITY;
     this.gfx.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
     this.back.setPosition(this.box.x, this.box.y).setScale(this.box.scale);
-    if (this.frame++ % 30 === 0) {
-      try {
-        this.reduced = getPrefs().reduceMotion;
-      } catch {
-        this.reduced = false;
-      }
-    }
+    if (this.frame++ % 30 === 0) this.refreshReduced();
     const bar = this.view.actionBar(this.team);
     const ar = this.view.arcade();
     const k = coreDisplayWidth(this.scene) / LOGICAL_W;
@@ -142,77 +136,16 @@ export class ActionBarView extends ActionBarSlotArt {
     const g = this.gfx;
     g.clear();
     this.back.clear();
-    if (this.mirror) {
-      // No panel: each slot keeps its own plate.
-    } else if (this.slots.length > 0 && this.styled) {
-      this.back.fillStyle(0x0b0a09, 0.86);
-      this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
-      this.back.fillStyle(0xd8cdb8, 0.05);
-      this.back.fillRect(PANEL_X, top, PANEL_W, 3);
-      g.lineStyle(1, 0x6b6558, 0.8);
-      g.lineBetween(PANEL_X, top + 1, PANEL_X + PANEL_W, top + 1);
-    } else if (this.slots.length > 0) {
-      g.lineStyle(TOP_BORDER, 0x111111, 1);
-      g.lineBetween(0, top + TOP_BORDER, HUD_WIDTH, top + TOP_BORDER);
-    }
+    this.drawPanel(g, top);
     const now = performance.now();
     this.slots.forEach((s, i) => {
-      if (this.styled) {
-        this.back.fillStyle(s.sprite === '' ? 0x070605 : 0x1d1e1f, 0.95);
-        this.back.fillRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
-      }
-      if (this.dressed()) {
-        // Label strip: a darker band under the icon so the words never sit on art.
-        const p = slotParts(s.x, s.y, s.size, s.label.length);
-        this.back.fillStyle(0x090807, 0.92);
-        this.back.fillRect(p.strip.x, p.strip.y, p.strip.w, p.strip.h);
-      }
-      if (s.sprite !== '' && !this.mirror) {
-        // A hero's own attack art is dark: a lit stone plate with a soft pale core keeps it from vanishing (same lift as the sheet's tiles).
-        this.back.fillStyle(0x3a352c, 1);
-        this.back.fillRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2);
-        this.back.fillStyle(0x6b6254, 0.55);
-        this.back.fillRect(s.x + s.size * 0.15, s.y + s.size * 0.25, s.size * 0.7, s.size * 0.6);
-      }
+      this.drawSlotBack(s);
       this.drawIcon(i, s);
-      const key = `${s.kind}:${String(s.cmd)}:${String(i)}`;
-      const prev = this.lastProgress.get(key);
-      if (prev !== undefined && prev < 1 && s.progress >= 1 && !s.disabled) this.flashStart.set(key, now);
-      if (!this.mirror && prev !== undefined && prev >= 1 && s.progress < 1 && !s.disabled && s.kind === 'super') this.superQuietUntil = now + TIP_SUPER_QUIET_MS;
-      this.lastProgress.set(key, s.progress);
-      const started = this.flashStart.get(key);
-      const look = cooldownLook(s.progress, s.disabled, s.x, s.y, s.size, started === undefined ? -1 : now - started, this.reduced);
-      if (this.styled) {
-        const ready = s.progress >= 1 && !s.disabled;
-        const edge = this.dressed() ? mute(s.element !== undefined ? (ELEMENT_TINT[s.element] ?? 0xffffff) : KIND_TINT[s.kind], 0.5, 0.75) : readyEdge(s.element);
-        g.lineStyle(s.highlight ? 3 : this.dressed() ? 2 : 1, s.highlight ? CAPTURE_READY_COLOR : ready ? edge : 0x2e2c29, 1);
-        g.strokeRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
-      } else {
-        g.lineStyle(s.highlight ? 3 : 1, s.highlight ? CAPTURE_READY_COLOR : 0x000000, 1);
-        g.strokeRect(s.x, s.y, s.size, s.size);
-      }
+      const look = this.trackLook(s, i, now);
+      this.drawSlotFrame(g, s);
       this.drawCooldown(look, s);
-      // r31: a full Super breathes a gold glow round its box (steady with reduced motion), so ready reads next to Dash and Guard.
-      if (s.kind === 'super' && s.progress >= 1 && !s.disabled) {
-        const br = readyGlow(now, this.reduced);
-        // qa-r32: a steady, solid gold rim (always on, so it reads in any still) under the breathing halo, plus a stronger wash.
-        for (const [grow, a] of [[8, 0.14], [5, 0.26], [3, 0.4]] as const) {
-          g.lineStyle(2, 0xffe28a, a * br).strokeRect(s.x - grow, s.y - grow, s.size + grow * 2, s.size + grow * 2);
-        }
-        g.lineStyle(3, 0xffd966, 0.95).strokeRect(s.x - 1, s.y - 1, s.size + 2, s.size + 2);
-        g.fillStyle(0xffe28a, 0.2 * br).fillRect(s.x, s.y, s.size, s.size);
-      }
-      if (this.dressed() && s.label !== '') {
-        const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
-        g.fillStyle(0x0a0806, 0.9);
-        g.fillRoundedRect(b.x, b.y, b.w, b.h, 3);
-        g.lineStyle(1, 0x6b6558, 0.9);
-        g.strokeRoundedRect(b.x, b.y, b.w, b.h, 3);
-      } else if (!this.mirror && s.label !== '') {
-        // A dark badge under the key so the number reads on any icon.
-        g.fillStyle(0x0a0806, 0.82);
-        g.fillRect(s.x + 2, s.y + 2, Math.max(18, s.label.length * 11 + 8), 20);
-      }
+      this.drawSuperGlow(g, s, now);
+      this.drawBadge(g, s);
       this.text(i, s);
     });
     if (!this.mirror && this.team === 0) {
@@ -232,6 +165,100 @@ export class ActionBarView extends ActionBarSlotArt {
       this.icons[i]?.setVisible(false);
       this.texts[i]?.setVisible(false);
       this.notes[i]?.setVisible(false);
+    }
+  }
+
+  private refreshReduced(): void {
+    try {
+      this.reduced = getPrefs().reduceMotion;
+    } catch {
+      this.reduced = false;
+    }
+  }
+
+  private drawPanel(g: Phaser.GameObjects.Graphics, top: number): void {
+  if (this.mirror) {
+    // No panel: each slot keeps its own plate.
+  } else if (this.slots.length > 0 && this.styled) {
+    this.back.fillStyle(0x0b0a09, 0.86);
+    this.back.fillRect(PANEL_X, top, PANEL_W, LOGICAL_HEIGHT - top);
+    this.back.fillStyle(0xd8cdb8, 0.05);
+    this.back.fillRect(PANEL_X, top, PANEL_W, 3);
+    g.lineStyle(1, 0x6b6558, 0.8);
+    g.lineBetween(PANEL_X, top + 1, PANEL_X + PANEL_W, top + 1);
+  } else if (this.slots.length > 0) {
+    g.lineStyle(TOP_BORDER, 0x111111, 1);
+    g.lineBetween(0, top + TOP_BORDER, HUD_WIDTH, top + TOP_BORDER);
+  }
+  }
+
+  private drawSlotBack(s: ActionSlot): void {
+    if (this.styled) {
+      this.back.fillStyle(s.sprite === '' ? 0x070605 : 0x1d1e1f, 0.95);
+      this.back.fillRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
+    }
+    if (this.dressed()) {
+      // Label strip: a darker band under the icon so the words never sit on art.
+      const p = slotParts(s.x, s.y, s.size, s.label.length);
+      this.back.fillStyle(0x090807, 0.92);
+      this.back.fillRect(p.strip.x, p.strip.y, p.strip.w, p.strip.h);
+    }
+    if (s.sprite !== '' && !this.mirror) {
+      // A hero's own attack art is dark: a lit stone plate with a soft pale core keeps it from vanishing (same lift as the sheet's tiles).
+      this.back.fillStyle(0x3a352c, 1);
+      this.back.fillRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2);
+      this.back.fillStyle(0x6b6254, 0.55);
+      this.back.fillRect(s.x + s.size * 0.15, s.y + s.size * 0.25, s.size * 0.7, s.size * 0.6);
+    }
+  }
+
+  /** Tracks ready flashes and the super-quiet window for one slot; returns its cooldown look. */
+  private trackLook(s: ActionSlot, i: number, now: number): ReturnType<typeof cooldownLook> {
+    const key = `${s.kind}:${String(s.cmd)}:${String(i)}`;
+    const prev = this.lastProgress.get(key);
+    if (prev !== undefined && prev < 1 && s.progress >= 1 && !s.disabled) this.flashStart.set(key, now);
+    if (!this.mirror && prev !== undefined && prev >= 1 && s.progress < 1 && !s.disabled && s.kind === 'super') this.superQuietUntil = now + TIP_SUPER_QUIET_MS;
+    this.lastProgress.set(key, s.progress);
+    const started = this.flashStart.get(key);
+    return cooldownLook(s.progress, s.disabled, s.x, s.y, s.size, started === undefined ? -1 : now - started, this.reduced);
+  }
+
+  private drawSlotFrame(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (this.styled) {
+      const ready = s.progress >= 1 && !s.disabled;
+      const edge = this.dressed() ? mute(s.element !== undefined ? (ELEMENT_TINT[s.element] ?? 0xffffff) : KIND_TINT[s.kind], 0.5, 0.75) : readyEdge(s.element);
+      g.lineStyle(s.highlight ? 3 : this.dressed() ? 2 : 1, s.highlight ? CAPTURE_READY_COLOR : ready ? edge : 0x2e2c29, 1);
+      g.strokeRoundedRect(s.x + 1, s.y + 1, s.size - 2, s.size - 2, 2);
+    } else {
+      g.lineStyle(s.highlight ? 3 : 1, s.highlight ? CAPTURE_READY_COLOR : 0x000000, 1);
+      g.strokeRect(s.x, s.y, s.size, s.size);
+    }
+  }
+
+  private drawSuperGlow(g: Phaser.GameObjects.Graphics, s: ActionSlot, now: number): void {
+    // r31: a full Super breathes a gold glow round its box (steady with reduced motion), so ready reads next to Dash and Guard.
+    if (s.kind === 'super' && s.progress >= 1 && !s.disabled) {
+      const br = readyGlow(now, this.reduced);
+      // qa-r32: a steady, solid gold rim (always on, so it reads in any still) under the breathing halo, plus a stronger wash.
+      for (const [grow, a] of [[8, 0.14], [5, 0.26], [3, 0.4]] as const) {
+        g.lineStyle(2, 0xffe28a, a * br).strokeRect(s.x - grow, s.y - grow, s.size + grow * 2, s.size + grow * 2);
+      }
+      g.lineStyle(3, 0xffd966, 0.95).strokeRect(s.x - 1, s.y - 1, s.size + 2, s.size + 2);
+      g.fillStyle(0xffe28a, 0.2 * br).fillRect(s.x, s.y, s.size, s.size);
+    }
+  }
+
+  private drawBadge(g: Phaser.GameObjects.Graphics, s: ActionSlot): void {
+    if (this.dressed() && s.label !== '') {
+      const b = slotParts(s.x, s.y, s.size, s.label.length).badge;
+      g.fillStyle(0x0a0806, 0.9);
+      g.fillRoundedRect(b.x, b.y, b.w, b.h, 3);
+      g.lineStyle(1, 0x6b6558, 0.9);
+      g.strokeRoundedRect(b.x, b.y, b.w, b.h, 3);
+    } else if (!this.mirror && s.label !== '') {
+      // A dark badge under the key so the number reads on any icon.
+      g.fillStyle(0x0a0806, 0.82);
+      g.fillRect(s.x + 2, s.y + 2, Math.max(18, s.label.length * 11 + 8), 20);
     }
   }
 
