@@ -5,6 +5,7 @@ added: 2026-11-12
 
 Status (2026-11-27 triage): dummy and trainingLaunch wiring merged (train-a2, 0c2a284c); remaining: input display, frame data, hitbox viewer, combo trainer.
 Status (2026-11-27 train-a3): pure panel model (reset, infinite meter, dummy behaviour rows) in src/game/app/training-panel-model.ts; menu wiring not started.
+Shipped (2026-11-28 input-display): the replay viewer's input display (input-display.ts, new live `sample()`) is mounted on the #training page showing your recent commands at 50 Hz; frame data, hitbox viewer and combo trainer remain.
 
 # Training mode
 

@@ -91,10 +91,14 @@ export interface InputDisplay {
   update(tick: number): void;
   /** Swaps in the replay's streams (or clears them). */
   setInputs(inputs: readonly [Rle, Rle] | undefined): void;
+  /** Live use (training): appends one 50 Hz tick of commands for both sides and shows the newest runs. */
+  sample(cmds: readonly [number, number]): void;
   setVisible(visible: boolean): void;
 }
 
 const ROWS = 6;
+/** Run entries kept per side in live use; older ones are dropped. */
+const LIVE_RUNS = 32;
 
 export function createInputDisplay(): InputDisplay {
   const root = el('div');
@@ -113,6 +117,8 @@ export function createInputDisplay(): InputDisplay {
     root.append(col);
     return list;
   });
+
+  let liveRle: [number[], number[]] | undefined;
 
   const render = (): void => {
     if (root.hidden) return;
@@ -135,17 +141,34 @@ export function createInputDisplay(): InputDisplay {
     });
   };
 
+  const update = (tick: number): void => {
+    tickNow = tick;
+    render();
+  };
+
   return {
     root,
-    update: (tick) => {
-      tickNow = tick;
-      render();
-    },
+    update,
     setInputs: (next) => {
       inputs = next;
       tickNow = 0;
       for (const l of lists) delete l.dataset['key'];
       render();
+    },
+    sample: (cmds) => {
+      if (!liveRle || inputs !== liveRle) liveRle = [[], []];
+      inputs = liveRle;
+      const live: number[][] = liveRle;
+      live.forEach((rle, side) => {
+        const cmd = cmds[side as 0 | 1];
+        if (rle.length >= 2 && rle[rle.length - 2] === cmd) rle[rle.length - 1] = (rle[rle.length - 1] as number) + 1;
+        else {
+          rle.push(cmd, 1);
+          if (rle.length > LIVE_RUNS * 2) rle.splice(0, 2);
+        }
+      });
+      const sum = (rle: number[]): number => rle.reduce((n, v, i) => (i % 2 === 1 ? n + v : n), 0);
+      update(Math.max(sum(live[0] as number[]), sum(live[1] as number[])));
     },
     setVisible: (visible) => {
       root.hidden = !visible;

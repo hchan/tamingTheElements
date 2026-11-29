@@ -1,5 +1,7 @@
 import { el } from '@ui/dom';
 import { getBindings } from '../platform/input/bindings';
+import { commandFromHeld } from '../input/key-map';
+import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { trainingPanel } from './training-panel-view';
@@ -74,7 +76,11 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
   keys.dataset['empty'] = 'true';
   display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
 
-  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, back);
+  // Recent-commands history of your fighter (left) beside the dummy (right, idle), sampled at the sim's 50 Hz.
+  const history = createInputDisplay();
+  history.root.classList.add('trainingHistory');
+
+  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, back);
 
   const held = new Set<string>();
   const show = (): void => {
@@ -98,6 +104,9 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
   doc.addEventListener('keydown', down);
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
+  const sampler = setInterval(() => {
+    history.sample([commandFromHeld(getBindings(), held, true, true), 0]);
+  }, 20);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);
   let disposed = false;
@@ -113,6 +122,7 @@ export function createTrainingPage(doc: Document = document, runner?: TrainingRu
     root,
     dispose: () => {
       disposed = true;
+      clearInterval(sampler);
       session = undefined;
       match?.stop();
       doc.removeEventListener('keydown', down);

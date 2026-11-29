@@ -52,3 +52,10 @@
 #trainingInputKeys[data-empty='true'] {
   opacity: 0.5;
 }
+
+/* Recent-commands history (the replay viewer's input display, mounted in the page flow instead of fixed to the screen). */
+#menu .trainingPage #inputDisplay {
+  position: static;
+  width: min(360px, 90vw);
+  padding: 0;
+}
