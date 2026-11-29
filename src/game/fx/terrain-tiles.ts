@@ -42,7 +42,17 @@ export function tileGrid(stage: number, seed: number, cols: number, rows: number
  * edge colour is laid over the painted floor, flattening its light and dark. 1 / 0 leave a stage as painted.
  */
 export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
-export const FLOOR_VEIL_ALPHA: readonly number[] = [0, 0, 0, 0.32];
+export const FLOOR_VEIL_ALPHA: readonly number[] = [0, 0, 0, 0.5];
+/** Patch border strength (alpha at the patch edge) and fade width (px) of the border atlas (terrain-floor.ts); picked from the tuning shots. */
+export const BORDER_STRENGTH = 0.34;
+export const BORDER_FADE = 14;
+
+/**
+ * Shot-only overrides (tests/e2e/arcade-floor-contrast-shots.spec.ts), read each frame in dev/test builds only:
+ * `veil` replaces the stage veil alpha, `border: false` hides the patch border layer.
+ */
+export interface TerrainTune { veil?: number; border?: boolean }
+
 export const tileDetailAlpha = (stage: number): number => TILE_DETAIL_ALPHA[stage - 1] ?? 1;
 export const floorVeilAlpha = (stage: number): number => FLOOR_VEIL_ALPHA[stage - 1] ?? 0;
 
