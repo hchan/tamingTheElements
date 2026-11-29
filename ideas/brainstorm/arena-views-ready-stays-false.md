@@ -14,3 +14,7 @@ Found by the headless-fixed-tick-shots builder (branch worktree-agent-ab0ca61ee2
 Plan: reproduce with one headless run (record `scene.scene.isActive(HUD_SCENE)`, `arcadeHud()`, `rounds()`); check `git log -5 -- src/game/scenes/Hud.ts src/game/scenes/arena-probe.ts`; fix with a test that fails without it, or record the evidence if environmental. Then unblock the owed hit-burst shots in ideas/brainstorm/headless-screenshot-followups.md.
 
 Files: src/game/scenes/arena-probe.ts, src/game/scenes/Hud.ts, a test.
+
+## Extra evidence (2026-11-29)
+
+Curomo vs Pax Arcade start (e2e-curomo-arcade-arena-never-ready) also times out waiting for the arena to become ready, on both the PC and the Mac, and the same on unmodified main. Same symptom, likely same cause; no separate idea filed.
