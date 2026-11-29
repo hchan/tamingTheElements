@@ -80,19 +80,20 @@ export function parseResults(json: unknown): Results {
   const failed: TestRef[] = [];
   const flaky: TestRef[] = [];
   let passed = 0;
-  const walk = (s: PwSuite, file: string): void => {
+  const walk = (s: PwSuite, file: string, path: readonly string[]): void => {
     const f = s.file ?? file;
     for (const spec of Array.isArray(s.specs) ? s.specs : []) {
-      const ref = { file: spec.file ?? f, title: spec.title ?? '' };
+      // Full title (describe path + spec title): the same spec title under two describes is two reds, not one.
+      const ref = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
       const statuses = (spec.tests ?? []).map((t) => t.status);
       if (statuses.includes('unexpected')) failed.push(ref);
       else if (statuses.includes('flaky')) flaky.push(ref);
       else if (statuses.includes('expected')) passed++;
     }
-    for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f);
+    for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f, c.title && c.title !== f && c.title !== c.file ? [...path, c.title] : path);
   };
   const root = (json ?? {}) as PwSuite & { stats?: { skipped?: unknown } };
-  for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '');
+  for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '', []);
   const sk = root.stats?.skipped;
   return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0 };
 }

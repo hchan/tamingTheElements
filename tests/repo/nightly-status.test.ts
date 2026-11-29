@@ -27,8 +27,8 @@ describe('parseResults', () => {
   it('reads green, red and flaky specs (nested suites)', () => {
     const r = parseResults(json([spec('a.spec.ts', 'ok', 'expected'), spec('b.spec.ts', 'bad', 'unexpected'), spec('c.spec.ts', 'wobbly', 'flaky'), spec('d.spec.ts', 'skip', 'skipped')]));
     expect(r.passed).toBe(1);
-    expect(r.failed).toEqual([{ file: 'b.spec.ts', title: 'bad' }]);
-    expect(r.flaky).toEqual([{ file: 'c.spec.ts', title: 'wobbly' }]);
+    expect(r.failed).toEqual([{ file: 'b.spec.ts', title: 'inner > bad' }]);
+    expect(r.flaky).toEqual([{ file: 'c.spec.ts', title: 'inner > wobbly' }]);
   });
   it('tolerates garbage', () => {
     expect(parseResults(null)).toEqual({ passed: 0, failed: [], flaky: [], skipped: 0 });
@@ -104,6 +104,17 @@ describe('misc', () => {
     for (let i = 0; i < HISTORY_MAX + 5; i++) h = appendHistory(h, pendingStatus(SHA, `raw-${String(i)}`, 's'));
     expect(h).toHaveLength(HISTORY_MAX);
     expect(h[h.length - 1]).toContain(`raw-${String(HISTORY_MAX + 4)}`);
+  });
+});
+
+describe('failed list covers every failed test', () => {
+  const t = (title: string): unknown => ({ title, file: 'w.spec.ts', tests: [{ status: 'unexpected' }] });
+  const report = { suites: [{ title: 'w.spec.ts', file: 'w.spec.ts', suites: [{ title: 'rain', specs: [t('shows help')] }, { title: 'snow', specs: [t('shows help')] }] }] };
+  it('keeps the same spec title under two describes as two entries', () => {
+    const r = parseResults(report);
+    expect(r.failed.map((f) => f.title)).toEqual(['rain > shows help', 'snow > shows help']);
+    const s = finishStatus(pendingStatus(SHA, 'r', '2026-11-19T22:00:00Z'), 1, r, [], '2026-11-19T23:00:00Z', 'PC', undefined);
+    expect(s.failed).toHaveLength(s.counts?.failed ?? -1);
   });
 });
 
