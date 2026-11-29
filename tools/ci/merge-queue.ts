@@ -95,6 +95,14 @@ export function parseArgs(argv: readonly string[]): Args | undefined {
   return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix, allowStale };
 }
 
+export const EXIT_HEAD_NOT_MAIN = 7;
+
+/** Refusal text when the checkout the queue merges into is not on `main` (undefined when fine; `head` is empty when detached). */
+export function headNotMainMessage(head: string): string | undefined {
+  if (head === 'main') return undefined;
+  return `merge:queue: refusing to merge: HEAD is ${head === '' ? 'detached' : `'${head}'`}, not 'main' (the queue merges into the checked-out branch). Check out main in the main checkout; the branch is untouched.`;
+}
+
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
 const pgrep = (): string => spawnSync('pgrep', ['-fl', 'tools/ci/gate.ts'], { encoding: 'utf8' }).stdout ?? '';
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
@@ -104,6 +112,11 @@ async function main(): Promise<number> {
   if (!args) {
     console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
     return 2;
+  }
+  const headMsg = headNotMainMessage(spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim());
+  if (headMsg) {
+    console.error(headMsg);
+    return EXIT_HEAD_NOT_MAIN;
   }
   const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
   const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeLocked(args));
