@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 sim: no
 size: S
@@ -14,3 +14,7 @@ Found by the headless-fixed-tick-shots builder (branch worktree-agent-ab0ca61ee2
 Plan: reproduce with one headless run (record `scene.scene.isActive(HUD_SCENE)`, `arcadeHud()`, `rounds()`); check `git log -5 -- src/game/scenes/Hud.ts src/game/scenes/arena-probe.ts`; fix with a test that fails without it, or record the evidence if environmental. Then unblock the owed hit-burst shots in ideas/brainstorm/headless-screenshot-followups.md.
 
 Files: src/game/scenes/arena-probe.ts, src/game/scenes/Hud.ts, a test.
+
+## Resolution (2026-11-29)
+
+Cause: an import cycle across Vite chunks (weather-view -> ambient-weather-view -> ambient-overlays-view -> weather-view). `ambient-overlays.ts` destructured `LAYERS` at module load, while it was still uninitialised, so the chunk threw `r is not iterable`, the round-view chain never mounted and `viewsReady()` stayed false. Introduced by dynamic-weather-phase1 (d19ee92ea), which made ambient-weather-view import ambient-overlays-view. Fix: `OVERLAY_LAYERS` reads the layers lazily (getters). Test: `src/game/fx/ambient-overlays-cycle.test.ts`.
