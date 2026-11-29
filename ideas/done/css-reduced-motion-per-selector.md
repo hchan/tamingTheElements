@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -11,4 +11,4 @@ Files: `tests/repo/css-reduced-motion.test.ts`, `src/ui/styles/guide.css` (real 
 
 Acceptance: test green; re-adding an unguarded selector turns it red; css-size test, eslint, typecheck green.
 
-Status: built 2026-11-28 (css-reduced-motion-per-selector), awaiting merge.
+Progress: built and merged to main as 07b389df8 (2026-11-28); selector-level test and guide.css preview selectors in place. Verified 2026-11-29.
