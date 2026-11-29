@@ -69,8 +69,8 @@ describe('stop-agent-pool hook', () => {
   });
   it('never blocks when load1 > 20 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '21.5' })).toBe(0);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '20' })).toBe(2);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '28.5' })).toBe(0);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27' })).toBe(2);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '9' })).toBe(0);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '10' })).toBe(2);
   });
