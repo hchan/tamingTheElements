@@ -88,6 +88,16 @@ describe('lobby chat dock', () => {
     expect(lines()).toHaveLength(0);
   });
 
+  it('sends no chat frame before a match exists (pre-match lobby chat is backend-blocked)', () => {
+    dock.sync(st({ hosted: hosted(true) }));
+    expect(q('chatDock').hidden).toBe(true);
+    dock.chat.setPrefs({ ...dock.chat.prefs(), chatOn: true });
+    (q('chatInput') as HTMLInputElement).value = 'hello';
+    q('chatInput').dispatchEvent(new Event('input'));
+    q('chatSend').click();
+    expect(a.sent).toEqual([]);
+  });
+
   it('uses no forbidden player words', () => {
     dock.sync(st({ match }));
     expect(parent.textContent).not.toMatch(FORBIDDEN);
