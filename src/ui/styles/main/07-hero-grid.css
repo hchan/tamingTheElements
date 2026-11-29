@@ -271,6 +271,34 @@
   outline: 3px solid var(--color-focus);
   outline-offset: -3px;
 }
+.heroPractise {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0.25em 0;
+  padding: 0.25em 1em;
+  font: inherit;
+  font-size: 0.85em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #34344f;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.heroPractise:hover {
+  background: #4a4a70;
+}
+.heroPractise:active {
+  background: #25253a;
+}
+.heroPractise:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
 .heroAbilities {
   display: flex;
   flex-direction: column;
