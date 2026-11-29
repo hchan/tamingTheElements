@@ -30,3 +30,5 @@ Already in place (not redone): `tests/repo/sim-perf.test.ts` (ms/tick bound 0.5,
 
 Next slices: (1) headless Chromium per-scene frame time via the perf spec across arena/menu/world-tour scenes (PC router); (2) per-frame allocation
 in src/game via CDP heap sampling; (3) particle and filter counts per scene.
+
+Progress (2026-11-28, ideas hygiene): b7df32c7c shipped sim measurements only. Remains: per-scene frame time, allocation sampling, particle and filter counts.

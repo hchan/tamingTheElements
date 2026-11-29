@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -12,3 +12,5 @@ Damage payoff (28 of 321 HP in 30 ticks) is covered by super-damage-share (sim b
 ## Findings (2026-11-28, WP super-portrait-edge-feather)
 
 Tried a Phaser 4 mask filter (feathered frame edge) on the portrait and compared before/after at the same stepped tick (manual=1, seed 7, fiara-less default cast, 20x3 zoom crops in .scratch/spef/crop3x-*.png, builder worktree). The portrait is a faint dark silhouette on the banner; no frame edge is visible before the change and the mask made no visibly softer edge. Mask reverted. Any remaining hard line is the art matte (see qa-r48-findings), not the frame: see super-portrait-matte-art. No renderer fix needed.
+
+Shipped: a3a81fa41 Merge Record portrait feather finding, no mask (super-portrait-edge-feather)

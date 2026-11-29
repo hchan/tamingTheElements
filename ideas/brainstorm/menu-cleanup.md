@@ -28,3 +28,5 @@ To do: audit every menu screen at 360 px and desktop, decide a simple hierarchy 
 - WP MENU-D (Play): the Play screen intro is now the exported `TOUR_INTRO` in src/ui/screens/tour.ts; a dom test in tour.dom.test.ts pins it (one line, 100 characters or fewer, no mode words). Still open: B hero panel always shown.
 
 Status: MENU-A/D/E done (main, Play, Help, Online intros); remaining: Versus hero panel (B) and density audit. (triaged 2026-11-27)
+
+Progress (2026-11-28, ideas hygiene): 085c516e1 shipped MENU-A/D/E intros. Remains: Versus hero panel (B) and density audit.

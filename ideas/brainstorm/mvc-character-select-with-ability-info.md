@@ -26,3 +26,5 @@ Done: the hero panel now has a Size stat (`1x`, `1.5x`, `0.7x`) from `data/size`
 Status: grid, ability panel and Size stat shipped; remaining: lock-in animation and sound, random pick, online-versus selects. (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): ef59aef8a shipped the grid, ability panel and Size stat. Remains: lock-in animation and sound, random pick, online-versus selects.

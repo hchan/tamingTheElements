@@ -14,3 +14,5 @@ bench chips with portraits, compact tag pill, white chip-drain trail), crowd ban
 Open: the arena crowd band is terrain-owned (only covered by a scrim); bars do not mirror fill direction; Classic HUD untouched.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 6b1210365 shipped the slim HUD and action bar. Remains: terrain crowd band, bar fill mirroring, Classic HUD.

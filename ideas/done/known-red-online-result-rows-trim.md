@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -19,3 +19,5 @@ no
 
 ## Shared files
 `tools/ci/known-red.json` (shared; one agent at a time).
+
+Shipped: 0097d66d7 Merge Merge Trim online-result known-red rows (known-red-online-result-rows-trim)

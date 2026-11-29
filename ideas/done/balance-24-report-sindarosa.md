@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -25,3 +25,5 @@ Method: sindarosa vs each of the other 23 heroes (`--roster full`, arcade, `runP
 - Hard: the low result reproduces (1v1 22.8, 2v2 32.1, both within 1 SE of the report), but Hard is a wide tuning surface for nearly all heroes (23 of 24 outside 45-55 in 1v1 Hard), so it is a Hard-AI spread problem, not a sindarosa one (see balance-24-report-hard-ai-spread).
 - Recommended action: no sindarosa retune; no SIM_VERSION bump or golden/baseline re-record. Close the Normal outlier as noise; fold the Hard result into the hard-ai-spread idea.
 - Caveat: SIM_VERSION moved 122 -> 123 between the report and this run, so the comparison is not strictly like for like; it agrees anyway.
+
+Shipped: 5cf23a455 Merge Sindarosa balance re-measure verdict (balance-24-report-sindarosa)

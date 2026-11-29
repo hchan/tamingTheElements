@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 ---
 
@@ -26,3 +26,5 @@ From [docs/BALANCE-24-REPORT.md](../../docs/BALANCE-24-REPORT.md) (seed 41, 8 se
 - Normal: 45.9 and 47.1 are within 1.6 SE of 50 and inside the standing bounds (1v1 .40-.60, 2v2 .35-.65): noise-level, not an outlier.
 - Hard: the high rate reproduces on fresh seeds (73.9, 82.3, both many SE above 50). It is a Hard-AI effect, and the report already shows Hard as a separate wide tuning surface (hyalia 17 to pax 83), so treenoc is one of many there.
 - Recommended action: no retune of treenoc. Close the Normal outlier. Handle the Hard spread in [balance-24-report-hard-ai-spread](balance-24-report-hard-ai-spread.md) (AI-level tuning, not hero stats).
+
+Shipped: 7757bceb2 Merge Treenoc balance re-measure verdict (balance-24-report-treenoc)

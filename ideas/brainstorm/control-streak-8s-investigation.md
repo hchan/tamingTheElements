@@ -77,3 +77,5 @@ combo stun cap 72, Snag root 60, Snag immune 75.
   threshold: **36 ticks** (half the cap). It bounds a streak to about 36 + 60 = 96 game ticks (-27 % from 132). A threshold of about 20 would
   also bring the Snag streaks down to the 79 of non-Snag streaks, at the cost of denying most Snags after a hit chain; start at 36, tune after
   the S2 re-measure with this harness.
+
+Progress (2026-11-28, ideas hygiene): 22082d26a shipped the measurements and harness. Remains: the fix itself (count root ticks in combo stun total, threshold 36 ticks) as a sim slice, then re-measure.

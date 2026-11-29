@@ -14,3 +14,5 @@ Follow-up from ability-audit (static graphics pass, docs/ABILITY-AUDIT.md). Grou
 - Open: a true wind-up before the hit needs a sim delay (SIM_VERSION bump); screenshots of the boosted sprites on the other floors (only the void floor was shot).
 
 Status: slices 1-2 shipped (danger-view.ts, Chaos halo); open: sim wind-up delay (SIM_VERSION bump) and halo screenshots on other floors (triaged 2026-11-27)
+
+Progress (2026-11-28, ideas hygiene): 58e399448 shipped slices 1-2 (danger outline, Chaos halo). Remains: sim wind-up delay (SIM_VERSION bump), halo screenshots on non-void floors.

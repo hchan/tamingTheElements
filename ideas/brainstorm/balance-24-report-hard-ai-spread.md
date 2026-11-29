@@ -33,3 +33,5 @@ Holds. The Hard-AI spread is real and not seed noise.
   agent mishandles those kits (tools/sim ability-usage / style-summary), and (2) only if Normal and player-facing balance are the goal,
   leave heroes alone. Any change needs a SIM_VERSION bump and golden/baseline re-record with a stated reason. Owner-gated for released heroes.
 - Not done here: no second ai-level (4) point and no stalemate recount.
+
+Progress (2026-11-28, ideas hygiene): 9952b390c shipped the re-measure verdict (spread is real, r=0.98). Remains: AI-level-5 behaviour review of the extreme heroes; no retune from this evidence.

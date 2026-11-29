@@ -15,3 +15,5 @@ Source: [snag-trap-and-team-modes-findings.md](../in-progress/snag-trap-and-team
 Progress note 2026-11-20: `tools/sim/fun-metrics.ts` now counts `koTags` (a `tagIn` whose `from` hero had a `died` event this round); `fun-report.ts` prints forced/voluntary; reducer test added. The AI-overuse judgement (cooldown, meter cost, bench recovery) still needs a harness run and is left open.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 2e780c35a shipped the forced vs voluntary metric. Remains: AI-overuse judgement via a harness run.

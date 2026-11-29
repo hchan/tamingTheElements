@@ -11,3 +11,5 @@ added: 2026-11-11
 - Delete duplicate project memory files now that `ideas/` holds the content (owner has not answered).
 - Clean stale agent worktrees: agent-aeb6b63a95f3b52f9, agent-a62cdc7d8477edbf4, agent-ade3ba6ffbb851b79, agent-abae408bc9be42aaa.
 - repo-score run after each commit batch (Docs and Port progress not yet scored).
+
+Progress (2026-11-28, ideas hygiene): 38493d4f9 only edited a bullet. Backlog items remain open.

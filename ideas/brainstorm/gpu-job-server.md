@@ -34,3 +34,5 @@ decisions below are the durable copy).
 4. Later: e2e through `cpu-short` / `cpu-full`; a `cpu` group for measure routes.
 
 Status: WP1 repo side shipped (tools/gpu-queue/ctl.py, gpu:* scripts, 333b14df); remaining: PC install, live smoke, one week use, flip hook, delete run-queue.sh. (triaged 2026-11-27)
+
+Progress (2026-11-28, ideas hygiene): 333b14df5 shipped the repo side (art rules, rigs). Remains: PC install, live smoke, one week use, flip hook, delete run-queue.sh.

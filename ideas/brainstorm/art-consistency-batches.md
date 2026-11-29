@@ -10,3 +10,5 @@ Owner directive: make the other heroes, environment art and ability sprites matc
 Status: batches 1-3 shipped (rig-gen scripts); later heroes and environments/abilities remain, art-director gated (triaged 2026-11-27)
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 3838f3e8d shipped grimmer ability fx. Remains: later heroes, environments and further ability sprites, art-director gated.

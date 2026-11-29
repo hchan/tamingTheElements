@@ -20,3 +20,5 @@ Second slice (2026-11-13): the crowd reacts to hits (short hop), supers (longer)
 Add: more parallax layers, ambient props and per-element hazards across stages (see ../done/stage-selection-hazards.md; hazards that touch the sim need a SIM_VERSION bump). Size M to L. GPU-suitable: yes for layer art. Owner-gated: no.
 
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
+
+Progress (2026-11-28, ideas hygiene): 9da6bd0b7 shipped the Arcade stage backdrop and crowds. Remains: more parallax layers, ambient props, per-element hazards.
