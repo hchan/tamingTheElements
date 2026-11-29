@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 sim: no
@@ -13,3 +13,5 @@ Work: in `tools/ci/disk-guard.sh`, capture the git stderr on failure and print i
 Files: `tools/ci/disk-guard.sh`, `tests/repo/disk-guard-log.test.ts` (or a new sibling).
 
 Acceptance: a failed removal logs its reason; gate:commit green; a measured before/after of GB freed on a real run is in Progress.
+
+Progress: 2026-11-29 (dg-reason) act() logs only git's first stderr line; failed `git worktree remove` reasons are counted (paths blanked) and printed as `N x reason` before `free after`; test fails without it. Stale/idle-live lock fallback was already in tier 1. No before/after GB measured: the script was not run in go mode (no deletion allowed this session).

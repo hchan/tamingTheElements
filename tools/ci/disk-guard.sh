@@ -17,7 +17,8 @@
 # audio/weights, audio/.venv, sdvenv. Rate log: ~/claudetmp/disk-log.tsv (epoch, free GB).
 # Trend log: one line per run appended to DISK_GUARD_LOG (default ~/Library/Logs/dev.tte.disk-guard.log):
 #   <ISO UTC time> free=<N>G used=<N>% worktrees_removed=<N>
-# A failed action prints `FAILED: <what> (exit N): <error text>` (git's own message: locked, dirty, ...).
+# A failed action prints `FAILED: <what> (exit N): <first error line>` (git's own message: locked, dirty, ...); failed
+# `git worktree remove` reasons are counted and printed as `N x <reason>` before `free after`.
 # Lock: `go` takes $HOME/claudetmp/disk-guard.lock (mkdir + pid); a second `go` prints one line and exits 0 at once.
 # Time limit: each tier body runs in a background subshell for at most DISK_GUARD_TIER_SEC (default 300) seconds;
 # past that it is killed, `tier N stalled` is logged and the next tier runs.
@@ -47,7 +48,8 @@ log_trend() {  # append this run's line; never let logging fail the guard
   trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
 }
 LOCKD=$HOME/claudetmp/disk-guard.lock; have_lock=0
-cleanup() { log_trend; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
+FAILF=$HOME/claudetmp/disk-guard.failed.$$
+cleanup() { log_trend; rm -f "$FAILF"; [ "$have_lock" = 1 ] && rm -rf "$LOCKD"; return 0; }
 trap cleanup EXIT
 trap 'exit 143' TERM INT
 TIER_SEC=${DISK_GUARD_TIER_SEC:-300}; RMF=$HOME/claudetmp/disk-guard.removed.$$
@@ -88,13 +90,20 @@ tier_done() {  # log this tier's elapsed seconds (stdout + trend log) and re-rea
   tier_n=""; [ "$MODE" = go ] && avail=$(free_gb)
   return 0
 }
+fail_summary() {  # one line per distinct worktree-remove failure reason, commonest first
+  [ -s "$FAILF" ] || return 0
+  echo "worktree remove failures by reason:"
+  sort "$FAILF" | uniq -c | sort -rn | sed 's/^ *\([0-9]*\) \(.*\)/  \1 x \2/'
+}
 act() {  # act <description> <command...>; on failure print WHY (the command's own error text)
   local d=$1 out rc; shift
   if [ "$MODE" = go ]; then
     out=$("$@" 2>&1); rc=$?
     if [ "$rc" = 0 ]; then echo "done: $d"; else
-      out=$(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)
+      out=$(printf '%s\n' "$out" | head -n 1 | cut -c1-300)  # git's first stderr line is the reason
       echo "FAILED: $d (exit $rc): ${out:-no error text}"
+      case "$d" in "git worktree remove "*)  # reason with quoted paths blanked, counted in the summary
+        printf '%s\n' "$(printf '%s' "${out:-no error text}" | sed "s/'[^']*'/PATH/g")" >> "$FAILF" 2>/dev/null;; esac
     fi
   else echo "would: $d"; fi
 }
@@ -112,7 +121,7 @@ lock_reason() {  # the lock line of worktree $1 after "locked" (a bare "locked" 
 lock_recent() { [ -n "$(find "$1" -mmin -"${LOCK_LIVE_MIN:-30}" -not -path '*/node_modules/*' -not -path '*/.git/*' -print -quit 2>/dev/null)" ]; }
 if [ "$MODE" = lockstate ]; then lock_state "${2:-}"; exit 0; fi  # test only
 # `disk-guard.sh try <description> <command...>` runs one action as in mode go (for the failure-message test).
-if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; exit 0; fi
+if [ "$MODE" = try ]; then MODE=go; shift; act "$@"; fail_summary; exit 0; fi
 if [ "$MODE" = go ]; then  # single instance
   mkdir -p "$(dirname "$LOCKD")" 2>/dev/null
   if ! mkdir "$LOCKD" 2>/dev/null; then
@@ -281,4 +290,4 @@ tier6() {
 }
 if tier_due 6 "$T6"; then run_body tier6; fi
 tier_done
-if [ "$MODE" = go ]; then echo "free after: $(free_gb)G (was ${avail}G)"; fi
+if [ "$MODE" = go ]; then fail_summary; echo "free after: $(free_gb)G (was ${avail}G)"; fi

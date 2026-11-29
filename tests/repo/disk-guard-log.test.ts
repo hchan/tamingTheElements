@@ -55,7 +55,14 @@ describe('disk-guard failure reasons', () => {
 
   it('prints the error text and exit code instead of a bare FAILED', () => {
     const out = run('git worktree remove /x', 'sh', '-c', 'echo "fatal: cannot remove a locked working tree" >&2; exit 128');
-    expect(out).toBe('FAILED: git worktree remove /x (exit 128): fatal: cannot remove a locked working tree\n');
+    expect(out).toContain('FAILED: git worktree remove /x (exit 128): fatal: cannot remove a locked working tree\n');
+  });
+
+  it('logs only the first stderr line and counts worktree-remove failures by reason', () => {
+    const out = run('git worktree remove /w (b)', 'sh', '-c', 'echo "fatal: \'/w\' contains modified files" >&2; echo "second line" >&2; exit 128');
+    expect(out).toContain("FAILED: git worktree remove /w (b) (exit 128): fatal: '/w' contains modified files\n");
+    expect(out).not.toContain('second line');
+    expect(out).toContain('worktree remove failures by reason:\n  1 x fatal: PATH contains modified files\n');
   });
 
   it('says so when the command gave no error text, and still prints done on success', () => {
