@@ -294,6 +294,10 @@ export interface TestHook {
   /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
   windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
+  /** Feeds the bench chips' support markers (test builds only; set while the Hud scene runs): raw events `{ tick, team, benchSlot, effect: heal|boost|cleanse, value }`. */
+  benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
+  /** Texts of the bench support number labels currently visible (test builds only). */
+  benchSupportLabels?: () => string[];
   /** Mounts a SpriteGPULayer rain of `count` quads over the arena (test builds only; frame-cost probe). */
   gpuLayer?: (count: number) => { count: number; setVisible(v: boolean): void; destroy(): void };
   state(): HookState;
