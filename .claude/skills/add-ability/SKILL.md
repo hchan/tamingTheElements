@@ -26,4 +26,4 @@ Add: $ARGUMENTS
 7. Balance: run `corepack pnpm balance:compare`; a baseline re-record is a user decision.
 8. Presentation (animation, sound) goes in `src/game/` only; cosmetic code never draws from sim RNG streams.
 9. Docs: `corepack pnpm docs:gen`, `CHANGELOG.md` (append-only), `docs/PARITY.md` if it touches legacy behaviour, `docs/REPO-MAP.md` if files were added.
-10. Run `corepack pnpm gate:commit`, then the `full-review` skill. Report results; leave changes uncommitted.
+10. Run `corepack pnpm gate:commit`, then the `full-review` workflow. Report results; leave changes uncommitted.

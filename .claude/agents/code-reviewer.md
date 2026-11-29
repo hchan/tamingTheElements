@@ -1,6 +1,6 @@
 ---
 name: code-reviewer
-description: Reviews TypeScript, config and script changes (src/, tools/, vite/vitest/eslint config, CI workflows) for correctness bugs, strict-typing holes, unnecessary complexity and missing tests. Use PROACTIVELY after non-doc code changes or when asked for a review. NOT for determinism-contract checks inside src/core (determinism-reviewer) and NOT for markdown-only changes (docs-reviewer).
+description: Reviews TypeScript, config and script changes (src/, tools/, vite/vitest/eslint config, CI workflows, Phaser scenes and DOM UI) for correctness bugs, strict-typing holes, unnecessary complexity and missing tests. Use PROACTIVELY after non-doc code changes or when asked for a review. NOT for determinism-contract checks inside src/core (determinism-reviewer) and NOT for markdown-only changes (docs-reviewer).
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -16,8 +16,9 @@ You review code changes for tamingTheElements (Phaser 4 + TypeScript strict + Vi
 5. Check tests: new behaviour has a test; legacy-behaviour tests follow the known-bug policy (`it.fails` tagged `// KNOWN-BUG:<slug>`); no skipped tests, no weakened lint, tsconfig or depcruise rules.
 6. Check simplicity and reuse: duplicated logic, dead code, needless abstraction, comments that restate the code instead of saying why.
 7. Check safety: no secrets, nothing reads or prints `war/WEB-INF/user.properties`, no deletion of `imgWorkArea/`, `visio/` or `tools/*.pl` without an approving work package, no new dependencies beyond those the work package names, no references to the system temp directory (scratch goes under the worktree `.scratch/`).
-8. If the change touches `src/core`, say so and recommend running determinism-reviewer; do not duplicate its checks.
-9. Where useful run read-only checks (`pnpm lint`, `pnpm typecheck`, `pnpm test`) and quote failures.
+8. Presentation and CI (`src/game`, `src/ui`, `.github`): scenes read sim views and interpolate, never mutate sim state, never feed Phaser `delta` into the fixed-step accumulator (`src/game/loop`); `src/core` must not import `phaser` (`corepack pnpm depcruise`); textures, listeners, tweens and timers are destroyed on scene shutdown (compare `tests/e2e/battle-teardown.spec.ts`); no per-frame allocation in update loops; WebGL failure shows an error; no `innerHTML` with data, controls reachable by keyboard, router validates hash values; workflows pin actions, set minimal `permissions:` and `timeout-minutes:`, avoid `pull_request_target`, keep non-trivial shell in `tools/`.
+9. If the change touches `src/core`, say so and recommend running determinism-reviewer; do not duplicate its checks.
+10. Where useful run read-only checks (`pnpm lint`, `pnpm typecheck`, `pnpm test`) and quote failures.
 
 ## Report format
 
