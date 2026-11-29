@@ -61,6 +61,23 @@ describe('nightly-fix prep failure reason', () => {
     expect(calls).toContain('git worktree remove --force --force /old/place');
     expect(status().blockers.join(' ')).not.toContain('could not prepare');
   });
+  const df = (gb: number): { code: number; stdout: string } => ({ code: 0, stdout: `Filesystem 1024-blocks Used Available Capacity Mounted\n/dev/x 1 1 ${String(Math.round(gb * 1048576))} 90% /\n` });
+  it('blocked: disk when free space stays under the floor after the disk guard', () => {
+    writeRed();
+    fix(wrap((l) => (l.startsWith('df ') ? df(12) : l.startsWith('bash tools/ci/disk-guard.sh') ? { code: 0 } : undefined)), false, {});
+    expect(calls).toContain('bash tools/ci/disk-guard.sh go');
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(false);
+    const b = status().blockers.join(' ');
+    expect(b).toContain('blocked: disk');
+    expect(b).not.toContain('could not prepare');
+  });
+  it('proceeds when the disk guard frees enough space', () => {
+    writeRed();
+    let n = 0;
+    fix(wrap((l) => (l.startsWith('df ') ? df(++n === 1 ? 12 : 40) : undefined)), false, {});
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(true);
+    expect(status().blockers.join(' ')).not.toContain('blocked: disk');
+  });
   it('removes a locked fix worktree (double --force)', () => {
     writeRed();
     fix(deps(), false, {});
