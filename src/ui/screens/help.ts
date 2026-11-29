@@ -39,6 +39,9 @@ export const HELP_LINKS: readonly HelpLink[] = [
   { label: 'About', route: 'about' },
 ];
 
+/** Small label above the page-link chips, so they read as a second group apart from the Jump to chips. */
+export const HELP_MORE_LABEL = 'More help';
+
 /** One plain line under the heading: what is here and how to read it. */
 export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
 
@@ -73,7 +76,7 @@ export function helpScreen(): Screen {
         }
         list.append(li);
       }
-      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
+      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
       cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), arenaSection());
