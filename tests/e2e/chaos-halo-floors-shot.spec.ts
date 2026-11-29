@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Chaos Bolt / Chaos Orb halo (SPRITE_BOOST in projectile-view.ts) was only shot on the void floor. The Eternal Void boss casts
 // both against a fire, water, earth and air hero, so the dark violet sprite is seen on each element's floor. Shots go to
@@ -17,7 +17,7 @@ for (const [element, hero] of FLOORS) {
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${hero}&foe=eternal-void`);
     await page.locator('#game canvas').waitFor();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate('window.__TTE__.arena.step(91, [0, 0])');
     const frames = (): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
     const dir = SHOT_DIR ?? info.outputDir;
