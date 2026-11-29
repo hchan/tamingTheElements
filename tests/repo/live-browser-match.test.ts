@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs, rateLines, summarizeRuns, summaryLine } from '../../tools/live-browser-match-lib';
+import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine } from '../../tools/live-browser-match-lib';
 import { LIVE_BROWSER_MAX_RUNS } from '../../tools/live-browser-match-constants';
 import { GRANT_FRAMES_PER_SEC } from '../../tools/live-match-constants';
 import type { RateSummary } from '../../tools/live-rate';
@@ -31,5 +31,11 @@ describe('live browser match helpers', () => {
     expect(mean.at(-1)).toMatch(/^WARN: .*150\/s grant/);
     const peak = rateLines(r(1, 1, 1), r(1, 1, 1), r(2, 100, GRANT_FRAMES_PER_SEC + 1));
     expect(peak.at(-1)).toContain('WARN');
+  });
+  it('formats a per-second session line with ticks stepped and never an address', () => {
+    expect(tickLine('A', { status: 'running', simTick: 150 }, { status: 'running', simTick: 100 }, 1000)).toBe('A session running: tick 150, stepped 50 in 1000 ms (50/s) (measurement)');
+    expect(tickLine('B', { status: 'waiting', simTick: 7 }, null, 0)).toContain('stepped 7');
+    expect(tickLine('B', null, null, 1000)).toBe('B session: none (measurement)');
+    expect(tickLine('A', { status: 's', simTick: 1 }, null, 1000)).not.toMatch(/https?:|wss?:|\./);
   });
 });
