@@ -20,9 +20,14 @@ export function parseRedFiles(output: string): string[] {
 export function redBlock(steps: readonly { name: string; out: string }[], max = 20): string {
   const files = new Set<string>();
   for (const s of steps) for (const f of parseRedFiles(s.out)) files.add(f);
+  const hints = new Set<string>();
+  for (const s of steps) for (const l of s.out.split('\n')) {
+    const m = /Orphan e2e specs \(.*touched-specs\.json/.exec(l.replace(ANSI, ''));
+    if (m) hints.add(m[0]);
+  }
   if (files.size === 0) return '';
   const all = [...files];
   const lines = all.slice(0, max).map((f) => `  ${f}`);
   if (all.length > max) lines.push(`  ... and ${all.length - max} more`);
-  return `RED:\n${lines.join('\n')}\n`;
+  return `RED:\n${lines.join('\n')}\n${[...hints].map((h) => `${h}\n`).join('')}`;
 }

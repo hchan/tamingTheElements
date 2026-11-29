@@ -247,6 +247,14 @@ export function orphanSpecs(allSpecs: string[], rules: Rules, srcFiles: string[]
   return allSpecs.filter((s) => !reached.has(s)).sort();
 }
 
+export const maxOrphans = 5;
+
+/** One-line failure text naming each orphan spec and where to map it; empty when within the limit. */
+export function orphanMessage(orphans: string[], max = maxOrphans): string {
+  if (orphans.length <= max) return '';
+  return `Orphan e2e specs (${String(orphans.length)} > max ${String(max)}): ${orphans.join(', ')}. Map them in tools/ci/touched-specs.json (areas[].specs or broadAlways).`;
+}
+
 // ---- file helpers (I/O) ----
 
 export const rulesPath = 'tools/ci/touched-specs.json';
