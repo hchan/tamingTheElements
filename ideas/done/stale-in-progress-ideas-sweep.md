@@ -21,3 +21,5 @@ Related: [brainstorm-stale-sweep-2](../done/brainstorm-stale-sweep-2.md).
 ## Progress (2026-11-29)
 
 Swept: archon-board-ai and crowd-control-animations back to brainstorm; cc-animations-dot-hot-overlays and lavax-morblass-and-team-findings done; merge-a11y-series and merge-app-scene-tests still live (unmerged branches remain).
+- [merge-a11y-series](../in-progress/merge-a11y-series.md)
+- [merge-app-scene-tests](../done/merge-app-scene-tests.md)
