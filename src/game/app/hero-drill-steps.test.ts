@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ARCADE_SNAG_SLOT, characterId, getCharacter, SNAG_ABILITY } from '@core/index';
-import { SNAG_LESSON } from '@ui/screens/ability-lessons';
+import { ABILITY_LESSONS, SNAG_LESSON } from '@ui/screens/ability-lessons';
 import { ARCADE_RACES } from './arcade-pick';
 import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
+const titleCase = (id: string): string =>
+  id
+    .split('-')
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
 const hit = (ability: number): TutorialEvent => ({ kind: 'hit', ability });
 const SUPER: TutorialEvent = { kind: 'super' };
 /** Fake def indices: the slug is the ability id of the hero under test, 99 is the Snag rope hit. */
@@ -34,6 +39,36 @@ describe('hero drill steps', () => {
         steps.every((s) => s.scene === scene.stage),
         hero,
       ).toBe(true);
+    }
+  });
+
+  it('references only abilities in the hero kit', () => {
+    for (const hero of ARCADE_RACES) {
+      const kit = getCharacter(hero).abilities;
+      const snagSlot = ARCADE_SNAG_SLOT[hero];
+      const boxSteps = heroDrillSteps(hero).filter((s) => s.id !== 'super');
+      expect(boxSteps.length, hero).toBeGreaterThan(0);
+      const allowed = new Set<string>();
+      boxSteps.forEach((s, i) => {
+        const box = s.id === 'attack' ? 0 : 1;
+        expect(s.target, hero).toEqual({ kind: 'ability', which: box === 0 ? 'primary' : 'secondary' });
+        const abilityId = snagSlot === box ? 'snag' : kit[box];
+        expect(abilityId, `${hero} box ${String(box)} in kit`).toBeTruthy();
+        const lesson = snagSlot === box ? SNAG_LESSON : ABILITY_LESSONS.get(abilityId ?? '');
+        expect(lesson, `${hero} ${String(abilityId)} lesson`).toBeDefined();
+        expect(lesson?.abilityId, hero).toBe(abilityId);
+        expect(s.prompt, hero).toBe(`${lesson?.line ?? ''} Try: ${lesson?.tip ?? ''}`);
+        expect(s.title, hero).toBe(`Drill ${String(i + 1)}: ${snagSlot === box ? 'Snag' : titleCase(abilityId ?? '')}`);
+        allowed.add(abilityId ?? '');
+      });
+      // No step may carry the lesson text or title of an ability outside the kit.
+      for (const [id, lesson] of ABILITY_LESSONS) {
+        if (allowed.has(id) || id === 'snag') continue;
+        for (const s of boxSteps) {
+          expect(s.prompt, `${hero} step mentions ${id}`).not.toContain(lesson.line);
+          expect(s.title, `${hero} step mentions ${id}`).not.toContain(titleCase(id));
+        }
+      }
     }
   });
 
