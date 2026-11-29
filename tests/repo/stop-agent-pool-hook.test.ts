@@ -179,4 +179,16 @@ describe('stop-agent-pool hook', () => {
     rmSync(join(outRoot, 'proj', 's1', 'tasks', 'agent-a.output'));
     expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('ahead of origin/main');
   });
+  it('caps the ordered launches at pool:check --disk maxLaunch when disk is low', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const input = '{"session_id":"s1"}';
+    const low = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '5' });
+    expect(low.status).toBe(2);
+    expect(low.stderr).toContain('Launch 1 builders');
+    expect(low.stderr).toContain('launch at most 1');
+    expect(low.stderr).toContain('5 GB free');
+    const ok = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '500' });
+    expect(ok.stderr).toContain('Launch 9 builders');
+    expect(ok.stderr).not.toContain('launch at most');
+  });
 });
