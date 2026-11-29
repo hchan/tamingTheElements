@@ -105,7 +105,7 @@ describe('pool-check', () => {
   });
 
   it('--next honours front matter `sim: no` over a "src/core" mention, and `sim: yes` forces sim', () => {
-    const fm = (sim: string): string => `---\nstatus: idea\nadded: 2026-11-29\n${sim}\n---\n# x\n\nNo src/core, no golden; art-free.\n`;
+    const fm = (sim: string): string => `---\nstatus: idea\nadded: 2026-11-29\n${sim}\n---\n# x\n\nNo src/core, no golden.\n`;
     expect(classifyIdea(fm('sim: no | size: S | blocked-by: none'))).toBe('small');
     expect(classifyIdea(fm('sim: no'))).toBe('small');
     expect(classifyIdea(fm('sim: yes | size: S'))).toBe('sim');
