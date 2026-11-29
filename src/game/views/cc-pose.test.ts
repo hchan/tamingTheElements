@@ -35,6 +35,42 @@ describe('ccFamilyOf', () => {
   });
 });
 
+describe('roster24 stun styles', () => {
+  const HEAVY = ['brazgor', 'quarrak', 'abyssor', 'durrok', 'ouroth'];
+  const LIGHT = ['kindrel', 'nykra', 'glimmaw', 'umbrel', 'hyalia', 'zephra', 'vortigal'];
+  it('heavy heroes sway less and slower than light ones, all inside the bounds', () => {
+    for (const h of HEAVY) {
+      expect(ccStyleOf(h).amp).toBeLessThan(1);
+      expect(ccStyleOf(h).period).toBeGreaterThan(1);
+    }
+    for (const l of LIGHT) {
+      expect(ccStyleOf(l).amp).toBeGreaterThan(1);
+      expect(ccStyleOf(l).period).toBeLessThan(1);
+    }
+    for (const h of [...HEAVY, ...LIGHT]) {
+      for (const family of FAMILIES) {
+        for (let ms = 0; ms < 2000; ms += 41) {
+          const p = fresh();
+          applyCcPose(p, 'dazed', family, ccStyleOf(h), 1, ms, 1, 0, false);
+          expect(Math.abs(p.rot)).toBeLessThanOrEqual(CC_ROT_MAX);
+        }
+      }
+    }
+  });
+  it('a heavy hero tips less than a light one in a legged stagger', () => {
+    const peak = (sprite: string): number => {
+      let m = 0;
+      for (let ms = 0; ms < 2000; ms += 10) {
+        const p = fresh();
+        applyCcPose(p, 'stagger', 'legged', ccStyleOf(sprite), 1, ms, 1, 0, false);
+        m = Math.max(m, Math.abs(p.oy));
+      }
+      return m;
+    };
+    expect(peak('brazgor')).toBeLessThan(peak('kindrel'));
+  });
+});
+
 describe('applyCcPose bounds', () => {
   it('stays inside the bounds, never touches sx/sy, for every kind, family and age', () => {
     for (const style of [ccStyleOf('x'), loud]) {

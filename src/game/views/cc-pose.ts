@@ -37,6 +37,20 @@ export const CC_STYLE: Readonly<Record<string, Partial<CcStyle>>> = {
   ishimi: { extra: 1.5 },
   wispera: { extra: 1.3 },
   echo: { extra: 1.2 },
+  // Roster24 by baked body and hitbox (size.ts) and hp: heavy = big hitbox, 120+ hp, slow or armoured (short, slow sway);
+  // light = small or airy bodies (wide, quick sway). Nykra (kelpie), Kindrel (cub) and Glimmaw (anglerfish) are light-footed.
+  brazgor: { amp: 0.6, period: 1.3 },
+  quarrak: { amp: 0.6, period: 1.4 },
+  abyssor: { amp: 0.65, period: 1.3 },
+  durrok: { amp: 0.7, period: 1.2 },
+  ouroth: { amp: 0.75, period: 1.2 },
+  kindrel: { amp: 1.2, period: 0.85 },
+  nykra: { amp: 1.1, period: 0.9 },
+  glimmaw: { amp: 1.1, period: 0.9 },
+  umbrel: { amp: 1.1, period: 0.9, extra: 1.2 },
+  hyalia: { amp: 1.2, period: 0.85, extra: 1.3 },
+  zephra: { amp: 1.3, period: 0.75 },
+  vortigal: { amp: 1.2, period: 0.8 },
 };
 
 export function ccStyleOf(sprite: string): CcStyle {
