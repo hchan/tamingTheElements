@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: no | size: S | blocked-by: arcade-hud.ts claim (shared file)
 ---
@@ -11,3 +11,5 @@ Found by src/game/hud/hud-numbers.test.ts (`it.fails`, tag `KNOWN-BUG:clear-of-p
 Fix: in `clearOfPops` (src/game/hud/arcade-hud.ts), after the passes, if the number still overlaps an obstacle, lift it above the highest overlapping obstacle (like the existing no-room fallback). Then flip the `it.fails` to `it`. Needs the arcade-hud.ts claim.
 
 Progress 2026-11-28: fixed (lift-above pass after the 3 passes in clearOfPops); it.fails flipped to it; src/game/hud 482 tests green.
+
+Verified on main 2026-11-29: lift-above pass present in clearOfPops (src/game/hud/arcade-hud.ts); hud-numbers.test.ts multi-hit no-overlap test is a plain `it`. No new change; idea closed.
