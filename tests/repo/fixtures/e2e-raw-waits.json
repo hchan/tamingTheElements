@@ -108,8 +108,8 @@
     "expects": 36
   },
   "arcade.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 39
   },
@@ -222,8 +222,8 @@
     "expects": 2
   },
   "first-run-hint.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 19
   },
