@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { canReset, classifyBase, describeBase, shaReport, staleForkWarning } from '../../tools/ci/base-check';
+import { canReset, classifyBase, fixAction, describeBase, shaReport, staleForkWarning } from '../../tools/ci/base-check';
 
 describe('base-check', () => {
   it('shaReport always carries both shas and fails when a commit-free HEAD differs from main', () => {
@@ -38,6 +38,14 @@ describe('base-check', () => {
     expect(canReset(classifyBase(0, 7), true)).toBe(false);
     expect(canReset(classifyBase(1, 7), false)).toBe(false);
     expect(canReset(classifyBase(0, 0), false)).toBe(false);
+  });
+  it('fix resets a clean behind tree, rebases a clean diverged tree and refuses a dirty one', () => {
+    expect(fixAction(classifyBase(0, 7), false)).toBe('reset');
+    expect(fixAction(classifyBase(2, 7), false)).toBe('rebase');
+    expect(fixAction(classifyBase(2, 7), true)).toBe('none');
+    expect(fixAction(classifyBase(0, 7), true)).toBe('none');
+    expect(fixAction(classifyBase(0, 0), false)).toBe('none');
+    expect(fixAction(classifyBase(3, 0), false)).toBe('none');
   });
   it('the builder brief tells agents to run the base check', () => {
     expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('pnpm base:check --fix');
