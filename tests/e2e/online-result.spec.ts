@@ -4,6 +4,7 @@ import { type BrowserContext, expect, type Page, test, type WebSocketRoute } fro
 import { RelayCore, type RelayCtx, type RelayEvent, type RelayOptions, type Sender } from '../../src/core/relay';
 import { DISCONNECT_GRACE_MS } from '../../src/core/relay/constants';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { waitUp } from './support/wait-up';
 
 // ONLINE-RESULT-E2E (tests/e2e/online-quick.spec.ts is the setup-handshake sibling): two pages play a short online match to the end
 // against the in-repo RelayCore (behind a Playwright interception of a placeholder host, nothing leaves the machine). The game
@@ -34,18 +35,6 @@ function freePort(): Promise<number> {
       s.close(() => { resolve(port); });
     });
   });
-}
-
-async function waitUp(url: string): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`preview did not come up at ${url}`);
 }
 
 test.beforeAll(async () => {
@@ -141,6 +130,13 @@ async function startMatch(browser: import('@playwright/test').Browser, opts: { b
   return { rig, a, b };
 }
 
+/** Waits until the page's sim has advanced `n` ticks past now (polls `__TTE__.state().tick`, no fixed sleep). */
+async function runTicks(p: Page, n: number): Promise<void> {
+  const tick = (): Promise<number> => p.evaluate<number>(`window.__TTE__.state().tick`);
+  const start = await tick();
+  await expect.poll(tick, { timeout: 30_000, message: `sim advanced ${String(n)} ticks` }).toBeGreaterThanOrEqual(start + n);
+}
+
 async function pickAndReady(pages: Page[]): Promise<void> {
   for (const p of pages) {
     await expect(p.locator('#quickStatus')).toContainText('Opponent found', { timeout: 20_000 });
@@ -225,7 +221,7 @@ test('a dropped socket mid-match resumes the same match, with no second game', a
   const { rig, a, b } = await startMatch(browser);
 
   // Cut a's socket (close code 1006 on the page side) a moment into the match; the client redials by itself and resumes.
-  await new Promise((r) => setTimeout(r, 1500)); // let the match run before the drop
+  await runTicks(a, 75); // let the match run before the drop
   const route = rig.sender.routes.get('a');
   expect(route).toBeDefined();
   await route?.close({ code: 1006 });
@@ -257,9 +253,9 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
   const { rig, a, b } = await startMatch(browser);
   const setHidden = (hidden: boolean): Promise<unknown> =>
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
-  await new Promise((r) => setTimeout(r, 1000));
+  await runTicks(a, 50);
   await setHidden(true);
-  await new Promise((r) => setTimeout(r, 3000)); // estimate: well under the stall timeout
+  await runTicks(a, 150); // estimate: well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);
@@ -277,7 +273,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
 test('Opponent gone after the stall timeout: the remaining page stays ended on the no-winner line', async ({ browser }) => {
   test.setTimeout(240_000);
   const { rig, a, b } = await startMatch(browser);
-  await new Promise((r) => setTimeout(r, 1500)); // let the match run before the drop
+  await runTicks(a, 75); // let the match run before the drop
   await a.close();
   // Playwright may not report a page close to the route's onClose; tell the relay the socket closed (a repeat is a no-op, the record is already 'closed').
   await rig.core.handleClose('a', rig.ctx);
