@@ -1,4 +1,5 @@
 import { BLEND_FULL, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
+import type { LightPhase, LightSample } from '../fx/light-cycle';
 import type { Announcement } from '../a11y/announcer';
 
 /**
@@ -73,5 +74,27 @@ export function ambientHud(): (s: AmbientSample | undefined, castActive: boolean
   return (s, castActive, reducedMotion) => {
     if (!s) return { badge: undefined, line: undefined };
     return { badge: ambientBadge(s, castActive, reducedMotion), line: castActive ? undefined : announce(s.state) };
+  };
+}
+
+/** Badge word and announcer line per light phase (slice A of archon-light-dark-cycle). */
+export const LIGHT_WORDS: Readonly<Record<LightPhase, string>> = { day: 'DAY', night: 'NIGHT' };
+export const LIGHT_LINES: Readonly<Record<LightPhase, string>> = { day: 'Day breaks over the arena.', night: 'Night falls over the arena.' };
+
+/** The light badge: the phase named from the crossfade's midpoint on (the old one before it); static under reduced motion. */
+export function lightBadge(s: LightSample, castActive: boolean, reducedMotion: boolean): { label: string; alpha: number } | undefined {
+  if (castActive) return undefined;
+  const settled = reducedMotion || s.blend * 2 >= 1000;
+  const phase: LightPhase = settled ? s.phase : s.phase === 'day' ? 'night' : 'day';
+  return { label: LIGHT_WORDS[phase], alpha: 1 };
+}
+
+/** Speaks each flip of the phase; none for the opening day. */
+export function lightAnnouncer(): (phase: LightPhase) => Announcement | undefined {
+  let last: LightPhase = 'day';
+  return (phase) => {
+    if (phase === last) return undefined;
+    last = phase;
+    return { key: 'light', text: LIGHT_LINES[phase], important: false, low: true };
   };
 }

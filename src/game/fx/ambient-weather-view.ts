@@ -6,6 +6,7 @@ import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
 import { SKY_TINTS, TICK_MS } from './weather-fx';
+import { darkness, lightPhaseAt, lightTint, type LightSample } from './light-cycle';
 import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSample, type AmbientState } from './ambient-weather';
 
 /**
@@ -29,6 +30,8 @@ export const STATE_INTENSITY: Readonly<Record<AmbientState, number>> = {
 export const AMBIENT_SHARE = 0.6;
 /** Under the cast weather's sky tint (-0.75). */
 const SKY_DEPTH = -0.76;
+/** The day/night tint sits just under the ambient tint. */
+const LIGHT_DEPTH = -0.77;
 const ARENA_H = 720;
 const TALL_EXTRA = 2000;
 
@@ -101,6 +104,9 @@ export interface AmbientViewState {
   readonly weight: number;
   readonly tint: number;
   readonly emitters: number;
+  /** The day/night sample and the tint alpha drawn (0 outside the arcade views); presentation only. */
+  readonly light: LightSample | undefined;
+  readonly lightAlpha: number;
 }
 
 const states = new WeakMap<Phaser.Scene, () => AmbientViewState>();
@@ -112,13 +118,17 @@ export function ambientState(arena: Phaser.Scene): AmbientViewState | undefined 
 
 export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, seed: number, reduced: () => boolean): void {
   const sky = arena.add.graphics().setDepth(SKY_DEPTH);
+  const lightSky = arena.add.graphics().setDepth(LIGHT_DEPTH);
+  let lightKey = '';
+  let light: LightSample | undefined;
+  let lightAlpha = 0;
   const wp = createWeatherParticles(arena);
   const duck = new CastDuck();
   const fade = new PhaseFade();
   let held: { kind: number; base: number } | undefined;
   let drawnTick = view.tick;
   let sub = 0;
-  let last: Omit<AmbientViewState, 'emitters'> = { state: 'clear', prev: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
+  let last: Omit<AmbientViewState, 'emitters' | 'light' | 'lightAlpha'> = { state: 'clear', prev: 'clear', blend: BLEND_FULL, duck: BLEND_FULL, weight: 0, tint: 0 };
   let lastKey = '';
   let overlay: AmbientState = 'clear';
   // Edge-triggered so a manual set (tests) holds until the schedule's own state changes; retried until the overlay mounts.
@@ -136,6 +146,16 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const r = reduced();
     const active = !!ar && !!element && AMBIENT_STATES[element].length > 0;
     const f = fade.step(delta, active, r);
+    // Day/night tint: every match with an arcade view, whatever the stage; a cast weather does not hide it.
+    light = ar ? lightPhaseAt(seed, tick) : undefined;
+    const lt = light ? lightTint(darkness(light, r)) : { color: 0, alpha: 0 };
+    lightAlpha = lt.alpha;
+    const lk = light ? `${String(lt.color)}:${lt.alpha.toFixed(4)}` : '';
+    if (lk !== lightKey) {
+      lightKey = lk;
+      lightSky.clear();
+      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+    }
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
     if (ar && element && active) {
@@ -175,8 +195,9 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     setAmbientOverlay(arena, 'clear');
     wp.destroy();
     sky.destroy();
+    lightSky.destroy();
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);
-  states.set(arena, () => ({ ...last, emitters: wp.count() }));
+  states.set(arena, () => ({ ...last, emitters: wp.count(), light, lightAlpha }));
 }
