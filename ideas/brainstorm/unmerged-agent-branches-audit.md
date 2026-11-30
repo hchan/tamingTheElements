@@ -38,3 +38,17 @@ Audit of the 61 local worktree-agent-* branches not merged into main (full table
   `sh ~/claudetmp/mq-add.sh worktree-agent-ac170198d00c138c3 ""`
 - `worktree-agent-af1799fcf4a855a72`: idle auras: earth distinct from fire, dark dust pall halo and ochre seam (IA9). IA9 idle auras (earth vs fire, dust pall halo) not on main; idle-halo.ts absent; conflicts, rebase.
   `sh ~/claudetmp/mq-add.sh worktree-agent-af1799fcf4a855a72 ""`
+
+## Rebase pass (2026-11-29, re-apply attempt on current main)
+
+Tried the seven "needs a rebase" branches by `git diff main...<b>` and cherry-pick. Result: nothing left to port; the audit's "not on main" calls were stale.
+
+- `a0eb6397bf66c723a` (replay clock): already on main (`formatReplayClock` in replay-viewer.ts and its test). Cherry-pick conflicted only in the ideas file and would have duplicated the function. Done, branch can be dropped.
+- `a6118e8dd00d5cd44` (walk ease to stride): already on main (`settlePhase` in locomotion.ts, imported by pose-layer.ts). Done.
+- `a93cc8864de462ab4` (echo idle afterimage, IA10): already on main (`echoGhostDue` in idle-motif.ts, used by pose-layer.ts). Done.
+- `aad8861e844db4857` (procedural fx rake, rock, lure, hoof): already on main (`RAKE_SPRITE`, `LURE_SPRITE`, `lureOrb` in src/game/fx). Done.
+- `af1799fcf4a855a72` (idle auras, IA9): already on main (`idle-halo.ts` and its test exist). Done.
+- `aaf2418798d1ace1e` (backline support design): the support-* slice ideas already exist on main; only epic/in-progress wording differs. Nothing to port.
+- `a4c1edc62124b0061` (hero-sd tooling): partly on main (blockin.py, cut.py, briefs). Missing: `paint.py` (358 lines), `run-night.sh`, and a few blockin.py/test lines. Art tooling, owned by the art GPU session; left for it. Not sim-blocked.
+
+No src/core, golden or sim-data branch was among them. Remaining real work: only the hero-sd `paint.py` / `run-night.sh` delta (art session).
