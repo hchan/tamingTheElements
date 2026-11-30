@@ -1,3 +1,4 @@
+import { loadavg } from 'node:os';
 import type { Page } from '@playwright/test';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
@@ -44,7 +45,51 @@ export async function waitFor(page: Page, what: string, predicate: string, opts:
   }
 }
 
-/** Waits for the paused arena (scene Arena, views ready). */
+/** What the page reported when the arena wait timed out (any field may be absent when the page was busy or gone). */
+export interface ArenaFacts {
+  scene?: string;
+  hasArena?: boolean;
+  viewsReady?: boolean;
+  /** `arena.rounds()` was defined (the Arcade round view is mounted); false or absent in Classic, where it is legitimately undefined. */
+  roundsDefined?: boolean;
+}
+
+/**
+ * Pure: the one-line diagnosis appended to the arena timeout. `viewsReady` is `(!arcadeHud || rounds defined) && HUD scene active`,
+ * so when it is false and the rounds half is satisfied the HUD scene half is the one that never came up.
+ */
+export function arenaTimeoutDetail(load1: number, f: ArenaFacts): string {
+  const load = `load1=${Number.isFinite(load1) ? load1.toFixed(2) : '?'}`;
+  if (f.scene !== 'Arena') return `${load}; scene=${f.scene ?? 'unknown'} (arena scene never became active)`;
+  if (f.hasArena !== true) return `${load}; scene=Arena but __TTE__.arena missing`;
+  if (f.viewsReady === true) return `${load}; viewsReady=true (became ready after the timeout)`;
+  const half = f.roundsDefined === true ? 'HUD scene not active (rounds view is up)' : 'rounds view undefined (Arcade lazy views not mounted, or HUD scene not active in Classic)';
+  return `${load}; viewsReady=false: ${half}`;
+}
+
+const ARENA_FACTS = `(async () => { try { const t = window.__TTE__; const a = t && t.arena; const r = a ? await a.rounds() : undefined; return JSON.stringify({ scene: t && t.scene, hasArena: !!a, viewsReady: a ? a.viewsReady() : false, roundsDefined: r !== undefined }); } catch (e) { return '{}'; } })()`;
+
+async function arenaFacts(page: Page, ms = 2_000): Promise<ArenaFacts> {
+  try {
+    const guard = new Promise<string>((resolve) => {
+      setTimeout(() => {
+        resolve('{}');
+      }, ms).unref();
+    });
+    const raw = await Promise.race([page.evaluate<string>(ARENA_FACTS).catch(() => '{}'), guard]);
+    return JSON.parse(raw) as ArenaFacts;
+  } catch {
+    return {};
+  }
+}
+
+/** Waits for the paused arena (scene Arena, views ready); a timeout names the host load and which half of viewsReady was false. */
 export async function waitForArena(page: Page, opts: WaitOptions = {}): Promise<void> {
-  await waitFor(page, 'arena ready (scene Arena, views ready)', ARENA_READY, opts);
+  try {
+    await waitFor(page, 'arena ready (scene Arena, views ready)', ARENA_READY, opts);
+  } catch (cause) {
+    const detail = arenaTimeoutDetail(loadavg()[0] ?? Number.NaN, await arenaFacts(page));
+    const msg = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`${msg}\n  arena: ${detail}`, { cause });
+  }
 }
