@@ -10,6 +10,6 @@ paths:
 - Ordering is first come, first served. `--now`, `cancel --force`, pause, resume and reorder need the admin token (`TTE_JOBS_ADMIN_TOKEN`), which only the coordinator session holds. Ask the coordinator; do not hunt for the token.
 - Art jobs that are bulk run in the 23:00-07:00 window; outside it they are delayed to 23:00. The server refuses new jobs under 10 GB free disk (exit 97) and retains results 14 days.
 - Exit codes: 0 ok, 1 job failed, 2 usage, 6 invalid queue, 77 not yours or admin needed, 93 lost, 94 PC unreachable, 97 not set up, disk low or version mismatch. Report 93, 94 and 97 instead of working around them.
-- Full e2e can go through the queue with `TTE_E2E_VIA_QUEUE=1` (cpu-full lane); short runs stay on the router.
+- Full e2e goes through the queue by default (cpu-full lane; opt out with `TTE_E2E_VIA_QUEUE=0` for the direct lock path); short runs stay on the router.
 - Never put the host, IP, user, key or any token in the repo or in output.
 - `pnpm pc:gate` (opt-in `.claude/pc-gate.on`) submits `gate:commit` on local main to the `cpu-short` lane about every 30 minutes through this job server; quiet 22:30-07:00, no Mac fallback, it cancels only its own job id. Exits 93, 94 and 97 count as not-run, never as red. See docs/OPTIMISTIC-CI.md.
