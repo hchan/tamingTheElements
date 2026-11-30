@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { abandonedClaims, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { abandonedClaims, cpuSlotText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -125,5 +125,25 @@ describe('flake block', () => {
     expect(flakeBlock({})).toBe('no flake data');
     const d = tmp();
     expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== flake ==\nno flake data');
+  });
+});
+
+describe('coord:show cpu-slot block', () => {
+  const lock = (root: string, name: string, pid: number, cwd: string, startedAt: number): void => {
+    mkdirSync(join(root, `${name}.lock`), { recursive: true });
+    writeFileSync(join(root, `${name}.lock`, 'owner.json'), JSON.stringify({ pid, startedAt, cwd, cmd: 'gate' }));
+  };
+  it('lists live holders and waiters with slug and age, skips dead pids', () => {
+    const common = tmp();
+    const root = join(common, 'tte-cpu-slots');
+    const now = 10_000_000;
+    lock(root, 'cpu-slot-1', process.pid, '/w/agent-aaa', now - 5 * 60_000);
+    lock(root, 'cpu-slot-2', 999_999_999, '/w/dead', now - 60_000);
+    lock(root, `cpu-wait-${String(process.pid)}`, process.pid, '/w/agent-bbb', now - 2 * 60_000);
+    expect(cpuSlotText(common, now)).toBe(`holders 1, waiting 1\n  held: cpu-slot-1 agent-aaa 5m\n  wait: cpu-wait-${String(process.pid)} agent-bbb 2m`);
+    expect(showCoord(common, now)).toContain('== cpu-slot ==\nholders 1, waiting 1');
+  });
+  it('reports zero when there is no lock root', () => {
+    expect(cpuSlotText(tmp(), 1)).toBe('holders 0, waiting 0');
   });
 });
