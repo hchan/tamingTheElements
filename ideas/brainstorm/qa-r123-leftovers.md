@@ -51,3 +51,11 @@ Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `sr
 In r123 a naive attack-only bot dealt no damage: its first shots hit a rock obstacle and stunned the player. Blasts that hit terrain need a clearer cue. Severity low.
 
 Progress (2026-11-29, qa-r123-keybindings-scrolltop): Key Bindings scroll-top CONFIRMED, no build. `tests/e2e/key-bindings-top.spec.ts` (P1, already in test-tiers) scrolls Settings down, routes to #keyBindings and asserts scrollY 0 plus heading and first row in viewport; passed on PC (job 20261130-055446-short-c363ba, 1 passed). Real-game screenshot shows the page at the top: `.scratch/qa-r123-keybindings-scrolltop/key-bindings.png` (run with SHOT_DIR).
+
+## Item 4 closed (2026-11-30, qa-r123-leftovers)
+
+Checked on main 144a43f72: no build, nothing to show. `TourRun` (`src/game/app/tour-model.ts:80`) has no per-hero life and every stage starts a fresh match at full life, so a Tour card row would always read full and a low-life start cannot come from carried state (r124 could not reproduce it). `tour.ts` has no visible "Your team" row either (only an srOnly legend). Reopen only if a design call adds life carried between stages.
+
+## Remaining
+
+Item 3 (key labels disagree between table, bar and Help) is still owed; it touches the shared action bar. Items 5, 6 and 8 also stay open.
