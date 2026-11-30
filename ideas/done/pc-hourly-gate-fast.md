@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: 13634585a
 size: S
 added: 2026-11-30
 ---
