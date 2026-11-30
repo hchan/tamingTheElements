@@ -24,7 +24,7 @@ describe('mq-add rc report', () => {
   });
   it('rc 8 prints the fork distance, limit and the merge-main fix', () => {
     const { d, out } = mk(8, { behind: () => 37 });
-    expect(mqAdd(args(['b', 's']), d)).toBe(8);
+    expect(mqAdd(args(['b', 's', '--allow-stale']), d)).toBe(8);
     const line = out.find((l) => l.startsWith('rc 8 reason')) ?? '';
     expect(line).toContain('fork distance 37 > limit 20');
     expect(line).toContain('merge main into the branch');

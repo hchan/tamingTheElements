@@ -13,6 +13,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
+import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
@@ -104,6 +105,11 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(`refused ${a.branch}: 0 commits ahead of main, commit first`);
     return EXIT_NO_COMMITS;
   }
+  const stale = forkPrecheck(a.branch, d.behind?.(a.branch) ?? 0, a.passthrough.includes('--allow-stale'));
+  if (stale) {
+    d.log(stale);
+    return EXIT_FORK_TOO_FAR;
+  }
   const bad = scratchPaths([...a.files, ...d.diff(a.branch)]);
   if (bad.length) {
     d.log(`refused ${a.branch}: .scratch/ paths must not be merged: ${bad.join(', ')}`);
@@ -180,6 +186,7 @@ const real: MqDeps = {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;
   },
+  behind: (b) => forkBehind(b, process.cwd(), 'main'),
   slugMerged: (slug) => spawnSync('git', ['cat-file', '-e', `main:ideas/done/${slug}.md`], { stdio: 'ignore' }).status === 0,
   queuedOthers: (branch) => {
     const q = join(homedir(), 'claudetmp', 'mq.queue');
@@ -193,7 +200,6 @@ const real: MqDeps = {
     return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).length : 0;
   },
   identicalOnMain: (b, files) => spawnSync('git', ['diff', '--quiet', 'main', b, '--', ...files]).status === 0,
-  behind: (b) => forkBehind(b, process.cwd(), 'main'),
   head: () => spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(),
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs) => {
