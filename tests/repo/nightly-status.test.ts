@@ -22,6 +22,7 @@ import {
   HISTORY_MAX,
   prepReasonLines,
   makeTouchedSince,
+  verdictLine,
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
@@ -277,5 +278,25 @@ describe('old status without times (9 counted, 2 listed)', () => {
     const r = parseResults({ stats: { unexpected: 3 }, suites: [{ file: 'a.spec.ts', specs: [{ title: 't', tests: [{ status: 'unexpected' }] }] }] });
     expect(r.failed).toHaveLength(2);
     expect(r.failed[1]).toMatchObject({ title: '<unlisted>', times: 2 });
+  });
+});
+
+describe('verdictLine', () => {
+  const g = 'abcdef0123456789';
+  it('says the green run is newer and nothing blocks', () => {
+    const l = verdictLine({ greenSha: g, originIsAncestor: true, greenInOrigin: false, ahead: 12 });
+    expect(l).toContain('abcdef0');
+    expect(l).toContain('is newer than origin/main');
+    expect(l).toContain('12 commits ahead');
+    expect(l).toContain('blocker: none');
+  });
+  it('blocks when the green run is older than origin/main', () => {
+    const l = verdictLine({ greenSha: g, originIsAncestor: false, greenInOrigin: true, ahead: 3 });
+    expect(l).toContain('older than origin/main; need a green full run on a newer commit');
+  });
+  it('names divergence and a missing green run', () => {
+    expect(verdictLine({ greenSha: g, originIsAncestor: false, greenInOrigin: false, ahead: 1 })).toContain('diverged');
+    expect(verdictLine({ ahead: 5 })).toContain('no green full run recorded');
+    expect(verdictLine({ greenSha: g })).toContain('unknown number of commits ahead');
   });
 });
