@@ -67,8 +67,8 @@ describe('stop-agent-pool hook', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
-  it('defaults the target to 10 and honours TTE_POOL_TARGET', () => {
-    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((x) => fresh('s1', `agent-${x}.output`));
+  it('defaults the target to 15 and honours TTE_POOL_TARGET', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o'].map((x) => fresh('s1', `agent-${x}.output`));
     const four = makeRoot(names.slice(0, 4));
     expect(run(four, '{"session_id":"s1"}')).toBe(2);
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
@@ -198,7 +198,7 @@ describe('stop-agent-pool hook', () => {
     expect(low.stderr).toContain('launch at most 1');
     expect(low.stderr).toContain('5 GB free');
     const ok = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '500' });
-    expect(ok.stderr).toContain('Launch 9 builders');
+    expect(ok.stderr).toContain('Launch 14 builders');
     expect(ok.stderr).not.toContain('launch at most');
   });
   it('does not block under the disk emergency floor and says so', () => {
