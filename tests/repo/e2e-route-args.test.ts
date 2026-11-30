@@ -33,6 +33,11 @@ describe('spec :LINE filters', () => {
 });
 
 describe('fallback policy and limits', () => {
+  it('parses --pc-only', () => {
+    expect(P('run', '--pc-only').pcOnly).toBe(true);
+    expect(P('run').pcOnly).toBeUndefined();
+  });
+
   it('parses --pc-fallback; the flag beats TTE_E2E_FALLBACK; bad values throw', () => {
     expect(P('run', '--pc-fallback', 'wait').fallback).toBe('wait');
     expect(() => P('run', '--pc-fallback', 'x')).toThrow(UsageError);

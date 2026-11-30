@@ -31,6 +31,8 @@ export interface Ask {
   policy: Policy;
   /** TTE_ALLOW_MAC_E2E=1: lifts the short-only limit. */
   allowMac: boolean;
+  /** TTE_E2E_PC_ONLY=1 or --pc-only: never the Mac; a down PC is waited for (up to pcWaitMaxSec), then the PC exit code is the result. */
+  pcOnly?: boolean;
 }
 
 export interface LastRun {
@@ -74,6 +76,7 @@ const isLive = (v: PcView): v is Live => v.state === 'up' || v.state === 'busy';
 
 /** May this call ever run on the Mac? */
 export function macEligible(ask: Ask, limits: Limits): boolean {
+  if (ask.pcOnly) return false;
   if (ask.allowMac) return true;
   if (ask.pc || ask.detach || !SHORT_KINDS.includes(ask.kind)) return false;
   if (ask.laneForced && ask.lane === 'full') return false;
@@ -97,7 +100,7 @@ function macStep(reason: string, macLoad: number | undefined, waitedSec: number,
   return { do: 'mac', reason };
 }
 
-const policyOf = (ask: Ask): Policy => (ask.pc || ask.detach ? 'fail' : ask.policy);
+const policyOf = (ask: Ask): Policy => (ask.pc || ask.detach ? 'fail' : ask.pcOnly && ask.policy === 'mac' ? 'wait' : ask.policy);
 const viewWhy = (v: PcView): string => `PC ${v.state}${v.why ? ` (${v.why})` : ''}`;
 const viewCode = (v: PcView): number => (v.state === 'broken' ? (v.why === 'frames' ? 96 : 97) : v.state === 'busy' ? 95 : 94);
 

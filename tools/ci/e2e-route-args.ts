@@ -17,6 +17,7 @@ export interface Parsed {
   jobs: boolean;
   status: boolean;
   fallback?: Policy;
+  pcOnly?: boolean;
   rest: string[];
 }
 export type Env = Readonly<Record<string, string | undefined>>;
@@ -47,6 +48,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
       p.mode = mode;
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
+    else if (a === '--pc-only') p.pcOnly = true;
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
