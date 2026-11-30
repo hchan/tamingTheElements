@@ -44,16 +44,15 @@ describe('runPc against the fake ssh', () => {
       expect(io.macRuns).toEqual([]);
     });
 
-    it('PC down: a short run falls back to the Mac without touching ssh', async () => {
+    it('PC down: a short run exits 94, no Mac, without touching ssh', async () => {
       const calls = join(root, 'calls');
       process.env['FAKE_SSH_CALLS'] = calls;
       const io = fakeIo([DOWN], [0]);
       const err = sink();
-      expect(await runRouted(P('smoke'), {}, root, deps(okBody, sink(), err), io)).toBe(0);
-      expect(io.macRuns).toHaveLength(1);
-      expect(io.macRuns[0]).toContain('PC down');
+      expect(await runRouted(P('smoke'), {}, root, deps(okBody, sink(), err), io)).toBe(94);
+      expect(io.macRuns).toEqual([]);
       expect(existsSync(calls)).toBe(false);
-      expect(ranOn(err)).toMatch(/^Mac \(fallback: PC down/);
+      expect(ranOn(err)).toBe('nowhere -> exit 94');
     });
 
     it('PC down: --pc, --pc-detach, --full and fallback=fail never reach the Mac (exit 94)', async () => {
@@ -100,12 +99,11 @@ describe('runPc against the fake ssh', () => {
       expect(io.macRuns).toEqual([]);
     });
 
-    it('unreachable at submit (exit 94 after an up probe) falls back to the Mac', async () => {
+    it('unreachable at submit (exit 94 after an up probe) is 94, never the Mac, even with policy mac', async () => {
       process.env['FAKE_SSH_DOWN'] = '1';
       const io = fakeIo([UP, DOWN], [0]);
-      expect(await runRouted(P('run'), {}, root, deps(okBody), io)).toBe(0);
-      expect(io.noted).toEqual([94]);
-      expect(io.macRuns).toHaveLength(1);
+      expect(await runRouted(P('run'), { TTE_E2E_FALLBACK: 'mac' }, root, deps(okBody), io)).toBe(94);
+      expect(io.macRuns).toEqual([]);
     });
 
     it('a lost job (93) is retried once on the PC, then goes to the Mac', async () => {
@@ -195,7 +193,7 @@ describe('runPc against the fake ssh', () => {
       const io = fakeIo([DOWN]);
       io.load = 30;
       const err = sink();
-      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '0' }, root, deps(okBody, sink(), err), io)).toBe(89);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1', TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '0' }, root, deps(okBody, sink(), err), io)).toBe(89);
       expect(io.slept.reduce((a, b) => a + b, 0)).toBe(240);
       expect(io.macRuns).toEqual([]);
       expect(err.text()).toMatch(/no runner/);
@@ -210,7 +208,7 @@ describe('runPc against the fake ssh', () => {
         return Promise.resolve();
       };
       const err = sink();
-      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240' }, root, deps(okBody, sink(), err), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1', TTE_MAC_LOAD_WAIT_SEC: '240' }, root, deps(okBody, sink(), err), io)).toBe(0);
       expect(io.macRuns).toHaveLength(1);
       expect(err.text()).toMatch(/retrying/);
     });
@@ -218,21 +216,21 @@ describe('runPc against the fake ssh', () => {
     it('exit 89 stays 89 once the retry budget is spent', async () => {
       const io = fakeIo([DOWN]);
       io.load = 30;
-      expect(await runRouted(P('run'), { TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '60' }, root, deps(okBody), io)).toBe(89);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1', TTE_MAC_LOAD_WAIT_SEC: '240', TTE_E2E_RETRY_89_SEC: '60' }, root, deps(okBody), io)).toBe(89);
       expect(io.slept.reduce((a, b) => a + b, 0)).toBe(300);
       expect(io.macRuns).toEqual([]);
     });
 
     it('Mac exit 75 (no browser slot) goes back to the PC when it is up', async () => {
       const io = fakeIo([DOWN, UP], [75]);
-      expect(await runRouted(P('run'), {}, root, deps(okBody), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps(okBody), io)).toBe(0);
       expect(io.macRuns).toHaveLength(1);
       expect(io.noted).toEqual([0]);
     });
 
     it('the Mac result is final (a red Mac run is not rerun on the PC)', async () => {
       const io = fakeIo([DOWN, UP], [1]);
-      expect(await runRouted(P('run'), {}, root, deps(okBody), io)).toBe(1);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps(okBody), io)).toBe(1);
       expect(io.noted).toEqual([]);
     });
 
