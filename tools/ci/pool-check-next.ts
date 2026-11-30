@@ -221,16 +221,20 @@ export const isGatedFinish = (r: string | undefined): boolean => r?.startsWith('
 /** Idea-filing merges reuse the slug but do not mean the builder finished. */
 const FILING_MERGE = /\bMerge (?:File|Add idea|Close) /;
 
+/** finishedReason verdicts read from the idea file itself; the only ones an open idea file on main may report as done (see slugDoneReason). */
+export const REASON_STATUS_DONE = 'idea file status done';
+export const REASON_SLICES_DONE = 'progress: all slices DONE, none OPEN';
+
 /** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
 export function finishedReason(
   slug: string, text: string, mergeSubjects: readonly string[], filesOnMain?: (files: string[], since: string) => boolean,
 ): string | undefined {
-  if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
+  if (/^status:\s*done\b/m.test(text)) return REASON_STATUS_DONE;
   const note = progressStop(text);
   if (note) return `progress note: ${note}`;
   const gate = gatedReason(text);
   if (gate) return `gated: ${gate}`;
-  if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
+  if (slicesFinished(text)) return REASON_SLICES_DONE;
   // An audit merge `(<slug>)` while a slice is still OPEN is not completion (slice branches are `<slug>-<slice>`).
   const m = hasOpenSlice(text) ? undefined : mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
   if (m) return `merged: ${m}`;
