@@ -183,3 +183,5 @@ Remaining `tools/ci/` files, each with its test in `tests/repo/` where one exist
 - Wait loops: `tools/ci/wait-until.sh` (bounded wait, exit 124 on timeout; rule in `.claude/rules/wait-loops.md`), guarded by `tests/repo/wait-until.test.ts`.
 
 `tools/ci/nightly-sim.ts` (rehearses the nightly chain against a scratch bare repo and clone under .scratch/nightly-sim, never origin: `setup`, `run <clean|red>`, `schedule`; `guardRemote` refuses a remote equal to the real origin; pinned by `tests/repo/nightly-sim.test.ts`).
+
+`tools/ci/pusher.ts` (single pusher: `pushToMain(d, sha, why)` takes the shared `push-main` lease from `tools/ci/lease.ts`, fetches, re-checks origin/main is an ancestor, then runs the plain fast-forward `pushArgsFor(sha)`; typed `PushOutcome` pushed, already-on-origin, lease-held, blocked or push-failed; lease fs errors fail open as `lease: bypassed`; `dispatchPages` stays with callers; pinned by `tests/repo/pusher.test.ts`).
