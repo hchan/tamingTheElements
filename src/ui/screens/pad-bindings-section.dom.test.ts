@@ -8,6 +8,7 @@ import {
   setPadOverrides,
 } from '../../game/platform/input/pad-bindings';
 import { keyBindingsScreen } from './key-bindings';
+import { padBindingsSection } from './pad-bindings-section';
 import type { Screen } from './screen';
 
 let screen: Screen | undefined;
@@ -143,5 +144,28 @@ describe('gamepad bindings section', () => {
     down = [18];
     tick();
     expect(getPadOverrides()).toEqual({});
+  });
+
+  it('speaks the deadzone as percent on first render and again after reset', () => {
+    const dz = document.getElementById('padDeadzone') as HTMLInputElement;
+    expect(dz.getAttribute('aria-valuetext')).toBe('40 percent');
+    dz.value = '0.65';
+    dz.dispatchEvent(new Event('input', { bubbles: true }));
+    btn('resetPadDeadzone').click();
+    expect(dz.getAttribute('aria-valuetext')).toBe('40 percent');
+    expect(dz.parentElement?.textContent).toContain('40 percent');
+  });
+
+  it('an explicit dispose() stops a capture poll without unmounting', () => {
+    const section = padBindingsSection();
+    document.body.append(section.node);
+    const own = section.node.querySelector<HTMLButtonElement>('#pad-primary');
+    own?.click();
+    expect(own?.textContent).toBe('Press a button...');
+    section.dispose();
+    down = [18];
+    tick();
+    expect(getPadOverrides()).toEqual({});
+    expect(own?.textContent).toBe('Press a button...');
   });
 });
