@@ -376,6 +376,10 @@ export function untestedModules(files: ReadonlyMap<string, string>): string[] {
       if (isHelperFile(dep) && !seen.has(dep)) { seen.add(dep); queue.push(dep); }
     }
   }
+  for (const p of known) {
+    const m = /^(.*?)\.(?:dom\.)?(?:test|spec)\.ts$/.exec(p);
+    if (m && known.has(`${m[1] as string}.ts`)) tested.add(`${m[1] as string}.ts`);
+  }
   return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
     && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !tested.has(p)).sort();
 }
@@ -397,8 +401,8 @@ export function readTsTree(top: string): Map<string, string> {
 
 export const UNTESTED_CAP = 15;
 /** Output lines for `--next`: `untested <path> [small]`, capped, with a trailing count when truncated. */
-export function untestedLines(paths: readonly string[]): string[] {
-  const out = paths.slice(0, UNTESTED_CAP).map((p) => `untested ${p} [small]`);
-  if (paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
+export function untestedLines(paths: readonly string[], all = false): string[] {
+  const out = (all ? paths : paths.slice(0, UNTESTED_CAP)).map((p) => `untested ${p} [small]`);
+  if (!all && paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
   return out;
 }

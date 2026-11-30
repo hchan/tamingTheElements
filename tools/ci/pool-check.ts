@@ -368,7 +368,7 @@ function main(): number {
     const running = new Set([...claims.values()].map((c) => c.slug));
     const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
-    for (const l of untestedLines(untestedModules(readTsTree(top)))) console.log(l);
+    for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
