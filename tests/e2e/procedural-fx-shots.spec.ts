@@ -40,7 +40,7 @@ for (const c of CASES) {
     await page.evaluate('window.__TTE__.arena.ageFx(true)');
     // Phaser caps each frame's delta at 16.7 ms, so the 640 ms pop needs ~40 frames however slow they are (about 12 s at the ~3 fps of a loaded
     // PC's SwiftShader): poll the shock probe instead of waiting a fixed 2 s (the old wait left the pop and bursts drawn in the "after" shot).
-    await expect.poll(async () => { const sh = await page.evaluate<{ pops: number; rings: number } | undefined>('window.__TTE__.arena.shockFx()'); return sh ? sh.pops + sh.rings : 0; }, { timeout: 40_000 }).toBe(0);
+    await expect.poll(async () => { const sh = await page.evaluate<{ pops: number; rings: number } | undefined>('window.__TTE__.arena.shockFx()'); return sh ? sh.pops + sh.rings : 0; }, { message: 'shock fx pops and rings aged out', timeout: 40_000 }).toBe(0);
     await page.evaluate('window.__TTE__.arena.ageFx(false)');
     expect((await page.evaluate<{ numbers: string[] }>('window.__TTE__.arena.fx()')).numbers, 'HUD damage numbers cleared').toEqual([]);
     expect((await page.evaluate<{ pops: number; rings: number } | undefined>('window.__TTE__.arena.shockFx()'))?.pops ?? 0, 'white damage pops cleared').toBe(0);
