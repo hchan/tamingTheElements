@@ -56,10 +56,17 @@ describe('nightly fun gates (tools/ci/fun-gates.ts)', () => {
 
   it('the committed fun-gates.json has the same metrics for every team size and sane bands', () => {
     const cfg = loadGateConfig();
-    const names = (t: 1 | 2) => tightGates(t, cfg).map((g) => g.metric).sort();
+    const names = (t: 1 | 2 | 3) => tightGates(t, cfg).map((g) => g.metric).sort();
     expect(names(1)).toEqual(names(2));
-    for (const t of [1, 2] as const) for (const g of tightGates(t, cfg)) expect(g.min).toBeLessThanOrEqual(g.max);
+    expect(names(3)).toEqual(names(2));
+    for (const t of [1, 2, 3] as const) for (const g of tightGates(t, cfg)) expect(g.min).toBeLessThanOrEqual(g.max);
     expect(cfg.latencyCeilingMsPerSimSecond).toBeGreaterThan(0);
-    expect(() => tightGates(3, cfg)).toThrow(/no fun-gate bands/);
+    expect(() => tightGates(4 as 3, cfg)).toThrow(/no fun-gate bands/);
+    // 3v3 round clock: measured median 65.6 to 67.7 s and 2.4 to 3.6% time-overs sit inside the bands.
+    const three = tightGates(3, cfg);
+    const band = (m: string) => three.find((g) => g.metric === m);
+    expect(band('round median s')?.min).toBeLessThanOrEqual(65.6);
+    expect(band('round median s')?.max).toBeGreaterThanOrEqual(67.7);
+    expect(band('time-over rate')?.max).toBeGreaterThanOrEqual(0.036);
   });
 });

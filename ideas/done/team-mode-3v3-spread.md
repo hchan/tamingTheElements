@@ -17,4 +17,4 @@ Re-measured with random partners (section 3 of the findings): 49 pp (lavax 22.0%
 
 Decision: 3v3 balance is report-only and is not fitted. The 49 pp spread came from two outlier races, both handled in their own ideas (wispera-team-dominance, lavax-team-weakness, both done), and 3v3 reads the same `ARCADE_2V2_LIFE_PM` table as 2v2, so the 2v2 random-partner fits move it too (docs/BALANCE.md; `fun:gates --team-sizes 3` has no bands). Fixed-partner numbers are roster luck and are not a target.
 
-The one open lever, a longer 3v3 round clock or a smaller bench heal (rounds hit the clock 1.1 times a match), changes sim rules (src/core, goldens, baselines) and is filed as [team-3v3-round-clock](../brainstorm/team-3v3-round-clock.md).
+The one open lever, a longer 3v3 round clock or a smaller bench heal (rounds hit the clock 1.1 times a match), changes sim rules (src/core, goldens, baselines) and is filed as [team-3v3-round-clock](team-3v3-round-clock.md).

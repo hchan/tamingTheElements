@@ -1,5 +1,5 @@
 {
-  "_comment": "Nightly fun-gate bands (tools/ci/fun-gates.ts). Inclusive [min, max] per metric. Calibrated to the measured Arcade AI at aiLevel 3, all pairings, 8 seeds (see docs/TESTING.md and ideas/done/nightly-fun-gates.md). SIM_VERSION 117 stun nerf lowered the multi-hit combo share to 0.129 (1v1) and 0.152 (2v2) on purpose, so those two bands were moved down. Change a band on purpose, with the measured numbers in the commit.",
+  "_comment": "Nightly fun-gate bands (tools/ci/fun-gates.ts). Inclusive [min, max] per metric. Calibrated to the measured Arcade AI at aiLevel 3, all pairings, 8 seeds (see docs/TESTING.md and ideas/done/nightly-fun-gates.md). SIM_VERSION 117 stun nerf lowered the multi-hit combo share to 0.129 (1v1) and 0.152 (2v2) on purpose, so those two bands were moved down. 3v3 (team-3v3-round-clock): round median and time-over measured on main (65.6 to 67.7 s median, 2.4 to 3.6% of rounds, 16 seeds); the other 3v3 bands are provisional, copied from 2v2 until a 3v3 run is recorded. Change a band on purpose, with the measured numbers in the commit.",
   "latencyCeilingMsPerSimSecond": 50,
   "teamSizes": {
     "1": {
@@ -17,6 +17,19 @@
     },
     "2": {
       "round median s": [50, 85],
+      "time-over rate": [0, 0.12],
+      "stalemate rate": [0, 0.003],
+      "first hit median s": [0, 3.5],
+      "combo median hits": [1, 4],
+      "combo p90 hits": [0, 7],
+      "hits per minute": [50, 105],
+      "comeback rate": [0.5, 0.95],
+      "multi-hit combo share": [0.1, 0.55],
+      "worst race win rate": [0.15, 1],
+      "best race win rate": [0, 0.85]
+    },
+    "3": {
+      "round median s": [55, 85],
       "time-over rate": [0, 0.12],
       "stalemate rate": [0, 0.003],
       "first hit median s": [0, 3.5],
