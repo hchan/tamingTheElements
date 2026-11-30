@@ -19,7 +19,7 @@ export interface CancelInput {
 /** Reason to drop the waiting gate, or undefined to keep waiting. main itself and a branch still at main's tip never cancel. */
 export function cancelReason(i: CancelInput): string | undefined {
   if (i.isQueueCaller || !i.branch || i.branch === 'main') return undefined;
-  if (i.headInMain && i.headSha !== i.mainSha) return `branch ${i.branch} is already merged into main`;
+  if (i.headInMain && i.headSha !== i.mainSha) return `branch ${i.branch} is already merged into main (gate skipped, not a failure)`;
   if (parseQueue(i.queueText).some((r) => !r.done && r.branch === i.branch)) return `branch ${i.branch} is already in the merge queue`;
   return undefined;
 }

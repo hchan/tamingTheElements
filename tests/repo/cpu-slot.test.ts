@@ -172,7 +172,7 @@ describe('cpu-slot', () => {
     const base = { branch: 'b', headSha: 'h', mainSha: 'm', headInMain: false, queueText: '', isQueueCaller: false };
     const row = (done: boolean): string => `- [${done ? 'x' : ' '}] b | id | risk:normal | wt:/w | head:h | gate:none | added:t\n`;
     expect(cancelReason(base)).toBeUndefined();
-    expect(cancelReason({ ...base, headInMain: true })).toContain('merged');
+    expect(cancelReason({ ...base, headInMain: true })).toBe('branch b is already merged into main (gate skipped, not a failure)');
     expect(cancelReason({ ...base, headInMain: true, headSha: 'm' })).toBeUndefined();
     expect(cancelReason({ ...base, queueText: row(false) })).toContain('merge queue');
     expect(cancelReason({ ...base, queueText: row(true) })).toBeUndefined();
