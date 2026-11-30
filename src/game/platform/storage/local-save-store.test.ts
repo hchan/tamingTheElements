@@ -1,7 +1,7 @@
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
-import { createLocalSaveStore } from './local-save-store';
+import { browserStorage, createLocalSaveStore } from './local-save-store';
 
 const v0 = JSON.stringify(v0Fixture);
 
@@ -67,5 +67,38 @@ describe('local save store', () => {
     };
     const r = await createLocalSaveStore(broken, () => 1).load();
     expect(!r.ok && r.error.kind).toBe('storage');
+  });
+});
+
+describe('browserStorage', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  afterEach(() => {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete (globalThis as Record<string, unknown>).localStorage;
+  });
+
+  it('returns the storage when localStorage is present', () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: createMemoryStorage(), configurable: true, writable: true });
+    expect(browserStorage()).toBe(globalThis.localStorage);
+  });
+
+  it('is unavailable when localStorage is null', () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: null, configurable: true, writable: true });
+    expect(browserStorage()).toBeNull();
+  });
+
+  it('is unavailable when localStorage is undefined', () => {
+    Object.defineProperty(globalThis, 'localStorage', { value: undefined, configurable: true, writable: true });
+    expect(browserStorage()).toBeUndefined();
+  });
+
+  it('is unavailable when accessing localStorage throws', () => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      get: () => {
+        throw new Error('SecurityError');
+      },
+      configurable: true,
+    });
+    expect(browserStorage()).toBeUndefined();
   });
 });
