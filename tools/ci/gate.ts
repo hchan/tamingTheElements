@@ -160,7 +160,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   }
   printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
   if (failed.length) {
-    if (a.hook && failedTail) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
+    if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
   }
   if (a.noStamp) return 0;

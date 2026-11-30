@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildGateSummary, failingFiles } from '../../tools/ci/gate-pure';
+import { buildGateSummary, failingFiles, firstErrorLine } from '../../tools/ci/gate-pure';
 
 describe('gate summary', () => {
   it('parses failing vitest files, deduped', () => {
@@ -24,6 +24,15 @@ describe('gate summary', () => {
       { name: 'test', ok: false, exit: 1, sec: 20, failingFiles: ['tests/repo/a.test.ts'], firstError: 'FAIL  tests/repo/a.test.ts > t' },
     ]);
     expect(buildGateSummary({ results: [{ name: 'lint', sec: 1, code: 0 }], totalSec: 1, head: '', finishedAt: '' }).pass).toBe(true);
+  });
+});
+
+describe('size:check failure surfacing', () => {
+  it('firstError names the failing size:check line (the FAILED header is not "FAIL")', () => {
+    const tail = 'assets/x.js  12 B gzip\n\nsize:check FAILED:\n  - assets/p.js contains the __TTE__ test hook; dist/ must be a production build';
+    expect(firstErrorLine(tail)).toContain('size:check FAILED: - assets/p.js contains the __TTE__ test hook');
+    const s = buildGateSummary({ results: [{ name: 'size:check', sec: 0.4, code: 1 }], tails: { 'size:check': tail }, totalSec: 1, head: 'h', finishedAt: '' });
+    expect(s.steps[0]?.firstError).toContain('size:check FAILED');
   });
 });
 
