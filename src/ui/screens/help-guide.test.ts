@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
+import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
 import { LESSONS, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
@@ -17,6 +17,19 @@ describe('help guide data', () => {
     expect(actionBarKeys(DEFAULT_BINDINGS).map((k) => k.name)).toEqual([
       'Attack', 'Second attack', 'Tag', 'Tag 2', 'Charge', 'Weather', 'Dash', 'Guard', 'Super', 'Trap', 'Element', 'Cleanse', 'Run',
     ]);
+  });
+
+  it('Help labels carry both default keys, derived from the bindings defaults', () => {
+    const bar = actionBarKeys(DEFAULT_BINDINGS);
+    for (const [name, action] of [['Charge', 'charge'], ['Super', 'super'], ['Dash', 'dash']] as const) {
+      const [letter, digit] = DEFAULT_BINDINGS[action];
+      const k = bar.find((b) => b.name === name);
+      expect([k?.alt, k?.key]).toEqual([codeLabel(letter ?? ''), codeLabel(digit ?? '')]);
+    }
+    expect(bar.find((b) => b.name === 'Attack')?.alt).toBeUndefined();
+    // a changed default changes the label
+    const moved = actionBarKeys({ ...DEFAULT_BINDINGS, charge: ['KeyJ', 'Digit5'] });
+    expect(moved.find((b) => b.name === 'Charge')?.alt).toBe('J');
   });
 
   it('a rebind that drops the digit shows the first key; an empty binding shows unbound', () => {

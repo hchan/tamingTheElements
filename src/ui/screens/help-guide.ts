@@ -26,6 +26,8 @@ export const LESSONS: readonly HelpLesson[] = [
 
 export interface BarKey {
   readonly key: string;
+  /** The action's other (first-listed) key when the box wears a different digit, e.g. H for Charge 5. */
+  readonly alt?: string;
   readonly name: string;
 }
 
@@ -51,7 +53,9 @@ export function actionBarKeys(b: Bindings): readonly BarKey[] {
   return BAR.map(([name, action, code]) => {
     const keys = b[action];
     const use = keys.includes(code) ? code : keys[0];
-    return { name, key: use === undefined ? 'unbound' : codeLabel(use) };
+    const first = keys[0];
+    const alt = use !== undefined && first !== undefined && first !== use ? codeLabel(first) : undefined;
+    return { name, key: use === undefined ? 'unbound' : codeLabel(use), ...(alt === undefined ? {} : { alt }) };
   });
 }
 

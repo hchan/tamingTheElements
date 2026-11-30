@@ -159,7 +159,11 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('#helpLessonsHeading')?.textContent).toBe('How to fight');
     expect(root.querySelector('#helpPickerHeading')?.textContent).toBe('Choosing your heroes');
     const keys = [...root.querySelectorAll('.helpBar kbd')].map((k) => k.textContent);
-    expect(keys).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', '`']);
+    expect(keys).toEqual(['1', '2', '3', '4', 'H', '5', 'R', '6', 'E', '7', 'Q', '8', 'X', '9', 'Z', '0', 'V', '-', '=', '`']);
+    const rows = [...root.querySelectorAll('.helpBar li')].map((li) => li.textContent);
+    expect(rows).toContain('H / 5 Charge');
+    expect(rows).toContain('X / 9 Super');
+    expect(rows).toContain('E / 7 Dash');
     expect(root.querySelector('.helpPicker')?.textContent).toMatch(/x button/);
   });
 
