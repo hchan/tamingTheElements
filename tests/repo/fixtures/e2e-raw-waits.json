@@ -379,7 +379,7 @@
   },
   "pause-menu.spec.ts": {
     "poll": 0,
-    "waitForFunction": 7,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -558,8 +558,8 @@
     "expects": 6
   },
   "tour.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 6,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 46
   },
