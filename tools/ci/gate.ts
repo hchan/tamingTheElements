@@ -5,7 +5,8 @@
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join } from 'node:path';
 import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
@@ -14,7 +15,7 @@ import {
   buildGateSummary, childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
-import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, treeKey, writeStamp } from './gate-git';
+import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
 import { redBlock } from './gate-red';
 import { CONCURRENT, PNPM_RUN, runConcurrent, runStep } from './gate-steps';
 
@@ -53,19 +54,35 @@ function lintOverride(a: Args, cwd: string, log: (s: string) => void): Record<st
 type StepRow = { name: string; sec: number; code: number };
 
 /** Runs the concurrent pair, then the remaining T1 steps; fail-fast unless `--keep-going`. */
-async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
+/** Per-stage full logs live in `<tte-gate>/gate-logs/<step>.log` (fetched with the job); appended as output arrives, so a killed run keeps them. */
+export const GATE_LOGS_DIR = 'gate-logs';
+function stepLogger(cwd: string, live: boolean): (step: string, chunk: string) => void {
+  let dir = '';
+  try { dir = join(stampDir(cwd), GATE_LOGS_DIR); mkdirSync(dir, { recursive: true }); } catch { dir = ''; }
+  const partial: Record<string, string> = {};
+  return (step, chunk) => {
+    if (dir) try { appendFileSync(join(dir, `${step}.log`), chunk); } catch { /* evidence only */ }
+    if (!live) return;
+    const lines = `${partial[step] ?? ''}${chunk}`.split('\n');
+    partial[step] = lines.pop() ?? '';
+    if (lines.length) process.stdout.write(`${lines.map((l) => `[${step}] ${l}`).join('\n')}\n`);
+  };
+}
+
+type Progress = (results: readonly StepRow[], tails: Readonly<Record<string, string>>, running: readonly string[]) => void;
+
+async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progress: Progress = () => undefined): Promise<{ results: StepRow[]; tails: Record<string, string>; failedTail: string }> {
   const results: StepRow[] = [];
   let failedTail = '';
   const tails: Record<string, string> = {};
   log(`gate:commit: ${CONCURRENT.join(' + ')} (concurrent) ...`);
   const shown: { name: string; out: string; code: number }[] = [];
+  const live = !a.hook && !a.json;
+  progress(results, tails, [...CONCURRENT]);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
     shown.push({ name: step, out: r.out, code: r.code });
-  }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log));
-  if (!a.hook && !a.json) {
-    process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
-    for (const r of shown) process.stdout.write(`--- ${r.name} ---\n${r.out}`);
-  }
+  }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log), stepLogger(cwd, live));
+  if (live) process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
   const pairFail = pair.find((r) => r.code !== 0 && r.code !== 143) ?? pair.find((r) => r.code !== 0);
   // a step killed by fail-fast is not a result of its own
   for (const r of pair) if (!(r.code === 143 && pairFail && pairFail !== r)) {
@@ -77,6 +94,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void): Promi
     for (const s of T1_STEPS) {
       if ((CONCURRENT as readonly string[]).includes(s)) continue;
       log(`gate:commit: ${s} ...`);
+      progress(results, tails, [s]);
       const r = runStep(cwd, s, a.hook);
       results.push({ name: s, sec: r.sec, code: r.code });
       tails[s] = r.tail;
@@ -124,12 +142,19 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
       return 2;
     }
   }
-  const { results, tails, failedTail } = await runT1Steps(a, cwd, log);
+  const head = gitOk(cwd, ['rev-parse', 'HEAD']) ?? '';
+  const freeDisk = (): number => { try { const f = statfsSync(cwd); return Math.round((f.bavail * f.bsize) / 2 ** 30); } catch { return -1; } };
+  const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
+  // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
+  const progress: Progress = (res, tl, running) => {
+    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((Date.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
+  };
+  const { results, tails, failedTail } = await runT1Steps(a, cwd, log, progress);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
   const totalSec = Math.round((Date.now() - wall0) / 1000);
   try {
-    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head: gitOk(cwd, ['rev-parse', 'HEAD']) ?? '', finishedAt: new Date().toISOString() }));
+    writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
   } catch {
     // the summary is evidence only; never change the gate result
   }

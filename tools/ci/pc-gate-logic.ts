@@ -255,16 +255,82 @@ export function logCause(log: string): string | null {
   return started && !/^\s*Test Files\s/m.test(text) ? CAUSE_NO_VITEST_SUMMARY : null;
 }
 
-export type FailureInfo = { detail: string[]; tail: string[]; cause: string | null; stage: string | null; exitCode: number; rawId: string | null };
+/** One stage of a gate run as recorded in gate-summary.json (per-stage timing, exit code, first error). */
+export type StageInfo = { name: string; ok: boolean; exit: number; sec: number; firstError: string; failingFiles: string[] };
+export type SummaryInfo = { complete: boolean; running: string[]; stages: StageInfo[]; freeRamMb: number; freeDiskGb: number };
 
-/** Everything the status stores about a red job: parsed detail, last 40 log lines, a named cause, the stage, exit code and raw job id. */
-export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string): FailureInfo {
-  return { detail: parseFailureDetail(log, redactFn), tail: logTail(log, redactFn), cause: logCause(log), stage, exitCode: rc, rawId };
+/** Parse a fetched gate-summary.json; null when absent or unreadable. Older summaries (no `complete`) count as complete. */
+export function parseSummary(text: string): SummaryInfo | null {
+  try {
+    const j = JSON.parse(text) as { complete?: unknown; running?: unknown; steps?: unknown; freeRamMb?: unknown; freeDiskGb?: unknown };
+    if (!Array.isArray(j.steps)) return null;
+    const num = (v: unknown, d: number): number => (typeof v === 'number' ? v : d);
+    const stages = (j.steps as Record<string, unknown>[]).map((st) => ({
+      name: String(st['name'] ?? '?'), ok: st['ok'] === true, exit: num(st['exit'], st['ok'] === true ? 0 : 1), sec: num(st['sec'], 0),
+      firstError: typeof st['firstError'] === 'string' ? st['firstError'] : '',
+      failingFiles: Array.isArray(st['failingFiles']) ? (st['failingFiles'] as unknown[]).map(String) : [],
+    }));
+    return { complete: j.complete !== false, running: Array.isArray(j.running) ? j.running.map(String) : [], stages, freeRamMb: num(j.freeRamMb, -1), freeDiskGb: num(j.freeDiskGb, -1) };
+  } catch {
+    return null;
+  }
 }
 
-/** Lines `pc:gate status`/coord:show print for a red: stage, exit code, cause, parsed detail, then the log command. */
+export const CAUSE_DIED_BEFORE_SUMMARY = 'died before summary';
+export const NO_TEST_LINES = 'log has no test lines: the run likely died before vitest printed';
+export const EMPTY_LOG_TAIL_LINES = 20;
+const EXIT_HINT: Record<number, string> = { 124: 'timeout (hard limit)', 137: 'SIGKILL', 143: 'SIGTERM (cancelled or killed)', 93: 'killed for low memory', 95: 'PC busy', 97: 'PC disk low' };
+
+export type FailureInfo = {
+  detail: string[]; tail: string[]; cause: string | null; stage: string | null; exitCode: number; rawId: string | null;
+  /** Per-stage timing lines ("lint ok 12.3 s"), from gate-summary.json; absent when none was fetched. */
+  stages?: string[];
+  /** Free RAM/disk and exit-code hint when the run died before a final summary. */
+  died?: string | null;
+};
+
+const stageLine = (s: StageInfo): string => `${s.name} ${s.ok ? 'ok' : `FAIL exit ${String(s.exit)}`} ${String(s.sec)} s`;
+
+/** Everything the status stores about a red job: parsed detail, last 40 log lines, a named cause, the stage, exit code and raw job id. */
+export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string, summary: SummaryInfo | null = null): FailureInfo {
+  const detail = parseFailureDetail(log, redactFn);
+  const tail = logTail(log, redactFn);
+  const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
+  if (summary) {
+    info.stages = summary.stages.map(stageLine);
+    for (const st of summary.stages) if (!st.ok && st.firstError) {
+      const t = `${st.name}: ${redactFn(st.firstError)}`;
+      if (!info.detail.includes(t) && info.detail.length < FAILURE_DETAIL_MAX) info.detail.push(t);
+    }
+    if (!summary.complete) {
+      info.stage = summary.running[0] ?? info.stage;
+      info.cause = `${CAUSE_DIED_BEFORE_SUMMARY} (running: ${summary.running.join('+') || '?'})`;
+    }
+  } else if (rc !== 0 && detail.length === 0 && !/^\s*Test Files\s/m.test(log)) {
+    info.cause = info.cause ?? `${CAUSE_DIED_BEFORE_SUMMARY} (no gate-summary.json fetched)`;
+  }
+  if (info.cause?.startsWith(CAUSE_DIED_BEFORE_SUMMARY)) {
+    const bits = [EXIT_HINT[rc] ?? `exit ${String(rc)}`];
+    if (summary && summary.freeRamMb >= 0) bits.push(`free RAM ${String(summary.freeRamMb)} MB`);
+    if (summary && summary.freeDiskGb >= 0) bits.push(`free disk ${String(summary.freeDiskGb)} GB`);
+    info.died = bits.join(', ');
+  }
+  return info;
+}
+
+/** Lines `pc:gate status`/coord:show print for a red: stage, exit code, cause, timing, parsed detail (or the log tail when none), then the log command. */
 export function failureLines(info: FailureInfo | null): string[] {
   if (!info) return [];
   const head = `stage ${info.stage ?? '?'} exit ${String(info.exitCode)}${info.cause ? `: ${info.cause}` : ''}`;
-  return [head, ...info.detail.map((l) => `  ${l}`), ...(info.rawId ? [`  full log: pnpm gpu:log ${info.rawId}`] : [])];
+  const out = [head];
+  if (info.died) out.push(`  ${info.died}`);
+  if (info.stages && info.stages.length > 0) out.push(`  stages: ${info.stages.join('; ')}`);
+  out.push(...info.detail.map((l) => `  ${l}`));
+  if (info.detail.length === 0) {
+    out.push(`  ${NO_TEST_LINES}`);
+    const t = info.tail.slice(-EMPTY_LOG_TAIL_LINES);
+    out.push(...(t.length > 0 ? t.map((l) => `  | ${l}`) : ['  | (log is empty)']));
+  }
+  if (info.rawId) out.push(`  full log: pnpm gpu:log ${info.rawId}`);
+  return out;
 }

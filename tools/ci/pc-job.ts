@@ -217,6 +217,8 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   [ "$SAMPLER" -gt 0 ] && kill "$SAMPLER" 2>/dev/null
   [ -f "$JOB/killed-mem" ] && rc=93
   case $rc in 0) res=ok ;; 1) res=fail ;; esac
+  # Last line of the job log: a run that dies without a summary still says its exit, elapsed time, free RAM and disk.
+  echo "job end rc=$rc after $((SECONDS - T0))s MemAvailable=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)MB disk_free=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')GB"
   # Only the lane holder may clean the shared TMPDIR browsers: a queued waiter would kill the holder's Chromium.
   [ "$HOLDING" = 1 ] && pkill -f -- "--user-data-dir=$TMPDIR" 2>/dev/null
   status done "$rc" "$res"

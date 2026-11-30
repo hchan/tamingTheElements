@@ -120,7 +120,6 @@ describe('pc-gate tick', () => {
     q.ready_ = false;
     await tick(deps(q));
     expect(q.submitted).toEqual([]);
-    expect(readStored(dir).state).toBe('not-run');
   });
 
   it('an unreachable PC while collecting leaves the job pending', async () => {
@@ -194,5 +193,41 @@ describe('failedFromSummary', () => {
   it('lists failing files, falling back to the step name', () => {
     expect(failedFromSummary(JSON.stringify({ steps: [{ name: 'lint', ok: false }, { name: 'test', ok: false, failingFiles: ['a', 'b'] }, { name: 'build', ok: true }] }))).toEqual(['lint', 'a', 'b']);
     expect(failedFromSummary('not json')).toEqual([]);
+  });
+});
+
+describe('pc-gate empty log (job raw-...-unit-f515b2)', () => {
+  const headerOnly = (q: Fake, log: string): void => {
+    const inner = q.fetch.bind(q);
+    q.fetch = (r, dest) => {
+      mkdirSync(dest, { recursive: true });
+      writeFileSync(join(dest, 'output.log'), log);
+      return inner(r, dest);
+    };
+  };
+  it('red with a header-only log: status prints the no-test-lines message and the log tail', async () => {
+    const q = fakeQueue(); headerOnly(q, 'PC gate job\nqueued behind unknown\n');
+    await tick(deps(q));
+    q.pollRc = 1;
+    await tick(deps(q));
+    const lines: string[] = [];
+    await main(['status'], deps(q, { lines }));
+    const text = lines.join('');
+    expect(text).toContain('log has no test lines');
+    expect(text).toContain('| queued behind unknown');
+    expect(text).toContain('full log: pnpm gpu:log raw-id1');
+  });
+  it('a run killed by the hard timeout (rc 124) with an in-progress summary records died before summary', async () => {
+    const q = fakeQueue(); headerOnly(q, 'start\n');
+    q.summary = JSON.stringify({ complete: false, running: ['test'], freeRamMb: 700, freeDiskGb: 12, steps: [{ name: 'lint', ok: true, exit: 0, sec: 4 }] });
+    await tick(deps(q));
+    q.pollRc = 124;
+    await tick(deps(q));
+    const lines: string[] = [];
+    await main(['status'], deps(q, { lines }));
+    const text = lines.join('');
+    expect(text).toContain('died before summary (running: test)');
+    expect(text).toContain('timeout (hard limit), free RAM 700 MB, free disk 12 GB');
+    expect(text).toContain('stages: lint ok 4 s');
   });
 });

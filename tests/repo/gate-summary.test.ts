@@ -20,9 +20,16 @@ describe('gate summary', () => {
     });
     expect(s.pass).toBe(false);
     expect(s.steps).toEqual([
-      { name: 'lint', ok: true, sec: 1.5, failingFiles: [] },
-      { name: 'test', ok: false, sec: 20, failingFiles: ['tests/repo/a.test.ts'] },
+      { name: 'lint', ok: true, exit: 0, sec: 1.5, failingFiles: [], firstError: '' },
+      { name: 'test', ok: false, exit: 1, sec: 20, failingFiles: ['tests/repo/a.test.ts'], firstError: 'FAIL  tests/repo/a.test.ts > t' },
     ]);
     expect(buildGateSummary({ results: [{ name: 'lint', sec: 1, code: 0 }], totalSec: 1, head: '', finishedAt: '' }).pass).toBe(true);
+  });
+});
+
+describe('in-progress summary', () => {
+  it('complete:false is never a pass and records the running stages, free RAM and disk', () => {
+    const s = buildGateSummary({ results: [{ name: 'typecheck', sec: 2, code: 0 }], totalSec: 2, head: 'h', finishedAt: '', complete: false, running: ['lint', 'test'], freeRamMb: 900, freeDiskGb: 30 });
+    expect([s.pass, s.complete, s.running, s.freeRamMb, s.freeDiskGb]).toEqual([false, false, ['lint', 'test'], 900, 30]);
   });
 });
