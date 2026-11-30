@@ -18,7 +18,7 @@ Environment (all optional; tests set them):
   TTE_OFFLOAD_HOME  raw-job dir root (default ~/tte-offload; tests only)   TTE_JOBS_RAW_GRACE  TERM to KILL for raw jobs (default 20)
   TTE_JOBS_GRACE seconds between SIGTERM and kill on cancel (default 30)   TTE_JOBS_NO_WATCHDOG=1  do not auto-start it
 """
-import argparse, fcntl, hmac, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, time
+import argparse, contextlib, fcntl, hmac, json, os, re, secrets, shutil, signal, subprocess, sys, tarfile, time
 from datetime import datetime, timedelta
 
 PROTO = 1
@@ -34,6 +34,7 @@ RETRY_SHORT_RC = (3, 4, 5, 7)
 MAX_RETRIES = 6
 UPLOAD_CAP = 200 * 1024 * 1024
 RAW_CAP = 1024 * 1024 * 1024
+AGE_CAP_S = 1800  # a normal job queued this long is never jumped by a high-priority (retry) job
 FETCH_ZIP_DROP = 500 * 1024 * 1024
 FINAL = ("done", "failed", "cancelled", "lost")
 
@@ -522,23 +523,71 @@ def cmd_submit_raw(args, stdin):
         if isinstance(e, Exit):
             raise
         raise Exit(2, f"bad upload: {e}")
-    st = pq_state() or {"tasks": {}, "groups": {}}
-    lanes = lane_view(st)
-    ahead = sum(len(v) for v in lanes[args.lane].values())
-    try:
-        r = pq("add", "--group", args.lane, "--label", args.owner, "--print-task-id", "--",
-               "python3", os.path.abspath(__file__), "run-raw", args.id)
-        m = re.search(r"\d+", r.stdout)
-        if not m:
-            raise Exit(1, "pueue add printed no task id")
-    except Exit:
-        shutil.rmtree(d, ignore_errors=True)
-        raise
-    meta = {"id": "raw-" + args.id, "kind": "raw", "job": args.id, "owner": args.owner, "lane": args.lane, "tid": int(m.group()),
-            "state": "queued", "created": time.time(), "attempts": 0}
-    write_meta(meta)
-    emit({"id": meta["id"], "tid": meta["tid"], "lane": args.lane, "place": ahead + 1, "ahead": ahead})
+    with queue_lock():  # add, record and jump are one step: no other submit or reorder sees a half-written queue
+        st = pq_state() or {"tasks": {}, "groups": {}}
+        lanes = lane_view(st)
+        ahead = sum(len(v) for v in lanes[args.lane].values())
+        try:
+            r = pq("add", "--group", args.lane, "--label", args.owner, "--print-task-id", "--",
+                   "python3", os.path.abspath(__file__), "run-raw", args.id)
+            m = re.search(r"\d+", r.stdout)
+            if not m:
+                raise Exit(1, "pueue add printed no task id")
+        except Exit:
+            shutil.rmtree(d, ignore_errors=True)
+            raise
+        meta = {"id": "raw-" + args.id, "kind": "raw", "job": args.id, "owner": args.owner, "lane": args.lane, "tid": int(m.group()),
+                "state": "queued", "created": time.time(), "attempts": 0, "priority": args.priority}
+        write_meta(meta)
+        if args.priority == "high" and ahead:
+            ahead -= jump_queue(meta)
+        emit({"id": meta["id"], "tid": meta["tid"], "lane": args.lane, "place": ahead + 1, "ahead": ahead})
     return 0
+
+
+def jump_count(queued, now, age_cap=AGE_CAP_S):
+    """Pure. `queued` = waiting jobs of one lane in start order, each {"priority", "created"}. A high-priority job goes behind every
+    high job and every normal job older than `age_cap`, ahead of the rest. Returns how many trailing jobs it jumps (never a running job)."""
+    keep = 0
+    for i, j in enumerate(queued):
+        if j.get("priority") == "high" or now - float(j.get("created") or now) >= age_cap:
+            keep = i + 1
+    return len(queued) - keep
+
+
+@contextlib.contextmanager
+def queue_lock():
+    """Exclusive lock on queue order (submit-raw add+jump, reorder); blocks until the holder is done."""
+    fd = os.open(os.path.join(home(), "queue.lock"), os.O_CREAT | os.O_RDWR, 0o600)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        yield
+    finally:
+        os.close(fd)  # closing releases the flock
+
+
+def jump_queue(meta):
+    """Move the freshly queued high-priority job `meta` ahead of the younger normal jobs in its lane (pueue switch, as cmd_reorder).
+    Caller holds queue_lock. Before every switch the records and pueue state are read again. Metas are written after every successful
+    swap so no task number is ever in two records; a refused switch (the task just started) stops the jump and keeps the place reached.
+    A queued task without a record is never jumped. Returns jumps done."""
+    done = 0
+    while True:
+        by_tid = {m.get("tid"): m for m in all_meta()}
+        lanes = lane_view(pq_state() or {"tasks": {}, "groups": {}})
+        ahead = [it for it in lanes[meta["lane"]]["queued"] if it["tid"] < meta["tid"]]
+        rows = [by_tid.get(it["tid"]) or {"priority": "high"} for it in ahead]  # no record yet: treat as protected
+        if jump_count(rows, time.time()) == 0:
+            return done
+        other = rows[-1]
+        try:
+            pq("switch", meta["tid"], other["tid"])
+        except Exit:
+            return done
+        meta["tid"], other["tid"] = other["tid"], meta["tid"]
+        write_meta(other)
+        write_meta(meta)
+        done += 1
 
 
 def descendants(root):
@@ -847,13 +896,14 @@ def cmd_pause(args, resume):
 
 
 def cmd_reorder(args):
-    a, b = read_meta(args.id), read_meta(args.before)
-    if not a or not b:
-        raise Exit(2, "no such job")
-    pq("switch", a["tid"], b["tid"])
-    a["tid"], b["tid"] = b["tid"], a["tid"]
-    write_meta(a)
-    write_meta(b)
+    with queue_lock():
+        a, b = read_meta(args.id), read_meta(args.before)
+        if not a or not b:
+            raise Exit(2, "no such job")
+        pq("switch", a["tid"], b["tid"])
+        a["tid"], b["tid"] = b["tid"], a["tid"]
+        write_meta(a)
+        write_meta(b)
     emit({"swapped": [a["id"], b["id"]]})
     return 0
 
@@ -900,7 +950,7 @@ def build_parser():
         sp.add_parser(v)
     w = sp.add_parser("watchdog"); w.add_argument("--once", action="store_true")
     s = sp.add_parser("submit"); s.add_argument("--owner", required=True); s.add_argument("--now", action="store_true")
-    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("id")
+    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("--priority", choices=("normal", "high"), default="normal"); r.add_argument("id")
     rr = sp.add_parser("run-raw"); rr.add_argument("id")
     g = sp.add_parser("run-gpu"); g.add_argument("id")
     c = sp.add_parser("cancel"); c.add_argument("--owner", required=True); c.add_argument("--force", action="store_true"); c.add_argument("id")
@@ -925,7 +975,7 @@ def main(argv=None, stdin=None):
         return 2 if e.code else 0
     try:
         if args.verb == "version":
-            emit({"caps": ["raw-e2e"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
+            emit({"caps": ["raw-e2e", "raw-priority"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
             return 0
         if args.verb == "init":
             return cmd_init(args)
