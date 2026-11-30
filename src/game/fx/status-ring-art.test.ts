@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { RING_ART, createRingArt, plateStyle, ringPath } from './status-ring-art';
-import { SLOW_PLATE, ringFrame, saturation } from './status-ring';
+import { SLOW_PLATE, SLOW_WATER, ringFrame, saturation } from './status-ring';
 
 type Fn = (...a: unknown[]) => void;
 
@@ -95,9 +95,25 @@ describe('slow plate extras', () => {
   });
 });
 
+describe('slow plate on water', () => {
+  const body = { x: 100, y: 100, w: 80, h: 160 };
+  const base = { status: 6, element: 'water', id: 1, body, now: 10, alpha: 1, fraction: 0.5, scale: 1, reduced: false, highContrast: false, plate: true } as const;
+  it('has a double-width deep teal edge on a navy underlay, a pale highlight, a teal fill and ripples', () => {
+    const dry = ringFrame(base);
+    const wet = ringFrame({ ...base, water: true });
+    const widest = (f: typeof wet): number => Math.max(...f.segs.map((s) => s.width));
+    expect(widest(wet)).toBeGreaterThanOrEqual(2 * widest(dry) - 1);
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.edge && s.under === SLOW_WATER.under)).toBe(true);
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.hi)).toBe(true);
+    expect(wet.segs.some((s) => s.fill && s.color === SLOW_WATER.fill)).toBe(true);
+    expect(wet.segs.filter((s) => s.color === SLOW_WATER.ripple).length).toBe(3);
+    for (const s of wet.segs) expect(saturation(s.color)).toBeLessThan(0.6);
+  });
+});
+
 describe('plate style', () => {
   it('draws slow cold teal (not amber) with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0x8fb0b8, alpha: 0.9, outlineAlpha: 0.55, outlineScale: 1.04 });
+    expect(plateStyle(6, 2)).toEqual({ tint: 0x5a8087, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 });
     const tint = plateStyle(6, 2).tint ?? 0;
     expect(tint >> 16).toBeLessThan(tint & 255); // cold: blue above red
     expect(saturation(tint)).toBeLessThan(0.4);
