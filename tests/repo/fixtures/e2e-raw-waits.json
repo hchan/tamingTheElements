@@ -354,14 +354,14 @@
     "expects": 9
   },
   "move-backward.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
   "move-wings-knees.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
@@ -450,8 +450,8 @@
     "expects": 3
   },
   "round-result.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
