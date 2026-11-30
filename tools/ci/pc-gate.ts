@@ -153,11 +153,11 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
       await d.queue.fetch(rawId, dest);
       const f = join(dest, 'fetch', SUMMARY_FETCH);
       if (existsSync(f)) { const t = readFileSync(f, 'utf8'); failed = failedFromSummary(t); summary = parseSummary(t); }
-      const lg = join(dest, 'output.log');
-      if (existsSync(lg)) log = readFileSync(lg, 'utf8');
     } catch (e) {
       d.out(`pc-gate: could not fetch results (${errText(e)})\n`);
     }
+    // Read the log even when fetch threw: a partial extract may still hold the tail.
+    try { const lg = join(dest, 'output.log'); if (existsSync(lg)) log = readFileSync(lg, 'utf8'); } catch { /* unreadable: empty log */ }
     if (rc === 1 && failed.length === 0) failed = ['gate:commit'];
     if (rc !== 0) failure = { ...analyzeFailure(log, rc, failed[0] ?? null, rawId, redact, summary), sha: s.sha };
   }
