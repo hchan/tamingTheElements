@@ -42,9 +42,9 @@ describe('disk-guard tick wrapper', () => {
     expect(out).toBe('T free=5G used=9% worktrees_removed=0\n');
   });
 
-  it('defaults to mode go with tier 1 at 120 GB', () => {
+  it('defaults to mode go with tier 1 derived from the volume (120 GB only if df fails)', () => {
     const src = readFileSync(TICK, 'utf8');
-    expect(src).toContain('T1_GB=${T1_GB:-120}');
+    expect(src).toContain('T1_GB=${T1_GB:-${T1_DERIVED:-120}}');
     expect(src).toContain('"${1:-go}"');
   });
 });

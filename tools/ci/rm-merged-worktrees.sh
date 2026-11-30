@@ -5,6 +5,13 @@
 # Usage: rm-merged-worktrees.sh [repo-path]   (default: the repo this script lives in)
 REPO=${1:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$REPO" || exit 1
+# Thin wrapper: when the repo has the prune tool (tools/dev/worktree-prune.ts, never forced, skips active worktrees) and its
+# dependencies, it does the removal for every merged clean unlocked worktree under .claude/worktrees; the loop below then only
+# handles the locked-but-idle ones the tool skips. Without the tool the loop below is the whole job (old behaviour).
+ONLY_LOCKED=
+if [ -f tools/dev/worktree-prune.ts ] && [ -x node_modules/.bin/tsx ] && command -v corepack >/dev/null 2>&1; then
+  corepack pnpm --dir "$REPO" worktree:prune --apply && ONLY_LOCKED=1
+fi
 git worktree list --porcelain | awk '
   /^worktree /{p=substr($0,10)} /^branch /{b=$2} /^locked/{l=1}
   /^$/{ if (b != "") print b "\t" p "\t" l; p=""; b=""; l=0 }
@@ -12,6 +19,7 @@ git worktree list --porcelain | awk '
 while IFS="$(printf '\t')" read -r b p l; do
   case "${p%/*}" in */.claude/worktrees) ;; *) continue;; esac
   case "${p##*/}" in agent-*) ;; *) continue;; esac
+  [ -z "$ONLY_LOCKED" ] || [ "$l" = 1 ] || continue
   br=${b#refs/heads/}
   git merge-base --is-ancestor "$br" main 2>/dev/null || continue
   [ -z "$(git -C "$p" status --porcelain 2>/dev/null)" ] || continue

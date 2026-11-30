@@ -61,16 +61,17 @@ describe('disk-guard-90pct.sh', () => {
         ...process.env,
         DISK_GUARD_DF: join(dir, 'df.txt'),
         DISK_GUARD_REPO: repo,
+        DISK_GUARD_STATE: join(dir, 'state'),
         DISK_GUARD_TICK_CMD: `echo tick-ran > '${join(dir, 'tick.txt')}'`,
       },
     });
   };
 
-  it('does nothing below 90 percent', () => {
+  it('does nothing below 80 percent', () => {
     const { dir, repo, wt, git } = fixture();
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
-      expect(run(dir, repo, 89)).toBe('');
+      expect(run(dir, repo, 79)).toBe('');
       expect(existsSync(wt('agent-m'))).toBe(true);
       expect(existsSync(join(dir, 'tick.txt'))).toBe(false);
     } finally {
@@ -78,15 +79,69 @@ describe('disk-guard-90pct.sh', () => {
     }
   });
 
-  it('removes merged worktrees then runs the tick at or above 90 percent', () => {
+  it('removes merged worktrees then runs the tick at or above 80 percent', () => {
     const { dir, repo, wt, git } = fixture();
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
-      run(dir, repo, 90);
+      run(dir, repo, 86);
       expect(existsSync(wt('agent-m'))).toBe(false);
       expect(existsSync(join(dir, 'tick.txt'))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('keeps cleaning between 78 and 80 percent once started, and stops under 78', () => {
+    const { dir, repo, wt, git } = fixture();
+    const state = join(dir, 'state');
+    const go = (pct: number): string => {
+      writeFileSync(join(dir, 'df.txt'), df(pct));
+      return execFileSync('sh', [GUARD], {
+        encoding: 'utf8',
+        env: {
+          ...process.env, DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: state,
+          DISK_GUARD_TICK_CMD: `echo tick-ran >> '${join(dir, 'tick.txt')}'`,
+        },
+      });
+    };
+    try {
+      expect(go(79)).toBe('');
+      expect(go(80)).toContain('cleaning');
+      git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
+      expect(go(79)).toContain('cleaning');
+      expect(existsSync(wt('agent-m'))).toBe(false);
+      expect(go(77)).toBe('');
+      expect(go(79)).toBe('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('disk-guard-tick.sh tier 1 threshold', () => {
+  const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
+  const tick = (totalGiB: number, freeGiB: number): string => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgt1-'));
+    const kb = (g: number): number => g * 1048576;
+    writeFileSync(join(dir, 'df.txt'),
+      `Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/d 0 ${String(kb(totalGiB - freeGiB))} ${String(kb(freeGiB))} 0% /\n`);
+    writeFileSync(join(dir, 'free.txt'), `${String(freeGiB)}\n`);
+    try {
+      const env = { ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_STUB_TIERS: '1', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0' } as Record<string, string | undefined>;
+      delete env.T1_GB;
+      return execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env });
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('derives the default from the volume size: 20 percent plus 1 GiB (1000 GiB disk: tier 1 at 150 GiB free)', () => {
+    expect(tick(1000, 150)).toMatch(/tier 1 took/);
+  });
+
+  it('does not run tier 1 on a small volume with the same free space (100 GiB disk: threshold 21)', () => {
+    expect(tick(100, 150)).not.toMatch(/tier 1 took/);
   });
 });
