@@ -6,11 +6,12 @@
  * reason printed; a red PC result is final (no Mac rerun). Uncommitted edits are not tested; the caller is told.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { newId } from './e2e-route-remote';
 import { realPrepare, realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
+import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact } from './redact';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -42,6 +43,17 @@ export interface PcDeps {
   now?: () => number;
 }
 
+/** After a failed PC job: fetch the log and say so when the cause is infrastructure (best effort, never changes the verdict). */
+async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
+  try {
+    const dest = join(d.dir, 'gate-pc', rawId, 'out');
+    await d.queue.fetch(rawId, dest);
+    const lg = join(dest, 'output.log');
+    const sig = existsSync(lg) ? classifyInfraFailure(readFileSync(lg, 'utf8')) : undefined;
+    if (sig) d.out(`${infraFailureLine(sig)}\n`);
+  } catch { /* log unavailable: no classification */ }
+}
+
 /** Exit code of the PC run, or undefined when it did not run (caller falls back to the Mac). Never reruns a red. */
 export async function runOnPc(d: PcDeps): Promise<number | undefined> {
   const fall = (why: string): undefined => {
@@ -68,6 +80,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
       if (rc !== undefined) {
         if (NOT_RUN_RCS.includes(rc)) return fall(`PC job not run, exit ${String(rc)}`);
         d.out(`gate ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}\n`);
+        if (rc !== 0) await noteInfra(d, rawId);
         return rc === 0 ? 0 : 1;
       }
       if (now() - t0 > PC_WAIT_MS) {
