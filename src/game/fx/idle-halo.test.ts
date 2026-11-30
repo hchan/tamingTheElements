@@ -14,12 +14,12 @@ describe('idle halo style (IA9)', () => {
     expect(f.cy).toBeLessThan(0.7);
   });
 
-  it('earth is a darker normal-blend pall, wide and flat, in the bottom 15 percent', () => {
+  it('earth is a dimmer normal-blend pall, wide and flat, in the bottom 15 percent', () => {
     const e = haloStyle('earth');
     expect(e.add).toBe(false);
     expect(e.cy).toBeGreaterThanOrEqual(0.85);
     expect(e.w).toBeGreaterThan(e.h);
-    expect(lum(e.color)).toBeLessThan(lum(haloStyle('fire').color) * 0.6);
+    expect(lum(e.color)).toBeLessThan(lum(haloStyle('fire').color) * 0.9);
   });
 
   it('unknown elements fall back to a glow', () => {

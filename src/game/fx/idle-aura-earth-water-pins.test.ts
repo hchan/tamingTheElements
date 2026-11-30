@@ -44,10 +44,10 @@ describe('earth and water idle aura constants', () => {
     expect(INNER_ALPHA_MAX).toBe(0.35);
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
-  it('halo alpha: water 0.7, earth held near 0.55', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.55 / 0.7 });
-    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(0.7, 9);
-    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.55, 9);
+  it('halo alpha: water lifted to 0.98, fire 0.945, earth 0.9', () => {
+    expect(HALO_SCALE).toEqual({ earth: 0.9 / 0.7, fire: 1.35, water: 1.4 });
+    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(0.98, 9);
+    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.9, 9);
   });
   it('earth part colours and size caps', () => {
     const ps = sweep('earth');

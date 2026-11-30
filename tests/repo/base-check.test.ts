@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { canReset, classifyBase, describeBase } from '../../tools/ci/base-check';
+import { canReset, classifyBase, describeBase, staleForkWarning } from '../../tools/ci/base-check';
 
 describe('base-check', () => {
   it('classifies fresh, behind and diverged bases', () => {
@@ -13,6 +13,13 @@ describe('base-check', () => {
     expect(describeBase(classifyBase(0, 0))).toBe('fresh');
     expect(describeBase(classifyBase(0, 7))).toBe('behind 7');
     expect(describeBase(classifyBase(1, 7))).toBe('diverged: 1 own commits, 7 behind');
+  });
+  it('warns only when more than 20 first-parent commits behind', () => {
+    expect(staleForkWarning(0)).toBeNull();
+    expect(staleForkWarning(20)).toBeNull();
+    const w = staleForkWarning(21) ?? '';
+    expect(w).toContain('21');
+    expect(w).toContain('rebase');
   });
   it('resets only a clean worktree that is purely behind', () => {
     expect(canReset(classifyBase(0, 7), false)).toBe(true);

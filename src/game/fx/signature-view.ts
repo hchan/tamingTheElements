@@ -59,103 +59,104 @@ interface Burst {
   spin: number;
 }
 
+const dir = (i: number, n: number, spin: number): readonly [number, number] => COMPASS[(Math.floor((i * 8) / n) + spin) % 8] ?? [1, 0];
+
+/** Shared accent for every mark: a brief element-coloured ring that expands past the glow, plus radiating shards (no trig: compass steps). */
+function ringAndShards(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number, light: number, core: number): void {
+  const e = easeOut(t);
+  const r = (14 + 34 * e) * K;
+  // A dark rim under the ring so pale marks (air, earth dust) still read on the pale floors (QA r30).
+  g.lineStyle(7 * K * (1 - 0.5 * t), 0x0a0806, 0.5 * a).strokeCircle(b.x, b.y, r);
+  g.lineStyle(3 * K * (1 - 0.6 * t), core, 0.7 * a).strokeCircle(b.x, b.y, r);
+  g.lineStyle(1.2 * K, light, 0.9 * a).strokeCircle(b.x, b.y, r - 2 * K);
+  for (let i = 0; i < 8; i++) {
+    const [dx, dy] = dir(i, 8, b.spin);
+    const o = r + 3 * K;
+    const len = (8 + (i % 2) * 5) * K * (1 - 0.4 * t);
+    g.fillStyle(i % 2 === 0 ? light : core, 0.9 * a).fillTriangle(
+      b.x + dx * o - dy * 2 * K,
+      b.y + dy * o + dx * 2 * K,
+      b.x + dx * o + dy * 2 * K,
+      b.y + dy * o - dx * 2 * K,
+      b.x + dx * (o + len),
+      b.y + dy * (o + len),
+    );
+  }
+}
+
+function drawFire(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
+  const e = easeOut(t);
+  // A soft layered glow (many low-alpha discs, no hard edge) instead of two flat discs.
+  for (let i = 0; i < 4; i++) {
+    g.fillStyle(i < 2 ? 0xff7a1a : 0xffd070, 0.14 * a).fillCircle(b.x, b.y, (26 - i * 5) * K * (0.5 + 0.5 * e));
+  }
+  g.fillStyle(0xfff2c0, 0.5 * a).fillCircle(b.x, b.y, 6 * K * (1 - 0.5 * e));
+  ringAndShards(g, b, t, a, 0xffe49a, 0xff7a1a);
+  for (let i = 0; i < 6; i++) {
+    const ox = (i - 2.5) * 9 * K;
+    const h = (22 + (i % 3) * 10) * K * e;
+    const base = b.y + (6 - 4 * e) * K;
+    g.fillStyle(0xff4a14, a).fillTriangle(b.x + ox - 6 * K, base, b.x + ox + 6 * K, base, b.x + ox + (i % 2 === 0 ? 2 : -2) * K, base - h * 1.5);
+    g.fillStyle(0xffc040, a).fillTriangle(b.x + ox - 3.5 * K, base, b.x + ox + 3.5 * K, base, b.x + ox, base - h);
+  }
+}
+
+function drawEarth(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
+  const e = easeOut(t);
+  ringAndShards(g, b, t, a, 0xf0dcb0, 0xc89650);
+  g.lineStyle(4, 0xc8a870, 0.7 * a).strokeEllipse(b.x, b.footY, 70 * K * (0.4 + e), 24 * K * (0.4 + e));
+  g.fillStyle(0xd8c090, 0.25 * a).fillEllipse(b.x, b.footY, 60 * K * (0.4 + e), 20 * K * (0.4 + e));
+  for (let i = 0; i < 8; i++) {
+    const [dx, dy] = dir(i, 8, b.spin);
+    // Chunks fly out and up, then gravity pulls them back down.
+    const px = b.x + dx * 34 * K * e;
+    const py = b.y + dy * 18 * K * e - 26 * K * e + 54 * K * t * t;
+    const s = (6 + (i % 3) * 2) * K;
+    g.fillStyle(0x4a3a2a, a).fillTriangle(px - s, py + s, px + s, py + s * 0.6, px - s * 0.2, py - s);
+    g.fillStyle(0xb08a5a, a).fillTriangle(px - s * 0.6, py + s * 0.6, px + s * 0.5, py + s * 0.3, px - s * 0.1, py - s * 0.7);
+  }
+}
+
+function drawAir(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
+  const e = easeOut(t);
+  ringAndShards(g, b, t, a, 0xe4f6ff, 0x9adfff);
+  for (let i = 0; i < 3; i++) {
+    // Three crescent slashes spinning outward at staggered radii.
+    const r = (14 + i * 11) * K * (0.5 + e);
+    const start = b.spin * 0.6 + i * 2.1 + e * 1.4;
+    g.lineStyle((7 - i) * K, 0x0a0806, 0.45 * a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
+    g.lineStyle((5 - i) * K, 0x9adfff, 0.5 * a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
+    g.lineStyle(2 * K, 0xe4f6ff, a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
+  }
+}
+
+function drawVoid(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
+  const e = easeOut(t);
+  // The ring collapses inward (the opposite motion of every other burst), leaving a dark core with a violet halo.
+  const r = (36 * (1 - e) + 6) * K;
+  g.lineStyle(4, 0xb070ff, a).strokeCircle(b.x, b.y, r);
+  g.lineStyle(1.5, 0xe8d0ff, a).strokeCircle(b.x, b.y, r + 4);
+  g.fillStyle(0x6a30c0, 0.45 * a).fillCircle(b.x, b.y, 18 * K * (0.6 + 0.4 * e));
+  g.fillStyle(0x140424, 0.9 * a).fillCircle(b.x, b.y, 9 * K * (0.6 + 0.4 * e));
+  for (let i = 0; i < 8; i++) {
+    const [dx, dy] = dir(i, 8, b.spin);
+    const o = r + 14 * K;
+    g.fillStyle(0xd8b0ff, a).fillTriangle(
+      b.x + dx * o - dy * 3,
+      b.y + dy * o + dx * 3,
+      b.x + dx * o + dy * 3,
+      b.y + dy * o - dx * 3,
+      b.x + dx * (o - 12 * K),
+      b.y + dy * (o - 12 * K),
+    );
+  }
+}
+
 export function createSignatureLayer(scene: Phaser.Scene, paused: () => boolean): SignatureLayer {
   const bursts: Burst[] = [];
   let gfx: Phaser.GameObjects.Graphics | undefined;
   let attached = false;
   let seq = 0;
-  const dir = (i: number, n: number, spin: number): readonly [number, number] => COMPASS[(Math.floor((i * 8) / n) + spin) % 8] ?? [1, 0];
-
-  /** Shared accent for every mark: a brief element-coloured ring that expands past the glow, plus radiating shards (no trig: compass steps). */
-  function ringAndShards(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number, light: number, core: number): void {
-    const e = easeOut(t);
-    const r = (14 + 34 * e) * K;
-    // A dark rim under the ring so pale marks (air, earth dust) still read on the pale floors (QA r30).
-    g.lineStyle(7 * K * (1 - 0.5 * t), 0x0a0806, 0.5 * a).strokeCircle(b.x, b.y, r);
-    g.lineStyle(3 * K * (1 - 0.6 * t), core, 0.7 * a).strokeCircle(b.x, b.y, r);
-    g.lineStyle(1.2 * K, light, 0.9 * a).strokeCircle(b.x, b.y, r - 2 * K);
-    for (let i = 0; i < 8; i++) {
-      const [dx, dy] = dir(i, 8, b.spin);
-      const o = r + 3 * K;
-      const len = (8 + (i % 2) * 5) * K * (1 - 0.4 * t);
-      g.fillStyle(i % 2 === 0 ? light : core, 0.9 * a).fillTriangle(
-        b.x + dx * o - dy * 2 * K,
-        b.y + dy * o + dx * 2 * K,
-        b.x + dx * o + dy * 2 * K,
-        b.y + dy * o - dx * 2 * K,
-        b.x + dx * (o + len),
-        b.y + dy * (o + len),
-      );
-    }
-  }
-
-  function drawFire(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
-    const e = easeOut(t);
-    // A soft layered glow (many low-alpha discs, no hard edge) instead of two flat discs.
-    for (let i = 0; i < 4; i++) {
-      g.fillStyle(i < 2 ? 0xff7a1a : 0xffd070, 0.14 * a).fillCircle(b.x, b.y, (26 - i * 5) * K * (0.5 + 0.5 * e));
-    }
-    g.fillStyle(0xfff2c0, 0.5 * a).fillCircle(b.x, b.y, 6 * K * (1 - 0.5 * e));
-    ringAndShards(g, b, t, a, 0xffe49a, 0xff7a1a);
-    for (let i = 0; i < 6; i++) {
-      const ox = (i - 2.5) * 9 * K;
-      const h = (22 + (i % 3) * 10) * K * e;
-      const base = b.y + (6 - 4 * e) * K;
-      g.fillStyle(0xff4a14, a).fillTriangle(b.x + ox - 6 * K, base, b.x + ox + 6 * K, base, b.x + ox + (i % 2 === 0 ? 2 : -2) * K, base - h * 1.5);
-      g.fillStyle(0xffc040, a).fillTriangle(b.x + ox - 3.5 * K, base, b.x + ox + 3.5 * K, base, b.x + ox, base - h);
-    }
-  }
-
-  function drawEarth(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
-    const e = easeOut(t);
-    ringAndShards(g, b, t, a, 0xf0dcb0, 0xc89650);
-    g.lineStyle(4, 0xc8a870, 0.7 * a).strokeEllipse(b.x, b.footY, 70 * K * (0.4 + e), 24 * K * (0.4 + e));
-    g.fillStyle(0xd8c090, 0.25 * a).fillEllipse(b.x, b.footY, 60 * K * (0.4 + e), 20 * K * (0.4 + e));
-    for (let i = 0; i < 8; i++) {
-      const [dx, dy] = dir(i, 8, b.spin);
-      // Chunks fly out and up, then gravity pulls them back down.
-      const px = b.x + dx * 34 * K * e;
-      const py = b.y + dy * 18 * K * e - 26 * K * e + 54 * K * t * t;
-      const s = (6 + (i % 3) * 2) * K;
-      g.fillStyle(0x4a3a2a, a).fillTriangle(px - s, py + s, px + s, py + s * 0.6, px - s * 0.2, py - s);
-      g.fillStyle(0xb08a5a, a).fillTriangle(px - s * 0.6, py + s * 0.6, px + s * 0.5, py + s * 0.3, px - s * 0.1, py - s * 0.7);
-    }
-  }
-
-  function drawAir(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
-    const e = easeOut(t);
-    ringAndShards(g, b, t, a, 0xe4f6ff, 0x9adfff);
-    for (let i = 0; i < 3; i++) {
-      // Three crescent slashes spinning outward at staggered radii.
-      const r = (14 + i * 11) * K * (0.5 + e);
-      const start = b.spin * 0.6 + i * 2.1 + e * 1.4;
-      g.lineStyle((7 - i) * K, 0x0a0806, 0.45 * a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
-      g.lineStyle((5 - i) * K, 0x9adfff, 0.5 * a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
-      g.lineStyle(2 * K, 0xe4f6ff, a).beginPath().arc(b.x, b.y, r, start, start + 1.7, false).strokePath();
-    }
-  }
-
-  function drawVoid(g: Phaser.GameObjects.Graphics, b: Burst, t: number, a: number): void {
-    const e = easeOut(t);
-    // The ring collapses inward (the opposite motion of every other burst), leaving a dark core with a violet halo.
-    const r = (36 * (1 - e) + 6) * K;
-    g.lineStyle(4, 0xb070ff, a).strokeCircle(b.x, b.y, r);
-    g.lineStyle(1.5, 0xe8d0ff, a).strokeCircle(b.x, b.y, r + 4);
-    g.fillStyle(0x6a30c0, 0.45 * a).fillCircle(b.x, b.y, 18 * K * (0.6 + 0.4 * e));
-    g.fillStyle(0x140424, 0.9 * a).fillCircle(b.x, b.y, 9 * K * (0.6 + 0.4 * e));
-    for (let i = 0; i < 8; i++) {
-      const [dx, dy] = dir(i, 8, b.spin);
-      const o = r + 14 * K;
-      g.fillStyle(0xd8b0ff, a).fillTriangle(
-        b.x + dx * o - dy * 3,
-        b.y + dy * o + dx * 3,
-        b.x + dx * o + dy * 3,
-        b.y + dy * o - dx * 3,
-        b.x + dx * (o - 12 * K),
-        b.y + dy * (o - 12 * K),
-      );
-    }
-  }
 
   function draw(): void {
     if (!gfx) return;

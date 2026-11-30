@@ -205,6 +205,8 @@ export interface ArenaProbe {
   } | undefined>;
   /** The floor element the character views rim-light against this frame (Nykra's lavender rim keys on 'void'), or undefined. */
   floorElement(): string | undefined;
+  /** Each live character view's halo as last placed (sprite, visible, tint, alpha): the floor rim and the glow-sprite halo show here. */
+  halos(): { sprite: string; visible: boolean; tint: number; alpha: number }[];
   /** Arcade only (async: a lazy chunk): the trap markers drawn on the last frame (WP 39b), or undefined before the view mounts. */
   traps(): Promise<readonly { kind: number; x: number; y: number; team: number; label: string; alpha: number; drawnL: number; drawnR: number }[] | undefined>;
   /** Arcade only (async: a lazy chunk): the stage hazard drawn on the last frame (empty with none live), or undefined before the view mounts. */
@@ -214,7 +216,9 @@ export interface ArenaProbe {
   /** Every visible HUD text with its effective CSS px size and screen box (phone legibility checks). */
   hudTextSizes(): { text: string; px: number; x: number; y: number; w: number; h: number; ox: number; oy: number }[];
   /** The buff auras and heal pops drawn on the last frame (ability-graphics-audit-defects). */
-  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[] } | undefined>;
+  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[]; castFx: number } | undefined>;
+  /** Rake slashes, rock debris, hoof shockwaves and lure rings drawn on the last frame (all 0 once the effects have cleared). */
+  abilityMotion(): Promise<{ slashes: number; debris: number; shockwaves: number; lureRings: number } | undefined>;
   /** Dev/test only: gives an entity a timed status (a StatusId) for `ticks` sim ticks. */
   grantStatus(id: number, status: number, ticks: number): void;
   /** Hero status effects drawn on the last frame (buff-debuff-animation). */

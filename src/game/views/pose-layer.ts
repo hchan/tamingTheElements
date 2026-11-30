@@ -10,6 +10,7 @@ import { createFrameResolver, generatedSheets, type FrameResolver } from '../ass
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
 import { idleLookOf } from '../platform/idle-look';
+import { ECHO_SPRITE } from '../fx/echo-afterimage';
 import { applyIdleMotif, echoGhostDue } from './idle-motif';
 import { FlashGate } from '../fx/flash-gate';
 import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf, settlePhase, WALK_FRAMES } from './locomotion';
@@ -314,9 +315,10 @@ export class PoseLayer {
         this.vfx.afterimage(img, this.s.elem[i] ?? 0, this.clk.reduced);
       }
     }
-    // Echo's idle afterimage: standing, not casting, FlashGate-limited; a full pool skips.
+    // Idle afterimage for afterimage-signature heroes other than Echo (Hyalia): standing, not casting, FlashGate-limited; a full pool skips.
+    // Echo's own ghost is the tuned fx/echo-afterimage.ts mounted by defence-view, so it is skipped here (one ghost, not two).
     const tick = this.deps.view.tick;
-    if (this.clk.arcade && !this.clk.reduced && look.signature === 'afterimage' && (1 - m) * (1 - b) > 0.9 && this.clk.fxMs - (this.depth.castAt[i] ?? -1e9) > CAST_HOLD_MS
+    if (this.clk.arcade && !this.clk.reduced && look.signature === 'afterimage' && c.sprite !== ECHO_SPRITE && (1 - m) * (1 - b) > 0.9 && this.clk.fxMs - (this.depth.castAt[i] ?? -1e9) > CAST_HOLD_MS
       && echoGhostDue(tick, i) && this.echoGate.allow(i, tick)) this.vfx.afterimage(img, this.s.elem[i] ?? 0, false);
     if (this.clk.arcade && (this.depth.z[i] ?? 0) > 0.001) {
       const o2 = shadowFor(this.depth.z[i] ?? 0, bh, this.shadowOut);

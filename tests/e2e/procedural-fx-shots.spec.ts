@@ -25,12 +25,15 @@ for (const c of CASES) {
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(c.cmd)}, 0])`);
     await page.evaluate(`window.__TTE__.arena.step(${String(c.tick - 1)}, [0, 0])`);
     await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    const fxCount = (): Promise<number> => page.evaluate<number>('Promise.all([window.__TTE__.arena.abilityFx(), window.__TTE__.arena.abilityMotion()]).then(([a, m]) => a.castFx + m.slashes + m.debris + m.shockwaves + m.lureRings)');
+    expect(await fxCount(), 'cast fx live at the shot').toBeGreaterThan(0);
     const shot = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}.png` });
     expect(shot.length).toBeGreaterThan(2000);
     // Stuck check: move the foe away, run on, and shoot again; the effect must have cleared.
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(foe.id, 900, 380, 4); a.step(150, [0, 0]); })()`);
-    // The fx fade on wall-clock time, so let real frames run for 2 s before the second shot.
+    // The fx age in sim ticks (not wall-clock), so they clear on the first drawn frame after the steps; real frames still run for 2 s.
     await page.evaluate('new Promise((r) => { const t0 = performance.now(); const f = () => (performance.now() - t0 > 2000 ? r(0) : requestAnimationFrame(f)); f(); })');
+    expect(await fxCount(), 'cast fx cleared after 150 ticks').toBe(0);
     const after = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}-after.png` });
     expect(after.length).toBeGreaterThan(2000);
     expect(errors).toEqual([]);

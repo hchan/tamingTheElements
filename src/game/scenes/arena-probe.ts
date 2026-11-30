@@ -66,7 +66,7 @@ export interface ArenaProbeContext {
 
 type StateProbeKeys = 'hash' | 'net' | 'characters' | 'setHp' | 'place' | 'actionSlots' | 'actionBarScreen' | 'actionBar2Screen' | 'clicks' | 'captureGranted' | 'bench' | 'swapReadyTick' | 'swapNotice' | 'cheat' | 'shaking';
 
-type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'floorElement' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'dangerZones' | 'aim' | 'hitFx';
+type ViewProbeKeys = 'drawnXs' | 'fx' | 'camera' | 'shockFx' | 'shockSeek' | 'superFx' | 'superBurst' | 'sheets' | 'rounds' | 'defence' | 'overlays' | 'stageAmbient' | 'ambientOverlay' | 'weather' | 'ambientWeather' | 'viewsReady' | 'tag' | 'terrain' | 'floorElement' | 'halos' | 'traps' | 'hazard' | 'ownElement' | 'hudTextSizes' | 'heroLabels' | 'hitMarkHide' | 'idleAura' | 'idleAuraHide' | 'abilityFx' | 'abilityMotion' | 'dangerZones' | 'aim' | 'hitFx';
 
 type SetterProbeKeys = 'setMeter' | 'setRoundsWon' | 'setWeatherCharge' | 'setWeather' | 'grantStatus';
 
@@ -197,6 +197,11 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     viewsReady: () => (!c.arcadeHud() || c.rounds() !== undefined) && scene.scene.isActive(HUD_SCENE),
     tag: () => import('../hud/tag-view').then((m) => m.tagState(scene)),
     floorElement: floorElementNow,
+    halos: () => {
+      const out: ReturnType<CharacterView['haloState']>[] = [];
+      view.forEachCharacter((ch) => { const v = c.pool()?.peek(ch.id); if (v) out.push(v.haloState()); });
+      return out;
+    },
     terrain: () => import('../fx/terrain-view').then((m) => m.terrainState(scene)),
     traps: () => import('../fx/trap-view').then((m) => m.trapState(scene)),
     hazard: () => import('../fx/hazard-view').then((m) => m.hazardState(scene)),
@@ -210,6 +215,7 @@ function viewProbe(c: ArenaProbeContext): Pick<ArenaProbe, ViewProbeKeys> {
     idleAura: () => import('../fx/idle-aura-view').then((m) => m.idleAuraState(scene)),
     idleAuraHide: (on: boolean) => import('../fx/idle-aura-view').then((m) => { m.idleAuraHide(scene, on); }),
     abilityFx: () => import('../fx/ability-aura-view').then((m) => m.abilityFxState(scene)),
+    abilityMotion: () => import('../fx/ability-motion-view').then((m) => m.abilityMotionState(scene)),
     dangerZones: () => import('../fx/danger-view').then((m) => m.dangerState(scene)),
     aim: () => {
       const g = scene.children.getByName('aim') as Phaser.GameObjects.Graphics | null;

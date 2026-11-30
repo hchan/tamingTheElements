@@ -283,6 +283,12 @@ export class CharacterView {
       .setVisible(true);
   }
 
+  /** Test probe: the sprite and the halo as last placed (the floor rim shows as the halo's tint and alpha). */
+  haloState(): { sprite: string; visible: boolean; tint: number; alpha: number } {
+    const h = this.halo;
+    return { sprite: this.spriteName, visible: !!h?.visible, tint: h?.tintTopLeft ?? 0, alpha: h?.alpha ?? 0 };
+  }
+
   /** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
   private placeGlow(sprite: string, x: number, y: number, w: number, h: number): void {
     const rim = floorRim(sprite, floorElement);

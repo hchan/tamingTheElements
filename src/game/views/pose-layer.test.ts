@@ -51,17 +51,20 @@ describe('PoseLayer per-slot smoothing', () => {
   });
 });
 
-describe('Echo idle afterimage (IA10)', () => {
+describe('pose-layer idle afterimage (IA10): Hyalia only, Echo has the fx module ghost', () => {
   const peakFx = (opts: { sprite: string; reduced?: boolean; arcade?: boolean }): number => {
     const h = harness({ arcade: opts.arcade ?? true, vx: 0, ...opts });
     let peak = 0;
     for (let i = 0; i < 400; i++) { h.step(20); peak = Math.max(peak, h.layer.state.fx); }
     return peak;
   };
-  it('a standing Echo leaves a ghost now and then; reduced motion and Classic leave none', () => {
-    const echo = peakFx({ sprite: 'echo' });
-    expect(echo).toBeGreaterThanOrEqual(1);
-    expect(peakFx({ sprite: 'echo', reduced: true })).toBeLessThan(echo);
-    expect(peakFx({ sprite: 'echo', arcade: false })).toBeLessThan(echo);
+  it('a standing Hyalia leaves a ghost now and then; reduced motion and Classic leave none', () => {
+    const hyalia = peakFx({ sprite: 'hyalia' });
+    expect(hyalia).toBeGreaterThanOrEqual(1);
+    expect(peakFx({ sprite: 'hyalia', reduced: true })).toBeLessThan(hyalia);
+    expect(peakFx({ sprite: 'hyalia', arcade: false })).toBeLessThan(hyalia);
+  });
+  it('a standing Echo leaves no pose-layer ghost (fx/echo-afterimage owns it, so it is not doubled)', () => {
+    expect(peakFx({ sprite: 'echo' })).toBeLessThan(peakFx({ sprite: 'hyalia' }));
   });
 });
