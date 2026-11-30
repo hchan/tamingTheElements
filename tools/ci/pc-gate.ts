@@ -17,6 +17,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
+import { freshSubmitHint } from './pc-gate-stale';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
@@ -304,6 +305,8 @@ export function status(d: Deps): number {
   }
   d.out(`${describe(st, head)}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
+  const fresh = freshSubmitHint(st, head);
+  if (fresh) d.out(`${fresh}\n`);
   const stale = tickStale(d.now(), st);
   if (stale) d.out(`${stale}\n`);
   return 0;

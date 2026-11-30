@@ -1,0 +1,14 @@
+/** Pure: the STALE marker and the fresh-submit hint for `pc:gate status` (idea pc-gate-status-start-fresh-when-stale). */
+export type StaleInput = { state: string | null; sha: string | null };
+
+/** True when a pending or failed (red, not-run) status refers to a sha that is no longer main HEAD. */
+export function isStaleStatus(s: StaleInput, mainSha: string | undefined): boolean {
+  if (!mainSha || !s.sha || s.sha === mainSha) return false;
+  return s.state === 'pending' || s.state === 'red' || s.state === 'not-run';
+}
+
+/** Hint line telling how to start a fresh run for main HEAD, or null when the status is current. */
+export function freshSubmitHint(s: StaleInput, mainSha: string | undefined): string | null {
+  if (!isStaleStatus(s, mainSha) || !mainSha) return null;
+  return `pc-gate: STALE ${s.state ?? ''} sha ${(s.sha ?? '').slice(0, 7)} is not main ${mainSha.slice(0, 7)}; start fresh: pnpm pc:gate submit --force`;
+}
