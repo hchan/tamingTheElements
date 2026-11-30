@@ -99,9 +99,16 @@ export function summarize(report: PwReport): TestSummary[] {
  * The Playwright JSON report: the file named by PLAYWRIGHT_JSON_OUTPUT_NAME, else the JSON the reporter wrote to stdout
  * (it does that when the file name is not honoured, e.g. a relative name resolved against another config dir).
  */
+/** The JSON object in text that may have list-reporter lines before it (the PC router merges reporters into stdout). */
+export function extractJson(text: string): string {
+  if (text.trimStart().startsWith('{')) return text;
+  const at = text.search(/^\{\s*$/m);
+  return at < 0 ? text : text.slice(at);
+}
+
 export function loadReport(read: (f: string) => string, file: string, stdout: string): PwReport {
   const attempts: string[] = [];
-  for (const get of [() => read(file), () => stdout]) {
+  for (const get of [() => read(file), () => extractJson(stdout)]) {
     try {
       const rep = JSON.parse(get()) as PwReport;
       if (Array.isArray(rep.suites)) return rep;
