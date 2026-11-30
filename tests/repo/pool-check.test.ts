@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
-import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
+import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
   brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
@@ -272,5 +272,27 @@ describe('battery floor', () => {
     expect(low.status).toBe(EXIT_BATTERY_LOW);
     expect(low.stdout).toMatch(/battery low: 20%/);
     expect(run(root, '21', ['some-slug', '--claim']).status).not.toBe(EXIT_BATTERY_LOW);
+  });
+});
+
+describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', () => {
+  const NP = 'NOT PUSHED: x';
+  const fake = (o: { inMain: boolean; inOrigin: boolean; count: number }) => (a: string[]): string => {
+    if (a[0] === 'merge-base') { if (!(a[3] === 'main' ? o.inMain : o.inOrigin)) throw new Error('no'); return ''; }
+    return `${String(o.count)}\n`;
+  };
+  it('lifts only when green is on main, not on origin, and within 30 commits', () => {
+    const sha = 'abcdef1234';
+    expect(greenGateLiftsNotPushed(sha, fake({ inMain: true, inOrigin: false, count: 30 }))).toBe(true);
+    expect(greenGateLiftsNotPushed(sha, fake({ inMain: true, inOrigin: false, count: 31 }))).toBe(false);
+    expect(greenGateLiftsNotPushed(sha, fake({ inMain: true, inOrigin: true, count: 1 }))).toBe(false);
+    expect(greenGateLiftsNotPushed(sha, fake({ inMain: false, inOrigin: false, count: 1 }))).toBe(false);
+    expect(greenGateLiftsNotPushed(null, fake({ inMain: true, inOrigin: false, count: 1 }))).toBe(false);
+  });
+  it('simHoldFor: explicit hold always wins, NOT PUSHED only when not lifted', () => {
+    expect(simHoldFor(false, NP, false)).toBe(true);
+    expect(simHoldFor(false, NP, true)).toBe(false);
+    expect(simHoldFor(true, NP, true)).toBe(true);
+    expect(simHoldFor(false, 'pushed', false)).toBe(false);
   });
 });

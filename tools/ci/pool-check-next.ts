@@ -96,6 +96,24 @@ const TOUCHES_SIM = /SIM_VERSION|src\/core|\bgolden/i;
 export const simHoldActive = (top: string, env: NodeJS.ProcessEnv = process.env): boolean =>
   env.TTE_SIM_HOLD === '1' || existsSync(join(top, '.claude', 'sim-hold.on'));
 
+/** A green PC gate on a main commit that origin/main lacks lifts the NOT PUSHED hold (owner, 2026-11-29). */
+export const GREEN_GATE_MAX_BEHIND = 30;
+export type GitRead = (args: string[]) => string;
+
+/** True when `lastGreenSha` is an ancestor of main, not of origin/main, and main is within GREEN_GATE_MAX_BEHIND commits of it. Any git failure means no. */
+export function greenGateLiftsNotPushed(lastGreenSha: string | null | undefined, git: GitRead): boolean {
+  if (!lastGreenSha || !/^[0-9a-f]{7,40}$/.test(lastGreenSha)) return false;
+  const isAnc = (a: string, b: string): boolean => { try { git(['merge-base', '--is-ancestor', a, b]); return true; } catch { return false; } };
+  try {
+    if (!isAnc(lastGreenSha, 'main') || isAnc(lastGreenSha, 'origin/main')) return false;
+    return Number(git(['rev-list', '--count', `${lastGreenSha}..main`]).trim()) <= GREEN_GATE_MAX_BEHIND;
+  } catch { return false; }
+}
+
+/** Sim hold for `--next`: the explicit owner hold always applies; NOT PUSHED applies unless a green PC gate lifts it. */
+export const simHoldFor = (explicit: boolean, nightly: string, lifted: boolean): boolean =>
+  explicit || (nightly.startsWith('NOT PUSHED') && !lifted);
+
 /** Brainstorm ideas a tick could launch: not taken/claimed/held, no `## Plan` yet, not blocked on PC/GPU/art/backend, no sim under a sim hold. */
 export function launchableIdeas(
   brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>, simHold = false,

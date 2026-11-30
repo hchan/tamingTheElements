@@ -19,7 +19,7 @@ import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -302,7 +302,9 @@ function main(): number {
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
-    const hold = simHoldActive(top) || nightlyLine(common, Date.now()).startsWith('NOT PUSHED');
+    let pcSha: string | null = null;
+    try { pcSha = (JSON.parse(readFileSync(join(common, 'tte-gate', 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null }).lastGreenSha ?? null; } catch { /* no record: hold stays */ }
+    const hold = simHoldFor(simHoldActive(top), nightlyLine(common, Date.now()), greenGateLiftsNotPushed(pcSha, git));
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
