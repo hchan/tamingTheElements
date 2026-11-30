@@ -141,6 +141,12 @@ describe('pool-check', () => {
     expect(shippedReason('s', '# t\n', ['Merge Merge real thing (s)'])).toMatch(/merged/);
   });
 
+  it('a "Merge Idea: <slug>" filing merge does not count as done or shipped', () => {
+    const f = () => 'abc1234 Merge Idea: s\n';
+    expect(doneReason('s', [], f, () => false)).toBeUndefined();
+    expect(shippedReason('s', '---\nstatus: idea\n---\n# t\n', ['Merge Idea: s'])).toBeUndefined();
+  });
+
   it('parseArgs treats --shared none as no shared files', () => {
     expect(parseArgs(['s', '--shared', 'none'])?.brief.shared).toEqual([]);
     expect(parseArgs(['s', '--shared', 'None,a'])?.brief.shared).toEqual(['a']);

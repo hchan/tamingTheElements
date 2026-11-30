@@ -1,3 +1,7 @@
+---
+status: done
+added: 2026-11-29
+---
 # pool:check treats the merge of an idea-filing commit as the idea being done
 
 `pnpm pool:check <slug> --claim` returns code 10 ("merged: Merge Idea: <slug>") for a slug whose only merge is the commit that filed the idea file,
