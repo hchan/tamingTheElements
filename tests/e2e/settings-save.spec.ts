@@ -1,9 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { collectErrors, fixture, goToHash, SAVE_KEY, seedViaGameMaster, storedSave } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 async function saveSettings(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.waitForFunction(`window.__TTE__.state().mountedRoute === '#main'`);
+  await waitFor(page, 'main menu route is mounted', `window.__TTE__.state().mountedRoute === '#main'`);
 }
 
 test('a stale localStorage mirror does not wipe the IndexedDB save when settings are saved', async ({ page }) => {

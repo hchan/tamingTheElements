@@ -2,7 +2,8 @@ import { expect, test } from '@playwright/test';
 import { characterId } from '../../src/core/data/ids';
 import { DEFAULT_SIM_FLAGS } from '../../src/core/flags';
 import { createMatch } from '../../src/core/sim/match';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Rokcore life readout: the HUD names absolute life ("Life 358/358") beside each bar, so a giant's smaller pool is readable, not guessed.
 const INTRO = 91;
@@ -25,7 +26,7 @@ test('Rokcore and Pax life is written as words and numbers beside the bars', asy
   await page.getByLabel('Your race').selectOption('rokcore');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   const labels = await page.evaluate<string[]>(`window.__TTE__.arena.heroLabels()`);
@@ -45,7 +46,7 @@ test('the hero picker Life equals the Life the HUD starts with', async ({ page }
   await expect(panel.locator('.heroName')).toHaveText(/rokcore/i);
   await expect(panel.locator('.heroStats div', { hasText: 'Life' }).locator('dd')).toHaveText(String(rok));
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
   const labels = await page.evaluate<string[]>(`window.__TTE__.arena.heroLabels()`);

@@ -44,8 +44,8 @@ test('Help: Back to top from the Controls section focuses the title, which is in
   await waitForRoute(page, '#help');
   await page.locator('nav.helpJump').getByRole('button', { name: 'Controls', exact: true }).click();
   await page.locator('section.helpControls button.helpTop').click();
-  await expect.poll(() => page.evaluate(`document.activeElement && document.activeElement.id`)).toBe('helpTitle');
-  await expect.poll(() => page.evaluate(`document.getElementById('helpTitle').getBoundingClientRect().top`)).toBeGreaterThanOrEqual(0);
+  await expect.poll(() => page.evaluate(`document.activeElement && document.activeElement.id`), { message: 'Top button moves focus to the help title' }).toBe('helpTitle');
+  await expect.poll(() => page.evaluate(`document.getElementById('helpTitle').getBoundingClientRect().top`), { message: 'help title is scrolled into view' }).toBeGreaterThanOrEqual(0);
 });
 
 // QA r127: at desktop size the Jump to label sits on its own line, then the six chips share one row.

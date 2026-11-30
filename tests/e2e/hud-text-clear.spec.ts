@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors, tapTourSplash } from './parity/helpers';
+import { START, collectErrors, tapTourSplash } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // HUD text must not collide (qa-r84 P5): in landscape no two visible HUD texts overlap, and no name is cut to "SIND...".
 // Shots go to $SHOT_DIR when set.
@@ -15,7 +16,7 @@ async function enterTour(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Start tour' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
   await tapTourSplash(page);
-  await page.waitForFunction(ARENA_READY, undefined, { timeout: 90_000 });
+  await waitForArena(page, { timeout: 90_000 });
   await page.evaluate(`window.__TTE__.arena.step(120)`);
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 }
