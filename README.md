@@ -84,6 +84,9 @@ Short version; the full map is [docs/REPO-MAP.md](docs/REPO-MAP.md).
 | `docs/` | Documentation, see [docs/README.md](docs/README.md) |
 | `imgWorkArea/`, `visio/` | Art sources and design diagrams |
 
+More docs: [art references](docs/ART-REFERENCES.md), [24-hero balance report](docs/BALANCE-24-REPORT.md),
+[crowd-control animation audit](docs/CC-ANIMATION-AUDIT.md), [round pacing](docs/ROUND-PACING.md).
+
 ## Architecture
 
 A fixed 50 Hz simulation in `src/core` owns all game state; Phaser only renders it and feeds input back as commands.
