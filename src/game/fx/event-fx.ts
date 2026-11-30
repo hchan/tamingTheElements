@@ -2,7 +2,8 @@ import { SimEventKind, type Element, type SimEvent } from '@core/index';
 import type { FxSink } from './fx-sink';
 import { ELEMENT_COLORS } from './element-colors';
 import { lessonBridge, simEventBridge } from './sim-event-bridge';
-import { smoothKindForDef } from './ability-smooth';
+import { isRakeDef, smoothKindForDef } from './ability-smooth';
+import { RAKE_CORE_COLOR } from './ability-aura';
 import { classicShakeFor, classicWeightFor, holdFramesFor, shakeFor } from './motion';
 import { lightFireCore } from './fire-core';
 import { RING_KO_WEIGHT, RING_MIN_STRENGTH, SUPER_FLASH_GAP_TICKS, SUPER_GOLD_SPARKS, lifeFraction, popSize, shakeBoost } from './hit-feel';
@@ -158,7 +159,9 @@ export class EventFx {
   private arcadeHit(e: SimEvent): void {
     const target = e['target'] ?? -1;
     const strength = Math.min(3, Math.max(0, e['strength'] ?? 0));
-    const color = ELEMENT_COLORS[this.opts.elementOf?.(e['attacker'] ?? -1) ?? 'void'];
+    // Talon Rake (air) is drawn bone by its own slashes: its hit marks use the bone colour and no element mark, or they paint it cyan.
+    const rake = isRakeDef(e['ability'] ?? -1);
+    const color = rake ? RAKE_CORE_COLOR : ELEMENT_COLORS[this.opts.elementOf?.(e['attacker'] ?? -1) ?? 'void'];
     if (this.spinRepeat(e)) {
       this.spinPulse(e, target, strength, color);
       return;
@@ -177,11 +180,11 @@ export class EventFx {
     const reduced = this.opts.reducedMotion();
     if (strength === 3) this.superHit(e, target, reduced);
     if (reduced) {
-      this.sink.spark(target, color, this.opts.elementOf?.(e['attacker'] ?? -1), e['attacker'] ?? -1);
+      this.sink.spark(target, color, rake ? undefined : this.opts.elementOf?.(e['attacker'] ?? -1), e['attacker'] ?? -1);
       return;
     }
     if (dealt && strength < 3 && (e['scalePm'] ?? 1000) >= 1000) this.sink.pop?.(target, e['amount'] ?? 0, popSize(strength));
-    const el = this.opts.elementOf?.(e['attacker'] ?? -1);
+    const el = rake ? undefined : this.opts.elementOf?.(e['attacker'] ?? -1);
     if (el) this.sink.impact?.(target, el);
     this.sink.streaks?.(e['attacker'] ?? -1, target, color, strength, el);
     const victim = this.opts.elementOf?.(target);
