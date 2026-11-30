@@ -1,0 +1,88 @@
+/**
+ * Single pusher (re-architecture slice 5b): `pushToMain(d, sha, why)` is the one guarded way to put a commit on origin/main.
+ * Under the shared lease `push-main` (tools/ci/lease.ts, `<git common dir>/tte-locks`; ttlHard 10 min, heartbeat ttlHard/3 because
+ * spawnSync cannot send heartbeats) it fetches, re-checks that origin/main is an ancestor of `sha`, verifies the lease token, and runs
+ * the plain fast-forward `pushArgsFor(sha)` (never forced), releasing in `finally`. A live holder is waited for up to 12 min but never
+ * past `hardStopMs`, then `lease-held`. A lease fs error (EACCES, missing dir) fails open: the push proceeds with `lease: 'bypassed'`.
+ * `dispatchPages` stays with the callers. Tests: tests/repo/pusher.test.ts.
+ */
+import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
+import { pushArgsFor } from './nightly-push';
+
+export const PUSH_LEASE = 'push-main';
+export const PUSH_LEASE_TTL_MS = 10 * 60_000;
+export const PUSH_LEASE_HEARTBEAT_MS = PUSH_LEASE_TTL_MS / 3;
+export const PUSH_LEASE_WAIT_MS = 12 * 60_000;
+export const PUSH_LEASE_POLL_MS = 5_000;
+
+type Env = Readonly<Record<string, string | undefined>>;
+export interface PusherDeps {
+  env: Env;
+  repo: string;
+  /** `<git common dir>/tte-locks`. */
+  leaseDir: string;
+  run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => { code: number; stdout: string; stderr: string };
+  /** Milliseconds (injected clock). */
+  now: () => number;
+  sleep: (ms: number) => Promise<void>;
+  /** Absolute ms time past which no lease wait continues. */
+  hardStopMs: number;
+  out?: (s: string) => void;
+  pid?: number;
+  pidAlive?: (pid: number) => boolean;
+}
+
+export type PushKind = 'pushed' | 'already-on-origin' | 'lease-held' | 'blocked' | 'push-failed';
+export interface PushOutcome {
+  kind: PushKind;
+  reason: string;
+  /** `held`: the lease was taken; `bypassed`: lease fs error, push went ahead without it; `none`: never reached the lease. */
+  lease: 'held' | 'bypassed' | 'none';
+}
+
+const done = (kind: PushKind, reason: string, lease: PushOutcome['lease']): PushOutcome => ({ kind, reason, lease });
+type Held = { token: string; lease: Lease };
+
+export async function pushToMain(d: PusherDeps, sha: string, why: string): Promise<PushOutcome> {
+  const out = d.out ?? ((): void => {});
+  try {
+    pushArgsFor(sha);
+  } catch (e) {
+    return done('blocked', (e as Error).message, 'none');
+  }
+  const opts = { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: d.now, pid: d.pid, pidAlive: d.pidAlive, log: (l: string): void => out(`${l}\n`) };
+  const start = d.now();
+  const giveUpAt = Math.min(d.hardStopMs, start + PUSH_LEASE_WAIT_MS);
+  let held: Held | null = null;
+  let mode: PushOutcome['lease'] = 'held';
+  for (;;) {
+    try {
+      held = acquireLease(d.leaseDir, PUSH_LEASE, opts);
+    } catch (e) {
+      out(`push lease unavailable (${(e as Error).message}); pushing without it\n`);
+      mode = 'bypassed';
+      break;
+    }
+    if (held) break;
+    if (d.now() >= giveUpAt) return done('lease-held', `another live pusher holds ${PUSH_LEASE}; gave up after ${String(d.now() - start)} ms`, 'none');
+    await d.sleep(Math.min(PUSH_LEASE_POLL_MS, giveUpAt - d.now()));
+  }
+  try {
+    return pushLocked(d, sha, why, held, mode);
+  } finally {
+    if (held) {
+      try { releaseLease(held.lease); } catch { /* the lease file is gone or unwritable: nothing left to release */ }
+    }
+  }
+}
+
+function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, mode: PushOutcome['lease']): PushOutcome {
+  const git = (...a: string[]) => d.run('git', a, d.repo, d.env);
+  if (git('fetch', 'origin', 'main').code !== 0) return done('blocked', 'git fetch origin main failed', mode);
+  if (git('merge-base', '--is-ancestor', sha, 'origin/main').code === 0) return done('already-on-origin', `${sha.slice(0, 7)} is already contained in origin/main`, mode);
+  if (git('merge-base', '--is-ancestor', 'origin/main', sha).code !== 0) return done('blocked', `origin/main is not an ancestor of ${sha.slice(0, 7)} (would not fast-forward)`, mode);
+  if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
+  const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
+  if (r.code !== 0) return done('push-failed', `git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`, mode);
+  return done('pushed', `pushed ${sha.slice(0, 7)} to origin/main (${why})`, mode);
+}
