@@ -34,4 +34,10 @@ describe('offload-routes.json', () => {
       expect(by.get(j)?.placement).toBe('mac');
     }
   });
+  it('wires the check:builder and gate:fast routes (the route policy was once unused, so builders ran vitest on the Mac)', () => {
+    const cb = readFileSync('tools/ci/check-builder.ts', 'utf8');
+    expect(cb).toContain("from './check-builder-route'");
+    expect(cb).toContain('runOnPc(');
+    expect(readFileSync('tools/ci/gate-fast.ts', 'utf8')).toContain('remoteConfigured(');
+  });
 });

@@ -28,6 +28,10 @@ describe('gate:fast PC offload', () => {
     expect(wantPc([], { TTE_GATE_FAST_PC: '1' }, 0, 14)).toBe(true);
     expect(wantPc([], { TTE_GATE_FAST_PC: 'auto' }, 5, 14)).toBe(false);
     expect(wantPc([], { TTE_GATE_FAST_PC: 'auto' }, 20, 14)).toBe(true);
+    // PC first when a remote is configured (inherited by every worktree); --mac and =0 opt out.
+    expect(wantPc([], {}, 0, 14, true)).toBe(true);
+    expect(wantPc(['--mac'], {}, 0, 14, true)).toBe(false);
+    expect(wantPc([], { TTE_GATE_FAST_PC: '0' }, 0, 14, true)).toBe(false);
   });
   it('prints the ran-on line and returns the PC verdict', async () => {
     const g = mk({ polls: [undefined, 0] });

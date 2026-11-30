@@ -7,7 +7,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
-import { realPcDeps, repoRoot, runOnPc, wantPc } from './gate-pc';
+import { realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
@@ -87,7 +87,7 @@ async function main(): Promise<number> {
     console.log(hitLine('gate:fast', hit));
     return 0;
   }
-  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length)) {
+  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()))) {
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
