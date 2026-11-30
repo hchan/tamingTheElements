@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 size: S
 added: 2026-11-30
 ---
