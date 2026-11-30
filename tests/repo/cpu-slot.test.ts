@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -57,6 +57,24 @@ describe('cpu-slot', () => {
     expect(waitMessage(2, 3, 61_000, 9, 4)).toContain('load1 9.0 > cap 4.0');
     expect(waitMessage(2, 3, 61_000, 1, 4)).toContain('all slots held');
     expect(waitMessage(2, 3, 61_000, 1, 4)).toContain('waited 61s');
+  });
+
+  it('wait status lists holders with ages, every 60 s by default; terminated-while-queued line says not a failure', () => {
+    expect(WAIT_LOG_MS).toBe(60_000);
+    const h = formatHolders([{ name: 'cpu-slot-1', pid: 7, startedAt: 0, cmd: 'pnpm gate:fast' }], 12 * 60_000);
+    expect(h).toBe('cpu-slot-1 pid 7 12m (pnpm gate:fast)');
+    expect(waitMessage(1, 1, 5000, 1, 4, h)).toContain('holders: cpu-slot-1 pid 7 12m');
+    expect(waitMessage(1, 1, 5000, 1, 4)).not.toContain('holders');
+    expect(STILL_QUEUED_LINE).toMatch(/still queued.*NOT a gate failure/);
+  });
+
+  it('a logged wait line names the live holder', async () => {
+    await acquireSlot(wait(), 'holder-cmd');
+    const lines: string[] = [];
+    let polls = 0;
+    await acquireSlot(wait({ log: (m) => lines.push(m), sleep: () => { if (++polls === 2) releaseLock({ root }, 'cpu-slot-1'); return Promise.resolve(); } }), 'b');
+    expect(lines[0]).toContain('holders: cpu-slot-1 pid');
+    expect(lines[0]).toContain('holder-cmd');
   });
 
   it('times out (undefined) when the slot stays held', async () => {
