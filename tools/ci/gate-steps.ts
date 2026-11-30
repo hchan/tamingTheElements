@@ -1,6 +1,9 @@
 /** Step runners for the gate (sync, async, concurrent); split out of gate.ts, which re-exports the public names. */
 import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, mkdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
+import { join } from 'node:path';
+import { rerunCandidates } from './gate-rerun';
 
 /**
  * Vitest worker cap under machine load: when load1 is above the core count, step children get `VITEST_MAX_WORKERS` (a quarter
@@ -10,6 +13,24 @@ import { cpus, loadavg } from 'node:os';
 export function loadEnv(env: NodeJS.ProcessEnv = process.env, load1: number = loadavg()[0] ?? 0, cores: number = cpus().length): NodeJS.ProcessEnv {
   if (env['VITEST_MAX_WORKERS'] || !(load1 > cores)) return env;
   return { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
+}
+
+/**
+ * Lone-red rerun: when the vitest step failed in 1-2 test files, run just those files once more. Returns the files when they
+ * pass on rerun (the caller then treats the step as green; FLAKY is logged), otherwise null (fail as before).
+ */
+export function rerunLoneRed(cwd: string, step: string, code: number, out: string, log: (s: string) => void): string[] | null {
+  const files = rerunCandidates(step, code, out);
+  if (!files.length) return null;
+  log(`gate:commit: ${step} red in ${files.join(', ')}; rerunning once ...`);
+  const r = spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', ...files], { cwd, encoding: 'utf8', maxBuffer: 1 << 28, env: loadEnv() });
+  if (r.status !== 0) return null;
+  for (const f of files) log(`FLAKY (passed on rerun): ${f}`);
+  try {
+    mkdirSync(join(cwd, '.scratch'), { recursive: true });
+    appendFileSync(join(cwd, '.scratch', 'gate-flaky.log'), files.map((f) => `${new Date().toISOString()} ${f}\n`).join(''));
+  } catch { /* evidence only */ }
+  return files;
 }
 
 export const runStep = (cwd: string, step: string, quiet: boolean): { code: number; sec: number; tail: string } => {

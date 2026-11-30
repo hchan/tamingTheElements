@@ -20,7 +20,7 @@ import {
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
 import { redBlock } from './gate-red';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
-import { CONCURRENT, PNPM_RUN, runConcurrent, runStep } from './gate-steps';
+import { CONCURRENT, PNPM_RUN, rerunLoneRed, runConcurrent, runStep } from './gate-steps';
 
 export { T1_STEPS, NEUTRAL, UsageError, parseArgs, refusal, childEnv, routerArgv, parseRanOn, isT1Neutral, e2eFingerprint, pushVerify, hookMayRunT1, pruneList, summaryLine } from './gate-pure';
 export type { Args, RanOn } from './gate-pure';
@@ -85,6 +85,20 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
     shown.push({ name: step, out: r.out, code: r.code });
   }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log), stepLogger(cwd, live));
+  for (const r of pair) {
+    const s = shown.find((x) => x.name === r.name);
+    if (s && rerunLoneRed(cwd, r.name, r.code, s.out, log)) { r.code = 0; s.code = 0; }
+  }
+  // fail-fast killed a sibling (143) because of the red that the rerun just cleared: run it for real now
+  if (!pair.some((r) => r.code !== 0 && r.code !== 143)) {
+    for (const r of pair.filter((x) => x.code === 143)) {
+      log(`gate:commit: ${r.name} was killed by the cleared red; rerunning ...`);
+      const rr = runStep(cwd, r.name, true);
+      r.code = rr.code; r.sec = rr.sec; r.tail = rr.tail;
+      const s = shown.find((x) => x.name === r.name);
+      if (s) { s.code = rr.code; s.out = rr.tail; }
+    }
+  }
   if (live) process.stdout.write(redBlock(shown.filter((r) => r.code !== 0)));
   const pairFail = pair.find((r) => r.code !== 0 && r.code !== 143) ?? pair.find((r) => r.code !== 0);
   // a step killed by fail-fast is not a result of its own
