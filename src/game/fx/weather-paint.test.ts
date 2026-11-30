@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import type { Particle } from './weather-fx';
+import type { WeatherParts } from './weather-paint';
 import {
   BADGE_SHIFT, BADGE_X, BADGE_Y, BAR_H, CHARGE_BAR_W, GLYPH, NOTCHES,
-  createHudBoxes, glyph, hex, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
+  createHudBoxes, createWeatherPaint, glyph, hex, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
 } from './weather-paint';
 
 /** A Graphics that records the name of every draw call (all setters chain). */
@@ -102,5 +103,66 @@ describe('weather paint helpers', () => {
     expect(r.x).toBe(BADGE_X + BADGE_SHIFT - 50);
     expect(r.top).toBe(BADGE_Y - 4);
     expect(box).toEqual({ x: r.x, y: r.top, w: 100, h: 28 });
+  });
+});
+
+/** A chainable stand-in for a Graphics or Text (every setter returns it; text has a fixed size). */
+function stub(): Record<string, unknown> {
+  const o: Record<string, unknown> = { width: 60, height: 20, visible: false, text: '' };
+  return new Proxy(o, {
+    get: (t, k: string) => (k in t ? t[k] : (...a: unknown[]) => {
+      if (k === 'setText') t.text = a[0];
+      if (k === 'setVisible') t.visible = a[0];
+      return t.self;
+    }),
+  });
+}
+
+describe('createWeatherPaint view object', () => {
+  const make = (): { v: ReturnType<typeof createWeatherPaint>; p: WeatherParts; wp: { set: ReturnType<typeof vi.fn> } } => {
+    const store = new Map<string, unknown>();
+    const hud = { registry: { get: (k: string) => store.get(k), set: (k: string, x: unknown) => void store.set(k, x) } } as unknown as Phaser.Scene;
+    const wp = { set: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
+    const parts = Object.fromEntries(['sky', 'fall', 'badge', 'label', 'call', 'bar', 'chip', 'sbadge', 'slabel'].map((k) => {
+      const o = stub();
+      o.self = o;
+      return [k, o];
+    })) as unknown as WeatherParts;
+    const v = createWeatherPaint({} as Phaser.Scene, hud, wp as never, () => undefined, { reduced: false, highContrast: false });
+    return { v, p: parts, wp };
+  };
+
+  it('drawCharge caches by charge: a repeat paints nothing, a change repaints', () => {
+    const { v, p } = make();
+    v.drawCharge(p, 600, 0);
+    expect(v.drawn.charge).toBe(600);
+    expect(v.drawn.chargeText).not.toBe('');
+    const text = v.drawn.chargeText;
+    v.drawCharge(p, 600, 0);
+    expect(v.drawn.chargeText).toBe(text);
+    v.drawCharge(p, 300, 0);
+    expect(v.drawn.charge).toBe(300);
+    expect(v.drawn.chargeFill).toBeLessThan(CHARGE_BAR_W);
+  });
+
+  it('drawBadge records the label, fill and box; drawWeather sets the kind, tint and particles', () => {
+    const { v, p, wp } = make();
+    v.drawWeather(p, 2, 10, 150, 0, 0);
+    expect(v.drawn.kind).toBe(2);
+    expect(v.drawn.label).not.toBe('');
+    expect(v.drawn.tint).toBeGreaterThan(0);
+    expect(v.drawn.particles).toBeGreaterThan(0);
+    expect(v.badgeBox.w).toBeGreaterThan(0);
+    expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number));
+  });
+
+  it('reduced motion draws no particles, and drawCall hides a finished line', () => {
+    const { v, p } = make();
+    v.flags.reduced = true;
+    v.drawWeather(p, 3, 10, 150, 0, 0);
+    expect(v.drawn.particles).toBe(0);
+    (p.call as unknown as { visible: boolean }).visible = true;
+    v.drawCall(p, 10_000, 1, 0, false);
+    expect((p.call as unknown as { visible: boolean }).visible).toBe(false);
   });
 });

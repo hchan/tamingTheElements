@@ -1,9 +1,18 @@
 import type Phaser from 'phaser';
+import { WEATHER_CHARGE_FULL, arcadePlayfield } from '@core/index';
+import type { Announcement } from '../a11y/announcer';
+import { ambientHud } from '../hud/ambient-badge';
+import { ambientState } from './ambient-weather-view';
 import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
-import type { Particle } from './weather-fx';
+import { emittersFrozen } from './weather-particles';
+import type { createWeatherParticles } from './weather-particles-view';
+import {
+  CALL_TICKS, MAX_PARTICLES, PARTICLE_COUNTS, SKY_TINTS, TICK_MS, WEATHER_COLORS, badgeFill, badgeLabel, callAlpha, callScale, chargeFill, chargeLabel,
+  particle, progress, readyAlpha, tintAlpha, type Particle,
+} from './weather-fx';
 
 /**
  * Paint helpers of the Arcade weather view (split from `weather-view.ts`, no behaviour change): the layout constants, the
@@ -237,4 +246,136 @@ export function glyph(g: Phaser.GameObjects.Graphics, kind: number, x: number, y
       g.fillStyle(color, 1).fillCircle(x, y, r);
       g.fillStyle(0x10061e, 1).fillCircle(x + r * 0.15, y, r * 0.78);
   }
+}
+
+/** The view's draw caches: what the last frame painted (the test probe reads them; a draw repaints only when one changes). */
+export interface WeatherDrawn {
+  badgeTop: number; chipTop: number; kind: number; label: string; fill: number; tint: number; particles: number; scale: number;
+  charge: number; chargeText: string; chargeFill: number; ready: number; alpha: number;
+}
+
+/** The stateful draw closures of the weather view (split from `mountWeatherView`, no behaviour change). */
+export interface WeatherPaintView {
+  /** Accessibility flags the view refreshes once a second. */
+  readonly flags: { reduced: boolean; highContrast: boolean };
+  readonly drawn: WeatherDrawn;
+  readonly sky: { text: string; alpha: number; top: number };
+  readonly badgeBox: Box;
+  readonly statusChips: () => readonly (readonly HudRect[])[];
+  readonly publish: (chipShown: boolean, badgeShown: boolean, chipH: number) => void;
+  /** The cast badge: a dark plate, the glyph, the word and seconds, and the notched time bar. */
+  drawBadge(p: WeatherParts, kind: number, left: number): void;
+  /** The charge chip: its text, then a plate, the bar and, ready, a blinking border. */
+  drawCharge(p: WeatherParts, pm: number, clock: number): void;
+  /** The ambient sky badge in the cast badge's slot; speaks each change of sky. */
+  drawSky(p: WeatherParts, a: number, castActive: boolean): void;
+  /** The called line, timed on the view tick from `from`, under the badge. */
+  drawCall(p: WeatherParts, clock: number, a: number, from: number, reduced: boolean): void;
+  /** The sky tint and the Graphics particles of `kind`; `startedAt` is the view tick the tint fades in from, `sub` the frame time into the tick. */
+  drawWeather(p: WeatherParts, kind: number, clock: number, left: number, startedAt: number, sub: number): void;
+}
+
+/** Makes the weather view's draw object over the Hud boxes; `wp` is the textured particle layers, `say` the live region. */
+export function createWeatherPaint(
+  arena: Phaser.Scene, hud: Phaser.Scene, wp: ReturnType<typeof createWeatherParticles>, say: (line: Announcement) => void, flags: { reduced: boolean; highContrast: boolean },
+): WeatherPaintView {
+  const { chipBox, badgeBox, statusChips, publish } = createHudBoxes(hud);
+  const drawn: WeatherDrawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
+  const skyHud = ambientHud();
+  const sky = { text: '', alpha: 0, top: 0 };
+  const pt: Particle = { x: 0, y: 0, dx: 0, dy: 0, r: 0, a: 0 };
+  const view: WeatherPaintView = {
+    flags, drawn, sky, badgeBox, statusChips, publish,
+    drawBadge(p, kind, left): void {
+      const label = badgeLabel(kind, left);
+      if (label !== drawn.label) p.label.setText(label).setVisible(true);
+      const w = GLYPH + 8 + p.label.width;
+      const x = BADGE_X + BADGE_SHIFT - w / 2;
+      badgeBox.x = x - 8;
+      badgeBox.w = w + 16;
+      badgeBox.h = p.label.height + BAR_H + 12;
+      // Slide the badge under any status chip it would hide (a second chip row reaches it); the called line follows it down.
+      const badgeTop = clearOfChips(statusChips(), badgeBox.x, badgeBox.x + badgeBox.w, BADGE_Y - 4, badgeBox.h);
+      const by0 = badgeTop + 4;
+      const fill = badgeFill(left, w);
+      badgeBox.y = badgeTop;
+      if (label === drawn.label && kind === drawn.kind && fill === drawn.fill && badgeTop === drawn.badgeTop) return;
+      drawn.badgeTop = badgeTop;
+      drawn.label = label;
+      drawn.fill = fill;
+      p.label.setPosition(x + GLYPH + 8, by0);
+      paintBadge(p.badge.clear(), kind, WEATHER_COLORS[kind - 1] ?? 0xffffff, x, by0, w, p.label.height, fill, flags.highContrast);
+    },
+    drawCharge(p, pm, clock): void {
+      const ready = pm >= WEATHER_CHARGE_FULL;
+      const alpha = ready ? readyAlpha(clock, flags.reduced) : 1;
+      const chipTop = clearOfChips(statusChips(), chipBox.x, chipBox.x + chipBox.w, CHARGE_Y - 4, p.chip.height + BAR_H + 12);
+      const cy = chipTop + 4;
+      chipBox.y = chipTop;
+      if (pm === drawn.charge && alpha === drawn.ready && chipTop === drawn.chipTop) return;
+      drawn.chipTop = chipTop;
+      drawn.charge = pm;
+      drawn.ready = alpha;
+      const label = chargeLabel(pm);
+      if (label !== drawn.chargeText) p.chip.setText(label);
+      drawn.chargeText = label;
+      drawn.chargeFill = chargeFill(pm, CHARGE_BAR_W);
+      p.chip.setPosition(BADGE_X, cy);
+      paintCharge(p.bar.clear(), cy, p.chip.height, drawn.chargeFill, ready, alpha, flags.highContrast);
+    },
+    drawSky(p, a, castActive): void {
+      const f = skyHud(ambientState(arena), castActive, flags.reduced);
+      if (f.line) say(f.line);
+      const alpha = f.badge ? a * f.badge.alpha : 0;
+      const label = f.badge && alpha > 0 ? f.badge.label : '';
+      if (label === '') {
+        if (sky.text !== '') {
+          p.sbadge.clear();
+          p.slabel.setVisible(false);
+          sky.text = '';
+          sky.alpha = 0;
+          badgeBox.w = 0;
+        }
+        return;
+      }
+      p.sbadge.setAlpha(alpha);
+      p.slabel.setAlpha(alpha);
+      sky.alpha = alpha;
+      if (label !== sky.text) p.slabel.setText(label).setVisible(true);
+      const { x, w, top } = layoutSkyBadge(badgeBox, statusChips(), p.slabel.width, p.slabel.height);
+      if (label === sky.text && top === sky.top) return;
+      sky.text = label;
+      sky.top = top;
+      p.slabel.setPosition(x + 8, top + 4);
+      plate(p.sbadge.clear(), x, top, w, p.slabel.height + 8, flags.highContrast);
+    },
+    drawCall(p, clock, a, from, reduced): void {
+      if (!p.call.visible) return;
+      const c = progress(clock, from, CALL_TICKS);
+      drawn.scale = callScale(c, reduced);
+      if (c >= 1) p.call.setVisible(false);
+      else p.call.setPosition(BADGE_X + BADGE_SHIFT, badgeBox.y + badgeBox.h + CALL_GAP + p.call.height / 2).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
+    },
+    drawWeather(p, kind, clock, left, startedAt, sub): void {
+      view.drawBadge(p, kind, left);
+      drawn.kind = kind;
+      const tint = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
+      drawn.tint = tintAlpha(kind, clock - startedAt, left, flags.reduced);
+      p.sky.clear().fillStyle(tint[0], drawn.tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+      // Particles are motion only: none with reduced motion (the tint, badge and line carry the information).
+      const fall = p.fall.clear();
+      const n = flags.reduced ? 0 : Math.min(MAX_PARTICLES, PARTICLE_COUNTS[kind - 1] ?? 0);
+      const color = WEATHER_COLORS[kind - 1] ?? 0xffffff;
+      const fade = drawn.tint / tint[1];
+      wp.set(kind, flags.reduced, arcadePlayfield().w);
+      wp.setFade(fade);
+      wp.setFrozen(emittersFrozen(sub, TICK_MS));
+      for (let i = 0; i < n; i++) {
+        particle(kind, i, clock, pt);
+        paintParticle(fall, kind, color, pt, fade);
+      }
+      drawn.particles = n;
+    },
+  };
+  return view;
 }
