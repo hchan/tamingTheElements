@@ -28,6 +28,10 @@ import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
+import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
+export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
+import { EXIT_PACING, pacingVerdict } from './pool-pacing';
+export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
@@ -39,16 +43,6 @@ export const EXIT_SIM_BLOCKED = 14;
 export const EXIT_SIM_NO_LIE = 16;
 /** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
 export const EXIT_GATED = 17;
-/** `--claim` refused by launch pacing (peak-load guard): wait and retry; 15 is `--disk`, 18 the battery floor. */
-export const EXIT_PACING = 19;
-/** Minimum gap since another builder's claim, and the most other claims allowed inside the window. */
-export const PACING_GAP_MS = 5 * 60_000;
-export const PACING_WINDOW_MS = 10 * 60_000;
-export const PACING_MAX_IN_WINDOW = 2;
-/** Mac load1 below this relaxes pacing to the low-load gap and window cap; at or above it (or unknown) the strict constants apply. */
-export const PACING_LOW_LOAD = 20;
-export const PACING_GAP_LOW_LOAD_MS = 30_000;
-export const PACING_MAX_IN_WINDOW_LOW_LOAD = 5;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
 export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
@@ -104,23 +98,6 @@ export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: 
   return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
 }
 
-/**
- * Pure launch pacing: only the `slug:<slug>` claims of OTHER slugs count (the slug's own re-claim is never paced).
- * Refuses when the newest is under PACING_GAP_MS old, or PACING_MAX_IN_WINDOW or more were made within PACING_WINDOW_MS.
- * With `load1` defined and below PACING_LOW_LOAD the relaxed PACING_GAP_LOW_LOAD_MS / PACING_MAX_IN_WINDOW_LOW_LOAD apply.
- * `now` is injected. A claim released by merge:queue drops out of the history (claim files are the only record).
- */
-export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, now: number, load1?: number): { code: number; busy?: string } {
-  const low = load1 !== undefined && load1 < PACING_LOW_LOAD;
-  const gapMs = low ? PACING_GAP_LOW_LOAD_MS : PACING_GAP_MS;
-  const maxIn = low ? PACING_MAX_IN_WINDOW_LOW_LOAD : PACING_MAX_IN_WINDOW;
-  const ages = [...claims.values()].filter((c) => c.key?.startsWith('slug:') && c.slug !== slug).map((c) => now - c.since).filter((a) => a < PACING_WINDOW_MS).sort((a, b) => a - b);
-  const mins = (ms: number): string => String(Math.max(0, Math.ceil(ms / 60_000)));
-  if (ages.length && (ages[0] as number) < gapMs) return { code: EXIT_PACING, busy: `launch pacing: another claim is only ${String(Math.floor((ages[0] as number) / 60_000))} min old, retry in ${mins(gapMs - (ages[0] as number))} min` };
-  if (ages.length >= maxIn) return { code: EXIT_PACING, busy: `launch pacing: ${String(ages.length)} claims in the last 10 min, retry in ${mins(PACING_WINDOW_MS - (ages[maxIn - 1] as number))} min` };
-  return { code: 0 };
-}
-
 const briefsDir = (root: string): string => join(root, 'briefs');
 const normFile = (f: string): string => f.replace(/^\.\//, '');
 
@@ -174,11 +151,6 @@ export function releaseClaims(root: string, slug: string): number {
   return n;
 }
 
-/** Filing commits (`Merge Merge follow-up filing ...`, subjects starting `File `) reuse the slug but ship nothing. */
-export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+)?(?:(?:Merge )+(?:follow-up filing|Ideas?:)|Ideas?: |File )/i.test(line.trim());
-
-export type Git = (args: string[]) => string;
-
 /** Front matter `status: done` on a file still under ideas/brainstorm or ideas/in-progress: done, but filed in the wrong place. */
 export function staleLocation(slug: string, read?: (rel: string) => string | undefined): string | undefined {
   if (!read) return undefined;
@@ -226,30 +198,6 @@ export function readyDoneReason(slug: string, probes: readonly string[], git: Gi
  */
 export function slugDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined, shippedDone?: string): string | undefined {
   return readyDoneReason(slug, probes, git, exists, read) ?? shippedDone ?? directCommitDone(slug, git, exists);
-}
-
-/**
- * A plain (non-Merge) commit `... (<slug>)` on main with no open idea file on main: the fix landed by a direct commit, so the slug is done.
- * (doneReason only counts `Merge` subjects, which let a builder re-claim a slug whose fix commit was already on main.)
- */
-export function directCommitDone(slug: string, git: Git, exists: (p: string) => boolean): string | undefined {
-  if (exists(`ideas/brainstorm/${slug}.md`) || exists(`ideas/in-progress/${slug}.md`)) return undefined;
-  const hit = git(['log', '--oneline', '-400', `--grep=${slug}`, 'main']).split('\n')
-    .find((l) => l.trimEnd().endsWith(`(${slug})`) && !isFilingSubject(l) && !/^[0-9a-f]+\s+(?:Merge )?(?:File|Add idea|Close|Idea:?) /i.test(l));
-  return hit ? `commit on main (shipped): ${hit}` : undefined;
-}
-
-/**
- * The done file is committed on another unmerged branch (a builder finished, merge:queue has not landed it on main yet): the slug is taken.
- * `own` is the caller's branch, whose own done file is not "another builder's".
- */
-export function queuedDoneReason(slug: string, own: string, git: Git): string | undefined {
-  const rel = `ideas/done/${slug}.md`;
-  for (const b of git(['branch', '--no-merged', 'main', '--format=%(refname:short)']).split('\n').map((x) => x.trim()).filter(Boolean)) {
-    if (b === own) continue;
-    if (git(['ls-tree', '--name-only', b, rel]).trim()) return `done on unmerged branch ${b} (awaiting merge)`;
-  }
-  return undefined;
 }
 
 const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
