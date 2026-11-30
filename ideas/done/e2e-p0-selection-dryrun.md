@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # P0 + @smoke selection and budget (dry run)

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # Prune size-grandfather entries the splits made obsolete

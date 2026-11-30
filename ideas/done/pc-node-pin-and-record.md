@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # Pin and record Node on the PC

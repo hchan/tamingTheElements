@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # Split the spark pool out of phaser-fx-sink
