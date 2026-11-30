@@ -27,7 +27,7 @@ beforeEach(() => {
   process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
-  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
+  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
   remote = { alias: ALIAS, distro: 'Ubuntu', ssh: FAKE };
 });
 afterEach(() => {
@@ -161,14 +161,22 @@ describe('probe (fake ssh)', () => {
     expect(p.key).toMatch(/^[0-9a-f]{12}$/);
     expect(JSON.stringify(p)).not.toContain(ALIAS);
   });
-  it('retries once when ssh fails, then reports unreachable', async () => {
+  it('retries twice more when ssh fails, then reports unreachable with the attempt count', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     const p = await probe(remote);
-    expect(p).toMatchObject({ state: 'down', why: 'unreachable' });
-    expect(calls()).toBe(2);
+    expect(p).toMatchObject({ state: 'down', why: 'unreachable', tries: 3 });
+    expect(formatProbe(p)).toContain('after 3 tries');
+    expect(calls()).toBe(3);
     rmSync(join(root, 'calls.log'));
     await probe(remote, { tries: 1 });
     expect(calls()).toBe(1);
+  });
+  it('a transient ssh reset on the first two tries does not make the PC down', async () => {
+    mkClones();
+    process.env['FAKE_SSH_FAIL_FIRST'] = '2';
+    const p = await probe(remote);
+    expect(p.state === 'up' || p.state === 'busy').toBe(true);
+    expect(calls()).toBe(3);
   });
   it('gives up at the time limit', async () => {
     process.env['FAKE_SSH_SLEEP'] = '3';
@@ -187,6 +195,10 @@ describe('probe (fake ssh)', () => {
 });
 
 describe('cache', () => {
+  it('the unreachable flag is short-lived (one failed probe must not block builders for 10 minutes)', async () => {
+    const { FLAG_TTL_SEC } = await import('../../tools/ci/pc-flag');
+    expect(FLAG_TTL_SEC).toBeLessThanOrEqual(120);
+  });
   const up = (at: number, key?: string): Probe => ({ state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at, ...(key ? { key } : {}) });
   it('honours the TTL and the alias hash, and writes atomically', () => {
     const f = join(root, 'sub', 'c.json');
@@ -199,6 +211,14 @@ describe('cache', () => {
     expect(readCache(f, 1000, 60, 'other')).toBeUndefined();
     writeFileSync(f, '{not json');
     expect(readCache(f, 1000, 60)).toBeUndefined();
+  });
+  it('a cached down expires fast (one failed probe never poisons the cache), an up keeps the full TTL', () => {
+    const f = join(root, 'c2.json');
+    writeCache(f, { state: 'down', why: 'timeout', at: 1000 });
+    expect(readCache(f, 1000 + 10_000, 60)?.state).toBe('down');
+    expect(readCache(f, 1000 + 20_000, 60)).toBeUndefined();
+    writeCache(f, { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at: 1000 });
+    expect(readCache(f, 1000 + 59_000, 60)?.state).toBe('up');
   });
   it('noteExit records what an attempt learned', () => {
     const f = join(root, 'c.json');

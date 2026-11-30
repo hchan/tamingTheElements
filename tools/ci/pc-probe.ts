@@ -32,6 +32,8 @@ export type Probe = PcView & {
   gpuTemp?: number;
   queued?: Record<LaneName, number>;
   frames?: 'ok' | 'stall' | 'skipped';
+  /** ssh attempts this probe used (down: all of them failed). */
+  tries?: number;
 };
 export interface ProbeOpts {
   frames?: boolean;
@@ -40,6 +42,15 @@ export interface ProbeOpts {
   tries?: number;
 }
 
+/** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
+export const PROBE_TRIES = 3;
+export const PROBE_TRY_MS = 15_000;
+/** ssh ConnectTimeout (was 5, the likely cause: TCP plus kex over 5 s at Mac load 50 exits 255 while gpu:status, with 15, works). */
+export const PROBE_CONNECT_S = 12;
+export const PROBE_TOTAL_MS = 45_000;
+export const PROBE_BACKOFF_MS = 500;
+/** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
+export const DOWN_TTL_SEC = 15;
 export const LOAD_BUSY = 10;
 export const MEM_BASE_MB = 2048;
 export const MEM_PER_WORKER_MB = 1536;
@@ -168,7 +179,7 @@ export const keyOf = (alias: string): string => createHash('sha256').update(alia
 
 function once(r: Remote, script: string, frames: boolean, ms: number): Promise<{ code: number; stdout: string }> {
   const args = [
-    '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5', '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=2',
+    '-o', 'BatchMode=yes', '-o', `ConnectTimeout=${String(PROBE_CONNECT_S)}`, '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3',
     r.alias, 'wsl', '-d', r.distro, '--cd', '~', '--', 'bash', '-s', ...(frames ? ['frames'] : []),
   ];
   return new Promise((done) => {
@@ -197,19 +208,22 @@ function once(r: Remote, script: string, frames: boolean, ms: number): Promise<{
 /** One ssh round trip, retried when ssh itself fails or times out (at most `tries`, all within `timeoutMs`). */
 export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe> {
   const frames = opts.frames === true;
-  const total = opts.timeoutMs ?? (frames ? 45_000 : 10_000);
-  const tries = opts.tries ?? 2;
+  const total = opts.timeoutMs ?? (frames ? 60_000 : PROBE_TOTAL_MS);
+  const tries = opts.tries ?? PROBE_TRIES;
   const script = probeScript();
   const t0 = Date.now();
   let res = { code: 255, stdout: '' };
+  let used = 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);
     if (left <= 0) break;
-    res = await once(remote, script, frames, left);
+    // A hung try must not eat the whole budget: later tries (new ssh connection, new kex) still get a turn.
+    used++;
+    res = await once(remote, script, frames, frames ? left : Math.min(left, PROBE_TRY_MS));
     if (res.code !== 255 && res.code !== 124) break;
-    if (i + 1 < tries) await new Promise((r) => setTimeout(r, 300));
+    if (i + 1 < tries) await new Promise((r) => setTimeout(r, PROBE_BACKOFF_MS * (i + 1)));
   }
-  return { ...parseProbe(res.stdout, res.code, Date.now()), key: keyOf(remote.alias) };
+  return { ...parseProbe(res.stdout, res.code, Date.now()), key: keyOf(remote.alias), tries: used };
 }
 
 /** `<git-common-dir>/tte-pc-probe.json` for the checkout at `cwd` (shared by all worktrees). */
@@ -224,7 +238,7 @@ export function readCache(file: string, now: number, ttlSec: number, key?: strin
   try {
     const p = JSON.parse(readFileSync(file, 'utf8')) as Probe;
     if (typeof p.at !== 'number' || typeof p.state !== 'string') return undefined;
-    if (now - p.at > ttlSec * 1000 || p.at > now + 5000) return undefined;
+    if (now - p.at > (p.state === 'down' ? Math.min(ttlSec, DOWN_TTL_SEC) : ttlSec) * 1000 || p.at > now + 5000) return undefined;
     if (key !== undefined && p.key !== undefined && p.key !== key) return undefined;
     return p;
   } catch {
@@ -266,7 +280,7 @@ export function formatProbe(p: Probe, cached = false): string {
   if ('gpuJobs' in p) bits.push(`${String(p.gpuJobs)} GPU job${p.gpuJobs === 1 ? '' : 's'}`);
   if ('lanes' in p) bits.push(`lanes ${(Object.entries(p.lanes) as [string, string][]).map(([n, s]) => `${n} ${s}`).join(', ')}`);
   if (p.frames) bits.push(`frames ${p.frames}`);
-  const head = p.state === 'up' || p.state === 'busy' ? `PC ${p.state}${p.why ? ` (${p.why})` : ''}` : `PC ${p.state} (${p.why})`;
+  const head = p.state === 'up' || p.state === 'busy' ? `PC ${p.state}${p.why ? ` (${p.why})` : ''}` : `PC ${p.state} (${p.why}${p.state === 'down' && p.tries ? ` after ${String(p.tries)} tries` : ''})`;
   return `${head}${bits.length ? `: ${bits.join(', ')}` : ''}${cached ? ' [cached]' : ''}`;
 }
 
