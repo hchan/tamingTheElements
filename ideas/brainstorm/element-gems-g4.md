@@ -9,5 +9,7 @@ Design: [docs/design/element-gems.md](../../docs/design/element-gems.md). Do not
 
 Procedural gem painters per element (shape, not colour alone), pickup and fizzle bursts, HUD icon with draining timer, Giant ring, screen-reader line, audio cue, reduced-motion steady glow. Lazy chunk mounted by the Arena; screenshot e2e. Reads RenderView and GemTaken only.
 
+Progress 2026-11-30: shipped the pure HUD model `src/game/hud/gem-buff-model.ts` (+ test): drain fill, shape key, screen-reader line, reduced-motion steady flag, against an assumed `GemBuffReading` until G1 lands. Gem shapes are already in `src/game/fx/gem-shapes.ts`. Still open: painter/mount, bursts, Giant ring, audio, screenshot e2e.
+
 Sim-blocked: no
 Size: M. Depends on: G1 (event and view fields); may run parallel to G2 and G3 once G1 lands
