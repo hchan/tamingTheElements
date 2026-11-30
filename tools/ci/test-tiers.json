@@ -99,6 +99,7 @@
     "keyboard.spec.ts": "P0",
     "ko-fx-shot.spec.ts": "P2",
     "life-readout.spec.ts": "P2",
+    "light-cycle.spec.ts": "P2",
     "manual-fx-age.spec.ts": "P2",
     "match-end.spec.ts": "P0",
     "menu-showcase.spec.ts": "P2",
