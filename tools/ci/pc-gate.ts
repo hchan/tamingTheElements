@@ -441,9 +441,10 @@ export async function status(d: Deps): Promise<number> {
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const ok = passesOnMain(st, head, d.isAncestor);
   if (ok) d.out(`pc-gate: already passes on main ${ok.slice(0, 7)} (a later green run contains the failed sha ${(st.sha ?? '').slice(0, 7)}); the red above is not live\n`);
-  const fresh = freshSubmitHint(st, head);
+  // PC down: "start fresh" and "no tick" hints would send the reader to a submit that cannot run; the down line above is the answer.
+  const fresh = down ? null : freshSubmitHint(st, head);
   if (fresh) d.out(`${fresh}\n`);
-  const stale = tickStale(d.now(), st);
+  const stale = down ? null : tickStale(d.now(), st);
   if (stale) d.out(`${stale}\n`);
   return 0;
 }
