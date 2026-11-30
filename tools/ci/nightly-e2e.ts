@@ -21,7 +21,7 @@ import { readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -51,7 +51,15 @@ export const historyPath = (dir: string): string => join(dir, 'nightly-history.j
 
 export function readStatus(dir: string): NightlyStatus | undefined {
   try {
-    return validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
+    const st = validateStatus(JSON.parse(readFileSync(statusPath(dir), 'utf8')) as unknown);
+    if (!st) return undefined;
+    let results;
+    try {
+      results = parseResults(JSON.parse(readFileSync(join(dir, 'nightly-results.json'), 'utf8')) as unknown);
+    } catch {
+      results = undefined;
+    }
+    return reconcileStatus(st, results);
   } catch {
     return undefined;
   }

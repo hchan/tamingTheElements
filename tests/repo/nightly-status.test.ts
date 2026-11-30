@@ -10,6 +10,8 @@ import {
   notRunStatus,
   parseRawId,
   parseResults,
+  reconcileStatus,
+  type NightlyStatus,
   pendingStatus,
   stateFromExit,
   unrecordedFailures,
@@ -249,5 +251,31 @@ describe('fix-prep failure reason', () => {
     const fix = { schema: 1, state: 'blocked', sha: SHA, pushed: false, finishedAt: '2026-11-19T08:00:00Z', results: [], blockers: [`could not prepare the fix worktree: ${why}`] } as unknown as FixStatus;
     const out = morningReport({ status, fix, push: undefined, nowMs: Date.parse('2026-11-19T09:00:00Z') });
     expect(out).toContain(`fix worktree prep failed: ${why}`);
+  });
+});
+
+describe('old status without times (9 counted, 2 listed)', () => {
+  const rep = { file: 'responsive.spec.ts', title: 'fits' };
+  const w = { file: 'weather-d5-help.spec.ts', title: 'help' };
+  const results = { passed: 1, failed: [...Array.from({ length: 8 }, () => rep), w], flaky: [] };
+  const old = (): NightlyStatus => ({ ...finishStatus(pendingStatus(SHA, 'raw-1', 's'), 1, { passed: 1, failed: [rep, w], flaky: [] }, [], 'f', 'PC'), counts: { total: 10, passed: 1, failed: 9, flaky: 0, skipped: 0, knownRed: 0 } });
+  const text = (s: NightlyStatus): string => describeStatus(s, 0).join('\n');
+  it('rebuilds times from the collected results instead of warning', () => {
+    const s = reconcileStatus(old(), results);
+    expect(s.failed.find((t) => t.file === rep.file)?.times).toBe(8);
+    expect(text(s)).not.toContain('WARNING');
+    expect(text(s)).toContain('fits (x8)');
+  });
+  it('says the counts include collapsed repeats when no results are present', () => {
+    expect(text(reconcileStatus(old(), undefined))).toContain('counts include collapsed repeats from an older status');
+    expect(text(reconcileStatus(old(), undefined))).not.toContain('incomplete');
+  });
+  it('still warns when the results do not account for the count', () => {
+    expect(text(reconcileStatus(old(), { passed: 0, failed: [rep, w], flaky: [] }))).toContain('WARNING: 9 failures counted but 2 listed');
+  });
+  it('parseResults counts a failure outside spec.tests as <unlisted>', () => {
+    const r = parseResults({ stats: { unexpected: 3 }, suites: [{ file: 'a.spec.ts', specs: [{ title: 't', tests: [{ status: 'unexpected' }] }] }] });
+    expect(r.failed).toHaveLength(2);
+    expect(r.failed[1]).toMatchObject({ title: '<unlisted>', times: 2 });
   });
 });
