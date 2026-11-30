@@ -11,13 +11,13 @@
  * `--expire-salvage [days]` (default 14) instead lists refs/salvage older than N days and deletes them only with --apply.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { DEFAULT_SALVAGE_DAYS, expireSalvage } from './worktree-salvage-expire';
 import {
-  DEFAULT_MIN_AGE_MIN, LARGE_UNTRACKED_BYTES, MB, classify, harvestIdeas, lastReflogEntryMs, queuedBranches,
-  reflogHasNoCommits, splitStatus, totalsByClass, type PruneFacts, type Verdict,
+  DEFAULT_MIN_AGE_MIN, LARGE_UNTRACKED_BYTES, MB, classify, firstReflogEntryMs, harvestIdeas, lastReflogEntryMs, orphanRemovable,
+  queuedBranches, reflogHasNoCommits, splitStatus, totalsByClass, type PruneFacts, type Verdict,
 } from './worktree-classify';
 
 export { DEFAULT_MIN_AGE_MIN };
@@ -168,7 +168,7 @@ function untrackedSizes(wt: string, paths: readonly string[]): { small: string[]
   return { small, large };
 }
 
-interface Row { e: WorktreeEntry; facts: PruneFacts; verdict: Verdict; changed: string[]; small: string[]; gib: number }
+interface Row { minAge: number; e: WorktreeEntry; facts: PruneFacts; verdict: Verdict; changed: string[]; small: string[]; gib: number }
 
 function duGib(p: string): number {
   try {
@@ -192,13 +192,13 @@ function gather(e: WorktreeEntry, env: PruneEnv, opt: PruneOptions, ctx: { snaps
     merged, ahead, zeroCommit: merged && reflogHasNoCommits(reflog),
     subjectOnMain: !merged && subject !== '' && ctx.mainSubjects.has(subject),
     trackedEdits: st.tracked.length, untracked: st.untracked.length, largeUntracked: sizes.large.length,
-    busy: underPath(ctx.snapshot, e.path), reflogMs: lastReflogEntryMs(reflog),
+    busy: underPath(ctx.snapshot, e.path), reflogMs: lastReflogEntryMs(reflog), createdMs: firstReflogEntryMs(reflog),
     recentFile: newerFile(e.path, opt.minAge), lockFreshFile: e.locked ? newerFile(e.path, 30) : false,
     queued: e.branch !== null && ctx.queued.has(e.branch),
     claimed: ctx.claims.some((c) => c.worktree === e.path || (c.slug !== '' && (basename(e.path) === c.slug || branch === c.slug))),
     underClaudetmp: resolve(e.path).startsWith(join(env.home, 'claudetmp') + '/'),
   };
-  return { e, facts, verdict: classify(facts, env.nowMs, opt.minAge, opt.salvage), changed: [...st.tracked, ...st.untracked], small: sizes.small, gib: 0 };
+  return { minAge: opt.minAge, e, facts, verdict: classify(facts, env.nowMs, opt.minAge, opt.salvage), changed: [...st.tracked, ...st.untracked], small: sizes.small, gib: 0 };
 }
 
 /** Save a worktree's uncommitted work to refs/salvage/<name>. Returns the ref, or throws when the check fails. */
@@ -230,12 +230,28 @@ export function salvageWorktree(e: WorktreeEntry, small: readonly string[], repo
   return ref;
 }
 
+function listedAfter(path: string, repo: string): boolean {
+  return parseWorktreeList(git(['worktree', 'list', '--porcelain'], repo)).some((x) => x.path === path);
+}
+
 /** Remove one worktree after its verdict says so. Returns a one-line outcome. */
 function removeOne(r: Row, env: PruneEnv): string {
   const { e, verdict } = r;
+  // Re-check right before removal: the scan may be minutes old and the builder may have just started.
+  const gd = gitDirOf(e.path);
+  let log = '';
+  try { log = gd === null ? '' : readFileSync(join(gd, 'logs', 'HEAD'), 'utf8'); } catch { /* none */ }
+  const created = firstReflogEntryMs(log);
+  const last = lastReflogEntryMs(log);
+  const now = Math.max(env.nowMs, Date.now());
+  if (r.minAge > 0 && ((created !== null && now - created < r.minAge * 60_000) || (last !== null && now - last < r.minAge * 60_000) || newerFile(e.path, r.minAge))) {
+    return `skipped ${e.path}: became young before removal`;
+  }
   if (verdict.needsSalvage) salvageWorktree(e, r.small, env.repo);
   if (verdict.needsUnlock) git(['worktree', 'unlock', e.path], env.repo);
   execFileSync('nice', ['-n', '10', 'git', 'worktree', 'remove', '--force', e.path], { cwd: env.repo, stdio: ['ignore', 'pipe', 'pipe'] });
+  // git leaves ignored leftovers (node_modules, dist) behind on some failures; the worktree is unregistered and saved by now.
+  if (existsSync(e.path) && !listedAfter(e.path, env.repo)) rmSync(e.path, { recursive: true, force: true });
   const b = e.branch ?? '';
   if (r.facts.merged) {
     try { git(['branch', '-d', b], env.repo); return `removed ${e.path}; deleted merged branch ${b}`; } catch { return `removed ${e.path}; branch ${b} kept (branch -d refused)`; }
@@ -243,7 +259,8 @@ function removeOne(r: Row, env: PruneEnv): string {
   return `removed ${e.path}; kept branch ${b} (${String(r.facts.ahead)} ahead)`;
 }
 
-function orphans(repo: string, listed: ReadonlySet<string>, apply: boolean, log: (s: string) => void): void {
+/** Unregistered dirs under .claude/worktrees: remove only when young-guard passes and nothing but regenerable entries remain. */
+function orphans(repo: string, listed: ReadonlySet<string>, o: { apply: boolean; minAge: number; nowMs: number }, log: (s: string) => void): void {
   const dir = join(repo, '.claude', 'worktrees');
   if (!existsSync(dir)) return;
   for (const n of readdirSync(dir)) {
@@ -251,8 +268,13 @@ function orphans(repo: string, listed: ReadonlySet<string>, apply: boolean, log:
     if (listed.has(p)) continue;
     try {
       if (!statSync(p).isDirectory()) continue;
-      if (existsSync(join(p, '.git'))) log(`orphan with .git file: run git worktree repair ${p}`);
-      else if (readdirSync(p).length === 0) { log(`${apply ? 'rmdir' : 'would rmdir'} empty orphan ${p}`); if (apply) rmdirSync(p); }
+      const entries = readdirSync(p);
+      if (Math.max(o.nowMs, Date.now()) - statSync(p).mtimeMs < o.minAge * 60_000 || newerFile(p, o.minAge)) { log(`keep orphan ${p}: young`); continue; }
+      if (!orphanRemovable(entries)) { log(`keep orphan ${p}: has content (${entries.filter((x) => !orphanRemovable([x])).slice(0, 3).join(', ')})`); continue; }
+      const gd = gitDirOf(p);
+      if (gd !== null && existsSync(gd)) { log(`keep orphan ${p}: gitdir still exists, run git worktree repair ${p}`); continue; }
+      log(`${o.apply ? 'remove' : 'would remove'} orphan ${p}`);
+      if (o.apply) rmSync(p, { recursive: true, force: true });
     } catch { /* ignore */ }
   }
 }
@@ -306,7 +328,7 @@ export function run(opt: PruneOptions, env: PruneEnv): { rows: Row[]; removed: s
       git(['worktree', 'prune'], env.repo);
       for (const h of harvestFromRefs(env.repo)) log(`harvest from salvage ref: ${h}`);
     }
-    orphans(env.repo, new Set(list.map((e) => e.path)), opt.apply, log);
+    orphans(env.repo, new Set(list.map((e) => e.path)), { apply: opt.apply, minAge: opt.minAge, nowMs: env.nowMs }, log);
     if (!opt.apply) log('dry run; pass --apply to remove (at most --max per run)');
   }
   return { rows, removed };

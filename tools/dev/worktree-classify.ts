@@ -5,7 +5,7 @@
 
 export const MB = 1024 * 1024;
 export const LARGE_UNTRACKED_BYTES = 5 * MB;
-export const DEFAULT_MIN_AGE_MIN = 60;
+export const DEFAULT_MIN_AGE_MIN = 120;
 export const UNMERGED_MIN_AGE_H = 24;
 export const LOCK_FRESH_MIN = 30;
 
@@ -30,6 +30,8 @@ export interface PruneFacts {
   busy: boolean;
   /** Epoch ms of the newest HEAD reflog ENTRY (not the file mtime); null = unknown. */
   reflogMs: number | null;
+  /** Epoch ms of the FIRST HEAD reflog entry (worktree creation); null = unknown. */
+  createdMs?: number | null;
   /** A file outside node_modules/.git changed within the min-age window. */
   recentFile: boolean;
   /** A file changed within LOCK_FRESH_MIN minutes. */
@@ -64,6 +66,7 @@ export function classify(f: PruneFacts, nowMs: number, minAgeMin: number, salvag
   if (f.busy) return v('A', 'keep', 'busy');
   const ageMs = f.reflogMs === null ? Infinity : nowMs - f.reflogMs;
   if (ageMs < minAgeMin * 60_000) return v('A', 'keep', 'recent-reflog');
+  if (f.createdMs != null && nowMs - f.createdMs < minAgeMin * 60_000) return v('A', 'keep', 'young');
   if (f.recentFile) return v('A', 'keep', 'recent-file');
   if (f.locked && f.lockPidAlive && f.lockFreshFile) return v('L', 'keep', 'locked-live');
   if (f.queued) return v('Q', 'keep', 'merge-queue');
@@ -93,6 +96,20 @@ export function lastReflogEntryMs(text: string): number | null {
   const toks = head.trim().split(/\s+/);
   const epoch = Number(toks[toks.length - 2]);
   return Number.isFinite(epoch) && epoch > 0 ? epoch * 1000 : null;
+}
+
+/** Epoch ms of the oldest reflog entry (when the worktree was created); null when empty. */
+export function firstReflogEntryMs(text: string): number | null {
+  const first = text.split('\n').find((l) => l.trim() !== '');
+  return first === undefined ? null : lastReflogEntryMs(first);
+}
+
+/** Orphan dir entries that are regenerable (no work): the .git pointer, installs and build output. */
+export const ORPHAN_REGENERABLE = new Set(['.git', 'node_modules', 'dist', '.vite', '.DS_Store']);
+
+/** True when every entry of an unregistered worktree dir is regenerable (nothing tracked or hand-made is left). */
+export function orphanRemovable(entries: readonly string[]): boolean {
+  return entries.every((e) => ORPHAN_REGENERABLE.has(e));
 }
 
 /** True when the reflog holds no `commit` entry (the branch never recorded own work). */
