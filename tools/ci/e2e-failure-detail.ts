@@ -36,7 +36,7 @@ export function resultFiles(env: Readonly<Record<string, string | undefined>>, c
 }
 
 /** After a failed router run: print the failure summary to `err` (exit 0 prints nothing). Never throws. Returns whether it printed. */
-export function printFailureSummary(code: number, env: Readonly<Record<string, string | undefined>>, cwd: string, sinceMs: number, err: { write(s: string): unknown }): boolean {
+export function printFailureSummary(code: number, env: Readonly<Record<string, string | undefined>>, cwd: string, sinceMs: number, err: { write(s: string): unknown }, died?: () => string[]): boolean {
   if (code === 0) return false;
   try {
     for (const f of resultFiles(env, cwd, sinceMs)) {
@@ -50,5 +50,53 @@ export function printFailureSummary(code: number, env: Readonly<Record<string, s
   } catch {
     /* the summary is a courtesy; the exit code stays the router's */
   }
+  try {
+    const d = died?.();
+    if (d && d.length > 0) {
+      err.write(`${d.join('\n')}\n`);
+      return true;
+    }
+  } catch {
+    /* same courtesy rule */
+  }
   return false;
+}
+
+export const DIED_LOG_LINES = 20;
+
+/** Meaning of the exit code of an e2e run that left no Playwright JSON report. */
+export function exitHint(code: number | null): string {
+  if (code === null) return 'no exit code (killed by a signal or timeout)';
+  if (code === 137) return '137 = SIGKILL, usually the out-of-memory killer or a hard timeout';
+  if (code === 143) return '143 = SIGTERM, the job was cancelled or timed out';
+  if (code === 139) return '139 = SIGSEGV, the browser or node crashed';
+  if (code === 124) return '124 = timeout(1) expired';
+  if (code === 130) return '130 = SIGINT, interrupted';
+  if (code === 127) return '127 = command not found';
+  if (code === 126) return '126 = command not executable';
+  if (code === 1) return '1 = the runner failed before Playwright wrote results (config, build, server start)';
+  return `${String(code)} = unrecognised, see the log tail`;
+}
+
+export interface DiedInput {
+  readonly exit: number | null;
+  /** Raw log text (stdout and stderr); only the last DIED_LOG_LINES non-empty lines are kept. */
+  readonly logText: string;
+  readonly freeRamMb?: number;
+  readonly freeDiskGb?: number;
+  /** The caller's redactor (tools/ci/redact.ts). */
+  readonly scrub: (s: string) => string;
+}
+
+/** Pure: the "died before report" cause lines: headline, exit hint, free RAM and disk, then the last 20 redacted log lines. */
+export function diedBeforeReport(i: DiedInput): string[] {
+  const num = (v: number | undefined, unit: string): string => (v === undefined ? 'unknown' : `${String(Math.round(v))} ${unit}`);
+  const tail = i.logText.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-DIED_LOG_LINES).map((l) => i.scrub(l));
+  return [
+    'died before report: no Playwright JSON report was written',
+    `  exit: ${exitHint(i.exit)}`,
+    `  free RAM: ${num(i.freeRamMb, 'MB')}, free disk: ${num(i.freeDiskGb, 'GB')}`,
+    tail.length > 0 ? `  last ${String(tail.length)} log lines:` : '  log: empty',
+    ...tail.map((l) => `    ${l}`),
+  ];
 }

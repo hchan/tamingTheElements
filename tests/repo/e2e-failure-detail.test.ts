@@ -2,9 +2,10 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
-import { briefLine, describeStatus, parseResults, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
+import { diedBeforeReport, printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
+import { briefLine, describeStatus, finishStatus, parseResults, pendingStatus, validateStatus, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 import { morningReport } from '../../tools/ci/nightly-fix-logic-report';
+import { redact } from '../../tools/ci/redact';
 import { parseFailureDetail } from '../../tools/ci/pc-gate-logic';
 
 const fixture = readFileSync(join(__dirname, '../fixtures/e2e/playwright-red.json'), 'utf8');
@@ -47,5 +48,39 @@ describe('e2e failure detail wiring', () => {
     const d = parseFailureDetail(log, id);
     expect(d).toContain('FAILED menu.spec.ts:42 opens settings');
     expect(d.some((l) => l.includes('error: Error: expect(locator).toBeVisible()'))).toBe(true);
+  });
+
+  describe('died before report', () => {
+    const log = [...Array.from({ length: 30 }, (_, i) => `line ${String(i + 1)}`), 'ssh user@10.1.2.3 failed', 'Killed'].join('\n');
+    const lines = diedBeforeReport({ exit: 137, logText: log, freeRamMb: 812.4, freeDiskGb: 3.2, scrub: redact });
+
+    it('names the cause, exit hint, RAM, disk and the last 20 redacted lines', () => {
+      const t = lines.join('\n');
+      expect(lines[0]).toContain('died before report');
+      expect(t).toContain('SIGKILL');
+      expect(t).toContain('free RAM: 812 MB, free disk: 3 GB');
+      expect(lines.filter((l) => l.startsWith('    '))).toHaveLength(20);
+      expect(t).toContain('Killed');
+      expect(t).not.toContain('line 12');
+      expect(t).not.toContain('10.1.2.3');
+    });
+
+    it('printFailureSummary prints it on a red exit with no report', () => {
+      const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+      let out = '';
+      const err = { write: (x: string): void => { out += x; } };
+      expect(printFailureSummary(137, {}, dir, 0, err, () => lines)).toBe(true);
+      expect(out).toContain('died before report');
+      expect(printFailureSummary(137, {}, dir, 0, err)).toBe(false);
+    });
+
+    it('nightly status with no results stores and shows the cause, and survives validation', () => {
+      const prev = pendingStatus('a'.repeat(40), 'raw-1', '2026-11-29T00:00:00Z');
+      const st = finishStatus(prev, 137, undefined, [], '2026-11-29T01:00:00Z', '', undefined, undefined, undefined, lines);
+      expect(validateStatus(JSON.parse(JSON.stringify(st)))?.diedBeforeReport).toEqual(lines);
+      const text = describeStatus(st, Date.parse('2026-11-29T02:00:00Z')).join('\n');
+      expect(text).toContain('died before report');
+      expect(text).toContain('SIGKILL');
+    });
   });
 });

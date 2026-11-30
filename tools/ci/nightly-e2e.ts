@@ -10,8 +10,11 @@
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
+import { diedBeforeReport } from './e2e-failure-detail';
+import { addNotice } from './red-notices';
 import { loadKnownRed } from './known-red';
 import { redact } from './redact';
 import { readPushStatus } from './nightly-push';
@@ -129,6 +132,17 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
   }
 }
 
+/** Free RAM (MB) and disk (GB) of the repo's volume; the disk field is left out when unreadable. */
+function freeResources(repo: string): { freeRamMb: number; freeDiskGb?: number } {
+  const freeRamMb = freemem() / 1048576;
+  try {
+    const f = statfsSync(repo);
+    return { freeRamMb, freeDiskGb: (f.bavail * f.bsize) / 1073741824 };
+  } catch {
+    return { freeRamMb };
+  }
+}
+
 export function collect(d: Deps): number {
   const prev = readStatus(d.statusDir);
   if (!prev || prev.state !== 'pending') {
@@ -151,8 +165,12 @@ export function collect(d: Deps): number {
   const logs = existsSync(logDir) ? readdirSync(logDir).filter((f) => /^e2e-server.*\.log$/.test(f)).map((f) => readFileSync(join(logDir, f), 'utf8')) : [];
   const hp = historyPath(d.statusDir);
   const hist = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact));
+  const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...freeResources(d.repo), scrub: redact });
+  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
+  if (died.length > 0) {
+    try { addNotice(d.statusDir, { at: d.now(), sha: prev.sha, failed: ['nightly e2e died before report'], redmain: false, detail: died.slice(0, 11) }); } catch { /* a notice must never break collect */ }
+  }
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   return 0;
 }
