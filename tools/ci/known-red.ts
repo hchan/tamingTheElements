@@ -82,12 +82,22 @@ export function closeKnownRed(
 }
 
 /** Close entries in `<root>/tools/ci/known-red.json` against `passes`; rewrites the file only when something closed (other keys and fixed rows kept). Returns the closed entries. */
-export function applyClose(root: string, passes: readonly PassRecord[], isAfter: (a: string, b: string) => boolean): KnownRedEntry[] {
+export function applyClose(root: string, passes: readonly PassRecord[], isAfter: (a: string, b: string) => boolean, write = true): KnownRedEntry[] {
   const path = join(root, 'tools/ci/known-red.json');
   const file = JSON.parse(readFileSync(path, 'utf8')) as { entries?: KnownRedEntry[] };
   const r = closeKnownRed(file.entries ?? [], passes, isAfter);
-  if (r.closed.length > 0) writeFileSync(path, JSON.stringify({ ...file, entries: r.entries }, null, 2) + '\n');
+  if (write && r.closed.length > 0) writeFileSync(path, JSON.stringify({ ...file, entries: r.entries }, null, 2) + '\n');
   return r.closed;
+}
+
+/**
+ * Nightly collect on a green run: never touches the tracked file (a dirty main checkout can block the 02:00 push or a merge).
+ * Records the closable entries in `<statusDir>/known-red-closable.json` (untracked) and returns them; a worktree then runs `known-red.ts close`.
+ */
+export function proposeClose(root: string, statusDir: string, pass: PassRecord, isAfter: (a: string, b: string) => boolean): KnownRedEntry[] {
+  const closed = applyClose(root, [pass], isAfter, false);
+  if (closed.length > 0) writeFileSync(join(statusDir, 'known-red-closable.json'), JSON.stringify({ pass, closable: closed.map((e) => ({ file: e.file, titleIncludes: e.titleIncludes })) }, null, 2) + '\n');
+  return closed;
 }
 
 /** Full green runs from nightly-history.jsonl lines: state `pass` with a 40-hex sha and a finish time; corrupt lines skipped. */

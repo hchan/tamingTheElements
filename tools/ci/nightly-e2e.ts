@@ -15,7 +15,7 @@ import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
-import { applyClose, gitIsAfter, loadKnownRed } from './known-red';
+import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
@@ -184,10 +184,10 @@ export function collect(d: Deps): number {
   const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
   if (next.state === 'pass') {
-    // A full green run closes known-red entries that were red before it; the file edit is left for the coordinator to commit. Never breaks collect, no effect on red.
+    // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
     try {
-      const closed = applyClose(d.repo, [{ sha: next.sha, finishedAt: next.finishedAt }], gitIsAfter(d.repo));
-      if (closed.length > 0) d.out(`known-red: closed ${String(closed.length)} entries after the green run (commit tools/ci/known-red.json)\n`);
+      const closed = proposeClose(d.repo, d.statusDir, { sha: next.sha, finishedAt: next.finishedAt }, gitIsAfter(d.repo));
+      if (closed.length > 0) d.out(`known-red: ${String(closed.length)} entries closable after the green run; in a worktree run 'tsx tools/ci/known-red.ts close' and commit\n`);
     } catch { /* no known-red file or unreadable: nothing to close */ }
   }
   if (died.length > 0) {

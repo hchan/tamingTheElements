@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { applyClose, closeKnownRed, greenRunsFromHistory, isKnownUnitRed, parseKnownRed } from '../../tools/ci/known-red';
+import { applyClose, closeKnownRed, greenRunsFromHistory, isKnownUnitRed, parseKnownRed, proposeClose } from '../../tools/ci/known-red';
 
 const root = resolve(__dirname, '../..');
 const raw = JSON.parse(readFileSync(join(root, 'tools/ci/known-red.json'), 'utf8')) as { schema?: unknown; entries?: unknown };
@@ -87,6 +87,27 @@ describe('greenRunsFromHistory', () => {
     const ok = JSON.stringify({ state: 'pass', sha: 'a'.repeat(40), finishedAt: '2026-11-30T02:00:00Z' });
     const red = JSON.stringify({ state: 'red', sha: 'b'.repeat(40), finishedAt: '2026-11-30T02:00:00Z' });
     expect(greenRunsFromHistory([ok, red, 'not json', JSON.stringify({ state: 'pass', sha: 'x', finishedAt: 'y' })])).toEqual([{ sha: 'a'.repeat(40), finishedAt: '2026-11-30T02:00:00Z' }]);
+  });
+});
+
+describe('proposeClose (nightly collect)', () => {
+  it('records closable entries in the status dir and leaves the tracked file byte-identical', () => {
+    const dir = join(root, '.scratch', 'known-red-propose-test');
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(join(dir, 'tools/ci'), { recursive: true });
+    mkdirSync(join(dir, 'status'), { recursive: true });
+    try {
+      const p = join(dir, 'tools/ci/known-red.json');
+      writeFileSync(p, JSON.stringify({ schema: 1, entries: [{ file: 'a', titleIncludes: 't', firstSeen: '2026-11-28', status: 'open' }] }));
+      const before = readFileSync(p, 'utf8');
+      const closed = proposeClose(dir, join(dir, 'status'), { sha: 'a'.repeat(40), finishedAt: '2026-11-30T02:00:00Z' }, () => false);
+      expect(closed).toHaveLength(1);
+      expect(readFileSync(p, 'utf8')).toBe(before);
+      const rec = JSON.parse(readFileSync(join(dir, 'status', 'known-red-closable.json'), 'utf8')) as { closable: { file: string }[] };
+      expect(rec.closable.map((x) => x.file)).toEqual(['a']);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 
