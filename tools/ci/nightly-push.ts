@@ -10,6 +10,7 @@
  * counted in the status file (`untestedLocal`). A tested sha that is not an ancestor of main (history rewritten) still blocks.
  * When the tested commit is already contained in origin/main (a stale green run: nothing newer was e2e-tested), the tip of main is
  * pushed instead if it fast-forwards origin/main and passes `gate:commit` (gate-tested, not e2e-tested).
+ * A tested sha on a side branch (neither descends nor is contained in origin/main) is replaced by the newest recorded green run that does descend it (`lastPushableRun`; the rule applied is printed).
  * A new (unrecorded) red never pushes here: that night goes to the fix loop. After a push, the Pages build is dispatched (best effort; the daily cron is the fallback). Report: tte-gate/nightly-push-status.json.
  * Tests: tests/repo/nightly-push.test.ts.
  */
@@ -132,9 +133,10 @@ export const NIGHTLY_WT_REL = join('.scratch', 'nightly-wt');
 export const gateLogPath = (dir: string): string => join(dir, 'nightly-push-gate.log');
 
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
-export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number): number {
+export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number): number {
+  let st = st0;
   const git = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
-  const verdict = nightVerdict(st);
+  let verdict = nightVerdict(st);
   let untested = 0;
   let gateTail: string[] = [];
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
@@ -146,6 +148,22 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     return 0;
   };
   git('fetch', 'origin', 'main');
+  // Tonight's green sha sits on a side branch (neither descends origin/main nor is contained in it): take the newest recorded green
+  // run that does descend it instead of giving up.
+  if (st.sha !== '' && git('merge-base', '--is-ancestor', 'origin/main', st.sha).code !== 0 && git('merge-base', '--is-ancestor', st.sha, 'origin/main').code !== 0) {
+    let text = '';
+    try {
+      text = readFileSync(join(d.statusDir, 'nightly-history.jsonl'), 'utf8');
+    } catch {
+      /* no history: the diverged blocker below applies */
+    }
+    const alt = lastPushableRun(d, text.split('\n').filter(Boolean), st.sha);
+    if (alt) {
+      d.out(`push rule: tested ${st.sha.slice(0, 7)} is not a descendant of origin/main; using ${alt.sha.slice(0, 7)} (newest green that descends it)\n`);
+      st = alt;
+      verdict = nightVerdict(st);
+    }
+  }
   const num = (r: { stdout: string }): number => Number.parseInt(r.stdout.trim(), 10);
   let tested = st.sha;
   // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
@@ -216,7 +234,7 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
  * The newest recorded full run (history is newest-last JSONL, nightly-history.jsonl) with no new reds (pass, or red with only
  * known-red tests), skipping `exceptSha` (tonight's red run). That sha is the `lastGreenSha` of the push second chance. Corrupt lines are skipped.
  */
-export function lastCleanRun(lines: readonly string[], exceptSha: string): NightlyStatus | undefined {
+export function lastCleanRun(lines: readonly string[], exceptSha: string, accept: (run: NightlyStatus) => boolean = () => true): NightlyStatus | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     let v: NightlyStatus | undefined;
     try {
@@ -224,9 +242,15 @@ export function lastCleanRun(lines: readonly string[], exceptSha: string): Night
     } catch {
       continue;
     }
-    if (v && v.sha !== exceptSha && /^[0-9a-f]{40}$/.test(v.sha) && ['green', 'known-red'].includes(nightVerdict(v))) return v;
+    if (v && v.sha !== exceptSha && /^[0-9a-f]{40}$/.test(v.sha) && ['green', 'known-red'].includes(nightVerdict(v)) && accept(v)) return v;
   }
   return undefined;
+}
+
+/** Newest recorded clean run (excluding `exceptSha`) that can still be pushed: origin/main is its ancestor (plain fast-forward), or it is contained in origin/main (tip fallback). Side-branch runs are skipped. */
+export function lastPushableRun(d: Pick<PushDeps, 'env' | 'repo' | 'run'>, lines: readonly string[], exceptSha: string): NightlyStatus | undefined {
+  const anc = (a: string, b: string): boolean => d.run('git', ['merge-base', '--is-ancestor', a, b], d.repo, d.env).code === 0;
+  return lastCleanRun(lines, exceptSha, (r) => anc('origin/main', r.sha) || anc(r.sha, 'origin/main'));
 }
 
 /** Tonight's red run when every unrecorded red was already failing in the previous run (another sha): nothing new broke since. Compared by file and title. */
@@ -295,7 +319,11 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     return false;
   }
   const lines = text.split('\n').filter(Boolean);
-  let last = lastCleanRun(lines, tonightSha);
+  d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
+  const newest = lastCleanRun(lines, tonightSha);
+  // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
+  let last = lastPushableRun(d, lines, tonightSha) ?? newest;
+  if (last && newest && last.sha !== newest.sha) d.out(`push rule: newest green ${newest.sha.slice(0, 7)} is not a descendant of origin/main; using ${last.sha.slice(0, 7)} (newest green that descends it)\n`);
   let stale: NightlyStatus | undefined;
   let staleBehind = false;
   // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).

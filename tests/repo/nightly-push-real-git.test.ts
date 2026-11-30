@@ -114,6 +114,27 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(readPushStatus(statusDir)?.untestedLocal).toBe(1);
   });
 
+  it('side-branch green (forked before origin/main): pushes the newest recorded green that descends origin/main and says which rule applied', () => {
+    git(clone, 'checkout', '-q', '-b', 'side');
+    const side = commit(clone, 'side.txt');
+    git(clone, 'checkout', '-q', 'main');
+    const other = join(root, 'other');
+    git(root, 'clone', '-q', origin, other);
+    git(other, 'checkout', '-q', 'main');
+    commit(other, 'elsewhere.txt');
+    git(other, 'push', '-q', 'origin', 'main');
+    git(clone, 'pull', '-q', '--no-rebase', 'origin', 'main');
+    git(clone, 'merge', '-q', '--no-ff', '-m', 'merge side', 'side');
+    const good = commit(clone, 'good.txt');
+    commit(clone, 'tip.txt');
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(good))}\n${JSON.stringify(night(side))}\n`);
+    pushCleanNight(deps(), night(side), START.getTime());
+    expect(originMain()).toBe(good);
+    expect(readPushStatus(statusDir)?.pushed).toBe(true);
+    expect(out).toMatch(/push rule: tested [0-9a-f]{7} is not a descendant of origin\/main; using [0-9a-f]{7}/);
+  });
+
   it('2. origin diverged (has a commit not in T): refused, origin unchanged, no push or dispatch run', () => {
     const t = commit(clone, 'tested.txt');
     const other = join(root, 'other');
