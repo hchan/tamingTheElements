@@ -24,6 +24,8 @@ export const MATCH_GRACE_MS = 10_000;
 export const IDLE_GRACE_MS = 60_000;
 export const BACKOFF_MS = [0, 1000, 2000, 4000] as const;
 export const BACKOFF_MAX_MS = 30_000;
+/** [choice] Clock-skew margin: a cached session counts as expired this long (at most half its life) before the server says so. */
+export const SESSION_SKEW_MS = 60_000;
 
 // Public types and the person-facing texts live in sibling modules; re-exported so imports of this file stay valid.
 export { DEFAULT_RESTING_SEC };
@@ -213,7 +215,7 @@ export class OnlineClient {
     const value = r.value['session'];
     if (typeof value !== 'string' || value === '') return fail({ kind: 'bad-response' });
     const ttlMs = (num(r.value['expiresIn']) || 60) * 1000;
-    this.token = { value, until: this.d.now() + ttlMs };
+    this.token = { value, until: this.d.now() + ttlMs - Math.min(SESSION_SKEW_MS, ttlMs / 2) };
     this.d.guestStore?.save(value, ttlMs);
     return ok(value);
   }
