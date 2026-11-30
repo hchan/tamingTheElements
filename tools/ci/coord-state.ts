@@ -13,7 +13,8 @@ import { pidAlive, readOwner } from './browser-slot';
 import { unfinishedText } from './coord-worktrees';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
-import { lockRootFor } from './merge-queue-pure';
+import { lockHolder } from './gate-locks';
+import { lockHolderSummary, lockRootFor, MERGE_LOCK } from './merge-queue-pure';
 import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
 import { liveNoticesText } from './red-superseded';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
@@ -100,6 +101,20 @@ export function cpuSlotText(common: string, nowMs: number, alive: (pid: number) 
   const held = rows(/^cpu-slot[\w-]*\.lock$/);
   const wait = rows(/^cpu-wait-\d+\.lock$/);
   return [`holders ${String(held.length)}, waiting ${String(wait.length)}`, ...held.map((x) => `  held: ${x}`), ...wait.map((x) => `  wait: ${x}`)].join('\n');
+}
+
+/** Merge-queue runner: the branch holding the merge lock (cmd `merge:queue <branch>`; live pid only) plus unmerged queue.md rows. Never throws. */
+export function mergeRunnerText(common: string, nowMs: number, alive: (pid: number) => boolean = pidAlive): string {
+  let now = '(none)';
+  try {
+    const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
+    if (h && alive(h.pid)) {
+      const branch = /^merge:queue (\S+)/.exec(h.cmd)?.[1];
+      now = `${branch ?? h.cmd} (pid ${String(h.pid)}, ${(lockHolderSummary(h, nowMs) ?? '').replace(/^.*? held /, 'held ')})`;
+    }
+  } catch { /* unreadable lock = idle */ }
+  const waiting = parseQueue(readCoord(coordDir(common), 'queue.md')).filter((r) => !r.done).map((r) => r.branch);
+  return `merging: ${now}\nqueued: ${waiting.length ? waiting.join(', ') : '(none)'}`;
 }
 
 export function formatReady(rows: readonly ReadyRow[]): string {
@@ -199,7 +214,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });

@@ -100,7 +100,7 @@ if [ "$n" -lt "$target" ]; then
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
   fi
   {
-    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
+    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
     if [ "$s" -ge 3 ]; then

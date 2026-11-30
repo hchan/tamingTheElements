@@ -41,5 +41,5 @@ export function gemBuffView(r: GemBuffReading): GemBuffView | null {
   if (r.untilTick - r.nowTick <= 0) return null;
   const fill = buffRemaining(r.untilTick, r.nowTick);
   const secondsLeft = Math.ceil((fill * GEM_BUFF_TICKS) / TICKS_PER_SECOND);
-  return { fill, shape: element, name: power.name, secondsLeft, aria: `${power.name}, ${secondsLeft} s left`, steady: r.reducedMotion };
+  return { fill, shape: element, name: power.name, secondsLeft, aria: `${power.name}, ${String(secondsLeft)} s left`, steady: r.reducedMotion };
 }

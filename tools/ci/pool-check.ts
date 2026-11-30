@@ -1,6 +1,6 @@
 /**
- * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--wait]] [--force] [--locks]`
- * `--claim --wait`: on exit 19 (launch pacing) sleeps until the printed retry time (cap 90 s in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] [--locks]`
+ * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 90 s in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
@@ -294,7 +294,7 @@ export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim:
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: false, force: false, filesGiven: false };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, force: false, filesGiven: false };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -305,6 +305,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
+    else if (a === '--no-wait') o.wait = false;
     else if (a === '--force') o.force = true;
     else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
@@ -394,7 +395,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--wait]] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const bv = p.claim && !p.force ? batteryVerdict(batteryPct()) : undefined;

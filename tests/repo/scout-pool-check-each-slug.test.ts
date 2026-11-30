@@ -32,6 +32,25 @@ describe('scout prefilter via pool verdict', () => {
   });
 });
 
+describe('scout dedupe against done and merged', () => {
+  const known = { doneSlugs: new Set(['old-idea']), mergeSubjects: ['Merge Merge fix thing (fix-thing)', 'Merge other (other-wp-long)'] };
+  const fresh = () => ({ code: 0 });
+  const kinds = (slugs: string[]) => classifySlugs(slugs, fresh, known).map((c) => [c.slug, c.kind, c.reason]);
+  it('drops a slug in ideas/done', () => {
+    expect(kinds(['old-idea'])).toEqual([['old-idea', 'drop', 'already in ideas/done']]);
+  });
+  it('drops a slug in a merge subject but not a prefix of a longer slug', () => {
+    expect(kinds(['fix-thing', 'other-wp', 'new-one'])).toEqual([
+      ['fix-thing', 'drop', 'already merged: Merge Merge fix thing (fix-thing)'],
+      ['other-wp', 'keep', undefined],
+      ['new-one', 'keep', undefined],
+    ]);
+  });
+  it('is inert without injected inputs', () => {
+    expect(classifySlugs(['old-idea'], fresh)[0]?.kind).toBe('keep');
+  });
+});
+
 describe('scout:check wiring', () => {
   it('has a package script and is named in the coordinator loop', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
