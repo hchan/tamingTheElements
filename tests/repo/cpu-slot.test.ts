@@ -7,6 +7,7 @@ import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
 import { CPU_BUILDER_LOAD_WAIT_MS, CPU_LOAD_WAIT_MS, loadWaitMs } from '../../tools/ci/cpu-slot';
+import { readFileSync } from 'node:fs';
 import { GATE_CODES, GATE_CPU_FALLBACK_NOT_FULL, RC_TABLE, MQ_ADD_CODES } from '../../tools/ci/mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
@@ -231,6 +232,7 @@ describe('cpu-slot fallback is not a gate (cpu-slot-fallback-not-a-gate)', () =>
     expect(CPU_BUILDER_LOAD_WAIT_MS).toBe(25 * 60_000);
     expect(loadWaitMs(gate, wt, {})).toBe(CPU_BUILDER_LOAD_WAIT_MS);
     expect(loadWaitMs(gate, '/repo', {})).toBe(CPU_LOAD_WAIT_MS);
+    expect(loadWaitMs(gate, wt, { TTE_CPU_LOAD_WAIT: '1' })).toBe(CPU_BUILDER_LOAD_WAIT_MS);
     expect(loadWaitMs(gate, wt, { TTE_CPU_LOAD_WAIT: '0' })).toBe(CPU_LOAD_WAIT_MS);
     expect(loadWaitMs(gate, wt, { TTE_CPU_SLOT_QUEUE: '1' })).toBe(CPU_LOAD_WAIT_MS);
   });
@@ -239,6 +241,9 @@ describe('cpu-slot fallback is not a gate (cpu-slot-fallback-not-a-gate)', () =>
     const all = [...RC_TABLE.map((e) => e.code), ...MQ_ADD_CODES.map((e) => e.code), 75, 76, 124, 125];
     expect(all).not.toContain(GATE_CPU_FALLBACK_NOT_FULL);
     expect(GATE_CODES.map((c) => c.code)).toContain(77);
+    const g = GATE_CODES.map((c) => c.code);
+    expect(new Set(g).size).toBe(g.length);
+    for (const c of g.filter((x) => x === 77)) expect(RC_TABLE.some((e) => e.code === c) || MQ_ADD_CODES.some((e) => e.code === c)).toBe(false);
   });
   it('a passing fallback exits 77 when TTE_REQUIRE_FULL_GATE=1, 0 otherwise', async () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
@@ -249,5 +254,11 @@ describe('cpu-slot fallback is not a gate (cpu-slot-fallback-not-a-gate)', () =>
       expect(await main(node('process.exit(9)'), env)).toBe(0);
       expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
     } finally { spy.mockRestore(); }
+  });
+});
+
+describe('merge:queue never requires the full gate', () => {
+  it('merge-queue.ts does not set TTE_REQUIRE_FULL_GATE (a fallback 77 would revert every merge)', () => {
+    expect(readFileSync('tools/ci/merge-queue.ts', 'utf8')).not.toContain('TTE_REQUIRE_FULL_GATE');
   });
 });

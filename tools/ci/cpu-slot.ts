@@ -25,6 +25,11 @@ export const CPU_LOAD_WAIT_MS = 3 * 60_000;
 export const CPU_BUILDER_LOAD_WAIT_MS = 25 * 60_000;
 type Env = Record<string, string | undefined>;
 
+/** True for `gate.ts commit` run from a builder worktree (cwd under .claude/worktrees). */
+function isBuilderGate(cmd: readonly string[], cwd: string): boolean {
+  return /gate\.ts commit(\s|$)/.test(cmd.join(' ')) && /[\\/]\.claude[\\/]worktrees[\\/]/.test(cwd);
+}
+
 /**
  * True when a load-over-cap start should wait for a slot instead of running the targeted fallback at once.
  * TTE_CPU_LOAD_WAIT=1 waits, =0 skips. Unset: wait only for `gate.ts commit` run from a builder worktree
@@ -35,15 +40,12 @@ export function loadWaitDefault(cmd: readonly string[], cwd: string, env: Env): 
   if (v === '1') return true;
   if (v === '0') return false;
   if (env['TTE_CPU_SLOT_QUEUE'] === '1') return false;
-  const c = cmd.join(' ');
-  return /gate\.ts commit(\s|$)/.test(c) && /[\\/]\.claude[\\/]worktrees[\\/]/.test(cwd);
+  return isBuilderGate(cmd, cwd);
 }
 
 /** Load wait cap: long when loadWaitDefault says a builder-worktree gate:commit waits, else the short CPU_LOAD_WAIT_MS. */
 export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): number {
-  const c = cmd.join(' ');
-  const builder = env['TTE_CPU_LOAD_WAIT'] !== '0' && env['TTE_CPU_SLOT_QUEUE'] !== '1' && /gate\.ts commit(\s|$)/.test(c) && /[\\/]\.claude[\\/]worktrees[\\/]/.test(cwd);
-  return builder ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
+  return loadWaitDefault(cmd, cwd, env) && isBuilderGate(cmd, cwd) ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
 }
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
@@ -232,7 +234,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
     // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
     if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
-    // TTE_REQUIRE_FULL_GATE=1 (merge:queue, builder briefs): a fallback pass is never a pass, so it gets its own nonzero code.
+    // TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): a fallback pass is never a pass, so it gets its own nonzero code.
     if (code === 0 && env['TTE_REQUIRE_FULL_GATE'] === '1') return GATE_CPU_FALLBACK_NOT_FULL;
     return code;
   }

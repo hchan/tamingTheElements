@@ -68,7 +68,7 @@ export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
 
 /**
  * Gate-level codes outside the runner table (cpu-slot.ts owns 75 timeout and 76 cancelled). 77: the cpu-slot targeted fallback
- * passed while TTE_REQUIRE_FULL_GATE=1 (merge:queue, builder briefs): NOT a full gate:commit, so never a pass.
+ * passed while TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): NOT a full gate:commit, so never a pass.
  */
 export const GATE_CPU_FALLBACK_NOT_FULL = 77;
 export const GATE_CODES: readonly { code: number; name: string }[] = [
