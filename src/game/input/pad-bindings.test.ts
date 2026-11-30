@@ -4,9 +4,11 @@ import { ARCADE_PAD, DEFAULT_PAD, commandFromPad, padButtonsFor, padConfigFor, p
 import {
   PAD_BINDINGS_KEY,
   PAD_ROWS,
+  isDefaultPad,
   padBind,
   padButtonFor,
   padButtonLabel,
+  padOwner,
   parsePadOverrides,
   readPadOverrides,
   setPadOverrides,
@@ -48,6 +50,22 @@ describe('pad rows', () => {
     expect(padButtonLabel(0)).toBe('A');
     expect(padButtonLabel(9)).toBe('Start');
     expect(padButtonLabel(20)).toBe('Button 20');
+  });
+});
+
+describe('padOwner and isDefaultPad', () => {
+  it('padOwner finds the row on a button, skipping the excepted row', () => {
+    expect(padOwner({}, 1, 'primary')).toBe('secondary');
+    expect(padOwner({}, 1, 'secondary')).toBeUndefined();
+    expect(padOwner({}, 18, 'primary')).toBeUndefined();
+    expect(padOwner({ primary: 18 }, 18, 'secondary')).toBe('primary');
+    expect(padOwner({ primary: 18 }, 0, 'secondary')).toBeUndefined();
+  });
+
+  it('isDefaultPad is true only for an empty override map', () => {
+    expect(isDefaultPad({})).toBe(true);
+    expect(isDefaultPad({ primary: 18 })).toBe(false);
+    expect(isDefaultPad(padBind(padBind({}, 'primary', 18).overrides, 'primary', 0).overrides)).toBe(true);
   });
 });
 
