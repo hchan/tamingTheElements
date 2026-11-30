@@ -8,6 +8,7 @@ import { registerBgjob } from './e2e-bgjob';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
+import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
@@ -96,6 +97,12 @@ async function main(): Promise<number> {
     return 0;
   }
   if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()))) {
+    const dd = realDownDeps(repoRoot());
+    const down = dd ? await checkPcDown(dd) : undefined;
+    if (down) {
+      console.log(down.line);
+      return down.code;
+    }
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
