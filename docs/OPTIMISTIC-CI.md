@@ -117,7 +117,7 @@ runs only the cheap check (the risk lane is information in the merge output; own
 - `pnpm pool:check --next`, `--report` and `pnpm pool:log` are built.
 - `pc:gate` has run live against the PC: the canary passed and a job is submitted for each new main sha.
 - The switch files `agent-pool`, `always5-metrics`, `pc-gate`, `optimistic-merge` and `red-main` (`.claude/*.on`) exist on the owner's Mac. Optimistic merge is in use; its cheap check is typecheck + depcruise + eslint of changed files.
-- The launchd plists for metrics and the PC gate are NOT installed (removed at the owner's request because of macOS background-activity banners). The PC gate runs from the coordinator's cron tick. The nightly jobs are installed.
+- The launchd plist for metrics is NOT installed, and `dev.tte.pc-gate-tick` (defined in `tools/ci/nightly-install.ts` as `PC_GATE_JOB`, installed by default) is uninstalled on this machine; both were removed at the owner's request because of macOS background-activity banners. The coordinator tick runs the PC gate; `pnpm nightly:install` would re-add the gate job. The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
 - Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" result never counts (coordinator-loop rule 9).

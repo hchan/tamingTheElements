@@ -22,7 +22,7 @@ flowchart TD
   BRIEF --> B
 ```
 
-- Claim: `tools/ci/pool-check.ts` records shared-file and sim claims; `merge:queue` releases them on success (`tools/ci/merge-queue.ts`). Exit codes are in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
+- Claim: `tools/ci/pool-check.ts` records shared-file and sim claims; `tools/ci/mq-add.ts` releases the claim (`pool:check --release`) when the merge returns rc 0. Exit codes are in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
 - Commit then gate: a builder makes one local commit before any gate (`.claude/agents/`, coordinator-loop rule 5); risky paths (`tools/ci/risk-paths.ts`) need `gate:commit` in the worktree first.
 - Review is capped (coordinator-loop rule 9 in `.claude/rules/coordinator-loop.md`): fix only Blockers and Majors, at most 2 rounds, one idea file for minors.
 - Queue: `tools/ci/mq-add.ts` refuses scratch paths (rc 68), a branch with 0 commits ahead (rc 69), failed eslint (rc 70), note-only and duplicate diffs (rc 71, 72), then appends a line to `~/claudetmp/mq.queue`. `tools/ci/mq-runner.ts` is the single serial runner and runs `pnpm merge:queue` (merge lock, `--no-ff`, conflict-marker scan, never pushes).
@@ -35,7 +35,7 @@ flowchart TD
   T["pc:gate tick"] --> W{"22:30 to 07:00?"}
   W -->|yes| N["No new submit, only collect or expire"]
   W -->|no| S["Submit gate:commit on local main<br>if the sha is new"]
-  S --> L["Job server lane cpu-short, unit job"]
+  S --> L["Raw lane cpu-short, unit gate job"]
   L --> V["Verdict in pc-gate-status.json"]
   V -->|green| CL["Clear freeze"]
   V -->|"red over 90 min or 3+ files"| FZ["Freeze: only --fix merges"]
@@ -49,7 +49,7 @@ flowchart TD
 - Tick: `tools/ci/pc-gate.ts` with pure decisions in `tools/ci/pc-gate-logic.ts`; opt-in via `.claude/pc-gate.on`. The job is a `kind: gate` unit job on the `cpu-short` lane (`tools/ci/pc-gate-real.ts`) and only cancels its own job id.
 - Window and timers: `WINDOW_START_MIN` 22:30 to 07:00 (the nightly owns the PC); `SUPERSEDE_PENDING_MS` 30 min and `STALE_PENDING_MS` 60 min for a pending job.
 - Freeze: `RED_FREEZE_MS` 90 min or `FREEZE_FAILING_FILES` 3 sets it; a pass clears it; the merge queue reads it through `isFrozen` (`tools/ci/merge-queue-pure.ts`). Exits 93, 94, 97 are not-run, never red.
-- Lanes: `cpu-short` (unit and short e2e), `cpu-full` (full e2e, default via the queue), `gpu` (art); rules in `.claude/rules/gpu-pc.md`, setup in `tools/dev/pc-setup.sh`. Reach the PC only through `pnpm gpu:*`.
+- Lanes: raw job lanes are `cpu-short` (unit gate jobs, lane `unit` on `cpu-short`) and `cpu-full` (full e2e, default via the queue; `RawLane` in `tools/gpu-queue/client.ts`); short e2e lane choice is `pickLane` in `tools/ci/e2e-route-lanes.ts`; `gpu` is not a raw lane (art jobs go through the GPU queue script); rules in `.claude/rules/gpu-pc.md`, setup in `tools/dev/pc-setup.sh`. Reach the PC only through `pnpm gpu:*`.
 - Router: `tools/ci/e2e-route.ts` is PC first; lane by test count (`pickLane` in `tools/ci/e2e-route-lanes.ts`, over 150 tests is full); placement data is `tools/ci/offload-routes.json`; probe with `pnpm pc:probe`. Policy details in [TESTING.md](TESTING.md) "Routing e2e to the PC".
 
 ## 3. Nightly timeline
@@ -102,5 +102,5 @@ flowchart TD
 ## Known gaps
 
 - No nightly stage reads `pc:gate` status yet: `readsPcGate` in `tools/ci/nightly-sim.ts` finds no mention in `nightly-push.ts`, `nightly-collect-precheck.ts`, `nightly-diagnose.ts`, `nightly-diagnose-slot.ts`, `nightly-fix.ts`, `nightly-fix-loop.ts` or `nightly-fix-prep.ts`, so a PC freeze does not change the night. A slice for this (B1) is in flight.
-- `gate:commit` is placed on the Mac in `tools/ci/offload-routes.json`, while `pc:gate` runs `gate:commit` on the PC (the nightly precheck and push gate run it in `.scratch/nightly-wt` on the Mac). The two can disagree on the same sha.
-- The PC gate launchd plist is not installed on the owner's Mac (the coordinator tick runs it); see "Known gaps" in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
+- `gate:commit` is placed on the Mac in `tools/ci/offload-routes.json`, while `pc:gate` runs `gate:commit` on the PC (the nightly precheck and push gate run it in `.scratch/nightly-wt` on the Mac). The two can disagree on the same sha. The `unit-gate` row in the same file places the vitest part on the PC first.
+- `dev.tte.pc-gate-tick` is defined in `tools/ci/nightly-install.ts` (`PC_GATE_JOB`, installed by default) but is uninstalled on this machine at the owner's request; the coordinator tick runs the gate, and `pnpm nightly:install` would re-add it. See "Known gaps" in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
