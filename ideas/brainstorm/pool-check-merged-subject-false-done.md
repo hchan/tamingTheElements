@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 ---
 # pool-check: a merged audit subject marks the whole idea done
 

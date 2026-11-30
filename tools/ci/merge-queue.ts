@@ -1,15 +1,15 @@
 /**
- * `pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
+ * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
- * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
+ * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
-import { resolve } from 'node:path';
+import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { alreadyMerged, canRevert, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -73,6 +73,7 @@ export interface Args {
   branch: string;
   subject: string;
   cleanup: boolean;
+  keepWorktree: boolean;
   timeoutSec: number;
   fix: boolean;
   allowStale: boolean;
@@ -80,19 +81,21 @@ export interface Args {
 export function parseArgs(argv: readonly string[]): Args | undefined {
   const pos: string[] = [];
   let cleanup = false;
+  let keepWorktree = false;
   let fix = false;
   let allowStale = false;
   let timeoutSec = 1800;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--cleanup') cleanup = true;
+    else if (a === '--keep-worktree') keepWorktree = true;
     else if (a === '--fix') fix = true;
     else if (a === '--allow-stale') allowStale = true;
     else if (a === '--timeout') timeoutSec = Number(argv[++i]);
     else pos.push(a);
   }
   if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
-  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix, allowStale };
+  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, keepWorktree, timeoutSec, fix, allowStale };
 }
 
 export const EXIT_HEAD_NOT_MAIN = 7;
@@ -110,7 +113,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
+    console.error('usage: pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
     return 2;
   }
   const headMsg = headNotMainMessage(spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim());
@@ -280,13 +283,36 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     if (pc.submit) console.log(`merge:queue: PC run ${triggerPcRun(process.cwd())}`);
   }
   if (g.status === 0) releaseClaims(lockRootFor(common), args.branch); // S15: free this branch's shared-file/sim claims
-  if (g.status === 0 && args.cleanup) {
-    const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
-    const path = wt?.match(/^worktree (.+)$/m)?.[1];
-    if (path) spawnSync('git', ['worktree', 'remove', path]);
-    spawnSync('git', ['branch', '-d', args.branch]);
-  }
+  if (g.status === 0) console.log(`merge:queue: worktree: ${removeBranchWorktree(args, common)}`);
   return g.status === 0 ? 0 : 1;
 }
 
 if (process.argv[1]?.endsWith('merge-queue.ts')) void main().then((c) => process.exit(c));
+
+/** Removes the merged branch's worktree per cleanupPlan; returns the one outcome line. Never uses -D and never stashes. */
+function removeBranchWorktree(args: Args, common: string): string {
+  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
+  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  const statusLines = path ? spawnSync('git', ['status', '--porcelain'], { cwd: path, encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
+  const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines });
+  if (plan.action === 'keep' || !path) return `kept ${path ?? args.branch} (${plan.reason})`;
+  let archived = '';
+  if (plan.archiveUntracked) {
+    const dest = resolve(dirname(common), '.scratch', 'wt-archive', basename(path));
+    const files = spawnSync('git', ['ls-files', '--others', '--exclude-standard', '-z'], { cwd: path, encoding: 'utf8' }).stdout.split('\0').filter(Boolean);
+    let big = 0;
+    for (const f of files) {
+      if (statSync(resolve(path, f)).size > 5 * 1024 * 1024) big++;
+      else {
+        mkdirSync(dirname(resolve(dest, f)), { recursive: true });
+        copyFileSync(resolve(path, f), resolve(dest, f));
+      }
+    }
+    archived = `; archived ${String(files.length - big)} file(s) to ${dest}${big ? `, ${String(big)} over 5 MB not copied` : ''}`;
+  }
+  spawnSync('git', ['worktree', 'unlock', path]);
+  const rm = spawnSync('git', ['worktree', 'remove', '--force', path], { encoding: 'utf8' });
+  if (rm.status !== 0) return `kept ${path} (git worktree remove failed: ${rm.stderr.trim()})`;
+  const br = spawnSync('git', ['branch', '-d', args.branch], { encoding: 'utf8' });
+  return `removed ${path} (${plan.reason}${archived}); branch ${br.status === 0 ? 'deleted (merged)' : 'kept'}`;
+}
