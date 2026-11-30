@@ -107,6 +107,12 @@ if [ "$n" -lt "$target" ]; then
     gb=$(printf '%s' "$dj" | sed -n 's/.*"freeGb" *: *\([0-9.]*\).*/\1/p')
     case "$dj" in *'"emergency":true'*) echo "disk emergency: free space first (${gb} GB free, under the emergency floor); not blocking the stop." >&2; exit 0;; esac
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
+    # cpu-slot queue depth (pool-queue-depth.ts QUEUE_DEPTH_CAP): waiting gates are invisible to load1; at the cap launch at most 1.
+    qj=$(cd "$hroot" && node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
+    qd=$(printf '%s' "$qj" | sed -n 's/.*"depth" *: *\([0-9][0-9]*\).*/\1/p')
+    qm=$(printf '%s' "$qj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
+    [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
+    if [ -n "$qm" ] && [ "$qm" -lt "$want" ]; then want=$qm; dnote="$dnote Queue at cap: launch at most $qm."; fi
   fi
   {
     echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
