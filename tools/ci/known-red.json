@@ -52,7 +52,8 @@
       "tier": "P2",
       "firstSeen": "2026-11-29",
       "idea": "ideas/done/p1-specs-flake-check.md",
-      "status": "open"
+      "status": "open",
+      "note": "flagged by the p1-specs-flake-check run (idea is done); spec stays recorded open until a nightly passes, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/keyboard.spec.ts",
@@ -60,7 +61,8 @@
       "tier": "P2",
       "firstSeen": "2026-11-29",
       "idea": "ideas/done/p1-specs-flake-check.md",
-      "status": "open"
+      "status": "open",
+      "note": "flagged by the p1-specs-flake-check run (idea is done); spec stays recorded open until a nightly passes, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/picker-bar.spec.ts",
@@ -68,7 +70,8 @@
       "tier": "P2",
       "firstSeen": "2026-11-29",
       "idea": "ideas/done/p1-specs-flake-check.md",
-      "status": "open"
+      "status": "open",
+      "note": "flagged by the p1-specs-flake-check run (idea is done); spec stays recorded open until a nightly passes, load-dependent flake, watch the nightly"
     }
   ]
 }
