@@ -8,7 +8,7 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import type { InputDisplay } from './input-display';
-import { decodeShareText, encodeShareText } from './replay-share';
+import { decodeShareText, encodeShareLink, encodeShareText, readShareLink } from './replay-share';
 
 export interface ViewerDeps {
   /** Present only when recording is enabled; lists the last saved playtests. */
@@ -16,6 +16,8 @@ export interface ViewerDeps {
   readonly forceNoWebgl: boolean;
   /** A replay to open as soon as the screen mounts (the results screen's "Watch replay"). */
   readonly initial?: () => ReplayFile | undefined;
+  /** Current URL fragment; defaults to location.hash. */
+  readonly hash?: () => string;
 }
 
 const REPLAY_TICKS_PER_SECOND = 50;
@@ -141,6 +143,7 @@ interface ShareParts {
   readonly paste: HTMLTextAreaElement;
   readonly loadBtn: HTMLButtonElement;
   readonly copyBtn: HTMLButtonElement;
+  readonly linkBtn: HTMLButtonElement;
 }
 
 function buildShare(): ShareParts {
@@ -156,8 +159,11 @@ function buildShare(): ShareParts {
   const copyBtn = el('button', 'menuButton', 'Copy replay text');
   copyBtn.id = 'replayCopyText';
   copyBtn.type = 'button';
-  share.append(paste, loadBtn, copyBtn);
-  return { share, paste, loadBtn, copyBtn };
+  const linkBtn = el('button', 'menuButton', 'Copy replay link');
+  linkBtn.id = 'replayCopyLink';
+  linkBtn.type = 'button';
+  share.append(paste, loadBtn, copyBtn, linkBtn);
+  return { share, paste, loadBtn, copyBtn, linkBtn };
 }
 
 function reportInvalid(status: StatusLine, e: unknown): void {
@@ -184,6 +190,19 @@ function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open):
   });
 }
 
+function loadJson(json: string, status: StatusLine, open: Open): void {
+  void import('@core/lazy-index')
+    .then(async ({ parseReplayChecked }) => {
+      const r = parseReplayChecked(json);
+      if (!r.ok) {
+        status.textContent = r.message;
+        return undefined;
+      }
+      return open(r.value);
+    })
+    .catch((e: unknown) => { reportInvalid(status, e); });
+}
+
 function wireLoadText(parts: ShareParts, status: StatusLine, open: Open): void {
   parts.loadBtn.addEventListener('click', () => {
     const decoded = decodeShareText(parts.paste.value);
@@ -191,16 +210,7 @@ function wireLoadText(parts: ShareParts, status: StatusLine, open: Open): void {
       status.textContent = decoded.message;
       return;
     }
-    void import('@core/lazy-index')
-      .then(async ({ parseReplayChecked }) => {
-        const r = parseReplayChecked(decoded.json);
-        if (!r.ok) {
-          status.textContent = r.message;
-          return undefined;
-        }
-        return open(r.value);
-      })
-      .catch((e: unknown) => { reportInvalid(status, e); });
+    loadJson(decoded.json, status, open);
   });
 }
 
@@ -209,8 +219,8 @@ function wireCopyText(
   status: StatusLine,
   current: { replay: ReplayFile | undefined },
 ): void {
-  const { paste, copyBtn } = parts;
-  copyBtn.addEventListener('click', () => {
+  const { paste, copyBtn, linkBtn } = parts;
+  const copy = (link: boolean): void => {
     const replay = current.replay;
     if (!replay) {
       status.textContent = 'Open a replay first.';
@@ -218,21 +228,26 @@ function wireCopyText(
     }
     void import('@core/lazy-index')
       .then(async ({ serializeReplay }) => {
-        const text = encodeShareText(serializeReplay(replay));
+        const json = serializeReplay(replay);
+        const url = link ? encodeShareLink(location.href, json) : undefined;
+        const text = url ?? encodeShareText(json);
+        const noun = url ? 'link' : 'text';
         try {
           await navigator.clipboard.writeText(text);
-          status.textContent = 'Replay text copied.';
+          status.textContent = link && !url ? 'Replay too long for a link; replay text copied.' : `Replay ${noun} copied.`;
         } catch {
           // No clipboard permission: leave the text selected so it can be copied by hand.
           paste.value = text;
           paste.select();
-          status.textContent = 'Copy the selected replay text.';
+          status.textContent = `Copy the selected replay ${noun}.`;
         }
       })
       .catch((e: unknown) => {
         status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
       });
-  });
+  };
+  copyBtn.addEventListener('click', () => { copy(false); });
+  linkBtn.addEventListener('click', () => { copy(true); });
 }
 
 
@@ -322,6 +337,11 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
 
       const first = deps.initial?.();
       if (first) void open(first);
+      else {
+        const linked = readShareLink(deps.hash?.() ?? location.hash);
+        if (linked && !linked.ok) status.textContent = linked.message;
+        else if (linked) loadJson(linked.json, status, open);
+      }
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;

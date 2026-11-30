@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeShareText, encodeShareText, SHARE_PREFIX } from './replay-share';
+import { decodeShareText, encodeShareLink, encodeShareText, MAX_LINK_LENGTH, readShareLink, SHARE_PREFIX } from './replay-share';
 
 describe('replay share text', () => {
   it('round-trips JSON, including non-ASCII', () => {
@@ -19,5 +19,29 @@ describe('replay share text', () => {
     expect(decodeShareText('hello').ok).toBe(false);
     expect(decodeShareText(`${SHARE_PREFIX}@@@`)).toEqual({ ok: false, message: 'Replay text is damaged.' });
     expect(decodeShareText(`${SHARE_PREFIX}/w==`).ok).toBe(false);
+  });
+});
+
+describe('replay share link', () => {
+  const json = JSON.stringify({ header: { seed: 1, name: 'Fiára ✓' }, hashes: [1, 2, 3] });
+
+  it('round-trips through the fragment and drops an existing hash', () => {
+    const link = encodeShareLink('https://x.test/game/#main', json);
+    expect(link?.startsWith('https://x.test/game/#replay?t=')).toBe(true);
+    expect(readShareLink(link?.slice(link.indexOf('#')) ?? '')).toEqual({ ok: true, json });
+  });
+
+  it('ignores fragments without a share parameter', () => {
+    expect(readShareLink('#main')).toBeUndefined();
+    expect(readShareLink('#replay?x=1')).toBeUndefined();
+  });
+
+  it('rejects a damaged link', () => {
+    expect(readShareLink('#replay?t=TTE-REPLAY1%3A%40%40%40')).toEqual({ ok: false, message: 'Replay text is damaged.' });
+    expect(readShareLink('#replay?t=')).toEqual({ ok: false, message: 'Paste replay text first.' });
+  });
+
+  it('returns undefined over the length cap so the caller falls back to copy text', () => {
+    expect(encodeShareLink('https://x.test/', 'x'.repeat(MAX_LINK_LENGTH))).toBeUndefined();
   });
 });
