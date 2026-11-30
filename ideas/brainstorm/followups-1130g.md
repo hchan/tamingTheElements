@@ -13,6 +13,6 @@ Follow-ups filed 2026-11-30, all non-sim, size S:
 - [tools-ci-not-covered-by-tsc-eslint-in-check-pc](../done/tools-ci-not-covered-by-tsc-eslint-in-check-pc.md)
 - [ideas-template-status-idea](../done/ideas-template-status-idea.md)
 - [coord-show-print-queue-runner-branch](../done/coord-show-print-queue-runner-branch.md)
-- [mq-add-run-ideas-queue-check-for-idea-only-branches](mq-add-run-ideas-queue-check-for-idea-only-branches.md)
+- [mq-add-run-ideas-queue-check-for-idea-only-branches](../done/mq-add-run-ideas-queue-check-for-idea-only-branches.md)
 - [merge-queue-rc8-reason-in-mq-add](../done/merge-queue-rc8-reason-in-mq-add.md)
 - [gate-run-pollution-of-repo-tests](gate-run-pollution-of-repo-tests.md)
