@@ -235,7 +235,7 @@ describe('helpScreen (DOM)', () => {
     helpScreen().mount(root);
     const text = document.body.textContent;
     expect(text).not.toMatch(/classic|arcade|ruleset|capture/i);
-    for (const w of ['World Tour', 'Versus', 'Online', '2v2', '3v3', SNAG_NAME, SNAG_DESCRIPTION, 'FIRE HERO x2', 'WATER HERO +HP', 'ROCK', 'AIR HERO x2', 'HEAL', 'ROCK PASS', FIRE_BLAST_FALLOFF]) {
+    for (const w of ['World Tour', 'Versus', 'Online', '2v2', '3v3', SNAG_NAME, SNAG_DESCRIPTION, 'FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2', 'HEAL', 'ROCK PASS', FIRE_BLAST_FALLOFF]) {
       expect(text).toContain(w);
     }
   });

@@ -107,19 +107,3 @@ export function feedMotion(m: MotionSmoother | undefined, events: readonly SimEv
   if (events.some((e) => e.kind === SimEventKind.roundStarted)) m.clear();
   m.consume(events);
 }
-
-/** Remembers which characters were translucent on the last poll, so the fade and reveal cues sound once per edge. */
-export class TranslucentWatch {
-  private readonly was = new Map<number, boolean>();
-
-  /** Plays `fade` when a character turns translucent and `reveal` when it stops; the first sight of a character is silent. */
-  update(view: RenderView | undefined, sound: boolean): void {
-    if (!view) return;
-    view.forEachCharacter((c) => {
-      const now = (c.flags & EntityFlag.translucent) !== 0;
-      const before = this.was.get(c.id);
-      this.was.set(c.id, now);
-      if (sound && before !== undefined && before !== now) playSfx(now ? 'fade' : 'reveal', c.element);
-    });
-  }
-}

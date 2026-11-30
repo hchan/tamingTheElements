@@ -76,7 +76,7 @@ test('Arcade Versus: patches drawn, Sunshine turns the stage to fire, the buff b
   }
   const fire = await terrain(page);
   expect(fire).toMatchObject({ stage: 1, backdrop: 'fire', nextBackdrop: 0 });
-  expect(fire?.labels.every((l) => l === 'FIRE HERO x2')).toBe(true);
+  expect(fire?.labels.every((l) => l === 'FIRE x2')).toBe(true);
   expect(fire?.patches).toBeGreaterThanOrEqual(3);
   if (first?.stage !== 1) await expect.poll(() => live(page), { timeout: 5000, message: 'the stage turn to fire is announced' }).toContain('The stage turns to fire.');
 

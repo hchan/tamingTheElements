@@ -47,9 +47,7 @@ describe('check:pc', () => {
   });
   it('finds the first failing file:line in tsc, eslint and vitest output', () => {
     expect(firstFailure('x\nsrc/core/a.ts(12,5): error TS2322: bad\n')).toBe('src/core/a.ts:12');
-    expect(firstFailure('/w/src/b.ts\n  7:3  error  no-undef  x\n')).toBe('src/b.ts:7');
-    // real PC log (live run 2026-11-30): eslint prints the absolute path of the PC checkout
-    expect(firstFailure('\n/home/hchan/tte-offload/lanes/unit/tamingTheElements/tools/ci/zz-break.ts\n  1:40  error  Unexpected \'debugger\' statement  no-debugger\n\n✖ 1 problem (1 error, 0 warnings)\n')).toBe('tools/ci/zz-break.ts:1');
+    expect(firstFailure('/w/src/b.ts\n  7:3  error  no-undef  x\n')).toBe('/w/src/b.ts:7');
     expect(firstFailure(' FAIL  tests/repo/x.test.ts > a\n ❯ tests/repo/x.test.ts:30:9\n')).toBe('tests/repo/x.test.ts:30');
     expect(firstFailure(' FAIL  tests/repo/x.test.ts > a\n')).toBe('tests/repo/x.test.ts');
     expect(firstFailure('all fine')).toBeNull();

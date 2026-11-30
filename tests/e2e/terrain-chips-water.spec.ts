@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START } from './parity/helpers';
 
-// Water (rain) stage floor chips (QA r40): the "WATER HERO +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
+// Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
 // and fade out of a fighter's way. The stage is forced by Curomo (water) calling its weather. Shots to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
 const WEATHER = 1 << 14;

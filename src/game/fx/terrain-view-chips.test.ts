@@ -23,7 +23,7 @@ describe('terrain view (fake scenes)', () => {
     m.feed(100);
     for (let i = 0; i < 5; i++) m.frame(16);
     expect(m.state().chips.map((c) => c.alpha > 0)).toEqual([false, true]);
-    expect(m.state().labels).toEqual(['FIRE HERO x2', 'FIRE HERO x2']);
+    expect(m.state().labels).toEqual(['FIRE x2', 'FIRE x2']);
     expect(m.arena.made.filter((o) => o.kind === 'graphics' && o.depth === CHIP_DEPTH && o.visible)).toHaveLength(1);
   });
 
@@ -57,7 +57,7 @@ describe('terrain view (fake scenes)', () => {
   it('draws each patch with its word, the stage backdrop and, for a fire hero in a fire patch, the FIRE x2 badge', () => {
     const m = mount();
     m.frame();
-    expect(m.state()).toMatchObject({ stage: 1, patches: 2, labels: ['FIRE HERO x2', 'FIRE HERO x2'], backdrop: 'fire', badge: 'FIRE x2', alpha: 1 });
+    expect(m.state()).toMatchObject({ stage: 1, patches: 2, labels: ['FIRE x2', 'FIRE x2'], backdrop: 'fire', badge: 'FIRE x2', alpha: 1 });
     expect(m.state().rects).toEqual(PATCHES);
     const floor = m.arena.made.filter((o) => o.kind === 'graphics')[1];
     expect(floor?.calls).toContain('strokePoints'); // the scorch cracks
