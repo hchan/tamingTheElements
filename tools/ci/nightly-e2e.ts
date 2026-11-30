@@ -21,7 +21,7 @@ import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -211,7 +211,14 @@ export function status(d: Deps): number {
   const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
   d.out(`${verdictLineOf(d)}\n`);
   for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
-  for (const l of describePrecheck(readPrecheck(d.statusDir))) d.out(`${l}\n`);
+  const pre = readPrecheck(d.statusDir);
+  for (const l of describePrecheck(pre)) d.out(`${l}\n`);
+  if (pre && !pre.pass && SHA_RE.test(pre.sha)) {
+    const r = d.run('git', ['rev-list', '--count', `${pre.sha}..main`], d.repo, d.env);
+    const n = r.code === 0 ? Number.parseInt(r.stdout.trim(), 10) : Number.NaN;
+    const note = staleRedNote(pre.sha, pre.finishedAt, Number.isFinite(n) ? n : undefined, d.now().getTime());
+    if (note) d.out(`${note}\n`);
+  }
   return 0;
 }
 

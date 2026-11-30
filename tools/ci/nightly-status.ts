@@ -270,6 +270,16 @@ export function ageText(s: NightlyStatus, nowMs: number): string {
   return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
 }
 
+/** One line telling a stale red from a live one; undefined when the sha is main HEAD (ahead 0). `ahead` undefined = unknown. */
+export function staleRedNote(sha: string, finishedAt: string, ahead: number | undefined, nowMs: number): string | undefined {
+  if (ahead === 0) return undefined;
+  const short = sha.slice(0, 7);
+  const t = Date.parse(finishedAt);
+  const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+  const n = ahead === undefined ? '?' : String(ahead);
+  return `  ${short} is ${age}, main is ${n} commit${ahead === 1 ? '' : 's'} ahead; ${short} is not main HEAD: rerun the failing files before treating this as live`;
+}
+
 /** Short sha of the newest commit that touched a spec file since the nightly sha, or undefined. */
 export type TouchedSince = (file: string) => string | undefined;
 
