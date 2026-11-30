@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -24,6 +24,20 @@ const wait = (over: Partial<SlotWait> = {}): SlotWait => {
 const node = (code: string): string[] => ['--', process.execPath, '-e', code];
 
 describe('cpu-slot', () => {
+  it('priority lane: a normal waiter defers to a live high waiter, but only for PRIORITY_MAX_DEFER_MS', async () => {
+    // A high waiter ticket held by this (live) process but registered under a fake pid name: use the parent pid so it counts as another waiter.
+    acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', Date.now()), pid: process.ppid });
+    // Normal waiter, slot free: yields while the high ticket is live, polls until the defer bound, then takes the slot.
+    let polls = 0;
+    const got = await acquireSlot(wait({ pollMs: 60_000, timeoutMs: 60 * 60_000, sleep: (ms) => { polls++; t += ms; return Promise.resolve(); } }), 'normal');
+    expect(got).toBe('cpu-slot-1');
+    expect(polls).toBe(PRIORITY_MAX_DEFER_MS / 60_000);
+    releaseLock({ root }, 'cpu-slot-1');
+    // A high waiter does not defer and drops its ticket when done.
+    expect(await acquireSlot(wait({ priority: 'high' }), 'high')).toBe('cpu-slot-1');
+    expect(lockHolder({ root }, `cpu-high-${String(process.pid)}`)).toBeUndefined();
+  });
+
   it('slot count parsing', () => {
     expect(slotCount({})).toBe(2);
     expect(slotCount({ TTE_CPU_SLOTS: '0' })).toBe(0);

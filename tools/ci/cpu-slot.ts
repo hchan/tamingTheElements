@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 (ignored when TTE_CPU_SLOT_QUEUE=1) turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 (ignored when TTE_CPU_SLOT_QUEUE=1) turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -88,12 +88,28 @@ export interface SlotWait { root: string; slots: number; pollMs: number; timeout
   log?: (msg: string) => void; logEveryMs?: number
   /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
   queue?: boolean
+  /** 'high' (TTE_CPU_SLOT_PRIORITY=high): goes ahead of normal waiters, which defer to it for at most PRIORITY_MAX_DEFER_MS. */
+  priority?: 'high'
   /** Polled while waiting: a reason drops the wait (acquireSlot returns CANCELLED); undefined keeps waiting. */
   cancel?: () => string | undefined; onCancel?: (reason: string) => void }
 
 export const RESERVED_SLOT = 'cpu-slot-q';
 
 export const WAIT_LOG_MS = 60_000;
+/** A normal waiter yields to live high-priority waiters (TTE_CPU_SLOT_PRIORITY=high, process-epic gates) for at most this long. */
+export const PRIORITY_MAX_DEFER_MS = 10 * 60_000;
+const HIGH_PREFIX = 'cpu-high-';
+
+/** True when another live high-priority waiter holds a `cpu-high-<pid>` ticket. */
+export function highWaiterPresent(root: string, selfPid: number): boolean {
+  for (const f of readdirSync(root)) {
+    const m = /^cpu-high-(\d+)\.lock$/.exec(f);
+    if (!m || Number(m[1]) === selfPid) continue;
+    const o = lockHolder({ root }, f.replace(/\.lock$/, ''));
+    if (o && alive(o.pid)) return true;
+  }
+  return false;
+}
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 /** 1-based queue position of `pid` among live waiters (wait tickets `cpu-wait-<pid>`), ordered by start time then pid. */
@@ -139,11 +155,14 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   const start = w.now();
   const ticket = `cpu-wait-${String(process.pid)}`;
   let ticketed = false;
+  const highTicket = `${HIGH_PREFIX}${String(process.pid)}`;
+  if (w.priority === 'high') acquireLock(opts, highTicket, makeOwner(cmd, start));
   let lastLog = -Infinity;
   try {
     for (;;) {
       if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
-      if (!shouldWaitForLoad(w.load(), w.cap)) {
+      const deferring = w.priority !== 'high' && w.now() - start < PRIORITY_MAX_DEFER_MS && highWaiterPresent(w.root, process.pid);
+      if (!deferring && !shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= w.slots; i++) {
           const name = `cpu-slot-${String(i)}`;
           if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
@@ -165,6 +184,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
     }
   } finally {
     if (ticketed) releaseLock(opts, ticket);
+    if (w.priority === 'high') releaseLock(opts, highTicket);
   }
 }
 
@@ -214,7 +234,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', load: () => loadavg()[0] ?? 0, now: Date.now,
+    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
