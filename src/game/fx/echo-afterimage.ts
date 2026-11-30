@@ -15,10 +15,10 @@ export const ECHO_TINT = 0xa9c4ee;
 export const ECHO_SPRITE = 'echo';
 export const ECHO_PERIOD_TICKS = 125; // 2.5 s
 export const ECHO_LIFE_TICKS = 19; // 380 ms
-export const ECHO_ALPHA = 0.34;
+export const ECHO_ALPHA = 0.6;
 /** Start offset behind the hero; the copy drifts to (1 + ECHO_DRIFT) times it over its life (3 px was invisible on a 160 px hero). */
-export const ECHO_OFFSET_PX = 6;
-export const ECHO_DRIFT = 4;
+export const ECHO_OFFSET_PX = 14;
+export const ECHO_DRIFT = 3;
 /** Per-tick movement (px) under which the hero counts as standing (same as the idle aura). */
 const STAND_STEP = 0.4;
 const POOL = 2;
