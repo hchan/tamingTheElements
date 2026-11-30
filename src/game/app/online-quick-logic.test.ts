@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { errorShown, peerAction, reconnectAction, startLinkRefresh, LINK_MS, type MatchEvent } from './online-quick-logic';
+import { applyArenaStatus, errorShown, peerAction, reconnectAction, startLinkRefresh, LINK_MS, type MatchEvent } from './online-quick-logic';
 
 const match = { t: 'match', matchId: 7 } as unknown as MatchEvent;
 const peer = (status: string, matchId = 7) => ({ t: 'peer', matchId, status }) as never;
@@ -37,6 +37,41 @@ describe('errorShown', () => {
     expect(errorShown(err(5), 'queued', true)).toBe(false);
     expect(errorShown(err(5), 'queued', false)).toBe(true);
     expect(errorShown(err(3), 'playing', false)).toBe(false);
+  });
+});
+
+describe('applyArenaStatus', () => {
+  const run = (st: string, withView = true) => {
+    const rep = { finishForfeit: vi.fn() };
+    const view = { say: vi.fn(), reportButton: vi.fn() };
+    const set = vi.fn();
+    const sess = { forfeitReason: undefined } as never;
+    const out = applyArenaStatus({ st: st as never, sess, rep: rep as never, matchId: 7, view: withView ? (view as never) : undefined, set });
+    return { rep, view, set, sess, out };
+  };
+  it('forfeit finishes the report and ends the screen', () => {
+    const r = run('forfeit');
+    expect(r.rep.finishForfeit).toHaveBeenCalledWith(r.sess);
+    expect(r.set).toHaveBeenCalledWith('ended', 'The match ended: a player left.');
+    expect(r.view.say).not.toHaveBeenCalled();
+    expect(r.out.stopped).toBe(true);
+  });
+  it('desync ends the screen and shows the report button', () => {
+    const r = run('desync');
+    expect(r.set).toHaveBeenCalledWith('ended', expect.stringContaining('disagreed'));
+    expect(r.view.reportButton).toHaveBeenCalledWith(true);
+    expect(r.rep.finishForfeit).not.toHaveBeenCalled();
+    expect(r.out.stopped).toBe(true);
+  });
+  it('a non-stopping status only says its line', () => {
+    const r = run('remote-paused');
+    expect(r.view.say).toHaveBeenCalledWith(expect.stringContaining('switched tabs'));
+    expect(r.set).not.toHaveBeenCalled();
+    expect(r.out.stopped).toBe(false);
+  });
+  it('does not throw without a view', () => {
+    expect(() => run('remote-paused', false)).not.toThrow();
+    expect(run('desync', false).out.stopped).toBe(true);
   });
 });
 
