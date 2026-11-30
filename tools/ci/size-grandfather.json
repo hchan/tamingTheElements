@@ -1,7 +1,4 @@
 {
   "fileLines": {},
-  "longFunctionFiles": [
-    "src/game/fx/weather-view.ts",
-    "src/ui/tester/panel.ts"
-  ]
+  "longFunctionFiles": []
 }
