@@ -24,6 +24,7 @@
     "e2e:smoke": "tsx tools/ci/e2e-route.ts smoke",
     "e2e": "tsx tools/ci/e2e-route.ts run",
     "pc:probe": "tsx tools/ci/pc-probe.ts",
+    "push:main": "tsx tools/ci/push-main.ts",
     "pc:gate": "tsx tools/ci/pc-gate.ts",
     "fallbacks:report": "tsx tools/ci/fallback-log.ts",
     "fallbacks:selftest": "tsx tools/ci/fallbacks-selftest.ts",
