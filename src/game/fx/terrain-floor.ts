@@ -4,7 +4,7 @@ import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
 import { PATCH_COLORS } from './terrain-fx';
 import {
   BORDER_CORNER_BASE, BORDER_E, BORDER_FADE, BORDER_STRENGTH, BORDER_N, BORDER_S, BORDER_TILES, BORDER_W, TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL,
-  borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
+  DECOR_KINDS, borderGrid, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
 } from './terrain-tiles';
 
 /**
@@ -89,6 +89,19 @@ function paintBorderAtlas(scene: Phaser.Scene): void {
   tex.refresh();
 }
 
+const DECOR_TEXTURE = 'tiledecor';
+
+/** Paints the decoration atlas on a canvas the first time it is needed (no asset file). */
+function ensureDecorAtlas(scene: Phaser.Scene): boolean {
+  if (scene.textures.exists(DECOR_TEXTURE)) return true;
+  const tex = scene.textures.createCanvas(DECOR_TEXTURE, DECOR_KINDS * TILE_SIZE, 4 * TILE_SIZE);
+  const ctx = tex?.getContext();
+  if (!tex || !ctx) return false;
+  paintDecorAtlas(ctx, TILE_SIZE);
+  tex.refresh();
+  return true;
+}
+
 export interface TileFloor {
   /** Draws the floor of `stage` (0 none) at `alpha`; builds it the first frame the atlas is loaded. */
   update(stage: number, alpha: number, patches?: readonly number[], count?: number): void;
@@ -106,6 +119,9 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
   let borderLayer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
   let borderMap: Phaser.Tilemaps.Tilemap | undefined;
   let borderKey = '';
+  let decorLayer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
+  let decorMap: Phaser.Tilemaps.Tilemap | undefined;
+  let decorKey = '';
   let paint: Phaser.GameObjects.Image | undefined;
   let edge: Phaser.GameObjects.Rectangle | undefined;
   let veil: Phaser.GameObjects.Rectangle | undefined;
@@ -152,6 +168,22 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
     borderKey = key;
   };
 
+  /** Rebuilds the decoration layer when the stage or the patch rects changed (not per frame). */
+  const buildDecor = (stage: number, patches: readonly number[], count: number): void => {
+    const key = `${String(stage)}:${patches.slice(0, count * 4).join(',')}`;
+    if (key === decorKey || !ensureDecorAtlas(scene)) return;
+    const oy = ORIGIN_Y + BAND_ROWS * TILE_SIZE;
+    const flat = decorGrid(stage, seed, COLS, ROWS, patchCover(patches, count, COLS, ROWS, ORIGIN_Y, TILE_SIZE)).slice(BAND_ROWS * COLS);
+    const data = Array.from({ length: ROWS - BAND_ROWS }, (_, y) => flat.slice(y * COLS, (y + 1) * COLS).map((k) => (k < 0 ? -1 : (stage - 1) * DECOR_KINDS + k)));
+    if (!decorLayer) {
+      decorMap = scene.make.tilemap({ data, tileWidth: TILE_SIZE, tileHeight: TILE_SIZE });
+      const tileset = decorMap.addTilesetImage(DECOR_TEXTURE, DECOR_TEXTURE, TILE_SIZE, TILE_SIZE, 0, 0, 0);
+      decorLayer = (tileset && decorMap.createLayer(0, tileset, 0, oy)) || undefined;
+      decorLayer?.setDepth(depth + 0.0005);
+    } else decorLayer.putTilesAt(data, 0, 0);
+    decorKey = key;
+  };
+
   const buildPaint = (): void => {
     const tex = scene.textures.get(PAINT_TEXTURE);
     for (let k = 1; k <= 4; k++) if (!tex.has(paintFrame(k))) tex.add(paintFrame(k), 0, 0, (k - 1) * PAINT_H, arcadePlayfield().w, PAINT_H);
@@ -166,6 +198,8 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       if (stage > 0 && stage !== built && scene.textures.exists(TILE_TEXTURE)) build(stage);
       if (stage > 0 && !paint && scene.textures.exists(PAINT_TEXTURE)) buildPaint();
       if (stage > 0 && patches && count !== undefined) buildBorder(stage, patches, count);
+      if (stage > 0 && patches && count !== undefined) buildDecor(stage, patches, count);
+      decorLayer?.setAlpha(alpha * tileDetailAlpha(stage)).setVisible(stage > 0);
       borderLayer?.setAlpha(alpha).setVisible(stage > 0 && tune()?.border !== false);
       layer?.setAlpha(alpha * FLOOR_ALPHA * tileDetailAlpha(stage)).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
@@ -189,6 +223,10 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       borderMap = undefined;
       borderKey = '';
       if (scene.textures.exists(BORDER_TEXTURE)) scene.textures.remove(BORDER_TEXTURE);
+      decorLayer?.destroy();
+      decorMap?.destroy();
+      [decorLayer, decorMap, decorKey] = [undefined, undefined, ''];
+      if (scene.textures.exists(DECOR_TEXTURE)) scene.textures.remove(DECOR_TEXTURE);
       layer?.destroy();
       map?.destroy();
       paint?.destroy();

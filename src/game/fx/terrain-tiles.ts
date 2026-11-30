@@ -105,3 +105,66 @@ export function borderGrid(cover: Uint8Array, cols: number, rows: number): numbe
   }
   return out;
 }
+
+/**
+ * Decoration variety (view only). A sparse extra layer of natural per-stage props (no buildings, no ruins) drawn from a runtime
+ * canvas atlas (no asset file): DECOR_KINDS columns per stage row. Pure: (stage, seed, size, covered cells) in, kind indices out
+ * (-1 none), from the stream `tiledecor.<element>`, point-symmetric like the floor grid so neither side is favoured, and never
+ * on a cell a terrain patch covers.
+ */
+export const DECOR_KINDS = 6;
+/** Chance per cell (percent) that a decoration is placed. */
+export const DECOR_PERCENT = 4;
+/** Names per stage, index = stage - 1 (fire, water, earth, air); the atlas painter draws one shape per column. */
+export const DECOR_NAMES: readonly (readonly string[])[] = [
+  ['ember', 'ash', 'cinder', 'crack', 'scorch', 'charwood'],
+  ['pebble', 'shell', 'puddle', 'reed', 'foam', 'driftwood'],
+  ['rock', 'tuft', 'root', 'pebbles', 'moss', 'sprout'],
+  ['feather', 'wisp', 'swirl', 'dust', 'mote', 'cloudlet'],
+];
+
+/** The `cols` x `rows` decoration grid for `stage` (1..4), row-major; each cell -1 or 0..DECOR_KINDS-1. `cover` (optional) blocks cells. */
+export function decorGrid(stage: number, seed: number, cols: number, rows: number, cover?: Uint8Array): number[] {
+  const n = cols * rows;
+  const out = new Array<number>(n).fill(-1);
+  const rng = seedSfc32(seed >>> 0, `tiledecor.${ELEMENTS[stage - 1] ?? 'none'}`);
+  const half = Math.ceil(n / 2);
+  for (let i = 0; i < half; i++) {
+    const place = rng.int(100) < DECOR_PERCENT;
+    const kind = rng.int(DECOR_KINDS);
+    if (!place) continue;
+    for (const j of [i, n - 1 - i]) if (!cover?.[j]) out[j] = kind;
+  }
+  return out;
+}
+
+/**
+ * Paints the decoration atlas (4 stage rows, DECOR_KINDS columns of `tile` px) into `ctx`: small soft blobs, strokes and arcs in
+ * the stage's own muted colours, kept inside the tile. Deterministic: fixed geometry, no randomness.
+ */
+export function paintDecorAtlas(ctx: CanvasRenderingContext2D, tile: number): void {
+  const palette = ['rgba(255,120,40,0.75)', 'rgba(150,200,230,0.7)', 'rgba(110,150,70,0.75)', 'rgba(235,240,250,0.7)'];
+  const dark = ['rgba(30,18,14,0.6)', 'rgba(20,50,60,0.55)', 'rgba(50,38,22,0.6)', 'rgba(90,100,130,0.45)'];
+  for (let row = 0; row < 4; row++) {
+    for (let k = 0; k < DECOR_KINDS; k++) {
+      const cx = k * tile + tile / 2;
+      const cy = row * tile + tile / 2;
+      const r = tile * (0.12 + 0.03 * (k % 3));
+      ctx.fillStyle = dark[row] ?? 'rgba(0,0,0,0.5)';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + r * 0.4, r * 1.6, r * 0.7, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = palette[row] ?? 'rgba(255,255,255,0.6)';
+      ctx.strokeStyle = palette[row] ?? 'rgba(255,255,255,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (k % 3 === 0) ctx.ellipse(cx, cy, r, r * 0.8, k * 0.5, 0, Math.PI * 2);
+      else if (k % 3 === 1) {
+        ctx.moveTo(cx - r * 1.4, cy + r * 0.4);
+        ctx.lineTo(cx + r * (0.4 + k * 0.1), cy - r);
+      } else ctx.arc(cx, cy, r * 1.2, Math.PI * 0.1 * k, Math.PI * (0.9 + 0.1 * k));
+      if (k % 3 === 0) ctx.fill();
+      else ctx.stroke();
+    }
+  }
+}

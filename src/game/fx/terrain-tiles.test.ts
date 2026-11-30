@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
+import { DECOR_KINDS, DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -101,5 +101,48 @@ describe('patch autotile borders', () => {
   it('combines sides where two patches meet one cell', () => {
     const g = borderGrid(patchCover([0, 32, 32, 32, 64, 32, 32, 32], 2, 3, 3, 0, 32), 3, 3);
     expect(g[1 * 3 + 1]).toBe((2 | 8) - 1);
+  });
+});
+
+describe('decoration variety', () => {
+  it('has DECOR_KINDS natural names per stage, all distinct within a stage', () => {
+    expect(DECOR_NAMES).toHaveLength(4);
+    for (const names of DECOR_NAMES) {
+      expect(names).toHaveLength(DECOR_KINDS);
+      expect(new Set(names).size).toBe(DECOR_KINDS);
+    }
+  });
+
+  it('is deterministic, sparse, in range and uses several kinds', () => {
+    for (let stage = 1; stage <= 4; stage++) {
+      const g = decorGrid(stage, 77, COLS, ROWS);
+      expect(g).toEqual(decorGrid(stage, 77, COLS, ROWS));
+      expect(g).toHaveLength(COLS * ROWS);
+      expect(g.every((v) => v >= -1 && v < DECOR_KINDS)).toBe(true);
+      const placed = g.filter((v) => v >= 0);
+      expect(placed.length).toBeGreaterThan(0);
+      expect(placed.length).toBeLessThan(g.length * (DECOR_PERCENT / 100) * 3);
+      expect(new Set(placed).size).toBeGreaterThanOrEqual(3);
+    }
+  });
+
+  it('is point-symmetric and differs between seeds and stages', () => {
+    const g = decorGrid(1, 5, 7, 5);
+    for (let i = 0; i < g.length; i++) expect(g[i]).toBe(g[g.length - 1 - i]);
+    expect(decorGrid(1, 1, COLS, ROWS)).not.toEqual(decorGrid(1, 2, COLS, ROWS));
+    expect(decorGrid(1, 1, COLS, ROWS)).not.toEqual(decorGrid(2, 1, COLS, ROWS));
+  });
+
+  it('never decorates a covered cell', () => {
+    expect(decorGrid(3, 9, COLS, ROWS, new Uint8Array(COLS * ROWS).fill(1)).every((v) => v === -1)).toBe(true);
+    const half = new Uint8Array(COLS * ROWS);
+    for (let i = 0; i < half.length; i += 2) half[i] = 1;
+    const g = decorGrid(3, 9, COLS, ROWS, half);
+    expect(g.every((v, i) => !half[i] || v === -1)).toBe(true);
+    expect(g.some((v) => v >= 0)).toBe(true);
+  });
+
+  it('is pinned: a fixed seed gives a fixed grid (same on every engine)', () => {
+    expect(decorGrid(2, 3, 20, 10).map((v) => (v < 0 ? '.' : String(v))).join('')).toMatchInlineSnapshot(`".................................0......4.1................................0................................................0................................1.4......0................................."`);
   });
 });
