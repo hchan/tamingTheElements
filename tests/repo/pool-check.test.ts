@@ -110,14 +110,39 @@ describe('pool-check', () => {
     expect(releaseClaims(root, 'nope')).toBe(0);
   });
 
-  it('slugDoneReason: plain pool:check returns done for a doubled-Merge subject with a DONE-only Progress and the idea still in brainstorm', () => {
+  it('slugDoneReason: a doubled-Merge subject alone does not make a slug done while its idea is still in brainstorm (verdict comes from ideas/done)', () => {
     const slug = 'ko-fx-shot-zoom-flake-baseline';
     const text = `# t\n\n## Progress\n- DONE slice: baseline run and sample-robust spec fix\n`;
     const git = (() => `928a8f653 Merge Merge ${slug} (${slug})\n28070ca22 Make spec robust (${slug})\n`) as (a: string[]) => string;
     const exists = (p: string) => p === `ideas/brainstorm/${slug}.md`;
     expect(doneReason(slug, [], git, exists, () => text)).toBeUndefined();
-    expect(slugDoneReason(slug, [], git, exists, () => text)).toMatch(/Merge Merge ko-fx/);
+    expect(slugDoneReason(slug, [], git, exists, () => text)).toBeUndefined();
     expect(slugDoneReason(slug, [], git, exists, () => `${text}- OPEN slice: more\n`)).toBeUndefined();
+  });
+
+  it('slugDoneReason: real repo, merge subject names the slug, idea open in brainstorm or in-progress: not done; ideas/done on main: done; no idea file: merge counts', () => {
+    const repo = join(root, 'md');
+    mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });
+    mkdirSync(join(repo, 'ideas/in-progress'), { recursive: true });
+    mkdirSync(join(repo, 'ideas/done'), { recursive: true });
+    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+    g('init', '-q', '-b', 'main');
+    writeFileSync(join(repo, 'ideas/brainstorm/s.md'), '# Something else\nopen work');
+    writeFileSync(join(repo, 'ideas/in-progress/t.md'), '# Other\nopen work');
+    g('add', '-A'); g('commit', '-qm', 'init');
+    g('commit', '-q', '--allow-empty', '-m', 'Merge Merge part one (s)');
+    g('commit', '-q', '--allow-empty', '-m', 'Merge Merge part one (t)');
+    const git = (a: string[]): string => g(...a);
+    const has = (p: string): boolean => { try { execFileSync('git', ['-C', repo, 'cat-file', '-e', `HEAD:${p}`], { stdio: 'ignore' }); return true; } catch { return false; } };
+    expect(slugDoneReason('s', [], git, has, () => '# Something else\nopen work')).toBeUndefined();
+    expect(slugDoneReason('t', [], git, has, () => '# Other\nopen work')).toBeUndefined();
+    expect(slugDoneReason('s', [], git, has, () => '# x', 'merged: abc Merge Merge part one (s)')).toBeUndefined();
+    g('rm', '-q', 'ideas/brainstorm/s.md');
+    g('commit', '-qm', 'remove draft');
+    expect(slugDoneReason('s', [], git, has, () => undefined)).toMatch(/Merge Merge part one/);
+    writeFileSync(join(repo, 'ideas/done/t.md'), '# Other');
+    g('add', '-A'); g('commit', '-qm', 'done');
+    expect(slugDoneReason('t', [], git, has, () => undefined)).toBe('ideas/done file exists');
   });
 
   it('directCommitDone: a plain fix commit (slug) on main with no open idea file is done; an open draft or filing commit is not', () => {

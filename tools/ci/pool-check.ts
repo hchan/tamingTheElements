@@ -169,7 +169,7 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
   const endsWithSlug = (l: string): boolean => l.trimEnd().endsWith(`(${slug})`);
   const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l) && endsWithSlug(l) && !isFilingSubject(l));
   // A merge that only recorded findings leaves the idea in brainstorm: not done (only ideas/done or an implementing merge counts).
-  if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
+  if (merges.length && !exists(`ideas/brainstorm/${slug}.md`) && !exists(`ideas/in-progress/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
 }
@@ -197,6 +197,11 @@ export function readyDoneReason(slug: string, probes: readonly string[], git: Gi
  * OPEN slice counts, doubled `Merge Merge` subjects included) or the shippedReason result. Used to return 0 for merged-but-unmoved ideas.
  */
 export function slugDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined, shippedDone?: string): string | undefined {
+  // An open idea file (brainstorm/in-progress) on main means open work: only ideas/done, a done status or a probe says done, never a merge SUBJECT
+  // (ring-plate-water-slow-revise, wraith-veiled-echo-shot, lobby-11, haze were wrongly exit 10). The --next list keeps mergedUnmoved as a note.
+  if (exists(`ideas/brainstorm/${slug}.md`) || exists(`ideas/in-progress/${slug}.md`)) {
+    return doneReason(slug, probes, git, exists, read) ?? (shippedDone && !/^(?:merged:|commit subject matches)/.test(shippedDone) ? shippedDone : undefined);
+  }
   return readyDoneReason(slug, probes, git, exists, read) ?? shippedDone ?? directCommitDone(slug, git, exists);
 }
 
