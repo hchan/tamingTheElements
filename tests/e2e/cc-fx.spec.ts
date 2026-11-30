@@ -101,6 +101,7 @@ test('a Tornado hit with the cc flag gives the dazed body look (motes, not the g
 });
 
 test('a Classic Tornado hit cracks when the freeze lets go', async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=cyclonius');
   await waitForArena(page);

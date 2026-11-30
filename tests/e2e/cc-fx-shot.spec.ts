@@ -79,6 +79,7 @@ const RISE_TICKS = 10;
 const DOWNED_DEG = 75;
 const TILT_TOL_DEG = 1;
 test('downed rise tilt follows the smoothstep at 25/50/75 %', async ({ page }) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   await page.goto(`${START}&ff=arcade,cc#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('pax');

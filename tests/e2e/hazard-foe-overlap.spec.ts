@@ -17,6 +17,7 @@ const hazard = async (page: Page): Promise<Marker | undefined> => {
 
 for (const [element, hero, stage] of CASES) {
   test(`the ${element} lane chevrons dim under a fighter standing in the lane`, async ({ page }, info) => {
+    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(hero);

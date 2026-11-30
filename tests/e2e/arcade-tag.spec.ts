@@ -340,6 +340,7 @@ for (const [w, h] of [[1280, 720]] as const) {
 // WP-HF2 (HF2-2): the swap flash on the incoming hero's life bar is a rim and a sweeping glint, never a wash: the bar outside the
 // stripe is as bright as at idle (a wash made a light bar look dimmed, QA r69), and the stripe is clearly brighter than idle.
 test('swap flash: a glint stripe on the bar, the rest of the bar not dimmed', async ({ page }, info) => {
+  test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
   const errors = collectErrors(page);
   await fight2v2(page);
   await step(page, 1);
