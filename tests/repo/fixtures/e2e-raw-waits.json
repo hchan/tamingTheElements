@@ -498,8 +498,8 @@
     "expects": 6
   },
   "sprite-sheets.spec.ts": {
-    "poll": 11,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 25
   },
