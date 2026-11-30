@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSyn
 import { loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { alreadyMerged, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -181,9 +181,16 @@ async function mergeLocked(args: Args): Promise<number> {
       };
       const sides = files.map((f) => ({ f, o: stage(2, f), t: stage(3, f) }));
       if (sides.every((x) => x.o !== undefined && x.t !== undefined)) {
-        for (const x of sides) {
-          writeFileSync(x.f, mergeIdeaSides(x.f, x.o as string, x.t as string));
-          git(['add', x.f]);
+        const unions = sides.map((x) => ({ f: x.f, text: mergeIdeaSides(x.f, x.o as string, x.t as string) }));
+        const bad = unions.filter((u) => hasConflictMarkers(u.text)).map((u) => u.f);
+        if (bad.length) {
+          spawnSync('git', ['merge', '--abort']);
+          console.error(`merge:queue: ideas-only union would contain conflict markers (a side already has them): ${bad.join(', ')}; merge aborted, nothing landed`);
+          return 5;
+        }
+        for (const u of unions) {
+          writeFileSync(u.f, u.text);
+          git(['add', u.f]);
         }
         git(['commit', '--no-edit']);
         console.log(`merge:queue: auto-resolved ideas-only conflicts (bodies unioned) in ${files.join(', ')}`);
@@ -223,9 +230,13 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
 }
 
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
-  const markers = spawnSync('git', ['grep', '-nE', '^(<<<<<<<|>>>>>>>) '], { encoding: 'utf8' });
+  const markers = spawnSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { encoding: 'utf8' });
   if (markers.status === 0) {
     console.error(`merge:queue: conflict markers found:\n${markers.stdout}`);
+    if (git(['rev-parse', 'HEAD']).trim() !== pre) {
+      git(['reset', '--hard', pre]); // refuse to land: main goes back to the pre-merge sha, the branch is kept
+      console.error(`merge:queue: reset main to ${pre}; ${args.branch} not merged`);
+    }
     return 5;
   }
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());

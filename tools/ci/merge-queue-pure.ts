@@ -186,6 +186,12 @@ export function mergeIdeaSides(path: string, ours: string, theirs: string): stri
   return fm.length ? `---\n${fm.join('\n')}\n---\n${text}` : text;
 }
 
+/** `git grep -E` pattern for conflict markers, including the diff3 `|||||||` base separator. */
+export const CONFLICT_MARKER_GREP = '^(<<<<<<<|>>>>>>>|\\|\\|\\|\\|\\|\\|\\|) ';
+
+/** True when text has a conflict-marker line (`<<<<<<< `, `>>>>>>> ` or the diff3 `||||||| ` separator). */
+export const hasConflictMarkers = (text: string): boolean => /^(<<<<<<<|>>>>>>>|\|\|\|\|\|\|\|)( |$)/m.test(text);
+
 export const SLOW_CHECK_MS = 5 * 60 * 1000;
 
 const fmtSecs = (s: number): string => (s >= 60 ? `${String(Math.floor(s / 60))}m${String(s % 60).padStart(2, '0')}s` : `${String(s)}s`);
