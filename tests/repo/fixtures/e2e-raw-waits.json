@@ -324,8 +324,8 @@
     "expects": 32
   },
   "ko-fx-shot.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 17
   },
@@ -402,8 +402,8 @@
     "expects": 8
   },
   "pseudo3d-depth.spec.ts": {
-    "poll": 4,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
