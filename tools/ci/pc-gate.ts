@@ -23,7 +23,7 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { priorityFor } from './pc-priority';
-import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
@@ -345,7 +345,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       if (dec.action === 'collect') {
         s = await collect(d, s);
         writeStored(d.dir, s);
-        if (s.state === 'pending') break;
+        if (s.state === 'pending') {
+          const note = behindMainNote(s, mainSha, d.now());
+          if (note) d.out(note);
+          break;
+        }
       } else if (dec.action === 'cancel-stale') {
         if (dec.superseded === true && s.rawId) {
           // Never cancel a job that is executing or already finished: collect a finished one, leave a running one to its 60 min limit.
