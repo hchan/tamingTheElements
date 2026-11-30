@@ -190,6 +190,21 @@ export function pickPushSha(i: PushTipInput): string {
   return i.testedInOrigin || (i.secondChance && i.testedInMain) ? i.tip : i.tested;
 }
 
+export type PushRoute = 'clean' | 'second-chance' | 'none';
+
+/**
+ * Which push path a collected status takes (shared by collect-and-fix and `nightly:push --dry-run`): 'clean' when the run has no new
+ * reds and is usable (`pushCleanNight`); else 'second-chance' (`pushLastGreen`, after the fix loop) unless the fix loop already pushed
+ * for this sha (`fx`); 'none' without a status. Pure.
+ */
+export function pushRoute(i: { st: NightlyStatus | undefined; usable: boolean; fx?: { sha?: string; pushed?: boolean; pushedSha?: string } | undefined }): PushRoute {
+  const { st, usable, fx } = i;
+  if (!st) return 'none';
+  const v = nightVerdict(st);
+  if ((v === 'green' || v === 'known-red') && usable) return 'clean';
+  return fx?.sha === st.sha && (fx.pushed || fx.pushedSha) ? 'none' : 'second-chance';
+}
+
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
 export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
   let st = st0;

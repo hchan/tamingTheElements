@@ -24,7 +24,7 @@ import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
-import { nightVerdict, pushCleanNight, pushLastGreen, readPushStatus, recordEarlyExit } from './nightly-push';
+import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { pendingStatus } from './nightly-status';
 import { redact } from './redact';
 
@@ -132,13 +132,12 @@ export function main(argv: readonly string[], d: FixDeps): number {
       collectWithRetry(d, start);
       // No new reds (green or known-red only, collected by this run): no fix loop, push local main if its preconditions hold.
       const st = readStatus(d.statusDir);
-      const v = nightVerdict(st);
-      if (st && (v === 'green' || v === 'known-red') && statusUsable(st, d.now().getTime(), notBefore)) return pushCleanNight(d, st, start.getTime());
+      if (st && pushRoute({ st, usable: statusUsable(st, d.now().getTime(), notBefore) }) === 'clean') return pushCleanNight(d, st, start.getTime());
       pre.push(...fixDryRunStep(d));
       const rc = fix(d, false, { notBefore, startMs: start.getTime(), lockHeld: true });
       // The fix loop pushed nothing (for example claude failed): second chance for the last sha whose full run had no new reds.
       const fx = readFixStatus(d.statusDir);
-      if (st && !(fx?.sha === st.sha && (fx.pushed || fx.pushedSha))) pushLastGreen(d, st.sha, start.getTime());
+      if (st && pushRoute({ st, usable: false, fx }) === 'second-chance') pushLastGreen(d, st.sha, start.getTime());
       const fxNow = fx && fx.finishedAt >= notBefore ? fx : undefined; // a fix status from an earlier night says nothing about tonight
       if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
       recordPrecheckBlockers(d, st?.sha ?? '', pre, notBefore);
@@ -159,7 +158,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
   return 2;
 }
 
-function realDeps(): FixDeps {
+export function realDeps(): FixDeps {
   const repo = resolve(import.meta.dirname, '../..');
   const helper = join(repo, 'tools/ci/group-run.ts');
   const run: FixDeps['run'] = (cmd, args, cwd, env, timeoutMs) => {
