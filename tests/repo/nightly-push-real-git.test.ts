@@ -135,6 +135,17 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(out).toMatch(/push rule: tested [0-9a-f]{7} is not a descendant of origin\/main; using [0-9a-f]{7}/);
   });
 
+  it('tested run already inside origin/main (older than it, origin/main behind main): pushes the gated tip of main, never says diverged', () => {
+    const t = commit(clone, 'tested.txt');
+    git(clone, 'push', '-q', 'origin', 'main');
+    const tip = commit(clone, 'tip.txt');
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(originMain()).toBe(tip);
+    expect(readPushStatus(statusDir)?.pushed).toBe(true);
+    expect(out).not.toMatch(/diverged/);
+    expect(pushes()[0]?.args.join(' ')).not.toMatch(/--force|-f\b|--force-with-lease|\+/);
+  });
+
   it('2. origin diverged (has a commit not in T): refused, origin unchanged, no push or dispatch run', () => {
     const t = commit(clone, 'tested.txt');
     const other = join(root, 'other');
