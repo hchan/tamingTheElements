@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 # Stop hook: invalid TTE_POOL_TARGET falls back to 15
