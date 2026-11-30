@@ -31,7 +31,9 @@ export function diffVsMergeBase(cwd: string): string[] | undefined {
     if (mb.status !== 0) return undefined;
     const d = spawnSync('git', ['diff', '--no-renames', '--name-only', mb.stdout.trim()], { cwd, encoding: 'utf8' });
     if (d.status !== 0) return undefined;
-    return d.stdout.split('\n').filter(Boolean);
+    const u = spawnSync('git', ['ls-files', '--others', '--exclude-standard'], { cwd, encoding: 'utf8' });
+    if (u.status !== 0) return undefined;
+    return [...new Set([...d.stdout.split('\n'), ...u.stdout.split('\n')].filter(Boolean))];
   } catch { return undefined; }
 }
 

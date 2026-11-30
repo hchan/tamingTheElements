@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DOCS_ONLY_TESTS, isDocsOnly, wantsDocsOnlyPath } from '../../tools/ci/gate-docs-only';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DOCS_ONLY_TESTS, diffVsMergeBase, isDocsOnly, wantsDocsOnlyPath } from '../../tools/ci/gate-docs-only';
 
 describe('isDocsOnly', () => {
   it('accepts ideas/ and markdown under docs/', () => {
@@ -16,6 +19,26 @@ describe('isDocsOnly', () => {
   it('still runs the REPO-MAP and ideas link tests', () => {
     expect(DOCS_ONLY_TESTS).toContain('tests/repo/repo-map.test.ts');
     expect(DOCS_ONLY_TESTS).toContain('tests/repo/ideas-links.test.ts');
+  });
+});
+
+describe('diffVsMergeBase untracked files', () => {
+  it('counts an untracked .ts so a docs commit plus it is not docs-only', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'docs-only-'));
+    const git = (...a: string[]): void => { execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, stdio: 'ignore' }); };
+    try {
+      git('init', '-q', '-b', 'main');
+      git('commit', '-q', '--allow-empty', '-m', 'base');
+      mkdirSync(join(dir, 'ideas'));
+      writeFileSync(join(dir, 'ideas', 'a.md'), 'x');
+      writeFileSync(join(dir, 'new.ts'), 'x');
+      git('add', 'ideas/a.md');
+      git('commit', '-q', '-m', 'docs');
+      const changed = diffVsMergeBase(dir);
+      expect(changed).toContain('new.ts');
+      expect(isDocsOnly(changed ?? [])).toBe(false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
 
