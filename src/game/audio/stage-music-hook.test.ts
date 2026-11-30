@@ -27,7 +27,8 @@ describe('stage music hook', () => {
 
   it('starts only after unlock, then ticks', () => {
     const s = setup(false);
-    const m = createStageMusic(s.host, 'water', s.make)!;
+    const m = createStageMusic(s.host, 'water', s.make);
+    if (!m) throw new Error('no music');
     m.tick();
     expect(s.calls).toEqual([]);
     s.host.isUnlocked = true;
@@ -39,7 +40,8 @@ describe('stage music hook', () => {
 
   it('dispose cuts the score once and silences later ticks', () => {
     const s = setup(true);
-    const m = createStageMusic(s.host, 'air', s.make)!;
+    const m = createStageMusic(s.host, 'air', s.make);
+    if (!m) throw new Error('no music');
     m.tick();
     m.dispose();
     m.dispose();
