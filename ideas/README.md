@@ -27,7 +27,7 @@ added: YYYY-MM-DD
 ---
 ```
 
-Part-done ideas: record slices in `## Progress` as `- DONE slice: <what>` and `- OPEN slice: <what>`; `pool:check --next` hides an idea with DONE lines and no OPEN line.
+Part-done ideas: record slices in `## Progress` as `- DONE slice: <what>` and `- OPEN slice: <what>` (a slice letter or note before the colon is fine, e.g. `- OPEN slice B (sim yes): ...`, and the bullet may sit under any heading); `pool:check --next` hides an idea with DONE lines and no OPEN line.
 
 There is **no cap**: record every idea and todo, however many, including ones the assistant thinks of itself (owner decision 2026-11-12). `tests/repo/ideas-queue.test.ts` only checks that each status matches its folder. Detailed designs still belong in `docs/FUN-DESIGN.md`; an idea file links to its row.
 

@@ -16,3 +16,4 @@ Only the shimmer view slice shipped (fdb6acc6d); the AI "does not see through it
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: AI that does not see through the shimmer, and the attack/reload reveal tell.
+- OPEN slice: AI does not see through the shimmer, plus a reveal tell on attack or reload (2026-11-30; only the shimmer view slice shipped).

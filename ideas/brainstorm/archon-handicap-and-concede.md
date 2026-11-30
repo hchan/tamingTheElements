@@ -20,12 +20,12 @@ Source of the idea: Archon II. Choose sides, random side, handicap (extra magic 
 | Concede in Online | exists | `SessionPacket` forfeit flag `src/core/net/packet.ts:12`, `session.ts:200` `forfeit()`, status text `online-quick-model.ts:81`; no player-facing button found outside the net layer | shipped |
 | AI concedes a hopeless fight | missing | no hit in `src/core/agents` or `src/game/app`; AI only reads `hp/maxHp` for kit decisions (`scripted-ai/arcade.ts:338`) | game layer, design needed |
 ### Follow-up slices
-- OPEN slice A (sim no, READY BRIEF, presentation plus game layer): Versus "Handicap" option, local two-player and against the AI only (never Online: both peers must agree the setup).
+- DONE slice A (merges 75fdb2943, f5e4b6a79; sim no, READY BRIEF, presentation plus game layer): Versus "Handicap" option, local two-player and against the AI only (never Online: both peers must agree the setup).
   - Goal: a radio group "Handicap" with None, Player 1 +25 %, Player 1 +50 %, Player 2 +25 %, Player 2 +50 % (in AI mode "You" and "Computer"); maps to `setup.difficulty` (1, 0.8, 0.667, 1.25, 1.5; P1 is team 0, `<1` buffs it). Default None keeps today's setups byte-identical.
   - Files: `src/game/app/arcade-pick.ts` (optional `handicap` field, parse/validate), `src/game/app/arcade-setup.ts` (`difficulty` from the pick, constants in one place), `src/ui/screens/arcade-versus.ts` (choice row, same `select` + radio pattern), matching `*.test.ts` and one dom test; `docs/REPO-MAP.md` only if a new file is added (single holder).
   - Tests: `arcadeSetup` unit test (default 1, each option value, hp of the boosted hero higher by the expected floor in `createMatch`); pick round-trip test; dom test that the radios exist and the select value flows to the pick; existing arcade-setup goldens untouched.
   - Acceptance: `gate:fast` green; `pnpm e2e:smoke` plus touched versus specs; no file under `src/core`, no golden or baseline change; labels avoid the words Classic, Arcade, ruleset, Capture; screenshot of the options strip.
-- OPEN slice B (sim no, READY BRIEF, presentation): Give up in the pause dialog for local and AI Versus.
+- DONE slice B (merges 2b7a0a7f5, d20d2a258, b272e8b8c; sim no, READY BRIEF, presentation): Give up in the pause dialog for local and AI Versus.
   - Goal: a "Give up" button in `pause-dialog.ts` (new `opts.onConcede`, shown only for Versus), ending the match as a loss for the pausing side and going to the existing results screen (Rematch and Menu available), unlike Quit to menu.
   - Files: `src/game/a11y/pause-dialog.ts`, `src/game/app/arcade-versus.ts` (wire to the existing `ArcadeResult` path with outcome `lose`; in local play the side that pressed it loses), their tests; no sim result is invented, so the playtest replay is not recorded as a win.
   - Tests: dom test for the button (present in Versus, absent in tour and tester), result screen shows the opponent as winner; keyboard focus order stays Resume first.
@@ -34,3 +34,4 @@ Source of the idea: Archon II. Choose sides, random side, handicap (extra magic 
 - 2026-11-29 slice B: Versus picker has a Handicap choice (Even / You up / Foe up) over the pick `handicap` field; hidden in two-player mode. Dom test in arcade-versus-form.dom.test.ts. Slice A is on branch archon-handicap-a.
 - 2026-11-29 slice C (Give up button, branch archon-concede-c): pause dialog gets "Give up" (`onConcede`, wired via `ArenaLaunch.onConcede` to `arcadeLaunch`, which reports a `lose` ArcadeResult with no replay, no sim change). Local two-player shows "Player 2 wins!". Dom test in pause-dialog.dom.test.ts.
 - 2026-11-29 slice D (confirm before Give up, branch archon-concede-d, based on archon-concede-c): first click arms the button ("Really give up?"), second concedes; reopening the dialog disarms. Dom test in pause-dialog.dom.test.ts.
+

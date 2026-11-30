@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
-import { REASON_SLICES_DONE, REASON_STATUS_DONE, blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
+import { hasOpenSlice, slicesFinished, REASON_SLICES_DONE, REASON_STATUS_DONE, blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
   brainstormCandidates, mergedUnmoved, slugDoneReason, readyDoneReason, directCommitDone, queuedDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
@@ -182,6 +182,27 @@ describe('pool-check', () => {
     expect(mergedUnmoved('s', '# t', git('abc Merge x about s (other)\n'))).toBeUndefined();
     expect(mergedUnmoved('s', '## Progress\n- OPEN slice: a\n', git('abc Merge audit (s)\n'))).toBeUndefined();
     expect(mergedUnmoved('s', '# t', git(''))).toBeUndefined();
+  });
+
+  it('mergedUnmoved: an OPEN slice bullet with a letter, no colon, or under a Follow-up slices heading keeps the idea open', () => {
+    const git = (a: string[]) => (a.includes('--grep=s') ? 'abc Merge audit (s)\n' : '');
+    expect(mergedUnmoved('s', '## Progress\n- OPEN slice B (sim yes, held): x\n', git)).toBeUndefined();
+    expect(mergedUnmoved('s', '## Follow-up slices\n- OPEN slice A (sim no): x\n', git)).toBeUndefined();
+    expect(mergedUnmoved('s', '## Progress\n- DONE slice A\n', git)).toMatch(/Merge audit/);
+  });
+
+  it('hasOpenSlice: only a bullet starting with OPEN slice counts', () => {
+    expect(hasOpenSlice('- OPEN slice B (sim yes): x')).toBe(true);
+    expect(hasOpenSlice('- OPEN slices remain')).toBe(false);
+    expect(hasOpenSlice('- **OPEN slice**: x')).toBe(false);
+    expect(hasOpenSlice('- the OPEN slice is done')).toBe(false);
+    expect(hasOpenSlice('- open slice: x')).toBe(false);
+  });
+
+  it('slicesFinished: a Progress DONE bullet plus an OPEN slice with a letter is not finished', () => {
+    expect(slicesFinished('## Progress\n- DONE slice: a\n')).toBe(true);
+    expect(slicesFinished('## Progress\n- DONE slice: a\n- OPEN slice B (sim yes): b\n')).toBe(false);
+    expect(slicesFinished('## Progress\n- DONE slice: a\n## Follow-up slices\n- OPEN slice B (sim yes): b\n')).toBe(false);
   });
 
   it('readyDoneReason: a merged slug whose idea is still in brainstorm is done for the ready.md path (leak cause)', () => {

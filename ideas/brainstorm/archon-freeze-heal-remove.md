@@ -36,3 +36,4 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
   - Goal: a cooldown ability that roots/stuns the foe for a short window (about 40 ticks, estimate), a different pool from Snag (its own immunity so it never chains). Needs a SIM_VERSION bump, goldens and baselines re-recorded with a stated reason, tournament balance check.
   - Files: `src/core/data/abilities-*.ts`, `src/core/sim/systems/arcade/cc.ts`, `rules/describe.ts`.
 - OPEN slice C (sim: yes, blocked): Ally heal is `support-bench-heal.md`; take that idea, do not duplicate. Remove stays parked until a summon or trap entity exists; file it then.
+

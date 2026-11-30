@@ -18,6 +18,8 @@ Source of the idea: Archon II. If the strategic board is built, the AI needs a p
 
 ## Progress (2026-11-29)
 
+- OPEN slice: board planner `src/core/board/board-ai.ts`, blocked by archon-board-layer design approval (2026-11-30 pool-check note; only findings merged).
+
 Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds it. Blocked by [archon-board-layer](archon-board-layer.md) (design approval); nothing buildable until the board state exists.
 
 ## Pool-check note (2026-11-30, ideas-hygiene-1130b)
