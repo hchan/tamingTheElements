@@ -3,7 +3,7 @@
 # Target = $TTE_POOL_TARGET (default 15). "Running" = this session's agent-*.output files
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
-# Never blocks when 1-min load >= 28 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
+# Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
 # A builder that finished its turn but still holds a pool:check claim (<lock root>/claims/*.json, under 6 h old) and has a live
 # background job (<lock root>/bgjobs/*.json with the same "worktree" and a live "pid", e.g. a waiting e2e run or a running
 # gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running.
@@ -32,10 +32,10 @@ fi
 [ -n "$root" ] && [ -d "$root" ] || exit 0
 target="${TTE_POOL_TARGET:-15}"
 case "$target" in ''|*[!0-9]*) target=10;; esac
-load="${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}"
+load="${TTE_POOL_LOAD1:-${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}}"
 load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac
-[ "$load" -ge 28 ] && exit 0
+[ "$load" -ge 27 ] && exit 0
 batt="${TTE_POOL_BATTERY:-}"
 if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
   b=$(pmset -g batt 2>/dev/null)
