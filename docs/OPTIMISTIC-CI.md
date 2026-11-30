@@ -36,7 +36,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   3 or more files fail; a pass clears it. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than 10 (`TTE_POOL_TARGET`, default 10) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
+  when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
   10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer

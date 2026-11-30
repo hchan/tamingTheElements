@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
-# Target = $TTE_POOL_TARGET (default 10). "Running" = this session's agent-*.output files
+# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's agent-*.output files
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 28 ($TTE_POOL_LOAD overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
@@ -29,7 +29,7 @@ if [ -n "${TTE_AGENT_OUTPUT_ROOT:-}" ]; then root="$TTE_AGENT_OUTPUT_ROOT"; else
   done
 fi
 [ -n "$root" ] && [ -d "$root" ] || exit 0
-target="${TTE_POOL_TARGET:-10}"
+target="${TTE_POOL_TARGET:-15}"
 case "$target" in ''|*[!0-9]*) target=10;; esac
 load="${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}"
 load="${load%%.*}"
