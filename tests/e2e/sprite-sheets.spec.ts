@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { encodePng } from '../../tools/assets/png-lite';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Sprite sheets in the view (FUN-DESIGN 2.16 step 3). The shipped manifest has no atlases, so a real match must load
 // nothing and draw the legacy art. With a test-only manifest (window.__TTE_SHEETS__, read by dev and test builds only) and
@@ -47,9 +47,9 @@ function collect(page: Page): { errors: string[]; sheetRequests: string[] } {
 async function openDemo(page: Page): Promise<number> {
   await page.goto('/?ff=arenaDemo&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(1)');
-  await expect.poll(async () => (await probe(page))?.characters.length ?? 0).toBe(2);
+  await expect.poll(async () => (await probe(page))?.characters.length ?? 0, { message: 'demo draws both characters' }).toBe(2);
   const drawn = (await probe(page))?.characters ?? [];
   const curomo = drawn.find((c) => c.texture.endsWith(':curomo'));
   expect(curomo, JSON.stringify(drawn)).toBeDefined();
@@ -94,18 +94,18 @@ test('a fixture sheet: own row, mirrored row, legacy fallback, and only the char
   await page.addInitScript(`window.__TTE_SHEETS__ = ${JSON.stringify(FIXTURE_MANIFEST)};`);
   const id = await openDemo(page);
 
-  await expect.poll(async () => (await probe(page))?.loaded).toEqual(['curomo']);
+  await expect.poll(async () => (await probe(page))?.loaded, { message: 'curomo sheet is loaded' }).toEqual(['curomo']);
   // Facing east: the own idle row, upright (the sheet replaces the procedural lean and breathing).
   await face(page, id, 0);
-  await expect.poll(() => drawnAs(page, id)).toMatchObject({ texture: 'sheet:curomo', frame: expect.stringMatching(/^idle\/E#[0-3]$/), flipX: false });
+  await expect.poll(() => drawnAs(page, id), { message: 'curomo faces east from its own idle row' }).toMatchObject({ texture: 'sheet:curomo', frame: expect.stringMatching(/^idle\/E#[0-3]$/), flipX: false });
   // only the idle body motif (at most 1.5 degrees) may tilt it
   expect(Math.abs((await drawnAs(page, id))?.rotation ?? 9)).toBeLessThanOrEqual(0.03);
   // Facing west: no idle/W row, so the east row mirrored.
   await face(page, id, 4);
-  await expect.poll(() => drawnAs(page, id)).toMatchObject({ texture: 'sheet:curomo', frame: expect.stringMatching(/^idle\/E#[0-3]$/), flipX: true });
+  await expect.poll(() => drawnAs(page, id), { message: 'curomo faces west as the mirrored east row' }).toMatchObject({ texture: 'sheet:curomo', frame: expect.stringMatching(/^idle\/E#[0-3]$/), flipX: true });
   // A direction with no row and nothing to mirror: the legacy art, exactly as before.
   await face(page, id, 2);
-  await expect.poll(async () => (await drawnAs(page, id))?.texture).toBe('map:curomo');
+  await expect.poll(async () => (await drawnAs(page, id))?.texture, { message: 'curomo keeps the legacy art where no row exists' }).toBe('map:curomo');
   // Pax has no sheet: never requested, always legacy.
   const pax = (await probe(page))?.characters.find((c) => c.id !== id);
   expect(pax?.texture).toBe('map:pax');
@@ -117,17 +117,17 @@ test('Morblass (?p1=morblass) is drawn from its rigged atlas in the real game', 
   const { errors } = collect(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=morblass');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(1)');
-  await expect.poll(async () => (await probe(page))?.characters.length ?? 0).toBe(2);
+  await expect.poll(async () => (await probe(page))?.characters.length ?? 0, { message: 'demo draws both characters' }).toBe(2);
   const morb = (await probe(page))?.characters.find((c) => c.texture.endsWith(':morblass'));
   expect(morb, JSON.stringify((await probe(page))?.characters)).toBeDefined();
   const id = morb?.id ?? -1;
   await face(page, id, 0);
-  await expect.poll(async () => (await drawnAs(page, id))?.texture).toBe('sheet:morblass');
+  await expect.poll(async () => (await drawnAs(page, id))?.texture, { message: 'morblass is drawn from its sheet' }).toBe('sheet:morblass');
   await page.screenshot({ path: info.outputPath('morblass-idle-e.png') });
   await face(page, id, 7);
-  await expect.poll(async () => (await drawnAs(page, id))?.frame).toMatch(/^idle\/SE#[0-3]$/);
+  await expect.poll(async () => (await drawnAs(page, id))?.frame, { message: 'morblass idle SE frame' }).toMatch(/^idle\/SE#[0-3]$/);
   await page.screenshot({ path: info.outputPath('morblass-idle-se.png') });
   expect(errors).toEqual([]);
 });
@@ -137,17 +137,17 @@ for (const sprite of ['rokcore', 'curomo', 'lavax', 'sindarosa', 'wispera', 'cyc
     const { errors } = collect(page);
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${sprite}`);
     await page.locator('#game canvas').waitFor();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate('window.__TTE__.arena.step(1)');
-    await expect.poll(async () => (await probe(page))?.characters.length ?? 0).toBe(2);
+    await expect.poll(async () => (await probe(page))?.characters.length ?? 0, { message: 'demo draws both characters' }).toBe(2);
     const ch = (await probe(page))?.characters.find((c) => c.texture.endsWith(`:${sprite}`));
     expect(ch, JSON.stringify((await probe(page))?.characters)).toBeDefined();
     const id = ch?.id ?? -1;
     await face(page, id, 0);
-    await expect.poll(async () => (await drawnAs(page, id))?.texture).toBe(`sheet:${sprite}`);
+    await expect.poll(async () => (await drawnAs(page, id))?.texture, { message: 'sprite is drawn from its sheet' }).toBe(`sheet:${sprite}`);
     await page.screenshot({ path: info.outputPath(`${sprite}-idle-e.png`) });
     await face(page, id, 7);
-    await expect.poll(async () => (await drawnAs(page, id))?.frame).toMatch(/^idle\/SE#[0-3]$/);
+    await expect.poll(async () => (await drawnAs(page, id))?.frame, { message: 'sprite idle SE frame' }).toMatch(/^idle\/SE#[0-3]$/);
     await page.screenshot({ path: info.outputPath(`${sprite}-idle-se.png`) });
     expect(errors).toEqual([]);
   });
