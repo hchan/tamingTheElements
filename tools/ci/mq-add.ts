@@ -12,6 +12,8 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { forkBehind } from './merge-queue-pure';
+import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
@@ -77,6 +79,8 @@ export interface MqDeps {
   diff: (branch: string) => string[];
   /** Commits the branch has ahead of main (`git rev-list --count main..<branch>`); 0 when missing. */
   ahead: (branch: string) => number;
+  /** First-parent commits main is ahead of the branch's fork point; undefined skips the stale-fork precheck. */
+  behind?: (branch: string) => number;
   /** Branch checked out in the main checkout (`git branch --show-current`); undefined skips the guard. */
   head?: () => string;
   /** `git diff --stat main...<branch>` text; undefined skips the scope print. */
@@ -100,6 +104,11 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(skipLine(a.branch));
     d.log(`refused ${a.branch}: 0 commits ahead of main, commit first`);
     return EXIT_NO_COMMITS;
+  }
+  const stale = forkPrecheck(a.branch, d.behind?.(a.branch) ?? 0, a.passthrough.includes('--allow-stale'));
+  if (stale) {
+    d.log(stale);
+    return EXIT_FORK_TOO_FAR;
   }
   const bad = scratchPaths([...a.files, ...d.diff(a.branch)]);
   if (bad.length) {
@@ -172,6 +181,7 @@ const real: MqDeps = {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;
   },
+  behind: (b) => forkBehind(b, process.cwd(), 'main'),
   slugMerged: (slug) => spawnSync('git', ['cat-file', '-e', `main:ideas/done/${slug}.md`], { stdio: 'ignore' }).status === 0,
   queuedOthers: (branch) => {
     const q = join(homedir(), 'claudetmp', 'mq.queue');
