@@ -4,6 +4,7 @@
  * gate:commit stamp: the full `gate:commit` (all tests, legacy, build, size) runs nightly before the 02:00 push job, which keeps its own
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
+import { registerBgjob } from './e2e-bgjob';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -127,4 +128,8 @@ async function main(): Promise<number> {
   return bad ? 1 : 0;
 }
 
+if (process.argv[1]?.endsWith('gate-fast.ts')) {
+  // A builder waiting on its gate counts as running for the stop hook (stop-agent-pool.sh).
+  process.on('exit', registerBgjob(process.cwd(), process.pid, process.env, 'gate'));
+}
 if (process.argv[1]?.endsWith('gate-fast.ts')) void main().then((c) => process.exit(c));
