@@ -29,6 +29,7 @@ import { bonusElementFor, bonusStageDue, bonusTier, bonusTierLabel } from './bon
 import { bonusResultLines, bonusStageView } from './bonus-stage-view';
 import { grantReward } from './bonus-stage-store';
 import { appendEarnedTitle, runSummary } from './tour-summary';
+import { appendTourClearTitle, recordTourClear } from './tour-clears';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /**
@@ -240,10 +241,13 @@ class TourController {
 
   /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
+    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
     this.run = next;
     saveRun(this.deps.storage, next);
     this.showRun();
   };
+  /** The pending clear-counter save, so the victory card reads the count after it lands. */
+  private clearCounted: Promise<unknown> = Promise.resolve();
 
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
   private afterFight(r: TourRun, win: boolean): void {
@@ -285,6 +289,7 @@ class TourController {
     const victory = victoryCard(r, this.again);
     this.show(victory);
     void appendEarnedTitle(victory);
+    void appendTourClearTitle(victory, this.clearCounted);
     victory.querySelector<HTMLElement>('#tourAgain')?.focus();
   }
 
