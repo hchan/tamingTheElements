@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -69,6 +69,30 @@ describe('pool-check', () => {
     expect(lockVerdict(brief('two', { files: ['src/core/y.ts'] }), readClaims(root, T0)).code).toBe(EXIT_SIM_BUSY);
   });
 
+  it('relaxed claim rules: slug-only claim, idea in the worktree, refusals name their protection', () => {
+    // 1) a non-sim, non-shared brief with no files records only its slug claim and blocks nobody
+    expect(parseArgs(['plain', '--claim'])).toMatchObject({ claim: true, brief: { slug: 'plain', files: [] } });
+    writeClaims(root, brief('plain'), '/w1', T0);
+    const claims = readClaims(root, T0);
+    expect([...claims.keys()]).toEqual(['slug:plain']);
+    expect(claims.get('slug:plain')?.slug).toBe('plain');
+    expect(lockVerdict(brief('other', { files: ['src/ui/a.ts'] }), claims).code).toBe(0);
+    expect(lockVerdict(brief('plain'), claims).code).toBe(0);
+    // 2) an idea that exists only in the claiming worktree is not a ghost; none anywhere still gives 13
+    const main = (): string | undefined => undefined;
+    const tree = (p: string): string | undefined => (p === 'ideas/brainstorm/mine.md' ? '# mine\n' : undefined);
+    expect(ideaGate('mine', false, false, main)?.code).toBe(EXIT_NO_IDEA);
+    expect(ideaGate('mine', false, false, firstReader(main, tree))).toBeUndefined();
+    expect(ideaGate('nowhere', false, false, firstReader(main, tree))?.code).toBe(EXIT_NO_IDEA);
+    expect(firstReader(() => 'main text', tree)('ideas/brainstorm/mine.md')).toBe('main text');
+    // 3) refusals say which protection caused them
+    writeClaims(root, brief('holder', { shared: ['package.json'] }), '/w2', T0);
+    writeClaims(root, brief('simmer', { sim: true }), '/w3', T0);
+    const all = readClaims(root, T0);
+    expect(lockVerdict(brief('x', { shared: ['package.json'] }), all)).toEqual({ code: EXIT_SHARED_BUSY, busy: 'shared file package.json held by holder' });
+    expect(lockVerdict(brief('y', { sim: true }), all).busy).toMatch(/^sim slot held by simmer/);
+  });
+
   it('claims go stale after 6 h and release frees them', () => {
     writeClaims(root, brief('one', { shared: ['package.json'] }), '/w1', T0);
     expect(readClaims(root, T0 + CLAIM_STALE_MS + 1).size).toBe(0);
@@ -80,7 +104,7 @@ describe('pool-check', () => {
   it('release drops a claim so a second claim succeeds; unknown slug releases nothing', () => {
     writeClaims(root, brief('one', { shared: ['package.json'] }), '/w1', T0);
     expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(EXIT_SHARED_BUSY);
-    expect(releaseClaims(root, 'one')).toBe(1);
+    expect(releaseClaims(root, 'one')).toBe(2);
     expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(0);
     expect(releaseClaims(root, 'nope')).toBe(0);
   });
