@@ -1,6 +1,8 @@
 // Loads tools/ci/known-red.json and matches failing e2e tests against recorded known reds.
-import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** One recorded red e2e test ("ticket"). Matching: same spec basename, test title contains `titleIncludes`. */
 export interface KnownRedEntry {
@@ -12,6 +14,11 @@ export interface KnownRedEntry {
   readonly firstSeen?: string;
   readonly idea?: string;
   readonly status?: string;
+  /** Optional sha of the red run; a later pass closes the entry (else the `redAt`/`firstSeen` day is compared). */
+  readonly redSha?: string;
+  readonly redAt?: string;
+  readonly closedBy?: string;
+  readonly closedAt?: string;
 }
 
 /** Tolerant parse: accepts `{entries: [...]}` or a bare array, drops malformed rows and entries whose status is `fixed`. */
@@ -43,3 +50,79 @@ export function isKnownUnitRed(entries: readonly KnownRedEntry[], file: string, 
   const norm = (f: string): string => f.replace(/\\/g, '/').replace(/^\.\//, '');
   return entries.some((e) => e.kind === 'unit' && norm(e.file) === norm(file) && title.includes(e.titleIncludes));
 }
+
+/** A full green nightly (no `spec`) or a recorded passing rerun of one spec (`spec` set). */
+export interface PassRecord {
+  readonly sha: string;
+  readonly finishedAt: string;
+  readonly spec?: string;
+}
+
+/**
+ * Pure: close (status `fixed`, plus `closedBy`/`closedAt`) every open entry that a pass record is newer than.
+ * Newer = `isAfter(pass.sha, entry.redSha)` when the entry records a red sha, else the pass day is after `redAt`/`firstSeen`
+ * (conservative: the same day does not close). An entry with neither reference never closes. A rerun record closes only its own spec.
+ */
+export function closeKnownRed(
+  entries: readonly KnownRedEntry[],
+  passes: readonly PassRecord[],
+  isAfter: (passSha: string, redSha: string) => boolean,
+): { entries: KnownRedEntry[]; closed: KnownRedEntry[] } {
+  const closed: KnownRedEntry[] = [];
+  const out = entries.map((e) => {
+    if (e.status === 'fixed') return e;
+    const day = e.redAt ?? e.firstSeen;
+    const p = passes.find((q) => (q.spec === undefined || q.spec === e.file) && (e.redSha ? isAfter(q.sha, e.redSha) : day !== undefined && q.finishedAt.slice(0, 10) > day));
+    if (!p) return e;
+    const c: KnownRedEntry = { ...e, status: 'fixed', closedBy: p.sha, closedAt: p.finishedAt };
+    closed.push(c);
+    return c;
+  });
+  return { entries: out, closed };
+}
+
+/** Close entries in `<root>/tools/ci/known-red.json` against `passes`; rewrites the file only when something closed (other keys and fixed rows kept). Returns the closed entries. */
+export function applyClose(root: string, passes: readonly PassRecord[], isAfter: (a: string, b: string) => boolean): KnownRedEntry[] {
+  const path = join(root, 'tools/ci/known-red.json');
+  const file = JSON.parse(readFileSync(path, 'utf8')) as { entries?: KnownRedEntry[] };
+  const r = closeKnownRed(file.entries ?? [], passes, isAfter);
+  if (r.closed.length > 0) writeFileSync(path, JSON.stringify({ ...file, entries: r.entries }, null, 2) + '\n');
+  return r.closed;
+}
+
+/** Full green runs from nightly-history.jsonl lines: state `pass` with a 40-hex sha and a finish time; corrupt lines skipped. */
+export function greenRunsFromHistory(lines: readonly string[]): PassRecord[] {
+  const out: PassRecord[] = [];
+  for (const l of lines) {
+    try {
+      const s = JSON.parse(l) as { state?: unknown; sha?: unknown; finishedAt?: unknown };
+      if (s.state === 'pass' && typeof s.sha === 'string' && /^[0-9a-f]{40}$/.test(s.sha) && typeof s.finishedAt === 'string' && s.finishedAt !== '') out.push({ sha: s.sha, finishedAt: s.finishedAt });
+    } catch { /* skip */ }
+  }
+  return out;
+}
+
+/** `git merge-base --is-ancestor red pass` and not equal: the pass sha is strictly newer than the red sha. */
+export function gitIsAfter(root: string): (passSha: string, redSha: string) => boolean {
+  return (a, b) => a !== b && spawnSync('git', ['merge-base', '--is-ancestor', b, a], { cwd: root }).status === 0;
+}
+
+/** `close [--rerun <spec> <sha> <iso-time>]`: close entries that the newest green nightly in the shared tte-gate history (or a recorded rerun) passed after their red. */
+function main(argv: readonly string[]): void {
+  const root = process.cwd();
+  if (argv[0] !== 'close') {
+    console.error('usage: known-red.ts close [--rerun <spec> <sha> <iso-time>]');
+    process.exitCode = 2;
+    return;
+  }
+  const common = (spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).stdout ?? '').trim();
+  let lines: string[] = [];
+  try { lines = readFileSync(join(common, 'tte-gate', 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean); } catch { /* no history yet */ }
+  const passes = greenRunsFromHistory(lines).reverse();
+  if (argv[1] === '--rerun' && argv[2] && argv[3] && argv[4]) passes.unshift({ spec: argv[2], sha: argv[3], finishedAt: argv[4] });
+  const closed = applyClose(root, passes, gitIsAfter(root));
+  for (const e of closed) console.log(`closed\t${e.file}\t${e.titleIncludes}\tby ${e.closedBy ?? ''}`);
+  console.log(`known-red: closed ${String(closed.length)}`);
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
