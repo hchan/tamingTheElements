@@ -14,7 +14,7 @@ const difficultyOf = (text: string): number => (JSON.parse(text) as Parsed).data
 describe('export-import', () => {
   it('round-trips through the envelope', () => {
     const file = buildExport({ ...newEmptyState(), savedAt: 99 });
-    expect(JSON.parse(file.text) as unknown).toMatchObject({ format: 'tte-save', schemaVersion: 1, savedAt: 99 });
+    expect(JSON.parse(file.text) as unknown).toMatchObject({ format: 'tte-save', schemaVersion: 2, savedAt: 99 });
     expect(file.filename).toBe('tte-save-99.json');
     const back = parseImport(file.text);
     expect(back.ok && back.value.savedAt).toBe(99);

@@ -1,5 +1,5 @@
 import { migrate, objectivesMet } from '@core/menu-index';
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import { el, navigateHash } from '../dom';
 import { installTabWrap } from '../tab-wrap';
 import { activeSaveStorage } from '../../game/platform/tester/session';
@@ -18,7 +18,7 @@ export interface MenuState {
  * Enable rules from legacy updateGarrisonsLink/SettingsLink/ObjectivesLink.
  * Legacy getGameState never returns null (it falls back to chapter 0), so settings is always on.
  */
-export function menuState(save: SaveV1 | null): MenuState {
+export function menuState(save: SaveV2 | null): MenuState {
   const started = save !== null && save.chapter !== 0;
   return {
     garrison: save !== null && save.garrison.length > 0,
@@ -46,7 +46,7 @@ export const MENU_ITEMS: readonly MenuItem[] = [
   { label: 'Help', route: 'help', sub: 'How to play', enabled: always },
 ];
 
-export function loadSave(storage: Pick<Storage, 'getItem'>): SaveV1 | null {
+export function loadSave(storage: Pick<Storage, 'getItem'>): SaveV2 | null {
   const raw = storage.getItem(SAVE_KEY);
   if (raw === null) return null;
   try {
@@ -58,7 +58,7 @@ export function loadSave(storage: Pick<Storage, 'getItem'>): SaveV1 | null {
 }
 
 export interface MainMenuDeps {
-  readonly load: () => SaveV1 | null;
+  readonly load: () => SaveV2 | null;
   readonly navigate: (route: string) => void;
 }
 

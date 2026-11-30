@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTY, DISPLAY_SCALE, GARRISON_SORT_ORDER } from '../../data/settings';
-import { newEmptyState } from '../v1';
+import { newEmptyStateV1 as newEmptyState } from '../v1';
 import { migrateV0ToV1 } from './v0-to-v1';
 
 describe('migrateV0ToV1', () => {

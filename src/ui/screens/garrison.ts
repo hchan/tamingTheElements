@@ -1,5 +1,5 @@
 import { seedSfc32 } from '@core/menu-index';
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import { el, navigateHash } from '../dom';
 import { activeSaveStorage } from '../../game/platform/tester/session';
 import { loadSave } from './main-menu';
@@ -17,7 +17,7 @@ import {
 import type { MatchMode, MatchSetup, Selection } from './garrison-model';
 
 export interface GarrisonDeps {
-  readonly load: () => SaveV1 | null;
+  readonly load: () => SaveV2 | null;
   readonly navigate: (route: string) => void;
   readonly alert: (message: string) => void;
   /** Seed for the opponent draw; the platform supplies it (core never reads a clock). */
@@ -108,7 +108,7 @@ function buildRow(entry: GarrisonRow, sel: Selection, d: GarrisonDeps, toggleRow
 function buildButtons(
   states: ReturnType<typeof buttonStates>,
   d: GarrisonDeps,
-  save: SaveV1,
+  save: SaveV2,
   sel: Selection,
   testerTeam: boolean,
   fxs: PortalFx[],

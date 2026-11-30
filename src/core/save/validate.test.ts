@@ -2,10 +2,10 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { migrate } from './migrate';
 import { checkSave, isKnownCharacterName } from './validate';
-import { newEmptyState, type SaveV1 } from './v1';
+import { newEmptyState, type SaveV2 } from './v2';
 
 const member = (characterName: string, experience = 5) => ({ id: 'a', characterName, experience });
-const save = (over: Partial<SaveV1> = {}): SaveV1 => ({ ...newEmptyState(), ...over });
+const save = (over: Partial<SaveV2> = {}): SaveV2 => ({ ...newEmptyState(), ...over });
 
 describe('checkSave', () => {
   it('accepts an empty and a normal save', () => {

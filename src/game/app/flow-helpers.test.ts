@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_SIM_FLAGS, SIM_VERSION, type SaveV1 } from '@core/menu-index';
+import { DEFAULT_SIM_FLAGS, SIM_VERSION, type SaveV2 } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { MatchEnd } from '../scenes/launch';
 import { slugOf, toCoreSetup, toOutcome } from './flow-helpers';
@@ -16,9 +16,9 @@ const ui = (over: Record<string, unknown> = {}): UiSetup =>
   }) as unknown as UiSetup;
 
 const end = (over: Partial<MatchEnd> = {}): MatchEnd => ({ winner: 0, activeSlot: 0, capturedIndices: [], ...over });
-const garrison = (ids: number[]): Pick<SaveV1, 'garrison'> => ({ garrison: ids.map((id) => ({ id })) }) as unknown as Pick<SaveV1, 'garrison'>;
-const saveOf = (chapter: number): Pick<SaveV1, 'chapter' | 'difficulty'> =>
-  ({ chapter, difficulty: 'hard' }) as unknown as Pick<SaveV1, 'chapter' | 'difficulty'>;
+const garrison = (ids: number[]): Pick<SaveV2, 'garrison'> => ({ garrison: ids.map((id) => ({ id })) }) as unknown as Pick<SaveV2, 'garrison'>;
+const saveOf = (chapter: number): Pick<SaveV2, 'chapter' | 'difficulty'> =>
+  ({ chapter, difficulty: 'hard' }) as unknown as Pick<SaveV2, 'chapter' | 'difficulty'>;
 
 describe('slugOf', () => {
   it('lowercases and hyphenates spaces', () => {

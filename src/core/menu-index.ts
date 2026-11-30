@@ -18,6 +18,7 @@ export * from './rules/garrison';
 export * from './rules/opponents';
 export * from './save/migrate';
 export * from './save/v1';
+export * from './save/v2';
 export * from './save/validate';
 export * from './data/ids';
 export * from './data/elements';

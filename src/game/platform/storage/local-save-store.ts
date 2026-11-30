@@ -1,4 +1,4 @@
-import { migrate, newEmptyState, type SaveV1 } from '@core/menu-index';
+import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   BACKUP_KEY,
   SAVE_KEY,
@@ -41,14 +41,14 @@ function isLegacy(raw: unknown): boolean {
 }
 
 export function createLocalSaveStore(storage: StorageAdapter, now: () => number): SaveStore {
-  const write = (state: SaveV1): SaveV1 => {
+  const write = (state: SaveV2): SaveV2 => {
     const stamped = { ...state, savedAt: now() };
     storage.setItem(SAVE_KEY, JSON.stringify(stamped));
     return stamped;
   };
 
   /** Migrate raw JSON text and write v1 back; a legacy (v0) save is first backed up once. */
-  const ingest = (text: string, backup: boolean): Result<SaveV1> => {
+  const ingest = (text: string, backup: boolean): Result<SaveV2> => {
     const parsed = parse(text);
     if (!parsed.ok) return parsed;
     const m = migrate(parsed.value);
@@ -60,7 +60,7 @@ export function createLocalSaveStore(storage: StorageAdapter, now: () => number)
   };
 
   /** Current stored save migrated in memory (no writes). */
-  const peek = (): Result<SaveV1> => {
+  const peek = (): Result<SaveV2> => {
     const text = storage.getItem(SAVE_KEY);
     if (text === null) return { ok: true, value: newEmptyState() };
     const parsed = parse(text);

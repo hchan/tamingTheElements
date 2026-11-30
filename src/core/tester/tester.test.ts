@@ -9,7 +9,7 @@ import { EntityFlag, TEAM_STRIDE, TeamField } from '../sim/state';
 import { step } from '../sim/step';
 import { SWAP_COOLDOWN_TICKS } from '../sim/systems/swap';
 import { REST_HEAL_INTERVAL } from '../sim/systems/rest';
-import { newEmptyState } from '../save/v1';
+import { newEmptyState } from '../save/v2';
 import { checkSave } from '../save/validate';
 import { levelFromXp } from '../rules/progression';
 import { objectivesMet } from '../rules/objectives';

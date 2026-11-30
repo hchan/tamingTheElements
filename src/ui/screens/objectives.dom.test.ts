@@ -1,22 +1,22 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { levelFromXp, newEmptyState, type SaveV1 } from '@core/menu-index';
+import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { objectivesScreen, type ObjectivesDeps } from './objectives';
 
-const member = (xp: number): SaveV1['garrison'][number] => ({
+const member = (xp: number): SaveV2['garrison'][number] => ({
   id: 'a',
   experience: xp,
   characterName: 'Fiara',
 });
-const save = (chapter: number, xp: number): SaveV1 => ({
+const save = (chapter: number, xp: number): SaveV2 => ({
   ...newEmptyState(),
   chapter,
   garrison: [member(xp)],
 });
 
 /** A chapter-2 save whose three heroes sit at exactly level 10 (the chapter 2 objective). */
-function chapter2Met(): SaveV1 {
+function chapter2Met(): SaveV2 {
   let xp = 0;
   while (levelFromXp(xp) < 10) xp += 1;
   const garrison = ['a', 'b', 'c'].map((id) => ({ id, experience: xp, characterName: 'Fiara' }));
@@ -24,10 +24,10 @@ function chapter2Met(): SaveV1 {
 }
 
 function store(
-  initial: Result<SaveV1>,
-  saveResult: Result<SaveV1> | null = null,
-): SaveStore & { saved: SaveV1[] } {
-  const saved: SaveV1[] = [];
+  initial: Result<SaveV2>,
+  saveResult: Result<SaveV2> | null = null,
+): SaveStore & { saved: SaveV2[] } {
+  const saved: SaveV2[] = [];
   return {
     saved,
     load: () => Promise.resolve(initial),
@@ -79,7 +79,7 @@ describe('objectives screen in the DOM', () => {
       store: store({
         ok: false,
         error: { kind: 'storage', message: 'boom' },
-      } as unknown as Result<SaveV1>),
+      } as unknown as Result<SaveV2>),
       navigate: () => undefined,
       captureKey: () => 'C',
     });
@@ -132,7 +132,7 @@ describe('objectives screen in the DOM', () => {
     const s = store({ ok: true, value: chapter2Met() }, {
       ok: false,
       error: { kind: 'storage', message: 'full' },
-    } as unknown as Result<SaveV1>);
+    } as unknown as Result<SaveV2>);
     const navigate = vi.fn();
     const h = await mount({ store: s, navigate, captureKey: () => 'C' });
     const btn = advance(h);

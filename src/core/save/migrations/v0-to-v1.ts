@@ -1,6 +1,6 @@
 import { DIFFICULTY, DISPLAY_SCALE, GARRISON_SORT_ORDER } from '../../data/settings';
 import { isRecord, type SaveV0 } from '../v0';
-import { newEmptyState, type GarrisonMemberV1, type SaveV1 } from '../v1';
+import { newEmptyStateV1, type GarrisonMemberV1, type SaveV1 } from '../v1';
 
 /** Number() that only accepts numbers and non-blank numeric strings; anything else is NaN. */
 function toNumber(x: unknown): number {
@@ -52,7 +52,7 @@ function member(raw: unknown): GarrisonMemberV1 | undefined {
 
 /** Pure; never throws for any object input. Unknown fields are preserved. */
 export function migrateV0ToV1(v0: SaveV0): SaveV1 {
-  const empty = newEmptyState();
+  const empty = newEmptyStateV1();
   const chapter = toNumber(v0.chapter);
   const out: SaveV1 = {
     ...v0,

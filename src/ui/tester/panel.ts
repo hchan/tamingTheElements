@@ -8,7 +8,7 @@ import {
   seedSfc32,
   type ArenaCheat,
   type LevelEdit,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
 import { el } from '../dom';
@@ -149,7 +149,7 @@ export function openTesterPanel(deps: PanelDeps): void {
   hero.setAttribute('aria-label', 'Hero to level');
   saveBox.append(hero, el('div'));
 
-  const fillHeroes = (save: SaveV1 | null): void => {
+  const fillHeroes = (save: SaveV2 | null): void => {
     hero.replaceChildren();
     (save?.garrison ?? []).forEach((g, i) => {
       const o = el('option', undefined, `${g.characterName} (level ${String(levelFromXp(g.experience))})`);
@@ -157,14 +157,14 @@ export function openTesterPanel(deps: PanelDeps): void {
       hero.append(o);
     });
   };
-  const reload = async (): Promise<SaveV1 | null> => {
+  const reload = async (): Promise<SaveV2 | null> => {
     const r = await store.load();
     const save = r.ok ? r.value : null;
     fillHeroes(save);
     return save;
   };
   /** Applies a pure save edit to the active save (the throwaway slot unless "keep" is on) and refreshes the screen. */
-  const edit = async (label: string, fn: (save: SaveV1) => SaveV1): Promise<void> => {
+  const edit = async (label: string, fn: (save: SaveV2) => SaveV2): Promise<void> => {
     const r = await store.load();
     if (!r.ok) {
       status.textContent = `Could not read the save: ${JSON.stringify(r.error)}`;

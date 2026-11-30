@@ -1,4 +1,4 @@
-import { fullGarrison, metaIdSource, seedSfc32, type SaveV1 } from '@core/menu-index';
+import { fullGarrison, metaIdSource, seedSfc32, type SaveV2 } from '@core/menu-index';
 import { getRecordSetting, setRecordSetting } from '../../game/platform/record-setting';
 import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
@@ -11,7 +11,7 @@ import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el } from '../dom';
 
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
-export function applyA11y(save: SaveV1): void {
+export function applyA11y(save: SaveV2): void {
   setSavedPrefs(savedPrefs(save));
   applyPrefsToDocument(getPrefs());
 }
@@ -33,7 +33,7 @@ function download(file: { filename: string; text: string }): void {
 }
 
 /** Export save / Import save buttons with a status line for validation errors. */
-export function transferControls(store: SaveStore, onImported: (save: SaveV1) => void, notice = ''): HTMLElement {
+export function transferControls(store: SaveStore, onImported: (save: SaveV2) => void, notice = ''): HTMLElement {
   const box = el('div', 'settingsTransfer');
   const status = el('div', 'settingsStatus');
   status.setAttribute('role', 'status');

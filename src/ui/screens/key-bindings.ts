@@ -1,4 +1,4 @@
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   ACTION_LABELS,
   actionKeyLabel,
@@ -40,19 +40,19 @@ export function formatKeys(keys: readonly string[]): string {
 }
 
 /** Pure: the save with the bindings written (or removed when they equal the defaults). */
-export function saveWithBindings(save: SaveV1, bindings: Bindings): SaveV1 {
-  const next: SaveV1 = { ...save };
+export function saveWithBindings(save: SaveV2, bindings: Bindings): SaveV2 {
+  const next: SaveV2 = { ...save };
   delete next.keyBindings;
   const stored = bindingsToSave(bindings);
   return stored === undefined ? next : { ...next, keyBindings: stored };
 }
 
 /** Bindings stored in a save, sanitised; the defaults when absent. */
-export function bindingsFromSave(save: SaveV1 | null): Bindings {
+export function bindingsFromSave(save: SaveV2 | null): Bindings {
   return parseBindings(save?.keyBindings);
 }
 
-function readLocal(): SaveV1 {
+function readLocal(): SaveV2 {
   try {
     return loadSave(window.localStorage) ?? newEmptyState();
   } catch {

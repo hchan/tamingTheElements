@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
@@ -171,7 +171,7 @@ describe('battle screen', () => {
 
   it('a store that reports an error shows the load error', async () => {
     const real = createLocalSaveStore(createMemoryStorage(), clock);
-    const store: SaveStore = { ...real, load: () => Promise.resolve({ ok: false, error: { kind: 'corrupt', message: 'bad json' } } as Result<SaveV1>) };
+    const store: SaveStore = { ...real, load: () => Promise.resolve({ ok: false, error: { kind: 'corrupt', message: 'bad json' } } as Result<SaveV2>) };
     const r = await pendingRig({}, { store });
     r.screens.loading(null).mount(r.host);
     await flush();
@@ -216,7 +216,7 @@ describe('battle screen', () => {
     let calls = 0;
     const flaky: SaveStore = {
       ...real,
-      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV1>)),
+      load: () => (++calls === 1 ? real.load() : Promise.resolve({ ok: false, error: { kind: 'storage', message: 'gone' } } as Result<SaveV2>)),
     };
     const r = await pendingRig({}, { store: flaky });
     await real.save(r.save);

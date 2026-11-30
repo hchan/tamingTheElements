@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import {
   DEFAULT_BINDINGS,
   SF_PRESET_BINDINGS,
@@ -13,8 +13,8 @@ import { SAVE_KEY as STORAGE_KEY, type SaveStore } from '../../game/platform/sto
 import { keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 
-function fakeStore(): SaveStore & { saved: SaveV1[] } {
-  const saved: SaveV1[] = [];
+function fakeStore(): SaveStore & { saved: SaveV2[] } {
+  const saved: SaveV2[] = [];
   return {
     saved,
     load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
@@ -100,7 +100,7 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(status()).toContain('is now G');
     expect(document.activeElement?.id).toBe('bind-dash-0');
     await flush();
-    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as SaveV1;
+    const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as SaveV2;
     expect(stored.keyBindings?.['dash']?.[0]).toBe('KeyG');
   });
 

@@ -16,7 +16,7 @@ beforeEach(() => {
 describe('idb save store', () => {
   it('empty when nothing saved', async () => {
     const r = await createIdbSaveStore(createMemoryStorage(), () => 1).load();
-    expect(r.ok && r.value.schemaVersion).toBe(1);
+    expect(r.ok && r.value.schemaVersion).toBe(2);
   });
 
   it('imports legacy localStorage once and keeps the mirror', async () => {
