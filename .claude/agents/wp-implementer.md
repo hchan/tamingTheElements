@@ -38,3 +38,7 @@ You implement ONE work package. You never push or tag; the coordinator does that
 ## Report format
 
 Severity-graded for anything unresolved: **Blocker** (cannot complete, or acceptance fails), **Major** (deviation from the WP), **Minor** (judgement call made), **Nit**. Say "none" for empty levels.
+
+Required report lines:
+- `failing test confirmed without the change: yes/no` (say yes only if you ran the new test with the change reverted and saw it fail; say no and why otherwise).
+- Never report an exit code taken from `echo exit=$?` after a pipe (`cmd | tail; echo exit=$?`): it is tail's exit and gave a false green. Use `set -o pipefail` or `${PIPESTATUS[0]}` (or run the command without a pipe) and report that exit.
