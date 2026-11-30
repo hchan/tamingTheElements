@@ -54,6 +54,8 @@ export interface NightlyStatus {
   readonly previewExited?: number;
   /** Last lines of a failed collect's stderr (already redacted); set only when the collect had no results. */
   readonly collectTail?: readonly string[];
+  /** "Died before report" cause lines (diedBeforeReport in e2e-failure-detail.ts, already redacted); set only when the collect had no results. */
+  readonly diedBeforeReport?: readonly string[];
 }
 export const COLLECT_TAIL_LINES = 12;
 
@@ -189,6 +191,8 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (o['exit'] !== null && typeof o['exit'] !== 'number') return undefined;
   const ct = o['collectTail'];
   if (ct !== undefined && !(Array.isArray(ct) && ct.every((l) => typeof l === 'string'))) return undefined;
+  const dbr = o['diedBeforeReport'];
+  if (dbr !== undefined && !(Array.isArray(dbr) && dbr.every((l) => typeof l === 'string'))) return undefined;
   for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
@@ -204,10 +208,10 @@ export function notRunStatus(sha: string, startedAt: string, finishedAt: string,
 }
 
 /** Status after collecting a finished job. */
-export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number, collectTail?: readonly string[]): NightlyStatus {
+export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number, collectTail?: readonly string[], diedBeforeReport?: readonly string[]): NightlyStatus {
   const ms = Date.parse(finishedAt) - Date.parse(prev.startedAt);
   const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
-  if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit), ...(collectTail?.length ? { collectTail } : {}) };
+  if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit), ...(collectTail?.length ? { collectTail } : {}), ...(diedBeforeReport?.length ? { diedBeforeReport } : {}) };
   const rawUnrecorded = unrecordedFailures(results.failed, known);
   const unrecorded = dedupeByTitle(rawUnrecorded);
   const skipped = results.skipped ?? 0;
@@ -309,6 +313,7 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
     out.push('  collect stderr tail:');
     for (const l of s.collectTail) out.push(`    ${l}`);
   }
+  if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
   if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing`);

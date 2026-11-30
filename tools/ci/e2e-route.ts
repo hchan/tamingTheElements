@@ -19,10 +19,10 @@
  * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
  * Output is redacted (addresses, user@host, home paths). Plan: ~/claudetmp/plans/pc-first-fallback-plan.md (F3).
  */
-import { printFailureSummary } from './e2e-failure-detail';
+import { diedBeforeReport, printFailureSummary } from './e2e-failure-detail';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
+import { freemem, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
@@ -290,7 +290,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     const ro = retryOpts(env, (sec) => io.sleep(sec, ctl.signal), (l) => process.stderr.write(`${l}\n`));
     const t0 = Date.now();
     const rc = await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
-    if (!p.detach) printFailureSummary(rc, env, cwd, t0, process.stderr);
+    if (!p.detach) printFailureSummary(rc, env, cwd, t0, process.stderr, () => diedBeforeReport({ exit: rc, logText: '', freeRamMb: freemem() / 1048576, scrub: redact }));
     return rc;
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
