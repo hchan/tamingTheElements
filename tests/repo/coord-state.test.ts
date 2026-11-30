@@ -141,7 +141,7 @@ describe('coord:show cpu-slot block', () => {
     lock(root, 'cpu-slot-2', 999_999_999, '/w/dead', now - 60_000);
     lock(root, `cpu-wait-${String(process.pid)}`, process.pid, '/w/agent-bbb', now - 2 * 60_000);
     expect(cpuSlotText(common, now)).toBe(`holders 1, waiting 1\n  held: cpu-slot-1 agent-aaa 5m\n  wait: cpu-wait-${String(process.pid)} agent-bbb 2m`);
-    expect(showCoord(common, now)).toContain('== cpu-slot ==\nholders 1, waiting 1');
+    expect(showCoord(common, now)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 1 \(cap 4\)\nholders 1, waiting 1/);
   });
   it('reports zero when there is no lock root', () => {
     expect(cpuSlotText(tmp(), 1)).toBe('holders 0, waiting 0');

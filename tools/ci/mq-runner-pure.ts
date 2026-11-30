@@ -1,9 +1,9 @@
 /**
- * Pure helpers for the serial merge runner (tools/ci/mq-runner.ts): queue lines are `branch<TAB>subject`; duplicates by
+ * Pure helpers for the serial merge runner (tools/ci/mq-runner.ts): queue lines are `branch<TAB>subject[<TAB>--fix]`; duplicates by
  * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
-import { EXIT_CONFLICT, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
 
 export { EXIT_CONFLICT };
 /** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
@@ -18,6 +18,29 @@ export const staleBaseArgs = (branch: string, max: number = MAX_BASE_BEHIND): st
 export const isStaleBase = (status: number | null): boolean => status === 1;
 
 export const queueBranch = (line: string): string => line.split('\t')[0] as string;
+
+/** Optional third tab field marking a `--fix` row: `branch<TAB>subject<TAB>--fix`; two-field lines (mq-add.sh) still parse as non-fix. */
+export const FIX_FIELD = '--fix';
+export function parseQueueLine(line: string): { branch: string; subject: string; fix: boolean } {
+  const f = line.split('\t');
+  const fix = f.length >= 3 && f[f.length - 1] === FIX_FIELD;
+  return { branch: f[0] as string, subject: f.slice(1, fix ? -1 : undefined).join('\t'), fix };
+}
+export const queueLine = (branch: string, subject: string, fix: boolean): string => `${branch}\t${subject}${fix ? `\t${FIX_FIELD}` : ''}\n`;
+/** Next row to run: the head when not frozen; while the PC gate is frozen only a `--fix` row can land, so the first fix row (undefined when none, the runner then sleeps). */
+export function nextRow(lines: readonly string[], frozen: boolean): string | undefined {
+  return frozen ? lines.find((l) => parseQueueLine(l).fix) : lines[0];
+}
+/** Queue lines with the branch's row rewritten in place as a `--fix` row; undefined when the branch is not queued or already a fix row. */
+export function upgradeToFix(lines: readonly string[], branch: string, subject: string): string[] | undefined {
+  const i = lines.findIndex((l) => queueBranch(l) === branch);
+  if (i < 0 || parseQueueLine(lines[i] as string).fix) return undefined;
+  return lines.map((l, k) => (k === i ? queueLine(branch, subject, true).trimEnd() : l));
+}
+/** merge:queue argv for a queue row. */
+export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolean }): string[] => ['pnpm', 'merge:queue', ...(r.fix ? [FIX_FIELD] : []), r.branch, r.subject];
+/** rc 6 (merge lock held) and rc 13 (PC gate frozen, non-fix row) keep the row queued and wait; every other rc drops it. */
+export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN;
 
 /** Drops blank lines and later lines for a branch already queued (first wins). */
 export function dedupeQueue(lines: readonly string[]): string[] {

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { EXIT_DUPLICATE, EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, EXIT_LINT, EXIT_NOTE_ONLY, EXIT_NO_COMMITS, EXIT_SCRATCH, EXIT_USAGE } from '../../tools/ci/mq-add';
 import { EXIT_IDEAS_CHECK } from '../../tools/ci/mq-ideas-check-pure';
 import { EXIT_WAIT_TIMEOUT } from '../../tools/ci/mq-wait-pure';
-import { MQ_ADD_CODES, RC_TABLE } from '../../tools/ci/mq-rc';
+import { GATE_CODES, MQ_ADD_CODES, RC_TABLE } from '../../tools/ci/mq-rc';
 
 describe('mq-add refusal codes vs the runner rc table', () => {
   it('no mq-add code appears in RC_TABLE', () => {
@@ -20,5 +20,9 @@ describe('mq-add refusal codes vs the runner rc table', () => {
   it('mq-add exports its codes from the one source', () => {
     const used = [EXIT_USAGE, EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, EXIT_IDEAS_CHECK, EXIT_SCRATCH, EXIT_NO_COMMITS, EXIT_LINT, EXIT_NOTE_ONLY, EXIT_DUPLICATE];
     expect([...used].sort((a, b) => a - b)).toEqual(MQ_ADD_CODES.map((c) => c.code).sort((a, b) => a - b));
+  });
+  it('GATE_CODES (75-77) clash with neither the runner table nor the mq-add codes', () => {
+    const others = new Set([...RC_TABLE.map((e) => e.code), ...MQ_ADD_CODES.map((e) => e.code)]);
+    for (const c of GATE_CODES) expect(others.has(c.code), `${c.name}=${String(c.code)}`).toBe(false);
   });
 });

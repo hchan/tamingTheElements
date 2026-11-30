@@ -11,9 +11,9 @@ import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 import { AGED_FREEZE_REASON, EMPTY_STATUS, RED_FREEZE_MS, SUPERSEDE_PENDING_MS, decide, expireStale, finish, submitted, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
 import { notice } from '../../tools/ci/pc-gate-notify';
-import { isFrozen, isIdeasOnly, mergeIdeaSides, pcRunAfterMerge, postMergeMode } from '../../tools/ci/merge-queue-pure';
-import { EXIT_CONFLICT, EXIT_MARKERS, rcEntry } from '../../tools/ci/mq-rc';
-import { resolveBrief } from '../../tools/ci/mq-runner-pure';
+import { conflictPlan, freezeRefusal, isFrozen, isIdeasOnly, mergeIdeaSides, pcRunAfterMerge, postMergeMode } from '../../tools/ci/merge-queue-pure';
+import { EXIT_CONFLICT, EXIT_MARKERS, EXIT_PC_FROZEN, rcEntry } from '../../tools/ci/mq-rc';
+import { keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueLine, resolveBrief, upgradeToFix } from '../../tools/ci/mq-runner-pure';
 import { rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
 import { notGateCommitLine } from '../../tools/ci/cpu-fallback';
 
@@ -113,7 +113,46 @@ describe('(c) red longer than 90 min freezes', () => {
     expect(isFrozen('/g', () => JSON.stringify({ freeze: { on: true } }))).toBe(true);
     expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(false);
   });
-  it.todo('only --fix merges land under a freeze: merge-queue.ts never refuses a non-fix merge when frozen (postMergeMode only annotates)');
+  it('only --fix merges land under a freeze: a non-fix merge is refused with its own rc', () => {
+    expect(freezeRefusal({ frozen: true, fix: false })).toContain('only --fix merges land');
+    expect(freezeRefusal({ frozen: true, fix: true })).toBeUndefined();
+    expect(freezeRefusal({ frozen: false, fix: false })).toBeUndefined();
+    expect(EXIT_PC_FROZEN).toBe(13);
+    expect(rcMeaning(EXIT_PC_FROZEN)).toContain('frozen');
+    expect(rcEntry(13)?.name).toBe('EXIT_PC_FROZEN');
+  });
+});
+
+describe('(c) runner under a freeze', () => {
+  it('rc 13 keeps the row (like rc 6); other rcs drop it', () => {
+    expect(keepsRow(EXIT_PC_FROZEN)).toBe(true);
+    expect(keepsRow(6)).toBe(true);
+    expect([0, 4, 5, 7, 8, 10].some(keepsRow)).toBe(false);
+  });
+  it('a --fix row is passed --fix; two-field rows (mq-add.sh) still parse as non-fix', () => {
+    expect(parseQueueLine('b\tMerge x (wp)')).toEqual({ branch: 'b', subject: 'Merge x (wp)', fix: false });
+    const fix = parseQueueLine(queueLine('b', 'Merge a\tb', true).trimEnd());
+    expect(fix).toEqual({ branch: 'b', subject: 'Merge a\tb', fix: true });
+    expect(mergeQueueArgs(fix)).toEqual(['pnpm', 'merge:queue', '--fix', 'b', 'Merge a\tb']);
+    expect(mergeQueueArgs(parseQueueLine('b\ts'))).toEqual(['pnpm', 'merge:queue', 'b', 's']);
+    expect(queueLine('b', 's', false)).toBe('b\ts\n');
+  });
+  it('nextRow: head when unfrozen; first fix row when frozen, none when no fix row queued', () => {
+    const rows = ['a\tsa', 'b\tsb\t--fix', 'c\tsc\t--fix'];
+    expect(nextRow(rows, false)).toBe('a\tsa');
+    expect(nextRow(rows, true)).toBe('b\tsb\t--fix');
+    expect(nextRow(['a\tsa'], true)).toBeUndefined();
+    expect(nextRow([], false)).toBeUndefined();
+  });
+  it('upgradeToFix rewrites a queued non-fix row in place; no-op for a fix or missing row', () => {
+    const rows = ['a\tsa', 'b\tsb'];
+    expect(upgradeToFix(rows, 'b', 'sb2')).toEqual(['a\tsa', 'b\tsb2\t--fix']);
+    expect(upgradeToFix(['b\tsb\t--fix'], 'b', 'sb')).toBeUndefined();
+    expect(upgradeToFix(rows, 'z', 's')).toBeUndefined();
+  });
+  it('rc 13 has a resolve-brief reason in the table', () => {
+    expect(rcEntry(13)?.why).toContain('frozen');
+  });
 });
 
 describe('(d) night NOT PUSHED then nightly:diagnose', () => {
@@ -152,7 +191,18 @@ describe('(e) merge-queue conflicts', () => {
     expect(out).toContain('ours line');
     expect(out).toContain('theirs line');
   });
-  it.todo('ledger-only conflict through merge-queue.ts (ready.md / queue.md rows): the union runs inside the IO shell with git, not in a pure function');
+  it('conflictPlan decides the merge-queue conflict outcome and rc without git', () => {
+    const additive = ['docs/REPO-MAP.md', 'src/core/index.ts'];
+    const ok = () => true;
+    expect(conflictPlan({ files: ['ideas/done/a.md'], additive, resolvable: ok })).toEqual({ action: 'ideas-union' });
+    expect(conflictPlan({ files: ['tools/ci/owed-reruns.json'], additive, resolvable: ok })).toEqual({ action: 'ledger' });
+    expect(conflictPlan({ files: ['tools/ci/owed-reruns.json', 'src/a.ts'], additive, resolvable: ok })).toEqual({ action: 'abort', rc: EXIT_CONFLICT });
+    expect(conflictPlan({ files: ['docs/REPO-MAP.md'], additive, resolvable: ok })).toEqual({ action: 'additive', files: ['docs/REPO-MAP.md'] });
+    expect(conflictPlan({ files: ['docs/REPO-MAP.md'], additive, resolvable: () => false })).toEqual({ action: 'abort', rc: EXIT_CONFLICT });
+    expect(conflictPlan({ files: ['docs/REPO-MAP.md', 'src/a.ts'], additive, resolvable: ok })).toEqual({ action: 'abort', rc: EXIT_CONFLICT });
+    expect(conflictPlan({ files: [], additive, resolvable: ok })).toEqual({ action: 'abort', rc: EXIT_CONFLICT });
+    expect(conflictPlan({ files: ['ideas/a.md', 'src/a.ts'], additive, resolvable: ok })).toEqual({ action: 'abort', rc: EXIT_CONFLICT });
+  });
 });
 
 describe('(f) fallback gate label vs TTE_REQUIRE_FULL_GATE', () => {

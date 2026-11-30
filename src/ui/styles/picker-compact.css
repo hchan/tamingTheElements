@@ -78,8 +78,8 @@
     padding: 2px 9px;
     font-size: 0.82em;
   }
-  /* picker-bar-overshoot-remaining-11px (UNVERIFIED): the heading above (1.7em, 0.15em margins) cost the last 13 px at 1280x720. */
-  /* picker-bar-partner-slot-static (UNVERIFIED): the two-row option grid (8ff04072c) kept 36 px segments and pushed the 2v2 partner slot 33 px under the bar at 1280x720. */
+  /* picker-bar-overshoot-remaining-11px (verified on PC 2026-11-30): the heading above (1.7em, 0.15em margins) cost the last 13 px at 1280x720. */
+  /* picker-bar-partner-slot-static (verified on PC 2026-11-30): the two-row option grid (8ff04072c) kept 36 px segments and pushed the 2v2 partner slot 33 px under the bar at 1280x720. */
   #menu #arcadePick .vsOptGrid {
     gap: 0 1em;
   }

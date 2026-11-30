@@ -4,11 +4,11 @@ import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readStatus } from './nightly-e2e';
 import {
-  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures,
+  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
   GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
-import { errTails, FIX_WT, MERGE_WT, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
+import { errTails, FIX_WT, MERGE_WT, pcRetryEnv, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
 import type { Env, FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, readPushStatus } from './nightly-push';
 import { unrecordedFailures } from './nightly-status';
@@ -75,7 +75,8 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
     return 0;
   }
   const prior = readFixStatus(d.statusDir);
-  if (!dry && prior?.sha === st.sha && !prepOnlyFailure(prior)) {
+  const resumable = opts.resumeNight === true && prior !== undefined && !prior.pushed && !prior.pushedSha && d.now().getTime() - new Date(prior.finishedAt).getTime() < LOCK_STALE_MS;
+  if (!dry && prior?.sha === st.sha && !prepOnlyFailure(prior) && !resumable) {
     d.out(`nightly:fix: ${st.sha.slice(0, 7)} was already handled (see nightly:status)\n`);
     return 0;
   }
@@ -173,7 +174,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
   rmSync(retryJson, { force: true });
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
-  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), { ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson });
+  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
   let retry: RetryOutcome;
   if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
   else {

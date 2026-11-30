@@ -10,7 +10,7 @@ import type { LaneName } from './pc-job';
 export type { LaneName };
 
 export type PcView =
-  | { state: 'up' | 'busy'; why?: 'load' | 'ram'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
+  | { state: 'up' | 'busy'; why?: 'load' | 'ram' | 'detail'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
   | { state: 'down'; why: 'unreachable' | 'timeout' | 'wsl' }
   | { state: 'broken'; why: 'frames' | 'disk' | 'clone' };
 
@@ -31,7 +31,7 @@ export interface Ask {
   policy: Policy;
   /** TTE_ALLOW_MAC_E2E=1: lifts the short-only limit. */
   allowMac: boolean;
-  /** TTE_E2E_PC_ONLY=1 or --pc-only: never the Mac; a down PC is waited for (up to pcWaitMaxSec), then the PC exit code is the result. */
+  /** TTE_E2E_PC_ONLY=1 or --pc-only: never the Mac; a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set (the router sets pcWaitMaxSec from it), and a stop while down gives 94, not 130. */
   pcOnly?: boolean;
 }
 
@@ -132,6 +132,7 @@ function byProbe(ask: Ask, view: PcView, h: History, macLoad: number | undefined
     if (waitedSec < limits.pcBusyWaitSec) return { do: 'wait', sec: Math.min(BUSY_POLL_SEC, limits.pcBusyWaitSec - waitedSec), why };
     return macStep(why, macLoad, waitedSec - limits.pcBusyWaitSec, limits);
   }
+  if (view.state === 'down' && !ask.allowMac && !(policy === 'wait' && waitedSec < limits.pcWaitMaxSec)) return failStep(94, why);
   if (canMac) return macStep(why, macLoad, waitedSec, limits);
   if (policy === 'wait' && view.state === 'down' && waitedSec < limits.pcWaitMaxSec) {
     return { do: 'wait', sec: Math.min(limits.pollSec, limits.pcWaitMaxSec - waitedSec), why };
@@ -154,6 +155,7 @@ function afterPc(ask: Ask, view: PcView, h: History, last: LastRun, macLoad: num
     case 255:
       return h.reattached ? toMac('ssh given up') : { do: 'pc', lane: ask.lane, attach: true };
     case 94:
+      return ask.allowMac ? toMac('PC exit 94') : failStep(94, 'PC down (final, no Mac fallback)');
     case 95:
       return toMac(`PC exit ${String(x)}`);
     case 96:

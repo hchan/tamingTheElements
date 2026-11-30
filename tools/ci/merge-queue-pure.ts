@@ -9,7 +9,7 @@ import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions }
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
 export { EXIT_MERGE_LOCKED };
@@ -76,6 +76,22 @@ export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolea
   return { mode: 'optimistic', reason: [...extra, lane].join('; ') };
 }
 
+/** Under a PC gate freeze only `--fix` merges land (coordinator-loop rule 5); returns the refusal text for any other merge, undefined when allowed. */
+export function freezeRefusal(i: { frozen: boolean; fix: boolean }): string | undefined {
+  if (!i.frozen || i.fix) return undefined;
+  return `merge:queue: refusing to merge: the PC gate is frozen and only --fix merges land under a freeze (rc ${String(EXIT_PC_FROZEN)}). Re-run with --fix for a fix, or wait for the freeze to lift; the branch is untouched.`;
+}
+
+/** Decision for a failed `git merge`: how to resolve the conflicted `files` (ideas-only union, additive ledgers) or abort with rc. `resolvable(f)` says whether additive file `f` has only additive hunks. */
+export type ConflictPlan = { action: 'ideas-union' } | { action: 'ledger' } | { action: 'additive'; files: string[] } | { action: 'abort'; rc: number };
+export function conflictPlan(i: { files: readonly string[]; additive: readonly string[]; resolvable: (f: string) => boolean }): ConflictPlan {
+  if (isIdeasOnly(i.files)) return { action: 'ideas-union' };
+  if (i.files.length === 1 && i.files[0] === OWED_LEDGER) return { action: 'ledger' };
+  const hard = i.files.filter((f) => !i.additive.includes(f));
+  if (hard.length > 0 || i.files.length === 0 || !i.files.every(i.resolvable)) return { action: 'abort', rc: EXIT_CONFLICT };
+  return { action: 'additive', files: [...i.files] };
+}
+
 export const noLaptopGatesOn = (repoRoot: string): boolean => existsSync(join(repoRoot, NO_LAPTOP_GATES_FLAG));
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));
@@ -117,6 +133,11 @@ export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[
   [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
   [/^src\//, ['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']],
   [/^docs\/REPO-MAP\.md$/, ['tests/repo/repo-map.test.ts']],
+  // Metadata edits that reached main red four times on 2026-11-30 (ideas links/status, durations canonical form, ledger count); the four files run in about 2.5 s.
+  [/^ideas\//, ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts']],
+  [/^tools\/ci\/e2e-durations(\.json|\.ts)$/, ['tests/repo/touched-specs.test.ts']],
+  [/^tests\/e2e\/.*\.spec\.ts$/, ['tests/repo/touched-specs.test.ts']],
+  [/^tools\/ci\/owed-reruns(\.json|\.ts)$/, ['tests/repo/owed-reruns.test.ts']],
 ];
 
 export function ratchetTestsFor(changed: readonly string[]): string[] {
@@ -124,6 +145,16 @@ export function ratchetTestsFor(changed: readonly string[]): string[] {
   for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
   return [...out];
 }
+
+/** True for the cheap-check ratchet step (`pnpm exec vitest run --project repo ...`). */
+export const isRatchetStep = (cmd: readonly string[]): boolean => cmd.includes('vitest') && cmd.includes('--project') && cmd.includes('repo');
+
+/** Untracked files the ratchets read from disk (ideas/, tests/e2e/); a clean parent worktree lacks them, so a ratchet failure with any present is not proof of a new red. */
+export const untrackedRatchetInputs = (untracked: readonly string[]): string[] => untracked.filter((p) => p.startsWith('ideas/') || p.startsWith('tests/e2e/'));
+
+/** Keep-and-warn (not revert) only when the failed step is the ratchet step and its output names an untracked ratchet input (the clean parent lacks that file); returns those files, or [] when the verdict stands (an unrelated red still reverts). */
+export const ratchetUntrackedKeep = (failedCmd: readonly string[], untracked: readonly string[], output: string): string[] =>
+  isRatchetStep(failedCmd) ? untrackedRatchetInputs(untracked).filter((p) => output.includes(p)) : [];
 
 /** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
 export const CHEAP_CHECK_LOAD_CAP = 28;

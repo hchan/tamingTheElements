@@ -153,7 +153,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
     }
   }
   if (cmd === 'report') return report(d);
-  if (cmd === 'run' || cmd === undefined) return fix(d, dry);
+  if (cmd === 'run' || cmd === undefined) return fix(d, dry, args.includes('--resume-night') ? { resumeNight: true } : {});
   d.err('usage: nightly-fix.ts [run|collect-and-fix|report] [--dry-run]\n');
   return 2;
 }

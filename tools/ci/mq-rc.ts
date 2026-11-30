@@ -19,6 +19,8 @@ export const EXIT_DELETED_TESTS = 9;
 export const EXIT_INVALID_JSON = 10;
 export const EXIT_HEAD_NOT_MAIN = 11;
 export const EXIT_GATE_TIMEOUT = 12;
+/** Refused before any merge: the PC gate is frozen and the merge is not `--fix` (only --fix merges land under a freeze). */
+export const EXIT_PC_FROZEN = 13;
 
 export interface RcEntry { code: number; name: string; meaning: string; why?: string }
 
@@ -36,12 +38,13 @@ export const RC_TABLE: readonly RcEntry[] = [
   { code: EXIT_INVALID_JSON, name: 'EXIT_INVALID_JSON', meaning: 'invalid JSON (main reset)', why: 'merge reset: invalid JSON in a changed ledger' },
   { code: EXIT_HEAD_NOT_MAIN, name: 'EXIT_HEAD_NOT_MAIN', meaning: 'main checkout not on main' },
   { code: EXIT_GATE_TIMEOUT, name: 'EXIT_GATE_TIMEOUT', meaning: 'gate held main (timed out)' },
+  { code: EXIT_PC_FROZEN, name: 'EXIT_PC_FROZEN', meaning: 'PC gate frozen (only --fix merges land)', why: 'merge refused: PC gate frozen and the row is not --fix (requeue with --fix or wait)' },
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);
 
 /**
- * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-12)
+ * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-13)
  * or the wait codes 124/125; before 2026-11-30 they were 2-6 and clashed with the runner's conflict/markers/merge-lock codes.
  */
 export const MQ_ADD_USAGE = 64;
@@ -64,4 +67,15 @@ export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
   { code: MQ_ADD_LINT, name: 'MQ_ADD_LINT' },
   { code: MQ_ADD_NOTE_ONLY, name: 'MQ_ADD_NOTE_ONLY' },
   { code: MQ_ADD_DUPLICATE, name: 'MQ_ADD_DUPLICATE' },
+];
+
+/**
+ * Gate-level codes outside the runner table (cpu-slot.ts owns 75 timeout and 76 cancelled). 77: the cpu-slot targeted fallback
+ * passed while TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): NOT a full gate:commit, so never a pass.
+ */
+export const GATE_CPU_FALLBACK_NOT_FULL = 77;
+export const GATE_CODES: readonly { code: number; name: string }[] = [
+  { code: 75, name: 'EXIT_CPU_SLOT_TIMEOUT' },
+  { code: 76, name: 'EXIT_CPU_SLOT_CANCELLED' },
+  { code: GATE_CPU_FALLBACK_NOT_FULL, name: 'GATE_CPU_FALLBACK_NOT_FULL' },
 ];

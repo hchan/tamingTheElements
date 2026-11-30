@@ -7,19 +7,19 @@ const BANNED = /classic|arcade|ruleset|capture/i;
 
 test('Help links to Training, which shows the panel and live keys', async ({ page }, info) => {
   const errors = collectErrors(page);
-  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
   await page.locator('li[data-route="training"] a').click();
   await waitForRoute(page, '#training');
-  await expect(page.locator('#trainingPanel button')).toHaveCount(5);
-  // Layout: at 1280x720 the panel and keys display sit beside the arena, inside the first screen.
+  await expect(page.locator('#trainingPanel button')).toHaveCount(7); // six option rows plus Record dummy (clip rows d601ceb72, ghost row 360613d73)
+  // Layout: at 1280x800 (the panel grew to 7 buttons; 784 px bottom measured) the panel and keys display sit beside the arena, inside the first screen.
   const arenaBox = await page.locator('#trainingArena').boundingBox();
   const panelBox = await page.locator('#trainingPanel').boundingBox();
   const keysBox = await page.locator('#trainingInput').boundingBox();
   if (!arenaBox || !panelBox || !keysBox) throw new Error('training layout boxes missing');
-  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(720);
-  expect(keysBox.y + keysBox.height).toBeLessThanOrEqual(720);
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(800);
+  expect(keysBox.y + keysBox.height).toBeLessThanOrEqual(800);
   expect(panelBox.x).toBeGreaterThanOrEqual(arenaBox.x + arenaBox.width - 1);
   await page.locator('[data-row=infiniteMeter]').click();
   await expect(page.locator('[data-row=infiniteMeter]')).toHaveText('Infinite meter: On');

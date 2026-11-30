@@ -32,6 +32,7 @@ export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false
       : 'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
+    'Last action: write `.scratch/builder-result.txt` with `corepack pnpm exec tsx tools/ci/builder-result.ts --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <gate output> --exit <n> [--e2e <line>] [--followups a,b]`; the coordinator reads it instead of the transcript.',
     'Report: ONE final report only (branch, sha, results, follow-ups as idea files).',
   ].join('\n');
 }

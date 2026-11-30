@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LANES } from '../../tools/ci/pc-job';
 import { cacheFile, formatProbe, main, noteExit, parseProbe, probe, probeExit, probeScript, readCache, writeCache, type Probe } from '../../tools/ci/pc-probe';
 import type { Remote } from '../../tools/ci/pc-remote';
+import { decide } from '../../tools/ci/pc-decide';
+import { skipReason } from '../../tools/ci/nightly-flake';
+import { pcDownVerdict } from '../../tools/ci/gate-pc-down';
 
 const FAKE = resolve('tests/repo/fixtures/fake-ssh.sh');
 const ALIAS = 'secret-pc-alias';
@@ -27,7 +30,7 @@ beforeEach(() => {
   process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
-  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
+  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_FAIL_FIRST', 'FAKE_SSH_SLEEP_BASH', 'FAKE_SSH_STDERR', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
   remote = { alias: ALIAS, distro: 'Ubuntu', ssh: FAKE };
 });
 afterEach(() => {
@@ -153,22 +156,65 @@ describe('probeScript', () => {
 
 describe('probe (fake ssh)', () => {
   const calls = (): number => (existsSync(join(root, 'calls.log')) ? readFileSync(join(root, 'calls.log'), 'utf8').trim().split('\n').length : 0);
-  it('runs the script in one call and hashes the alias', async () => {
+  it('a hanging detail script does not make the PC down: the small reach call decides up', async () => {
+    mkClones();
+    process.env['FAKE_SSH_SLEEP_BASH'] = '5';
+    const t0 = Date.now();
+    const p = await probe(remote, { detailMs: 500 });
+    // Reachable (not down) but unmeasured: conservative busy, all short/full lanes busy.
+    expect(p).toMatchObject({ state: 'busy', why: 'detail', detail: 'unavailable', lanes: { short: 'busy', full: 'busy' } });
+    expect(probeExit(p)).toBe(0);
+    expect(formatProbe(p)).toContain('detail unavailable');
+    expect(Date.now() - t0).toBeLessThan(4000);
+    // Effect: nightly-flake skips, the router holds a short ask instead of going straight to the PC, gate-pc-down does not call it down.
+    expect(skipReason(p)).toMatch(/busy/);
+    const step = decide({ kind: 'smoke', tests: 20, lane: 'short', laneForced: false, pc: false, detach: false, policy: 'mac', allowMac: false }, p, { pcAttempts: 0, macAttempts: 0 }, 1, 0);
+    expect(step.do).not.toBe('pc');
+    expect(pcDownVerdict(p)).toBeUndefined();
+    // It is cached only briefly, like a down.
+    const f = join(root, 'c3.json');
+    writeCache(f, p);
+    expect(readCache(f, p.at + 20_000, 60)).toBeUndefined();
+  });
+  it('with --frames, an unavailable detail is not reported as up (the frames check never ran)', async () => {
+    mkClones();
+    process.env['FAKE_SSH_SLEEP_BASH'] = '5';
+    const p = await probe(remote, { frames: true, detailMs: 500 });
+    expect(p).toMatchObject({ state: 'broken', why: 'frames', detail: 'unavailable' });
+    expect(probeExit(p)).toBe(96);
+  });
+  it('a down verdict names the phase and an ssh error category, never the alias', async () => {
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection reset by peer (${ALIAS})`;
+    const p = await probe(remote);
+    expect(p).toMatchObject({ state: 'down', phase: 'reach', err: 'reset' });
+    expect(formatProbe(p)).toContain('reset');
+    expect(JSON.stringify(p)).not.toContain(ALIAS);
+  });
+  it('reach call first, then the detail script, and hashes the alias', async () => {
     mkClones();
     const p = await probe(remote);
     expect(p.state === 'up' || p.state === 'busy').toBe(true);
-    expect(calls()).toBe(1);
+    expect(calls()).toBe(2);
     expect(p.key).toMatch(/^[0-9a-f]{12}$/);
     expect(JSON.stringify(p)).not.toContain(ALIAS);
   });
-  it('retries once when ssh fails, then reports unreachable', async () => {
+  it('retries twice more when ssh fails, then reports unreachable with the attempt count', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     const p = await probe(remote);
-    expect(p).toMatchObject({ state: 'down', why: 'unreachable' });
-    expect(calls()).toBe(2);
+    expect(p).toMatchObject({ state: 'down', why: 'unreachable', tries: 3 });
+    expect(formatProbe(p)).toContain('after 3 tries');
+    expect(calls()).toBe(3);
     rmSync(join(root, 'calls.log'));
     await probe(remote, { tries: 1 });
     expect(calls()).toBe(1);
+  });
+  it('a transient ssh reset on the first two tries does not make the PC down', async () => {
+    mkClones();
+    process.env['FAKE_SSH_FAIL_FIRST'] = '2';
+    const p = await probe(remote);
+    expect(p.state === 'up' || p.state === 'busy').toBe(true);
+    expect(calls()).toBe(4); // 2 failed reach tries, the third reaches, then the detail script
   });
   it('gives up at the time limit', async () => {
     process.env['FAKE_SSH_SLEEP'] = '3';
@@ -187,6 +233,10 @@ describe('probe (fake ssh)', () => {
 });
 
 describe('cache', () => {
+  it('the unreachable flag is short-lived (one failed probe must not block builders for 10 minutes)', async () => {
+    const { FLAG_TTL_SEC } = await import('../../tools/ci/pc-flag');
+    expect(FLAG_TTL_SEC).toBeLessThanOrEqual(120);
+  });
   const up = (at: number, key?: string): Probe => ({ state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at, ...(key ? { key } : {}) });
   it('honours the TTL and the alias hash, and writes atomically', () => {
     const f = join(root, 'sub', 'c.json');
@@ -199,6 +249,14 @@ describe('cache', () => {
     expect(readCache(f, 1000, 60, 'other')).toBeUndefined();
     writeFileSync(f, '{not json');
     expect(readCache(f, 1000, 60)).toBeUndefined();
+  });
+  it('a cached down expires fast (one failed probe never poisons the cache), an up keeps the full TTL', () => {
+    const f = join(root, 'c2.json');
+    writeCache(f, { state: 'down', why: 'timeout', at: 1000 });
+    expect(readCache(f, 1000 + 10_000, 60)?.state).toBe('down');
+    expect(readCache(f, 1000 + 20_000, 60)).toBeUndefined();
+    writeCache(f, { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false, at: 1000 });
+    expect(readCache(f, 1000 + 59_000, 60)?.state).toBe('up');
   });
   it('noteExit records what an attempt learned', () => {
     const f = join(root, 'c.json');
@@ -246,7 +304,7 @@ describe('pc:probe CLI', () => {
     const o2 = sink();
     expect(await main([], env(), repo, o2)).toBe(c1);
     expect(o2.text()).toContain('[cached]');
-    expect(readFileSync(join(root, 'ssh.log'), 'utf8').trim().split('\n')).toHaveLength(1);
+    expect(readFileSync(join(root, 'ssh.log'), 'utf8').trim().split('\n')).toHaveLength(2); // reach + detail, none for the cached answer
     for (const t of [o1.text(), o2.text(), readFileSync(join(repo, '.git/tte-pc-probe.json'), 'utf8')]) expect(t).not.toContain(ALIAS);
   });
   it('--json prints the view without the alias hash; down exits 94', async () => {

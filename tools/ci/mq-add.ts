@@ -18,7 +18,7 @@ import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_USAGE } from './mq-rc';
 import { statusFileName, statusText, zeroAheadStatus, type ZeroAheadFacts } from './mq-status-pure';
-import { skipLine } from './mq-runner-pure';
+import { queueLine, skipLine, upgradeToFix } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
 export const EXIT_SCRATCH = MQ_ADD_SCRATCH;
@@ -101,7 +101,7 @@ export interface MqDeps {
   writeStatus?: (branch: string, text: string) => void;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
-  enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
+  enqueueAndWait?: (branch: string, subject: string, timeoutMs: number, fix?: boolean) => { rc: number; line: string } | undefined;
 }
 
 export function mqAdd(a: MqAddArgs, d: MqDeps): number {
@@ -166,7 +166,7 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   if (qlen !== undefined) d.log(`queue length ${String(qlen)}`);
   let rc: number;
   if (a.wait && d.enqueueAndWait) {
-    const r = d.enqueueAndWait(a.branch, a.subject, a.waitMin * 60000);
+    const r = d.enqueueAndWait(a.branch, a.subject, a.waitMin * 60000, a.passthrough.includes('--fix'));
     if (!r) {
       d.log(`timeout waiting ${String(a.waitMin)} min for ${a.branch}; still queued`);
       return EXIT_WAIT_TIMEOUT;
@@ -233,16 +233,19 @@ const real: MqDeps = {
     writeFileSync(join(dir, statusFileName(b)), text);
   },
   log: (l) => { console.log(l); },
-  enqueueAndWait: (branch, subject, timeoutMs) => {
+  enqueueAndWait: (branch, subject, timeoutMs, fix) => {
     const dir = join(homedir(), 'claudetmp');
     const queue = join(dir, 'mq.queue');
     const logFile = join(dir, RUNNER_LOG);
     const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');
     const sleepBuf = new Int32Array(new SharedArrayBuffer(4));
     const deps = { readLog: () => read(logFile), now: () => Date.now(), sleep: (ms: number) => { Atomics.wait(sleepBuf, 0, 0, ms); } };
-    const queued = read(queue).split('\n').some((l) => l.split('\t')[0] === branch);
+    const cur = read(queue).split('\n').filter(Boolean);
+    const queued = cur.some((l) => l.split('\t')[0] === branch);
     const startLen = read(logFile).length;
-    if (!queued) appendFileSync(queue, `${branch}\t${subject}\n`);
+    const up = fix === true ? upgradeToFix(cur, branch, subject) : undefined;
+    if (up) writeFileSync(queue, up.map((l) => `${l}\n`).join(''));
+    if (!queued) appendFileSync(queue, queueLine(branch, subject, fix === true));
     return waitForResult(branch, timeoutMs, deps, 5000, startLen);
   },
 };

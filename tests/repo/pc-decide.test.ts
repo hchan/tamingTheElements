@@ -17,13 +17,13 @@ describe('probe-state table', () => {
   it.each<[string, Ask, PcView, number, number, string]>([
     ['up -> pc short', ask(), live(), 0, 0, 'pc short'],
     ['up, full ask -> pc full', ask({ kind: 'run', lane: 'full', tests: 300 }), live(), 0, 0, 'pc full'],
-    ['down, short -> mac', ask(), down, 1, 0, 'mac'],
+    ['down, short -> fail 94', ask(), down, 1, 0, 'fail 94'],
     ['down, full suite -> fail 94', ask({ kind: 'run', lane: 'full', tests: 300 }), down, 1, 0, 'fail 94'],
     ['down, flake -> fail 94', ask({ kind: 'flake' }), down, 1, 0, 'fail 94'],
     ['down, --pc -> fail 94', ask({ pc: true }), down, 1, 0, 'fail 94'],
     ['down, --pc-detach -> fail 94', ask({ detach: true }), down, 1, 0, 'fail 94'],
     ['down, 151 tests -> fail 94', ask({ tests: 151 }), down, 1, 0, 'fail 94'],
-    ['down, 150 tests -> mac', ask({ tests: 150 }), down, 1, 0, 'mac'],
+    ['down, 150 tests -> fail 94', ask({ tests: 150 }), down, 1, 0, 'fail 94'],
     ['down, unknown count -> fail 94', ask({ tests: undefined }), down, 1, 0, 'fail 94'],
     ['down, policy fail -> fail 94', ask({ policy: 'fail' }), down, 1, 0, 'fail 94'],
     ['down, policy wait -> wait', ask({ policy: 'wait' }), down, 1, 0, 'wait'],
@@ -64,17 +64,17 @@ describe('probe-state table', () => {
 
 describe('Mac load guard', () => {
   it('runs at load 14, waits above it, polls every 2 minutes', () => {
-    expect(kind(decide(ask(), down, none, 14, 0))).toBe('mac');
-    const w = decide(ask(), down, none, 14.1, 0);
+    expect(kind(decide(ask({ allowMac: true }), down, none, 14, 0))).toBe('mac');
+    const w = decide(ask({ allowMac: true }), down, none, 14.1, 0);
     expect(w).toMatchObject({ do: 'wait', sec: 120 });
   });
   it('gives up with exit 89 after 900 s', () => {
-    expect(decide(ask(), down, none, 20, 800)).toMatchObject({ do: 'wait', sec: 100 });
-    expect(decide(ask(), down, none, 20, 900)).toMatchObject({ do: 'fail', code: 89 });
+    expect(decide(ask({ allowMac: true }), down, none, 20, 800)).toMatchObject({ do: 'wait', sec: 100 });
+    expect(decide(ask({ allowMac: true }), down, none, 20, 900)).toMatchObject({ do: 'fail', code: 89 });
   });
   it('the guard also applies after a PC exit', () => {
-    expect(kind(decide(ask(), down, after(pcExit(94)), 20, 0))).toBe('wait');
-    expect(kind(decide(ask(), down, after(pcExit(94)), 3, 0))).toBe('mac');
+    expect(kind(decide(ask({ allowMac: true }), down, after(pcExit(94)), 20, 0))).toBe('wait');
+    expect(kind(decide(ask({ allowMac: true }), down, after(pcExit(94)), 3, 0))).toBe('mac');
   });
   it('a busy PC fallback counts the guard wait from the end of the busy wait', () => {
     expect(kind(decide(ask(), busy, none, 20, 600))).toBe('wait');
@@ -93,7 +93,7 @@ describe('after-PC-exit table', () => {
     ['93 lost, PC down -> mac', pcExit(93), down, 'mac'],
     ['93 memory guard final', pcExit(93, { stage: 'memory' }), live(), 'fail 93'],
     ['255 -> attach', pcExit(255), live(), 'attach'],
-    ['94 -> mac', pcExit(94), down, 'mac'],
+    ['94 -> fail 94 (no Mac)', pcExit(94), down, 'fail 94'],
     ['95 -> mac', pcExit(95), busy, 'mac'],
     ['96 -> mac', pcExit(96), frames, 'mac'],
     ['92 -> retry pc', pcExit(92), live(), 'pc short'],
