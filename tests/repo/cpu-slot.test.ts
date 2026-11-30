@@ -3,12 +3,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, type SlotWait } from '../../tools/ci/cpu-slot';
+import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
+import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
+import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 
 let root: string;
 let t = Date.now();
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-')); });
-afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+// Hermetic: the real probe reads this checkout's branch (merged or stale branches would cancel the main() tests).
+beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
+afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 
 const wait = (over: Partial<SlotWait> = {}): SlotWait => {
   t = Date.now();
@@ -144,6 +148,37 @@ describe('cpu-slot', () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
     const env = { TTE_CPU_FALLBACK_CMD: '', TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30' };
     expect(await main(node('process.exit(0)'), env)).toBe(75);
+  });
+
+  it('a waiting gate is dropped (CANCELLED, no run) once its branch is merged or queued; keeps waiting otherwise', async () => {
+    await acquireSlot(wait(), 'a');
+    const reasons: (string | undefined)[] = [undefined, undefined, 'branch x is already merged into main'];
+    const seen: string[] = [];
+    const got = await acquireSlot(wait({ timeoutMs: 100_000, cancel: () => reasons.shift(), onCancel: (r) => seen.push(r) }), 'b');
+    expect(got).toBe(CANCELLED);
+    expect(reasons).toEqual([]);
+    expect(seen).toEqual(['branch x is already merged into main']);
+    expect(lockHolder({ root }, 'cpu-slot-1')?.pid).toBe(process.pid);
+  });
+
+  it('main exits 76 without running the command when cancel fires', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
+    const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '100000' };
+    vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => 'branch x is already in the merge queue');
+    expect(await main(node('process.exit(0)'), env)).toBe(EXIT_CPU_SLOT_CANCELLED);
+  });
+
+  it('cancelReason: merged (not at main tip) or queued cancels; main, tip, done rows and the queue caller do not', () => {
+    const base = { branch: 'b', headSha: 'h', mainSha: 'm', headInMain: false, queueText: '', isQueueCaller: false };
+    const row = (done: boolean): string => `- [${done ? 'x' : ' '}] b | id | risk:normal | wt:/w | head:h | gate:none | added:t\n`;
+    expect(cancelReason(base)).toBeUndefined();
+    expect(cancelReason({ ...base, headInMain: true })).toContain('merged');
+    expect(cancelReason({ ...base, headInMain: true, headSha: 'm' })).toBeUndefined();
+    expect(cancelReason({ ...base, queueText: row(false) })).toContain('merge queue');
+    expect(cancelReason({ ...base, queueText: row(true) })).toBeUndefined();
+    expect(cancelReason({ ...base, queueText: row(false), isQueueCaller: true })).toBeUndefined();
+    expect(cancelReason({ ...base, branch: 'main', headInMain: true })).toBeUndefined();
+    expect(cancelReason({ ...base, branch: '', headInMain: true })).toBeUndefined();
   });
 
   it('exit 75 documents the manual fallback', () => {
