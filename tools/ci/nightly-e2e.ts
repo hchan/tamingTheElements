@@ -184,7 +184,9 @@ export function collect(d: Deps): number {
 }
 
 function verdictLineOf(d: Deps): string {
-  const git = (...a: string[]): RunResult => d.run('git', a, d.repo, d.env);
+  const git = (...a: string[]): RunResult => {
+    try { return d.run('git', a, d.repo, d.env); } catch { return { code: 1, stdout: '', stderr: '' }; } // a fake or broken runner only drops the git facts
+  };
   let lines: string[] = [];
   try { lines = readFileSync(historyPath(d.statusDir), 'utf8').split('\n').filter(Boolean); } catch { /* no history yet */ }
   const green = lastCleanRun(lines, '')?.sha;
