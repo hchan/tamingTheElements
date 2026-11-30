@@ -14,6 +14,14 @@ export const CTL = 'tte-jobs/bin/ctl.py';
 export const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
 export const FINAL = new Set(['done', 'failed', 'cancelled', 'lost']);
 
+/** Exit code for a finished raw job. A failed job with no numeric rc died without reporting (infra fault): 93 (lost), never 1 (red). */
+export function finalExit(state: string, rc: unknown): number {
+  if (state === 'lost') return EXIT.lost;
+  if (state === 'cancelled') return 130;
+  if (typeof rc === 'number') return rc;
+  return state === 'done' ? 0 : EXIT.lost;
+}
+
 export type Env = Record<string, string | undefined>;
 export type Reply = Record<string, unknown> & { proto?: number };
 export type Ctx = { remote: Remote; owner: string; token: string; admin?: string; env: Env; cwd: string; out: NodeJS.WritableStream; err: NodeJS.WritableStream };
@@ -166,10 +174,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           offset = Number(r['offset'] ?? offset);
           const state = String(r['state']);
           if (FINAL.has(state)) {
-            const rc = r['rc'];
-            if (state === 'lost') return EXIT.lost;
-            if (state === 'cancelled') return 130;
-            return typeof rc === 'number' ? rc : state === 'done' ? 0 : 1;
+            return finalExit(state, r['rc']);
           }
           await new Promise((res) => setTimeout(res, poll));
         }
