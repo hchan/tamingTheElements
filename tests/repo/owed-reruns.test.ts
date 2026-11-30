@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { listOwed, loadOwed, markDone, parseOwed } from '../../tools/ci/owed-reruns';
+import { listOwed, loadOwed, markDone, parseOwed, removeOwed } from '../../tools/ci/owed-reruns';
 
 describe('owed-reruns ledger', () => {
   it('the committed ledger parses, has no duplicate spec and may be empty', () => {
@@ -23,5 +23,11 @@ describe('owed-reruns ledger', () => {
     expect(listOwed(after).length).toBe(listOwed(e).length - 1);
     expect(listOwed(after).some((x) => x.spec === spec)).toBe(false);
     expect(() => markDone(e, 'nope')).toThrow();
+  });
+  it('removeOwed drops one entry and throws on an unknown spec', () => {
+    const row = { reason: 'r', addedBy: 'a', added: '2026-11-30', status: 'owed' };
+    const e = parseOwed({ entries: [{ ...row, spec: 'a' }, { ...row, spec: 'b' }] });
+    expect(removeOwed(e, 'a').map((x) => x.spec)).toEqual(['b']);
+    expect(() => removeOwed(e, 'zzz')).toThrow();
   });
 });
