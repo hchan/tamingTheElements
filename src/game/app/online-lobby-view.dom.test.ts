@@ -45,6 +45,22 @@ describe('createLobbyView render', () => {
     expect(h.join).toHaveBeenCalledWith('BBBB');
   });
 
+  it('marks the row being joined and sets aria-busy on the list only while joining', () => {
+    const v = createLobbyView(handlers());
+    const rows = [row('AAAA', 0, 3), row('BBBB', 3, 3)];
+    v.render(live({ rows }));
+    const list = v.root.querySelector('#lobbyList');
+    expect(list?.getAttribute('aria-busy')).toBe('false');
+    expect(v.root.querySelectorAll('.onlineLobbyJoining').length).toBe(0);
+    v.render(live({ rows, joining: 'BBBB' }));
+    expect(list?.getAttribute('aria-busy')).toBe('true');
+    const marked = v.root.querySelectorAll('.onlineLobbyJoining');
+    expect(marked.length).toBe(1);
+    expect(marked[0]?.querySelector('button')?.dataset['code']).toBe('BBBB');
+    v.render(live({ rows }));
+    expect(v.root.querySelectorAll('.onlineLobbyJoining').length).toBe(0);
+  });
+
   it('marks the panel long from LOBBY_LONG_ROWS rows and clears the mark when the list shrinks', () => {
     const v = createLobbyView(handlers());
     const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`R${String(i)}AA`, 0, 3));

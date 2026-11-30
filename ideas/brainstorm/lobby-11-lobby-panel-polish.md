@@ -37,3 +37,7 @@ Router run blocked, not verified: PC unreachable (ssh closed by host), exit 94, 
 ## Progress (2026-11-30, branch lobby-panel-tab-wrap-dom)
 
 Done: focus order / Tab wrap. The panel is a plain section of the Online screen with no Back button of its own and is not a focus trap, so there is no wrap to add; dom tests in online-lobby-view.dom.test.ts pin tab order (Join rows in list order, then Host or Cancel; hidden and disabled controls skipped; no tabindex; no Tab key handler swallows the key). View unchanged, test passed on first run. Still open: private-game share code, lobby-06 stale styling.
+
+## Progress (2026-11-30, branch lobby-11-lobby-panel-polish)
+
+Done: the row being joined gets class `onlineLobbyJoining` and the list `aria-busy` while joining; list scrolls (max-height 40vh), row dividers, dimmed disabled Join; dom test. Lobby-06 stale rows are filtered out of the list by lobby-state already, so no stale styling is needed. Screenshot owed (PC was unreachable, not verified visually). Still open: private-game share code.
