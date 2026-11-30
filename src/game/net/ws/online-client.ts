@@ -1,9 +1,10 @@
 import { cleanRoomCode } from '../relay';
+import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, hello, ok } from './online-handshake';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
 import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
 import { ResultPoll } from './result-poll';
-import { WebSocketTransport, type SocketLike } from './transport';
-import { DEFAULT_RESTING_SEC, type FetchResponseLike, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
+import { WebSocketTransport } from './transport';
+import { DEFAULT_RESTING_SEC, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
 import { decodeLobby, type Lobby } from './lobby-codec';
 import { BINARY_TYPE, gatewayEvent, inboundBytes } from './inbound';
 import { encodeText } from './text-codec';
@@ -13,9 +14,7 @@ import { CHAT_CAP_BIT, CHAT_MAX_BYTES, CHAT_TYPE, validateChatText } from './cha
 import { chatErrorSeq, decodeChat, encodeChat } from './chat-wire';
 
 /** Client of the relay service (docs/ONLINE-PROTOCOL.md section 3, 5, 7; docs/ONLINE-CLIENT.md). Network and clock are injected; nothing here throws. */
-export const PROTOCOL_VERSION = 3;
-/** Error code "relay resting" (`ErrorCode.resting` in src/core/relay/constants.ts; game code cannot import the relay package, a ws-int test pins the two equal). */
-export const RESTING_CODE = 0x000b;
+export { PROTOCOL_VERSION, RESTING_CODE, SESSION_SKEW_MS };
 export const PING_MS = 2000;
 /** [choice] Wait for WELCOME this long. */
 export const HELLO_TIMEOUT_MS = 10_000;
@@ -24,41 +23,13 @@ export const MATCH_GRACE_MS = 10_000;
 export const IDLE_GRACE_MS = 60_000;
 export const BACKOFF_MS = [0, 1000, 2000, 4000] as const;
 export const BACKOFF_MAX_MS = 30_000;
-/** [choice] Clock-skew margin: a cached session counts as expired this long (at most half its life) before the server says so. */
-export const SESSION_SKEW_MS = 60_000;
 
 // Public types and the person-facing texts live in sibling modules; re-exported so imports of this file stay valid.
 export { DEFAULT_RESTING_SEC };
 export type { FetchLike, FetchResponseLike, OnlineDeps, OnlineEvent, OnlineFailure, OnlineResult, WsCtor, WsLike } from './online-types';
-import { restingSec } from './failure-text';
 export { friendlyMessage, restingSec } from './failure-text';
 export { decodeLobby };
 
-const NET: OnlineFailure = { kind: 'network' };
-const fail = (failure: OnlineFailure): { ok: false; failure: OnlineFailure } => ({ ok: false, failure });
-const ok = <T>(value: T): { ok: true; value: T } => ({ ok: true, value });
-const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
-const rec = (v: unknown): Record<string, unknown> => (typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {});
-
-function hello(simVersion: number, resume: number): string {
-  const b = Uint8Array.of(0x01, PROTOCOL_VERSION, 0, 0, 0, 0, 0, 0);
-  const d = new DataView(b.buffer);
-  d.setUint16(2, simVersion);
-  d.setUint32(4, resume >>> 0);
-  return encodeText(b);
-}
-
-/** Keeps one `SocketLike` for the transport across reconnects, so its `seq` counter and reorder state continue (spec section 7). */
-class SocketHub implements SocketLike {
-  cur: WsLike | undefined;
-  readonly onMessage: ((ev: { data: unknown }) => void)[] = [];
-  readonly onClose: (() => void)[] = [];
-  get readyState(): number { return this.cur?.readyState === 1 ? 1 : 3; }
-  send(data: string): void { this.cur?.send(data); }
-  addEventListener(type: 'message' | 'close', listener: ((ev: { data: unknown }) => void) & (() => void)): void {
-    (type === 'message' ? this.onMessage : this.onClose).push(listener);
-  }
-}
 
 type Dialled = { ws: WsLike; sessionId: number; resumed: boolean; caps: number };
 
@@ -79,8 +50,7 @@ export class OnlineClient {
   onChat: (m: ChatIn) => void = () => undefined;
   onChatError: (e: ChatRefused) => void = () => undefined;
   private readonly hub = new SocketHub();
-  private token: { value: string; until: number } | undefined;
-  private restUntil = 0;
+  private readonly http: RelayHttp;
   private resting: OnlineFailure | undefined;
   /** The latest ERROR frame of this connection: the authority for what a following close means (the close code is a hint). */
   private abnormalStreak = 0;
@@ -106,13 +76,15 @@ export class OnlineClient {
   private welcome: Uint8Array | undefined;
 
   constructor(private readonly d: OnlineDeps) {
+    this.http = new RelayHttp(d);
     this.transport = new WebSocketTransport(this.hub, d.now);
     this.result = new ResultPoll(this.transport, d); this.transport.onResultSent = () => { this.result.begin(); };
   }
 
   /** Runs once. Never throws; every failure is a typed result. */
   async connect(): Promise<OnlineResult<WebSocketTransport>> {
-    if (this.restUntil > this.d.now()) return fail({ kind: 'resting', retryAfterSec: Math.ceil((this.restUntil - this.d.now()) / 1000) });
+    const left = this.http.restingLeftSec();
+    if (left > 0) return fail({ kind: 'resting', retryAfterSec: left });
     const r = await this.dial(0);
     if (!r.ok) return r;
     this.sessionId = r.value.sessionId;
@@ -170,77 +142,12 @@ export class OnlineClient {
 
   /** Steam: exchange the one-time code from the URL fragment for a session; the next connect uses it. */
   async signInWithSteam(code: string): Promise<OnlineResult<true>> {
-    const r = await this.session({ kind: 'steam', code }, true);
+    const r = await this.http.session({ kind: 'steam', code }, true);
     return r.ok ? ok(true) : r;
   }
 
   close(): void {
     this.end(undefined);
-  }
-
-  private async post(path: string, body: unknown, bearer?: string): Promise<OnlineResult<Record<string, unknown>>> {
-    const cfg = this.d.config;
-    if (!cfg.configured) return fail({ kind: 'not-configured' });
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (bearer !== undefined) headers['Authorization'] = `Bearer ${bearer}`;
-    let res: FetchResponseLike;
-    let json: Record<string, unknown> = {};
-    try {
-      res = await this.d.fetch(cfg.httpUrl + path, { method: 'POST', headers, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
-    } catch {
-      return fail(NET);
-    }
-    try {
-      json = rec(await res.json());
-    } catch {
-      // Body missing or not JSON: callers validate the fields they need.
-    }
-    const retry = num(json['retryAfterSec']) || Number.parseInt(res.headers.get('Retry-After') ?? '', 10) || 0;
-    if (num(json['code']) === RESTING_CODE) return fail(this.rest(retry));
-    if (res.status < 200 || res.status > 299) return fail({ kind: 'server', code: num(json['code']), retryAfterSec: retry, status: res.status });
-    return ok(json);
-  }
-
-  private async session(body: unknown, force: boolean): Promise<OnlineResult<string>> {
-    if (!force && this.token && this.token.until > this.d.now()) return ok(this.token.value);
-    if (!force) {
-      const kept = this.d.guestStore?.load();
-      if (kept !== undefined) {
-        this.token = { value: kept, until: Number.POSITIVE_INFINITY };
-        return ok(kept);
-      }
-    }
-    const r = await this.post('/session', body);
-    if (!r.ok) return r;
-    const value = r.value['session'];
-    if (typeof value !== 'string' || value === '') return fail({ kind: 'bad-response' });
-    const ttlMs = (num(r.value['expiresIn']) || 60) * 1000;
-    this.token = { value, until: this.d.now() + ttlMs - Math.min(SESSION_SKEW_MS, ttlMs / 2) };
-    this.d.guestStore?.save(value, ttlMs);
-    return ok(value);
-  }
-
-  /** `{ticket, url}` of /ticket (wire v3): `url` is the full address to open, the ticket already in it. Anything else is a server fault. */
-  private async ticket(again = false, remint = true): Promise<OnlineResult<string>> {
-    const s = await this.session({ kind: 'guest' }, false);
-    if (!s.ok) return s;
-    const r = await this.post('/ticket', undefined, s.value);
-    if (!r.ok) {
-      const f = r.failure;
-      // A resume keeps its subject: a fresh guest session would be another player, so the resume could never match (never re-mint mid-match).
-      if (f.kind !== 'server' || f.status !== 401 || again || !remint) return r;
-      this.token = undefined;
-      this.d.guestStore?.clear(); // The session ran out early: one fresh guest session.
-      return this.ticket(true, remint);
-    }
-    const t = r.value['ticket'];
-    const url = r.value['url'];
-    return typeof t === 'string' && t !== '' && typeof url === 'string' && url.startsWith('wss://') ? ok(url) : fail({ kind: 'bad-response' });
-  }
-
-  private rest(retryAfterSec: number): OnlineFailure {
-    this.restUntil = this.d.now() + restingSec({ retryAfterSec }) * 1000;
-    return { kind: 'resting', retryAfterSec };
   }
 
   /**
@@ -249,7 +156,7 @@ export class OnlineClient {
    */
   private async dial(resume: number): Promise<OnlineResult<Dialled>> {
     for (let attempt = 0; ; attempt++) {
-      const t = await this.ticket(false, resume === 0);
+      const t = await this.http.ticket(false, resume === 0);
       if (!t.ok) return t;
       const r = await this.handshake(t.value, resume);
       if (r.ok || r.failure.kind === 'update-needed' || r.failure.kind === 'resting' || attempt >= 1) return r;
@@ -306,7 +213,7 @@ export class OnlineClient {
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {
     if (code === 0x0003) return { kind: 'update-needed' };
-    if (code === RESTING_CODE) return this.rest(retryAfterSec);
+    if (code === RESTING_CODE) return this.http.rest(retryAfterSec);
     return { kind: 'server', code, retryAfterSec, status: 0 };
   }
 
@@ -416,7 +323,7 @@ export class OnlineClient {
     this.abnormalStreak = code === ABNORMAL_CLOSE ? this.abnormalStreak + 1 : 0; // Repeated 1006 lengthens the retry wait.
     // The ERROR frame decides; the close code is only a hint when no frame arrived (wire v3).
     const f = this.lastError ? this.errorFailure(this.lastError.code, this.lastError.retryAfterSec) : closeFailure(code);
-    if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.rest(0) : f));
+    if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.http.rest(0) : f));
     else if (code === 1000 && !this.lastError) this.end(undefined);
     else void this.reconnect();
   }
