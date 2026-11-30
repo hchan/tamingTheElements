@@ -3,7 +3,7 @@
  * `gate:fast --pc` or `TTE_GATE_FAST_PC=1` (always) / `=auto` (only when Mac load1 exceeds the core count) is set.
  * It ships the COMMITTED HEAD to the `cpu-short` lane as the same unit job pc-gate uses (kind gate, runs `gate:commit`, a superset
  * of gate:fast), waits, and prints `gate ran on: ...`. Unreachable or not-set-up PC (not a verdict) falls back to the Mac with the
- * reason printed; a red PC result is final (no Mac rerun). Uncommitted edits are not tested; the caller is told.
+ * reason printed; a PC job that was submitted but not run, timed out or errored exits 93/94/97 with no Mac run (`--mac` forces the Mac); a red PC result is final. Uncommitted edits are not tested; the caller is told.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
@@ -54,11 +54,22 @@ async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
   } catch { /* log unavailable: no classification */ }
 }
 
-/** Exit code of the PC run, or undefined when it did not run (caller falls back to the Mac). Never reruns a red. */
+export const EXIT_PC_NOT_RUN = 94;
+
+/** Exit code when a reachable PC job did not run (owner, 2026-11-29: PC busy is fine, never fall back to the Mac). A reported not-run code stays as is; a timeout or error maps to 94. */
+export function pcNotRunExit(rc?: number): number {
+  return rc !== undefined && NOT_RUN_RCS.includes(rc) ? rc : EXIT_PC_NOT_RUN;
+}
+
+/** Exit code of the PC run, or undefined only when the PC is unusable up front (caller falls back to the Mac). Once submitted, not-run, timeout and errors stop with a not-run code. Never reruns a red. */
 export async function runOnPc(d: PcDeps): Promise<number | undefined> {
   const fall = (why: string): undefined => {
     d.out(`gate ran on: Mac (fallback: ${why})\n`);
     return undefined;
+  };
+  const stop = (why: string, rc?: number): number => {
+    d.out(`gate not run on the PC (${why}); no Mac fallback, pass --mac to run it on the Mac\n`);
+    return pcNotRunExit(rc);
   };
   try {
     if (!(await d.queue.ready())) return fall('PC or job server not usable');
@@ -78,18 +89,18 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
     for (;;) {
       const rc = await d.queue.poll(rawId);
       if (rc !== undefined) {
-        if (NOT_RUN_RCS.includes(rc)) return fall(`PC job not run, exit ${String(rc)}`);
+        if (NOT_RUN_RCS.includes(rc)) return stop(`job not run, exit ${String(rc)}`, rc);
         d.out(`gate ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}\n`);
         if (rc !== 0) await noteInfra(d, rawId);
         return rc === 0 ? 0 : 1;
       }
       if (now() - t0 > PC_WAIT_MS) {
         await d.queue.cancel(rawId).catch(() => undefined);
-        return fall(`PC job over ${String(PC_WAIT_MS / 60_000)} min, cancelled`);
+        return stop(`job over ${String(PC_WAIT_MS / 60_000)} min, cancelled`);
       }
     }
   } catch (e) {
-    return fall(redact(e instanceof Error ? e.message : String(e)));
+    return stop(redact(e instanceof Error ? e.message : String(e)));
   }
 }
 

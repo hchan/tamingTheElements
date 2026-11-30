@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 
 let dir: string;
@@ -43,10 +43,26 @@ describe('gate:fast PC offload', () => {
     expect(await runOnPc(g.d)).toBe(1);
     expect(g.lines.join('')).not.toContain('fallback');
   });
-  it('falls back to the Mac when the PC is unusable, unreachable or not run', async () => {
-    for (const g of [mk({ ready: false }), mk({ submitErr: new Error('boom') }), mk({ rc: 94 })]) {
-      expect(await runOnPc(g.d)).toBeUndefined();
-      expect(g.lines.join('')).toContain('gate ran on: Mac (fallback:');
+  it('falls back to the Mac only when the PC is unusable up front', async () => {
+    const g = mk({ ready: false });
+    expect(await runOnPc(g.d)).toBeUndefined();
+    expect(g.lines.join('')).toContain('gate ran on: Mac (fallback:');
+  });
+  it('a submitted job that was not run, timed out or errored stops with a not-run code, no Mac run', async () => {
+    for (const rc of [93, 94, 97]) {
+      const g = mk({ rc });
+      expect(await runOnPc(g.d)).toBe(rc);
+      expect(g.lines.join('')).not.toContain('gate ran on: Mac');
     }
+    const e = mk({ submitErr: new Error('boom') });
+    expect(await runOnPc(e.d)).toBe(94);
+    const t = mk({ polls: [undefined] });
+    let n = 0;
+    t.d.now = () => (n++ === 0 ? 0 : PC_WAIT_MS + 1);
+    expect(await runOnPc(t.d)).toBe(94);
+    expect(t.lines.join('')).not.toContain('gate ran on: Mac');
+  });
+  it('pcNotRunExit keeps 93/94/97 and maps anything else to 94', () => {
+    expect([93, 94, 97, undefined, 1].map(pcNotRunExit)).toEqual([93, 94, 97, 94, 94]);
   });
 });
