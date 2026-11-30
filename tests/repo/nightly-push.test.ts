@@ -174,7 +174,8 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     const lines: string[] = [];
     nightlyStatus({ statusDir: join(dir, 'gate'), now: () => new Date(2026, 10, 20, 3, 0, 0), out: (t: string) => lines.push(t) } as unknown as E2eDeps);
     const text = lines.join('');
-    expect(text.split('\n')[0]).toMatch(/^NOT PUSHED: /);
+    expect(text.split('\n')[0]).toMatch(/^verdict: /); // the verdict line comes first (nightly-status-verdict-line)
+    expect(text.split('\n')[1]).toMatch(/^NOT PUSHED: /);
     expect(text).toContain('gate:commit failed on the tested commit');
     expect(text).toContain('| FAIL tests/repo/pin.test.ts');
   });
