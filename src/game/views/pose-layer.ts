@@ -1,31 +1,22 @@
 import type Phaser from 'phaser';
-import { EntityFlag, SimEventKind, type RenderCharacter, type RenderArcade, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
+import { SimEventKind, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import { poseHoldMs } from '../fx/hit-feel';
 import { smoothKindForDef } from '../fx/ability-smooth';
 import { PoseVfx } from './pose-vfx';
 import { tagEntryOf } from './tag-entry';
-import { CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
+import { CAST_HOLD_MS, CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
 import { FX_ELEMENTS } from './pose-vfx-math';
-import { createFrameResolver, generatedSheets, walkTime, type FrameResolver, type SheetFrame } from '../assets/sheet-frames';
-import type { Action, SheetsManifest } from '../assets/sheet-spec';
-declare global {
-  interface Window {
-    /** Dev and test builds: a sheets manifest that replaces the shipped one for the next match (e2e fixture). */
-    __TTE_SHEETS__?: SheetsManifest;
-  }
-}
+import { createFrameResolver, generatedSheets, type FrameResolver } from '../assets/sheet-frames';
 import { SheetBook } from './pose-sheets';
 import { fitToBox } from './hero-scale';
 import { idleLookOf } from '../platform/idle-look';
-import { applyIdleMotif } from './idle-motif';
-import { applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, locomotionOf, walkFrameBack, walkTimeFor } from './locomotion';
-import { gradedHeroTexture } from '../fx/hero-grade';
-import { MAP_SPRITES, flipForDir, frameName, frameSetFor, framesOf, type CharacterView } from './character-view';
+import { ECHO_SPRITE } from '../fx/echo-afterimage';
+import { applyIdleMotif, echoGhostDue } from './idle-motif';
+import { FlashGate } from '../fx/flash-gate';
+import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf, settlePhase, WALK_FRAMES } from './locomotion';
+import type { CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
-import {
-  POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf,
-  leanFor, resetPose, walkFrame, type Pose,
-} from './pose-math';
+import { POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
 import { SLOTS, PoseClock, posePivot, type PoseState, type SheetDrawn } from './pose-layer-types';
 import { GhostPool } from './pose-ghosts';
 import { PoseProjectiles } from './pose-projectiles';
@@ -34,7 +25,10 @@ import { abilityMotion, edgeSquash, type MotionInput } from './pose-motion';
 import { PoseSlots } from './pose-slots';
 import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
+import { PoseCc } from './pose-cc';
+import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { drawnCharacters } from './pose-probe';
+import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, HURRICANE_REPEAT_MS, LUNGE_HOLD_MS, SUPER_CHARGE_MS } from './pose-layer-consts';
 export type { PoseState, SheetDrawn };
 
 /**
@@ -48,19 +42,6 @@ export type { PoseState, SheetDrawn };
  * shake decays instead of stopping dead. View only: nothing here reads or writes sim state, one `postupdate` listener,
  * a fixed pool of ghost Images, no allocation per frame; everything goes with the Arena.
  */
-
-const SUPER_CHARGE_MS = 700;
-const CHARGE_MS = 220;
-const DEAD_OR_BENCHED = EntityFlag.benched | EntityFlag.dead;
-/** Sheet row for each transient `PoseKind`. */
-const KIND_ACTION: readonly Action[] = ['idle', 'cast', 'hurt', 'dash', 'tagIn', 'victory'];
-const GUARD_ROW_MS = 140;
-/** Render-only extra pose hold when a lunge connects (ms), on top of the strength hold. */
-const LUNGE_HOLD_MS = 25;
-/** A second hit from the same Hurricane within this wall-ms gap is a repeat pulse (pulses come every 500 ms): no pose hold. */
-const HURRICANE_REPEAT_MS = 1500;
-/** Distance (px) between lunge afterimages. */
-const AFTER_GAP_PX = 16;
 
 export interface PoseLayerDeps {
   readonly scene: Phaser.Scene;
@@ -76,16 +57,17 @@ export interface PoseLayerDeps {
 export class PoseLayer {
   /** Animation and VFX clocks and per-frame flags (read by the ghost pool and the projectile pass). */
   private readonly clk = new PoseClock();
-  private victoryTeam = -1;
-  private victoryAt = 0;
   private posed = 0;
   private readonly shadowOut: ShadowPose = { dx: 0, dy: 0, scaleMul: 1, alphaMul: 1 };
   private readonly vfx: PoseVfx;
   readonly book: SheetBook;
+  /** State the frame pickers in pose-frames.ts read, including the round winner (-1: none). */
+  private readonly fc: FrameCtx;
   private readonly pose: Pose = resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
   /** Per-character slot data (entity id masked into SLOTS). */
   private readonly s = new PoseSlots();
-  private readonly eachChar = (c: RenderCharacter): void => { this.character(c); };
+  private readonly echoGate = new FlashGate();
+  private readonly eachChar =(c: RenderCharacter): void => { this.character(c); };
   private readonly eachX = (c: RenderCharacter): void => { this.s.simX[c.id & (SLOTS - 1)] = c.x; };
   private readonly eachProj = (p: RenderProjectile): void => { this.projectiles.update(p); };
   private readonly eachMelee = (p: RenderProjectile): void => { this.abil.update(p); };
@@ -93,6 +75,7 @@ export class PoseLayer {
   private readonly ghosts: GhostPool;
   private readonly projectiles: PoseProjectiles;
   private readonly shake = new ShakeDecay();
+  private readonly cc: PoseCc;
   private readonly depth = new PoseDepthState(this.clk);
   /** Melee boxes and the per-character ability smoothing state (lunge, settle, squeeze, last Hurricane hit). */
   private readonly abil = new PoseMelee(this.clk, {
@@ -100,11 +83,13 @@ export class PoseLayer {
     castFrom: (best, p) => { this.castFrom(best, p); },
     dustAt: (j) => { this.dustAt(j); },
   });
-  private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1 };
+  private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1, strikeAt: -1e9, strikeDir: 1 };
 
   constructor(private readonly deps: PoseLayerDeps) {
     this.vfx = new PoseVfx(deps.scene);
+    this.cc = new PoseCc(deps.scene);
     this.book = new SheetBook(deps.scene, deps.sheets ?? createFrameResolver(generatedSheets), deps.sheetBase ?? '');
+    this.fc = { s: this.s, clk: this.clk, book: this.book, scene: deps.scene, victoryTeam: -1, victoryAt: 0 };
     this.ghosts = new GhostPool(deps.scene, this.clk, this.book);
     this.projectiles = new PoseProjectiles(this.clk, (id) => deps.projectiles.peek(id), this.vfx, this.ghosts, (p) => this.casterOf(p));
   }
@@ -139,6 +124,10 @@ export class PoseLayer {
             this.abil.squeezeAt[t] = this.clk.fxMs;
             this.abil.squeezeDir[t] = (this.s.lx[a] ?? 0) >= (this.s.lx[t] ?? 0) ? 1 : -1;
           }
+          if (!this.clk.reduced && a !== t) {
+            this.abil.strikeAt[a] = this.clk.fxMs;
+            this.abil.strikeDir[a] = (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1;
+          }
           this.start(t, PoseKind.hurt, (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1, ((e['strength'] ?? 0) / 3));
           break;
         }
@@ -169,11 +158,11 @@ export class PoseLayer {
           this.knockOut(e.sourceId, e['team'] ?? -1);
           break;
         case SimEventKind.roundEnded:
-          this.victoryTeam = e['winner'] ?? -1;
-          this.victoryAt = this.clk.animMs;
+          this.fc.victoryTeam = e['winner'] ?? -1;
+          this.fc.victoryAt = this.clk.animMs;
           break;
         case SimEventKind.roundStarted:
-          this.victoryTeam = -1;
+          this.fc.victoryTeam = -1;
           for (let s = 0; s < SLOTS; s++) this.depth.reset(s);
           break;
         default:
@@ -261,12 +250,14 @@ export class PoseLayer {
     }
     const m = (this.s.move[i] ?? 0) + ((walking ? 1 : 0) - (this.s.move[i] ?? 0)) * follow(dt, walking ? 60 : 140);
     this.s.move[i] = m;
-    this.s.phase[i] = !walking && m < 0.05 ? 0 : (this.s.phase[i] ?? 0) + dist;
+    // Stopped: ease the stride to the nearest cycle start (no mid-stride pop), then zero once the move cue has faded.
+    const ph = walking ? (this.s.phase[i] ?? 0) + dist : settlePhase(this.s.phase[i] ?? 0, dt, this.clk.reduced);
+    this.s.phase[i] = !walking && m < 0.05 && ph % (WALK_FRAMES * STRIDE_PX) === 0 ? 0 : ph;
     const ar = this.deps.view.arcade();
     const face = ar ? ar.aim(c.id) : c.dir;
     this.s.face[i] = face;
     this.s.spriteOf[i] = c.sprite;
-    const backing = ar !== undefined && this.backingNow(c, i, ar, face);
+    const backing = ar !== undefined && backingNow(this.fc, c, i, ar, face);
     const b = (this.s.back[i] ?? 0) + ((backing ? 1 : 0) - (this.s.back[i] ?? 0)) * follow(dt, 80);
     this.s.back[i] = b;
     const gait = backGaitOf(c.sprite);
@@ -274,33 +265,11 @@ export class PoseLayer {
     // A sheet row when the character has one (its own art carries the walk, idle and lean), else the legacy art: the walk
     // cycle by distance walked (all views), the facing, and the procedural lean and bob for 8-way movement and aim.
     this.s.bakedBack[i] = 0;
-    const sheet = this.book.has(c.sprite) ? this.sheetFrame(c, i, face, walking || m > 0.05) : undefined;
-    const sprite = MAP_SPRITES[c.sprite];
-    if (sheet) {
-      const shown = this.book.texture(c.sprite, sheet.texture);
-      if (img.texture.key === shown) img.setFrame(sheet.frame);
-      else img.setTexture(shown, sheet.frame);
-      // N and S of a big-frame sheet are side views (baked from NE / SE): keep the last horizontal facing.
-      const vertical = face === 2 || face === 6;
-      const flip = vertical && sheet.box.w !== sheet.rect.w ? this.s.hflip[i] === 1 : sheet.flipX;
-      if (!vertical) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
-      img.setFlipX(flip);
-      this.s.lean[i] = 0;
-    } else {
-      if (sprite) {
-        const set = frameSetFor(face);
-        const count = framesOf(sprite, set).length;
-        const name = frameName(set, m > 0.05 || walking ? (b > 0.5 && gait.reverse ? walkFrameBack(this.s.phase[i] ?? 0, count, gait.stridePx) : walkFrame(this.s.phase[i] ?? 0, count)) : 0);
-        if (img.texture.key.startsWith('sheet:')) img.setTexture(gradedHeroTexture(this.deps.scene, `map:${c.sprite}`), name);
-        else img.setFrame(name);
-      }
-      img.setFlipX(flipForDir(face));
-      if (face !== 2 && face !== 6) this.s.hflip[i] = flipForDir(face) ? 1 : 0;
-    }
+    const sheet = this.book.has(c.sprite) ? sheetFrame(this.fc, c, i, face, walking || m > 0.05) : undefined;
+    showFrame(this.fc, img, c, i, face, sheet, m, walking, b, gait);
     fitToBox(img, bx, by, bw, bh);
 
     const p = resetPose(this.pose);
-    let lungeTrail = false;
     if (!this.clk.reduced && !sheet) {
       const heading = walking ? headingOf(ddx, ddy) : -1;
       const target = (heading >= 0 ? leanFor(heading) * m * (1 - b) : 0) + (walking || (face & 1) === 0 ? 0 : leanFor(face) * 0.4);
@@ -327,28 +296,9 @@ export class PoseLayer {
       const e = this.s.edge[i] ?? 0;
       if (e !== 0 && !edgeSquash(p, e, this.clk.animMs - (this.s.edgeAt[i] ?? 0))) this.s.edge[i] = 0;
     }
-    if (ar) {
-      const g = (this.s.guard[i] ?? 0) + ((ar.guarding(c.id) ? 1 : 0) - (this.s.guard[i] ?? 0)) * follow(dt, 70);
-      this.s.guard[i] = g;
-      if (!this.clk.reduced) {
-        p.sy *= 1 - 0.1 * g;
-        p.sx *= 1 + 0.04 * g;
-      }
-      const k = this.s.kind[i] ?? 0;
-      if (k !== 0) {
-        if (this.clk.animMs - (this.s.kindAt[i] ?? 0) >= (POSE_MS[k] ?? 0)) this.s.kind[i] = 0;
-        else applyPose(p, k, this.clk.animMs - (this.s.kindAt[i] ?? 0), this.s.kindDir[i] ?? 1, this.s.kindPower[i] ?? 0, this.clk.reduced, this.clk.fxMs - (this.s.kindFxAt[i] ?? 0));
-      }
-      if (this.victoryTeam === c.team) applyPose(p, PoseKind.victory, this.clk.animMs - this.victoryAt, 1, 0, this.clk.reduced);
-      const m = this.motion;
-      m.fxMs = this.clk.fxMs;
-      m.reduced = this.clk.reduced;
-      m.settleAt = this.abil.settleAt[i] ?? -1e9;
-      m.lunging = this.abil.lungeOn[i] === 1;
-      m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
-      m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
-      lungeTrail = abilityMotion(p, m, ddx, ddy, dist, dt);
-    }
+    const lungeTrail = ar ? this.arcadePose(p, c, i, ar, dt, ddx, ddy, dist) : false;
+    // Crowd-control body look (cc-pose.ts): hold and release poses plus the frost tint, from the overlay's tracker.
+    this.cc.apply(p, img, c, i, m, this.clk.reduced);
     // Portrait rigs (boxed frames, ADR-0020) bake their own weighty motion: no runtime squash and stretch on top (owner: no
     // bouncy squash; it also made the painted body jump ~5% in height). Lean, offsets and fades still apply.
     if (sheet && sheet.box.w !== sheet.rect.w) {
@@ -365,44 +315,41 @@ export class PoseLayer {
         this.vfx.afterimage(img, this.s.elem[i] ?? 0, this.clk.reduced);
       }
     }
+    // Idle afterimage for afterimage-signature heroes other than Echo (Hyalia): standing, not casting, FlashGate-limited; a full pool skips.
+    // Echo's own ghost is the tuned fx/echo-afterimage.ts mounted by defence-view, so it is skipped here (one ghost, not two).
+    const tick = this.deps.view.tick;
+    if (this.clk.arcade && !this.clk.reduced && look.signature === 'afterimage' && c.sprite !== ECHO_SPRITE && (1 - m) * (1 - b) > 0.9 && this.clk.fxMs - (this.depth.castAt[i] ?? -1e9) > CAST_HOLD_MS
+      && echoGhostDue(tick, i) && this.echoGate.allow(i, tick)) this.vfx.afterimage(img, this.s.elem[i] ?? 0, false);
     if (this.clk.arcade && (this.depth.z[i] ?? 0) > 0.001) {
       const o2 = shadowFor(this.depth.z[i] ?? 0, bh, this.shadowOut);
       v.shadowPose(o2.dx, o2.dy, o2.scaleMul, o2.alphaMul);
     }
   }
 
-  /** The sheet frame to show: a running event pose, the victory, guard, walk (by distance walked) or idle row. */
-  private sheetFrame(c: RenderCharacter, i: number, face: number, walking: boolean): SheetFrame | undefined {
-    const k = this.s.kind[i] ?? 0;
-    const age = this.clk.animMs - (this.s.kindAt[i] ?? 0);
-    const g = this.s.guard[i] ?? 0;
-    if (k !== 0 && age < (POSE_MS[k] ?? 0)) return this.book.frame(c.sprite, KIND_ACTION[k] ?? 'idle', face, age);
-    if (this.victoryTeam === c.team) return this.book.frame(c.sprite, 'victory', face, this.clk.animMs - this.victoryAt);
-    if (g > 0.05) return this.book.frame(c.sprite, 'guard', face, g * GUARD_ROW_MS);
-    if (walking) {
-      const bk = (this.s.back[i] ?? 0) > 0.5;
-      const baked = bk ? this.book.frame(c.sprite, 'walkBack', face, walkTime(this.s.phase[i] ?? 0, backGaitOf(c.sprite).stridePx)) : undefined;
-      this.s.bakedBack[i] = baked ? 1 : 0;
-      return baked ?? this.book.frame(c.sprite, 'walk', face, walkTimeFor(c.sprite, this.s.phase[i] ?? 0, bk));
+  /** Arcade-only pose layers: guard squash, event pose, victory and ability motion. True when a lunge should leave afterimages. */
+  private arcadePose(p: Pose, c: RenderCharacter, i: number, ar: NonNullable<ReturnType<PoseLayer['deps']['view']['arcade']>>, dt: number, ddx: number, ddy: number, dist: number): boolean {
+    const g = (this.s.guard[i] ?? 0) + ((ar.guarding(c.id) ? 1 : 0) - (this.s.guard[i] ?? 0)) * follow(dt, 70);
+    this.s.guard[i] = g;
+    if (!this.clk.reduced) {
+      p.sy *= 1 - 0.1 * g;
+      p.sx *= 1 + 0.04 * g;
     }
-    return this.book.frame(c.sprite, 'idle', face, this.clk.animMs + i * 370);
-  }
-
-  /**
-   * True while `c` is really stepping away from its foe (mirrors the sim's backwardWalkX from the actual step, so an inertia
-   * turn shows the forward walk until the velocity reverses) and nothing else owns its body: no foe, stun, guard, root, a live
-   * event pose, victory, or a facing that is not toward the foe (a held diagonal is the player's override).
-   */
-  private backingNow(c: RenderCharacter, i: number, ar: RenderArcade, face: number): boolean {
-    const foe = ar.active(1 - c.team);
-    if (foe < 0 || foe === c.id) return false;
-    const foeX = this.s.simX[foe & (SLOTS - 1)] ?? c.x;
-    if (!backingAway(c.x, c.px, foeX) || !facesToward(face, c.px, foeX)) return false;
-    if (ar.stunned(c.id) || ar.guarding(c.id) || ar.rooted(c.id) || this.victoryTeam === c.team) return false;
     const k = this.s.kind[i] ?? 0;
-    if (k !== 0 && this.clk.animMs - (this.s.kindAt[i] ?? 0) < (POSE_MS[k] ?? 0)) return false;
-    this.s.backSide[i] = foeX > c.px ? 1 : -1;
-    return true;
+    if (k !== 0) {
+      if (this.clk.animMs - (this.s.kindAt[i] ?? 0) >= (POSE_MS[k] ?? 0)) this.s.kind[i] = 0;
+      else applyPose(p, k, this.clk.animMs - (this.s.kindAt[i] ?? 0), this.s.kindDir[i] ?? 1, this.s.kindPower[i] ?? 0, this.clk.reduced, this.clk.fxMs - (this.s.kindFxAt[i] ?? 0));
+    }
+    if (this.fc.victoryTeam === c.team) applyPose(p, PoseKind.victory, this.clk.animMs - this.fc.victoryAt, 1, 0, this.clk.reduced);
+    const m = this.motion;
+    m.fxMs = this.clk.fxMs;
+    m.reduced = this.clk.reduced;
+    m.settleAt = this.abil.settleAt[i] ?? -1e9;
+    m.lunging = this.abil.lungeOn[i] === 1;
+    m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
+    m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
+    m.strikeAt = this.abil.strikeAt[i] ?? -1e9;
+    m.strikeDir = this.abil.strikeDir[i] ?? 1;
+    return abilityMotion(p, m, ddx, ddy, dist, dt);
   }
 
   /** Applies `p` about the feet point (fx, fy) of the visual box the image was just fitted to. */

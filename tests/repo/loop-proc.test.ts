@@ -10,8 +10,8 @@ const prov = JSON.parse(readFileSync(resolve(ROOT, 'tools/assets/loop-proc/prove
 const approval = JSON.parse(readFileSync(resolve(ROOT, 'tools/assets/loop-proc/approval.json'), 'utf8')) as Record<string, { approved: string; reviewer: string; beats_shipped: boolean }>;
 
 describe('procedural roster24 loop strips (tools/assets/loop-proc/install.py)', () => {
-  it('installs exactly the five approved strips', () => {
-    expect(Object.keys(prov.loops).sort()).toEqual(['abyssalPull', 'boulderRoll', 'cinderSpray', 'sporeBurst', 'stingingFilament']);
+  it('installs exactly the four approved strips (cinderSpray: cinder_r1012.py)', () => {
+    expect(Object.keys(prov.loops).sort()).toEqual(['abyssalPull', 'boulderRoll', 'sporeBurst', 'stingingFilament']);
   });
   it.each(Object.entries(prov.loops))('%s is approved, and strip and installed output match the pins', (name, r) => {
     const a = approval[`loop_${name}`];

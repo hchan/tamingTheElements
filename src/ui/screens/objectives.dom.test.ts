@@ -158,4 +158,20 @@ describe('objectives screen in the DOM', () => {
     await Promise.resolve();
     expect(host.children).toHaveLength(0);
   });
+
+  it('shows the cosmetic title earned from the chapter, and none before a game starts', async () => {
+    const h = await mount({
+      store: store({ ok: true, value: save(3, 0) }),
+      navigate: () => undefined,
+      captureKey: () => 'C',
+    });
+    expect(h.querySelector('#playerTitle')?.textContent).toBe('Title: Tide Caller');
+    h.remove();
+    const h2 = await mount({
+      store: store({ ok: true, value: newEmptyState() }),
+      navigate: () => undefined,
+      captureKey: () => 'C',
+    });
+    expect(h2.querySelector('#playerTitle')).toBeNull();
+  });
 });

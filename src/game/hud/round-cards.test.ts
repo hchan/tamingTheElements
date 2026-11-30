@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PUNCH_SCALE, PUNCH_TICKS, bannerFrame,
-  CARD_CLEAR_TICKS, CARD_IN_TICKS, CARD_SLIDE_PX, bannerBandFor, bannerColorFor, bannerSizeFor, blendOver, contrastRatio, type BandStrip, cardColorFor, cardFrame, haloFor, isIntroBanner, type CardFrame,
+  CARD_CLEAR_TICKS, CARD_IN_TICKS, CARD_SLIDE_PX, bannerBandFor, bannerColorFor, bannerSizeFor, blendOver, contrastRatio, type BandStrip, cardColorFor, cardFrame, haloFor, isIntroBanner, roundBackingFor, roundPlateKey, type CardFrame,
 } from './round-cards';
 
 const out = (): CardFrame => ({ alpha: 0, offset: 0 });
@@ -137,5 +137,21 @@ describe('small banners on a dark band (WP-HF1)', () => {
       expect(at(i).y).toBeGreaterThanOrEqual(100);
       expect(at(i).y + at(i).h).toBeLessThanOrEqual(632);
     }
+  });
+});
+
+describe('round plate choice (splash S6)', () => {
+  it('uses the plate for intro banners only when its texture is loaded', () => {
+    for (const m of ['ROUND 1', 'FINAL ROUND', 'SUDDEN DEATH']) {
+      expect(roundBackingFor(m, true)).toBe('plate');
+      expect(roundBackingFor(m, false)).toBe('band');
+    }
+  });
+  it('keeps the band for small non-intro banners and nothing for big calls or no banner', () => {
+    expect(roundBackingFor('TIME', true)).toBe('band');
+    for (const m of ['FIGHT!', 'K.O.', 'DOUBLE K.O.', '']) expect(roundBackingFor(m, true)).toBe('none');
+  });
+  it('keys the texture by stage element', () => {
+    expect(roundPlateKey('fire')).toBe('splash:plate-fire');
   });
 });

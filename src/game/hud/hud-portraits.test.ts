@@ -1,0 +1,103 @@
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('phaser', () => ({ default: { Math: { Vector2: class { constructor(public x: number, public y: number) {} } } } }));
+
+import type { HudCharacter } from './bars';
+import { newHudFlags } from './hud-ctx';
+import { HudPortraits } from './hud-portraits';
+
+interface FakeImage { visible: boolean; alpha: number; destroyed: boolean }
+
+function fakeScene(): { scene: never; images: FakeImage[] } {
+  const images: FakeImage[] = [];
+  const add = {
+    image: (): FakeImage => {
+      const im: FakeImage = { visible: true, alpha: 1, destroyed: false };
+      const self = im as unknown as Record<string, unknown>;
+      self['setOrigin'] = (): unknown => im;
+      self['setDepth'] = (): unknown => im;
+      self['setVisible'] = (v: boolean): unknown => { im.visible = v; return im; };
+      self['setAlpha'] = (a: number): unknown => { im.alpha = a; return im; };
+      self['destroy'] = (): void => { im.destroyed = true; };
+      images.push(im);
+      return im;
+    },
+  };
+  return { scene: { add } as never, images };
+}
+
+interface Call { m: string; args: unknown[] }
+function fakeGfx(): { gfx: never; calls: Call[] } {
+  const calls: Call[] = [];
+  const g: Record<string, unknown> = {};
+  for (const m of ['fillStyle', 'fillCircle', 'fillPoints', 'fillRect', 'lineStyle', 'strokeRect', 'strokePoints', 'lineBetween']) g[m] = (...args: unknown[]): unknown => { calls.push({ m, args }); return g; };
+  return { gfx: g as never, calls };
+}
+
+const hero = (over: Partial<HudCharacter> = {}): HudCharacter => ({ id: 0, sprite: 'none', element: 'fire', hp: 5, maxHp: 10, restCap: 10, dead: false, benched: false, ...over });
+const bars = { drawBar: vi.fn(), drawTrail: vi.fn() };
+const readyView = { actionBar: () => ({ swapReadyTick: 0, tick: 10 }) } as never;
+
+function make(): { p: HudPortraits; images: FakeImage[]; flags: ReturnType<typeof newHudFlags> } {
+  const { scene, images } = fakeScene();
+  const flags = newHudFlags();
+  const p = new HudPortraits(scene, flags, bars as never, () => undefined);
+  p.create();
+  return { p, images, flags };
+}
+
+/** Alpha of the frame stroke (the first lineStyle drawn by drawChip) at a given HUD frame. */
+function frameAlpha(frame: number, reduceMotion: boolean): number {
+  const { p, flags } = make();
+  flags.frame = frame;
+  flags.reduceMotion = reduceMotion;
+  const { gfx, calls } = fakeGfx();
+  p.drawChip(gfx, readyView, 0, 0, hero());
+  const ls = calls.find((c) => c.m === 'lineStyle');
+  return ls?.args[2] as number;
+}
+
+describe('HudPortraits', () => {
+  it('create() pools 10 images: 2 active plus 2 x 4 bench', () => {
+    expect(make().images).toHaveLength(10);
+  });
+
+  it('hideTeam(1) hides exactly index 1 and 6..9', () => {
+    const { p, images } = make();
+    for (const im of images) im.visible = true;
+    p.hideTeam(1);
+    expect(images.map((im, i) => (im.visible ? -1 : i)).filter((i) => i >= 0)).toEqual([1, 6, 7, 8, 9]);
+  });
+
+  it('a dead chip is dimmed to 0.35 and draws the red cross', () => {
+    const { p, images } = make();
+    const { gfx, calls } = fakeGfx();
+    p.drawChip(gfx, undefined, 0, 0, hero({ dead: true }));
+    expect(images[2]?.alpha).toBe(0.35);
+    expect(calls.filter((c) => c.m === 'lineBetween')).toHaveLength(2);
+    expect(calls.some((c) => c.m === 'lineStyle' && c.args[1] === 0xff5a4a)).toBe(true);
+  });
+
+  it('a living chip stays at alpha 1 with no cross', () => {
+    const { p, images } = make();
+    const { gfx, calls } = fakeGfx();
+    p.drawChip(gfx, undefined, 0, 0, hero());
+    expect(images[2]?.alpha).toBe(1);
+    expect(calls.some((c) => c.m === 'lineBetween')).toBe(false);
+  });
+
+  it('ready pulse is steady at 1 with reduceMotion, and varies without it', () => {
+    expect(frameAlpha(0, true)).toBe(1);
+    expect(frameAlpha(15, true)).toBe(1);
+    expect(frameAlpha(0, false)).not.toBe(frameAlpha(15, false));
+  });
+
+  it('destroy() destroys every image and empties the pool', () => {
+    const { p, images } = make();
+    p.destroy();
+    expect(images.every((im) => im.destroyed)).toBe(true);
+    const { gfx } = fakeGfx();
+    p.drawChip(gfx, undefined, 0, 0, hero({ dead: true }));
+    expect(images[2]?.alpha).toBe(1);
+  });
+});

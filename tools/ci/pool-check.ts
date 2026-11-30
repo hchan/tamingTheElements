@@ -1,23 +1,36 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
- * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0) or `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
+ * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
+ * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
+ * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
- * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, or a probe symbol found by git log -S),
+ * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
- * 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
+ * (or a sim brief) while the sim hold is on, 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { coordDir, parseReady, readCoord } from './coord-state';
+import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
+import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { dryReport, launchableIdeas, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
 export const EXIT_SIM_BUSY = 12;
+export const EXIT_NO_IDEA = 13;
+export const EXIT_SIM_BLOCKED = 14;
+/** 15 is taken by `--disk`. */
+export const EXIT_SIM_NO_LIE = 16;
+/** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
+export const EXIT_GATED = 17;
 export const CLAIM_STALE_MS = 6 * 3600_000;
+/** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
+export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
+export const claimAgeText = (ms: number): string => `${String(Math.floor(ms / 3600_000))}h${String(Math.floor(ms / 60_000) % 60).padStart(2, '0')}m`;
 export const POOL_FLAG = '.claude/agent-pool.on';
 /** Files only one builder may edit at a time. */
 export const SHARED_FILES: readonly string[] = [
@@ -26,7 +39,7 @@ export const SHARED_FILES: readonly string[] = [
 ];
 const SIM_RE = [/^src\/core\//, /^tests\/fixtures\/(replays|balance)\//, /(golden|baseline)/i, /(^|\/)version\.ts$/];
 
-export interface Claim { slug: string; worktree: string; since: number }
+export interface Claim { slug: string; worktree: string; since: number; key?: string }
 export interface Brief { slug: string; files: string[]; shared: string[]; sim: boolean }
 
 export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boolean => b.sim || b.files.some((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
@@ -54,71 +67,195 @@ export function neededKeys(b: Brief): string[] {
 }
 
 /** Pure: exit code for the lock rules (0 free, 11 shared busy, 12 sim busy). Own claims never block. */
-export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>): { code: number; busy?: string } {
+export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: number): { code: number; busy?: string } {
   let busy: string | undefined;
   for (const k of neededKeys(b)) {
     const c = claims.get(k);
     if (!c || c.slug === b.slug) continue;
-    if (k === 'sim') return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}` };
+    if (k === 'sim') {
+      const age = now === undefined ? undefined : now - c.since;
+      const tail = age === undefined ? '' : ` for ${claimAgeText(age)}${age > SIM_CLAIM_MAX_MS ? ` (over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit)` : ''}`;
+      return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}${tail}` };
+    }
     busy ??= `${k} held by ${c.slug}`;
   }
   return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
 }
 
+const briefsDir = (root: string): string => join(root, 'briefs');
+const normFile = (f: string): string => f.replace(/^\.\//, '');
+
+/** Pure: warning lines for other live briefs sharing any listed file (not only shared files) with `b`. Never refuses. */
+export function overlapWarnings(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
+  const mine = new Set(b.files.map(normFile));
+  const out: string[] = [];
+  for (const o of others) {
+    if (o.slug === b.slug || now - o.since > CLAIM_STALE_MS) continue;
+    const hit = o.files.map(normFile).filter((f) => mine.has(f));
+    if (hit.length) out.push(`warning: files overlap with running claim ${o.slug}: ${hit.join(', ')}`);
+  }
+  return out;
+}
+
+/** File lists of the claims written by `writeClaims` (one record per slug, kept apart from the lock keys). */
+export function readBriefFiles(root: string): { slug: string; files: string[]; since: number }[] {
+  const dir = briefsDir(root);
+  if (!existsSync(dir)) return [];
+  const out: { slug: string; files: string[]; since: number }[] = [];
+  for (const f of readdirSync(dir)) {
+    try { out.push(JSON.parse(readFileSync(join(dir, f), 'utf8')) as { slug: string; files: string[]; since: number }); } catch { /* ignore */ }
+  }
+  return out;
+}
+
 export function writeClaims(root: string, b: Brief, worktree: string, now: number): void {
   mkdirSync(claimsDir(root), { recursive: true });
+  if (b.files.length) {
+    mkdirSync(briefsDir(root), { recursive: true });
+    writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
+  }
   for (const k of neededKeys(b)) {
     writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
   }
 }
 
 /** Releases every claim held by `slug` (a branch name with a `wt-` prefix matches too). Used by merge:queue. */
-export function releaseClaims(root: string, slug: string): void {
+export function releaseClaims(root: string, slug: string): number {
   const dir = claimsDir(root);
-  if (!existsSync(dir)) return;
+  let n = 0;
+  rmSync(join(briefsDir(root), `${claimName(slug.replace(/^wt-/, ''))}.json`), { force: true });
+  if (!existsSync(dir)) return n;
   for (const f of readdirSync(dir)) {
     try {
       const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim;
-      if (c.slug === slug || `wt-${c.slug}` === slug) rmSync(join(dir, f), { force: true });
+      if (c.slug === slug || `wt-${c.slug}` === slug) { rmSync(join(dir, f), { force: true }); n++; }
     } catch { /* ignore */ }
   }
+  return n;
 }
+
+/** Filing commits (`Merge Merge follow-up filing ...`, subjects starting `File `) reuse the slug but ship nothing. */
+export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+)?(?:(?:Merge )+(?:follow-up filing|Ideas?:)|Ideas?: |File )/i.test(line.trim());
 
 export type Git = (args: string[]) => string;
 
+/** Front matter `status: done` on a file still under ideas/brainstorm or ideas/in-progress: done, but filed in the wrong place. */
+export function staleLocation(slug: string, read?: (rel: string) => string | undefined): string | undefined {
+  if (!read) return undefined;
+  for (const d of ['ideas/brainstorm', 'ideas/in-progress']) {
+    const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(read(`${d}/${slug}.md`) ?? '')?.[1];
+    if (fm && /^status:\s*done\b/m.test(fm)) return `stale location, move to ideas/done (status: done in ${d}/${slug}.md)`;
+  }
+  return undefined;
+}
+
 /** Pure-ish done check through an injected git runner and fs probe. Returns the reason, or undefined when not done. */
-export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean): string | undefined {
+export function doneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined): string | undefined {
   if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
-  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l));
-  if (merges.length) return `merge on main: ${merges[0]}`;
+  const stale = staleLocation(slug, read);
+  if (stale) return stale;
+  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l) && !isFilingSubject(l));
+  // A merge that only recorded findings leaves the idea in brainstorm: not done (only ideas/done or an implementing merge counts).
+  if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
 }
 
-export interface Parsed { brief: Brief; probes: string[]; claim: boolean; force: boolean }
+const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
+
+/**
+ * Already-shipped check for `--claim` (and `--next`): the idea file says done / HARD STOP, a merge subject ends in `(<slug>)`,
+ * or a commit subject on main equals the idea's H1 title (Merge prefixes and a trailing `(wp-id)` ignored). Undefined = not shipped.
+ */
+export function shippedReason(slug: string, text: string, subjects: readonly string[], git?: Git): string | undefined {
+  const fin = finishedReason(slug, text, subjects.filter((s) => !isFilingSubject(s)), git && ((files, since) => allFilesTouchedSince(files, since, git)));
+  if (fin) return fin;
+  const title = /^#\s+(.+)$/m.exec(text)?.[1]?.trim().toLowerCase();
+  const hit = title ? subjects.find((s) => normSubject(s) === title) : undefined;
+  return hit ? `commit subject matches idea title: ${hit}` : undefined;
+}
+
+/** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
+export { isSimBlocked };
+
+/** Listed files that make a brief a sim brief; with an explicit `--sim no` they are a contradiction (exit 16). */
+export const simNoViolations = (b: { files: readonly string[] }): string[] => b.files.filter((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
+
+/** `--claim`: a gated shippedReason is not done; it gets EXIT_GATED instead of EXIT_DONE. */
+export const splitShipped = (r: string | undefined): { done?: string; gated?: string } => (isGatedFinish(r) ? { gated: r } : r ? { done: r } : {});
+
+/** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
+export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
+  const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
+  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for slug "${slug}" on main (searched ideas/in-progress/${slug}.md and ideas/brainstorm/${slug}.md)` };
+  if (!sim && isSimBlocked(text)) return { code: EXIT_SIM_BLOCKED, reason: 'idea is Sim-blocked: it is a sim brief, rerun with --sim yes' };
+  if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
+  return undefined;
+}
+
+/** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
+export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind })[]): string {
+  if (ready) return ready;
+  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}`);
+  return candidates.length ? candidates.map(line).join('\n') : 'none';
+}
+
+/** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
+export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean): string[] {
+  return classedCandidates(top, claims, simHold).map((c) => c.slug);
+}
+
+/** Like brainstormCandidates, minus slugs `skip` rejects (done / ghost / sim-blocked), each with its class tag. */
+export function classedCandidates(
+  top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean, skip: (slug: string) => boolean = () => false,
+): { slug: string; cls: IdeaClass; kind: BlockerKind }[] {
+  const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
+  // An idea file can move mid-run (brainstorm -> in-progress): skip it instead of crashing with ENOENT.
+  const bs = names(join(top, 'ideas/brainstorm')).flatMap((slug) => {
+    try { return [{ slug, text: readFileSync(join(top, 'ideas/brainstorm', `${slug}.md`), 'utf8') }]; } catch { return []; }
+  });
+  const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
+  const claimed = new Set([...claims.values()].map((c) => c.slug));
+  const text = new Map(bs.map((i) => [i.slug, i.text]));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
+}
+
+const readOnMain =(rel: string): string | undefined => {
+  try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
+};
+
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
-  const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, claim: false, force: false };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false };
   for (let i = 0; i < argv.length; i++) {
-    const a = argv[i] as string;
+    let a = argv[i] as string;
+    const eq = a.startsWith('--') ? a.indexOf('=') : -1;
+    if (eq > 0) { argv = [...argv.slice(0, i), a.slice(0, eq), a.slice(eq + 1), ...argv.slice(i + 1)]; a = argv[i] as string; }
     if (a === '--files') o.files = list(argv[++i]);
     else if (a === '--shared') o.shared = list(argv[++i]);
     else if (a === '--probe') o.probes = list(argv[++i]);
-    else if (a === '--sim') o.sim = argv[++i] === 'yes';
+    else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--force') o.force = true;
-    else if (!a.startsWith('--') && !slug) slug = a;
+    else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
-  return { brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
+  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
 }
 
 const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
 
 function main(): number {
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  if (process.argv[2] === '--disk') {
+    const wi = process.argv.indexOf('--want');
+    const v = diskVerdict(freeGb(dirname(common)), wi > 0 ? Number(process.argv[wi + 1]) || 1 : 1);
+    console.log(JSON.stringify(v));
+    return v.low ? EXIT_DISK_LOW : 0;
+  }
   if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;
@@ -127,18 +264,48 @@ function main(): number {
     console.log(JSON.stringify([...readClaims(lockRootFor(common), Date.now()).values()]));
     return 0;
   }
+  if (process.argv[2] === '--release') {
+    const slug = process.argv[3];
+    if (!slug || !/^[\w.-]+$/.test(slug)) { console.error('usage: pnpm pool:check --release <slug>'); return 2; }
+    const n = releaseClaims(lockRootFor(common), slug);
+    if (!n) { console.error(`no claim held by slug "${slug}"`); return 2; }
+    console.log(JSON.stringify({ slug, released: n }));
+    return 0;
+  }
   if (process.argv[2] === '--report') {
     console.log(JSON.stringify(poolReport(readPoolLog(common), Date.now())));
     return 0;
   }
   if (process.argv[2] === '--next') {
     const claims = readClaims(lockRootFor(common), Date.now());
+    const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
+    const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
     const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
-      return doneReason(r.slug, r.probe, git, existsSync) ? EXIT_DONE : lockVerdict(b, claims).code;
+      return doneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
-    console.log(next ? next.slug : 'none');
-    return next ? 0 : 1;
+    if (next) { console.log(next.slug); return 0; }
+    const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
+    const hold = simHoldActive(top) || nightlyLine(common, Date.now()).startsWith('NOT PUSHED');
+    const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
+    const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
+    const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
+    const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
+    const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
+      || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
+      (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'),
+      (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
+    console.log(nextOutput(undefined, part.shown));
+    console.log(hiddenLine(part.hidden));
+    for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) console.log(`${c.slug}: ${st}`); }
+    for (const l of inflightLines(claims)) console.log(l);
+    const bsDir = join(top, 'ideas/brainstorm');
+    const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
+    const shown = new Set(part.shown.map((c) => c.slug));
+    const running = new Set([...claims.values()].map((c) => c.slug));
+    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
+    for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
+    return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
     const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
@@ -151,12 +318,23 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --next | --ideas | --report');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const root = lockRootFor(common);
-  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync);
-  const v = done ? { code: EXIT_DONE, busy: undefined } : lockVerdict(p.brief, readClaims(root, Date.now()));
+  const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
+  const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
+  const split = splitShipped(shippedOrGated);
+  const gatedWhy = split.gated;
+  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync, readOnMain) ?? split.done;
+  const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
+  const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
+    : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
+    : !done && !p.force && !p.claim && readOnMain(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
+      ? ideaGate(p.brief.slug, false, false, () => undefined)
+    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
+  const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+  if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;

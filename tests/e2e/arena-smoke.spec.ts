@@ -29,6 +29,8 @@ async function runOnce(page: Page, cmds: [number, number]): Promise<[number, num
 }
 
 test('arena renders two finite-positioned characters and steps deterministically', { tag: '@smoke' }, async ({ page }) => {
+  // Four arena boots and 300 stepped ticks under SwiftShader take 27 s on a quiet lane; the loaded nightly hit 82 s (ideas/done/e2e-nightly-5reds-1128.md).
+  test.slow();
   const errors = collectErrors(page);
   await openArena(page);
 

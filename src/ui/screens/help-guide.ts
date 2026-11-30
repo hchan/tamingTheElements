@@ -16,6 +16,8 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Charge', text: 'Melee heroes lunge at the foe. Ranged heroes have none.' },
   { title: 'Run', text: 'Ranged heroes Run Away, melee heroes Run Towards. Press a direction to stop.' },
   { title: 'Weather', text: 'Fills as you fight. Spend it to turn the sky on your enemy.' },
+  { title: 'Sky', text: 'A SKY badge names the weather of the stage. Your Weather cast takes the badge over.' },
+  { title: 'Changing sky', text: 'The sky can change during a fight. Watch the SKY badge for the new weather.' },
   { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
@@ -82,6 +84,11 @@ export const MODES_COPY: readonly string[] = [
   'Online: play a friend on another device. One hosts, the other joins.',
   'Teams: in 2v2 and 3v3 one hero per side fights; Tag swaps in a rested one.',
 ];
+
+/** Practice (Help > Practice, route `tutorial`): lessons over a real fight with an idle foe. The page links it by name. */
+export const PRACTICE_COPY = 'Practice: learn the moves against an idle foe that never hits back.';
+/** Under the action bar: the pad has no numbered boxes, so point at its table. */
+export const GAMEPAD_NOTE = 'On a gamepad: A attacks, right bumper dashes. The Gamepad table in Controls has the rest.';
 
 /** The "Reading the arena" section: shapes, floor patches, badges, weather and meters. */
 export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';

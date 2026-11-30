@@ -26,11 +26,16 @@ export interface CcRead {
   /** Status 6 or 9. */
   slowed: boolean;
   slowLeft: number;
+  /** Statuses 11, 12, 13, 10 (iced, downed, silenced, dazed): ticks left, 0 when absent. */
+  icedLeft: number;
+  downedLeft: number;
+  silencedLeft: number;
+  dazedLeft: number;
   /** +1 when the attacker is to the left of this hero (it is thrown right), else -1. */
   awaySide: number;
 }
 export function makeRead(): CcRead {
-  return { stunLeft: 0, rootLeft: 0, rootImmuneLeft: 0, mireLeft: 0, kbSpeed: 0, locked: false, lockedLeft: 0, slowed: false, slowLeft: 0, awaySide: 1 };
+  return { stunLeft: 0, rootLeft: 0, rootImmuneLeft: 0, mireLeft: 0, kbSpeed: 0, locked: false, lockedLeft: 0, slowed: false, slowLeft: 0, icedLeft: 0, downedLeft: 0, silencedLeft: 0, dazedLeft: 0, awaySide: 1 };
 }
 
 /** The resolved look of one hero (the tracker owns one per slot and reuses it). */
@@ -68,7 +73,7 @@ function makeState(): CcState {
   };
 }
 
-const STUN_KINDS = BIT.reel | BIT.stagger | BIT.recoil | BIT.gust;
+const STUN_KINDS = BIT.reel | BIT.stagger | BIT.recoil | BIT.gust | BIT.iced | BIT.downed | BIT.dazed;
 const L_STAGGER = 0;
 const L_GUST = 1;
 const L_RECOIL = 2;
@@ -170,6 +175,10 @@ export class CcTracker {
     }
     let mask = 0;
     if (r.locked) mask |= BIT.locked;
+    if (r.icedLeft > 0) mask |= BIT.iced;
+    if (r.downedLeft > 0) mask |= BIT.downed;
+    if (r.dazedLeft > 0) mask |= BIT.dazed;
+    if (r.silencedLeft > 0) mask |= BIT.silenced;
     if (r.stunLeft > 0) mask |= BIT[latched === 'none' ? 'reel' : latched];
     if (r.rootLeft > 0) mask |= BIT.snared;
     if (r.kbSpeed >= FLUNG_MIN_SPEED) mask |= BIT.flung;
@@ -215,6 +224,7 @@ export class CcTracker {
     switch (ended) {
       case 'reel':
       case 'stagger':
+      case 'dazed':
         rel = cap ? 'snap' : 'shake';
         st.breakout = cap;
         break;
@@ -227,7 +237,14 @@ export class CcTracker {
         st.breakout = cap;
         break;
       case 'locked':
+      case 'iced':
         rel = 'crack';
+        break;
+      case 'downed':
+        rel = 'rise';
+        break;
+      case 'silenced':
+        rel = 'dissolve';
         break;
       case 'snared':
         rel = this.cleansed[slot] ? 'dissolve' : this.snagEnd[slot] === SnagEvent.freed ? 'burst' : 'slack';
@@ -254,6 +271,10 @@ function ownLeft(kind: CcKind, r: CcRead): number {
     case 'snared': return r.rootLeft;
     case 'mired': return r.mireLeft;
     case 'locked': return r.lockedLeft;
+    case 'iced': return r.icedLeft;
+    case 'downed': return r.downedLeft;
+    case 'silenced': return r.silencedLeft;
+    case 'dazed': return r.dazedLeft;
     case 'drag': return r.slowLeft;
     default: return 0;
   }
@@ -263,7 +284,7 @@ function ownLeft(kind: CcKind, r: CcRead): number {
 export const CcSuppress = { none: 0, dim: 1, hide: 2 } as const;
 export function ccSuppress(kind: CcKindOrNone): number {
   if (kind === 'none') return CcSuppress.none;
-  return kind === 'locked' ? CcSuppress.hide : CcSuppress.dim;
+  return kind === 'locked' || kind === 'iced' ? CcSuppress.hide : CcSuppress.dim;
 }
 /** Under mire the ground parts (puddles, dust, crack) are hidden. */
 export function ccHidesGround(kind: CcKindOrNone): boolean {

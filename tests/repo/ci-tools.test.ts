@@ -104,6 +104,10 @@ describe('e2e:flake report loading', () => {
   it('falls back to the JSON the reporter wrote to stdout when the file is missing', () => {
     expect(loadReport(missing, 'r.json', rep)).toEqual({ suites: [] });
   });
+  it('finds the JSON after list-reporter lines (PC router stdout)', () => {
+    const mixed = `Running 2 tests using 1 worker\n  ok 1 a.spec.ts:3:1 > t (1.0s)\n${JSON.stringify({ suites: [] }, null, 2)}\n`;
+    expect(loadReport(missing, 'r.json', mixed)).toEqual({ suites: [] });
+  });
   it('throws with both causes when neither has a report', () => {
     expect(() => loadReport(missing, 'r.json', 'build error')).toThrow(/no JSON report produced \(ENOENT; .*JSON/);
   });

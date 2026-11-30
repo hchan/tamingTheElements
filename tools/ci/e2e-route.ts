@@ -9,12 +9,14 @@
  * Mac after a PC exit 0 or 1. Policy: `--pc-fallback <mac|wait|fail>` or TTE_E2E_FALLBACK (default mac; --pc/--pc-detach force fail).
  * Without a remote, or with CI or `--list`, the old local behaviour runs unchanged. `--local` and TTE_E2E_LOCAL=1 are refused while
  * a remote is configured unless TTE_ALLOW_MAC_E2E=1. Env: TTE_MAC_LOAD_MAX (14), TTE_MAC_LOAD_WAIT_SEC (900), TTE_PC_BUSY_WAIT_SEC
- * (600), TTE_PC_WAIT_MAX_SEC (1800), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
+ * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_MAX_SEC (1800), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
- * --pc-status --pc-fallback <p>.
+ * --pc-status --pc-fallback <p> --pc-only. `--pc-only` or TTE_E2E_PC_ONLY=1 never falls back to the Mac (a down PC is waited for, then exit
+ * 94; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane) -> exit N` or `e2e ran on: Mac (fallback: <reason>) -> exit N`.
+ * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
  * Output is redacted (addresses, user@host, home paths). Plan: ~/claudetmp/plans/pc-first-fallback-plan.md (F3).
  */
 import { spawn, spawnSync } from 'node:child_process';
@@ -29,16 +31,18 @@ import { logPathFor } from './e2e-server-policy';
 import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
-import { parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
+import { LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
-import { viaQueue, runQueued } from './e2e-route-remote';
+import { viaQueue, runQueued, QueueBusy } from './e2e-route-remote';
+import { registerBgjob } from './e2e-bgjob';
+import { retryOn89, retryOpts } from './e2e-retry';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
-export { parseArgs, route, UsageError } from './e2e-route-args';
+export { parseArgs, route, UsageError, LineFilterError, LINE_FILTER_EXIT } from './e2e-route-args';
 export { repeatOf, testsOf, pickLane } from './e2e-route-lanes';
 export type { Counter } from './e2e-route-lanes';
-export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, runPc } from './e2e-route-remote';
+export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
 export type { Summary, Deps, Note, RemoteOpts } from './e2e-route-remote';
 export { redact, remoteAlias };
 
@@ -105,20 +109,29 @@ export function policyOf(p: Parsed, env: Env): Policy {
 }
 
 /** After these PC exits the call is over; no fresh probe is needed. */
+const RETRY_89_SEC = 300;
+const RETRY_89_SLICE_SEC = 30;
 const FINAL_EXITS = [0, 1, 2, 124, 130];
 
-/** The queue branch of runRouted: no probe, no wait, no Mac. */
-async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal): Promise<number> {
+/**
+ * The queue branch of runRouted: no probe, no wait, no Mac for the full lane. The short lane with a Mac allowed (`maxWaitSec`)
+ * cancels its own job when the lane stays busy and returns 'busy' so the decide loop can fall back.
+ */
+async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep']): Promise<number | 'busy'> {
   const note: Note = {};
   let code: number;
   try {
-    code = await runQueued(p, env, cwd, d, note, signal);
+    code = await runQueued(p, env, cwd, d, note, signal, { lane, ...(maxWaitSec === undefined ? {} : { maxWaitSec }), ...(sleep ? { sleep: (s: number) => sleep(s, signal) } : {}) });
   } catch (e) {
+    if (e instanceof QueueBusy) {
+      d.err.write(`${redact(e.message)}\n`);
+      return 'busy';
+    }
     if (!(e instanceof PcError || e instanceof UsageError)) throw e;
     d.err.write(`${redact(e.message)}\n`);
     code = e instanceof PcError ? e.code : 2;
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, full lane)` : 'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)` : 'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -135,13 +148,21 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
   };
   const tests = p.lane === 'full' || p.full ? undefined : testsOf(p, count);
   const lane = pickLane(p, count);
-  if (viaQueue(env, lane)) return await routeQueued(p, env, cwd, d, signal);
-  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1' };
+  const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach;
+  let queueBusy = false;
+  if (viaQueue(env, lane)) {
+    const short = lane === 'short';
+    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep);
+    if (r !== 'busy') return r;
+    queueBusy = true;
+  }
+  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly: p.pcOnly === true || env['TTE_E2E_PC_ONLY'] === '1' };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
-  let waited = 0;
+  let waited = queueBusy ? limits.pcBusyWaitSec : 0;
+  let retry89Left = num(env['TTE_E2E_RETRY_89_SEC'], RETRY_89_SEC);
   let fresh = false;
-  let view: PcView | undefined;
+  let view: PcView | undefined = queueBusy ? { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false } : undefined;
   let lastId: string | undefined;
   let ranOn = 'nowhere';
   let code = 2;
@@ -156,6 +177,15 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
     fresh = false;
     const load = io.macLoad();
     const step: Step = decide(ask, view, h, load, waited, limits);
+    if (step.do === 'fail' && step.code === 89 && retry89Left > 0 && !signal?.aborted) {
+      // Bounded retry: give the Mac guard another 30 s slice (decide then emits its usual wait step). Same machine rules, no forcing.
+      const slice = Math.min(RETRY_89_SLICE_SEC, retry89Left);
+      retry89Left -= slice;
+      waited = Math.max(0, waited - slice);
+      d.err.write(`no runner (exit 89); retrying for up to ${String(retry89Left + slice)} s more\n`);
+      fresh = true;
+      continue;
+    }
     if (step.do === 'fail') {
       code = step.code;
       if (step.reason !== 'final' && step.reason !== 'Mac run finished') d.err.write(`${redact(step.reason)}\n`);
@@ -219,7 +249,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     const remote = defaultRemote(alias as string, env);
     const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };
-    if (env['TTE_E2E_VIA_QUEUE'] === '1' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
+    if (env['TTE_E2E_VIA_QUEUE'] === '1' || env['TTE_E2E_VIA_QUEUE'] === 'short' || p.attach?.startsWith('raw-') || p.cancel?.startsWith('raw-')) d.queue = queueClient(remote, { ...env }, cwd, process.stderr);
     const ctl = new AbortController();
     if (!p.detach) {
       for (const s of ['SIGINT', 'SIGTERM'] as const) {
@@ -256,11 +286,20 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
         }),
       local: (pp, reason, load) => runLocal(pp, env, reason, load),
     };
-    return await runRouted(p, env, cwd, d, io, ctl.signal);
+    const ro = retryOpts(env, (sec) => io.sleep(sec, ctl.signal), (l) => process.stderr.write(`${l}\n`));
+    return await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
-    return e instanceof PcError ? e.code : 2;
+    return e instanceof PcError ? e.code : e instanceof LineFilterError ? LINE_FILTER_EXIT : 2;
   }
 }
 
-if (process.argv[1]?.endsWith('e2e-route.ts')) void main(process.argv.slice(2)).then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('e2e-route.ts')) {
+  // Register for the stop hook (a waiting builder counts as running); removed on every exit path.
+  const unregister = registerBgjob(process.cwd(), process.pid, process.env);
+  process.on('exit', unregister);
+  void main(process.argv.slice(2)).then((c) => process.exit(c), (e: unknown) => {
+    process.stderr.write(`${redact((e as Error).message)}\n`);
+    process.exit(2);
+  });
+}

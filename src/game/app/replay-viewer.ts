@@ -8,15 +8,26 @@ import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
 import type { InputDisplay } from './input-display';
+import { decodeShareText, encodeShareText } from './replay-share';
 
 export interface ViewerDeps {
   /** Present only when recording is enabled; lists the last saved playtests. */
   readonly replays: ReplayStore | undefined;
   readonly forceNoWebgl: boolean;
+  /** A replay to open as soon as the screen mounts (the results screen's "Watch replay"). */
+  readonly initial?: () => ReplayFile | undefined;
+}
+
+const REPLAY_TICKS_PER_SECOND = 50;
+
+/** m:ss for a tick count at the fixed 50 Hz sim rate (whole seconds, rounded down). */
+export function formatReplayClock(tick: number): string {
+  const secs = Math.floor(Math.max(0, tick) / REPLAY_TICKS_PER_SECOND);
+  return `${String(Math.floor(secs / 60))}:${String(secs % 60).padStart(2, '0')}`;
 }
 
 export function describeStatus(s: PlaybackStatus): string {
-  const at = `tick ${String(s.tick)} / ${String(s.total)}`;
+  const at = `tick ${String(s.tick)} / ${String(s.total)} (${formatReplayClock(s.tick)} / ${formatReplayClock(s.total)})`;
   if (s.state === 'ok') return `OK: all hashes verified (${at})`;
   if (s.state === 'diverged') return `DIVERGED at tick ${String(s.divergentTick ?? s.tick)}`;
   return `${s.paused ? 'Paused' : 'Playing'} ${String(s.speed)}x, ${at}`;
@@ -124,6 +135,21 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       );
       root.append(bar);
       container.append(root);
+      const share = el('div', 'replayShare');
+      const paste = el('textarea');
+      paste.id = 'replayPaste';
+      paste.rows = 2;
+      paste.setAttribute('aria-label', 'Replay text');
+      paste.placeholder = 'Paste replay text here';
+      const current: { replay: ReplayFile | undefined } = { replay: undefined };
+      const loadBtn = el('button', 'menuButton', 'Load pasted text');
+      loadBtn.id = 'replayLoadText';
+      loadBtn.type = 'button';
+      const copyBtn = el('button', 'menuButton', 'Copy replay text');
+      copyBtn.id = 'replayCopyText';
+      copyBtn.type = 'button';
+      share.append(paste, loadBtn, copyBtn);
+      bar.after(share);
 
       const open = async (candidate: ReplayFile): Promise<void> => {
         const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
@@ -133,6 +159,7 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
           return;
         }
         const replay = checked.value;
+        current.replay = replay;
         if (!inputs.current) {
           const { createInputDisplay } = await import('./input-display');
           if (life.disposed) return;
@@ -200,6 +227,53 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
             status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
           });
       });
+
+      loadBtn.addEventListener('click', () => {
+        const decoded = decodeShareText(paste.value);
+        if (!decoded.ok) {
+          status.textContent = decoded.message;
+          return;
+        }
+        void import('@core/lazy-index')
+          .then(async ({ parseReplayChecked }) => {
+            const r = parseReplayChecked(decoded.json);
+            if (!r.ok) {
+              status.textContent = r.message;
+              return undefined;
+            }
+            return open(r.value);
+          })
+          .catch((e: unknown) => {
+            status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
+          });
+      });
+
+      copyBtn.addEventListener('click', () => {
+        const replay = current.replay;
+        if (!replay) {
+          status.textContent = 'Open a replay first.';
+          return;
+        }
+        void import('@core/lazy-index')
+          .then(async ({ serializeReplay }) => {
+            const text = encodeShareText(serializeReplay(replay));
+            try {
+              await navigator.clipboard.writeText(text);
+              status.textContent = 'Replay text copied.';
+            } catch {
+              // No clipboard permission: leave the text selected so it can be copied by hand.
+              paste.value = text;
+              paste.select();
+              status.textContent = 'Copy the selected replay text.';
+            }
+          })
+          .catch((e: unknown) => {
+            status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
+          });
+      });
+
+      const first = deps.initial?.();
+      if (first) void open(first);
 
       void deps.replays?.list().then((entries) => {
         if (life.disposed || entries.length === 0) return;

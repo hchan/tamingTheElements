@@ -82,12 +82,12 @@ describe('echo idle afterimage', () => {
     expect(echoState(r2.scene)?.live).toBe(0);
     expect(ghost?.visible).toBe(false);
   });
-  it('is a few px behind and faint (alpha <= 0.4, fades to 0)', () => {
-    expect(ECHO_ALPHA).toBeLessThanOrEqual(0.4);
-    expect(ECHO_ALPHA).toBe(0.34);
+  it('is a readable second silhouette (alpha <= 0.6, offset 14 px drifting to 56, fades to 0)', () => {
+    expect(ECHO_ALPHA).toBeLessThanOrEqual(0.6);
+    expect(ECHO_ALPHA).toBe(0.6);
     expect(ECHO_LIFE_TICKS).toBe(19);
     expect(ECHO_TINT).toBe(0xa9c4ee);
-    expect(ECHO_OFFSET_PX * (1 + ECHO_DRIFT)).toBe(30);
+    expect(ECHO_OFFSET_PX * (1 + ECHO_DRIFT)).toBe(56);
     expect(echoAlpha(0)).toBeCloseTo(ECHO_ALPHA, 5);
     expect(echoAlpha(ECHO_LIFE_TICKS)).toBe(0);
   });

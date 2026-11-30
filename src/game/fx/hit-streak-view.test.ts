@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { createStreakLayer } from './hit-streak-view';
 import { STREAKS_BY_STRENGTH } from './hit-feel';
+import { readHitFx } from './fx-probe';
 
 type Listener = (time: number, delta: number) => void;
 interface Line {
@@ -73,5 +74,15 @@ describe('hit streak layer visibility', () => {
     expect(lines.length).toBe(STREAKS_BY_STRENGTH[3] * 3);
     update(1000);
     expect(lines.length).toBe(0);
+  });
+
+  it('reports the live streak count and the newest streak age to the test probe', () => {
+    const { scene, update } = fakeScene();
+    createStreakLayer(scene, () => false).spawn(0, 0, 1, 0xff8844, 3);
+    expect(readHitFx(scene)).toMatchObject({ streaks: STREAKS_BY_STRENGTH[3], streakAge: 0 });
+    update(40);
+    expect(readHitFx(scene)).toMatchObject({ streaks: STREAKS_BY_STRENGTH[3], streakAge: 40 });
+    update(1000);
+    expect(readHitFx(scene)).toMatchObject({ streaks: 0, streakAge: 0 });
   });
 });

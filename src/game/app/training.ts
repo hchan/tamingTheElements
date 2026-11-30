@@ -1,0 +1,195 @@
+import { el } from '@ui/dom';
+import { getBindings } from '../platform/input/bindings';
+import { commandFromHeld } from '../input/key-map';
+import { createInputDisplay } from './input-display';
+import { heldInput } from './training-input-model';
+import { ghostAgent } from './replay-ghost';
+import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
+import type { ReplayFile } from '../../core';
+import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
+import { createClipController } from './training-clip';
+import { ComboTracker } from './training-combo';
+import { LastCastTracker } from './training-frame-data';
+import { trainingPanel } from './training-panel-view';
+import { destroyGame, type GameHandle } from './game-handle';
+import { detectWebgl } from '../boot/webgl-check';
+import { getUiFlags } from '../platform/flags';
+import type { ArenaLaunch } from '../scenes/launch';
+import type { TrainingSession } from './training-setup';
+import '../../ui/styles/training-panel.css';
+import '../../ui/styles/training-layout.css';
+
+/**
+ * The `#training` route (Help > Training), its own chunk: the practice options panel plus a read-only display of the keys
+ * you are holding, so you can check what the game reads from your keyboard. A live match against a TrainingDummy runs above
+ * the panel (Phaser loads lazily, and only where WebGL exists); nothing is saved or recorded. The panel's dummy mode and
+ * Reset reach that match; "Infinite meter" needs a sim hook and is not wired yet.
+ */
+export interface TrainingPage {
+  readonly root: HTMLElement;
+  /** Detaches the key listeners and destroys the match. */
+  dispose(): void;
+}
+
+/** Returns the function that mounts each launch into `host`, replacing the previous match. */
+export type TrainingRunner = (host: HTMLElement) => { run: (l: ArenaLaunch) => void; stop: () => void };
+
+const phaserRunner: TrainingRunner = (host) => {
+  let game: GameHandle | undefined;
+  let node: HTMLElement | undefined;
+  let epoch = 0;
+  return {
+    run: (launch) => {
+      const mine = ++epoch;
+      void import('../boot/phaser-config').then(({ createGame }) => {
+        if (epoch !== mine) return;
+        destroyGame(game, node);
+        node = el('div');
+        node.id = 'game';
+        host.append(node);
+        game = createGame(node, launch);
+      });
+    },
+    stop: () => {
+      epoch++;
+      destroyGame(game, node);
+      game = undefined;
+      node = undefined;
+    },
+  };
+};
+
+export function createTrainingPage(
+  doc: Document = document,
+  runner?: TrainingRunner,
+  replays: Pick<ReplayStore, 'list'> = createReplayStore(() => Date.now()),
+): TrainingPage {
+  const root = el('div', 'menuPage trainingPage');
+  const title = el('h1', 'heading', 'Training');
+  const back = el('a', 'menuLink', 'Back');
+  back.setAttribute('href', '#help');
+  let session: TrainingSession | undefined;
+  const clips = createClipController({
+    showSlot: (s) => { panel.setClipSlot(s); },
+    chosenMode: () => panel.state().dummyMode,
+    session: () => session,
+  });
+  let newest: ReplayFile | undefined;
+  let ghost = DEFAULT_TRAINING_PANEL.ghost;
+  const panel = trainingPanel({
+    initial: DEFAULT_TRAINING_PANEL,
+    onChange: (s) => {
+      session?.setMode(clips.mode(s.dummyMode));
+      if (s.ghost !== ghost) {
+        ghost = s.ghost;
+        const replay = newest;
+        session?.setGhost(replay && s.ghost !== 'off' ? () => ghostAgent(replay, s.ghost as 'p1' | 'p2') : undefined);
+      }
+      history.setVisible(s.showInputs);
+    },
+    onClipRequest: (req) => { clips.request(req); },
+    onReset: () => { session?.reset(); },
+  });
+  const arena = el('div', 'trainingArena');
+  arena.id = 'trainingArena';
+
+  const display = el('div', 'trainingInput');
+  display.id = 'trainingInput';
+  display.setAttribute('role', 'group');
+  display.setAttribute('aria-label', 'Input display');
+  const keys = el('output', 'trainingInputKeys', '·');
+  keys.id = 'trainingInputKeys';
+  keys.dataset['empty'] = 'true';
+  display.append(el('div', 'trainingInputTitle', 'Keys held'), keys);
+
+  // Recent-commands history of your fighter (left) beside the dummy (right, idle), sampled at the sim's 50 Hz.
+  const history = createInputDisplay();
+  history.root.classList.add('trainingHistory');
+
+  root.append(title, el('p', 'trainingHint', 'Hold keys to see what the game reads.'), arena, panel.root, display, history.root, back);
+
+  let disposed = false;
+  const held = new Set<string>();
+  const show = (): void => {
+    const h = heldInput(held, getBindings());
+    keys.textContent = h.text;
+    keys.setAttribute('aria-label', h.spoken);
+    keys.dataset['empty'] = String(held.size === 0);
+  };
+  const down = (e: KeyboardEvent): void => {
+    held.add(e.code);
+    show();
+  };
+  const up = (e: KeyboardEvent): void => {
+    held.delete(e.code);
+    show();
+  };
+  const clear = (): void => {
+    held.clear();
+    show();
+  };
+  doc.addEventListener('keydown', down);
+  doc.addEventListener('keyup', up);
+  window.addEventListener('blur', clear);
+  const sampler = setInterval(() => {
+    const cmd = commandFromHeld(getBindings(), held, true, true);
+    history.sample([cmd, 0]);
+    clips.sample(cmd);
+  }, 20);
+  void replays.list().then((l) => {
+    newest = l[0]?.replay;
+    if (!disposed && newest) panel.dispatch({ type: 'setGhostAvailable', available: true });
+  }, () => undefined);
+  const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
+  const match = mount?.(arena);
+  if (match) {
+    const seed = getUiFlags(window.location.search).seed ?? Date.now() >>> 0;
+    void import('./training-setup').then(({ trainingSession }) => {
+      if (disposed) return;
+      session = trainingSession(match.run, seed, undefined, (arena, view, alpha) => {
+        // View-only: the panel's Hitboxes toggle, and the frame data of the last move the player cast (polled per frame).
+        const casts = new LastCastTracker();
+        const foeCasts = new LastCastTracker(1);
+        const combos = new ComboTracker();
+        void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
+          if (!disposed) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
+        });
+        arena.events.on('update', () => {
+          const fd = casts.poll(view);
+          if (fd) panel.setFrameData(fd, 0);
+          const foeFd = foeCasts.poll(view);
+          if (foeFd) panel.setFrameData(foeFd, 1);
+          const combo = combos.poll(view);
+          if (combo) panel.setCombo(combo);
+        });
+      });
+      session.start();
+    });
+  }
+  return {
+    root,
+    dispose: () => {
+      disposed = true;
+      clearInterval(sampler);
+      session = undefined;
+      match?.stop();
+      doc.removeEventListener('keydown', down);
+      doc.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clear);
+    },
+  };
+}
+
+let page: TrainingPage | undefined;
+
+export function unmountTraining(): void {
+  page?.dispose();
+  page?.root.remove();
+  page = undefined;
+}
+
+export function mountTraining(container: HTMLElement): void {
+  unmountTraining();
+  page = createTrainingPage();
+  container.append(page.root);
+}

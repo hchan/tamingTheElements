@@ -97,7 +97,8 @@ test.describe('parity golden paths', () => {
       alert = d.message();
       void d.dismiss();
     });
-    await page.locator('#' + PORTAL).click();
+    // The not-ready button is aria-disabled (a11y7) but stays clickable to explain why; Playwright treats aria-disabled as not enabled.
+    await page.locator('#' + PORTAL).click({ force: true });
     expect(alert).toContain('You must select 3 heroes');
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#garrison');
 

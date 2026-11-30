@@ -16,12 +16,19 @@ import type { ArenaLaunch } from '../scenes/launch';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import type { arcadeLaunch as ArcadeLaunchFn } from './arcade-setup';
 import { destroyGame, type GameHandle } from './game-handle';
-import { anySnag, firstRunSeen, isTouchFirst, markFirstRunSeen } from './first-run-hint';
-import { tourKeysDesktop, tourKeysTouch } from './tour-controls';
+import { anySnag, firstRunSeen, markFirstRunSeen } from './first-run-hint';
+import { tourKeysDesktop } from './tour-controls';
 import { inVisualOrder, isMeleeRace, touchButtons, watchTouch } from './touch-controls';
+import { getPrefs } from '../platform/a11y/prefs';
 import { locationName, openingRush, parseCompleteTeam, tourFight } from './tour-match';
+import { playSfx } from '../audio/sfx';
+import { mountWindupCue } from './tour-windup';
 import { TOUR_CONTINUES, TOUR_STAGES, advance, buildTour, gameOver, startRun, useContinue, type TourRun, type TourStage } from './tour-model';
-import { runSummary } from './tour-summary';
+import { tourHour } from './tour-hour';
+import { bonusElementFor, bonusStageDue, bonusTier, bonusTierLabel } from './bonus-stage-model';
+import { bonusResultLines, bonusStageView } from './bonus-stage-view';
+import { grantReward } from './bonus-stage-store';
+import { appendEarnedTitle, runSummary } from './tour-summary';
 import { browserTourStorage, clearRun, loadRun, saveRun, type TourStorage } from './tour-store';
 
 /**
@@ -46,26 +53,31 @@ const ELEMENT_WORD = (e: string): string => (e[0] ?? '').toUpperCase() + e.slice
 function stageCard(r: TourRun, stage: TourStage, n: string, onFight: () => void): HTMLElement {
   const foe = stage.opponents.map(raceLabel).join(', ');
   const leftStage = r.continues === 0 ? 'None, a defeat ends the tour' : `${String(r.continues)} of ${String(TOUR_CONTINUES)}`;
-  return tourCardView({
+  const hour = tourHour(stage.index, stage.location);
+  const card = tourCardView({
     id: 'tourStage',
     heading: n,
     extra: tourMapView(
       mapLayout(buildTour(r.hero, r.seed).map((s) => s.location), r.stage, false),
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      getPrefs().reduceMotion,
     ),
     lines: [],
     facts: [
       { key: 'location', label: 'Location', value: locationName(stage) },
       { key: 'opponent', label: 'Opponent', value: foe.replace(/ \([^)]*\)/g, '') },
+      { key: 'hour', label: 'Hour', value: hour.hint },
       { key: 'difficulty', label: 'Difficulty', value: ELEMENT_WORD(stage.aiLevel) },
       { key: 'continues', label: 'Continues', value: leftStage },
       // Last, so enhanceStage's index fallbacks still match. The Tour has no in-fight card: the keys are named here, once.
       ...(firstRunSeen()
         ? []
-        : [{ key: 'controls', label: 'Controls', rows: isTouchFirst() ? tourKeysTouch(anySnag(r.hero)) : tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
+        : [{ key: 'controls', label: 'Controls', rows: tourKeysDesktop(getBindings(), r.hero[0], anySnag(r.hero)) }]),
     ],
     actions: [{ id: 'tourFight', label: 'Fight', onClick: onFight }],
   });
+  card.dataset['hour'] = hour.label.toLowerCase().replace(/ /g, '-');
+  card.style.setProperty('--hourTint', hour.tint);
+  return card;
 }
 
 /** The versus splash view for a stage (pure view; the timer and keys stay in `showSplash`). */
@@ -102,7 +114,17 @@ function tourLaunch(
     replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
     onResult: (res) => { onResult(res.outcome === 'win'); },
   });
-  const rushed: ArenaLaunch = fight.stage.index === 0 && base.enemy ? { ...base, enemy: openingRush(base.enemy) } : base;
+  const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
+  const rushed: ArenaLaunch = rush
+    ? {
+        ...base,
+        enemy: rush,
+        arcadeView: (arena, v, alpha) => {
+          base.arcadeView?.(arena, v, alpha);
+          mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
+        },
+      }
+    : base;
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
@@ -147,6 +169,37 @@ export function tourScreen(deps: TourDeps): Screen {
     run = next;
     saveRun(deps.storage, next);
     showRun();
+  };
+
+  /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
+  const afterFight = (r: TourRun, win: boolean): void => {
+    const next = advance(r, win);
+    const wins = r.stage + 1;
+    if (!win || !bonusStageDue(wins)) {
+      set(next);
+      return;
+    }
+    run = next;
+    saveRun(deps.storage, next);
+    const stage = bonusStageView({
+      element: bonusElementFor(wins),
+      onDone: (final) => {
+        const tier = bonusTier(final.score);
+        grantReward(deps.storage, tier);
+        show(
+          tourCardView({
+            id: 'bonusResult',
+            heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
+            lines: bonusResultLines(final),
+            actions: [{ id: 'bonusContinue', label: 'Continue', onClick: () => { showRun(); } }],
+            menu: false,
+          }),
+        );
+        document.getElementById('bonusContinue')?.focus();
+      },
+    });
+    show(stage.view);
+    offSplash = stage.stop;
   };
 
   const showPick = (): void => {
@@ -196,6 +249,7 @@ export function tourScreen(deps: TourDeps): Screen {
         onAgain: () => { clearRun(deps.storage); showPick(); },
       });
       show(victory);
+      void appendEarnedTitle(victory);
       victory.querySelector<HTMLElement>('#tourAgain')?.focus();
     } else if (r.status === 'over') {
       const sum = runSummary(r, raceLabel);
@@ -246,7 +300,7 @@ export function tourScreen(deps: TourDeps): Screen {
    * bumps `epoch` (and `show` drops the listeners), so leaving the screen mid-splash never starts a battle.
    */
   function showSplash(r: TourRun): void {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (getPrefs().reduceMotion) {
       startBattle();
       return;
     }
@@ -297,7 +351,7 @@ export function tourScreen(deps: TourDeps): Screen {
         if (epoch !== mine) return;
         const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
         const launch = tourLaunch(arcadeLaunch, deps, fight, buttons, (win) => {
-          if (epoch === mine) set(advance(r, win));
+          if (epoch === mine) afterFight(r, win);
         });
         const host = el('div');
         host.id = 'game';

@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-17
+sim: no
+size: big
+blocked-by: backend/AWS relay session
 ---
 
 # Online lobby (AWS backbone later)
@@ -21,3 +24,6 @@ Online play is WebSocket only (the WebRTC path was retired, see `docs/WEBRTC-PLA
 - Public repo: no AWS account IDs, endpoints or keys in committed files (use `VITE_SIGNAL_URL` at build time).
 
 Related: the Online join-flow redesign (planned 2026-11-17) should be lobby-ready: one Host/Join choice that a lobby list can later plug into.
+
+## Sub-ideas (2026-11-28, high priority)
+lobby-01 to lobby-09, chat-lobby-01, chat-lobby-02 (ask drafted, reply pending, in done/), chat-screenshot-verify in ideas/brainstorm/, chat-wire-report-button in ideas/done/.

@@ -3,7 +3,7 @@ status: done
 added: 2026-11-14
 ---
 
-Shipped: all 12 roster24 heroes are in RELEASED_ROSTER24 (src/core/data/release.ts), released one by one (git log --grep '^Release ', zephra 6f0204e2 to umbrel 842a2ac8, PLAYABLE-24); the ?ff=roster24 flag no longer hides anyone. Follow-up balance pass: [balance-report-24-heroes-after-roster24](../brainstorm/balance-report-24-heroes-after-roster24.md).
+Shipped: all 12 roster24 heroes are in RELEASED_ROSTER24 (src/core/data/release.ts), released one by one (git log --grep '^Release ', zephra 6f0204e2 to umbrel 842a2ac8, PLAYABLE-24); the ?ff=roster24 flag no longer hides anyone. Follow-up balance pass: [balance-report-24-heroes-after-roster24](../done/balance-report-24-heroes-after-roster24.md).
 
 # Roster of 24: six heroes per element
 
@@ -77,3 +77,4 @@ A hero in `RELEASED_ROSTER24` (src/core/data/release.ts) ships only when all sev
 5. UI: pickers, Help, tour and arena screens show the hero; `?ff=roster24` is no longer needed for it; saved picks fall back to a released hero while it is hidden (test in src/game/app/arcade-pick.test.ts).
 6. Build and assets: asset manifest and `UNRELEASED_ROSTER24_HEROES` updated, size budget and `release-guard` tests green, `gate:commit` green.
 7. Browser: `pnpm e2e:smoke` plus the hero pick-and-fight spec pass via the router (nightly full run clean or known-red only), with a real-game screenshot reviewed by the art-director.
+Shipped: all 12 roster24 heroes are in RELEASED_ROSTER24 (src/core/data/release.ts), released one by one (git log --grep '^Release ', zephra 6f0204e2 to umbrel 842a2ac8, PLAYABLE-24); the ?ff=roster24 flag no longer hides anyone. Follow-up balance pass: [balance-report-24-heroes-after-roster24](balance-report-24-heroes-after-roster24.md).

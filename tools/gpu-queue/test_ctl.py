@@ -319,6 +319,45 @@ class Watchdog(Base):
         self.call(["resume"], b"tok adm\n")
         self.assertNotIn(["start", "--group", "gpu"], self.log())
 
+    def test_cpu_lanes_follow_thermal_and_ram_without_kill(self):
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "84"
+        self.addCleanup(os.environ.pop, "TTE_JOBS_FAKE_TEMP", None)
+        ctl.watchdog_tick(1000)
+        for g in ("cpu-short", "cpu-full"):
+            self.assertIn(["pause", "--group", g, "--wait"], self.log())
+            self.assertNotIn(["kill", "--group", g], self.log())
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "78"  # thermal hysteresis holds
+        ctl.watchdog_tick(1015)
+        self.assertNotIn(["start", "--group", "cpu-short"], self.log())
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "70"
+        ctl.watchdog_tick(1030)
+        for g in ("cpu-short", "cpu-full"):
+            self.assertIn(["start", "--group", g], self.log())
+
+    def test_cpu_start_gate_above_80_only(self):
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "81"
+        self.addCleanup(os.environ.pop, "TTE_JOBS_FAKE_TEMP", None)
+        ctl.watchdog_tick(1000)
+        self.assertIn(["pause", "--group", "cpu-full", "--wait"], self.log())
+        self.assertNotIn(["pause", "--group", "gpu", "--wait"], self.log())
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "80"
+        ctl.watchdog_tick(1015)
+        self.assertIn(["start", "--group", "cpu-full"], self.log())
+
+    def test_ram_pauses_cpu_lanes(self):
+        self.setproc(3 * 1024 * 1024)
+        ctl.watchdog_tick(1000)
+        ctl.watchdog_tick(1031)
+        self.assertIn(["pause", "--group", "cpu-short", "--wait"], self.log())
+        self.setproc(7 * 1024 * 1024)
+        ctl.watchdog_tick(1115)
+        self.assertIn(["start", "--group", "cpu-short"], self.log())
+
+    def test_admin_pause_leaves_cpu_lanes(self):
+        self.call(["pause"], b"tok adm\n")
+        ctl.watchdog_tick(1000)
+        self.assertFalse(any(a[:1] == ["pause"] and a[2] in ("cpu-short", "cpu-full") for a in self.log()))
+
     def test_heartbeat_in_status(self):
         ctl.watchdog_tick(time.time())
         self.assertLess(self.call(["status"])[1]["watchdog_age_s"], 5)

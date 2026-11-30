@@ -17,8 +17,8 @@ describe('movesBody', () => {
     const h = heroMoves()[0] as ReturnType<typeof heroMoves>[number];
     const d = (movesBody() as HTMLElement[])[1] as HTMLElement;
     expect(d.querySelector('summary')?.textContent).toBe(`${h.name} (${h.element})`);
-    const items = [...d.querySelectorAll('li')].map((li) => li.textContent);
-    expect(items).toEqual(h.moves.map((m) => `${m.name}, ${m.kind.toLowerCase()}`));
+    const items = [...d.querySelectorAll('dt')].map((dt) => dt.textContent);
+    expect(items).toEqual(h.moves.map((m) => (m.name.toLowerCase() === m.kind.toLowerCase() ? m.name : `${m.name}, ${m.kind.toLowerCase()}`)));
   });
 });
 

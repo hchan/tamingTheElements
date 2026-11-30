@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { arcadePickView, raceLabel, select, type PickValues } from './arcade-versus';
+import { arcadePickView, raceLabel, select, VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL, type PickValues } from './arcade-versus';
 import { change, mount, sel } from './arcade-versus-kit';
 import type { CharacterId } from '@core/index';
 
@@ -56,6 +56,10 @@ describe('arcadePickView (DOM)', () => {
     expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeStage']);
     expect(opts.contains(mode)).toBe(false);
+    // One grid holds all four rows (Who plays first), so CSS can align them as two columns with one label width.
+    const grid = document.getElementById('arcadeOptsGrid') as HTMLElement;
+    expect(grid.classList.contains('vsOptGrid')).toBe(true);
+    expect([...grid.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeStage']);
     const help = document.getElementById('arcadeLocalHelp') as HTMLDetailsElement;
     expect(help.tagName).toBe('DETAILS');
     expect(help.open).toBe(false);
@@ -88,6 +92,11 @@ describe('arcadePickView (DOM)', () => {
     for (const id of ['arcadeStageHint', 'arcadeTeamHint']) {
       expect((document.getElementById(id)?.textContent ?? 'x'.repeat(999)).length).toBeLessThanOrEqual(90);
     }
+  });
+
+  it('keeps the always-visible arena hint to 40 characters or fewer (Versus density)', () => {
+    mount();
+    expect((document.getElementById('arcadeStageHint')?.textContent ?? 'x'.repeat(99)).length).toBeLessThanOrEqual(40);
   });
 
   it('keeps the team hint short enough to sit clear of the Fight bar at 1280x720 (idea-b67)', () => {
@@ -197,5 +206,20 @@ describe('arcadePickView (DOM)', () => {
     s.value = 'lavax';
     s.dispatchEvent(new Event('change', { bubbles: true }));
     expect(document.querySelector('.heroPanel .heroName')?.textContent).toBe('Lavax');
+  });
+});
+
+describe('Versus intro line (menu-cleanup)', () => {
+  it('is one short line per mode, points to Online, and uses no mode words', () => {
+    mount();
+    const intro = (): string => document.getElementById('arcadeIntro')?.textContent ?? '';
+    expect(intro()).toBe(VERSUS_INTRO_AI);
+    change(sel('arcadeMode'), 'local');
+    expect(intro()).toBe(VERSUS_INTRO_LOCAL);
+    for (const t of [VERSUS_INTRO_AI, VERSUS_INTRO_LOCAL]) {
+      expect(t.length).toBeLessThanOrEqual(80);
+      expect(t).toContain('Online');
+      expect(t).not.toMatch(/classic|arcade|ruleset|capture/i);
+    }
   });
 });

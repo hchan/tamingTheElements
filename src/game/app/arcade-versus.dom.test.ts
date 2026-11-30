@@ -259,6 +259,21 @@ describe('arcade versus screen', () => {
     expect(host.querySelector('#arcadePick')).not.toBeNull();
   });
 
+  it('results: a second player joins in with J, picks a hero, and the rematch is two-player', async () => {
+    arcadeVersusScreen(deps()).mount(host);
+    submit();
+    await flush();
+    lastOpts().onResult(result());
+    expect(host.textContent).toContain('Press to join in');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
+    expect(host.textContent).toContain('Pick your hero');
+    (host.querySelector('#joinIn button') as HTMLElement).click();
+    await flush();
+    expect(h.launches).toHaveLength(2);
+    expect(h.launches[1]?.pick).toMatchObject({ local: true });
+    expect(host.querySelector('#joinIn')).toBeNull();
+  });
+
   it('a stale Phaser import is ignored after unmount', async () => {
     const screen = arcadeVersusScreen(deps());
     screen.mount(host);

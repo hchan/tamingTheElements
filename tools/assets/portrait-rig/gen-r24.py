@@ -5,7 +5,7 @@
   default   reads r24/<hero>.landmarks.json, writes <DIR>/spec/<hero>.json and <hero>.anim.json (DIR defaults to <worktree>/.scratch/r24/<hero>)
   --stage   also runs prep.py's build() with its folders pointed into DIR (rigs/, prep.lock.json): no write to spec/, imgWorkArea or the lock
             (needs numpy + Pillow); then bake with  tsx tools/assets/bake-staged.ts DIR/rigs DIR/sheets
-  --overlay writes DIR/overlay.png: the source with bones, tips and weight polygons drawn on it (for the hero-artist to judge the landmarks)
+  --overlay writes DIR/overlay.png: the source with bones, tips and weight polygons drawn on it (for the art reviewer to judge the landmarks)
   --promote copies the spec into spec/ (R4 only, after the owner-approved art): portrait-rig.test.ts then demands baked frames for it
 The source png must be exactly canvas-sized (box x res)."""
 import argparse

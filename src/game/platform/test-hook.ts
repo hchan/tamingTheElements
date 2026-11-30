@@ -98,7 +98,7 @@ export interface ArenaProbe {
   actionBarScreen(): { x: number; y: number; size: number }[];
   /** Player 2's mirrored readout slots (local two-player only; empty otherwise), same units as `actionBarScreen`. */
   actionBar2Screen(): { x: number; y: number; size: number }[];
-  actionSlots(): { x: number; y: number; size: number; cmd: number; kind: string; label: string; disabled: boolean; highlight: boolean }[];
+  actionSlots(): { x: number; y: number; size: number; cmd: number; kind: string; label: string; sprite: string; note: string; disabled: boolean; highlight: boolean }[];
   /** Commands emitted by pointer presses on action slots, oldest first. */
   clicks(): number[];
   /** True when the player's action bar offers Capture (chapter 2 onward, or tester mode "all abilities"). */
@@ -122,6 +122,8 @@ export interface ArenaProbe {
    * the sim stays paused; `false` holds them again. Tick-driven views (call-outs, the super cinematic) still move only with steps.
    */
   ageFx(on: boolean): void;
+  /** Arcade: spawns a white damage number at a world point (as a landed hit would); the TAG! call hold shot uses it. No-op in Classic. */
+  hudNumber(x: number, y: number, amount: number): void;
   /** Each character's raw sim x and the x its body is drawn at (after interpolation and the online correction smoother); the live-match jump proof samples this per frame. */
   drawnXs(): { id: number; team: number; simX: number; drawnX: number }[];
   fx(): { tints: { id: number; tint: number; mode: number; wash: number }[]; numbers: string[]; numberBoxes: { x: number; y: number; w: number; h: number }[]; popBoxes: { x: number; y: number; w: number; h: number }[]; comboBoxes: ComboProbe[]; combo: [number, number]; meter: [number, number] };
@@ -131,6 +133,8 @@ export interface ArenaProbe {
    */
   /** Arcade pan camera (WP 38b): framing centre x and zoom, the camera's real zoom over the fit zoom and the world x of the view's left edge (logical units; Phaser's raw scrollX also depends on the render resolution, so it is not used). */
   camera(): Promise<{ centerX: number; zoom: number; camZoom: number; scrollX: number }>;
+  /** Hit view effects as live: streak pieces and the newest one's age (ms), and the shake offset applied to the scroll in the latest render (logical px). */
+  hitFx(): { streaks: number; streakAge: number; shakeX: number; shakeY: number };
   /** The KO wash and hit rings (renderer-only): wash desaturation 0..0.7, ring count; undefined before the first one. */
   shockFx(): Promise<{ washAge: number; wash: number; rings: number; superNumbers: number; pops: number; superNumberSize: number; held: number } | undefined>;
   /** Jumps a running wash and its rings to `ms` in and draws that frame, so a screenshot can catch the peak with the sim paused. */
@@ -165,11 +169,19 @@ export interface ArenaProbe {
   /** The stage's ambient particles (view only): emitters running and live particles; 0 under reduced motion. */
   stageAmbient(): { emitters: number; particles: number };
   /**
+   * Arcade only (async: a lazy chunk): the ambient sky overlay (weather-d2-overlays-view). With `state` ('clear', 'rain',
+   * 'storm', 'fog', 'heatHaze', ...) it first forces that state; returns the overlay's last frame (emitters, lightning
+   * flashes shown and refused by the FlashGate, current flash alpha), or undefined before the view mounts.
+   */
+  ambientOverlay(state?: string): Promise<{ state: string; emitters: number; particles: number; flashes: number; refused: number; flash: number } | undefined>;
+  /**
    * Arcade only (async: a lazy chunk): the weather view's last frame (WP-arcade-weather-view): the weather drawn (0 none),
    * its HUD badge text and time-bar fill (px), the sky tint alpha, the particles drawn, and the called line ('' when
    * none) with its scale; undefined in Classic.
    */
   weather(): Promise<{ kind: number; label: string; fill: number; tint: number; particles: number; call: string; callScale: number } | undefined>;
+  /** Arcade only (async: a lazy chunk): the ambient sky weather's last frame (state, crossfade blend and cast duck per mille, strength, tint, emitters). */
+  ambientWeather(): Promise<{ state: string; blend: number; duck: number; weight: number; tint: number; emitters: number } | undefined>;
   /** True once the lazy Arcade views (round, weather, tag, defence) are mounted and the Hud runs; events before it are not drawn. */
   viewsReady(): boolean;
   /**
@@ -191,6 +203,10 @@ export interface ArenaProbe {
     particles: number; sparks: number; backdrop: string; nextBackdrop: number; badge: string;
     chips: readonly { x: number; y: number; w: number; h: number; alpha: number }[];
   } | undefined>;
+  /** The floor element the character views rim-light against this frame (Nykra's lavender rim keys on 'void'), or undefined. */
+  floorElement(): string | undefined;
+  /** Each live character view's halo as last placed (sprite, visible, tint, alpha): the floor rim and the glow-sprite halo show here. */
+  halos(): { sprite: string; visible: boolean; tint: number; alpha: number }[];
   /** Arcade only (async: a lazy chunk): the trap markers drawn on the last frame (WP 39b), or undefined before the view mounts. */
   traps(): Promise<readonly { kind: number; x: number; y: number; team: number; label: string; alpha: number; drawnL: number; drawnR: number }[] | undefined>;
   /** Arcade only (async: a lazy chunk): the stage hazard drawn on the last frame (empty with none live), or undefined before the view mounts. */
@@ -200,7 +216,9 @@ export interface ArenaProbe {
   /** Every visible HUD text with its effective CSS px size and screen box (phone legibility checks). */
   hudTextSizes(): { text: string; px: number; x: number; y: number; w: number; h: number; ox: number; oy: number }[];
   /** The buff auras and heal pops drawn on the last frame (ability-graphics-audit-defects). */
-  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[] } | undefined>;
+  abilityFx(): Promise<{ auras: readonly { id: number; kind: string; shape: string }[]; pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[]; lashes: readonly { team: number; age: number }[]; castFx: number } | undefined>;
+  /** Rake slashes, rock debris, hoof shockwaves and lure rings drawn on the last frame (all 0 once the effects have cleared). */
+  abilityMotion(): Promise<{ slashes: number; debris: number; shockwaves: number; lureRings: number } | undefined>;
   /** Dev/test only: gives an entity a timed status (a StatusId) for `ticks` sim ticks. */
   grantStatus(id: number, status: number, ticks: number): void;
   /** Hero status effects drawn on the last frame (buff-debuff-animation). */
@@ -277,7 +295,15 @@ export interface TestHook {
   arena?: ArenaProbe;
   /** Every `playSfx` request as `kind:element`, in order (test builds only; asserts wiring without an audio device). */
   sfxLog?: string[];
+  /** The Tour stage 1 wind-up ring as last drawn (test builds only). */
+  windup?: { visible: boolean; radius: number; alpha: number };
   cinematic?: CinematicProbe;
+  /** Feeds the bench chips' support markers (test builds only; set while the Hud scene runs): raw events `{ tick, team, benchSlot, effect: heal|boost|cleanse, value }`. */
+  benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
+  /** Texts of the bench support number labels currently visible (test builds only). */
+  benchSupportLabels?: () => string[];
+  /** Mounts a SpriteGPULayer rain of `count` quads over the arena (test builds only; frame-cost probe). */
+  gpuLayer?: (count: number) => { count: number; setVisible(v: boolean): void; destroy(): void };
   state(): HookState;
   /** Hash of the running arena's sim state, or 0 outside a battle. */
   hash(): number;

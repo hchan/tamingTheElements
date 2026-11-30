@@ -223,7 +223,7 @@ Classic name, so Classic menus are unchanged.
 
 ## Not done
 
-Moderate and minor axe findings are not gated. There is no text-scaling control beyond Display Size, no separate
+Moderate and minor axe findings are not gated. There is no text-scaling control beyond the Size setting, no separate
 volume controls, no gamepad button remapping, and the Phaser canvas itself is not exposed to assistive technology (the
 live regions and the HUD text cue stand in for it). The setting that hides Arcade damage numbers (FUN-DESIGN section 3) is
 not built yet; hits, combos and supers are not announced in the live region (round events are) (the super's name and element are on screen,

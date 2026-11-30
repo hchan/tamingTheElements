@@ -6,20 +6,27 @@ import { buildDesyncReport } from '../net/desync-report';
 import { linkLine } from '../net/link-quality';
 import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
-import { friendlyMessage, restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
+import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { destroyGame } from './game-handle';
 import { launchOnlineArena, type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, failureView, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
-  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, rejectText, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
+  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
   applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
+import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
-import { mountOnlineChat, type OnlineChat } from './online-chat';
+import { createQuickRematch } from './online-quick-rematch';
+import type { OnlineChat } from './online-chat';
+import { mountLobbyChatDock, type LobbyChatDock } from './lobby-chat-dock';
+import { createDisplayNameControl } from './display-name-control';
+import { createChatSetting } from './online-chat-setting';
+import { mountLobby, type MountedLobby } from './online-lobby';
+import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -32,10 +39,12 @@ export type { QuickDeps };
 export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let gen = 0;
   let view: QuickView | undefined;
+  let lobby: MountedLobby | undefined;
+  let live: QuickLobby | undefined;
+  let liveWanted = false;
   let state: QuickState = 'idle';
   let stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
   let client: OnlineClient | undefined;
-  /** The socket is open (connect() succeeded and no final close yet). */
   let connected = false;
   let queueConfirmed = false;
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
@@ -58,6 +67,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let restAfter = false;
   let onPageHide: (() => void) | undefined;
   let chat: OnlineChat | undefined;
+  let dock: LobbyChatDock | undefined;
+  let myName: string | undefined;
+  const nameNow = (): string => myName ?? deps.liveLobby?.name() ?? deps.lobby?.name() ?? '';
   let offTab: (() => void) | undefined;
   const store = restStore(deps.storage);
 
@@ -68,10 +80,11 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     view?.show(s);
     chat?.show(s);
   };
-  const stopTicker = (): void => {
-    ticker?.();
-    ticker = undefined;
-  };
+  const rematch = createQuickRematch({
+    now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: () => { requeue(); },
+    say: (t) => { if (state === 'ended') set('ended', t); },
+  });
+  const stopTicker = (): void => { ticker?.(); ticker = undefined; };
   const stopArena = (): void => {
     linkTimer?.();
     linkTimer = undefined;
@@ -86,6 +99,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
   let dropPending = false;
   const dropMatch = (): void => {
     dropPending = false;
+    rematch.disarm();
     lastEnd = reporter?.end ?? lastEnd;
     reporter = undefined;
     stopTicker();
@@ -108,7 +122,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     closeClient();
     restTimer?.();
     restTimer = undefined;
-    const text = friendlyMessage({ kind: 'resting', retryAfterSec: Math.max(1, Math.ceil(left / 1000)) });
+    const text = restText(left);
     view?.fail('');
     set('resting', text);
     const g = gen;
@@ -122,11 +136,11 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       showRest();
       return;
     }
-    const v = failureView(f);
+    const plan = failurePlan(f);
     dropMatch();
-    if (v.state === 'update' || f.kind === 'network' || f.kind === 'bad-response' || f.kind === 'not-configured') closeClient();
-    view?.fail(v.text);
-    set(v.state === 'resting' ? 'failed' : v.state, v.text);
+    if (plan.closeClient) closeClient();
+    view?.fail(plan.text);
+    set(plan.state, plan.text);
   };
 
   const tickOnce = (g: number): void => {
@@ -141,8 +155,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     if (r.t === 'rejected') {
       closeClient();
       dropMatch();
-      view?.fail(rejectText(r.reason));
-      set(r.reason === 'simVersion' ? 'update' : 'failed', rejectText(r.reason));
+      const rej = rejectState(r.reason);
+      view?.fail(rej.text);
+      set(rej.state, rej.text);
       return;
     }
     void startArena(g, r.setup);
@@ -178,6 +193,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
           return;
         }
         set('ended', endText(end.winner, side, end.rounds));
+        rematch.arm(c);
       },
       onStatus: (st, sess) => {
         if (g !== gen || current !== m) return;
@@ -216,7 +232,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     }
     if (client === undefined) return;
     current = e;
-    chat?.newMatch();
+    chat?.newMatch(e.matchId);
     side = ok.slot;
     qs = new QuickSetup(client.transport.control, ok.slot, e.seed);
     queueConfirmed = false;
@@ -237,6 +253,7 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         if (state === 'queued') set('queued', waitText(e.waitingSec));
         break;
       case 'match':
+        rematch.matchStart();
         onMatch(e, g);
         break;
       case 'peer': {
@@ -273,24 +290,16 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
         break;
       case 'reconnecting':
         chat?.reconnecting();
+        if (state === 'ended') break; // a redial note after the end must not replace the end line
         view?.say(reconnectText(e.attempt));
         break;
       case 'reconnected':
         chat?.reconnected();
         switch (reconnectAction(e, state, current !== undefined)) {
-          case 'note':
-            view?.say(base);
-            break;
-          case 'rejoin':
-            queueConfirmed = false;
-            c.joinQueue();
-            view?.say(base);
-            break;
-          case 'lost':
-            failWith({ kind: 'network' });
-            break;
-          default:
-            break;
+          case 'note': view?.say(base); break;
+          case 'rejoin': queueConfirmed = false; c.joinQueue(); view?.say(base); break;
+          case 'lost': failWith({ kind: 'network' }); break;
+          default: break;
         }
         break;
       case 'resting':
@@ -312,7 +321,44 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     }
   };
 
+  const stopLive = (): void => { live?.stop(); live = undefined; };
+  /** Open games on their own socket; a match there makes that socket this screen's client. */
+  const startLive = (): void => {
+    if (!deps.liveLobby || !view) return;
+    stopLive();
+    if (!liveWanted) {
+      // No socket until the player asks (lobby-10c).
+      const ask = showListButton(() => { liveWanted = true; ask.remove(); startLive(); });
+      view.root.querySelector('#quickBack')?.before(ask);
+      live = { holder: ask, stop: () => { ask.remove(); } };
+      return;
+    }
+    const g = gen;
+    live = startQuickLobby({
+      client: deps.client,
+      now: deps.now,
+      after: deps.after,
+      name: nameNow,
+      onConnected: (c) => { dock?.attach(c); },
+      onState: (s) => { dock?.sync(s); },
+      element: () => (view ? heroElementByte(view.pick().race) : 0),
+      adopt: (c, e) => {
+        if (g !== gen) { c.close(); return; }
+        live = undefined;
+        closeClient();
+        client = c;
+        connected = true;
+        c.onEvent = (ev) => { onEvent(ev, c, g); };
+        chat?.attach(c);
+        onEvent(e, c, g);
+      },
+      onFail: () => { /* no list; Find an opponent still works */ },
+    });
+    view.root.querySelector('#quickBack')?.before(live.holder);
+  };
+
   const find = (): void => {
+    stopLive();
     if (store.remainingMs(deps.wallNow()) > 0) {
       showRest();
       return;
@@ -354,8 +400,9 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     gen++;
     closeClient();
     set('idle', IDLE_TEXT);
+    startLive();
   };
-  const again = (): void => {
+  const requeue = (): void => {
     if (connected && client !== undefined) {
       dropPending = current !== undefined; // Keep the arena alive (hidden by the queued state) until the deferred join is sent.
       queueConfirmed = false;
@@ -366,6 +413,8 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       find();
     }
   };
+  /** Same opponent first when the relay offers it (caps bit 2); else, and when that gives up, the normal queue. */
+  const again = (): void => { if (!rematch.again()) requeue(); };
   const leave = (): void => {
     teardown();
     navigateHash('main');
@@ -385,14 +434,13 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
     if (onPageHide) window.removeEventListener('pagehide', onPageHide);
     onPageHide = undefined;
     if (state === 'queued') client?.leaveQueue();
-    restTimer?.();
-    restTimer = undefined;
+    restTimer?.(); restTimer = undefined;
     dropMatch();
     closeClient();
-    offTab?.();
-    offTab = undefined;
-    chat?.destroy();
-    chat = undefined;
+    offTab?.(); offTab = undefined;
+    chat?.destroy(); chat = undefined; dock = undefined; myName = undefined;
+    lobby?.stop(); lobby = undefined;
+    stopLive();
     view?.root.remove();
     view = undefined;
   };
@@ -402,10 +450,21 @@ export function quickMatchScreen(deps: QuickDeps = browserDeps()): Screen {
       gen++;
       state = 'idle';
       restAfter = false;
+      liveWanted = false;
       view = createQuickView({ find, cancel, ready, retry, reload: () => { window.location.reload(); }, again, leave, report: saveReport });
       container.append(view.root);
       offTab = installTabWrap(() => view?.root ?? null);
-      chat = mountOnlineChat(view.root, deps.now);
+      dock = mountLobbyChatDock(view.root, deps.now);
+      chat = dock.chat;
+      view.root.querySelector('#quickPick')?.after(createChatSetting(chat));
+      if (deps.nameStorage && (deps.lobby || deps.liveLobby)) {
+        view.root.querySelector('#quickBack')?.before(createDisplayNameControl(deps.nameStorage, nameNow(), (n) => { myName = n; }).root);
+      }
+      if (deps.lobby) {
+        const holder = document.createElement('div');
+        lobby = mountLobby(holder, { ...deps.lobby, name: nameNow, onState: (s) => { dock?.sync(s); } });
+        view.root.querySelector('#quickBack')?.before(lobby.view.root);
+      } else startLive();
       set('idle', IDLE_TEXT);
       if (store.remainingMs(deps.wallNow()) > 0) showRest();
       onPageHide = () => {

@@ -9,6 +9,8 @@ export type NightlyState = 'pass' | 'red' | 'not-run' | 'pending';
 export interface TestRef {
   readonly file: string;
   readonly title: string;
+  /** Set (> 1) when identical file+title entries were collapsed into this one by dedupeByTitle. */
+  readonly times?: number;
 }
 export interface Counts {
   readonly total: number;
@@ -37,6 +39,16 @@ export interface NightlyStatus {
   readonly counts?: Counts;
   /** Total specs of the previous run in nightly-history.jsonl, when known. */
   readonly prevTotal?: number;
+  /** `preview EXITED` plus `gave up` lines in the night's e2e-server*.log files (0 = clean night). */
+  readonly previewExited?: number;
+  /** Last lines of a failed collect's stderr (already redacted); set only when the collect had no results. */
+  readonly collectTail?: readonly string[];
+}
+export const COLLECT_TAIL_LINES = 12;
+
+/** Last COLLECT_TAIL_LINES non-empty lines of `text`, each passed through `scrub` (the caller supplies the redactor). */
+export function tailLines(text: string, scrub: (s: string) => string): string[] {
+  return text.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-COLLECT_TAIL_LINES).map((l) => scrub(l));
 }
 export interface KnownRed {
   readonly file: string;
@@ -70,21 +82,29 @@ export function parseResults(json: unknown): Results {
   const failed: TestRef[] = [];
   const flaky: TestRef[] = [];
   let passed = 0;
-  const walk = (s: PwSuite, file: string): void => {
+  const walk = (s: PwSuite, file: string, path: readonly string[]): void => {
     const f = s.file ?? file;
     for (const spec of Array.isArray(s.specs) ? s.specs : []) {
-      const ref = { file: spec.file ?? f, title: spec.title ?? '' };
+      // Full title (describe path + spec title): the same spec title under two describes is two reds, not one.
+      const ref = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
       const statuses = (spec.tests ?? []).map((t) => t.status);
-      if (statuses.includes('unexpected')) failed.push(ref);
-      else if (statuses.includes('flaky')) flaky.push(ref);
-      else if (statuses.includes('expected')) passed++;
+      // One entry per test (a spec runs once per project/repeat): Playwright's stats count tests, so the list must too.
+      const bad = statuses.filter((x) => x === 'unexpected').length;
+      for (let i = 0; i < bad; i++) failed.push(ref);
+      if (bad === 0) for (const x of statuses) if (x === 'flaky') flaky.push(ref);
+      passed += statuses.filter((x) => x === 'expected').length;
     }
-    for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f);
+    for (const c of Array.isArray(s.suites) ? s.suites : []) walk(c, f, c.title && c.title !== f && c.title !== c.file ? [...path, c.title] : path);
   };
   const root = (json ?? {}) as PwSuite & { stats?: { skipped?: unknown } };
-  for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '');
+  for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '', []);
   const sk = root.stats?.skipped;
   return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0 };
+}
+
+/** Lines mentioning `preview EXITED` or `gave up` (written by tools/ci/e2e-server.ts) across the given log texts. */
+export function countPreviewExited(logs: readonly string[]): number {
+  return logs.reduce((n, t) => n + t.split('\n').filter((l) => /preview EXITED|gave up/.test(l)).length, 0);
 }
 
 /** Failed tests not covered by a known-red entry (same file, title contains the entry's substring). */
@@ -94,10 +114,16 @@ export function unrecordedFailures(failed: readonly TestRef[], known: readonly K
   return failed.filter((t) => !known.some((k) => same(t.file, k.file) && t.title.includes(k.titleIncludes)));
 }
 
-/** One entry per file+title (the same test under several viewport projects is one red); counts keep the raw totals. */
+/** One entry per file+title; collapsed repeats are kept as `times` so the list still adds up to the raw counts. */
 export function dedupeByTitle<T extends TestRef>(refs: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return refs.filter((t) => !seen.has(`${t.file}\0${t.title}`) && !!seen.add(`${t.file}\0${t.title}`));
+  const byKey = new Map<string, { ref: T; n: number }>();
+  for (const t of refs) {
+    const k = `${t.file}\0${t.title}`;
+    const e = byKey.get(k);
+    if (e) e.n += t.times ?? 1;
+    else byKey.set(k, { ref: t, n: t.times ?? 1 });
+  }
+  return [...byKey.values()].map(({ ref, n }) => (n > 1 ? { ...ref, times: n } : ref));
 }
 
 /** Map a router exit code to a state. Only a completed run with results can be pass or red; everything else is not-run. */
@@ -145,7 +171,9 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (typeof o['sha'] !== 'string' || typeof o['rawId'] !== 'string' || typeof o['startedAt'] !== 'string' || typeof o['finishedAt'] !== 'string') return undefined;
   if (typeof o['ranOn'] !== 'string' || typeof o['reason'] !== 'string') return undefined;
   if (o['exit'] !== null && typeof o['exit'] !== 'number') return undefined;
-  for (const k of ['durationMs', 'prevTotal']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
+  const ct = o['collectTail'];
+  if (ct !== undefined && !(Array.isArray(ct) && ct.every((l) => typeof l === 'string'))) return undefined;
+  for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
   return o as unknown as NightlyStatus;
@@ -160,10 +188,10 @@ export function notRunStatus(sha: string, startedAt: string, finishedAt: string,
 }
 
 /** Status after collecting a finished job. */
-export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number): NightlyStatus {
+export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number, collectTail?: readonly string[]): NightlyStatus {
   const ms = Date.parse(finishedAt) - Date.parse(prev.startedAt);
-  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}) };
-  if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit) };
+  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
+  if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit), ...(collectTail?.length ? { collectTail } : {}) };
   const rawUnrecorded = unrecordedFailures(results.failed, known);
   const unrecorded = dedupeByTitle(rawUnrecorded);
   const skipped = results.skipped ?? 0;
@@ -211,23 +239,74 @@ export function prevTotalFromHistory(lines: readonly string[]): number | undefin
   return undefined;
 }
 
+/** `N h old` from finishedAt (startedAt while unfinished); `age unknown` when unparseable. */
+export function ageText(s: NightlyStatus, nowMs: number): string {
+  const t = Date.parse(s.finishedAt || s.startedAt);
+  return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+}
+
+/** Short sha of the newest commit that touched a spec file since the nightly sha, or undefined. */
+export type TouchedSince = (file: string) => string | undefined;
+
+/** Builds a TouchedSince from an injected git runner (args after `git`, returns stdout). A git failure means "unknown", never an error. */
+export function makeTouchedSince(git: (args: readonly string[]) => string, nightlySha: string): TouchedSince {
+  return (file) => {
+    // Playwright reports the file relative to testDir.
+    const path = file.startsWith('tests/') ? file : `tests/e2e/${file}`;
+    try {
+      const sha = git(['log', '-1', '--format=%H', `${nightlySha}..main`, '--', path]).trim();
+      return /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 7) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/** One ready S-brief line for an unrecorded red: spec, title, exact rerun, and the commit that touched the spec since the nightly (when known). */
+export function briefLine(t: TestRef, since?: string): string {
+  const path = t.file.startsWith('tests/') ? t.file : `tests/e2e/${t.file}`;
+  return `spec ${path} | title "${t.title}" | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
+}
+
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
-export function describeStatus(s: NightlyStatus | undefined, nowMs: number): string[] {
+export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
   const short = s.sha.slice(0, 7);
   const out: string[] = [];
   if (s.state === 'pending') out.push(`nightly e2e: pending for ${short} (job ${s.rawId}); \`pnpm nightly:collect\` fetches it`);
-  else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt})`);
+  else if (s.state === 'pass') out.push(`nightly e2e: pass at ${short} (${s.finishedAt}, ${ageText(s, nowMs)})`);
   else if (s.state === 'red') {
-    out.push(`nightly e2e: RED at ${short}: ${String(s.failed.length)} failed, ${String(s.unrecorded.length)} not recorded as known-red`);
-    for (const t of s.failed) out.push(`  ${t.file}: ${t.title}`);
+    const listed = s.failed.reduce((n, t) => n + (t.times ?? 1), 0);
+    const total = s.counts?.failed ?? listed;
+    const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title)).reduce((n, t) => n + (t.times ?? 1), 0);
+    out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(total)} failed in ${String(s.failed.length)} listed specs, ${String(total - known)} not recorded as known-red`);
+    if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
+    for (const t of s.failed) {
+      const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
+      const since = unrec ? touchedSince?.(t.file) : undefined;
+      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
+    }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
+  if (s.collectTail?.length) {
+    out.push('  collect stderr tail:');
+    for (const l of s.collectTail) out.push(`    ${l}`);
+  }
   const sum = summaryLine(s);
   if (sum) out.push(`  ${sum}`);
   if (s.counts && s.prevTotal !== undefined && s.counts.total < s.prevTotal) out.push(`  WARNING: ${String(s.counts.total)} specs ran, fewer than the previous run (${String(s.prevTotal)}); specs may be missing`);
+  if (s.previewExited !== undefined) out.push(`  preview server exits: ${String(s.previewExited)}${s.previewExited ? ' (see e2e-server.log)' : ''}`);
   if (s.flaky.length) out.push(`  ${String(s.flaky.length)} flaky`);
   if (s.state !== 'pending' && isStale(s, nowMs)) out.push(`nightly e2e: STALE, older than ${String(STALE_HOURS)} h; treat as not-run (warning only)`);
   return out;
+}
+
+export const PREP_REASON_PREFIX = 'could not prepare the fix worktree: ';
+
+/** The fix-prep failure reason (nightly-fix-prep.ts stores `could not prepare the fix worktree: <why>` as a blocker) on its own labelled line; empty when none. */
+export function prepReasonLines(blockers: readonly string[]): string[] {
+  const b = blockers.find((x) => x.startsWith(PREP_REASON_PREFIX));
+  return b ? [`fix worktree prep failed: ${b.slice(PREP_REASON_PREFIX.length)}`] : [];
 }
 
 /** Newest-last history, trimmed to HISTORY_MAX lines. */

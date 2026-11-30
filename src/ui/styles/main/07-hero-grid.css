@@ -230,8 +230,9 @@
 }
 .heroStatHint {
   flex-basis: 100%;
-  margin: 0;
+  margin: 0 0 0.5em;
   font-size: 0.8em;
+  line-height: 1.35;
   opacity: 0.7;
 }
 .heroAbilitiesTitle {
@@ -240,6 +241,63 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   opacity: 0.8;
+}
+.heroDetailsTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 0.85em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  opacity: 0.9;
+}
+.heroDetailsTitle::-webkit-details-marker {
+  display: none;
+}
+.heroDetailsTitle::before {
+  content: '+';
+  display: inline-block;
+  width: 1em;
+  text-align: center;
+  font-weight: 700;
+}
+.heroDetails[open] > .heroDetailsTitle::before {
+  content: '\2212';
+}
+.heroDetailsTitle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
+.heroPractise {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  margin: 0.25em 0;
+  padding: 0.25em 1em;
+  font: inherit;
+  font-size: 0.85em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #34344f;
+  border: 2px solid #fff;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.heroPractise:hover {
+  background: #4a4a70;
+}
+.heroPractise:active {
+  background: #25253a;
+}
+.heroPractise:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .heroAbilities {
   display: flex;

@@ -16,3 +16,5 @@ Finished unmerged branches (chunk 06). None touches src/core, goldens or shared 
 | wt-idea-tests9 | 5b6c2f87 | queued | tools/ci/quiet-agents.ts, quiet-agent check in one call | no | merge via merge:queue |
 
 Notes: ship3 and tools16 conflict on size-check.ts; merge only one. Remaining real merges: 4 (3 if ship3 is dropped as planned).
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-idea-ship3(2) wt-idea-tests9(1) wt-idea-tools16(1).

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES } from '../../src/core/data/abilities-all';
 
 const doc = readFileSync('docs/ABILITY-AUDIT.md', 'utf8').toLowerCase();
-const idea = readFileSync('ideas/in-progress/ability-audit.md', 'utf8');
+const idea = readFileSync('ideas/done/ability-audit.md', 'utf8');
 
 describe('docs/ABILITY-AUDIT.md', () => {
   const names = ALL_ABILITIES.map((a) => String(a.id).replace(/-/g, ' '));
@@ -25,7 +25,7 @@ describe('docs/ABILITY-AUDIT.md', () => {
     expect(doc).toContain('## graphics pass');
   });
 
-  it('keeps the idea file in progress', () => {
-    expect(idea).toMatch(/^status: in-progress$/m);
+  it('records the idea file as done', () => {
+    expect(idea).toMatch(/^status: done$/m);
   });
 });

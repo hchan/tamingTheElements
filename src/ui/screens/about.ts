@@ -45,7 +45,7 @@ export function aboutScreen(): Screen {
       link.setAttribute('href', m.contactUrl);
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
-      link.setAttribute('aria-label', 'Project page on GitHub (opens in a new tab)');
+      link.setAttribute('aria-label', `${m.contactUrl} (opens in a new tab)`);
       node.append(el('p', undefined, m.contactText), link);
       node.append(el('h2', undefined, 'Credits'));
       const credits = el('ul', 'creditsList');

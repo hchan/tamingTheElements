@@ -2,10 +2,11 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
-import { lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
+import { carriedOverRed, lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
 import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
+import { redsAreUnrelated } from '../../tools/ci/nightly-red-unrelated';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 const SHA = 'c'.repeat(40);
@@ -37,6 +38,11 @@ describe('clean-night push decision (pure)', () => {
   it('diverged (origin/main not an ancestor) blocks, never forced', () => {
     expect(cleanPushBlockers({ ...ok, originIsAncestor: false }).join(' ')).toMatch(/diverged.*never forced/);
   });
+  it('a tested commit already contained in origin/main is called older, not diverged', () => {
+    const b = cleanPushBlockers({ ...ok, originIsAncestor: false, testedBehindOrigin: true }).join(' ');
+    expect(b).toMatch(/older than origin\/main.*fresh green full run/);
+    expect(b).not.toMatch(/diverged/);
+  });
   it('gate:commit fail, a tested sha that is not an ancestor, nothing to push and a Mac-lane env override each block', () => {
     for (const k of ['gateCommitOk', 'testedIsAncestor', 'hasCommits', 'noEnvOverride'] as const) expect(cleanPushBlockers({ ...ok, [k]: false })).toHaveLength(1);
   });
@@ -62,6 +68,9 @@ interface Night {
   /** main is 3 commits past the tested sha (tested is an ancestor of main). */
   moved?: boolean;
   ahead?: string;
+  /** The tested sha is already inside origin/main; main's tip (OTHER) is `tipAhead` commits past origin/main. */
+  contained?: boolean;
+  tipAhead?: string;
   /** HEAD of the nightly worktree (default: the tested sha). */
   wtHead?: string;
   /** nightly-precheck.json contents. */
@@ -118,6 +127,9 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
         }
         if (line === 'git rev-parse HEAD') return ok(`${n.wtHead ?? SHA}\n`);
         if (line === `git merge-base --is-ancestor origin/main ${SHA}`) return ok('', n.diverged ? 1 : 0);
+        if (line === `git merge-base --is-ancestor ${SHA} origin/main`) return ok('', n.contained ? 0 : 1);
+        if (line === 'git rev-parse main') return ok(`${OTHER}\n`);
+        if (line === `git rev-list --count origin/main..${OTHER}`) return ok(`${n.tipAhead ?? '5'}\n`);
         if (line === `git merge-base --is-ancestor ${SHA} main`) return ok('', n.head === undefined || n.moved ? 0 : 1);
         if (line === `git rev-list --count origin/main..${SHA}`) return ok(`${n.ahead ?? '2'}\n`);
         if (line === `git rev-list --count ${SHA}..main`) return ok(n.moved ? '3\n' : '0\n');
@@ -187,6 +199,22 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['collect-and-fix'], deps({ dirty: true, head: OTHER, moved: true }))).toBe(0);
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
     expect(calls.some((c) => c.startsWith('git status') || c.startsWith('git symbolic-ref'))).toBe(false);
+  });
+  it('the tested run is already inside origin/main: gate the tip of main and push exactly it (plain fast-forward)', () => {
+    expect(main(['collect-and-fix'], deps({ contained: true, ahead: '0' }))).toBe(0);
+    expect(gates()).toHaveLength(1);
+    expect(calls).toContain(`git checkout --detach --force ${OTHER}`);
+    expect(pushes()).toEqual([`git push origin ${OTHER}:main`]);
+    expect(pushStatus()).toMatchObject({ pushed: true, untestedLocal: 0 });
+  });
+  it('the tested run is inside origin/main and main has nothing newer: nothing pushed', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', tipAhead: '0' }));
+    expect(pushes()).toEqual([]);
+    expect(pushStatus().pushed).toBe(false);
+  });
+  it('the tip of main is not pushed when its gate:commit fails', () => {
+    main(['collect-and-fix'], deps({ contained: true, ahead: '0', gate: 1 }));
+    expect(pushes()).toEqual([]);
   });
   it('gate:commit runs in the nightly worktree, not the main checkout', () => {
     main(['collect-and-fix'], deps({}));
@@ -286,6 +314,34 @@ describe('push second chance: the last sha whose full run had no new reds', () =
     expect(lastCleanRun([newRed(A)], B)).toBeUndefined();
     expect(lastCleanRun([], B)).toBeUndefined();
   });
+  const red = (sha: string, titles: string[]): string => {
+    const failed = titles.map((title) => ({ file: 'a.spec.ts', title }));
+    return JSON.stringify(finishStatus(pendingStatus(sha, 'raw-1', 's'), 1, { passed: 1, failed, flaky: [] }, [], 'f', 'PC'));
+  };
+  it('carriedOverRed: only when every unrecorded red was already failing in the previous run', () => {
+    expect(carriedOverRed([red(A, ['x', 'y']), red(B, ['x'])], B)?.sha).toBe(B);
+    expect(carriedOverRed([red(A, ['x']), red(B, ['x', 'z'])], B)).toBeUndefined();
+    expect(carriedOverRed([red(B, ['x'])], B)).toBeUndefined();
+    expect(carriedOverRed([green(A), red(B, ['x'])], B)).toBeUndefined();
+  });
+  it('pushLastGreen pushes tonight when no clean run exists but every red carried over', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-carry-'));
+    try {
+      const calls: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 20, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+        if (args[0] === 'rev-list') return ok('2\n');
+        if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${red(A, ['x'])}\n${red(B, ['x'])}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(true);
+      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([`git push origin ${B}:main`]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('pushes exactly that sha (plain fast-forward), never HEAD or main; false without a clean run', () => {
     const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-second-'));
     mkdirSync(resolve('.scratch'), { recursive: true });
@@ -305,5 +361,122 @@ describe('push second chance: the last sha whose full run had no new reds', () =
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+  it('pushLastGreen skips a last green run that origin/main does not descend from and asks for a fresh run', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-stale-'));
+    try {
+      const calls: string[] = [];
+      const out: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: (l) => out.push(l), run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '', code = 0) => ({ code, stdout, stderr: '' });
+        if (args[0] === 'merge-base' && args.includes('origin/main')) return ok('', 1);
+        if (args[0] === 'rev-list') return ok('2\n');
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green(A)}\n${newRed(B)}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(false);
+      expect(calls.filter((c) => c.startsWith('git push'))).toEqual([]);
+      const st = JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; blockers: string[] };
+      expect(st.pushed).toBe(false);
+      expect(st.blockers.join(' ')).toContain('fresh green full run of current main is needed');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('pushLastGreen stale wording', () => {
+  const A = 'a'.repeat(40);
+  const B = 'b'.repeat(40);
+  const green = JSON.stringify(finishStatus(pendingStatus(A, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
+  const newRed = JSON.stringify(finishStatus(pendingStatus(B, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'tests/e2e/a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
+  const blocker = (tested: 'behind' | 'diverged'): string => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-stale-w-'));
+    try {
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: () => undefined, run: (_c, args) => {
+        const ok = (code = 0) => ({ code, stdout: '2\n', stderr: '' });
+        if (args[0] === 'merge-base') {
+          if (args[2] === 'origin/main') return ok(1);
+          if (args[3] === 'origin/main') return ok(tested === 'behind' ? 0 : 1);
+        }
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green}\n${newRed}\n`);
+      pushLastGreen(d, B, Date.now());
+      return (JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { blockers: string[] }).blockers.join(' ');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  it('says already contained when the green run is an ancestor of origin/main, diverged otherwise', () => {
+    expect(blocker('behind')).toMatch(/already contained in it/);
+    expect(blocker('behind')).not.toMatch(/diverged/);
+    expect(blocker('diverged')).toMatch(/diverged from origin\/main/);
+  });
+});
+
+describe('pushLastGreen with unrelated reds', () => {
+  const A = 'a'.repeat(40);
+  const B = 'b'.repeat(40);
+  const green = JSON.stringify(finishStatus(pendingStatus(A, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
+  const newRed = JSON.stringify(finishStatus(pendingStatus(B, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'tests/e2e/a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
+  const pushed = (changed: string, spec: string | undefined): string[] => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-unrel-'));
+    try {
+      if (spec !== undefined) {
+        mkdirSync(join(dir, 'tests/e2e'), { recursive: true });
+        writeFileSync(join(dir, 'tests/e2e/a.spec.ts'), spec);
+      }
+      const calls: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: () => undefined, run: (cmd, args) => {
+        calls.push(`${cmd} ${args.join(' ')}`);
+        const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
+        if (args[0] === 'diff') return ok(changed);
+        if (args[0] === 'rev-list') return ok('2\n');
+        if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green}\n${newRed}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(true);
+      return calls.filter((c) => c.startsWith('git push'));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  const spec = "import { test } from '@playwright/test';\nimport { g } from '../../src/ui/menu';\n";
+  it('pushes tonight when the red spec and its imports are untouched by the diff', () => {
+    expect(pushed('docs/x.md\n', spec)).toEqual([`git push origin ${B}:main`]);
+  });
+  it('falls back to the last green sha when the diff touches the spec, an import, or the spec is unreadable', () => {
+    expect(pushed('tests/e2e/a.spec.ts\n', spec)).toEqual([`git push origin ${A}:main`]);
+    expect(pushed('src/ui/menu.ts\n', spec)).toEqual([`git push origin ${A}:main`]);
+    expect(pushed('docs/x.md\n', undefined)).toEqual([`git push origin ${A}:main`]);
+  });
+});
+
+describe('redsAreUnrelated (pure)', () => {
+  const imports: Record<string, string[]> = {
+    'tests/e2e/a.spec.ts': ['@playwright/test', './fixtures/game', '../../src/ui/menu'],
+    'tests/e2e/b.spec.ts': ['@playwright/test'],
+  };
+  const read = (f: string) => imports[f];
+  it('unrelated when neither the spec nor its imports changed', () => {
+    expect(redsAreUnrelated(['docs/x.md', 'tools/ci/y.ts'], ['tests/e2e/a.spec.ts', 'tests/e2e/b.spec.ts'], read)).toBe(true);
+  });
+  it('related when the spec itself changed', () => {
+    expect(redsAreUnrelated(['tests/e2e/b.spec.ts'], ['tests/e2e/b.spec.ts'], read)).toBe(false);
+  });
+  it('related when a red spec imports a changed file (extension and index resolution)', () => {
+    expect(redsAreUnrelated(['src/ui/menu.ts'], ['tests/e2e/a.spec.ts'], read)).toBe(false);
+    expect(redsAreUnrelated(['tests/e2e/fixtures/game/index.ts'], ['tests/e2e/a.spec.ts'], read)).toBe(false);
+  });
+  it('unknown is related: unreadable spec, no reds, or a global config change', () => {
+    expect(redsAreUnrelated(['docs/x.md'], ['tests/e2e/missing.spec.ts'], read)).toBe(false);
+    expect(redsAreUnrelated(['docs/x.md'], [], read)).toBe(false);
+    expect(redsAreUnrelated(['pnpm-lock.yaml'], ['tests/e2e/b.spec.ts'], read)).toBe(false);
+  });
+  it('one related red among unrelated ones makes the set related', () => {
+    expect(redsAreUnrelated(['src/ui/menu.ts'], ['tests/e2e/b.spec.ts', 'tests/e2e/a.spec.ts'], read)).toBe(false);
   });
 });

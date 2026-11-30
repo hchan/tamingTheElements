@@ -171,6 +171,21 @@ describe('effectsHeld', () => {
   });
 });
 
+describe('local side (online guest is team 1)', () => {
+  const rows = [{ id: 1, team: 0, flags: alive }, { id: 9, team: 1, flags: alive }];
+  it('activeHeroOf picks the hero of the given side', () => {
+    expect(activeHeroOf(viewOf(rows), 1)?.id).toBe(9);
+    expect(activeHeroOf(viewOf(rows))?.id).toBe(1);
+  });
+  it('runLineFor reads the side hero and action bar', () => {
+    const bars: Record<number, unknown> = { 0: { run: { away: true } }, 1: { run: { away: false } } };
+    const view = { ...(viewOf(rows) as object), actionBar: (t: number) => bars[t] } as never;
+    const ar = arcadeStub({ running: () => false, runIn: (id: number) => (id === 9 ? 150 : 0) });
+    expect(runLineFor(view, ar, 1)).toBe('Run Towards in 3 s');
+    expect(runLineFor(view, ar)).toBeUndefined();
+  });
+});
+
 describe('runLineFor and the Run press', () => {
   const rows = [{ id: 7, team: 0, flags: alive }];
   const view = (away: boolean | undefined) => ({ ...(viewOf(rows) as object), actionBar: () => (away === undefined ? undefined : { run: { away } }) }) as never;
@@ -212,6 +227,10 @@ describe('firstBackdropElement (qa r126: no stale hero floor on the first frame)
     expect(firstBackdropElement(0, 'earth')).toBe('earth');
     expect(firstBackdropElement(3, 'void')).toBe('void');
     expect(firstBackdropElement(0, undefined)).toBeUndefined();
+  });
+  it('is the Void arena when a void foe is present against a non-void hero (Nykra rim)', () => {
+    expect(firstBackdropElement(2, 'water', true)).toBe('void');
+    expect(firstBackdropElement(2, 'water', false)).toBe('water');
   });
 });
 

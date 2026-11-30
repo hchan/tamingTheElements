@@ -1,12 +1,12 @@
 import { mkdirSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
-// Action-bar tooltips: hovering a box shows its one-line effect above it. Screenshots go to ~/claudetmp/slot-tip for a human look.
+// Action-bar tooltips: hovering a box shows its one-line effect above it. Screenshots go to /<name> for a human look when SHOT_DIR is set.
 
-const SHOTS = join(homedir(), 'claudetmp', 'slot-tip');
+const SHOT_DIR = process.env['SHOT_DIR']; // optional human-look screenshots; none taken otherwise
+const SHOTS = SHOT_DIR ? join(SHOT_DIR, 'slot-tip') : undefined;
 
 async function start(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
@@ -20,7 +20,7 @@ async function start(page: Page): Promise<void> {
 
 for (const [w, h] of [[1280, 720]] as const) {
   test(`hover tooltip at ${String(w)}x${String(h)}`, async ({ page }) => {
-    mkdirSync(SHOTS, { recursive: true });
+    if (SHOTS) mkdirSync(SHOTS, { recursive: true });
     const errors = collectErrors(page);
     await page.setViewportSize({ width: w, height: h });
     await start(page);
@@ -34,7 +34,7 @@ for (const [w, h] of [[1280, 720]] as const) {
       if (!r) continue;
       await page.mouse.move(canvas.x + (r.x + r.size / 2) * k, canvas.y + (r.y + r.size / 2) * k);
       await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
-      await page.screenshot({ path: join(SHOTS, `tip-${name}-${String(w)}x${String(h)}.png`) });
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `tip-${name}-${String(w)}x${String(h)}.png`) });
     }
     expect(errors).toEqual([]);
   });

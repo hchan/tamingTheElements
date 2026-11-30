@@ -1,6 +1,7 @@
 import { FIRE_BLAST_FALLOFF, FIRE_BLAST_NAME, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
+import { getPrefs } from '../../game/platform/a11y/prefs';
 import { getTutorialDone } from '../../game/platform/tutorial-setting';
 import { getBindings, type Bindings } from '../../game/platform/input/bindings';
 import { controlSections } from './help-controls';
@@ -11,7 +12,9 @@ import {
   ARENA_SHAPES,
   KEY_WORDS,
   LESSONS,
+  GAMEPAD_NOTE,
   MODES_COPY,
+  PRACTICE_COPY,
   PICKER_STEPS,
   actionBarKeys,
 } from './help-guide';
@@ -31,10 +34,14 @@ export const HELP_LINKS: readonly HelpLink[] = [
   { label: 'Key Bindings', route: 'keyBindings' },
   { label: 'Guide', route: 'guide' },
   { label: 'Practice', route: 'tutorial' },
+  { label: 'Training', route: 'training' },
   { label: 'Wiki', route: 'wiki' },
   { label: 'Watch the story', route: 'storyMode' },
   { label: 'About', route: 'about' },
 ];
+
+/** Small label above the page-link chips, so they read as a second group apart from the Jump to chips. */
+export const HELP_MORE_LABEL = 'More help';
 
 /** One plain line under the heading: what is here and how to read it. */
 export const HELP_INTRO = 'How to fight, the keys and the arena, one short idea at a time. Open a section to read it.';
@@ -70,7 +77,7 @@ export function helpScreen(): Screen {
         }
         list.append(li);
       }
-      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), list);
+      node.append(el('p', 'helpIntro', HELP_INTRO), jumpNav(), el('p', 'helpMoreLabel', HELP_MORE_LABEL), list);
       // Order: fight first, then the keys, then the team, then the extras. Two columns on wide screens (CSS), one on phones.
       const cols = el('div', 'helpColumns');
       cols.append(howToFight(), controlsSection(), pickerSection(), movesSection(), modesSection(), arenaSection());
@@ -101,7 +108,7 @@ export const HELP_SECTIONS: readonly { readonly label: string; readonly id: stri
 ];
 
 function focusHeading(t: HTMLElement): void {
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const calm = getPrefs().reduceMotion;
   t.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   t.setAttribute('tabindex', '-1');
   t.focus({ preventScroll: true });
@@ -178,13 +185,18 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
     li.append(` ${k.name}`);
     bar.append(li);
   }
-  body.push(bar);
+  body.push(bar, el('p', 'helpGamepadNote', GAMEPAD_NOTE));
   return collapsible('helpPanel helpLessons', 'helpLessonsHeading', 'How to fight', true, body);
 }
 
 /** The menu entries in words, plus teams and the Snag rope. */
 function modesSection(): HTMLElement {
   const body: Node[] = MODES_COPY.map((t) => el('p', undefined, t));
+  const practice = el('p', 'helpPracticeLink');
+  const pa = el('a', 'clickable', 'Practice');
+  pa.setAttribute('href', '#tutorial');
+  practice.append(pa, PRACTICE_COPY.slice('Practice'.length));
+  body.push(practice);
   body.push(el('p', undefined, `${SNAG_NAME} (some heroes): ${SNAG_DESCRIPTION}`));
   body.push(el('p', undefined, `${FIRE_BLAST_NAME} (Sindarosa): ${FIRE_BLAST_FALLOFF}`));
   return collapsible('helpPanel helpModes', 'helpModesHeading', 'Ways to play', false, body);

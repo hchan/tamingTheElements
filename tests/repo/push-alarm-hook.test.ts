@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const hooks = resolve(import.meta.dirname, '../../.claude/hooks');
 const alarm = join(hooks, 'push-alarm.mjs');
-const wrapper = join(hooks, 'prompt-push-alarm.sh');
 const dirs: string[] = [];
 
 const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -72,9 +71,36 @@ describe('push-alarm.mjs', () => {
     expect(runAlarm(repo, '2026-11-28T09:00:00Z').stdout).toContain('NOT PUSHED');
     expect(runAlarm(repo, '2026-11-28T07:00:00Z').stdout).toBe('');
   });
-  it('prints nothing after a hand push following the failure', () => {
+  it('says pushed since, not NOT PUSHED, after a hand push following the failure', () => {
     const repo = fixture({ moved: '2026-11-28T05:00:00Z', status: failed });
-    expect(runAlarm(repo, '2026-11-28T09:00:00Z').stdout).toBe('');
+    const out = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(out).toContain('pushed since');
+    expect(out).toContain('status stale');
+    expect(out).not.toContain('NOT PUSHED');
+  });
+  it('says pushed since when the status sha is an ancestor of origin/main even if the move time is old, and names the nightly state', () => {
+    const repo = fixture({ moved: '2026-11-28T01:00:00Z' });
+    const sha = spawnSync('git', ['-C', repo, 'rev-parse', 'origin/main'], { env: cleanEnv(), encoding: 'utf8' }).stdout.trim();
+    mkdirSync(join(repo, '.git/tte-gate'), { recursive: true });
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, sha }));
+    writeFileSync(join(repo, '.git/tte-gate/nightly-status.json'), JSON.stringify({ state: 'pass' }));
+    const out = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(out).toContain(`pushed since (${sha.slice(0, 7)}`);
+    expect(out).toContain('the nightly itself pass');
+    expect(out).not.toContain('NOT PUSHED');
+  });
+  it('tells the coordinator to file a process idea when the same blocker repeats a night later, not on the first night', () => {
+    const repo = fixture({ status: failed });
+    const first = runAlarm(repo, '2026-11-28T09:00:00Z').stdout;
+    expect(first).toContain('NOT PUSHED');
+    expect(first).not.toContain('REPEAT');
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, finishedAt: '2026-11-29T02:13:00Z' }));
+    const second = runAlarm(repo, '2026-11-29T09:00:00Z').stdout;
+    expect(second).toContain('REPEAT');
+    expect(second).toContain('ideas/brainstorm/process-<cause>.md');
+    expect(second).toContain('first free builder');
+    writeFileSync(join(repo, '.git/tte-gate/nightly-fix-status.json'), JSON.stringify({ ...failed, finishedAt: '2026-11-30T02:13:00Z', blockers: ['other'] }));
+    expect(runAlarm(repo, '2026-11-30T09:00:00Z').stdout).not.toContain('REPEAT');
   });
   it('fails open on a non-repo folder and on corrupt JSON', () => {
     const plain = mkdtempSync(join(tmpdir(), 'tte-alarm-plain-'));
@@ -83,17 +109,5 @@ describe('push-alarm.mjs', () => {
     expect([a.status, a.stdout]).toEqual([0, '']);
     const b = runAlarm(fixture({ status: '{not json', moved: '2026-11-28T05:00:00Z' }), '2026-11-28T09:00:00Z');
     expect([b.status, b.stdout]).toEqual([0, '']);
-  });
-});
-
-describe('prompt-push-alarm.sh', () => {
-  it('is silent without the opt-in, prints with TTE_AGENT_POOL=1, and always exits 0', () => {
-    const repo = fixture({ status: failed });
-    const run = (extra: Record<string, string>) => spawnSync('bash', [wrapper], { input: '{}', env: env(repo, '2026-11-28T09:00:00Z', extra), encoding: 'utf8' });
-    const off = run({});
-    expect([off.status, off.stdout]).toEqual([0, '']);
-    const on = run({ TTE_AGENT_POOL: '1' });
-    expect(on.status).toBe(0);
-    expect(on.stdout).toContain('NOT PUSHED');
   });
 });

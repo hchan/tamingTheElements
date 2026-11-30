@@ -50,7 +50,9 @@ const DIM_GAIN = 1.75;
 const LINES = 26;
 const GLOW_R0 = 70;
 /** Over the characters (0), under the caster (lifted to DIM_DEPTH + 1), the band and the hit sparks (10). */
-const DIM_DEPTH = 5;
+export const DIM_DEPTH = 5;
+/** The highest depth the cut-in draws at (title and portrait, DIM_DEPTH + 3), on the arena scene; lifted foes sit at DIM_DEPTH + 2.9. */
+export const SUPER_TOP_DEPTH = DIM_DEPTH + 3;
 /** Logical px the dim and band reach past each side of the 1280 box, so they cover the wide view (viewport.ts `enableWideView`, at most the 1920 world). */
 const WIDE_SIDE = 320;
 const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
@@ -116,14 +118,16 @@ export function superState(scene: Phaser.Scene): SuperState | undefined {
   return runners.get(scene)?.state();
 }
 
-function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boolean): Runner {
-  const res = (): number => resolutionOf(scene);
+type RunnerParts = ReturnType<typeof createParts>;
+
+/** The game objects of one cinematic (all hidden until a cut starts); `text` is the bold serif title style. */
+function createParts(scene: Phaser.Scene) {
   const text = (size: number): Phaser.GameObjects.Text =>
     scene.add
-      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: '#d8d2c4', stroke: '#0a0806', strokeThickness: 5, resolution: res() })
+      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: '#d8d2c4', stroke: '#0a0806', strokeThickness: 5, resolution: resolutionOf(scene) })
       .setOrigin(0.5)
       .setDepth(DIM_DEPTH + 3);
-  const parts = {
+  return {
     dim: scene.add.rectangle(0, 0, SPAN, Math.max(LOGICAL_HEIGHT, viewHeight(scene)), 0).setOrigin(0).setDepth(DIM_DEPTH),
     band: scene.add.rectangle(0, 0, SPAN, BAND_H, 0).setOrigin(0, 0.5).setDepth(DIM_DEPTH + 2),
     // Element-colour rules along the band edges and the speed lines through it, in band-relative coordinates (placed like the band).
@@ -133,11 +137,21 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     name: text(NAME_PX),
     sub: text(SUB_PX),
   };
-  const all = Object.values(parts);
-  // The element burst outlives the cinematic: one Graphics redrawn on `postupdate` until its clock runs out.
+}
+
+interface BurstSpec {
+  element: Element;
+  x: number;
+  y: number;
+  from: number;
+  reduced: boolean;
+}
+
+/** The element burst outlives the cinematic: one Graphics redrawn on `postupdate` until its clock runs out. */
+function createBurst(scene: Phaser.Scene, tick: () => number): { start(b: BurstSpec): void; dispose(): void; shown(): SuperBurstState | undefined } {
   let burstG: Phaser.GameObjects.Graphics | undefined;
   let burstGlow: Phaser.GameObjects.Graphics | undefined;
-  let burst: { element: Element; x: number; y: number; from: number; reduced: boolean } | undefined;
+  let burst: BurstSpec | undefined;
   let burstShown: SuperBurstState | undefined;
   const drawBurst = (): void => {
     burstG?.clear();
@@ -163,7 +177,173 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     paintEmbers(glow, embers(burst.x, burst.y, BURST_REACH * burstRadius(age, burst.reduced), age, burst.reduced, 36, 11), color, b.alpha);
     burstShown = { element: burst.element, shape: BURST_SHAPE[burst.element], age, paths: b.paths.length };
   };
-  bursts.set(scene, () => burstShown);
+  return {
+    start(b): void {
+      scene.events.off('postupdate', drawBurst);
+      burst = b;
+      scene.events.on('postupdate', drawBurst);
+    },
+    dispose(): void {
+      scene.events.off('postupdate', drawBurst);
+      burstG?.destroy();
+      burstG = undefined;
+      burstGlow?.destroy();
+      burstGlow = undefined;
+      burst = undefined;
+    },
+    shown: () => burstShown,
+  };
+}
+
+/** Paints the element glow pool, band edge rules and speed lines for a band of scale `k` and half-extent `ext`. */
+function paintBandArt(parts: RunnerParts, tint: number, k: number, ext: number): void {
+  // A soft pool of the element colour behind the cut-out: stacked translucent discs from wide and faint to tight and bright.
+  parts.glow.clear();
+  const step = Math.min(9 * k, (ext + 8 - GLOW_R0 * k) / GLOW_RINGS);
+  for (let i = 0; i < GLOW_RINGS; i++) parts.glow.fillStyle(tint, 0.05 + i * 0.012).fillCircle(0, 0, GLOW_R0 * k + (GLOW_RINGS - i) * step);
+  parts.edges.clear();
+  parts.edges.fillStyle(tint, 0.9).fillRect(-WIDE_SIDE, -ext, SPAN, 6).fillRect(-WIDE_SIDE, ext - 6, SPAN, 6);
+  // Speed lines: thin streaks of the element colour at fixed (hash-spaced) heights and lengths, no randomness.
+  for (let i = 0; i < LINES; i++) {
+    const h = (i * 2654435761) >>> 0;
+    const y = (-BAND_H * k) / 2 + 8 + (h % Math.max(1, Math.round(BAND_H * k) - 16));
+    const len = 160 + ((h >>> 8) % 340);
+    const x = ((h >>> 16) % (LOGICAL_WIDTH - len));
+    parts.edges.fillStyle(tint, 0.22).fillRect(x, y, len, 2);
+  }
+}
+
+/** Every tracked fighter's live drawn box in core units (1 decimal), through the view `v`. */
+function describeFighters(tracked: readonly { img: Phaser.GameObjects.Image; caster: boolean }[], v: { x: number; y: number; scale: number }): SuperState['fighters'] {
+  const r1 = (n: number): number => Math.round(n * 10) / 10;
+  return tracked.map(({ img, caster }) => {
+    const d = drawnBox(img, { x: 0, y: 0, w: 0, h: 0 });
+    return { x0: r1((d.x - v.x) / v.scale), x1: r1((d.x + d.w - v.x) / v.scale), top: r1((d.y - v.y) / v.scale), bottom: r1((d.y + d.h - v.y) / v.scale), caster };
+  });
+}
+
+/** The caster's and every other visible hero's vertical span (screen px, swept over the cut) for the band row search. */
+function collectFighters(scene: Phaser.Scene, caster: Phaser.GameObjects.Image, vb: { x: number; y: number; scale: number }, spy: number, zPeak: number, reducedMotion: boolean, scratch: { x: number; y: number; w: number; h: number }): { spans: Span[]; tracked: { img: Phaser.GameObjects.Image; caster: boolean }[] } {
+  const spans: Span[] = [];
+  const tracked: { img: Phaser.GameObjects.Image; caster: boolean }[] = [];
+  const track = (im: Phaser.GameObjects.Image, isCaster: boolean): void => {
+    const d = drawnBox(im, scratch);
+    let top = (d.y - vb.y) / vb.scale;
+    let bottom = (d.y + d.h - vb.y) / vb.scale;
+    if (isCaster && !reducedMotion) {
+      const h = bottom - top;
+      top -= DOLLY_MAX * h;
+      bottom += DROP_K * h;
+    }
+    spans.push(sweptSpan(top, bottom, spy, zPeak, isCaster ? CASTER_WEIGHT : 1));
+    tracked.push({ img: im, caster: isCaster });
+  };
+  track(caster, true);
+  for (const o of scene.children.getAll('name', HERO_IMAGE_NAME)) {
+    if (o === caster || !isHeroImage(o) || !o.visible || o.alpha <= 0) continue;
+    const d = drawnBox(o, scratch);
+    const x0 = (d.x - vb.x) / vb.scale;
+    if (x0 + d.w / vb.scale < -WIDE_SIDE || x0 > LOGICAL_WIDTH + WIDE_SIDE) continue;
+    track(o, false);
+  }
+  return { spans, tracked };
+}
+
+/** Positions and fades the cinematic parts for one frame (`v` the visible window, `l` the band layout). */
+function placeParts(parts: RunnerParts, v: { x: number; y: number; scale: number }, frame: SuperFrame, l: { dx: number; bandY: number; bandK: number; pcx: number; nameCx: number }): void {
+  const put = (o: Phaser.GameObjects.Components.Transform & { setAlpha(a: number): unknown }, sx: number, sy: number, a: number): void => {
+    o.setPosition(v.x + sx * v.scale, v.y + sy * v.scale);
+    o.setAlpha(a);
+  };
+  for (const o of [parts.dim, parts.band, parts.edges, parts.name, parts.sub]) o.setScale(v.scale);
+  parts.glow.setScale(v.scale);
+  const fit = fitInBox(parts.portrait.frame.realWidth, parts.portrait.frame.realHeight, PORTRAIT_PX * l.bandK * v.scale);
+  parts.portrait.setDisplaySize(fit.w, fit.h);
+  put(parts.dim, -WIDE_SIDE, 0, Math.min(1, frame.dim * DIM_GAIN));
+  put(parts.band, l.dx - WIDE_SIDE, l.bandY, frame.bandAlpha * BAND_OPACITY);
+  put(parts.edges, l.dx, l.bandY, frame.bandAlpha);
+  put(parts.glow, l.dx + l.pcx, l.bandY, frame.bandAlpha);
+  put(parts.portrait, l.dx + l.pcx, l.bandY, frame.bandAlpha);
+  put(parts.name, l.dx + l.nameCx, l.bandY - 26 * l.bandK, titleAlpha(frame.bandAlpha));
+  put(parts.sub, l.dx + l.nameCx, l.bandY + 44 * l.bandK, titleAlpha(frame.bandAlpha));
+}
+
+/** Foes the band crosses (other than the caster, span 0) with their depth, lifted over the band. */
+function liftCrossed(spans: readonly Span[], tracked: readonly { img: Phaser.GameObjects.Image; caster: boolean }[], bandY: number, ext: number): { img: Phaser.GameObjects.Image; depth: number }[] {
+  const out: { img: Phaser.GameObjects.Image; depth: number }[] = [];
+  spans.forEach((sp, i) => {
+    const t = tracked[i];
+    if (i === 0 || !t || !(bandY + ext > sp.top && bandY - ext < sp.bottom)) return;
+    out.push({ img: t.img, depth: t.img.depth });
+    t.img.setDepth(DIM_DEPTH + 2.9);
+  });
+  return out;
+}
+
+/** Colours, portrait and title text for a new cut; returns the portrait and title centres. */
+function styleBand(parts: RunnerParts, caster: { element: Element }, img: Phaser.GameObjects.Image, superId: Parameters<typeof superName>[0], slot: BandSlot, side: number, portraitOn: boolean, avoid: Rect[]): { pcx: number; nameCx: number } {
+  const k = slot.k;
+  const ext = slot.ext;
+  // Grim grade: the band is a dark, desaturated wash of the element colour (the element word below is the main cue).
+  parts.band.setFillStyle(mute(ELEMENT_COLORS[caster.element], 0.45, 0.5)).setSize(SPAN, BAND_H * k);
+  const tint = mute(ELEMENT_COLORS[caster.element], 0.95, 1.05);
+  parts.name.setColor(`#${tint.toString(16).padStart(6, '0')}`).setStroke('#0a0806', nameStrokePx(tint));
+  paintBandArt(parts, tint, k, ext);
+  parts.portrait.setTexture(img.texture.key, img.frame.name).setFlipX(img.flipX);
+  const fit = fitInBox(img.frame.realWidth, img.frame.realHeight, PORTRAIT_PX * k);
+  parts.portrait.setDisplaySize(fit.w, fit.h);
+  let safe = Math.min(NAME_SAFE_W, 2 * nameHalfWidth(slot.y, ext, avoid));
+  let nameCx = LOGICAL_WIDTH / 2;
+  if (k > 1) {
+    const box = bigTitleBox(side, k, portraitOn);
+    nameCx = box.cx;
+    safe = box.w;
+  }
+  const namePx = Math.round(NAME_PX * k);
+  parts.name.setFontSize(namePx).setText(superName(superId));
+  parts.name.setFontSize(fitTitlePx(namePx, parts.name.width, safe));
+  // The element as a word too: the band colour is not the only cue.
+  const subPx = Math.round(SUB_PX * k);
+  parts.sub.setFontSize(subPx).setText(caster.element.toUpperCase());
+  parts.sub.setFontSize(fitTitlePx(subPx, parts.sub.width, safe));
+  return { pcx: portraitCx(side, k), nameCx };
+}
+
+/** The caster's zoom anchor (px, py), the view box and the side of the screen it stands on. */
+function casterAnchor(scene: Phaser.Scene, img: Phaser.GameObjects.Image): { vb: { x: number; y: number; scale: number }; px: number; py: number; casterSide: -1 | 1 } {
+  const b = drawnBox(img, { x: 0, y: 0, w: 0, h: 0 });
+  // The drawn box in screen px (the pan moves the world under the 1280 screen the band is laid out in).
+  const vb = viewBox(scene, 1);
+  const sx0 = (b.x - vb.x) / vb.scale;
+  const sx1 = (b.x + b.w - vb.x) / vb.scale;
+  // Zoom about a point that keeps the whole caster on screen (the box centre alone pushes a caster at the edge out of it).
+  const px = vb.x + punchAnchor(sx0, sx1, 1 + PUNCH_ZOOM, LOGICAL_WIDTH, 40, 40) * vb.scale;
+  // The band slides in from the caster's half of the screen, with the portrait (as the caster faces) on that side.
+  return { vb, px, py: b.y + b.h / 2, casterSide: (sx0 + sx1) / 2 < LOGICAL_WIDTH / 2 ? -1 : 1 };
+}
+
+/** The title's screen rectangle for the state report. */
+function nameRect(name: Phaser.GameObjects.Text, cx: number, bandY: number, k: number): { x0: number; y0: number; x1: number; y1: number } {
+  return { x0: cx - name.width / 2, y0: bandY - 26 * k - name.height / 2, x1: cx + name.width / 2, y1: bandY - 26 * k + name.height / 2 };
+}
+
+/** Shows every part (minus the portrait and glow when the band has no room for it) and publishes the cut band to the weather and number layers. */
+function showBand(scene: Phaser.Scene, parts: RunnerParts, portraitOn: boolean, bandY: number, bandK: number): void {
+  for (const o of Object.values(parts)) o.setVisible(true);
+  if (!portraitOn) {
+    parts.portrait.setVisible(false);
+    parts.glow.setVisible(false);
+  }
+  scene.registry.set('tte.band', bandHidesWeather(bandY, bandK));
+  setCutBand(scene.registry, { top: bandY - bandExt(bandK), bottom: bandY + bandExt(bandK) });
+}
+
+function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boolean): Runner {
+  const res = (): number => resolutionOf(scene);
+  const parts = createParts(scene);
+  const all = Object.values(parts);
+  const burstCtl = createBurst(scene, tick);
+  bursts.set(scene, () => burstCtl.shown());
   for (const o of all) o.setVisible(false);
   const frame: SuperFrame = { dim: 0, bandAlpha: 0, slide: 0, zoom: 1 };
   let from = 0;
@@ -222,32 +402,13 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     const dx = frame.slide * LOGICAL_WIDTH * side;
     // Screen-space layout in 1280x720 units, mapped onto the visible window (identity while the camera is pinned).
     const v = viewBox(scene, frame.zoom, px, py);
-    const put = (o: Phaser.GameObjects.Components.Transform & { setAlpha(a: number): unknown }, sx: number, sy: number, a: number): void => {
-      o.setPosition(v.x + sx * v.scale, v.y + sy * v.scale);
-      o.setAlpha(a);
-    };
-    for (const o of [parts.dim, parts.band, parts.edges, parts.name, parts.sub]) o.setScale(v.scale);
-    parts.glow.setScale(v.scale);
-    const fit = fitInBox(parts.portrait.frame.realWidth, parts.portrait.frame.realHeight, PORTRAIT_PX * bandK * v.scale);
-    parts.portrait.setDisplaySize(fit.w, fit.h);
-    put(parts.dim, -WIDE_SIDE, 0, Math.min(1, frame.dim * DIM_GAIN));
-    put(parts.band, dx - WIDE_SIDE, bandY, frame.bandAlpha * BAND_OPACITY);
-    put(parts.edges, dx, bandY, frame.bandAlpha);
-    put(parts.glow, dx + pcx, bandY, frame.bandAlpha);
-    put(parts.portrait, dx + pcx, bandY, frame.bandAlpha);
-    put(parts.name, dx + nameCx, bandY - 26 * bandK, titleAlpha(frame.bandAlpha));
-    put(parts.sub, dx + nameCx, bandY + 44 * bandK, titleAlpha(frame.bandAlpha));
+    placeParts(parts, v, frame, { dx, bandY, bandK, pcx, nameCx });
     aim(frame.zoom);
   }
   const drop = (): void => {
     stop(false);
-    scene.events.off('postupdate', drawBurst);
+    burstCtl.dispose();
     bursts.delete(scene);
-    burstG?.destroy();
-    burstG = undefined;
-    burstGlow?.destroy();
-    burstGlow = undefined;
-    burst = undefined;
     runners.delete(scene);
     scene.events.off('shutdown', drop);
     scene.events.off('destroy', drop);
@@ -263,41 +424,15 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
       reduced = reducedMotion;
       lastTick = -1;
       const img = caster.image;
-      const b = drawnBox(img, { x: 0, y: 0, w: 0, h: 0 });
-      // The drawn box in screen px (the pan moves the world under the 1280 screen the band is laid out in).
-      const vb = viewBox(scene, 1);
-      const sx0 = (b.x - vb.x) / vb.scale;
-      const sx1 = (b.x + b.w - vb.x) / vb.scale;
-      // Zoom about a point that keeps the whole caster on screen (the box centre alone pushes a caster at the edge out of it).
-      px = vb.x + punchAnchor(sx0, sx1, 1 + PUNCH_ZOOM, LOGICAL_WIDTH, 40, 40) * vb.scale;
-      py = b.y + b.h / 2;
-      // The band slides in from the caster's half of the screen, with the portrait (as the caster faces) on that side.
-      const casterSide = (sx0 + sx1) / 2 < LOGICAL_WIDTH / 2 ? -1 : 1;
+      const { vb, casterSide, ...anchor } = casterAnchor(scene, img);
+      px = anchor.px;
+      py = anchor.py;
       // The band row: clear of every fighter's reach over the whole cut (zoom about the caster, the caster's depth dip).
       const zPeak = reducedMotion ? 1 : 1 + PUNCH_ZOOM;
       const spy = (py - vb.y) / vb.scale;
-      const spans: Span[] = [];
-      tracked = [];
-      const track = (im: Phaser.GameObjects.Image, isCaster: boolean): void => {
-        const d = drawnBox(im, scratch);
-        let top = (d.y - vb.y) / vb.scale;
-        let bottom = (d.y + d.h - vb.y) / vb.scale;
-        if (isCaster && !reducedMotion) {
-          const h = bottom - top;
-          top -= DOLLY_MAX * h;
-          bottom += DROP_K * h;
-        }
-        spans.push(sweptSpan(top, bottom, spy, zPeak, isCaster ? CASTER_WEIGHT : 1));
-        tracked.push({ img: im, caster: isCaster });
-      };
-      track(img, true);
-      for (const o of scene.children.getAll('name', HERO_IMAGE_NAME)) {
-        if (o === img || !isHeroImage(o) || !o.visible || o.alpha <= 0) continue;
-        const d = drawnBox(o, scratch);
-        const x0 = (d.x - vb.x) / vb.scale;
-        if (x0 + d.w / vb.scale < -WIDE_SIDE || x0 > LOGICAL_WIDTH + WIDE_SIDE) continue;
-        track(o, false);
-      }
+      const found = collectFighters(scene, img, vb, spy, zPeak, reducedMotion, scratch);
+      const spans = found.spans;
+      tracked = found.tracked;
       const avoid: Rect[] = [];
       const win = LANDSCAPE_WINDOW;
       const vh = Math.max(LOGICAL_HEIGHT, viewHeight(scene));
@@ -308,73 +443,17 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
       bandK = slot.k;
       portraitOn = slot.side !== 0;
       side = slot.side === 0 ? casterSide : slot.side;
-      const k = bandK;
       const ext = slot.ext;
-      // Grim grade: the band is a dark, desaturated wash of the element colour (the element word below is the main cue).
-      parts.band.setFillStyle(mute(ELEMENT_COLORS[caster.element], 0.45, 0.5)).setSize(SPAN, BAND_H * k);
-      const tint = mute(ELEMENT_COLORS[caster.element], 0.95, 1.05);
-      parts.name.setColor(`#${tint.toString(16).padStart(6, '0')}`).setStroke('#0a0806', nameStrokePx(tint));
-      // A soft pool of the element colour behind the cut-out: stacked translucent discs from wide and faint to tight and bright.
-      parts.glow.clear();
-      const step = Math.min(9 * k, (ext + 8 - GLOW_R0 * k) / GLOW_RINGS);
-      for (let i = 0; i < GLOW_RINGS; i++) parts.glow.fillStyle(tint, 0.05 + i * 0.012).fillCircle(0, 0, GLOW_R0 * k + (GLOW_RINGS - i) * step);
-      parts.edges.clear();
-      parts.edges.fillStyle(tint, 0.9).fillRect(-WIDE_SIDE, -ext, SPAN, 6).fillRect(-WIDE_SIDE, ext - 6, SPAN, 6);
-      // Speed lines: thin streaks of the element colour at fixed (hash-spaced) heights and lengths, no randomness.
-      for (let i = 0; i < LINES; i++) {
-        const h = (i * 2654435761) >>> 0;
-        const y = (-BAND_H * k) / 2 + 8 + (h % Math.max(1, Math.round(BAND_H * k) - 16));
-        const len = 160 + ((h >>> 8) % 340);
-        const x = ((h >>> 16) % (LOGICAL_WIDTH - len));
-        parts.edges.fillStyle(tint, 0.22).fillRect(x, y, len, 2);
-      }
-      parts.portrait.setTexture(img.texture.key, img.frame.name).setFlipX(img.flipX);
-      const fit = fitInBox(img.frame.realWidth, img.frame.realHeight, PORTRAIT_PX * k);
-      parts.portrait.setDisplaySize(fit.w, fit.h);
-      pcx = portraitCx(side, k);
-      let safe = Math.min(NAME_SAFE_W, 2 * nameHalfWidth(bandY, ext, avoid));
-      nameCx = LOGICAL_WIDTH / 2;
-      if (k > 1) {
-        const box = bigTitleBox(side, k, portraitOn);
-        nameCx = box.cx;
-        safe = box.w;
-      }
-      const namePx = Math.round(NAME_PX * k);
-      parts.name.setFontSize(namePx).setText(superName(superId));
-      parts.name.setFontSize(fitTitlePx(namePx, parts.name.width, safe));
-      // The element as a word too: the band colour is not the only cue.
-      const subPx = Math.round(SUB_PX * k);
-      parts.sub.setFontSize(subPx).setText(caster.element.toUpperCase());
-      parts.sub.setFontSize(fitTitlePx(subPx, parts.sub.width, safe));
+      const laid = styleBand(parts, caster, img, superId, slot, side, portraitOn, avoid);
+      pcx = laid.pcx;
+      nameCx = laid.nameCx;
       const cs = spans[0];
       const crosses = cs !== undefined && slot.y + ext > cs.top && slot.y - ext < cs.bottom;
-      bandInfo = {
-        ...slot,
-        portrait: portraitOn ? portraitRect(side, bandY, k) : null,
-        name: { x0: nameCx - parts.name.width / 2, y0: bandY - 26 * k - parts.name.height / 2, x1: nameCx + parts.name.width / 2, y1: bandY - 26 * k + parts.name.height / 2 },
-        avoid,
-        spans,
-        window: win,
-        viewHeight: vh,
-      };
-      scene.events.off('postupdate', drawBurst);
-      burst = { element: caster.element, x: px, y: py, from: fromTick, reduced: reducedMotion };
-      scene.events.on('postupdate', drawBurst);
-      for (const o of all) o.setVisible(true);
-      if (!portraitOn) {
-        parts.portrait.setVisible(false);
-        parts.glow.setVisible(false);
-      }
-      scene.registry.set('tte.band', bandHidesWeather(bandY, bandK));
-      setCutBand(scene.registry, { top: bandY - bandExt(bandK), bottom: bandY + bandExt(bandK) });
+      bandInfo = { ...slot, portrait: portraitOn ? portraitRect(side, bandY, bandK) : null, name: nameRect(parts.name, nameCx, bandY, bandK), avoid, spans, window: win, viewHeight: vh };
+      burstCtl.start({ element: caster.element, x: px, y: py, from: fromTick, reduced: reducedMotion });
+      showBand(scene, parts, portraitOn, bandY, bandK);
       // Over the band, rules and glow (under the text) when the band must cross the caster; else just over the dim.
-      liftedFoes = [];
-      spans.forEach((sp, i) => {
-        const t = tracked[i];
-        if (i === 0 || !t || !(slot.y + ext > sp.top && slot.y - ext < sp.bottom)) return;
-        liftedFoes.push({ img: t.img, depth: t.img.depth });
-        t.img.setDepth(DIM_DEPTH + 2.9);
-      });
+      liftedFoes = liftCrossed(spans, tracked, slot.y, ext);
       lifted = img.setDepth(crosses ? DIM_DEPTH + 2.9 : DIM_DEPTH + 1);
       running = true;
       holdCamera(scene, true);
@@ -384,11 +463,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
     state() {
       if (!running || !bandInfo) return undefined;
       const v = viewBox(scene, frame.zoom, px, py);
-      const r1 = (n: number): number => Math.round(n * 10) / 10;
-      const fighters = tracked.map(({ img, caster }) => {
-        const d = drawnBox(img, { x: 0, y: 0, w: 0, h: 0 });
-        return { x0: r1((d.x - v.x) / v.scale), x1: r1((d.x + d.w - v.x) / v.scale), top: r1((d.y - v.y) / v.scale), bottom: r1((d.y + d.h - v.y) / v.scale), caster };
-      });
+      const fighters = describeFighters(tracked, v);
       return { ...frame, name: parts.name.text, sub: parts.sub.text, nameAlpha: parts.name.alpha, subAlpha: parts.sub.alpha, camZoom: scene.cameras.main.zoom / res(), band: bandInfo, fighters };
     },
   };

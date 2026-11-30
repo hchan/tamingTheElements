@@ -80,7 +80,8 @@ for (const reduced of [false, true]) {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
-    test.setTimeout(150_000);
+    // About 100 screenshots and pixel diffs: 1.5-2.2 min on an idle PC, over 150 s when another job overlaps (timed out 4 of 4 on 2026-11-28 at about 2.7 min), so the budget is 300 s.
+    test.setTimeout(300_000);
     const mode = reduced ? 'reduced' : 'loop';
     for (const [id, status] of [[left, 10], [left, 5], [right, 7], [right, 9]] as const) await grant(page, id, status, 140);
     await frames(page);
@@ -133,11 +134,12 @@ for (const reduced of [false, true]) {
         const moved = await pixelDiff(page, settled, await shot(page, `${name}-later-${mode}`, id));
         // One 5-tick window can land on a quiet ripple phase (bimodal: 5.4k vs 21k px), so with motion on take the largest of three consecutive windows.
         // Reduced motion: the sprite's idle frame change can land in one window (16k px seen once), so a held ring is judged by the smallest of three windows; a moving ring would be large in all of them.
+        // Cause (diagnosed from the code, not measured): the ring is drawn from view.tick, which only changes on arena.step, so the ring itself is deterministic; the flake is the hero sprite's idle frame landing inside one window (16k px) or none (0 px). Only fixed-tick stepping is used here; five consecutive windows make a "held" verdict need a quiet window with more chances to avoid the sprite frame change.
         let largest = moved;
         let smallest = moved;
         {
           let prev = await shot(page, `${name}-w1-${mode}`, id);
-          for (let w = 2; w <= 3; w++) {
+          for (let w = 2; w <= 5; w++) {
             await page.evaluate(`window.__TTE__.arena.step(5)`);
             await frames(page);
             const next = await shot(page, `${name}-w${String(w)}-${mode}`, id);
@@ -188,5 +190,44 @@ test('freeze and daze plates load lazily and the rings keep drawing', async ({ p
   await frames(page);
   expect((await rings(page))?.filter((r) => r.id === left).map((r) => r.status).sort((a, b) => a - b)).toEqual([5, 10]);
   await shot(page, 'plates-freeze-daze', left);
+  expect(errors).toEqual([]);
+});
+
+// Long gate: slow (6) on the Arcade water floor. There is no separate water plate; plateStyle() tints slow.png amber with a dark outline, so this shoots that look for the art-director.
+// Both frames (no status, slow) replay the same seeded run to the same tick with the same positions; only the status differs (art-director 2026-11-29).
+async function waterFrame(page: Page, withSlow: boolean): Promise<Buffer> {
+  if (withSlow) await page.goto('about:blank'); // the second frame must be a fresh load (a hash-only goto would keep the old arena)
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  const card = page.getByRole('button', { name: 'Got it' });
+  if (await card.isVisible()) await card.click();
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+  // Curomo's weather swaps the stage to water after the telegraph (as arcade-stage-floors.spec.ts).
+  await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(1 << 14)}, 0])`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  expect(await page.evaluate<{ stage: number; backdrop: string } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage: 2, backdrop: 'water' });
+  const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
+  await page.evaluate(`window.__TTE__.arena.step(60, [0, 0])`);
+  await frames(page);
+  if (withSlow) await grant(page, me, 6, 100);
+  await frames(page);
+  await page.evaluate(`window.__TTE__.arena.step(14, [0, 0])`);
+  await frames(page);
+  if (withSlow) await expect.poll(async () => (await rings(page))?.some((r) => r.id === me && r.status === 6), { message: 'slow ring' }).toBe(true);
+  return shot(page, withSlow ? 'water-slow' : 'water-none', me);
+}
+
+test('slow ring on the water floor draws (shot)', async ({ page }) => {
+  const errors = collectErrors(page);
+  test.setTimeout(240_000);
+  const bare = await waterFrame(page, false);
+  const tile = await waterFrame(page, true);
+  expect(tile.equals(bare), 'slow ring changes the crop on water').toBe(false);
   expect(errors).toEqual([]);
 });

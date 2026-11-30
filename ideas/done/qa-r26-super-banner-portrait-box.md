@@ -1,7 +1,10 @@
 ---
 status: done
-shipped: 2026-11-28 cut-out portrait with no backing box (qa-r27) and fitInBox aspect-fit (cfa86983); edge feather split to brainstorm/super-portrait-edge-feather.md; damage payoff tracked in super-damage-share
+shipped: 2026-11-28 cut-out portrait with no backing box (qa-r27) and fitInBox aspect-fit (cfa86983); edge feather split to done/super-portrait-edge-feather.md; damage payoff tracked in super-damage-share
 added: 2026-11-14
+sim: no
+size: small
+blocked-by: none
 ---
 
 Status: partly built: the portrait keeps its aspect inside the box (cfa86983, fitInBox in src/game/fx/super-fit.ts); feathered/masked edge and the stronger damage payoff are not confirmed.

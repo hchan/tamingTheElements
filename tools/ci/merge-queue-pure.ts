@@ -2,10 +2,12 @@
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
  * gate-locks.ts (stale after 30 min or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
+import { isTestFile } from './redmain-fix-logic';
 
 export const MERGE_LOCK = 'merge';
 export const EXIT_MERGE_LOCKED = 6;
@@ -60,14 +62,13 @@ export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p)
   }
 }
 
-/** Optimistic mode (plan S13): only with the opt-in flag, no freeze, no `--fix` and a diff that avoids every risk path. */
+/** Optimistic mode (plan S13; owner 2026-11-28: gate:fast dropped everywhere): with the opt-in flag every merge gets the cheap check, including risky paths, `--fix` and PC-freeze merges. The risk lane is information only; the nightly gate:commit is the full check. */
 export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[] }): PostMergeMode {
   if (!i.flagOn) return { mode: 'full', reason: 'optimistic mode off' };
-  if (i.fix) return { mode: 'full', reason: '--fix merge' };
-  if (i.frozen) return { mode: 'full', reason: 'PC gate freeze on' };
   const v = classify(i.changed);
-  if (v.risk === 'risky') return { mode: 'full', reason: v.reason };
-  return { mode: 'optimistic', reason: v.reason };
+  const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
+  const lane = v.risk === 'risky' ? `risk lane (info only): ${v.reason}` : v.reason;
+  return { mode: 'optimistic', reason: [...extra, lane].join('; ') };
 }
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));
@@ -77,5 +78,215 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   const lint = changed.filter((p) => /\.(ts|tsx|mts|cjs|js|mjs)$/.test(p) && exists(p));
   const steps = [['pnpm', 'typecheck'], ['pnpm', 'depcruise']];
   if (lint.length) steps.push(['pnpm', 'exec', 'eslint', ...lint]);
+  const ratchets = ratchetTestsFor(changed);
+  if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
   return steps;
+}
+
+/** Changed-path prefix -> the fast tests/repo ratchets it can break (a new e2e spec once broke three of them past the cheap check). */
+export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
+  [/^src\//, ['tests/repo/file-size.test.ts']],
+  [/^docs\/REPO-MAP\.md$/, ['tests/repo/repo-map.test.ts']],
+];
+
+export function ratchetTestsFor(changed: readonly string[]): string[] {
+  const out = new Set<string>();
+  for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
+  return [...out];
+}
+
+/** Coordinator load cap (coordinator-loop rule 3): the cheap check waits until load1 is under this. */
+export const CHEAP_CHECK_LOAD_CAP = 28;
+export const CHEAP_CHECK_MAX_WAIT_MS = 10 * 60 * 1000;
+export const CHEAP_CHECK_POLL_MS = 15000;
+
+export interface LoadWaitDeps {
+  readLoad: () => number;
+  sleep: (ms: number) => Promise<void>;
+  log: (line: string) => void;
+}
+
+/** Waits (bounded, logged) until load1 < cap; true when it dropped below, false when the bound expired (the check then runs anyway). */
+export async function waitForLoad(deps: LoadWaitDeps, cap = CHEAP_CHECK_LOAD_CAP, maxMs = CHEAP_CHECK_MAX_WAIT_MS, pollMs = CHEAP_CHECK_POLL_MS): Promise<boolean> {
+  let waited = 0;
+  for (;;) {
+    const load = deps.readLoad();
+    if (load < cap) return true;
+    if (waited >= maxMs) {
+      deps.log(`merge:queue: load1 ${load.toFixed(1)} still >= ${String(cap)} after ${String(Math.round(waited / 1000))}s; running the check anyway`);
+      return false;
+    }
+    deps.log(`merge:queue: load1 ${load.toFixed(1)} >= ${String(cap)}; waiting ${String(Math.round(pollMs / 1000))}s before the cheap check`);
+    await deps.sleep(pollMs);
+    waited += pollMs;
+  }
+}
+
+/** Exit code when the cheap check failed on the merge but passes on the pre-merge parent: the merge was undone (`git reset --hard`). */
+export const EXIT_NEW_RED = 7;
+
+export interface RedVerdict {
+  action: 'revert' | 'keep';
+  /** Steps that fail after the merge but pass on the parent (introduced by the merge). */
+  newRed: string[];
+  /** Steps that fail on the parent too (known / pre-existing). */
+  preexisting: string[];
+}
+
+/** `parentPassed[step]` is true when the failing step passes on the pre-merge parent. Any new red reverts; all-pre-existing keeps the merge. */
+export function redVerdict(failed: readonly string[], parentPassed: Readonly<Record<string, boolean>>): RedVerdict {
+  const newRed = failed.filter((s) => parentPassed[s] === true);
+  return { action: newRed.length ? 'revert' : 'keep', newRed, preexisting: failed.filter((s) => parentPassed[s] !== true) };
+}
+
+/** Undo is safe only when HEAD is still the merge commit we made and its first parent is the sha recorded before the merge. */
+export function canRevert(i: { pre: string; head: string; merge: string; firstParent: string }): boolean {
+  return i.pre !== i.merge && i.head === i.merge && i.firstParent === i.pre;
+}
+
+export const tail = (text: string, n = 40): string => text.split('\n').slice(-n).join('\n');
+
+export const isIdeasOnly = (files: readonly string[]): boolean => files.length > 0 && files.every((f) => f.startsWith('ideas/'));
+
+const FOLDER_STATUS: Record<string, string[]> = { brainstorm: ['idea', 'planned'], 'in-progress': ['in-progress'], done: ['done'], epics: ['epic'] };
+const splitFm = (t: string): { fm: string[]; body: string[] } => {
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(t);
+  return m ? { fm: (m[1] as string).split('\n'), body: (m[2] as string).split('\n') } : { fm: [], body: t.split('\n') };
+};
+
+/**
+ * Union of two sides of a conflicted ideas/ file: our front matter (plus keys only theirs has), `status:` forced to match the
+ * destination folder, our body followed by every non-blank line of theirs that ours lacks. `path` is e.g. `ideas/done/x.md`.
+ */
+export function mergeIdeaSides(path: string, ours: string, theirs: string): string {
+  const o = splitFm(ours);
+  const t = splitFm(theirs);
+  const allowed = FOLDER_STATUS[path.split('/')[1] ?? ''];
+  const key = (l: string): string => l.split(':')[0] as string;
+  const fm = [...o.fm];
+  for (const l of t.fm) if (!fm.some((x) => key(x) === key(l))) fm.push(l);
+  if (allowed && fm.length) {
+    const i = fm.findIndex((l) => l.startsWith('status:'));
+    const cur = /^status: (\S+)$/.exec(fm[i] ?? '')?.[1] ?? '';
+    const want = allowed.includes(cur) ? cur : (allowed[0] as string);
+    if (i >= 0) fm[i] = `status: ${want}`;
+    else fm.unshift(`status: ${want}`);
+  }
+  const have = new Set(o.body.map((l) => l.trim()));
+  const extra = t.body.filter((l) => l.trim() && !have.has(l.trim()));
+  const body = [...o.body];
+  while (body.length && body[body.length - 1] === '') body.pop();
+  const text = [...body, ...extra].join('\n') + '\n';
+  return fm.length ? `---\n${fm.join('\n')}\n---\n${text}` : text;
+}
+
+export const SLOW_CHECK_MS = 5 * 60 * 1000;
+
+const fmtSecs = (s: number): string => (s >= 60 ? `${String(Math.floor(s / 60))}m${String(s % 60).padStart(2, '0')}s` : `${String(s)}s`);
+
+/** Log line for a check that ran longer than the threshold (default 5 min); undefined when it was fast enough. */
+export function slowCheckLine(slug: string, step: string, ms: number, thresholdMs = SLOW_CHECK_MS): string | undefined {
+  if (ms <= thresholdMs) return undefined;
+  return `merge:queue: SLOW check ${slug} step "${step}" took ${String(Math.round(ms / 1000))}s (over ${String(Math.round(thresholdMs / 1000))}s) while holding the merge lock`;
+}
+
+/** For coord:show: "pid 123 (merge:queue x) held 3m05s", or undefined when no lock is held. */
+export function lockHolderSummary(holder: { pid: number; cmd: string; startedAt: number } | undefined, now: number): string | undefined {
+  if (!holder) return undefined;
+  return `pid ${String(holder.pid)} (${holder.cmd}) held ${fmtSecs(Math.max(0, Math.round((now - holder.startedAt) / 1000)))}`;
+}
+
+export interface QueueItem {
+  branch: string;
+  /** Epoch ms the branch became ready (e.g. its tip commit time). */
+  readyAt: number;
+  /** Sweep merges (bulk housekeeping such as ideas-only moves) wait for an idle queue. */
+  sweep?: boolean;
+}
+
+/** Newest-ready first; a sweep item is served only when no non-sweep item is waiting. Ties keep input order. */
+export function orderQueue(items: readonly QueueItem[]): QueueItem[] {
+  const byNewest = (a: QueueItem, b: QueueItem): number => b.readyAt - a.readyAt;
+  const real = items.filter((i) => !i.sweep).sort(byNewest);
+  return real.length ? real : items.filter((i) => i.sweep).sort(byNewest);
+}
+
+/** Most first-parent commits main may be ahead of a branch's fork point before merge:queue refuses it (override: --allow-stale). */
+export const MAX_FORK_BEHIND = 20;
+export const EXIT_STALE_FORK = 8;
+
+/** First-parent commits on `into` (default HEAD) that the branch does not contain; merges count once, not their side commits. */
+export function forkBehind(branch: string, cwd: string, into = 'HEAD'): number {
+  return Number(execFileSync('git', ['rev-list', '--first-parent', '--count', `${branch}..${into}`], { cwd, encoding: 'utf8' }).trim());
+}
+
+/** ANSI colour escapes; ESC built from its char code so no-control-regex stays quiet. */
+const ANSI_SGR = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, 'g');
+
+/** True when the branch tip is already an ancestor of `into` (default HEAD): nothing to merge. */
+export function alreadyMerged(branch: string, cwd: string, into = 'HEAD'): boolean {
+  return spawnSync('git', ['merge-base', '--is-ancestor', branch, into], { cwd }).status === 0;
+}
+
+/** Refusal text when the branch is stale (more than `max` behind), else undefined. */
+export function staleForkMessage(branch: string, behind: number, max = MAX_FORK_BEHIND): string | undefined {
+  if (behind <= max) return undefined;
+  return `${branch} forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merging could silently revert newer main work. To rebase: git checkout -B ${branch} main and redo, or git rebase main in its worktree; or pass --allow-stale.`;
+}
+
+export interface ForkFreshDeps {
+  behind: () => number;
+  /** Rebases the branch onto main in its own worktree; true on success (a failed rebase must be aborted by the callee). */
+  rebase: () => boolean;
+}
+export type ForkFresh = { ok: true; rebased: boolean } | { ok: false; message: string };
+
+/** Stale-fork gate with one auto-rebase: a stale branch is rebased once and rechecked; refuses only if the rebase fails or it is still stale. */
+export function ensureForkFresh(branch: string, deps: ForkFreshDeps, max = MAX_FORK_BEHIND): ForkFresh {
+  const first = staleForkMessage(branch, deps.behind(), max);
+  if (!first) return { ok: true, rebased: false };
+  if (!deps.rebase()) return { ok: false, message: `${first} (auto-rebase failed: conflicts or no worktree; rebase by hand)` };
+  const again = staleForkMessage(branch, deps.behind(), max);
+  return again ? { ok: false, message: again } : { ok: true, rebased: true };
+}
+
+const relTo = (root: string, p: string): string => (p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
+
+/** `file: message` signatures (no line numbers) of the eslint (stylish) and tsc errors in a check's output; `root` is stripped from paths. */
+export function failureSignatures(output: string, root: string): string[] {
+  const sigs = new Set<string>();
+  let file = '';
+  for (const raw of output.split('\n')) {
+    const line = raw.replace(ANSI_SGR, '');
+    const tsc = /^(.+?)\(\d+,\d+\): error (TS\d+: .*)$/.exec(line);
+    if (tsc) sigs.add(`${relTo(root, tsc[1] as string)}: ${tsc[2] as string}`);
+    else if (/^\S.*\.(?:ts|tsx|js|mjs|cjs)$/.test(line)) file = relTo(root, line.trim());
+    else {
+      const es = /^\s+\d+:\d+\s+error\s+(.*?)\s{2,}(\S+)\s*$/.exec(line);
+      if (es && file) sigs.add(`${file}: ${es[1] as string} (${es[2] as string})`);
+    }
+  }
+  return [...sigs];
+}
+
+/**
+ * A failure is pre-existing only when every failing signature also fails on the parent and none sits in a file the merge changed.
+ * With no parsable signatures (other tools) the step-level answer decides: pre-existing when the step also failed on the parent.
+ */
+export function preexistingVerdict(i: { merged: readonly string[]; parent: readonly string[]; changed: readonly string[]; parentStepFailed: boolean }): { preexisting: boolean; newSignatures: string[] } {
+  if (!i.merged.length) return { preexisting: i.parentStepFailed, newSignatures: [] };
+  const onParent = new Set(i.parent);
+  const newSignatures = i.merged.filter((s) => !onParent.has(s) || i.changed.includes(s.split(': ')[0] as string));
+  return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
+}
+
+export const EXIT_DELETED_TESTS = 9;
+const DELETE_OK = /split|delete|remove|drop|move/i;
+
+/** Refusal text when the branch deletes test files and its tip subject does not say split, delete, remove, drop or move; else undefined. */
+export function deletedTestsMessage(branch: string, deleted: readonly string[], tipSubject: string): string | undefined {
+  const tests = deleted.filter(isTestFile);
+  if (!tests.length || DELETE_OK.test(tipSubject)) return undefined;
+  return `${branch} deletes test file(s) (${tests.slice(0, 5).join(', ')}) but its tip subject "${tipSubject}" does not say split, delete, remove, drop or move; refusing. Reword the tip commit if the deletion is intended.`;
 }

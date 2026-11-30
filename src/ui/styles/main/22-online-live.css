@@ -11,6 +11,7 @@
   padding: 0;
 }
 .onlineLive > h1,
+.onlineLive > p.onlineIntro,
 .onlineLive > a.menuLink,
 .onlineLive > #onlineSetup {
   display: none;
@@ -58,8 +59,22 @@
   /* The panel sits under the top HUD (about 11.5% of the viewport height, an estimate read off 1280x720 and 1920x1080 shots), not over the names. */
   --panel-drop: max(46px, 12vh);
 }
+/* The intro line and the Chat setting row belong to the lobby; in a match they sat above the arena and under the menu icon (screenshot 2026-11-28).
+   The Your-name field (a lobby control, 32 px, found by the online-result spec's sibling dump 2026-11-29) is hidden for the same reason. The Chat picker row sits between the hero picker and the buttons and is not a hidden-by-state control; in a match it would push the arena down 32 px. */
+#menu .menuPage.onlineQuick.onlineLive > .onlineIntro,
+#menu .menuPage.onlineQuick.onlineLive > #quickChatSetting,
+#menu .menuPage.onlineQuick.onlineLive > label.display-name {
+  display: none;
+}
 #menu .menuPage.onlineQuick.onlineLive #game {
   --view-h: calc(100dvh - var(--safe-y));
+}
+/* The lobby extras (name field, open games list or its Show button) are not state-hidden controls; in a match they pushed the arena down 32 px (PC e2e 2026-11-29). */
+#menu .menuPage.onlineQuick.onlineLive > .display-name,
+#menu .menuPage.onlineQuick.onlineLive > #lobby,
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobby),
+#menu .menuPage.onlineQuick.onlineLive > div:has(> #lobbyShow) {
+  display: none;
 }
 #menu .menuPage.onlineQuick.onlineLive > #quickMenu {
   position: absolute;

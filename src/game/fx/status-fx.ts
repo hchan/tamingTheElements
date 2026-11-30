@@ -4,7 +4,7 @@
  * applied or ending. Pure (no Phaser), tick-based so it holds while paused. Reduced motion keeps every cue but drops the motion:
  * the apply burst and expiry fade become short static fades.
  *
- * Not statuses in the sim: burn (fire only burns a Snag rope) and Fire Heal (an action-bar pop); the root has its own rope view.
+ * Not statuses in the sim: Fire Heal (an action-bar pop); the root has its own rope view.
  */
 
 export interface StatusLook {
@@ -24,7 +24,7 @@ const hex = (n: number, r = 1): number[] => {
   return o;
 };
 
-/** Keyed by StatusId (adrenaline 1 .. superSlow 9). Distinct silhouettes: bolt, flame, plate, veil ring, spokes, weight, streaks, shield, waves. */
+/** Keyed by StatusId (adrenaline 1 .. superSlow 9, thorns 16 .. mending 20). Distinct silhouettes: bolt, flame, plate, veil ring, spokes, weight, streaks, shield, waves. */
 export const STATUS_LOOKS: Readonly<Record<number, StatusLook>> = {
   1: { label: 'RUSH', hostile: false, color: 0x9a8a52, closed: false, icon: [-0.3, -1, 0.5, -0.1, -0.1, 0.05, 0.4, 1] },
   2: { label: 'FIRE', hostile: false, color: 0xa4573a, closed: true, icon: [0, -1, 0.55, -0.1, 0.4, 0.7, 0, 1, -0.4, 0.7, -0.55, -0.1] },
@@ -35,9 +35,56 @@ export const STATUS_LOOKS: Readonly<Record<number, StatusLook>> = {
   7: { label: 'FAST', hostile: false, color: 0x8f9a6a, closed: false, icon: [-0.9, -0.8, -0.1, 0, -0.9, 0.8, 0, -0.8, 0.8, 0, 0, 0.8] },
   8: { label: 'GUARD', hostile: false, color: 0x86806a, closed: true, icon: [-0.8, -0.8, 0.8, -0.8, 0.8, 0.1, 0, 1, -0.8, 0.1] },
   9: { label: 'TIDE', hostile: true, color: 0x5f7f86, closed: false, icon: [-1, -0.2, -0.5, -0.7, 0, -0.2, 0.5, -0.7, 1, -0.2, -1, 0.6, -0.5, 0.1, 0, 0.6, 0.5, 0.1, 1, 0.6] },
+  // Roster and over-time statuses (renderer-only slice of the CC audit, gaps 5-7). Hostile: wound, burning, venom.
+  16: { label: 'THORN', hostile: false, color: 0x7a7a55, closed: true, icon: [0, -1, 0.3, -0.3, 1, 0, 0.3, 0.3, 0, 1, -0.3, 0.3, -1, 0, -0.3, -0.3] },
+  17: { label: 'WOUND', hostile: true, color: 0x8c4a46, closed: false, icon: [-0.8, -0.9, 0.8, 0.9, -0.2, -0.9, 0.9, 0.5, 0.5, 0.5, 0.5, 1] },
+  18: { label: 'BURN', hostile: true, color: 0xb0643a, closed: true, icon: [0, -1, 0.3, -0.4, 0.7, -0.6, 0.6, 0.4, 0, 1, -0.6, 0.4, -0.7, -0.6, -0.3, -0.4] },
+  19: { label: 'VENOM', hostile: true, color: 0x6f8a4a, closed: true, icon: [0, -1, 0.6, 0, 0.5, 0.7, 0, 1, -0.5, 0.7, -0.6, 0] },
+  20: { label: 'MEND', hostile: false, color: 0x7a9a78, closed: false, icon: [0, -0.9, 0, 0.9, -0.9, 0, 0.9, 0, -0.5, -0.5, 0.5, 0.5] },
 };
+/** Hidden Ember prime (kindled, 15): drawn on the caster only, never a chip or a sound, so it is not in STATUS_LOOKS. */
+export const KINDLED_LOOK: StatusLook = { label: 'PRIME', hostile: false, color: 0xb0703a, closed: false, icon: [0, -1, 0, 1] };
+/** Hidden CC ward (ccWard, 14: diminishing returns, then immunity): a pale seal ring at the feet, never a chip or a sound, so it is not in STATUS_LOOKS. */
+export const WARD_LOOK: StatusLook = { label: 'WARD', hostile: false, color: 0x9aa4a8, closed: true, icon: hex(6, 0.9) };
 /** Root (Snag) icon, used by the HUD chip. */
 export const ROOT_ICON: readonly number[] = [-0.9, -0.5, 0.9, 0.5, 0.9, -0.5, -0.9, 0.5];
+
+export type StatusCueKind = 'cast' | 'hit' | 'cleanse' | 'click';
+export type StatusCueElement = 'water' | 'fire' | 'air' | 'earth';
+
+/** Element voice per StatusId (rush/veil/fast air, fire fire, rock/guard/slow earth, freeze/tide water). */
+const CUE_ELEMENT: Readonly<Record<number, StatusCueElement>> = { 1: 'air', 2: 'fire', 3: 'earth', 4: 'air', 5: 'water', 6: 'earth', 7: 'air', 8: 'earth', 9: 'water', 16: 'earth', 17: 'air', 18: 'fire', 19: 'earth', 20: 'water' };
+
+/** Existing playSfx voice for a status starting or ending: buffs cast and fade with a click; debuffs hit and end with a cleanse. */
+export function statusCue(status: number, phase: 'apply' | 'expire'): { kind: StatusCueKind; element: StatusCueElement } | undefined {
+  const look = STATUS_LOOKS[status];
+  const element = CUE_ELEMENT[status];
+  if (!look || !element) return undefined;
+  const kind: StatusCueKind = phase === 'apply' ? (look.hostile ? 'hit' : 'cast') : look.hostile ? 'cleanse' : 'click';
+  return { kind, element };
+}
+
+/** Rate limit for status cues: the same voice at most once per `gap` ticks, and at most `max` cues per `window` ticks overall. */
+export class CueLimiter {
+  private last = new Map<string, number>();
+  private recent: number[] = [];
+  constructor(private readonly gap = 8, private readonly max = 3, private readonly window = 25) {}
+
+  allow(now: number, key: string): boolean {
+    this.recent = this.recent.filter((t) => now - t < this.window && now >= t);
+    const prev = this.last.get(key);
+    if (prev !== undefined && now >= prev && now - prev < this.gap) return false;
+    if (this.recent.length >= this.max) return false;
+    this.last.set(key, now);
+    this.recent.push(now);
+    return true;
+  }
+
+  clear(): void {
+    this.last.clear();
+    this.recent = [];
+  }
+}
 
 export const BURST_TICKS = 16;
 export const EXPIRE_TICKS = 20;

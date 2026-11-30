@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RecoveredReason, SimEventKind, SnagEvent, abilitySlugAt, type SimEvent } from '@core/index';
 import {
-  CC_FRAMES, CC_LINE_SHAPES, CC_LOOKS, CC_PRIORITY, CC_SHAPES, CC_TIER_CAPS, CcTracker, FLUNG_MIN_SPEED, HOLD_IN_TICKS, LATCH_TIMEOUT_TICKS,
+  CC_FRAMES, CC_HOLDS, CC_LINE_SHAPES, CC_LOOKS, CC_PRIORITY, CC_SHAPES, CC_TIER_CAPS, CcTracker, FLUNG_MIN_SPEED, HOLD_IN_TICKS, LATCH_TIMEOUT_TICKS,
   MAX_CC_PARTS_TOTAL, MAX_CC_SEGS_TOTAL, RELEASE_MS, REDUCED_RELEASE_MS, ccParts, ccReleaseParts, ccSuppress, makeCcOut, makeRead, releaseTicks,
-  type CcKind, type CcRead,
+  type CcKind, type CcRead, type CcRelease,
 } from './cc-fx';
 import { AURAS } from './ability-aura';
 import { IDLE_LINE_SHAPES, IDLE_SHAPES } from './idle-aura';
@@ -268,7 +268,7 @@ describe('ccParts', () => {
         const o = makeCcOut();
         const n = ccParts('reel', BOX, 4, 40, reduced, 'full', 0, o);
         expect(n).toBe(4);
-        expect(o.nSegs).toBe(8);
+        expect(o.nSegs).toBe(12);
         expect(o.parts[0]?.size ?? 0).toBeGreaterThan(BOX.w * 0.18 * 1.2);
       }
     });
@@ -384,5 +384,73 @@ describe('ccReleaseParts and ccSuppress', () => {
     expect(ccSuppress('none')).toBe(0);
     expect(ccSuppress('reel')).toBe(1);
     expect(ccSuppress('locked')).toBe(2);
+  });
+});
+
+describe('hard-CC body kinds (iced, downed, silenced, dazed)', () => {
+  const kinds: [Partial<CcRead>, CcKind, CcRelease][] = [
+    [{ icedLeft: 40 }, 'iced', 'crack'], [{ downedLeft: 40 }, 'downed', 'rise'],
+    [{ silencedLeft: 40 }, 'silenced', 'dissolve'], [{ dazedLeft: 40 }, 'dazed', 'shake'],
+  ];
+  it('each status resolves to its own kind, over the generic reel', () => {
+    for (const [r, kind] of kinds) {
+      expect(new CcTracker(1).update(0, 10, rd(r)).kind).toBe(kind);
+      expect(new CcTracker(1).update(0, 10, rd({ ...r, stunLeft: 40 })).kind).toBe(kind === 'silenced' ? 'reel' : kind);
+    }
+  });
+  it('releases once with the matching beat, and a late status only re-labels the stun', () => {
+    for (const [r, kind, rel] of kinds) {
+      const t = new CcTracker(1);
+      t.update(0, 10, rd(r));
+      const s = t.update(0, 11, rd());
+      expect([kind, s.release, s.releaseSeq, s.releaseFresh]).toEqual([kind, rel, 1, true]);
+      expect(t.update(0, 12, rd()).releaseSeq).toBe(1);
+    }
+    const t = new CcTracker(1);
+    t.update(0, 5, rd({ stunLeft: 30 }));
+    const s = t.update(0, 6, rd({ stunLeft: 29, icedLeft: 29 }));
+    expect([s.kind, s.releaseSeq]).toEqual(['iced', 0]);
+  });
+  it('silenced is not held; the others hold the body', () => {
+    expect(CC_HOLDS.silenced).toBe(false);
+    for (const k of ['iced', 'downed', 'dazed'] as const) expect(CC_HOLDS[k]).toBe(true);
+  });
+  it('each kind draws overlay parts, still under reduced motion', () => {
+    for (const [, kind] of kinds) {
+      const o = makeCcOut();
+      ccParts(kind, BOX, 5, 40, false, 'full', 0, o);
+      expect(o.nParts + o.nSegs).toBeGreaterThan(0);
+      const a = makeCcOut();
+      const b = makeCcOut();
+      ccParts(kind, BOX, 1, 40, true, 'full', 0, a);
+      ccParts(kind, BOX, 90, 40, true, 'full', 0, b);
+      expect(a.nParts + a.nSegs).toBeGreaterThan(0);
+      expect(a.parts.slice(0, a.nParts)).toEqual(b.parts.slice(0, b.nParts));
+    }
+  });
+  it('downed and silenced are bold at game size: many segments and a big filled glyph', () => {
+    const d = makeCcOut();
+    ccParts('downed', BOX, 5, 40, false, 'full', 0, d);
+    expect(d.nSegs).toBeGreaterThanOrEqual(24); // impact rings plus star burst rays
+    expect(d.nParts).toBeGreaterThanOrEqual(6);
+    const s = makeCcOut();
+    ccParts('silenced', BOX, 5, 40, false, 'full', 0, s);
+    expect(s.nSegs).toBeGreaterThanOrEqual(27); // double ring plus slashes
+    expect(Math.max(...s.parts.slice(0, s.nParts).map((p) => p.size))).toBeGreaterThan(BOX.w * 0.5); // filled disc behind the seal
+  });
+  it('the silenced seal ring is round, not a diamond', () => {
+    const s = makeCcOut();
+    ccParts('silenced', BOX, 5, 40, false, 'full', 0, s);
+    const n = 16; // the outer ring is the first band: a circle of radius r
+    let cx = 0;
+    let cy = 0;
+    for (let i = 0; i < n; i++) { cx += s.lines[i * 6] as number; cy += s.lines[i * 6 + 1] as number; }
+    cx /= n; cy /= n;
+    const d = Array.from({ length: n }, (_, i) => Math.hypot((s.lines[i * 6] as number) - cx, (s.lines[i * 6 + 1] as number) - cy));
+    expect((Math.max(...d) - Math.min(...d)) / Math.max(...d)).toBeLessThan(0.04); // a diamond (triangle wave) is ~0.29
+  });
+  it('iced hides the idle auras like a freeze', () => {
+    expect(ccSuppress('iced')).toBe(2);
+    expect(ccSuppress('downed')).toBe(1);
   });
 });

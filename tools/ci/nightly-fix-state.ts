@@ -8,6 +8,7 @@ import {
 } from './nightly-fix-logic';
 import type { FixDeps } from './nightly-fix-types';
 import { describeStatus } from './nightly-status';
+import { redact } from './redact';
 import { tierOf } from './test-tiers';
 
 export const FIX_WT = join('.scratch', 'nightly-fix-wt');
@@ -59,7 +60,7 @@ export function writeFixStatus(d: FixDeps, sha: string, results: FailureResult[]
     ...extra,
   };
   mkdirSync(d.statusDir, { recursive: true });
-  writeFileSync(fixStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+  writeFileSync(fixStatusPath(d.statusDir), redact(`${JSON.stringify(s, null, 2)}\n`));
   writeFileSync(join(d.statusDir, 'nightly-fix-report.md'), `${[...describeStatus(readStatus(d.statusDir), d.now().getTime()), ...describeFix(s)].join('\n')}\n`);
   for (const l of describeFix(s)) d.out(`${l}\n`);
   return s;

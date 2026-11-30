@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import type { Element } from '@core/index';
-import type { FxSink } from './event-fx';
+import type { FxSink } from './fx-sink';
 import { sparkStyleFor } from './hit-feel';
 import { FlashGate } from './flash-gate';
 import { createImpactLayer } from './impact-view';
 import { createStreakLayer } from './hit-streak-view';
+import { createDebrisLayer } from './hit-debris-view';
 import { createFrostLayer } from './frost-view';
 import { createSignatureLayer } from './signature-view';
 import { createShockLayer } from './shock-view';
@@ -44,22 +45,10 @@ export interface FxPoint {
   readonly h: number;
 }
 
-/**
- * Phaser-backed sink. `viewOf` resolves an entity id to its character view and `at` to its current sim position (not
- * the last drawn one, which lags a placement or a step made between two renders); `numberAt` receives floating damage
- * numbers (the Arcade HUD model) in logical coordinates; `paused` holds particles while the sim is paused; `viewTick` is the
- * view tick (the super cinematic runs on it). The super cinematic code is loaded on the first super (Arcade only).
- */
-export function createPhaserFxSink(
-  scene: Phaser.Scene,
-  viewOf: (id: number) => FxTarget | undefined,
-  at: (id: number) => FxPoint | undefined,
-  paused: () => boolean,
-  viewTick: () => number,
-  numberAt?: (x: number, y: number, amount: number, scaled: boolean, counter: boolean) => void,
-  highContrast: () => boolean = () => false,
-  heroOf: (id: number) => string | undefined = () => undefined,
-): FxSink {
+type Spawn = (x: number, y: number, dx: number, dy: number, color: number, radius: number, life: number) => void;
+
+/** The pooled spark dots (see inside); returns the `spawn` function. */
+function createSparkPool(scene: Phaser.Scene, paused: () => boolean): Spawn {
   // Pooled dots (at most SPARK_POOL): dots[0..live) are in flight, advanced by one scene update listener that only
   // exists while dots are in flight. Finished dots are swapped behind `live`, so nothing allocates after warm-up.
   interface Dot {
@@ -113,16 +102,7 @@ export function createPhaserFxSink(
     scene.events.once('shutdown', drop);
     scene.events.once('destroy', drop);
   };
-  const centre = at;
-  // Top of the drawn head: Arcade sprites are the sim box grown about the feet, so the sim top is mid-body (WP-HC1).
-  const headTop = (p: { y: number; h: number }): number => p.y - p.h / 2 - (numberAt ? p.h * (arcadeHeroScale(p.h) - 1) : 0);
-  const gate = new FlashGate();
-  const impacts = createImpactLayer(scene, paused);
-  const streakLayer = createStreakLayer(scene, paused, highContrast);
-  const shock = createShockLayer(scene, paused);
-  const frost = createFrostLayer(scene, paused);
-  const signature = createSignatureLayer(scene, paused);
-  const spawn = (x: number, y: number, dx: number, dy: number, color: number, radius: number, life: number): void => {
+  return (x: number, y: number, dx: number, dy: number, color: number, radius: number, life: number): void => {
     if (live >= SPARK_POOL) return;
     let d = dots[live];
     if (!d) {
@@ -139,6 +119,35 @@ export function createPhaserFxSink(
     live++;
     attach();
   };
+}
+
+/**
+ * Phaser-backed sink. `viewOf` resolves an entity id to its character view and `at` to its current sim position (not
+ * the last drawn one, which lags a placement or a step made between two renders); `numberAt` receives floating damage
+ * numbers (the Arcade HUD model) in logical coordinates; `paused` holds particles while the sim is paused; `viewTick` is the
+ * view tick (the super cinematic runs on it). The super cinematic code is loaded on the first super (Arcade only).
+ */
+export function createPhaserFxSink(
+  scene: Phaser.Scene,
+  viewOf: (id: number) => FxTarget | undefined,
+  at: (id: number) => FxPoint | undefined,
+  paused: () => boolean,
+  viewTick: () => number,
+  numberAt?: (x: number, y: number, amount: number, scaled: boolean, counter: boolean) => void,
+  highContrast: () => boolean = () => false,
+  heroOf: (id: number) => string | undefined = () => undefined,
+): FxSink {
+  const centre = at;
+  // Top of the drawn head: Arcade sprites are the sim box grown about the feet, so the sim top is mid-body (WP-HC1).
+  const headTop = (p: { y: number; h: number }): number => p.y - p.h / 2 - (numberAt ? p.h * (arcadeHeroScale(p.h) - 1) : 0);
+  const gate = new FlashGate();
+  const impacts = createImpactLayer(scene, paused);
+  const streakLayer = createStreakLayer(scene, paused, highContrast);
+  const debrisLayer = createDebrisLayer(scene, paused);
+  const shock = createShockLayer(scene, paused);
+  const frost = createFrostLayer(scene, paused);
+  const signature = createSignatureLayer(scene, paused);
+  const spawn = createSparkPool(scene, paused);
   return {
     flash(target, tint, holdFrames = 0): void {
       if (gate.allow(target, viewTick())) viewOf(target)?.flash(tint, holdFrames);
@@ -193,6 +202,10 @@ export function createPhaserFxSink(
     streaks(attacker, target, color, strength, element): void {
       const p = centre(target);
       if (p) streakLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), color, strength, element);
+    },
+    debris(attacker, target, element, strength): void {
+      const p = centre(target);
+      if (p) debrisLayer.spawn(p.x, p.y, awayFrom(centre(attacker), p), element, strength);
     },
     recoil(attacker, target, strength): void {
       const p = centre(target);

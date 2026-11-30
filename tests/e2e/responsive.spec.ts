@@ -47,7 +47,19 @@ interface Scroll {
   ih: number;
 }
 
+/**
+ * Phaser re-fits and re-centres on its next scale refresh (after boot, a resize or a scene start), and under load that
+ * refresh can land after the page is "ready". Retry the whole geometry check until it settles instead of sampling once. The 30 s budget covers a loaded full-lane run (10 s went red once, 2026-11-29).
+ */
 async function expectCanvasFits(page: Page): Promise<Rect> {
+  let last: Rect | undefined;
+  await expect(async () => {
+    last = await checkCanvasFits(page);
+  }).toPass({ timeout: 30_000, intervals: [100, 250, 500, 1000] });
+  return last as Rect;
+}
+
+async function checkCanvasFits(page: Page): Promise<Rect> {
   const r = await page.evaluate<Rect>(RECT);
   const s = await page.evaluate<Scroll>(SCROLL);
   expect(r.x).toBeGreaterThanOrEqual(-0.5);
@@ -111,7 +123,12 @@ for (const vp of VIEWPORTS) {
         const links = await page.evaluate<{ x: number; y: number; w: number; h: number }[]>(
           `[...document.querySelectorAll('.helpLinks a')].map((a) => { const r = a.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })`,
         );
-        expect(links.length).toBe(6); // HELP_LINKS in src/ui/screens/help.ts
+        const routes = await page.evaluate<string[]>(
+          `[...document.querySelectorAll('.helpLinks li')].map((li) => li.dataset.route)`,
+        );
+        // Mirrors the routes of HELP_LINKS in src/ui/screens/help.ts (7 since Training was added); a new chip fails here by name.
+        expect(routes).toEqual(['keyBindings', 'guide', 'tutorial', 'training', 'wiki', 'storyMode', 'about']);
+        expect(links.length).toBe(routes.length);
         for (const l of links) {
           expect(l.h).toBeGreaterThanOrEqual(44);
           expect(l.x).toBeGreaterThanOrEqual(0);

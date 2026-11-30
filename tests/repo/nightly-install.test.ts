@@ -10,6 +10,10 @@ describe('nightly launchd template', () => {
     expect(tmpl).toContain('{{REPO}}');
     expect(tmpl).toContain('{{COREPACK}}');
   });
+  it('abandons the process group so the detached watcher outlives the submit job', () => {
+    expect(tmpl).toMatch(/<key>AbandonProcessGroup<\/key>\s*<true\/>/);
+  });
+
   it('renders both jobs with every placeholder filled and XML escaped', () => {
     for (const job of JOBS) {
       const text = render(tmpl, varsFor(job, { repo: '/r', corepack: '/c/corepack', path: '/a:/b&c', home: '/h', log: '/l.log' }));

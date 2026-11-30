@@ -337,7 +337,13 @@ test.describe('combo anchor, two counters and 2v2', () => {
     })()`);
     expect(started, '[1280x720] case 4: no combo counter appeared for team 0 within 300 ticks in 2v2').toBe(true);
     await settleCamera(page);
-    const s = await settled(page);
+    // The bench chips publish their rects on a HUD frame of their own; under load the first settled read can predate them (nightly flake), so
+    // poll (bounded) for the raised ceiling before asserting on it.
+    let s = await settled(page);
+    for (let i = 0; i < 90 && s.ceil <= 120; i++) {
+      await raf2(page);
+      s = await settled(page);
+    }
     expect(s.ceil, `[1280x720] case 4: the HUD ceiling (${String(s.ceil)}) is not above 120, so the bench chips did not raise it`).toBeGreaterThan(120);
     expect(s.base.y - s.h, `[1280x720] case 4: the counter's natural top (${String(s.base.y - s.h)}) is not above the ceiling (${String(s.ceil)}), so the clamp was not exercised`).toBeLessThan(s.ceil);
     expect(s.y, `[1280x720] case 4: the counter's top (${String(s.y)}) is above the HUD ceiling (${String(s.ceil)}); ${fmt(s)}`).toBeGreaterThanOrEqual(s.ceil - 1);

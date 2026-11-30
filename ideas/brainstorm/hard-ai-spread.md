@@ -1,0 +1,46 @@
+---
+status: idea
+added: 2026-11-28
+sim: yes
+blocked-by: nightly pushed + SIM_VERSION work
+---
+
+# Hard-AI spread: Hard (ai-level 5) win rates are wide for nearly all heroes
+
+Groups the Hard-AI findings from five re-measures (all measurement only, Arcade, roster full, scripted vs scripted; numbers copied from the sources, none invented).
+
+| Hero | Mode | Difficulty | Win rate % | Seeds |
+|---|---|---|---|---|
+| abyssor | 2v2 | Hard | 25.5 (report) | 41, 8 seeds |
+| abyssor | 2v2 | Hard | 29.9 (rank 21; field top kindrel 80.7, bottom lavax 28.3; hero sd 16.9 pp) | 141, 16 seeds |
+| kindrel | 1v1 | Hard | 52.7 (report) / 50.3 (rank 12) / 51.1 pooled | 41 (8) / 1001 (16) |
+| kindrel | 2v2 | Hard | 77.2 (report) / 80.7 (rank 2) / 79.5 pooled | 41 (8) / 1001 (16) |
+| ishimi | 1v1 | Hard | 32.1 (report) / 38.0 (rank 16) | 41 (8) / 1001 (16) |
+| ishimi | 2v2 | Hard | 62.5 (report) / 60.1 (rank 7) | 41 (8) / 1001 (16) |
+| echo | 1v1 | Hard | 77.7 / 79.1 / 78.4 pooled | 201 / 301, 16 each |
+| echo | 2v2 | Hard | 51.1 / 51.6 / 51.4 pooled | 201 / 301, 16 each |
+| pax | 1v1 | Hard | 85.1 / 84.5 / 84.8 pooled | 201 / 301, 16 each |
+| pax | 2v2 | Hard | 57.1 / 52.4 / 54.8 pooled | 201 / 301, 16 each |
+
+Kindrel's own table gives a field range of 27.7 to 82.1 on 2v2 Hard. Standard errors are about 1.8 to 2.6 pp per cell.
+
+## Conclusion
+
+- The Normal-difficulty outliers (abyssor 63.0, kindrel 59.8, ishimi 40.8, echo and pax 2v2) were noise: they regressed toward 50 on a second seed set.
+- Hard-AI spread is wide for nearly all heroes (about 28 to 82 on 2v2). Hard cells also swing by hero between seed sets (ishimi note). It is a property of the Hard tuning surface, not of single heroes, so no per-hero retune was made.
+- Strongest signal: 1v1 Hard echo 78.4 and pax 84.8, against 51.0 and 49.1 at 1v1 Normal. Likely the level-5 AI uses these kits far better than the kits it faces; unconfirmed.
+
+## Proposal
+
+1. S: measure 1v1 and 2v2 Hard for all 24 heroes on two seed sets (16 seeds each, `tools/sim/run-match.ts --tournament --json --ruleset arcade --roster full --team-size {1,2} --ai-level 5`), report spread (sd, min, max) and which heroes the AI over- or under-plays. No sim change.
+2. M: AI pass on level 5 (hero-specific ability use, not hero stats), bump SIM_VERSION, re-record goldens and baselines with a stated reason, re-measure. Owner-gated where it touches released heroes.
+
+Size: S then M. Blocked until the nightly has pushed and the SIM_VERSION work is settled.
+
+## Sources
+
+- [balance-24-report-abyssor](../done/balance-24-report-abyssor.md)
+- [balance-24-report-kindrel](../done/balance-24-report-kindrel.md)
+- [balance-24-report-ishimi](../done/balance-24-report-ishimi.md)
+- [balance-2v2-echo-pax-r37](../done/balance-2v2-echo-pax-r37.md)
+- [balance-1v1-hard-echo-pax-high](../done/balance-1v1-hard-echo-pax-high.md)

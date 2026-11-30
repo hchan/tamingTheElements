@@ -80,6 +80,9 @@ export function parseLogArgs(argv: readonly string[], now: number): PoolLogEntry
 export const DRY_THRESHOLD = 5;
 /** Owner-gated (ideas/README.md "Owner-gated, do not queue"): never launchable by the pool. */
 const HELD_SLUG = /^roster24/;
+const OWNER_BLOCKED = /^blocked-by:\s*['"]?owner/im;
+/** Front matter `status: done` (a finished idea still filed under brainstorm). */
+const DONE_STATUS = /^status:\s*done\b/m;
 const HELD_STATUS = /^status:\s*(held|parked|blocked|owner-gated)\b/m;
 
 export interface IdeaFile { slug: string; text: string }
@@ -98,7 +101,7 @@ export function launchableIdeas(
   brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>, simHold = false,
 ): string[] {
   return brainstorm
-    .filter((i) => !taken.has(i.slug) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text)
+    .filter((i) => !taken.has(i.slug) && !DONE_STATUS.test(i.text) && !claimedSlugs.has(i.slug) && !HELD_SLUG.test(i.slug) && !HELD_STATUS.test(i.text) && !OWNER_BLOCKED.test(i.text)
       && !PLAN_SECTION.test(i.text) && !BLOCKED_ON.test(i.text) && !(simHold && TOUCHES_SIM.test(i.text)))
     .map((i) => i.slug);
 }
@@ -108,4 +111,186 @@ export function dryReport(n: number): string[] {
   const out = [`launchable ideas left: ${n}`];
   if (n < DRY_THRESHOLD) out.push(`RUNNING DRY: file follow-ups (screenshots, reruns, re-bakes, unrecorded reds) before the queue is empty (${n} < ${DRY_THRESHOLD})`);
   return out;
+}
+
+/** Kinds no coordinator builder can take (backend/relay session, owner, art session); `pool:check --next --all` shows them. */
+export const NON_BUILDER_KINDS: ReadonlySet<string> = new Set(['relay', 'owner', 'art']);
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'non-builder';
+const ARCHON_SLUG = /(^|-)archon(-|$)/;
+const GEMS_SLUG = /(^|-)gems?(-|$)/;
+/** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
+/** Front matter or body `sim: yes` line (also `... | sim: yes | ...`): a sim-bound brief, hidden from `--next` unless `--all`. */
+export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text);
+export function hasBlockedBy(text: string): boolean {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
+  return v !== undefined && v !== '' && v !== 'none' && v !== 'null' && v !== '-';
+}
+export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidden: Record<HideReason, number> }
+
+/** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, Archon and gems ideas (by slug), and art-class ideas. First matching reason counts. */
+export function partitionNext(
+  cands: readonly { slug: string; cls: IdeaClass; kind?: BlockerKind }[], isDone: (slug: string) => boolean, simHold: boolean,
+  isGated: (slug: string) => boolean = () => false,
+  isBlocked: (slug: string) => boolean = () => false,
+  showAll = false,
+  isSimYes: (slug: string) => boolean = () => false,
+): NextPartition {
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, 'non-builder': 0 } };
+  for (const c of cands) {
+    if (isDone(c.slug)) out.hidden.done++;
+    else if (isGated(c.slug)) out.hidden.gated++;
+    else if (simHold && c.cls === 'sim') out.hidden['sim-held']++;
+    else if (ARCHON_SLUG.test(c.slug)) out.hidden.archon++;
+    else if (GEMS_SLUG.test(c.slug)) out.hidden.gems++;
+    else if (c.cls === 'art') out.hidden.art++;
+    else if (isBlocked(c.slug)) out.hidden.blocked++;
+    else if (!showAll && isSimYes(c.slug)) out.hidden['sim-yes']++;
+    else if (!showAll && c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) out.hidden['non-builder']++;
+    else out.shown.push(c);
+  }
+  return out;
+}
+
+/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h non-builder` (zero reasons omitted; `hidden 0` when none). */
+export function hiddenLine(h: Record<HideReason, number>): string {
+  const keys = Object.keys(h) as HideReason[];
+  const total = keys.reduce((n, k) => n + h[k], 0);
+  const parts = keys.filter((k) => h[k] > 0).map((k) => `${String(h[k])} ${k}`);
+  return total ? `hidden ${String(total)}: ${parts.join(', ')}` : 'hidden 0';
+}
+
+/** Sim-blocked marker in an idea file: `## Sim-blocked` section or `Sim-blocked:` line whose value starts with yes. */
+export const isSimBlocked = (text: string): boolean => /^(##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*yes\b/im.test(text);
+
+export type IdeaClass = 'sim' | 'art' | 'epic' | 'small';
+/** Class tag for `--next`: sim beats art beats epic; everything else is small. Reads the front matter `class:` first. */
+export function classifyIdea(text: string): IdeaClass {
+  const fm = /^class:\s*(sim|art|epic|small)\b/m.exec(text);
+  if (fm) return fm[1] as IdeaClass;
+  const simFm = /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*(yes|no)\b/m.exec(text);
+  if (simFm?.[1] === 'yes' || isSimBlocked(text)) return 'sim';
+  if (simFm?.[1] !== 'no' && TOUCHES_SIM.test(text)) return 'sim';
+  if (/^art:|\b(sprites?|contact sheet)\b/im.test(text)) return 'art';
+  if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
+  return 'small';
+}
+
+/** True when a `finishedReason`/`shippedReason` answer means gated (not shipped). */
+export const isGatedFinish = (r: string | undefined): boolean => r?.startsWith('gated: ') === true;
+
+/** Idea-filing merges reuse the slug but do not mean the builder finished. */
+const FILING_MERGE = /\bMerge (?:File|Add idea|Close) /;
+
+/** `--next` hides an idea whose own file says `status: done`, or that a merge commit on main already names as `(<slug>)` (the builder finished; a leftover brainstorm file is stale). */
+export function finishedReason(
+  slug: string, text: string, mergeSubjects: readonly string[], filesOnMain?: (files: string[], since: string) => boolean,
+): string | undefined {
+  if (/^status:\s*done\b/m.test(text)) return 'idea file status done';
+  const note = progressStop(text);
+  if (note) return `progress note: ${note}`;
+  const gate = gatedReason(text);
+  if (gate) return `gated: ${gate}`;
+  if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
+  const m = mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
+  if (m) return `merged: ${m}`;
+  const files = ideaFiles(text);
+  const since = /^added:\s*(\d{4}-\d{2}-\d{2})/m.exec(text)?.[1];
+  return filesOnMain && since && files.length && filesOnMain(files, since) ? `all Files touched on main since ${since}` : undefined;
+}
+
+/** Paths on an idea's `Files:` line: backticked tokens, else comma-separated; only tokens that look like paths (contain `/` or `.`). */
+export function ideaFiles(text: string): string[] {
+  const line = /^[\s*_-]*Files:[*_\s]*([^\n]*)$/im.exec(text)?.[1] ?? '';
+  const ticks = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1] as string);
+  const raw = ticks.length ? ticks : line.split(',').map((t) => t.trim().replace(/[.;]$/, ''));
+  return raw.filter((t) => /^[\w@./-]+$/.test(t) && /[/.]/.test(t));
+}
+
+/** True when every file has at least one commit on main since `since` (YYYY-MM-DD); `git` is injected. */
+export function allFilesTouchedSince(files: readonly string[], since: string, git: (args: string[]) => string): boolean {
+  return files.every((f) => git(['log', '-1', '--format=%H', `--since=${since}T00:00:00`, 'main', '--', f]).trim() !== '');
+}
+
+/** Also a Progress line starting `done` (after an optional date) or `view-only slice done`; `DONE slice:` lines are handled by slicesFinished. */
+const STOP_NOTE = /HARD STOP|\bblocked\b|already on main|view-only slice (?:is )?done|^[-*\s]*(?:\d{4}-\d{2}-\d{2}\s+)?done\b(?!\s+slice)/i;
+/** A last builder's `## Progress` section saying HARD STOP, blocked or already on main: hide the idea from `--next`. Returns the matching line. */
+export function progressStop(text: string): string | undefined {
+  const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
+  return m ? (m[1] as string).split('\n').find((l) => STOP_NOTE.test(l))?.trim().slice(0, 100) : undefined;
+}
+
+const PROGRESS_RE = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m;
+const GATE_LINE = /^[\s>*_-]*(Blocked by\b|Owner-gated:\s*yes\b|Soak:)/i;
+const VERIFY_ONLY = /verify only|Recommended known-red\.json change/i;
+
+/**
+ * Why an idea waits on something no builder can do (soak period, owner, PC install, or only a known-red.json edit after a verify run):
+ * a body line (outside `## Progress`) starting `Blocked by` / `Owner-gated: yes` / `Soak:`, or a last Progress line saying
+ * "verify only" / "Recommended known-red.json change". Returns the matching line, or undefined.
+ */
+export function gatedReason(text: string): string | undefined {
+  const prog = PROGRESS_RE.exec(text);
+  const body = prog ? text.replace(prog[0], '') : text;
+  const hit = body.split('\n').find((l) => GATE_LINE.test(l));
+  if (hit) return hit.trim().slice(0, 100);
+  const last = prog ? (prog[1] as string).split('\n').map((l) => l.trim()).filter(Boolean).pop() : undefined;
+  return last && VERIFY_ONLY.test(last) ? last.slice(0, 100) : undefined;
+}
+
+/** Progress lines `- DONE slice:` and `- OPEN slice:` (ideas/README.md): finished when at least one DONE line and no OPEN line. */
+export function slicesFinished(text: string): boolean {
+  const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
+  const lines = m ? (m[1] as string).split('\n') : [];
+  return lines.some((l) => /^\s*[-*]\s*DONE slice:/i.test(l)) && !lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
+}
+
+/** `--next` lines for live claims: `in-flight <slug>: <keys> (<worktree>)`, one per slug, so a blocked candidate shows who holds what. */
+export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktree: string }>): string[] {
+  const by = new Map<string, { keys: string[]; worktree: string }>();
+  for (const [key, c] of claims) {
+    const e = by.get(c.slug) ?? { keys: [], worktree: c.worktree };
+    e.keys.push(key);
+    by.set(c.slug, e);
+  }
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${e.keys.sort().join(',')} (${e.worktree})`);
+}
+
+export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim' | 'backend';
+const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
+
+/** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
+export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
+  if (ctx.isDone(i.slug) || /^status:\s*done\b/m.test(i.text)) return 'done';
+  if (ctx.running.has(i.slug)) return 'running';
+  if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
+  if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';
+  if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim';
+  if (BACKEND_RE.test(i.text)) return 'backend';
+  return undefined;
+}
+
+/** `blocked <slug>: <reason>` lines for blocked ideas, sorted by slug, capped at `max` with a `+N more` footer. */
+export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof blockerOf>[1], max = 40): string[] {
+  const rows = ideas.flatMap((i) => {
+    const g = gatedReason(i.text);
+    if (g && !i.text.match(/^status:\s*done\b/m)) return [`gated ${i.slug}: ${g}`];
+    const b = blockerOf(i, ctx);
+    return b ? [`blocked ${i.slug}: ${b}`] : [];
+  }).sort();
+  return rows.length > max ? [...rows.slice(0, max), `blocked +${String(rows.length - max)} more`] : rows;
+}
+
+export type BlockerKind = 'art' | 'owner' | 'relay' | 'sim' | 'none';
+const RELAY_RE = /\bbackend\b|\brelay\b/i;
+const OWNER_KIND_RE = /\bowner (playtest|approval|decision)\b|\bowner-gated\b/i;
+const ART_KIND_RE = /\b(art session|art-gpu|art director)\b/i;
+
+/** One-word kind for `--next` (first match): owner, relay (backend/relay session), art (art session or art class), sim, else none. */
+export function blockerKind(text: string, slug = ''): BlockerKind {
+  if (HELD_SLUG.test(slug) || HELD_STATUS.test(text) || OWNER_BLOCKED.test(text) || OWNER_KIND_RE.test(text)) return 'owner';
+  if (RELAY_RE.test(text)) return 'relay';
+  if (ART_KIND_RE.test(text) || classifyIdea(text) === 'art') return 'art';
+  if (classifyIdea(text) === 'sim') return 'sim';
+  return 'none';
 }

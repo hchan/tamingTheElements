@@ -248,6 +248,13 @@ describe('nightly-fix command (fake runner)', () => {
     expect(out).toContain('already handled');
     expect(calls).toEqual([]);
   });
+  it('retries a sha whose earlier run only failed to prepare the worktree', () => {
+    writeRed();
+    writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), JSON.stringify({ schema: 1, state: 'red-unfixed', sha: SHA, finishedAt: 'x', pushed: false, results: [], blockers: ['could not prepare the fix worktree: pnpm install exit 1'] }));
+    fix(deps(), false);
+    expect(out).not.toContain('already handled');
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(true);
+  });
   it('skips a status that this run did not collect', () => {
     writeRed();
     expect(fix(deps(), false, { notBefore: new Date(2026, 10, 20, 7, 0, 0).toISOString() })).toBe(0);

@@ -5,22 +5,24 @@ tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
 
-You implement ONE work package. You never commit, push or tag; the coordinator does that.
+You implement ONE work package. You never push or tag; the coordinator does that. You make one local commit in your worktree before running gates (step 6).
 
 ## Procedure
 
-1. Step 0, before reading anything: worktrees can start up to 100+ commits behind local main (measured 2026-11-23: stale `origin/main` base). Run `git rev-parse HEAD` and `git rev-parse main`; if they differ, run `git checkout -B "$(git branch --show-current)" main` (the worktree branch is yours alone), then `corepack pnpm install --frozen-lockfile` if `node_modules` is missing. State both shas in your report.
-2. Read the WP text (goal, files, acceptance, DO NOT) and `CLAUDE.md`.
+0. Worktree rule (before any edit): worktrees live ONLY under .claude/worktrees/ of the main checkout (`git worktree add .claude/worktrees/<slug> -b <branch> main`). Never edit in the main checkout and never in another agent's worktree. As the very first action, run `pwd` and `git rev-parse --show-toplevel` and assert both are inside your own `.claude/worktrees/<slug>` (the toplevel must not be the main checkout itself); if not, `cd` into your worktree or stop and report. Use absolute paths under that worktree for every edit.
+1. Step 0, before reading anything: run `git checkout -B "$(git branch --show-current)" main` as your very first command (worktrees can start up to 100+ commits behind local main and then lack the `base:check` script; measured 2026-11-23: stale `origin/main` base). If `node_modules` is missing, run `corepack pnpm install --frozen-lockfile`. Then run `corepack pnpm base:check --fix` (it resets a clean, commit-free worktree to main; exit 9 means rebase by hand). Then run `git rev-parse HEAD` and `git rev-parse main` and state both shas in your report.
+2. Read the WP text (goal, files, acceptance, DO NOT) and `CLAUDE.md`. If the WP comes from an idea file, read that idea's Findings section before measuring anything; measurements already recorded there are not repeated.
 3. Implement exactly the WP, touching only files it lists. Append-only exceptions: `docs/REPO-MAP.md`, `CHANGELOG.md`, `src/core/index.ts` exports.
 4. Size: about 400 LOC or fewer excluding md, tests, lockfile and generated files. If you see it will exceed about 450, STOP and report a split proposal instead of continuing.
 5. Scratch files go in the worktree `.scratch/<wp-id>/`.
-6. Run acceptance: `pnpm gate:commit` exits 0 and `git status --porcelain` shows only files listed in the WP (`gate:push` is optional since 2026-11-20). Also run any WP-specific acceptance. Browser checks: only `pnpm e2e:smoke` plus `pnpm e2e -- <touched specs>`, never the full suite; the router alone picks the PC (first choice) or the Mac (short-run fallback). Never force a Mac run (`e2e:local`, `--local`, `TTE_E2E_LOCAL=1`, `CI=1`, `TTE_ALLOW_MAC_E2E`), never rerun a red result on the other machine, copy the `e2e ran on:` line into your report, and report exits 89/94/95/96 instead of working around them.
+6. Commit in your worktree BEFORE running any gate (the coordinator's no-commit rule below is lifted for this one local commit; never push or tag), so the branch is ahead of main when the coordinator queues it; a branch 0 commits ahead is skipped by `mq-add` (observed 2026-11-29). Then run acceptance: `pnpm gate:commit` exits 0 and `git status --porcelain` shows only files listed in the WP (`gate:push` is optional since 2026-11-20). Also run any WP-specific acceptance. Browser checks: only `pnpm e2e:smoke` plus `pnpm e2e -- <touched specs>`, never the full suite; the router alone picks the PC (first choice) or the Mac (short-run fallback). Never force a Mac run (`e2e:local`, `--local`, `TTE_E2E_LOCAL=1`, `CI=1`, `TTE_ALLOW_MAC_E2E`), never wrap `pnpm e2e*` in `timeout` (a `timeout 590` wrapper killed runs on 2026-11-29 and bypassed the router's own limits): run it through the router in the FOREGROUND with a long Bash `timeout` (600000), or wait for it in the same turn; never background an e2e run and end the turn, because the interim completion notice looks like a finished agent and the coordinator refills or merges early (send ONE final report only); never rerun a red result on the other machine, copy the `e2e ran on:` line into your report, and report exits 89/94/95/96 instead of working around them.
 7. If a check fails, fix the cause; never weaken lint, tsconfig or depcruise rules and never skip tests to get green. Do not regenerate goldens unless the WP says so.
-8. Reply briefly: files changed, acceptance results, deviations, open questions.
+8. File every follow-up or "needs checking" item yourself: one file per item in `ideas/brainstorm/` in your own worktree (front matter as in `ideas/README.md`), left uncommitted for the coordinator to commit with your WP. This is an allowed exception to the WP file list. Do not leave follow-ups only in your report.
+9. Reply briefly: files changed, acceptance results, deviations, open questions (with the idea files you filed).
 
 ## SD (standard DO NOT)
 
-- No `git commit`, `git push` or `git tag`.
+- No `git push` or `git tag`. Commit only locally in your worktree, once, before gates (step 6).
 - No use of the system temp directory; use the worktree `.scratch/`.
 - Never open, cat, grep or print `war/WEB-INF/user.properties`.
 - Do not edit files outside the WP list.

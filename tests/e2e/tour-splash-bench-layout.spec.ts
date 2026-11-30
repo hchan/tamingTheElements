@@ -15,12 +15,11 @@ test('tour splash bench labels do not overlap at 1280x720', async ({ page }, tes
     `Array.from(document.querySelectorAll('#tourSplash .vsBenchName, #tourSplash .vsName, #tourSplash .vsBenchFace'), (e) => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; })`,
   );
   expect(boxes.length).toBeGreaterThanOrEqual(10);
-  for (let i = 0; i < boxes.length; i++) {
-    const a = boxes[i]!;
+  for (const [i, a] of boxes.entries()) {
     expect(a.left).toBeGreaterThanOrEqual(0);
     expect(a.right).toBeLessThanOrEqual(1280);
-    for (let j = i + 1; j < boxes.length; j++) {
-      const b = boxes[j]!;
+    for (const [k, b] of boxes.slice(i + 1).entries()) {
+      const j = i + 1 + k;
       const overlap = a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
       expect(overlap, `boxes ${String(i)} and ${String(j)} overlap`).toBe(false);
     }

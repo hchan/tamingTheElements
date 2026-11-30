@@ -1,0 +1,77 @@
+import { el } from '@ui/dom';
+import type { CharacterId } from '@core/index';
+import { VOID_BOSS, type ArcadePick } from './arcade-pick';
+import { JOIN_IN_START, joinInPrompt, joinInStep, joinedHero, type JoinInEvent, type JoinInState } from './join-in-model';
+
+/**
+ * Join-in screen for the Versus battle: during a fight against the AI a second player presses the join key, picks a hero, and
+ * the match RESTARTS on the same seed with that player on the AI's side (`local`). No live swap, nothing in src/core.
+ */
+export const JOIN_KEY = 'j';
+
+/** Only a 1v1 against a normal AI can be joined (benches and the boss fight are not offered). */
+export const canJoinIn = (pick: ArcadePick): boolean => !pick.local && !pick.partner && !pick.partner2 && pick.enemy !== VOID_BOSS;
+
+/** The pick the restarted match uses: the same Player 1, Player 2 is the human on the AI's side. */
+export const joinedPick = (pick: ArcadePick, hero: CharacterId): ArcadePick => ({ ...pick, enemy: hero, local: true, enemyBench: [] });
+
+/** What a key press does to the model (null = nothing): the join key opens, Escape cancels a pick. */
+export const joinInKeyEvent = (s: JoinInState, key: string): JoinInEvent | null => {
+  if (key.toLowerCase() === JOIN_KEY && s.phase === 'open') return { type: 'press' };
+  if (key === 'Escape' && s.phase === 'picking') return { type: 'cancel' };
+  return null;
+};
+
+/** Mounts the prompt and hero overlay on the battle host; returns a dispose. `onJoin` gets the confirmed hero. */
+export function mountJoinIn(
+  host: HTMLElement,
+  heroes: readonly CharacterId[],
+  label: (h: CharacterId) => string,
+  onJoin: (hero: CharacterId) => void,
+): () => void {
+  let state: JoinInState = JOIN_IN_START;
+  const root = el('div');
+  root.id = 'joinIn';
+  root.style.cssText = 'position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:5;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;font-size:12px;text-align:center';
+  const render = (): void => {
+    const text = joinInPrompt(state);
+    const kids: HTMLElement[] = [];
+    if (state.phase === 'open') kids.push(el('p', undefined, `${text} (${JOIN_KEY.toUpperCase()})`));
+    if (state.phase === 'picking') {
+      kids.push(el('p', undefined, text));
+      for (const h of heroes) {
+        const b = el('button', undefined, label(h));
+        b.type = 'button';
+        b.addEventListener('click', () => {
+          step({ type: 'pick', hero: h });
+          step({ type: 'confirm' });
+        });
+        kids.push(b);
+      }
+    }
+    root.replaceChildren(...kids);
+  };
+  const step = (e: JoinInEvent): void => {
+    state = joinInStep(state, e);
+    const hero = joinedHero(state);
+    if (hero) {
+      onJoin(hero);
+      return;
+    }
+    render();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    const ev = joinInKeyEvent(state, e.key);
+    if (!ev) return;
+    e.preventDefault();
+    step(ev);
+  };
+  document.addEventListener('keydown', onKey);
+  host.append(root);
+  step({ type: 'fightStart', vsAi: true });
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    root.remove();
+    state = joinInStep(state, { type: 'fightEnd' });
+  };
+}

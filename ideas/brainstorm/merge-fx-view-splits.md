@@ -18,3 +18,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 
 ## Next step
 - Both queued: merge via merge:queue.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-long-tools8(1) wt-long-views4(1).

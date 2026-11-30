@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
+import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
 import { FIRE_BLAST_FALLOFF, SNAG_DESCRIPTION, SNAG_NAME } from '@core/menu-index';
 import { HELP_INTRO, HELP_LINKS, helpScreen } from './help';
@@ -10,6 +11,7 @@ afterEach(() => {
   localStorage.clear();
   document.body.replaceChildren();
   setBindings(DEFAULT_BINDINGS);
+  setSavedPrefs({});
 });
 
 describe('helpScreen (DOM)', () => {
@@ -26,6 +28,16 @@ describe('helpScreen (DOM)', () => {
     const chips = root.querySelectorAll('[data-testid="practiceDone"]');
     expect(chips).toHaveLength(1);
     expect(root.querySelector('li[data-route="tutorial"] a')?.contains(chips[0] ?? null)).toBe(true);
+  });
+
+  it('Ways to play links Practice, and How to fight points gamepad players at the pad table', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const link = root.querySelector('section.helpModes p.helpPracticeLink a');
+    expect(link?.getAttribute('href')).toBe('#tutorial');
+    expect(root.querySelector('section.helpModes p.helpPracticeLink')?.textContent).toMatch(/idle foe/);
+    expect(root.querySelector('section.helpLessons p.helpGamepadNote')?.textContent).toMatch(/gamepad.*right bumper.*Gamepad table/i);
   });
 
   it('Tab wraps inside the page', () => {
@@ -94,6 +106,33 @@ describe('helpScreen (DOM)', () => {
     expect(det.hasAttribute('open')).toBe(true);
     expect(document.activeElement).toBe(target);
     expect(root.querySelector('nav.helpJump a')).toBeNull();
+  });
+
+  it('jump chips scroll instantly when the saved Reduce motion setting is on, smoothly otherwise', () => {
+    const behaviours: (ScrollBehavior | undefined)[] = [];
+    const jump = (): void => {
+      const root = document.createElement('div');
+      document.body.append(root);
+      helpScreen().mount(root);
+      const target = document.getElementById('helpControlsHeading') as HTMLElement;
+      target.scrollIntoView = ((o: ScrollIntoViewOptions) => { behaviours.push(o.behavior); });
+      root.querySelectorAll<HTMLButtonElement>('nav.helpJump button')[1]?.click();
+    };
+    setSavedPrefs({ reduceMotion: true });
+    jump();
+    setSavedPrefs({ reduceMotion: false });
+    jump();
+    expect(behaviours).toEqual(['auto', 'smooth']);
+  });
+
+  it('labels the page-link chips "More help", between the jump row and the links', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const label = root.querySelector('p.helpMoreLabel');
+    expect(label?.textContent).toBe('More help');
+    expect(label?.previousElementSibling?.classList.contains('helpJump')).toBe(true);
+    expect(label?.nextElementSibling?.classList.contains('helpLinks')).toBe(true);
   });
 
   it('has How to fight, the numbered action bar and the hero picker steps', () => {

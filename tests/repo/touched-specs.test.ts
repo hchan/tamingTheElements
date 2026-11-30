@@ -1,8 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { redBlock } from '../../tools/ci/gate-red';
 import { diffDurations, renderDurations, summarize, type PwResults } from '../../tools/ci/e2e-durations';
-import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
+import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
 
 const rules = loadRules();
 const durations = loadDurations();
@@ -230,7 +231,23 @@ describe('touched-specs.json', () => {
   });
   it('has few orphans', () => {
     const src = tracked.filter((f) => f.startsWith('src/'));
-    expect(orphanSpecs(allSpecs, rules, src).length).toBeLessThanOrEqual(5);
+    const orphans = orphanSpecs(allSpecs, rules, src);
+    expect(orphans.length, orphanMessage(orphans, maxOrphans) || 'ok').toBeLessThanOrEqual(maxOrphans);
+  });
+  it('names the orphan specs and the file to map them in when over the limit', () => {
+    const msg = orphanMessage(['a.spec.ts', 'b/c.spec.ts', 'd.spec.ts'], 2);
+    expect(msg).toContain('a.spec.ts');
+    expect(msg).toContain('b/c.spec.ts');
+    expect(msg).toContain('d.spec.ts');
+    expect(msg).toContain('tools/ci/touched-specs.json');
+    expect(orphanMessage(['a.spec.ts'], 2)).toBe('');
+  });
+  it('gate red block surfaces the orphan line', () => {
+    const line = orphanMessage(['a.spec.ts', 'b.spec.ts'], 1);
+    const out = ` FAIL  tests/repo/touched-specs.test.ts > touched-specs.json > has few orphans\nAssertionError: ${line}: expected 2 to be less than or equal to 1\n`;
+    const red = redBlock([{ name: 'tests', out }]);
+    expect(red).toContain('tests/repo/touched-specs.test.ts');
+    expect(red).toContain('Orphan e2e specs (2 > max 1): a.spec.ts, b.spec.ts. Map them in tools/ci/touched-specs.json');
   });
 });
 

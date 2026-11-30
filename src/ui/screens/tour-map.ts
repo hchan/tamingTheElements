@@ -1,4 +1,5 @@
 import { el } from '../dom';
+import { worldTourMap, type MapRegion, type RegionStatus } from './world-tour-map-model';
 
 /**
  * The World Tour map (FUN-DESIGN 2.18, WP-tour-map): nine pins along a path, drawn as inline SVG in code (no art files). The layout is
@@ -98,6 +99,34 @@ export function elementGlyph(element: string, size = 48): SVGElement {
   return root;
 }
 
+const REGION_WORD: Readonly<Record<RegionStatus, string>> = { cleared: 'Cleared', current: 'Next', locked: 'Locked', partial: 'In progress' };
+
+/** Visible text of a region tile: the status is a word, never colour alone. */
+export const regionText = (r: MapRegion): string =>
+  `${word(r.element)}${r.boss ? ' (Boss)' : ''}: ${String(r.cleared)} of ${String(r.stages.length)} cleared, ${REGION_WORD[r.status]}`;
+
+/** Element regions in visit order plus a one-line path to the boss. The current region is a tab stop (no aria-current: the pin list owns it). */
+function regionsView(pins: readonly MapPin[]): HTMLElement {
+  const cur = pins.findIndex((p) => p.state === 'current');
+  const won = cur < 0 && pins.length > 0 && pins.every((p) => p.state === 'cleared');
+  const m = worldTourMap(pins.map((p) => p.element), cur < 0 ? pins.length : cur, won);
+  const box = el('section');
+  box.id = 'tourRegions';
+  box.setAttribute('aria-label', 'Regions and path to the boss');
+  const list = el('ul');
+  for (const r of m.regions) {
+    const li = el('li', 'tsRegion', regionText(r));
+    li.dataset.region = r.element;
+    li.dataset.status = r.status;
+    if (r.status === 'current') li.tabIndex = 0;
+    list.append(li);
+  }
+  const path = el('p', 'tsPathToBoss', won ? 'The Void is beaten. Tour complete.' : m.stagesToBoss === 0 ? 'The boss fight is next.' : `${String(m.stagesToBoss)} stage${m.stagesToBoss === 1 ? '' : 's'} to the boss.`);
+  path.dataset.stagesToBoss = String(m.stagesToBoss);
+  box.append(list, path);
+  return box;
+}
+
 /** The map picture plus the text list of pins; the current pin's list item is focusable and marked `aria-current`. */
 export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HTMLElement {
   const wrap = el('div');
@@ -131,6 +160,6 @@ export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HT
     }
     list.append(li);
   }
-  wrap.append(root, list);
+  wrap.append(root, list, regionsView(pins));
   return wrap;
 }

@@ -19,7 +19,21 @@ export const SMOOTH_KIND: Readonly<Record<string, SmoothKind>> = {
   tornado: 'column',
   wyrmCoil: 'grab',
   abyssalPull: 'pull',
+  // Roster24 stationary melee boxes (all drawn through ProjectileView melee with a clock, arena-draw.ts): grow-in and fade only.
+  // No ground ring: RING in ability-motion-view.ts has no entry for them.
+  emberBite: 'shock',
+  hoofCrash: 'shock',
+  kelpLash: 'shock',
+  forgeGore: 'shock',
+  abyssFlash: 'shock',
+  bristleStomp: 'shock',
+  scorchBreath: 'shock',
+  tentacleLash: 'shock',
+  talonRake: 'shock',
 };
+
+/** Melee sprites drawn procedurally by ability-motion-view.ts (generated art failed review): their sprite stays hidden. */
+export const PROCEDURAL_MELEE: ReadonlySet<string> = new Set(['talonRake', 'hoofCrash']);
 
 /** Smoothing kind for the ability def at `defIdx` (SimState.defId, an index into ALL_ABILITIES), or undefined. */
 export function smoothKindForDef(defIdx: number): SmoothKind | undefined {

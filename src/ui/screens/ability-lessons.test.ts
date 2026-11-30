@@ -97,8 +97,15 @@ describe('ability lessons', () => {
     for (const c of ROSTER_24_CHARACTERS) for (const a of c.abilities) expect(ABILITY_LESSONS.has(a), `${c.id} ${a}`).toBe(true);
   });
 
+  it('carries an optional counter on some lessons, never empty', () => {
+    const withCounter = [...ABILITY_LESSONS.values()].filter((l) => l.counter !== undefined);
+    expect(withCounter.map((l) => l.abilityId)).toEqual(expect.arrayContaining(['fireball', 'forge-gore']));
+    for (const l of withCounter) expect(l.counter?.length ?? 0).toBeGreaterThan(10);
+    expect(ABILITY_LESSONS.get('ice-shock')).not.toHaveProperty('counter');
+  });
+
   it('never uses the retired words', () => {
-    for (const l of [...ABILITY_LESSONS.values(), SNAG_LESSON]) expect(`${l.line} ${l.tip}`).not.toMatch(BANNED);
+    for (const l of [...ABILITY_LESSONS.values(), SNAG_LESSON]) expect(`${l.line} ${l.tip} ${l.counter ?? ''}`).not.toMatch(BANNED);
   });
 });
 

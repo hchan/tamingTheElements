@@ -191,7 +191,11 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
     choice(select('stage', 'Arena', [{ value: '', label: 'Random' }, ...arenas], o.current.stage ?? ''), 'arcadeStageHint'),
   );
   const mode = [{ value: 'ai', label: 'Computer' }, { value: 'local', label: 'Two players, same screen' }];
-  return [choice(select('mode', 'Who plays', mode, o.current.mode)), strip];
+  // One two-column grid (Who plays | Team, AI level | Arena) with a shared label column; the strip dissolves into it (picker-compact.css).
+  const grid = el('div', 'vsOptGrid');
+  grid.id = 'arcadeOptsGrid';
+  grid.append(choice(select('mode', 'Who plays', mode, o.current.mode)), strip);
+  return [grid];
 }
 
 /** The six hero selects: the FormData contract and the labels tests use; hidden from sight, Tab and assistive tech. */
@@ -244,6 +248,10 @@ function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: strin
   return { local, size };
 }
 
+/** One-line Versus intros (menu-cleanup MENU-B density); other-computer play points to Online. */
+export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
+export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
+
 export function arcadePickView(o: PickViewOptions): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = 'arcadePick';
@@ -266,12 +274,13 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     races: o.races,
     fields: () => f,
     sides: SIDE_NAMES,
+    panelAfterPick: true,
     changed: () => form.dispatchEvent(new Event('change')),
     fight: () => {
       if (!start.disabled) form.requestSubmit();
     },
   });
-  const stageBase = 'The arena starts on this element and follows the Weather.';
+  const stageBase = 'Starts here, then follows the Weather.';
   const stageHint = el('p', 'heroHint', stageBase);
   stageHint.id = 'arcadeStageHint';
   const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
@@ -299,9 +308,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   const sync = (): void => {
     const { size } = syncFields(form, f);
     hint.hidden = f['mode']?.value !== 'local';
-    intro.textContent = f['mode']?.value === 'local'
-      ? 'Two players, same screen: both of you play on this computer. To play someone on another computer, use Online.'
-      : 'Fight the computer. To play someone on another computer, use Online.';
+    intro.textContent = f['mode']?.value === 'local' ? VERSUS_INTRO_LOCAL : VERSUS_INTRO_AI;
     teamHint.hidden = size === '1';
     leadBackdrop(page, f['player']?.value ?? '');
     // qa-r124 new 1: say so when the arena is the one kept from the last visit.

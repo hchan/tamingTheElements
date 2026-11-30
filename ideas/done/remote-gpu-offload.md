@@ -16,4 +16,4 @@ Plan: PC does heavy compute (SDXL-Turbo generation, img2img, later bakes, e2e, b
 
 Safety: one remote job at a time; at most one Mac-side agent while it runs; PC never sleeps on AC; home network only, no passwords stored; results return by scp/rsync, never pushed branches.
 
-Related: [roster24-art](roster24-art.md) if present.
+Related: roster24-art (idea removed).

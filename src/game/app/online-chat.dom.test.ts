@@ -243,3 +243,56 @@ describe('online chat glue', () => {
     expect(parent.querySelector('#chatDock')).toBeNull();
   });
 });
+
+describe('online chat report and prefs', () => {
+  const memory = (): { map: Map<string, string>; getItem(k: string): string | null; setItem(k: string, v: string): void } => {
+    const map = new Map<string, string>();
+    return { map, getItem: (k) => map.get(k) ?? null, setItem: (k, v) => { map.set(k, v); } };
+  };
+  const remount = (store: ReturnType<typeof memory>): void => {
+    chat.destroy();
+    c = new FakeClient();
+    chat = mountOnlineChat(parent, () => clock, undefined, { storage: store });
+    attach();
+    chat.show('playing');
+  };
+
+  it('report files only the opponent lines into the local log', () => {
+    const store = memory();
+    remount(store);
+    chat.newMatch(7);
+    send('mine');
+    c.onChat({ seq: 0, text: 'rude one' });
+    q('chatReport').click();
+    const saved = JSON.parse(store.map.get('tte.chatReports') ?? '[]') as { matchId: number; lines: string[] }[];
+    expect(saved).toHaveLength(1);
+    expect(saved[0]?.matchId).toBe(7);
+    expect(saved[0]?.lines).toEqual(['rude one']);
+    expect(q('chatNote').textContent).toBe('Reported');
+    expect(parent.textContent).not.toMatch(FORBIDDEN);
+  });
+
+  it('report with no opponent lines files nothing', () => {
+    const store = memory();
+    remount(store);
+    send('mine');
+    q('chatReport').click();
+    expect(store.map.has('tte.chatReports')).toBe(false);
+    expect(q('chatNote').textContent).toBe('Nothing to report');
+  });
+
+  it('prefs persist, hide the dock when chat is off and limit input when emotes only', () => {
+    const store = memory();
+    remount(store);
+    chat.setPrefs({ ...chat.prefs(), emotesOnly: true });
+    expect(qi('chatInput').disabled).toBe(true);
+    chat.setPrefs({ ...chat.prefs(), chatOn: false });
+    expect(q('chatDock').hidden).toBe(true);
+    remount(store);
+    expect(chat.prefs()).toMatchObject({ chatOn: false, emotesOnly: true });
+    expect(q('chatDock').hidden).toBe(true);
+    chat.setPrefs({ chatOn: true, emotesOnly: false, muted: [] });
+    expect(q('chatDock').hidden).toBe(false);
+    expect(qi('chatInput').disabled).toBe(false);
+  });
+});

@@ -48,22 +48,3 @@ export function tourKeysDesktop(b: Bindings, lead: string | undefined, snag: boo
     ],
   ];
 }
-
-/** Two rows for a touch-first device: the stick and the bar buttons. */
-export function tourKeysTouch(snag: boolean): readonly (readonly TourKeyChip[])[] {
-  return [
-    [
-      { keys: ['Stick'], action: 'Move' },
-      { keys: ['1', '2'], action: 'Attack' },
-    ],
-    [
-      { keys: [], action: 'Bar:' },
-      { keys: ['Dash'], action: '' },
-      { keys: ['Guard'], action: '' },
-      { keys: ['Super'], action: '' },
-      { keys: ['Run'], action: '' },
-      { keys: ['Tag'], action: '' },
-      ...(snag ? [{ keys: ['Snag'], action: '' }] : []),
-    ],
-  ];
-}

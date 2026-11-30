@@ -60,19 +60,16 @@ export interface ResultView {
   state(): ResultState;
 }
 
-export function mountResultView(
-  hud: Phaser.Scene,
-  view: RenderView,
-  prefs: () => { readonly reduceMotion: boolean },
-): { result: ResultView; destroy: () => void } {
-  const tally = new ResultTally();
-  const team: number[] = [];
-  const teamOf = (id: number): number => team[id] ?? -1;
-  let card: ResultCard | undefined;
-  let from = 0;
-  let until = 0;
-  let reduced = false;
-  let lastDetail = '';
+/** What the slab shows and when: the card and its window in view ticks. */
+interface CardWindow {
+  readonly card: ResultCard | undefined;
+  readonly from: number;
+  readonly until: number;
+  readonly reduced: boolean;
+}
+
+/** The slab's five Phaser objects (made on the first card, reused), their layout and per-frame fade and slide. */
+function mountSlab(hud: Phaser.Scene, view: RenderView, current: () => CardWindow): { ensure: () => void; draw: () => void; compact: () => boolean; destroy: () => void } {
   let parts: { bg: Phaser.GameObjects.Graphics; kicker: Phaser.GameObjects.Text; title: Phaser.GameObjects.Text; head: Phaser.GameObjects.Text; body: Phaser.GameObjects.Text } | undefined;
   let shown: ResultCard | undefined;
   let compact = false;
@@ -119,6 +116,7 @@ export function mountResultView(
   }
 
   function draw(): void {
+    const { card, from, until, reduced } = current();
     if (!parts) return;
     const tick = view.tick;
     const on = card !== undefined && tick >= from && tick < until;
@@ -139,21 +137,48 @@ export function mountResultView(
     parts.body.setY(p.y + p.body + slide);
   }
 
+  const destroy = (): void => {
+    if (parts) for (const o of Object.values(parts)) o.destroy();
+    parts = undefined;
+    shown = undefined;
+  };
+  return { ensure: () => { if (!parts) create(); }, draw, compact: () => compact, destroy };
+}
+
+/** Team-0 fighters' health, for the result card's health percentage. */
+function rosterOf(view: RenderView): { hp: number; maxHp: number }[] {
+  const mine: { hp: number; maxHp: number }[] = [];
+  view.forEachCharacter((c) => {
+    if (c.team === 0) mine.push({ hp: c.hp, maxHp: c.maxHp });
+  });
+  return mine;
+}
+
+export function mountResultView(
+  hud: Phaser.Scene,
+  view: RenderView,
+  prefs: () => { readonly reduceMotion: boolean },
+): { result: ResultView; destroy: () => void } {
+  const tally = new ResultTally();
+  const team: number[] = [];
+  const teamOf = (id: number): number => team[id] ?? -1;
+  let card: ResultCard | undefined;
+  let from = 0;
+  let until = 0;
+  let reduced = false;
+  let lastDetail = '';
+  const slab = mountSlab(hud, view, () => ({ card, from, until, reduced }));
+  const draw = slab.draw;
+
   function start(c: ResultCard, tick: number, ticks: number): void {
-    if (!parts) create();
+    slab.ensure();
     card = c;
     from = tick;
     until = ticks === HOLD ? HOLD : tick + ticks;
     reduced = prefs().reduceMotion;
   }
 
-  const roster = (): { hp: number; maxHp: number }[] => {
-    const mine: { hp: number; maxHp: number }[] = [];
-    view.forEachCharacter((c) => {
-      if (c.team === 0) mine.push({ hp: c.hp, maxHp: c.maxHp });
-    });
-    return mine;
-  };
+  const roster = (): { hp: number; maxHp: number }[] => rosterOf(view);
 
   const result: ResultView = {
     consume(events): void {
@@ -186,17 +211,15 @@ export function mountResultView(
     state(): ResultState {
       draw();
       const on = card !== undefined && view.tick >= from && view.tick < until;
-      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && compact };
+      return { visible: on, tone: card?.tone ?? '', kicker: card?.kicker ?? '', title: card?.title ?? '', headline: card?.headline ?? '', lines: card?.lines ?? [], compact: on, short: on && slab.compact() };
     },
   };
 
   hud.events.on('update', draw);
   const destroy = (): void => {
     hud.events.off('update', draw);
-    if (parts) for (const o of Object.values(parts)) o.destroy();
-    parts = undefined;
+    slab.destroy();
     card = undefined;
-    shown = undefined;
   };
   return { result, destroy };
 }

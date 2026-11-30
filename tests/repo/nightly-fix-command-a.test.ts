@@ -24,7 +24,19 @@ describe('nightly-fix command (fake runner)', () => {
     expect(out).toContain('(no force)');
     expect(out).toContain('FULL e2e');
     expect(out).toContain('--restricted');
-    expect(calls).toEqual([]);
+    expect(calls.filter((c) => !c.startsWith('claude ') || !c.includes('reply ok'))).toEqual([]);
+  });
+  it('dry run prints auth: ok when the probe passes', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps())).toBe(0);
+    expect(out).toContain('auth: ok');
+    expect(calls.filter((c) => c.includes('reply ok'))).toHaveLength(1);
+  });
+  it('dry run prints auth: FAILED when the probe fails, without leaking its output', () => {
+    writeRed();
+    expect(main(['--dry-run'], deps({ env: { ANTHROPIC_API_KEY: 'sk-secret-value-123' }, preflight: { code: 1, stdout: 'Not logged in sk-secret-value-123', stderr: '' } }))).toBe(0);
+    expect(out).toContain('auth: FAILED (re-authenticate claude)');
+    expect(out).not.toContain('sk-secret-value-123');
   });
   it('refuses with a Mac override in the environment', () => {
     writeRed();
@@ -73,10 +85,10 @@ describe('nightly-fix command (fake runner)', () => {
     expect(pushes()).toEqual([]);
     expect(status().state).toBe('needs-human');
   });
-  it('reset cleans ignored files but keeps node_modules; the fix worktree and branch are removed afterwards', () => {
+  it('reset cleans ignored files but keeps node_modules; the fix worktree is kept (detached) and its branch removed afterwards', () => {
     go({ written: './.npmrc\n' });
     expect(calls).toContain('git clean -ffdx -e node_modules');
-    expect(calls.filter((c) => c.startsWith('git worktree remove')).length).toBeGreaterThan(1);
+    expect(calls.some((c) => c.startsWith('git checkout -f --detach'))).toBe(true);
     expect(calls.some((c) => c.startsWith('git branch -D nightly-fix/2026-11-20'))).toBe(true);
   });
   it('gate:commit red: no push, needs-human with a gate tail, the fixes stay on the kept branch', () => {

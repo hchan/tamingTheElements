@@ -46,7 +46,7 @@ Each needs owner design approval at design time, but the owner pre-approved desi
 
 ## QA, how the coordinator tests this itself
 
-See [qa-ability-smoothness-and-new-abilities](qa-ability-smoothness-and-new-abilities.md).
+See [qa-ability-smoothness-and-new-abilities](../done/qa-ability-smoothness-and-new-abilities.md).
 
 - Size: L (split per hero or per ability when started).
 - GPU-suitable: stills, icons, cut-ins and effect frames yes; timing and sim no.

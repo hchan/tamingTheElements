@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { formatDeltas, type RaceDelta } from '../../tools/sim/balance';
 import { perMinute, type MoveUsage } from '../../tools/sim/ability-usage';
-import { BUCKET_EDGES, bucketLabel, bucketOf } from '../../tools/sim/range-probe';
+import { CHARACTERS } from '../../src/core/data/characters';
+import { BUCKET_EDGES, PROBE_RACES, bucketLabel, bucketOf, kitTable, probe } from '../../tools/sim/range-probe';
 
 describe('range-probe buckets', () => {
   it('bucketOf uses exclusive upper edges and an open last bucket', () => {
@@ -49,5 +50,16 @@ describe('balance formatDeltas', () => {
     expect(lines[2]).toContain('-10.0pp');
     expect(lines[2]).toContain('FAIL');
     expect(lines[3]).toContain('n/a');
+  });
+});
+
+describe('range-probe roster', () => {
+  it('has one row per non-void hero (24) and a kit row pair for each', () => {
+    const rows = probe(0, 1, 3);
+    expect(PROBE_RACES).toHaveLength(24);
+    expect(rows.size).toBe(CHARACTERS.filter((c) => c.element !== 'void').length);
+    expect([...rows.keys()]).toEqual(PROBE_RACES);
+    const kit = new Set(kitTable().slice(1).map((l) => l.split(/\s+/)[0]));
+    expect(kit.size).toBe(24);
   });
 });

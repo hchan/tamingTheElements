@@ -79,6 +79,18 @@ function fakeView(swaps: number[], swapReadyTick: number, tick: number): RenderV
   return { actionBar: () => ({ swaps, swapReadyTick, tick }) } as unknown as RenderView;
 }
 
+describe('announceEarlyTag side', () => {
+  it('reads the local side action bar (guest = team 1)', () => {
+    const { say, a } = fakeAnnouncer();
+    const view = { actionBar: (t: number) => (t === 1 ? { swaps: [1], swapReadyTick: 100, tick: 0 } : { swaps: [1], swapReadyTick: 0, tick: 0 }) } as unknown as RenderView;
+    announceEarlyTag(a, view, Cmd.swap1, 1);
+    expect(say).toHaveBeenCalledWith(expect.objectContaining({ text: 'Tag ready in 2 seconds.' }));
+    say.mockClear();
+    announceEarlyTag(a, view, Cmd.swap1);
+    expect(say).not.toHaveBeenCalled();
+  });
+});
+
 describe('announceEarlyTag (announcer fake)', () => {
   it('says nothing when no Tag bit is pressed', () => {
     const { say, a } = fakeAnnouncer();

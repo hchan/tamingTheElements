@@ -20,9 +20,14 @@ beforeEach(() => {
   mkdirSync(home);
   saved = { ...process.env };
   process.env['HOME'] = home;
+  // Hermetic disk: a fake `df` first on PATH so the probe never reads the host's real free space.
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'df'), '#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "fake 999999999 1 ${FAKE_DF_KB:-200000000} 1% /"\n', { mode: 0o755 });
+  process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
   process.env['FAKE_SSH_LOG'] = join(root, 'ssh.log');
   process.env['FAKE_SSH_CALLS'] = join(root, 'calls.log');
-  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE'].includes(k)));
+  process.env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !['FAKE_SSH_DOWN', 'FAKE_SSH_SLEEP', 'FAKE_SSH_STATE', 'FAKE_DF_KB'].includes(k)));
   remote = { alias: ALIAS, distro: 'Ubuntu', ssh: FAKE };
 });
 afterEach(() => {
@@ -107,6 +112,14 @@ describe('probeScript', () => {
     expect(out.split('\n').filter((l) => l !== '' && !/^[a-z0-9_]+=.*$/.test(l))).toEqual([]);
     expect(parseProbe(out, 0, 1)).toMatchObject({ state: 'broken', why: 'clone' });
   });
+  it('reads the free disk from df, independent of the host (injected)', () => {
+    mkClones();
+    expect(run()).toContain('disk_kb=200000000');
+    expect(parseProbe(run(), 0, 1)).toMatchObject({ diskGb: 191 });
+    process.env['FAKE_DF_KB'] = '5000000';
+    const low = parseProbe(run(), 0, 1);
+    expect(low).toMatchObject({ state: 'broken', why: 'disk', diskGb: 5 });
+  });
   it('counts queued jobs and reads the frame evidence files', () => {
     mkClones();
     const jd = join(home, 'tte-offload/jobs/20261118-120000-short-aaaaaa');
@@ -143,7 +156,7 @@ describe('probe (fake ssh)', () => {
   it('runs the script in one call and hashes the alias', async () => {
     mkClones();
     const p = await probe(remote);
-    expect(p.state === 'up' || p.state === 'busy' || (p.state === 'broken' && p.why === 'disk')).toBe(true);
+    expect(p.state === 'up' || p.state === 'busy').toBe(true);
     expect(calls()).toBe(1);
     expect(p.key).toMatch(/^[0-9a-f]{12}$/);
     expect(JSON.stringify(p)).not.toContain(ALIAS);

@@ -1,6 +1,9 @@
 ---
 status: idea
 added: 2026-11-15
+sim: no
+size: big
+blocked-by: owner design call on which pseudo-3D tricks fit the art budget
 ---
 
 Status: not started as a dedicated work package; a design call (which pseudo-3D tricks fit the art budget) is still needed. Related fx exist (status-fx.ts, status-ring*.ts, ability-smooth.ts, hit-feel.ts) but none implement the squash, card-flip or per-part depth ideas listed here.

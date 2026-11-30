@@ -1,9 +1,10 @@
 // `pnpm flake:hunt [--budget-min N] [--repeat N] [--dry-run]`: picks a slice of e2e specs from the flake ledger (specs never run
 // first, then lowest pass rate, then slowest p90) and runs it through the router (`pnpm e2e:flake`, PC only), then merges the
-// summary into tools/ci/flake-ledger.json. Refuses CI=1, TTE_E2E_LOCAL and a missing PC remote. --dry-run prints and runs nothing.
+// summary into tools/ci/flake-ledger.json. If the router wrote no summary (failed run), the hunt records its own one-row-per-spec
+// summary (runs = repeat, passes = repeat on exit 0 else 0) so the PC time is never lost. Refuses CI=1, TTE_E2E_LOCAL and a missing PC remote. --dry-run prints and runs nothing.
 import { spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { LEDGER_PATH, rollUp, type Ledger, type SpecStat } from './flake-ledger';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { LEDGER_PATH, mergeSummary, rollUp, type Ledger, type SpecStat, type SummaryRow } from './flake-ledger';
 
 export const DEFAULT_SPEC_MS = 60_000;
 const ROUTER_SUMMARY = '.scratch/pc-flake-summary.json';
@@ -46,6 +47,39 @@ export function command(specs: readonly string[], repeat: number): string[] {
   return ['corepack', 'pnpm', 'e2e:flake', '--repeat', String(repeat), ...specs];
 }
 
+/** The hunt's own summary when the router wrote none: one row per spec (key is the spec path), p90Ms the mean per spec-run. */
+export function fallbackRows(specs: readonly string[], repeat: number, status: number | null, elapsedMs: number): SummaryRow[] {
+  const p90Ms = specs.length > 0 ? Math.round(elapsedMs / (specs.length * repeat)) : 0;
+  return specs.map((key) => ({ key, runs: repeat, passes: status === 0 ? repeat : 0, p90Ms }));
+}
+
+export interface RecordDeps {
+  run: () => { status: number | null };
+  summaryPath: string;
+  ledgerPath: string;
+  now: () => string;
+  clock: () => number;
+}
+
+/** Runs the router command, then merges its summary (or the fallback one) into the ledger file, even if the run throws. Returns the exit status. */
+export function runAndRecord(specs: readonly string[], repeat: number, d: RecordDeps): number {
+  const t0 = d.clock();
+  let status: number | null = null;
+  try {
+    status = d.run().status;
+  } finally {
+    const rows = existsSync(d.summaryPath)
+      ? (JSON.parse(readFileSync(d.summaryPath, 'utf8')) as SummaryRow[])
+      : fallbackRows(specs, repeat, status, d.clock() - t0);
+    const prev = existsSync(d.ledgerPath) ? (JSON.parse(readFileSync(d.ledgerPath, 'utf8')) as Ledger) : {};
+    const merged = mergeSummary(prev, rows, d.now());
+    const sorted = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => (a < b ? -1 : 1)));
+    writeFileSync(d.ledgerPath, `${JSON.stringify(sorted, null, 2)}\n`);
+    process.stdout.write(`flake hunt: ledger written to ${d.ledgerPath} (${String(Object.keys(sorted).length)} entries)\n`);
+  }
+  return status ?? 1;
+}
+
 function main(): void {
   const argv = process.argv.slice(2);
   let budget = 60;
@@ -73,11 +107,15 @@ function main(): void {
     process.stderr.write(`flake hunt refused: ${why}\n`);
     process.exit(2);
   }
-  const r = spawnSync(cmd[0] as string, cmd.slice(1), { stdio: 'inherit' });
-  if (existsSync(ROUTER_SUMMARY)) {
-    spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/flake-ledger.ts', 'merge', ROUTER_SUMMARY], { stdio: 'inherit' });
-  }
-  process.exit(r.status ?? 1);
+  rmSync(ROUTER_SUMMARY, { force: true });
+  const code = runAndRecord(specs, repeat, {
+    run: () => spawnSync(cmd[0] as string, cmd.slice(1), { stdio: 'inherit' }),
+    summaryPath: ROUTER_SUMMARY,
+    ledgerPath: LEDGER_PATH,
+    now: () => new Date().toISOString(),
+    clock: () => Date.now(),
+  });
+  process.exit(code);
 }
 
 if (process.argv[1]?.endsWith('flake-hunt.ts')) main();

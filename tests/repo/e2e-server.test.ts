@@ -1,3 +1,4 @@
+import { get as httpGet } from 'node:http';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -254,6 +255,27 @@ describe('e2e-server supervisor (fake vite)', () => {
     expect(logText(s)).toMatch(/EXITED unexpectedly.*exit 143/);
     expect(pidsStarted(s)[1]).not.toBe(first);
     await waitFor(() => answers(s.port), 'port answers again');
+  });
+
+  it('H: with TTE_E2E_HOLD_FRONT a request during the preview restart waits and succeeds', async () => {
+    const s = await launch({ TTE_E2E_HOLD_FRONT: '1' });
+    await waitFor(() => pidsStarted(s).length === 1, 'first start');
+    await waitFor(() => answers(s.port), 'port answers via the front');
+    expect(logText(s)).toContain('hold front on port');
+    const old = pidsStarted(s)[0] as number;
+    process.kill(old, 'SIGTERM');
+    await waitFor(() => !alive(old), 'old preview gone');
+    // Fired right after the death: the upstream is down, the front must hold it until the new preview is up.
+    // A fresh connection (agent: false), not a pooled keep-alive one whose upstream just died.
+    const status = await new Promise<number>((res, rej) => {
+      const req = httpGet({ host: 'localhost', port: s.port, path: '/', agent: false, timeout: 20_000 }, (m) => {
+        m.resume();
+        res(m.statusCode ?? 0);
+      });
+      req.on('error', rej);
+    });
+    expect(status).toBe(200);
+    expect(pidsStarted(s).length).toBe(2);
   });
 
   it('B: a SIGTERM to the process group (Playwright gracefulShutdown) stops cleanly, no restart', async () => {

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (new state field, SIM_VERSION bump) | size: big | blocked-by: design approval; CC/spell set
 ---
 
 # Magic resource separate from meter

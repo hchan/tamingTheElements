@@ -4,6 +4,7 @@ import { Harness, type TestWs } from '../../testing/net/fake-online-service';
 import { FakeRelay } from '../../testing/net/fake-relay';
 import type { ReportSession } from '../net/ws/match-report';
 import { quickMatchScreen } from './online-quick';
+import type { LobbyDeps } from './online-lobby';
 
 export const WALL = 1_700_000_000_000;
 export const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
@@ -28,7 +29,7 @@ export interface Rig {
   unmounts: Array<() => void>;
 }
 
-export function rig(): Rig {
+export function rig(lobby?: LobbyDeps, liveLobby?: { readonly name: () => string }, nameStorage?: Storage): Rig {
   const h = new Harness();
   h.svc.simVersion = SIM_VERSION;
   h.svc.relay = new FakeRelay(h.clock, 3);
@@ -49,6 +50,9 @@ export function rig(): Rig {
       wallNow: () => WALL + h.clock.ms,
       after: (ms, fn) => h.after(ms, fn),
       storage,
+      lobby,
+      liveLobby,
+      nameStorage,
     });
     s.mount(node);
     unmounts.push(() => { s.unmount(); });

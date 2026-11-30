@@ -67,6 +67,37 @@ export function formatReport(r: Report): string {
   return `always5 metrics: ${String(r.samples)} samples, load1 median ${r.medianLoad.toFixed(1)} p95 ${r.p95Load.toFixed(1)}, red ${String(r.redMinutes)} min (estimate), worktrees median ${String(r.medianWorktrees)}`;
 }
 
+/** One launch measurement the coordinator appends to launch-load.jsonl: load1 just before a builder launch and 2 min after. */
+export interface LaunchRow {
+  readonly launchAt: string;
+  readonly load1Before: number;
+  readonly load1After2min: number;
+}
+
+/** Minimum launches before a cap change may be justified (idea launch-cap-measure-load-delta). */
+export const MIN_LAUNCH_ROWS = 5;
+
+export function parseLaunchRows(text: string): LaunchRow[] {
+  const out: LaunchRow[] = [];
+  for (const line of text.split('\n')) {
+    try {
+      const o = JSON.parse(line) as Record<string, unknown>;
+      if (typeof o.launchAt === 'string' && typeof o.load1Before === 'number' && typeof o.load1After2min === 'number') {
+        out.push({ launchAt: o.launchAt, load1Before: o.load1Before, load1After2min: o.load1After2min });
+      }
+    } catch {
+      /* skip blank or corrupt lines */
+    }
+  }
+  return out;
+}
+
+/** Per-launch load1 deltas (measurement). `enough` is false below MIN_LAUNCH_ROWS: do not change the cap yet. */
+export function summarizeLaunchDeltas(rows: readonly LaunchRow[]): { n: number; medianDelta: number; maxDelta: number; enough: boolean } {
+  const d = rows.map((r) => r.load1After2min - r.load1Before);
+  return { n: d.length, medianDelta: percentile(d, 50), maxDelta: d.length ? Math.max(...d) : 0, enough: d.length >= MIN_LAUNCH_ROWS };
+}
+
 function git(cwd: string, args: string[]): string {
   const r = spawnSync('git', args, { cwd, encoding: 'utf8' });
   return r.status === 0 ? r.stdout.trim() : '';
@@ -96,6 +127,12 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
     const worktrees = git(cwd, ['worktree', 'list', '--porcelain']).split('\n').filter((l) => l.startsWith('worktree ') && l.includes('/.claude/worktrees/')).length;
     const s: Sample = { t: new Date().toISOString(), load1: Math.round((loadavg()[0] ?? 0) * 100) / 100, worktrees, mainRed: readMainRed(dir) };
     appendFileSync(file, `${JSON.stringify(s)}\n`);
+    return 0;
+  }
+  if (argv[0] === 'launch') {
+    const lf = join(dir, 'launch-load.jsonl');
+    const sum = summarizeLaunchDeltas(parseLaunchRows(existsSync(lf) ? readFileSync(lf, 'utf8') : ''));
+    process.stdout.write(`launch load delta (measurement): n ${String(sum.n)}, median ${sum.medianDelta.toFixed(1)}, max ${sum.maxDelta.toFixed(1)}, ${sum.enough ? 'enough rows' : `need ${String(MIN_LAUNCH_ROWS)}+ rows, keep the cap`}\n`);
     return 0;
   }
   process.stdout.write(`${formatReport(buildReport(parseSamples(existsSync(file) ? readFileSync(file, 'utf8') : '')))}\n`);

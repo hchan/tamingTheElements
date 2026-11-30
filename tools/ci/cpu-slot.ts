@@ -1,19 +1,22 @@
 /**
  * `tsx tools/ci/cpu-slot.ts -- <cmd...>`: makes a heavy check single-flight. Takes one of TTE_CPU_SLOTS (default 2) named
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
- * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI and an ancestor-held slot are
- * pass-through. Wait timeout exits 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
+ * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait). Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand } from './browser-slot';
-import { acquireLock, makeOwner, releaseLock } from './gate-locks';
+import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
 export const CPU_POLL_MS = 10_000;
 export const CPU_WAIT_TIMEOUT_MS = 30 * 60_000;
+/** Max wait while load1 is above the cap: then run the manual fallback instead of stalling (gate-commit-cpu-slot-fast-fail). */
+export const CPU_LOAD_WAIT_MS = 3 * 60_000;
 type Env = Record<string, string | undefined>;
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
@@ -29,25 +32,88 @@ export function shouldWaitForLoad(load1: number, cap: number): boolean {
   return cap > 0 && load1 > cap;
 }
 
-export function isPassthrough(env: Env): boolean {
-  return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_HELD'] === '1';
+/** Pure wait-vs-fallback decision: high load waits at most loadWaitMs, a busy slot at most slotWaitMs. */
+export function decideWait(load1: number, cap: number, waitedMs: number, loadWaitMs = CPU_LOAD_WAIT_MS, slotWaitMs = CPU_WAIT_TIMEOUT_MS): 'wait' | 'run-manual-fallback' {
+  const limit = shouldWaitForLoad(load1, cap) ? Math.min(loadWaitMs, slotWaitMs) : slotWaitMs;
+  return waitedMs >= limit ? 'run-manual-fallback' : 'wait';
 }
 
-export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number }
+/** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
+/** Printed when the automatic fallback passed in place of the full gate. */
+export const FALLBACK_PASS_LINE = 'cpu-fallback pass (manual fallback, not gate:commit)';
+
+export const MANUAL_FALLBACK = [
+  'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
+  '  corepack pnpm exec eslint <changed files>',
+  '  corepack pnpm typecheck',
+  '  corepack pnpm depcruise',
+  '  corepack pnpm exec vitest related --run <changed files>',
+].join('\n');
+
+export function isPassthrough(env: Env): boolean {
+  return slotCount(env) === 0 || Boolean(env['CI']) || env['TTE_CPU_SLOT_SKIP'] === '1' || env['TTE_CPU_SLOT_HELD'] === '1';
+}
+
+export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
+  /** Wait-progress sink (stderr in main); omitted in most tests. */
+  log?: (msg: string) => void; logEveryMs?: number
+  /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
+  queue?: boolean }
+
+export const RESERVED_SLOT = 'cpu-slot-q';
+
+export const WAIT_LOG_MS = 30_000;
+const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+/** 1-based queue position of `pid` among live waiters (wait tickets `cpu-wait-<pid>`), ordered by start time then pid. */
+export function queuePosition(root: string, pid: number): { pos: number; total: number } {
+  const w: { pid: number; at: number }[] = [];
+  for (const f of readdirSync(root)) {
+    const m = /^cpu-wait-(\d+)\.lock$/.exec(f);
+    const o = m ? lockHolder({ root }, f.replace(/\.lock$/, '')) : undefined;
+    if (o && alive(o.pid)) w.push({ pid: o.pid, at: o.startedAt });
+  }
+  w.sort((a, b) => a.at - b.at || a.pid - b.pid);
+  const i = w.findIndex((x) => x.pid === pid);
+  return { pos: i < 0 ? w.length + 1 : i + 1, total: w.length };
+}
+
+/** One progress line: queue position, wait so far, why (slots held or load). */
+export function waitMessage(pos: number, total: number, waitedMs: number, load: number, cap: number): string {
+  const why = shouldWaitForLoad(load, cap) ? `load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}` : 'all slots held';
+  return `cpu-slot: waiting, queue position ${String(pos)} of ${String(total)}, waited ${String(Math.round(waitedMs / 1000))}s (${why})`;
+}
 
 /** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
   const opts = { root: w.root, maxAgeMs: 4 * 3600_000 };
-  const deadline = w.now() + w.timeoutMs;
-  for (;;) {
-    if (!shouldWaitForLoad(w.load(), w.cap)) {
-      for (let i = 1; i <= w.slots; i++) {
-        const name = `cpu-slot-${String(i)}`;
-        if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
+  const start = w.now();
+  const ticket = `cpu-wait-${String(process.pid)}`;
+  let ticketed = false;
+  let lastLog = -Infinity;
+  try {
+    for (;;) {
+      if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
+      if (!shouldWaitForLoad(w.load(), w.cap)) {
+        for (let i = 1; i <= w.slots; i++) {
+          const name = `cpu-slot-${String(i)}`;
+          if (acquireLock(opts, name, makeOwner(cmd, w.now()))) return name;
+        }
+        if (w.queue && acquireLock(opts, RESERVED_SLOT, makeOwner(cmd, w.now()))) return RESERVED_SLOT;
       }
+      if (decideWait(w.load(), w.cap, w.now() - start, w.loadTimeoutMs ?? CPU_LOAD_WAIT_MS, w.timeoutMs) === 'run-manual-fallback') return undefined;
+      if (w.log) {
+        if (!ticketed) ticketed = acquireLock(opts, ticket, makeOwner(cmd, start));
+        if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
+          lastLog = w.now();
+          const q = queuePosition(w.root, process.pid);
+          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap));
+        }
+      }
+      await w.sleep(w.pollMs);
     }
-    if (w.now() >= deadline) return undefined;
-    await w.sleep(w.pollMs);
+  } finally {
+    if (ticketed) releaseLock(opts, ticket);
   }
 }
 
@@ -73,17 +139,36 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     root = join(g.status === 0 ? g.stdout.trim() : process.cwd(), 'tte-cpu-slots');
   }
   mkdirSync(root, { recursive: true });
+  // gate:fast dedupe (gate-fast-dedupe.ts): reuse a green or in-flight identical run before taking a slot.
+  const dd = await (await import('./gate-fast-dedupe')).dedupeFast(cmd, root, env, (m) => process.stderr.write(m + '\n'));
+  if (dd?.kind === 'hit') return 0;
+  try {
+    return await withSlot(cmd, env, root);
+  } finally {
+    dd?.release();
+  }
+}
+
+async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, load: () => loadavg()[0] ?? 0, now: Date.now,
+    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
+    skipLoadWait: env['TTE_CPU_LOAD_WAIT'] !== '1',
+    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? CPU_LOAD_WAIT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+    log: (m) => process.stderr.write(m + '\n'),
   }, cmd.join(' '));
   if (!name) {
-    process.stderr.write('cpu-slot: timed out waiting for a CPU slot\n');
-    return EXIT_CPU_SLOT_TIMEOUT;
+    process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
+    const fb = env['TTE_CPU_FALLBACK_CMD'];
+    if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
+    const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
+    // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
+    if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
+    return code;
   }
   const rel = (): void => { releaseLock({ root }, name); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });

@@ -7,9 +7,9 @@ module.exports = {
     {
       name: 'no-circular',
       severity: 'error',
-      comment: 'No cycles anywhere.',
+      comment: 'No runtime cycles. Type-only imports erase at compile time (event-fx <-> phaser-fx-sink is one such pair).',
       from: {},
-      to: { circular: true },
+      to: { circular: true, viaOnly: { dependencyTypesNot: ['type-only'] } },
     },
     {
       name: 'core-is-pure',
@@ -83,8 +83,10 @@ module.exports = {
   options: {
     doNotFollow: { path: 'node_modules' },
     tsConfig: { fileName: 'tsconfig.app.json' },
-    tsPreCompilationDeps: true,
-    // dependency-cruiser cannot use typescript >= 7 yet, so @swc/core transpiles instead.
+    // dependency-cruiser cannot use typescript >= 7 yet, so @swc/core parses instead. The swc parser reads the
+    // source AST, so type-only imports are kept (what tsPreCompilationDeps did). tsPreCompilationDeps would
+    // require the tsc API and print a missing-tsc-transpiler warning on every run.
+    parser: 'swc',
     enhancedResolveOptions: {
       exportsFields: ['exports'],
       conditionNames: ['import', 'require', 'node', 'default', 'types'],

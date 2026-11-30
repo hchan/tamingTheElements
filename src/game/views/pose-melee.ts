@@ -26,6 +26,8 @@ export class PoseMelee {
   readonly settleAt = new Float64Array(SLOTS).fill(-1e9);
   readonly squeezeAt = new Float64Array(SLOTS).fill(-1e9);
   readonly squeezeDir = new Int8Array(SLOTS).fill(1);
+  readonly strikeAt = new Float64Array(SLOTS).fill(-1e9);
+  readonly strikeDir = new Int8Array(SLOTS).fill(1);
   readonly hurriAt = new Float64Array(SLOTS).fill(-1e9);
 
   constructor(private readonly clk: PoseClock, private readonly host: MeleeHost) {}

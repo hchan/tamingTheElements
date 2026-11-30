@@ -73,4 +73,12 @@ describe('heroLessonBlock', () => {
     const g2 = heroGrid({ races: [FIARA] });
     expect(g2.tiles[0]?.querySelector('.heroTileDone')?.textContent).toBe('Done');
   });
+  it('the Practise button opens the hero drill route', () => {
+    const b = heroLessonBlock(FIARA) as HTMLDetailsElement;
+    document.body.append(b);
+    const btn = b.querySelector<HTMLButtonElement>('.heroPractise');
+    expect(btn?.textContent).toBe('Practise');
+    btn?.click();
+    expect(window.location.hash).toBe(`#tutorial?hero=${FIARA}`);
+  });
 });

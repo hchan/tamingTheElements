@@ -10,3 +10,7 @@ Source of the idea: Street Fighter II / Marvel vs Capcom. A short zoom and dim o
 ## Follow-up (2026-11-16)
 
 Add: tag cinematics alongside supers (tag-in and tag-out stingers); render-only, reduce-motion safe. Per-hero art: see hero-special-move-presentation-art.md. Size M. GPU-suitable: optional for art stills. Owner-gated: no.
+
+## Progress
+
+- 2026-11-29: Super cut-in shipped (`super-cinematic.ts`, `super-view.ts`). KO slow-mo already exists: sim half-speed for `KO_SLOWMO_TICKS` (`isSlowMoHold`, FUN-DESIGN 2.10) plus the render-only KO camera punch-in (`hit-feel.ts`, `arena-pan.ts` `punchAnchor`, none under reduced motion) and the KO desaturation wash (`shock-view.ts`). No new KO code needed. Still open: tag-in and tag-out stingers (follow-up 2026-11-16).

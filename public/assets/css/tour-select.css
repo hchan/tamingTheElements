@@ -76,7 +76,7 @@
 }
 /* The Eternal Void: the painted portrait (no baked sheet), whole, over a dark violet swirl. */
 #tourStage .tsFoe .tsFace.tsVoid {
-  background-size: contain;
+  background-size: contain, cover;
   background-position: center;
   background-color: #1d1236;
   image-rendering: auto;
@@ -118,8 +118,7 @@
 #tourStage .tsLives i { border-radius: 50%; }
 #tourStage .tsLives i.on { background: #ff7a5c; border-color: #ff7a5c; }
 
-/* The strip of nine stage tiles (the list from tour-map.ts). The SVG map is replaced by it. */
-#tourStage.tsGrim #tourMap > svg { display: none !important; }
+/* The winding-path SVG map shows above the strip of nine stage tiles (the list from tour-map.ts). */
 #tourStage #tourPins {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(8.5em, 100%), 1fr));
@@ -435,7 +434,8 @@ html[data-high-contrast='true'] #tourSplash .vsCard .vsFighter .heroFace { filte
 /* idea tour-card-portrait-consistency: every Tour face is the painted portrait (Large), whole, over an element-tinted pool, so Wispera and Echo
    no longer show the blurry scaled-up baked strip beside painted Sindarosa. */
 #tourStage .tsFoe .tsFace.tsPainted {
-  background-size: contain;
+  /* Portrait whole, over the element's painted stage tile (tour-select.ts faceBackground). */
+  background-size: contain, cover;
   background-position: center;
   background-repeat: no-repeat;
   background-color: #2a2250;
@@ -447,3 +447,16 @@ html[data-high-contrast='true'] #tourSplash .vsCard .vsFighter .heroFace { filte
 #tourStage .tsFace.tsPainted.tsVoid { background-color: #1d1236; border-color: #b98cff; }
 #tourStage .tsMine .tsFace.tsPainted { border-color: #8fd0ff; }
 #tourStage .tsMine.tsLead .tsFace.tsPainted { border-color: #ffe48a; }
+
+/* Luminance (archon-luminance-tour-view): a static time-of-day glow on the stage card edge; no motion, so reduced motion needs nothing. */
+#tourStage[data-hour] { box-shadow: inset 0 0 140px 30px var(--hourTint, transparent); }
+
+/* World Tour map regions strip (sf-world-map-tour slice 2): status is a word in every tile, border style repeats it. */
+#tourStage #tourRegions ul { list-style: none; margin: 0.6em 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4em; justify-content: center; }
+#tourStage #tourRegions .tsRegion { padding: 0.3em 0.6em; border: 2px solid #887; border-radius: 4px; }
+#tourStage #tourRegions .tsRegion[data-status='cleared'] { border-style: solid; opacity: 0.85; }
+#tourStage #tourRegions .tsRegion[data-status='current'] { border-color: #ffbf00; border-width: 3px; }
+#tourStage #tourRegions .tsRegion[data-status='partial'] { border-style: double; border-width: 4px; }
+#tourStage #tourRegions .tsRegion[data-status='locked'] { border-style: dashed; opacity: 0.6; }
+#tourStage #tourRegions .tsRegion:focus-visible { outline: 3px solid #ffbf00; outline-offset: 2px; }
+#tourStage #tourRegions .tsPathToBoss { text-align: center; margin: 0.4em 0 0; }

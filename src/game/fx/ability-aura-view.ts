@@ -3,20 +3,25 @@ import { LaneWait, centreBusy } from '../hud/banner-lanes';
 import { arcadeHeroScale, visualBox } from '../views/hero-scale';
 import { arcadePlayfield, type RenderCharacter, type RenderView } from '@core/index';
 import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
+import { popWordStyle } from './pop-word-style';
 import { clearOfRectLists, popCeil, popLaneLift } from './pop-lanes';
 import { CALLOUT_RECTS_KEY, CHIP_RECTS_KEY, NUMBER_POP_GAP, POP_RECTS_KEY, hudFrame, projectToHud, viewOfCamera, type HudRect } from '../hud/arcade-hud';
 import { easeToward } from '../hud/avoid-rects';
 import { viewHeight, viewWidth } from '../boot/viewport';
-import { GORE_COLOR, GORE_POP, GORE_SPRITE, GORE_TICKS, HIDE_COLOR, HIDE_POP, HIDE_SPRITE, HIDE_TICKS, forgeGore, moltenHide } from './brazgor-fx';
-import { BITE_COLOR, BITE_POP, BITE_SPRITE, BITE_TICKS, SPRAY_COLOR, SPRAY_POP, SPRAY_SPRITE, SPRAY_TICKS, cinderSpray, emberBite } from './kindrel-fx';
-import { HURL_FLIGHT, HURL_HIT_TICKS, ROLL_FLIGHT, ROLL_HIT_TICKS, hurlImpact, paintRockHit, rollImpact } from './quarrak-hit-fx';
-import { HURL_POP, HURL_SPRITE, HURL_TICKS, ROLL_POP, ROLL_SPRITE, ROLL_TICKS, boulderRoll, hurlRock, paintRock } from './quarrak-fx';
-import { BREATH_BOX, BREATH_COLOR, BREATH_POP, BREATH_SPRITE, BREATH_TICKS, COIL_BOX, COIL_COLOR, COIL_POP, COIL_SPRITE, COIL_TICKS, meleeBox, scorchBreath, wyrmCoil, type Box } from './ouroth-fx';
-import { SKITTER_COLOR, SKITTER_POP, SKITTER_SPRITE, SKITTER_TICKS, skitterHop } from './zephra-fx';
-import { MEND_COLOR, MEND_POP, MEND_SPRITE, MEND_TICKS, SPORE_COLOR, SPORE_DARK, SPORE_SPRITE, SPORE_TICKS, myceliumMend, sporeBurst } from './umbrel-fx';
+import { GORE_COLOR, GORE_TICKS, HIDE_COLOR, HIDE_TICKS, forgeGore, moltenHide } from './brazgor-fx';
+import { BITE_COLOR, BITE_TICKS, SPRAY_COLOR, SPRAY_TICKS, cinderSpray, emberBite } from './kindrel-fx';
+import { HURL_HIT_TICKS, ROLL_HIT_TICKS, hurlImpact, paintRockHit, rollImpact } from './quarrak-hit-fx';
+import { HURL_TICKS, ROLL_TICKS, boulderRoll, hurlRock, paintRock } from './quarrak-fx';
+import { BREATH_BOX, BREATH_COLOR, BREATH_TICKS, COIL_BOX, COIL_COLOR, COIL_TICKS, meleeBox, scorchBreath, wyrmCoil, type Box } from './ouroth-fx';
+import { SKITTER_COLOR, SKITTER_TICKS, skitterHop } from './zephra-fx';
+import { MEND_COLOR, MEND_TICKS, SPORE_COLOR, SPORE_DARK, SPORE_TICKS, myceliumMend, sporeBurst } from './umbrel-fx';
 import { SPECK_RIM, SPORE_VIEW_TICKS, sporeProcedural, sporeSpecks } from './spore-specks';
-import { LURE_COLOR, LURE_CORE, LURE_POP, LURE_SPRITE, LURE_TICKS, lureOrb } from './glimmaw-fx';
-import { BELL_POP, BELL_SPRITE, BELL_TICKS, MOTE_SPRITE, MOTE_TICKS, PULL_POP, PULL_SPRITE, PULL_TICKS, abyssalPull, bellPulse, paintBell, paintMote, paintPull, staticMote } from './hyalia-zephra-abyssor-fx';
+import { LURE_COLOR, LURE_CORE, LURE_TICKS, lureOrb } from './glimmaw-fx';
+import { BELL_TICKS, MOTE_TICKS, PULL_TICKS, abyssalPull, bellPulse, paintBell, paintMote, paintPull, staticMote } from './hyalia-zephra-abyssor-fx';
+import { CRIMSON_TICKS, crimsonFan, paintCrimsonFan } from './crimson-fire-cue';
+import { CHAOS_TICKS, chaosGather, paintChaosGather } from './chaos-orb-cue';
+import { boulderPath, paintBoulderPath } from './boulder-path-fx';
+import { CAST_FX, castFollowUps, castShowsPop, type CastFxKind } from './cast-fx-table';
 import { mountStingFx } from './sting-fx';
 import { AURAS, LASH_TICKS, SNAG_ROPE_COLOR, SNAG_SPRITE, auraPolys, POP_TICKS, popLook, snagLash } from './ability-aura';
 
@@ -34,6 +39,8 @@ export interface AbilityFxProbe {
   readonly pops: readonly { id: number; word: string; x: number; y: number; top: number; hudTop: number; hudX0: number; hudX1: number; ceil: number }[];
   /** Snag cast lashes live on the last frame (team, view ticks since the cast). */
   readonly lashes: readonly { team: number; age: number }[];
+  /** Live per-ability cast fx (rake, hurl, hoof crash, lure orb, ...) not yet aged out: 0 once they have cleared. */
+  readonly castFx: number;
 }
 
 const states = new WeakMap<Phaser.Scene, () => AbilityFxProbe>();
@@ -70,7 +77,7 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
   let drawn: { id: number; kind: string; shape: string }[] = [];
   let pops: Pop[] = [];
   let lashes: { team: number; x: number; y: number; dir: number; born: number }[] = [];
-  let kfx: { kind: 'bite' | 'spray' | 'gore' | 'hide' | 'hurl' | 'roll' | 'hurlhit' | 'rollhit' | 'coil' | 'breath' | 'skitter' | 'spore' | 'mend' | 'lure' | 'bellp' | 'mote' | 'pull'; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
+  let kfx: { kind: CastFxKind; x: number; y: number; dir: number; born: number; box?: Box }[] = [];
   let lashDrawn: { team: number; age: number }[] = [];
   const aim = new Map<number, { x: number; y: number; dir: number }>();
   /** Each fighter's sim box (top-left, size), for FX drawn to a melee hitbox. */
@@ -154,33 +161,9 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         pops.push({ id: ++popId, word: 'SNAG', team, x: at.x, y: py, lift: popLaneLift(pops, at.x, py), born: now, wait: new LaneWait(), seen: now });
       }
     }
-    // Kindrel (roster24): Ember Bite slashes and Cinder Spray rings, read from the slot's readyTick like the casts above.
-    const kindrelCasts = [
-      { sprite: BITE_SPRITE, kind: 'bite' as const, word: BITE_POP, base: 4 },
-      { sprite: SPRAY_SPRITE, kind: 'spray' as const, word: SPRAY_POP, base: 6 },
-      // Brazgor (roster24): Forge Gore blow and Molten Hide glow, same readyTick read.
-      { sprite: GORE_SPRITE, kind: 'gore' as const, word: GORE_POP, base: 8 },
-      { sprite: HIDE_SPRITE, kind: 'hide' as const, word: HIDE_POP, base: 10 },
-      // Quarrak (roster24): thrown rock and rolling boulder with dust, same readyTick read (no word pop: the projectile is the cue).
-      { sprite: HURL_SPRITE, kind: 'hurl' as const, word: HURL_POP, base: 12 },
-      { sprite: ROLL_SPRITE, kind: 'roll' as const, word: ROLL_POP, base: 14 },
-      // Ouroth (roster24): Wyrm Coil and Scorch Breath, drawn to the sim's melee hitbox.
-      { sprite: COIL_SPRITE, kind: 'coil' as const, word: COIL_POP, base: 18 },
-      { sprite: BREATH_SPRITE, kind: 'breath' as const, word: BREATH_POP, base: 20 },
-      // Zephra (roster24): Skitter's hop streaks and landing puff.
-      { sprite: SKITTER_SPRITE, kind: 'skitter' as const, word: SKITTER_POP, base: 16 },
-      // Umbrel (roster24): Spore Burst cloud over the projectile (no word: the cloud is the cue) and Mycelium Mend threads.
-      { sprite: SPORE_SPRITE, kind: 'spore' as const, word: '', base: 22 },
-      { sprite: MEND_SPRITE, kind: 'mend' as const, word: MEND_POP, base: 24 },
-      // Glimmaw (roster24): Lure Orb anglerfish lure (next free base is 28).
-      { sprite: LURE_SPRITE, kind: 'lure' as const, word: LURE_POP, base: 26 },
-      // Hyalia Bell Pulse, Zephra Static Mote (no word: the bolt is the cue), Abyssor Abyssal Pull (hyalia-zephra-abyssor-fx.ts).
-      { sprite: BELL_SPRITE, kind: 'bellp' as const, word: BELL_POP, base: 28 },
-      { sprite: MOTE_SPRITE, kind: 'mote' as const, word: '', base: 30 },
-      { sprite: PULL_SPRITE, kind: 'pull' as const, word: PULL_POP, base: 32 },
-    ];
+    // Per-slot cast fx (cast-fx-table.ts), read from the slot's readyTick like the casts above.
     for (const team of [0, 1]) {
-      for (const k of kindrelCasts) {
+      for (const k of CAST_FX) {
         const slot = view.actionBar(team)?.abilities.find((s) => s.sprite === k.sprite);
         if (!slot) continue;
         const key = team + k.base * 2;
@@ -193,8 +176,8 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         const box = me && (k.kind === 'coil' || k.kind === 'breath') ? meleeBox(at.dir, me.x, me.y, me.w, me.h, size.w, size.h) : undefined;
         kfx.push({ kind: k.kind, ...at, born: now, box });
         // Quarrak's rock bursts where its flight ends: born in the future, drawn from then (age < 0 holds below).
-        if (k.kind === 'hurl' || k.kind === 'roll') kfx.push({ kind: k.kind === 'hurl' ? 'hurlhit' : 'rollhit', ...at, born: now + (k.kind === 'hurl' ? HURL_FLIGHT : ROLL_FLIGHT) });
-        if (k.kind !== 'bite' && k.kind !== 'hurl' && k.kind !== 'roll' && k.kind !== 'spore' && k.kind !== 'mote') {
+        for (const f of castFollowUps(k.kind)) kfx.push({ kind: f.kind, ...at, born: now + f.delay });
+        if (castShowsPop(k.kind)) {
           const py = anchor.get(team)?.y ?? at.y - 8;
           pops.push({ id: ++popId, word: k.word, team, x: at.x, y: py, lift: popLaneLift(pops, at.x, py), born: now, wait: new LaneWait(), seen: now });
         }
@@ -208,6 +191,12 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         if (!h) return false;
         paintRockHit(gfx, glow, h);
         return age <= (f.kind === 'hurlhit' ? HURL_HIT_TICKS : ROLL_HIT_TICKS);
+      }
+      if (f.kind === 'rollpath') {
+        const m = boulderPath(f.x, f.y, f.dir, age, reduced);
+        if (!m) return false;
+        paintBoulderPath(gfx, m);
+        return true;
       }
       if (f.kind === 'bite') {
         const b = emberBite(f.x, f.y, f.dir, age, reduced);
@@ -332,6 +321,18 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
         paintPull(gfx, glow, p);
         return age <= PULL_TICKS;
       }
+      if (f.kind === 'chaos') {
+        const c = chaosGather(f.x, f.y, f.dir, age, reduced);
+        if (!c) return false;
+        paintChaosGather(glow, c);
+        return age <= CHAOS_TICKS;
+      }
+      if (f.kind === 'crimson') {
+        const c = crimsonFan(f.x, f.y, f.dir, age, reduced);
+        if (!c) return false;
+        paintCrimsonFan(glow, c);
+        return age <= CRIMSON_TICKS;
+      }
       if (f.kind === 'lure') {
         const l = lureOrb(f.x, f.y, f.dir, age, reduced);
         if (!l) return false;
@@ -396,8 +397,9 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
       }
       const look = popLook(age, reduced);
       // SNAG is a pale parchment with a thick dark outline (it was a dim tan that read grey over the lava floor, QA r77).
+      const style = popWordStyle(p.word);
       p.text ??= arena.add
-        .text(p.x, p.y, p.word === 'HEAL' ? `+ ${p.word}` : p.word, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: p.word === 'HEAL' ? '#8fb892' : p.word === SPRAY_POP || p.word === GORE_POP || p.word === HIDE_POP || p.word === COIL_POP || p.word === BREATH_POP ? '#f0b070' : p.word === SKITTER_POP ? '#c4cdc8' : p.word === MEND_POP ? '#c8c48a' : p.word === LURE_POP || p.word === PULL_POP ? '#9fd8cf' : p.word === BELL_POP ? '#c4cdc8' : '#f4e6c0', stroke: '#0a0806', strokeThickness: p.word === 'HEAL' ? 3 : 6 })
+        .text(p.x, p.y, style.label, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '20px', fontStyle: 'bold', color: style.color, stroke: style.stroke, strokeThickness: style.strokeThickness })
         .setOrigin(0.5, 1)
         .setDepth(DEPTH + 1);
       const head = anchor.get(p.team);
@@ -440,5 +442,5 @@ export function mountAbilityAuraView(arena: Phaser.Scene, view: RenderView, redu
   };
   arena.events.on('postupdate', draw);
   arena.events.once('shutdown', off).once('destroy', off);
-  states.set(arena, () => ({ auras: drawn, pops: pops.map((p) => ({ id: p.id, word: p.word, x: p.text?.x ?? p.x, y: p.text?.y ?? p.y, top: (p.text?.y ?? p.y) - (p.text?.displayHeight ?? 0), hudTop: ceils.get(p.id)?.hudTop ?? 0, hudX0: ceils.get(p.id)?.hudX0 ?? 0, hudX1: ceils.get(p.id)?.hudX1 ?? 0, ceil: ceils.get(p.id)?.ceil ?? 0 })), lashes: lashDrawn }));
+  states.set(arena, () => ({ auras: drawn, pops: pops.map((p) => ({ id: p.id, word: p.word, x: p.text?.x ?? p.x, y: p.text?.y ?? p.y, top: (p.text?.y ?? p.y) - (p.text?.displayHeight ?? 0), hudTop: ceils.get(p.id)?.hudTop ?? 0, hudX0: ceils.get(p.id)?.hudX0 ?? 0, hudX1: ceils.get(p.id)?.hudX1 ?? 0, ceil: ceils.get(p.id)?.ceil ?? 0 })), lashes: lashDrawn, castFx: kfx.length }));
 }

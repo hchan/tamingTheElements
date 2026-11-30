@@ -27,7 +27,7 @@ import { mountResultView, type ResultState } from './round-result-view';
 /** Over the HUD (100-102) and its damage numbers. */
 /** Fight time the first-run card stays after FIGHT! ends: 2.5 s at 50 Hz (FIRST_RUN_MS). Fight time, not wall clock. */
 export const FIGHT_SETTLED_TICKS = 125;
-const DEPTH = 110;
+export const DEPTH = 110;
 /** Above the centre pad's label (y 330 to 345) and below the weather called line (y 268). */
 const BANNER_Y = 304;
 const MAIN_PX = 52;
