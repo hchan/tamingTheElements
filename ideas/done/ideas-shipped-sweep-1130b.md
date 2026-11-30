@@ -1,7 +1,8 @@
 ---
-status: idea
+status: done
 size: S
 added: 2026-11-30
+merge: dcd0a7e90
 ---
 
 # Move the 43 shipped ideas found by ideas:shipped to done

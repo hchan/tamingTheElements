@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: ed2454fed
 added: 2026-11-29
 ---
 # Flake check for the four unrecorded P1 reds

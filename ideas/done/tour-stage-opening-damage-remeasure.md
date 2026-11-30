@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: 4365c9d71
 size: S
 ---
 # Re-measure Tour stage 1 opening damage
