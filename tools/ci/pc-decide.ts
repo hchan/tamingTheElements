@@ -10,7 +10,7 @@ import type { LaneName } from './pc-job';
 export type { LaneName };
 
 export type PcView =
-  | { state: 'up' | 'busy'; why?: 'load' | 'ram'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean }
+  | { state: 'up' | 'busy'; why?: 'load' | 'ram'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
   | { state: 'down'; why: 'unreachable' | 'timeout' | 'wsl' }
   | { state: 'broken'; why: 'frames' | 'disk' | 'clone' };
 
@@ -67,6 +67,10 @@ export type Step =
   | { do: 'wait'; sec: number; why: string }
   | { do: 'fail'; code: number; reason: string };
 
+/** Short-lane hold (owner 2026-11-30): above this PC load1, or while a full run holds the PC, a short job is not submitted (exit 93 job lost at load 26-45). */
+export const PC_SHORT_MAX_LOAD = 25;
+/** Longest total wait spent holding a short job for that guard; afterwards it is submitted anyway (never the Mac). */
+export const PC_SHORT_HOLD_MAX_SEC = 600;
 const PC_ATTEMPTS_MAX = 2;
 const BUSY_POLL_SEC = 30;
 const SHORT_KINDS: readonly Ask['kind'][] = ['run', 'smoke', 'pages', 'itch'];
@@ -104,16 +108,25 @@ const policyOf = (ask: Ask): Policy => (ask.pc || ask.detach ? 'fail' : ask.pcOn
 const viewWhy = (v: PcView): string => `PC ${v.state}${v.why ? ` (${v.why})` : ''}`;
 const viewCode = (v: PcView): number => (v.state === 'broken' ? (v.why === 'frames' ? 96 : 97) : v.state === 'busy' ? 95 : 94);
 
+/** Hold a short-lane PC submit while the PC is overloaded or a full run holds it (bounded; the Mac is never used for this). */
+export function shortHold(ask: Ask, view: PcView, waitedSec: number): Step | undefined {
+  if (ask.pc || ask.detach || !isLive(view) || pcLane(ask, view) !== 'short' || waitedSec >= PC_SHORT_HOLD_MAX_SEC) return undefined;
+  const hot = view.load1 !== undefined && view.load1 > PC_SHORT_MAX_LOAD;
+  if (!hot && view.lanes.full !== 'busy') return undefined;
+  const why = hot ? `PC load ${String(view.load1)}/${String(PC_SHORT_MAX_LOAD)}, holding short job` : 'full run holds the PC, holding short job';
+  return { do: 'wait', sec: Math.min(BUSY_POLL_SEC, PC_SHORT_HOLD_MAX_SEC - waitedSec), why };
+}
+
 /** The probe-state table: the PC is the first choice; the Mac takes eligible runs only. */
 function byProbe(ask: Ask, view: PcView, h: History, macLoad: number | undefined, waitedSec: number, limits: Limits): Step {
-  if (view.state === 'up') return { do: 'pc', lane: pcLane(ask, view) };
+  if (view.state === 'up') return shortHold(ask, view, waitedSec) ?? { do: 'pc', lane: pcLane(ask, view) };
   const policy = policyOf(ask);
   const why = viewWhy(view);
   const code = viewCode(view);
   const canMac = h.macAttempts < 1 && policy === 'mac' && macEligible(ask, limits);
   if (view.state === 'busy') {
     // No Mac fallback: the PC's own lane queue handles the wait (no polling).
-    if (!canMac) return { do: 'pc', lane: pcLane(ask, view) };
+    if (!canMac) return shortHold(ask, view, waitedSec) ?? { do: 'pc', lane: pcLane(ask, view) };
     if (waitedSec < limits.pcBusyWaitSec) return { do: 'wait', sec: Math.min(BUSY_POLL_SEC, limits.pcBusyWaitSec - waitedSec), why };
     return macStep(why, macLoad, waitedSec - limits.pcBusyWaitSec, limits);
   }

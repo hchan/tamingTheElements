@@ -51,7 +51,9 @@ describe('probe-state table', () => {
     const spill = live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' } });
     expect(kind(decide(ask(), spill, none, 1, 0))).toBe('pc full');
     expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 1 }), none, 1, 0))).toBe('pc short');
-    expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } }), none, 1, 0))).toBe('pc short');
+    const both = live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } });
+    expect(kind(decide(ask(), both, none, 1, 0))).toBe('wait'); // router-hold-short-lane-at-high-load: a full run holds the PC
+    expect(kind(decide(ask(), both, none, 1, 600))).toBe('pc short');
     expect(kind(decide(ask({ laneForced: true }), spill, none, 1, 0))).toBe('pc short');
   });
 
