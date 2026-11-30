@@ -214,10 +214,8 @@ export default tseslint.config(
       'max-lines-per-function': ['error', { max: 120, skipBlankLines: true, skipComments: true }],
     },
   },
-  {
-    files: longFunctionFiles,
-    rules: { 'max-lines-per-function': 'off' },
-  },
+  // Flat config rejects an empty `files` array, so the grandfather block exists only while the list has entries.
+  ...(longFunctionFiles.length > 0 ? [{ files: longFunctionFiles, rules: { 'max-lines-per-function': 'off' } }] : []),
   {
     files: ['src/core/**/*.ts', 'tests/lint/fixtures/*.core.ts'],
     rules: {
