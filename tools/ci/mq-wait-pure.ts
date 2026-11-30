@@ -2,6 +2,7 @@
  * Pure helper for `mq-add.ts --wait`: scans the serial runner's log (~/claudetmp/mq-runner.log, stdout of
  * tools/ci/mq-runner.ts) for the result line of one branch, polling until it appears or a timeout passes.
  */
+import { EXIT_INVALID_JSON } from './merge-queue-pure';
 import { RUNNER_LOG } from './mq-runner-pure';
 
 export { RUNNER_LOG };
@@ -30,6 +31,7 @@ export function rcMeaning(rc: number): string {
   if (rc === 4) return 'conflict';
   if (rc === 8) return 'behind main';
   if (rc === 9) return 'conflict markers';
+  if (rc === EXIT_INVALID_JSON) return 'invalid JSON (main reset)';
   if (rc === EXIT_WAIT_SKIPPED) return 'skipped (0 ahead or missing)';
   return 'not merged';
 }
