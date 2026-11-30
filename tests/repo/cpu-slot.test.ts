@@ -252,6 +252,8 @@ describe('cpu-slot fallback is not a gate (cpu-slot-fallback-not-a-gate)', () =>
     try {
       expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1' })).toBe(GATE_CPU_FALLBACK_NOT_FULL);
       expect(await main(node('process.exit(9)'), env)).toBe(0);
+      acquireLock({ root }, 'cpu-slot-q', makeOwner('y'));
+      expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1', TTE_CPU_SLOT_QUEUE: '1' })).toBe(0);
       expect(await main(node('process.exit(9)'), { ...env, TTE_REQUIRE_FULL_GATE: '1', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
     } finally { spy.mockRestore(); }
   });
