@@ -14,7 +14,7 @@ describe('pipFractions', () => {
     expect(pipFractions(slot(TrapKind.spike, 0, 12, 160), 0)).toEqual([{ kind: TrapKind.spike, frac: 1, arming: true, urgent: false }]);
   });
   it('drains with the remaining life', () => {
-    const half = TRAP_LIFE_TICKS[TrapKind.puddle]! / 2;
+    const half = (TRAP_LIFE_TICKS[TrapKind.puddle] ?? 0) / 2;
     const [p] = pipFractions(slot(TrapKind.puddle, 0, 0, half), 0);
     expect(p?.frac).toBeCloseTo(0.5);
     expect(p?.urgent).toBe(false);
