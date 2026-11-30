@@ -11,7 +11,7 @@ import {
 import { claudeExitDiag } from './nightly-fix-claude-diag';
 import { integrateMain, keepMerged, pushMerged } from './nightly-fix-land';
 import type { PrepCtx } from './nightly-fix-prep';
-import { hhmm, NO_BLOCK, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
+import { hhmm, NO_BLOCK, pcRetryEnv, readSpent, rerunArgs, TRAILER, visualTouched, writeSpent } from './nightly-fix-state';
 import type { FixRun, Ref } from './nightly-fix-types';
 import { precheckNote, readPrecheck } from './nightly-precheck';
 import { GATE_TAIL_LINES } from './nightly-push';
@@ -27,7 +27,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   const rerun = (cwd: string, f: Ref): { stop: boolean; green: boolean; code: number; tail: string; error: string; timedOut: boolean } => {
     const jsonOut = join(d.statusDir, `nightly-fix-rerun-${String(++seq)}.json`);
     rmSync(jsonOut, { force: true });
-    const r = sh(cwd, 'corepack', rerunArgs(f.file), capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), { ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut });
+    const r = sh(cwd, 'corepack', rerunArgs(f.file), capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut }));
     let passed = false;
     let error = '';
     try {
@@ -43,7 +43,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
 
   /** Full suite on the merged tree: detach-submit then attach through the router (PC only). */
   const fullRun = (cwd: string): { results?: Results; json?: unknown; why: string } => {
-    const env = { ...noPushEnv(d.env), TTE_E2E_VIA_QUEUE: '1' };
+    const env = pcRetryEnv({ ...noPushEnv(d.env), TTE_E2E_VIA_QUEUE: '1' });
     const route = (a: string[], timeout: number, extra: Record<string, string> = {}): FixRun =>
       sh(cwd, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', ...a], timeout, { ...env, ...extra });
     const sub = route(['run', '--full', '--pc-detach'], 10 * 60_000);
@@ -271,7 +271,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     const specList = [...new Set(targets.map((f) => specPath(f.file)))];
     const vJson = join(d.statusDir, `nightly-fix-verify-${String(round)}.json`);
     rmSync(vJson, { force: true });
-    const vr = sh(mergeWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specList], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), { ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: vJson });
+    const vr = sh(mergeWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specList], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: vJson }));
     let vj: unknown;
     try {
       vj = JSON.parse(readFileSync(vJson, 'utf8')) as unknown;
