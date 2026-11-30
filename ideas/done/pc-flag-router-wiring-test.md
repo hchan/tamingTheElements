@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: no
 size: S
@@ -10,8 +10,6 @@ size: S
 ## Goal
 
 A test for the tools/ci/e2e-route.ts wiring of tools/ci/pc-flag.ts, so the router exits 94 without queueing when a fresh PC-down flag exists.
-
-Blocked-by: the pc-flag branch merge (branch worktree-agent-a9385f425d0b7f62e, awaiting a PC gate:commit).
 
 ## Files
 
