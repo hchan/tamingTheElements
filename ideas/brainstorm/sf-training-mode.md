@@ -29,3 +29,9 @@ Files: training scene and HUD under src/game. Size M. Sim-blocked: no unless dum
 Progress (2026-11-29): slice B done, see [training-frame-data-dash-guard](../done/training-frame-data-dash-guard.md).
 
 - 2026-11-29 (training-clip-wire): panel clip rows now drive a ClipRecorder in src/game/app/training.ts (record/stop/clear, slot via setClipSlot, clip loaded into the dummy through TrainingSession.setClip; Playback falls back to Stand with no clip). Left: recording samples held keys on the 20 ms page timer, not exact sim ticks (a sim-tick tap would be tick-exact); a clip recorded before the session loads is not yet handed over; no e2e for the clip rows.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: input display, frame data, hitbox viewer, combo trainer (see its Remaining section).

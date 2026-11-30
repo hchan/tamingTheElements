@@ -10,3 +10,9 @@ sim: no | size: small | blocked-by: the backline support sim slices (no bench su
 Follow-up of [bench-support-hud-event-mapping](../done/bench-support-hud-event-mapping.md). Glyphs are drawn from `HudPortraits.benchMarkers[team][slot]`, but nothing sets it. Remaining: each frame, collect the sim's support events through `toBenchSupportEvents`, call `benchMarkers(events, team, slot, tick, reduceMotion)` and assign the result; adjust `RawBenchSupport` and `RAW_EFFECTS` to the real event; draw the `label` number beside each glyph (pooled Text, shape plus number is the design) and a screen-reader `ariaLabel` hook; a screenshot check of the chips.
 
 Progress (2026-11-30): the pure collector `src/game/hud/bench-support-feed.ts` (`BenchSupportFeed`: `push(raw)`, `prune`, `markers(tick, reducedMotion)` returns the `[team][slot]` grid) is built and tested against the injected `RawBenchSupport` shape. Still blocked: the sim emits no bench support events, so nothing calls `push` and `HudPortraits` still owns its own event list (`setSupportEvents`/`refreshMarkers`); wiring the feed in and adjusting `RawBenchSupport` to the real event waits for the sim slices. Number labels and the screenshot check are already shipped/owed per the mapping idea.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: wiring `BenchSupportFeed` into the HUD per frame and real bench support sim events (blocked by the backline support sim slices).

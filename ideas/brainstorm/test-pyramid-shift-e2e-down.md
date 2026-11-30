@@ -27,3 +27,9 @@ Moved: guide.spec count, heading, x1.25 and banned-word asserts to `src/ui/scree
 Done: menu-team-radio.spec.ts and its tools/ci entries were already deleted on main by f9b2d2ef2 (delete-menu-team-radio-spec-and-tools-ci-entries); no reference remains. Confirmed the dom test guards the behaviour: mutating role='radio' to 'button' in src/ui/screens/arcade-versus.ts fails arcade-versus-radio-name.dom.test.ts (reverted).
 
 Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with real hero data), settings-sections, key-bindings-top (layout, stay e2e); item 1 and the M moves.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.

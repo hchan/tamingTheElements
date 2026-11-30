@@ -19,3 +19,9 @@ Progress (2026-11-29, replay sharing): the viewer has a "Copy replay text" butto
 Progress (2026-11-29, ghost source): `src/game/app/replay-ghost.ts` turns a saved replay's P1 or P2 stream into a per-tick command source (`ghostSource`) or a `ReplayAgent` (`ghostAgent`); exact replay, idle after the end, unit-tested, no src/core change. Remains: wiring a ghost into a training/versus setup and UI picker, training dummy frame data.
 
 Shipped 2026-11-29: elapsed / total clock (m:ss at 50 Hz) next to the tick counter in the viewer's visible progress text (`formatReplayClock`, `src/game/app/replay-viewer.ts`); not in the screen-reader announcement. Still open: ghost opponents, sharing (replay export/import and training assists are with other agents).
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: wiring a ghost into a training/versus setup with a UI picker, training dummy frame data, live input display, share link/URL.

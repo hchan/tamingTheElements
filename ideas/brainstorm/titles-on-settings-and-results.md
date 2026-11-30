@@ -12,3 +12,9 @@ Show the earned title (src/ui/screens/titles.ts) on the Settings screen and the 
 Done: Settings shows `Title: <name>` from `titleForChapter(save.chapter)` (`src/ui/screens/settings-title.ts`, hooked in `settings.ts`; dom test `settings-title.dom.test.ts`). No save-schema change.
 
 Remaining: World Tour results screen title, ladder-rank titles, and the tour-clear persisted counter (needs a save-schema check).
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: World Tour results screen title, ladder-rank titles, tour-clear persisted counter.

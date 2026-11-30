@@ -23,3 +23,9 @@ Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds
 ## Pool-check note (2026-11-30, ideas-hygiene-1130b)
 
 The merge only added findings; the board AI itself is unbuilt and blocked by archon-board-layer. False positive of pool:check "merged but not moved".
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: the board AI itself (blocked by archon-board-layer; no board code exists).

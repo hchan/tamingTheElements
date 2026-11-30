@@ -135,3 +135,9 @@ Ember/shard hit layer done (presentation only): on every non-reduced hit the VIC
 Renderer side is done: streaks, hit-stop, recoil, lunge, shake, pop merge, ghost bar, chip depth, ember/shard debris, FIGHT! yielding to supers, and the attacker-displacement assertion (`tests/e2e/hit-feel-capture.spec.ts`). The old "attacker does not move / attacker-displacement" item is stale and dropped (lunge is implemented and asserted).
 
 Only open item: an owner look at real-time plain-hit feel in a live headless-free session (SwiftShader frame times hide the 40-120 ms hold, so stills cannot judge it). Kept here as owner-look; close it when the owner signs off.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: owner look at real-time plain-hit feel (renderer side is done).

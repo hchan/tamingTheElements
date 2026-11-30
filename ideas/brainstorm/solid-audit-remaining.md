@@ -55,3 +55,9 @@ Audit 2026-11-28: Arena steps 1, 2, 4, 5 are already done (arena-input.ts, arena
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Progress (2026-11-28, ideas hygiene): 65118c684 shipped the audit findings. Remains: Arena arena-sim-feed step (Opus plan, high risk) and Hud items (recheck for staleness).
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: Arena step 3 (arena-sim-feed, L, high risk) and the ranked Hud.ts items.

@@ -37,3 +37,9 @@ Owner idea (2026-11-12): play with hero SIZE. Some heroes 2 to 4 times as large 
 Status: not started beyond sketch; sim-changing, needs SIM_VERSION bump and one sim agent. (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): 70d86fe09 shipped size slice 2 (Ishimi 150, size-aware Snag and camera, SIM_VERSION 45). Remains: bigger baked art, 3v3 budget, turn rate, swap-in time.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: bigger baked art, 3v3 team-size budget, turn rate and swap-in time.
