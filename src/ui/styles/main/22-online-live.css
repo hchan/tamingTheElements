@@ -11,6 +11,7 @@
   padding: 0;
 }
 .onlineLive > h1,
+.onlineLive > p.onlineIntro,
 .onlineLive > a.menuLink,
 .onlineLive > #onlineSetup {
   display: none;
