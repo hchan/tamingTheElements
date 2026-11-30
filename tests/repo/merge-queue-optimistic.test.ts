@@ -48,7 +48,7 @@ describe('optimistic merge switch', () => {
   });
   it('cheap check adds only the repo ratchets relevant to the changed paths', () => {
     expect(ratchetTestsFor(['tests/e2e/x.spec.ts'])).toEqual(expect.arrayContaining(['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts']));
-    expect(ratchetTestsFor(['src/game/a.ts'])).toEqual(['tests/repo/file-size.test.ts']);
+    expect(ratchetTestsFor(['src/game/a.ts'])).toEqual(['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']);
     expect(ratchetTestsFor(['docs/REPO-MAP.md'])).toEqual(['tests/repo/repo-map.test.ts']);
     expect(ratchetTestsFor(['docs/x.md', 'tools/a.ts'])).toEqual([]);
     const steps = cheapCheckSteps(['tests/e2e/x.spec.ts'], () => false);

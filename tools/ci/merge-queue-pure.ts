@@ -91,7 +91,7 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
 /** Changed-path prefix -> the fast tests/repo ratchets it can break (a new e2e spec once broke three of them past the cheap check). */
 export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
-  [/^src\//, ['tests/repo/file-size.test.ts']],
+  [/^src\//, ['tests/repo/file-size.test.ts', 'tests/repo/tte-hook-guard.test.ts']],
   [/^docs\/REPO-MAP\.md$/, ['tests/repo/repo-map.test.ts']],
 ];
 
