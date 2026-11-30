@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Hit feedback in the browser (WP-arcade-juice-hits, VISUAL-QA V6). Page-side code is passed as strings because
 // tsconfig.node has no DOM lib. Manual stepping keeps the driver paused, and paused effects hold their frame, so what a
@@ -24,7 +25,7 @@ interface Fx {
 async function openDemo(page: Page, ff: string): Promise<number> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   return page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(ff.includes('arcade') ? INTRO : 0)});
@@ -72,8 +73,8 @@ test('Classic: once the peak flash ends the light fades softly, then clears', as
   expect(flashed(await fx(page), foe)).toBe(true);
   // Let the view effects age on real frames (sim stays paused): peak, then a soft fade below the peak, then nothing.
   await page.evaluate(`window.__TTE__.arena.ageFx(true)`);
-  await page.waitForFunction(`window.__TTE__.arena.fx().tints.some((t) => t.id === ${String(foe)} && t.wash > 0 && t.wash < ${String(WASH_PEAK)})`, undefined, { timeout: 5000 });
-  await page.waitForFunction(`!window.__TTE__.arena.fx().tints.some((t) => t.id === ${String(foe)} && t.wash > 0)`, undefined, { timeout: 5000 });
+  await waitFor(page, 'the foe hit-wash tint is mid-fade', `window.__TTE__.arena.fx().tints.some((t) => t.id === ${String(foe)} && t.wash > 0 && t.wash < ${String(WASH_PEAK)})`, { timeout: 5000 });
+  await waitFor(page, 'the foe hit-wash tint is gone', `!window.__TTE__.arena.fx().tints.some((t) => t.id === ${String(foe)} && t.wash > 0)`, { timeout: 5000 });
   await page.evaluate(`window.__TTE__.arena.ageFx(false)`);
   expect(errors).toEqual([]);
 });

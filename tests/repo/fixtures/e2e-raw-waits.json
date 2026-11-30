@@ -49,13 +49,13 @@
   },
   "arcade-juice.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 29
   },
   "arcade-local.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 37
   },
@@ -319,7 +319,7 @@
   },
   "keyboard.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 32
   },

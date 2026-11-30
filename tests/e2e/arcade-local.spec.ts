@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Local two-player Arcade Versus: the picker's "Two players, same screen" option, Player 1 on the usual keys and Player 2 on
 // I J K L / U / O / Y / N / B (src/game/input/local-two.ts). Both fighters are driven by real key presses (the arena reads the
@@ -22,7 +23,7 @@ async function start(page: Page): Promise<{ p1: number; p2: number }> {
   await page.getByLabel('Player 1 hero 1').selectOption('sindarosa');
   await page.getByLabel('Player 2 hero 1').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   const [a] = await characters(page, 0);
   const [b] = await characters(page, 1);
@@ -101,7 +102,7 @@ test('Two players is a 3v3 duel: three hero selects each, both players tag with 
   await page.getByLabel('Player 2 hero 2').selectOption('echo');
   await page.getByLabel('Player 2 hero 3').selectOption('lavax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await expect(page.locator('#arcadeKeysHint')).toContainText('Period tag, Comma tag 2');
   const start = await tagLines(page);
@@ -146,7 +147,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
     const overlaps = box.x < left + r.size * k && box.x + box.width > left && box.y < top + r.size * k && box.y + box.height > top;
     expect(overlaps, `hint ${JSON.stringify(box)} vs slot ${JSON.stringify(r)}`).toBe(false);
   }
-  await expect.poll(() => page.evaluate<string>(`getComputedStyle(document.getElementById('arcadeKeysHint')).opacity`), { timeout: 15_000 }).toBe('0');
+  await expect.poll(() => page.evaluate<string>(`getComputedStyle(document.getElementById('arcadeKeysHint')).opacity`), { timeout: 15_000, message: 'the arcade keys hint fades out' }).toBe('0');
   expect(errors).toEqual([]);
 });
 
