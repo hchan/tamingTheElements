@@ -8,7 +8,7 @@
       "firstSeen": "2026-11-28",
       "idea": "ideas/done/responsive-spec-red-again-2026-11-29.md",
       "status": "open",
-      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats, 18 tests): 180/180 pass, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/roster24-shot.spec.ts",
@@ -17,7 +17,7 @@
       "firstSeen": "2026-11-28",
       "idea": "ideas/done/roster24-shot-ouroth-flaky.md",
       "status": "open",
-      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats): 10/10 pass, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/tour-tile-name-size.spec.ts",
@@ -26,7 +26,16 @@
       "firstSeen": "2026-11-28",
       "idea": "ideas/done/tour-tile-name-size-flaky.md",
       "status": "open",
-      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29"
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats): 20/20 pass, load-dependent flake, watch the nightly"
+    },
+    {
+      "file": "tests/e2e/weather-d5-help.spec.ts",
+      "titleIncludes": "Help lists the Sky lesson without banned words",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/done/weather-d5-help-sky-lesson-red-2026-11-29.md",
+      "status": "open",
+      "note": "red in nightly 2026-11-29 full run; stress 2026-11-29 (PC, 10 repeats): 10/10 pass, load-dependent flake, watch the nightly"
     }
   ]
 }
