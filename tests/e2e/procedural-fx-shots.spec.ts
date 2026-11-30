@@ -14,6 +14,7 @@ const CASES: ReadonlyArray<{ name: string; hero: string; cmd: number; gap: numbe
 
 for (const c of CASES) {
   test(`${c.name} procedural fx renders`, async ({ page }, info) => {
+    test.slow(); // the ageing poll below can take ~12 s on a loaded PC
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
@@ -32,9 +33,17 @@ for (const c of CASES) {
     await info.attach(c.name, { body: shot, contentType: 'image/png' });
     // Stuck check: move the foe away, run on, and shoot again; the effect must have cleared.
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(foe.id, 900, 380, 4); a.step(150, [0, 0]); })()`);
-    // The fx age in sim ticks (not wall-clock), so they clear on the first drawn frame after the steps; real frames still run for 2 s.
+    // The cast fx age in sim ticks (not wall-clock), so they clear on the first drawn frame after the steps; real frames still run for 2 s.
     await page.evaluate('new Promise((r) => { const t0 = performance.now(); const f = () => (performance.now() - t0 > 2000 ? r(0) : requestAnimationFrame(f)); f(); })');
     expect(await fxCount(), 'cast fx cleared after 150 ticks').toBe(0);
+    // Frame-timed fx (white pops, hit bursts, debris, HUD numbers) hold while the sim is paused in manual mode until ageFx(true) lets them age.
+    await page.evaluate('window.__TTE__.arena.ageFx(true)');
+    // Phaser caps each frame's delta at 16.7 ms, so the 640 ms pop needs ~40 frames however slow they are (about 12 s at the ~3 fps of a loaded
+    // PC's SwiftShader): poll the shock probe instead of waiting a fixed 2 s (the old wait left the pop and bursts drawn in the "after" shot).
+    await expect.poll(async () => { const sh = await page.evaluate<{ pops: number; rings: number } | undefined>('window.__TTE__.arena.shockFx()'); return sh ? sh.pops + sh.rings : 0; }, { timeout: 40_000 }).toBe(0);
+    await page.evaluate('window.__TTE__.arena.ageFx(false)');
+    expect((await page.evaluate<{ numbers: string[] }>('window.__TTE__.arena.fx()')).numbers, 'HUD damage numbers cleared').toEqual([]);
+    expect((await page.evaluate<{ pops: number; rings: number } | undefined>('window.__TTE__.arena.shockFx()'))?.pops ?? 0, 'white damage pops cleared').toBe(0);
     const after = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}-after.png` });
     expect(after.length).toBeGreaterThan(2000);
     await info.attach(`${c.name}-after`, { body: after, contentType: 'image/png' });
