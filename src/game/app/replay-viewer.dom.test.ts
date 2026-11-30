@@ -37,6 +37,7 @@ vi.mock('@core/lazy-index', () => ({
 }));
 
 import { replayViewerScreen, type ViewerDeps } from './replay-viewer';
+import { MAX_LINK_LENGTH, encodeShareText } from './replay-share';
 
 const flush = async (): Promise<void> => {
   for (let i = 0; i < 8; i++) await new Promise((r) => setTimeout(r, 0));
@@ -274,5 +275,54 @@ describe('replay viewer screen', () => {
     resolve([{ replay: replayOf() }] as never[]);
     await flush();
     expect(host.textContent).not.toContain('Recent');
+  });
+
+  describe('share link', () => {
+    const writes: string[] = [];
+    beforeEach(() => {
+      writes.length = 0;
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { writes.push(t); return Promise.resolve(); } }, configurable: true });
+    });
+
+    it('Copy replay link copies a #replay?t= link with the encoded text', async () => {
+      mount();
+      $('replayCopyLink').click();
+      expect($('replayStatus').textContent).toBe('Open a replay first.');
+      const json = JSON.stringify(replayOf(SIM_VERSION, 77));
+      await chooseFile(json);
+      $('replayCopyLink').click();
+      await flush();
+      expect($('replayStatus').textContent).toBe('Replay link copied.');
+      expect(writes[0]).toContain(`#replay?t=${encodeURIComponent(encodeShareText(json))}`);
+    });
+
+    it('over MAX_LINK_LENGTH copies plain text and says so', async () => {
+      mount();
+      const big = { ...replayOf(SIM_VERSION, 77), pad: 'x'.repeat(MAX_LINK_LENGTH) };
+      await chooseFile(JSON.stringify(big));
+      $('replayCopyLink').click();
+      await flush();
+      expect($('replayStatus').textContent).toBe('Replay too long for a link; replay text copied.');
+      expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
+      expect(writes[0]).not.toContain('#replay');
+    });
+
+    it('a damaged link shows the damaged message and opens nothing', async () => {
+      mount({ hash: () => `#replay?t=${encodeURIComponent('TTE-REPLAY1:!!!')}` });
+      await flush();
+      expect($('replayStatus').textContent).toBe('Replay text is damaged.');
+      expect(h.created).toHaveLength(0);
+    });
+
+    it('a valid link loads through parseReplayChecked on mount', async () => {
+      const parsed: string[] = [];
+      h.parse = (t) => { parsed.push(t); return { ok: true, value: JSON.parse(t) as unknown }; };
+      const json = JSON.stringify(replayOf(SIM_VERSION, 42));
+      mount({ hash: () => `#replay?t=${encodeURIComponent(encodeShareText(json))}` });
+      await flush();
+      expect(parsed).toEqual([json]);
+      expect(h.created).toHaveLength(1);
+      expect((h.created[0]?.launch.playback?.replay.header as { tickCount: number }).tickCount).toBe(42);
+    });
   });
 });
