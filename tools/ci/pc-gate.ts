@@ -19,6 +19,7 @@ import { renderJob, type JobSpec } from './pc-job';
 import { EMPTY_STATUS, decide, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
+import { addNotice } from './red-notices';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
@@ -134,6 +135,9 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     if (rc === 1 && failed.length === 0) failed = ['gate:commit'];
   }
   const next = finish({ ...s, state: s.state }, { now: d.now(), sha: s.sha ?? '', rc, failed });
+  if (next.state === 'red' && s.state !== 'red') {
+    try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
+  }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
   return { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, updatedAt: d.now().toISOString() };
 }
