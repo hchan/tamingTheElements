@@ -29,13 +29,18 @@ export const PNPM_RUN = ['corepack', 'pnpm', 'run'];
 export const CONCURRENT = ['lint', 'test'] as const;
 
 /** Async step runner: output is buffered (so concurrent steps never interleave). */
-export function runStepAsync(cwd: string, step: string, run: readonly string[] = PNPM_RUN, argv?: readonly string[]): { done: Promise<StepResult>; kill: () => void } {
+export function runStepAsync(cwd: string, step: string, run: readonly string[] = PNPM_RUN, argv?: readonly string[], onChunk?: (chunk: string) => void): { done: Promise<StepResult>; kill: () => void } {
   const t0 = Date.now();
   const cmd = argv ?? [...run, step];
   const child = spawn(cmd[0] as string, cmd.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'], detached: true, env: loadEnv() });
   const chunks: Buffer[] = [];
-  child.stdout.on('data', (d: Buffer) => chunks.push(d));
-  child.stderr.on('data', (d: Buffer) => chunks.push(d));
+  const take = (d: Buffer): void => {
+    chunks.push(d);
+    // Live tee (job log, per-step log file): a run killed mid-step still leaves its output behind.
+    try { onChunk?.(d.toString('utf8')); } catch { /* streaming is evidence only */ }
+  };
+  child.stdout.on('data', take);
+  child.stderr.on('data', take);
   let killed = false;
   const kill = (): void => {
     killed = true;
@@ -68,8 +73,9 @@ export async function runConcurrent(
   emit: (step: string, r: StepResult) => void,
   run: readonly string[] = PNPM_RUN,
   overrides: Readonly<Record<string, readonly string[]>> = {},
+  onChunk?: (step: string, chunk: string) => void,
 ): Promise<{ name: string; sec: number; code: number; tail: string }[]> {
-  const jobs = steps.map((s) => runStepAsync(cwd, s, run, overrides[s]));
+  const jobs = steps.map((s) => runStepAsync(cwd, s, run, overrides[s], onChunk ? (c) => onChunk(s, c) : undefined));
   let failFast = false;
   const settled = jobs.map((j) =>
     j.done.then((r) => {

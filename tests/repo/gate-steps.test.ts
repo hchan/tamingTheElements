@@ -95,3 +95,13 @@ describe('runStepAsync', () => {
     expect((await j.done).code).toBe(143);
   });
 });
+
+describe('runStepAsync live tee', () => {
+  it('hands each output chunk to onChunk as it arrives', async () => {
+    const seen: string[] = [];
+    const r = await runStepAsync(process.cwd(), 's', undefined, ['sh', '-c', 'echo one; echo two >&2'], (c) => seen.push(c)).done;
+    expect(r.code).toBe(0);
+    expect(seen.join('')).toContain('one');
+    expect(seen.join('')).toContain('two');
+  });
+});

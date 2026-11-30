@@ -17,7 +17,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
-import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLines, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLines, parseSummary, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
@@ -27,6 +27,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
 export const NOT_RUN_UNREACHABLE = 94;
 export const SUMMARY_FETCH = '.git/tte-gate/gate-summary.json';
+export const GATE_LOGS_FETCH = '.git/tte-gate/gate-logs';
 export const POLL_TIMEOUT_MS = 20_000;
 const LOCK = 'pc-gate-tick';
 
@@ -115,9 +116,9 @@ const describe = (s: StoredStatus): string =>
   `${s.failed.length > 0 ? ` failed ${s.failed.slice(0, 5).join(', ')}` : ''}${s.freeze.on ? ` FREEZE (${s.freeze.reason})` : ''}` +
   `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}`;
 
-/** Detail block for `status`: only while red; stage, exit code, cause, parsed lines, then the gpu:log command. */
+/** Detail block for `status`: the last non-green failure (red, not-run or a retry pending), never after a pass; stage, exit code, cause, parsed lines, then the gpu:log command. */
 export function detailLines(s: StoredStatus): string[] {
-  return s.state === 'red' ? failureLines(s.failure) : [];
+  return s.state === 'pass' ? [] : failureLines(s.failure);
 }
 
 const errText = (e: unknown): string => redact(e instanceof Error ? e.message : String(e));
@@ -140,26 +141,27 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   let failed: string[] = [];
   let failure: FailureInfo | null = null;
   let log = '';
-  if (rc === 0 || rc === 1) {
+  let summary: ReturnType<typeof parseSummary> = null;
+  if (rc !== undefined) {
     const dest = join(d.dir, 'pc-gate', s.jobId ?? rawId, 'out');
     try {
       await d.queue.fetch(rawId, dest);
       const f = join(dest, 'fetch', SUMMARY_FETCH);
-      if (existsSync(f)) failed = failedFromSummary(readFileSync(f, 'utf8'));
+      if (existsSync(f)) { const t = readFileSync(f, 'utf8'); failed = failedFromSummary(t); summary = parseSummary(t); }
       const lg = join(dest, 'output.log');
       if (existsSync(lg)) log = readFileSync(lg, 'utf8');
     } catch (e) {
       d.out(`pc-gate: could not fetch results (${errText(e)})\n`);
     }
     if (rc === 1 && failed.length === 0) failed = ['gate:commit'];
-    if (rc === 1) failure = analyzeFailure(log, rc, failed[0] ?? null, rawId, redact);
+    if (rc !== 0) failure = analyzeFailure(log, rc, failed[0] ?? null, rawId, redact, summary);
   }
   const next = finish({ ...s, state: s.state }, { now: d.now(), sha: s.sha ?? '', rc, failed });
   if (next.state === 'red' && s.state !== 'red') {
     try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, ...(failure ? { detail: failureLines(failure) } : {}), redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 1 ? failure : rc === 0 ? null : s.failure, updatedAt: d.now().toISOString() };
+  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), updatedAt: d.now().toISOString() };
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
@@ -354,7 +356,7 @@ export function realPrepare(repo: string): Deps['prepare'] {
     try {
       const source = planSource(wt, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH], preflight: false,
+        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec);

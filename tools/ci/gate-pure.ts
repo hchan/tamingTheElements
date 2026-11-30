@@ -172,8 +172,24 @@ export type GateSummary = {
   node: string;
   platform: string;
   arch: string;
-  steps: { name: string; ok: boolean; sec: number; failingFiles: string[] }[];
+  steps: { name: string; ok: boolean; exit: number; sec: number; failingFiles: string[]; firstError: string }[];
+  /** False while the run is in progress (a summary left like this means the run died before finishing). */
+  complete: boolean;
+  /** Steps started but not finished when this was written. */
+  running: string[];
+  /** Free RAM (MB) and disk (GB) when written; -1 when unknown. */
+  freeRamMb: number;
+  freeDiskGb: number;
 };
+
+/** First line of a step's output tail that looks like a cause (error, FAIL, assertion), trimmed; '' when none. */
+export function firstErrorLine(tail: string): string {
+  for (const raw of tail.split('\n')) {
+    const l = raw.trim();
+    if (/\b(?:error|FAIL|AssertionError|ERR_|Cannot find)\b/.test(l)) return l.slice(0, 200);
+  }
+  return '';
+}
 
 /** Machine-readable per-step result of a gate:commit run (pure; the caller writes it to the tte-gate dir). */
 export function buildGateSummary(o: {
@@ -185,15 +201,22 @@ export function buildGateSummary(o: {
   node?: string;
   platform?: string;
   arch?: string;
+  complete?: boolean;
+  running?: readonly string[];
+  freeRamMb?: number;
+  freeDiskGb?: number;
 }): GateSummary {
   const steps = o.results.map((r) => ({
     name: r.name,
     ok: r.code === 0,
+    exit: r.code,
     sec: r.sec,
     failingFiles: r.code === 0 ? [] : failingFiles(o.tails?.[r.name] ?? ''),
+    firstError: r.code === 0 ? '' : firstErrorLine(o.tails?.[r.name] ?? ''),
   }));
-  return { schema: 1, pass: steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
-    node: o.node ?? process.version, platform: o.platform ?? process.platform, arch: o.arch ?? process.arch, steps };
+  return { schema: 1, pass: (o.complete ?? true) && steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
+    node: o.node ?? process.version, platform: o.platform ?? process.platform, arch: o.arch ?? process.arch, steps,
+    complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1 };
 }
 
 /** Base for the hourly gate:fast on a detached checkout: the first candidate (previous green hourly sha, then last green gate sha) that is a hex sha different from the sha under test; undefined means gate:fast uses HEAD~1. */

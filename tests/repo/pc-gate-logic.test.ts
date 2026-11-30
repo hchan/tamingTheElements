@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
+  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
 import { briefLine } from '../../tools/ci/red-notices';
@@ -176,5 +176,52 @@ describe('analyzeFailure', () => {
     const f = analyzeFailure(`${cut}src/b.ts(3,4): error TS2322: nope\n`, 1, 'typecheck', 'raw-9', id);
     expect(failureLines(f)).toEqual(['stage typecheck exit 1: log ended without a vitest summary', '  src/b.ts(3,4): error TS2322: nope', '  full log: pnpm gpu:log raw-9']);
     expect(failureLines(null)).toEqual([]);
+  });
+});
+
+describe('empty-log and died-before-summary reports', () => {
+  const id = (s: string): string => s;
+  const header = 'PC gate job raw-20261130-022525-unit-f515b2\nqueued behind unknown\n';
+  it('header-only log: prints the no-test-lines message, the log tail and the gpu:log command', () => {
+    const f = analyzeFailure(header, 1, 'test', 'raw-1', id);
+    const lines = failureLines(f);
+    expect(lines).toContain(`  ${NO_TEST_LINES}`);
+    expect(lines).toContain('  | queued behind unknown');
+    expect(lines[lines.length - 1]).toBe('  full log: pnpm gpu:log raw-1');
+  });
+  it('a completely empty log says so', () => {
+    expect(failureLines(analyzeFailure('', 1, 'test', 'raw-2', id))).toContain('  | (log is empty)');
+  });
+  it('prints at most 20 tail lines', () => {
+    const log = Array.from({ length: 50 }, (_, i) => `line ${String(i)}`).join('\n');
+    const shown = failureLines(analyzeFailure(log, 1, null, null, id)).filter((l) => l.startsWith('  | '));
+    expect(shown).toHaveLength(20);
+    expect(shown[19]).toBe('  | line 49');
+  });
+  it('redacts the tail', () => {
+    const f = analyzeFailure('secret-host here\n', 1, null, null, (s) => s.replace('secret-host', '<pc>'));
+    expect(failureLines(f).join('\n')).not.toContain('secret-host');
+  });
+  it('an in-progress summary (complete:false) is "died before summary" with stage, exit hint, RAM and disk', () => {
+    const summary = parseSummary(JSON.stringify({ complete: false, running: ['lint', 'test'], freeRamMb: 812, freeDiskGb: 40, steps: [{ name: 'typecheck', ok: true, exit: 0, sec: 9.5 }] }));
+    const f = analyzeFailure(header, 124, 'test', 'raw-3', id, summary);
+    expect(f.cause).toBe(`${CAUSE_DIED_BEFORE_SUMMARY} (running: lint+test)`);
+    const text = failureLines(f).join('\n');
+    expect(text).toContain('timeout (hard limit), free RAM 812 MB, free disk 40 GB');
+    expect(text).toContain('stages: typecheck ok 9.5 s');
+  });
+  it('no summary at all and no parsable lines: died before summary', () => {
+    expect(analyzeFailure(header, 1, null, null, id).cause).toContain(CAUSE_DIED_BEFORE_SUMMARY);
+  });
+  it('a complete summary shows per-stage timing and each failing stage first error', () => {
+    const summary = parseSummary(JSON.stringify({ complete: true, freeRamMb: 1, freeDiskGb: 1, steps: [{ name: 'lint', ok: true, exit: 0, sec: 3 }, { name: 'test', ok: false, exit: 1, sec: 70, firstError: 'AssertionError: x', failingFiles: ['tests/a.test.ts'] }] }));
+    const lines = failureLines(analyzeFailure(header, 1, 'test', 'raw-4', id, summary));
+    expect(lines).toContain('  stages: lint ok 3 s; test FAIL exit 1 70 s');
+    expect(lines).toContain('  test: AssertionError: x');
+    expect(lines.join('\n')).not.toContain(NO_TEST_LINES);
+  });
+  it('parseSummary: null on junk, old summaries count as complete', () => {
+    expect(parseSummary('nope')).toBeNull();
+    expect(parseSummary('{"steps":[]}')?.complete).toBe(true);
   });
 });
