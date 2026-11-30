@@ -14,10 +14,10 @@ Re-audit of the presentation side of [crowd-control-animations](../done/crowd-co
 | iceBlast slow (6), superSlow (9) | `status.ts` | CC `drag` gait, ring | none | - |
 | superSpeed (7) | `status.ts` | ring, loop | none | - |
 | superArmour (8) | `status.ts` | stronger guard shell (dot-hot slice) | no ring; shell shape only | S |
-| dazed (10) | `arcade/cc.ts` | ring, orbiting motes, sway | none known; real-game screenshot owed | S |
-| iced (11) | `arcade/cc.ts` | frost crust, frozen pose, crack release | none known; screenshot owed | S |
-| downed (12) | `arcade/cc.ts` | fall, lie, rise | none known; screenshot owed | S |
-| silenced (13) | `arcade/cc.ts` | muffled mark over head (hero not held) | cue is small; no audio cue | S |
+| dazed (10) | `arcade/cc.ts` | ring, orbiting motes, sway | none known; verified 2026-11-29, shot `cc-dazed` (two yellow motes orbit, ring at feet, no hero tint) | S |
+| iced (11) | `arcade/cc.ts` | frost crust, frozen pose, crack release | none known; verified 2026-11-29, shot `cc-iced` (frost crust and blue-grey hero tint; release not shot) | S |
+| downed (12) | `arcade/cc.ts` | fall, lie, rise | none known; verified 2026-11-29, shot `cc-iced` (frost crust and blue-grey hero tint; release not shot) | S |
+| silenced (13) | `arcade/cc.ts` | muffled mark over head (hero not held) | cue is small; no audio cue; shot `cc-silenced` 2026-11-29: no-entry mark over the head, hero faintly pale, no other tint | S |
 | ccWard (14) | `arcade/cc.ts` | hidden by design | players cannot see diminishing returns or immunity | S |
 | kindled (15) | `arcade/cc.ts` | caster cue coded, unreachable: `sim/view.ts:415` hides it | expose in view, see [kindled-prime-view-exposure](kindled-prime-view-exposure.md) | S |
 | thorns (16) | `status.ts` | loop (dot-hot slice) | none known | - |
@@ -31,5 +31,5 @@ Re-audit of the presentation side of [crowd-control-animations](../done/crowd-co
 ## Findings
 
 - Every existing status now has a distinct in-world look except the hidden pair (14, 15). The one real presentation gap is the kindled prime cue, blocked by a view-exposure line, not by art.
-- The remaining owed items are verification: real-game screenshots for dazed, iced, downed, silenced (visual-work rule) and a check that the pose layer wires hero sprite tint on each.
+- The remaining owed items are verification: real-game screenshots for dazed, iced, downed, silenced (visual-work rule) and a check that the pose layer wires hero sprite tint on each. Done 2026-11-29 (PC run, `tests/e2e/cc-fx-shot.spec.ts`, 7 passed): `cc-dazed`, `cc-iced`, `cc-downed`, `cc-silenced`, `cc-downed-rise-mid` viewed against `cc-baseline`; only iced carries a visible hero tint, the other poses use shape or overlay cues. No new defect.
 - The big open slice is the sim half (new CC abilities), which queues behind other sim work.
