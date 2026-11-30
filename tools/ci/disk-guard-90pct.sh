@@ -21,5 +21,5 @@ else
   exit 0
 fi
 echo "disk ${USED}% used (start ${MAX}%, stop under ${STOP}%): cleaning"
-sh "$D/rm-merged-worktrees.sh" "${DISK_GUARD_REPO:-$(cd "$D/../.." && pwd)}"
+sh "$D/rm-merged-worktrees.sh" --apply "${DISK_GUARD_REPO:-$(cd "$D/../.." && pwd)}"
 if [ -n "${DISK_GUARD_TICK_CMD:-}" ]; then sh -c "$DISK_GUARD_TICK_CMD"; else sh "$D/disk-guard-tick.sh"; fi
