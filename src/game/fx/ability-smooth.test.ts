@@ -5,6 +5,7 @@ import {
   SMOOTH_KIND,
   columnEnvelope,
   hurricaneSpin,
+  isRakeDef,
   lungeStretch,
   meleeFadeOut,
   meleeGrowIn,
@@ -38,6 +39,19 @@ describe('SMOOTH_KIND', () => {
     expect(smoothKindForDef(99999)).toBeUndefined();
     const plain = ALL_ABILITIES.findIndex((d) => !(d.sprite in SMOOTH_KIND));
     expect(smoothKindForDef(plain)).toBeUndefined();
+  });
+});
+
+describe('isRakeDef', () => {
+  it('is true only for the talonRake def', () => {
+    const rake = ALL_ABILITIES.findIndex((d) => d.sprite === 'talonRake');
+    expect(rake).toBeGreaterThanOrEqual(0);
+    expect(isRakeDef(rake)).toBe(true);
+    const other = ALL_ABILITIES.findIndex((d) => d.sprite !== 'talonRake');
+    expect(isRakeDef(other)).toBe(false);
+  });
+  it('is false for invalid indices', () => {
+    for (const i of [-1, 1.5, Number.NaN, 99999]) expect(isRakeDef(i), String(i)).toBe(false);
   });
 });
 
