@@ -8,9 +8,10 @@ import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
 import { isTestFile } from './redmain-fix-logic';
+import { EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
-export const EXIT_MERGE_LOCKED = 6;
+export { EXIT_MERGE_LOCKED };
 
 export function lockRootFor(gitCommonDir: string): string {
   return join(gitCommonDir, 'tte-locks');
@@ -88,7 +89,7 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   return steps;
 }
 
-export const EXIT_INVALID_JSON = 10;
+export { EXIT_INVALID_JSON };
 
 /** Changed JSON ledgers the cheap check must parse: tools/ci/*.json and tests/fixtures/** /*.json. */
 export const isCheckedJsonPath = (p: string): boolean => /^tools\/ci\/[^/]+\.json$/.test(p) || /^tests\/fixtures\/.+\.json$/.test(p);
@@ -151,7 +152,7 @@ export async function waitForLoad(deps: LoadWaitDeps, cap = CHEAP_CHECK_LOAD_CAP
 }
 
 /** Exit code when the cheap check failed on the merge but passes on the pre-merge parent: the merge was undone (`git reset --hard`). */
-export const EXIT_NEW_RED = 7;
+export { EXIT_NEW_RED };
 
 export interface RedVerdict {
   action: 'revert' | 'keep';
@@ -247,7 +248,7 @@ export function orderQueue(items: readonly QueueItem[]): QueueItem[] {
 
 /** Most first-parent commits main may be ahead of a branch's fork point before merge:queue refuses it (override: --allow-stale). */
 export const MAX_FORK_BEHIND = 20;
-export const EXIT_STALE_FORK = 8;
+export { EXIT_STALE_FORK };
 
 /** First-parent commits on `into` (default HEAD) that the branch does not contain; merges count once, not their side commits. */
 export function forkBehind(branch: string, cwd: string, into = 'HEAD'): number {
@@ -314,7 +315,7 @@ export function preexistingVerdict(i: { merged: readonly string[]; parent: reado
   return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
 }
 
-export const EXIT_DELETED_TESTS = 9;
+export { EXIT_DELETED_TESTS };
 const DELETE_OK = /split|delete|remove|drop|move/i;
 
 /** Refusal text when the branch deletes test files and its tip subject does not say split, delete, remove, drop or move; else undefined. */

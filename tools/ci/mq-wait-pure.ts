@@ -2,7 +2,7 @@
  * Pure helper for `mq-add.ts --wait`: scans the serial runner's log (~/claudetmp/mq-runner.log, stdout of
  * tools/ci/mq-runner.ts) for the result line of one branch, polling until it appears or a timeout passes.
  */
-import { EXIT_INVALID_JSON } from './merge-queue-pure';
+import { EXIT_NOT_RUN, rcEntry } from './mq-rc';
 import { RUNNER_LOG } from './mq-runner-pure';
 
 export { RUNNER_LOG };
@@ -11,7 +11,7 @@ export const DEFAULT_WAIT_MIN = 15;
 /** Exit code when the wait times out (as coreutils `timeout`). */
 export const EXIT_WAIT_TIMEOUT = 124;
 /** Exit code when the runner skipped the branch (0 ahead or missing). */
-export const EXIT_WAIT_SKIPPED = 3;
+export const EXIT_WAIT_SKIPPED = EXIT_NOT_RUN;
 
 export interface WaitResult { rc: number; line: string }
 
@@ -27,13 +27,7 @@ export function findResult(log: string, branch: string): WaitResult | undefined 
 
 /** Plain meaning of a runner rc. */
 export function rcMeaning(rc: number): string {
-  if (rc === 0) return 'merged';
-  if (rc === 4) return 'conflict';
-  if (rc === 8) return 'behind main';
-  if (rc === 9) return 'conflict markers';
-  if (rc === EXIT_INVALID_JSON) return 'invalid JSON (main reset)';
-  if (rc === EXIT_WAIT_SKIPPED) return 'skipped (0 ahead or missing)';
-  return 'not merged';
+  return rcEntry(rc)?.meaning ?? 'not merged';
 }
 
 /** One print line for a runner result, or the timeout note when the runner is not done. */

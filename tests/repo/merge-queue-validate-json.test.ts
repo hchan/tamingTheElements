@@ -1,8 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { EXIT_INVALID_JSON, invalidJsonFiles, isCheckedJsonPath, jsonFilesToCheck } from '../../tools/ci/merge-queue-pure';
 import { resolveBrief } from '../../tools/ci/mq-runner-pure';
+import { RC_TABLE } from '../../tools/ci/mq-rc';
 import { rcMeaning } from '../../tools/ci/mq-wait-pure';
 
 describe('exit 10 wiring', () => {
@@ -14,13 +13,9 @@ describe('exit 10 wiring', () => {
     expect(rcMeaning(EXIT_INVALID_JSON)).toBe('invalid JSON (main reset)');
   });
   it('EXIT_INVALID_JSON differs from every other EXIT_* constant', () => {
-    const vals: number[] = [];
-    for (const f of ['merge-queue-pure.ts', 'merge-queue.ts', 'mq-markers.ts']) {
-      const text = readFileSync(join('tools/ci', f), 'utf8');
-      for (const m of text.matchAll(/export const (EXIT_\w+) = (\d+);/g)) if (m[1] !== 'EXIT_INVALID_JSON') vals.push(Number(m[2]));
-    }
-    expect(vals.length).toBeGreaterThan(3);
-    expect(vals).not.toContain(EXIT_INVALID_JSON);
+    const others = RC_TABLE.filter((e) => e.name !== 'EXIT_INVALID_JSON').map((e) => e.code);
+    expect(others.length).toBeGreaterThan(3);
+    expect(others).not.toContain(EXIT_INVALID_JSON);
   });
 });
 

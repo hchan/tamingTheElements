@@ -64,6 +64,6 @@ describe('merge:queue refuses to land conflict markers', () => {
     const src = readFileSync('tools/ci/merge-queue.ts', 'utf8');
     const i = src.indexOf('conflict markers found');
     expect(src.slice(i, i + 400)).toContain("git(['reset', '--hard', pre])");
-    expect(src.slice(i, i + 600)).toMatch(/return 5;/);
+    expect(src.slice(i, i + 600)).toMatch(/return EXIT_MARKERS;/);
   });
 });

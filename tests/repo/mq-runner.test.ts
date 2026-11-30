@@ -24,15 +24,15 @@ describe('mq-runner resolve brief', () => {
       expect(t).toContain(`rc ${String(rc)}`);
     }
   });
-  it('writes a brief for rc 9 naming the marker location', () => {
-    const t = resolveBrief('wt/x', 'Do x (x)', 9, '', 'src/a.ts:12');
+  it('writes a brief for rc 5 naming the marker location', () => {
+    const t = resolveBrief('wt/x', 'Do x (x)', 5, '', 'src/a.ts:12');
     expect(parseReady(t).map((r) => r.slug)).toEqual([briefSlug('wt/x')]);
-    expect(t).toContain('rc 9');
+    expect(t).toContain('rc 5');
     expect(t).toContain('conflict markers');
     expect(t).toContain('src/a.ts:12');
   });
   it('writes nothing for other codes or when already listed', () => {
-    for (const rc of [0, 1, 5, 6]) expect(resolveBrief('b', 's', rc, '')).toBe('');
+    for (const rc of [0, 1, 6, 9]) expect(resolveBrief('b', 's', rc, '')).toBe('');
     expect(resolveBrief('b', 's', 4, resolveBrief('b', 's', 4, ''))).toBe('');
   });
 });

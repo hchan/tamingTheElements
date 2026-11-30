@@ -12,6 +12,7 @@ import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
 import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -100,7 +101,7 @@ export function parseArgs(argv: readonly string[]): Args | undefined {
   return { branch: pos[0] as string, subject: pos[1] as string, cleanup, keepWorktree, timeoutSec, fix, allowStale };
 }
 
-export const EXIT_HEAD_NOT_MAIN = 7;
+export { EXIT_HEAD_NOT_MAIN };
 
 /** Refusal text when the checkout the queue merges into is not on `main` (undefined when fine; `head` is empty when detached). */
 export function headNotMainMessage(head: string): string | undefined {
@@ -118,7 +119,7 @@ async function main(): Promise<number> {
     const branch = process.argv[si + 1];
     if (!branch) {
       console.error('usage: pnpm merge:queue --status <branch>');
-      return 2;
+      return EXIT_USAGE_RC;
     }
     const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');
     const dir = resolve(homedir(), 'claudetmp');
@@ -129,7 +130,7 @@ async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
     console.error('usage: pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
-    return 2;
+    return EXIT_USAGE_RC;
   }
   const headMsg = headNotMainMessage(spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim());
   if (headMsg) {
@@ -204,7 +205,7 @@ async function mergeLocked(args: Args): Promise<number> {
   while (gateOnMain(pgrep())) {
     if (Date.now() - t0 > args.timeoutSec * 1000) {
       console.error('merge:queue: a gate holds main; timed out');
-      return 3;
+      return EXIT_GATE_TIMEOUT;
     }
     await sleep(15000);
   }
@@ -224,7 +225,7 @@ async function mergeLocked(args: Args): Promise<number> {
         if (bad.length) {
           spawnSync('git', ['merge', '--abort']);
           console.error(`merge:queue: ideas-only union would contain conflict markers (a side already has them): ${bad.join(', ')}; merge aborted, nothing landed`);
-          return 5;
+          return EXIT_MARKERS;
         }
         for (const u of unions) {
           writeFileSync(u.f, u.text);
@@ -240,7 +241,7 @@ async function mergeLocked(args: Args): Promise<number> {
     if (hard.length || files.length === 0 || resolved.some((r) => r.t === undefined)) {
       spawnSync('git', ['merge', '--abort']);
       console.error(`merge:queue: merge aborted; conflicts in: ${files.join(', ') || '(none listed)'}\n${m.stderr}`);
-      return 4;
+      return EXIT_CONFLICT;
     }
     for (const r of resolved) {
       writeFileSync(r.f, r.t as string);
@@ -275,7 +276,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
       git(['reset', '--hard', pre]); // refuse to land: main goes back to the pre-merge sha, the branch is kept
       console.error(`merge:queue: reset main to ${pre}; ${args.branch} not merged`);
     }
-    return 5;
+    return EXIT_MARKERS;
   }
   const badJson = invalidJsonFiles(jsonFilesToCheck(changed, existsSync).map((path) => ({ path, text: readFileSync(path, 'utf8') })));
   if (badJson.length) {
