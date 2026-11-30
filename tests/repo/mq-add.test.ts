@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { skipLine } from '../../tools/ci/mq-runner-pure';
 import { findResult, waitForResult } from '../../tools/ci/mq-wait-pure';
-import { EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+import { EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, EXIT_LINT, EXIT_NOTE_ONLY, EXIT_NO_COMMITS, EXIT_SCRATCH, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
 const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
@@ -12,9 +12,9 @@ const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps
 const args = (argv: string[]): MqAddArgs => parseMqArgs(argv) as MqAddArgs;
 
 describe('mq-add', () => {
-  it('refuses a branch 0 commits ahead of main with rc 3', () => {
+  it('refuses a branch 0 commits ahead of main with rc 69', () => {
     const { d, calls, out } = mk(0, [], 0);
-    expect(mqAdd(args(['b', 's']), d)).toBe(3);
+    expect(mqAdd(args(['b', 's']), d)).toBe(EXIT_NO_COMMITS);
     expect(calls).toEqual([]);
     expect(out).toEqual([skipLine('b'), 'refused b: 0 commits ahead of main, commit first']);
   });
@@ -31,7 +31,7 @@ describe('mq-add', () => {
   });
   it('refuses .scratch files without queueing', () => {
     const { d, calls, out } = mk(0, ['.scratch/wp/notes.md']);
-    expect(mqAdd(args(['b', 's']), d)).toBe(2);
+    expect(mqAdd(args(['b', 's']), d)).toBe(EXIT_SCRATCH);
     expect(calls).toEqual([]);
     expect(out[0]).toContain('refused');
   });
@@ -47,9 +47,9 @@ describe('mq-add', () => {
     expect(out).toContain('rc 6');
     expect(calls).toHaveLength(1);
   });
-  it('refuses a branch whose changed files fail eslint with rc 4', () => {
+  it('refuses a branch whose changed files fail eslint with rc 70', () => {
     const { d, calls, out } = mk(0, ['tools/ci/x.ts'], 1, 1);
-    expect(mqAdd(args(['b', 's']), d)).toBe(4);
+    expect(mqAdd(args(['b', 's']), d)).toBe(EXIT_LINT);
     expect(calls).toEqual([]);
     expect(out[0]).toContain('eslint failed');
   });
@@ -58,9 +58,9 @@ describe('mq-add', () => {
     expect(mqAdd(args(['b', 's']), d)).toBe(0);
     expect(calls[0]?.[0]).toBe('merge:queue');
   });
-  it('refuses a note-only diff on closed ideas with rc 5 unless overridden', () => {
+  it('refuses a note-only diff on closed ideas with rc 71 unless overridden', () => {
     const m = mk(0, ['ideas/done/foo.md']);
-    expect(mqAdd(args(['b', 's']), m.d)).toBe(5);
+    expect(mqAdd(args(['b', 's']), m.d)).toBe(EXIT_NOTE_ONLY);
     expect(m.calls).toEqual([]);
     expect(m.out[0]).toContain('ideas/done/foo.md');
     expect(mqAdd(args(['b', 's', '--allow-note-only']), mk(0, ['ideas/done/foo.md']).d)).toBe(0);

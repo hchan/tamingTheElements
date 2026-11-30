@@ -1,7 +1,9 @@
+import { MQ_ADD_IDEAS_CHECK } from './mq-rc';
+
 /** Pure helpers for mq-add's idea-only branch check: such branches run the ideas tests before queueing. */
 export const IDEAS_TESTS = ['tests/repo/ideas-queue.test.ts', 'tests/repo/ideas-links.test.ts'] as const;
 /** Refused: an idea-only branch fails the ideas tests (would fail at merge time). */
-export const EXIT_IDEAS_CHECK = 67;
+export const EXIT_IDEAS_CHECK = MQ_ADD_IDEAS_CHECK;
 
 /** True when every changed file is under ideas/ (and at least one file changed). */
 export const ideasOnly = (files: readonly string[]): boolean => files.length > 0 && files.every((f) => f.startsWith('ideas/'));

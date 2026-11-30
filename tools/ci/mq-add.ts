@@ -2,11 +2,11 @@
  * Merge-queue add helper: `pnpm exec tsx tools/ci/mq-add.ts <branch> "<subject>" [--slug <slug>] [--files a,b] [--fix] [--keep-worktree]`.
  * Prints `queued <branch>`, runs `pnpm merge:queue`, prints `rc <n>`, and on rc 0 releases the pool claim
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
- * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from the merge:queue table in tools/ci/mq-rc.ts);
+ * `.scratch/` (in `--files` or in the branch diff) are refused with rc 68 before anything is queued; a branch with 0 commits ahead of main is refused with rc 69 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from the merge:queue table in tools/ci/mq-rc.ts);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
- * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
- * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 6, and a branch whose `tests/` files overlap another queued branch is refused with rc 6 too; `--allow-dup` overrides both.
- * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
+ * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main, runner table in mq-rc.ts; mq-add's own refusals are 64-72, constants MQ_ADD_*; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
+ * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 72, and a branch whose `tests/` files overlap another queued branch is refused with rc 72 too; `--allow-dup` overrides both.
+ * eslint runs on the changed lintable files and a non-zero exit refuses with rc 70; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 71 unless `--allow-note-only`.
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -15,19 +15,20 @@ import { join } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
+import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_USAGE } from './mq-rc';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
-export const EXIT_SCRATCH = 2;
-export const EXIT_USAGE = 64;
-export const EXIT_NO_COMMITS = 3;
-export const EXIT_LINT = 4;
-export const EXIT_NOTE_ONLY = 5;
-export const EXIT_DUPLICATE = 6;
+export const EXIT_SCRATCH = MQ_ADD_SCRATCH;
+export const EXIT_USAGE = MQ_ADD_USAGE;
+export const EXIT_NO_COMMITS = MQ_ADD_NO_COMMITS;
+export const EXIT_LINT = MQ_ADD_LINT;
+export const EXIT_NOTE_ONLY = MQ_ADD_NOTE_ONLY;
+export const EXIT_DUPLICATE = MQ_ADD_DUPLICATE;
 /** Main checkout is not on main; distinct from the merge:queue table in tools/ci/mq-rc.ts and the runner log rcs. */
-export const EXIT_HEAD_NOT_MAIN = 65;
+export const EXIT_HEAD_NOT_MAIN = MQ_ADD_HEAD_NOT_MAIN;
 /** Every changed file is already byte-identical on main. */
-export const EXIT_IDENTICAL = 66;
+export const EXIT_IDENTICAL = MQ_ADD_IDENTICAL;
 
 export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number; allowDup: boolean }
 
