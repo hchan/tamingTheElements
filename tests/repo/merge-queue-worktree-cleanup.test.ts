@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseArgs, worktreeBusy } from '../../tools/ci/merge-queue';
-import { cleanupPlan } from '../../tools/ci/merge-queue-pure';
+import { busyFromLsof, cleanupPlan } from '../../tools/ci/merge-queue-pure';
 
 const base = { keepWorktree: false, path: '/r/.claude/worktrees/b', cwd: '/r', statusLines: [] as string[] };
 
@@ -24,6 +24,11 @@ describe('merge:queue removes the merged worktree by default', () => {
     expect(worktreeBusy('/r/.claude/worktrees/b', () => out)).toBe(true);
     expect(worktreeBusy('/r/.claude/worktrees/c', () => out)).toBe(false);
     expect(worktreeBusy('/r/.claude/worktrees/bb', () => 'n/r/.claude/worktrees/b\n')).toBe(false);
+  });
+  it('busyFromLsof: busy cwd, unrelated path, near-match path', () => {
+    expect(busyFromLsof('p1\nn/r/wt-a\np2\nn/r/wt-a/src\n', '/r/wt-a')).toBe(true);
+    expect(busyFromLsof('p1\nn/r/other\n', '/r/wt-a')).toBe(false);
+    expect(busyFromLsof('p1\nn/r/wt-ab\np2\nn/r/wt-ab/src\n', '/r/wt-a')).toBe(false);
   });
   it('parses --keep-worktree', () => {
     expect(parseArgs(['b', 's'])).toMatchObject({ keepWorktree: false });
