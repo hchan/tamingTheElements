@@ -305,11 +305,12 @@ export function reconcileStatus(s: NightlyStatus, results: Results | undefined):
   if (sum(s.failed) >= total || s.failed.some((t) => t.times !== undefined)) return s;
   if (results) {
     const rebuilt = dedupeByTitle(results.failed);
-    const has = (l: readonly TestRef[], t: TestRef): boolean => l.some((r) => r.file === t.file && r.title === t.title);
-    if (sum(rebuilt) === total && s.failed.every((t) => has(rebuilt, t))) {
-      const timesOf = (t: TestRef): number | undefined => rebuilt.find((r) => r.file === t.file && r.title === t.title)?.times;
-      const withTimes = (l: readonly TestRef[]): TestRef[] => l.map((t) => { const n = timesOf(t); return n ? { ...t, times: n } : t; });
-      return { ...s, failed: [...withTimes(s.failed), ...rebuilt.filter((t) => !has(s.failed, t))], unrecorded: withTimes(s.unrecorded) };
+    // Older statuses stored the bare spec title; parseResults now keeps the describe path ("viewport 800x600 > title"),
+    // so one old entry can stand for several rebuilt ones. Match by equality or by a "> title" suffix.
+    const same = (old: TestRef, t: TestRef): boolean => old.file === t.file && (old.title === t.title || t.title.endsWith(` > ${old.title}`));
+    if (sum(rebuilt) === total && s.failed.every((o) => rebuilt.some((t) => same(o, t)))) {
+      const unrecorded = rebuilt.filter((t) => s.unrecorded.some((o) => same(o, t)));
+      return { ...s, failed: rebuilt, unrecorded };
     }
     return s;
   }

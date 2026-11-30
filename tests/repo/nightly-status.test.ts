@@ -267,6 +267,16 @@ describe('old status without times (9 counted, 2 listed)', () => {
     expect(text(s)).not.toContain('WARNING');
     expect(text(s)).toContain('fits (x8)');
   });
+  it('lists all 9 failures when the old status stored bare titles but the results carry the describe path (viewport per test)', () => {
+    const vps = ['800x600', '1024x768', '1280x720', '1366x768', '1440x900', '1600x900', '1920x1080', '2560x1440'];
+    const full = [...vps.map((v) => ({ file: rep.file, title: `viewport ${v} > ${rep.title}` })), { ...w, title: w.title }];
+    const s = reconcileStatus(old(), { passed: 1, failed: full, flaky: [] });
+    expect(s.failed).toHaveLength(9);
+    expect(s.unrecorded).toHaveLength(9);
+    const t = text(s);
+    expect(t).not.toContain('WARNING');
+    for (const v of vps) expect(t).toContain(`viewport ${v} > fits`);
+  });
   it('says the counts include collapsed repeats when no results are present', () => {
     expect(text(reconcileStatus(old(), undefined))).toContain('counts include collapsed repeats from an older status');
     expect(text(reconcileStatus(old(), undefined))).not.toContain('incomplete');
