@@ -5,6 +5,10 @@ import { waitForArena } from './support/wait';
 // Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
 // and fade out of a fighter's way. The stage is forced by Curomo (water) calling its weather. Shots to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
+// Artifact shots are costly under PC load (60 s timeouts in page.screenshot), so take them only when SHOT_DIR is set.
+const shot = async (page: Page, name: string): Promise<void> => {
+  if (shotDir !== undefined) await page.screenshot({ path: `${shotDir}/${name}.png` });
+};
 const WEATHER = 1 << 14;
 const INTRO = 91;
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
@@ -20,7 +24,7 @@ const terrain = async (page: Page): Promise<Terrain> => {
   return t;
 };
 
-test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }, info) => {
+test('water stage: chips are solid plates under the fighters, and fade near a fighter', async ({ page }) => {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
@@ -49,8 +53,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   const shown = t.chips.filter((c) => c.alpha > 0);
   expect(shown.length).toBe(1); // chipOwner (qa-r112): one floor chip per arena, the rest stay hidden
   for (const c of shown) expect(c.alpha).toBeGreaterThanOrEqual(0.9);
-  const far = `${shotDir ?? info.outputDir}/water-chips-far.png`;
-  await page.screenshot({ path: far });
+  await shot(page, 'water-chips-far');
 
   // A fighter stepping onto the first chip makes it (and only the near ones) fade; the far chips stay solid.
   const first = shown[0];
@@ -60,7 +63,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   const c0 = t.chips[0];
   expect((c0?.alpha ?? 1) <= 0.25 || !t.bodies.some((b) => c0 !== undefined && meets(c0, b))).toBe(true);
   expect(Math.max(...t.chips.map((c) => c.alpha))).toBeGreaterThanOrEqual(0.9);
-  await page.screenshot({ path: `${shotDir ?? info.outputDir}/water-chips-near.png` });
+  await shot(page, 'water-chips-near');
 
   // Edges: both fighters at a wall (the pan camera eases there); every visible chip is whole inside the view.
   const wall = async (xs: [number, number], name: string): Promise<void> => {
@@ -73,7 +76,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
         expect(c.x + c.w).toBeLessThanOrEqual(w.view.x + w.view.w - 15);
       }
     }
-    await page.screenshot({ path: `${shotDir ?? info.outputDir}/${name}.png` });
+    await shot(page, name);
   };
   await wall([40, 200], 'water-chips-edge-left');
   await wall([1700, 1860], 'water-chips-edge-right');
@@ -91,7 +94,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
     if (i < 5) continue;
     for (const c of h.chips) expect(c.alpha <= 0.25 || !h.bodies.some((b) => meets(c, b))).toBe(true);
   }
-  await page.screenshot({ path: `${shotDir ?? info.outputDir}/water-chips-head.png` });
+  await shot(page, 'water-chips-head');
 });
 
 // QA r74 (CHIP-FADE-1): a chip must be opaque or hidden, never faint. The hint clock starts when the words first show (not under
