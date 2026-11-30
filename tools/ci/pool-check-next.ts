@@ -157,11 +157,11 @@ export function hasBlockedBy(text: string): boolean {
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
   return v !== undefined && v !== '' && v !== 'none' && v !== 'null' && v !== '-';
 }
-export interface NextPartition { shown: { slug: string; cls: IdeaClass }[]; hidden: Record<HideReason, number> }
+export interface NextPartition { shown: { slug: string; cls: IdeaClass; sim?: 'yes' | 'no' | 'unknown' }[]; hidden: Record<HideReason, number> }
 
 /** `--next` filter: hide done/ghost ideas, sim-class ideas while `simHold`, Archon and gems ideas (by slug), and art-class ideas. First matching reason counts. */
 export function partitionNext(
-  cands: readonly { slug: string; cls: IdeaClass; kind?: BlockerKind }[], isDone: (slug: string) => boolean, simHold: boolean,
+  cands: readonly { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: 'yes' | 'no' | 'unknown' }[], isDone: (slug: string) => boolean, simHold: boolean,
   isGated: (slug: string) => boolean = () => false,
   isBlocked: (slug: string) => boolean = () => false,
   showAll = false,
@@ -205,6 +205,14 @@ export function classifyIdea(text: string): IdeaClass {
   if (/^art:|\b(sprites?|contact sheet)\b/im.test(text)) return 'art';
   if (/^status:\s*epic\b/m.test(text) || /\bepics\/|\bepic\b/i.test(text)) return 'epic';
   return 'small';
+}
+
+/** Sim flag shown by `--next`: the `sim:` front matter line, else yes when the text mentions src/core, golden or SIM_VERSION, else unknown. */
+export type SimFlag = 'yes' | 'no' | 'unknown';
+export function simFlag(text: string): SimFlag {
+  const m = /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*(yes|no)\b/im.exec(text);
+  if (m) return m[1]!.toLowerCase() as 'yes' | 'no';
+  return TOUCHES_SIM.test(text) ? 'yes' : 'unknown';
 }
 
 /** True when a `finishedReason`/`shippedReason` answer means gated (not shipped). */
