@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { acquireLease, heartbeat, isReclaimable, releaseLease, verifyToken, type LeaseState } from '../../tools/ci/lease';
@@ -67,9 +67,42 @@ describe('lease files', () => {
     expect(heartbeat(a.lease, () => 5001)).toBe(false);
     expect((JSON.parse(readFileSync(b.lease.file, 'utf8')) as LeaseState).token).toBe(b.token);
   });
-  it('unreadable file is treated as held', () => {
+  it('unreadable file newer than the grace is held; an old one is reclaimed', () => {
     const d = dir();
-    writeFileSync(join(d, 'g.lease'), '{');
+    const f = join(d, 'g.lease');
+    writeFileSync(f, '');
     expect(acquireLease(d, 'g', o)).toBeNull();
+    const old = (Date.now() - 3_600_000) / 1000;
+    utimesSync(f, old, old);
+    const log: string[] = [];
+    expect(acquireLease(d, 'g', { ...o, log: (l) => log.push(l) })).not.toBeNull();
+    expect(log[0]).toMatch(/unreadable/);
+  });
+  it('a fresh lease replacing the stale one before the move is not clobbered', () => {
+    const d = dir();
+    const stale = must(acquireLease(d, 'g', { ...o, pid: 111, now: () => 1000 }));
+    let fresh = '';
+    const r = acquireLease(d, 'g', {
+      ...o, now: () => 1010, pidAlive: (p) => p !== 111,
+      beforeReclaim: () => {
+        unlinkSync(stale.lease.file);
+        fresh = must(acquireLease(d, 'g', { ...o, now: () => 1011, pidAlive: () => true })).token;
+      },
+    });
+    expect(r).toBeNull();
+    expect((JSON.parse(readFileSync(stale.lease.file, 'utf8')) as LeaseState).token).toBe(fresh);
+  });
+  it('release of a lease taken over keeps the new holder file', () => {
+    const d = dir();
+    const a = must(acquireLease(d, 'g', { ...o, now: () => 1000, pidAlive: () => true }));
+    const b = must(acquireLease(d, 'g', { ...o, now: () => 5000, pidAlive: () => true }));
+    expect(releaseLease(a.lease)).toBe(false);
+    expect((JSON.parse(readFileSync(b.lease.file, 'utf8')) as LeaseState).token).toBe(b.token);
+  });
+  it('heartbeat refuses past the hard deadline', () => {
+    const d = dir();
+    const a = must(acquireLease(d, 'g', { ttlHard: 500, heartbeatMs: 100, now: () => 1000 }));
+    expect(heartbeat(a.lease, () => 1499)).toBe(true);
+    expect(heartbeat(a.lease, () => 1500)).toBe(false);
   });
 });

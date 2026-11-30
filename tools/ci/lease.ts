@@ -5,7 +5,7 @@
  * name first, so two reclaimers cannot both delete a fresh lease. Heartbeat rewrites via temp file + rename.
  * Pure rules (isReclaimable, verifyToken) are separate from the fs functions.
  */
-import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
 
@@ -26,6 +26,8 @@ export interface LeaseOpts {
   pidAlive?: (pid: number) => boolean;
   /** Receives every reclaim decision (reason string). */
   log?: (line: string) => void;
+  /** Test seam: runs after the reclaim decision, before the lease file is moved aside. */
+  beforeReclaim?: () => void;
 }
 export interface Lease {
   file: string;
@@ -85,6 +87,32 @@ function tryCreate(file: string, state: LeaseState): boolean {
   return true;
 }
 
+/** Moves the lease file to a unique name (atomic: only one mover wins); null when it was already gone. */
+function takeAside(file: string): { grave: string; state: LeaseState | null } | null {
+  const grave = `${file}.aside.${process.pid}.${randomBytes(4).toString('hex')}`;
+  try {
+    renameSync(file, grave);
+  } catch {
+    return null;
+  }
+  return { grave, state: readState(grave) };
+}
+
+/** Puts a moved-aside file back. linkSync cannot overwrite, so a newer lease that appeared meanwhile is never clobbered. */
+function putBack(grave: string, file: string): void {
+  try { linkSync(grave, file); } catch { /* a newer lease exists, or the grave vanished */ }
+  try { unlinkSync(grave); } catch { /* already gone */ }
+}
+
+/** True while a file that cannot be parsed may still be mid-write by its creator. */
+function unreadableIsHeld(file: string, nowMs: number, heartbeatMs: number): boolean {
+  try {
+    return nowMs - statSync(file).mtimeMs <= STALE_HEARTBEATS * heartbeatMs;
+  } catch {
+    return false;
+  }
+}
+
 /** Returns the lease, or null when a live, non-reclaimable holder exists (or a racer won). */
 export function acquireLease(dir: string, name: string, opts: LeaseOpts): { token: string; lease: Lease } | null {
   const now = opts.now ?? Date.now;
@@ -99,37 +127,49 @@ export function acquireLease(dir: string, name: string, opts: LeaseOpts): { toke
     };
     if (tryCreate(file, state)) return { token: state.token, lease: { file, state } };
     const cur = readState(file);
-    // Unreadable file: a creator may be mid-write; treat as held.
-    if (!cur) return null;
-    const why = isReclaimable(cur, now(), alive);
-    if (!why) return null;
-    const grave = `${file}.reclaim.${process.pid}.${randomBytes(4).toString('hex')}`;
-    try {
-      renameSync(file, grave); // atomic: only one reclaimer moves it
-    } catch {
-      continue;
+    let why: string | null;
+    if (cur) {
+      why = isReclaimable(cur, now(), alive);
+    } else if (unreadableIsHeld(file, Date.now(), opts.heartbeatMs)) {
+      return null; // a creator may be between open and write
+    } else {
+      why = 'unreadable lease file past grace (creator crashed)';
     }
-    try { unlinkSync(grave); } catch { /* already gone */ }
-    opts.log?.(`lease ${name}: reclaimed from pid ${cur.pid}: ${why}`);
+    if (!why) return null;
+    opts.beforeReclaim?.();
+    const moved = takeAside(file);
+    if (!moved) continue; // someone else moved it; retry the create
+    if ((moved.state?.token ?? null) !== (cur?.token ?? null)) {
+      putBack(moved.grave, file); // we moved a different (fresh) lease than the stale one we judged
+      return null;
+    }
+    try { unlinkSync(moved.grave); } catch { /* already gone */ }
+    opts.log?.(`lease ${name}: reclaimed from ${cur ? `pid ${cur.pid}` : 'unreadable file'}: ${why}`);
   }
   return null;
 }
 
-/** Extends the lease; false (and no write) when the file now carries another token. */
+/** Extends the lease; false (and no write) when the file carries another token or the hard deadline has passed. */
 export function heartbeat(lease: Lease, now: () => number = Date.now): boolean {
   const cur = readState(lease.file);
   if (!cur || !verifyToken(cur, lease.state.token)) return false;
-  lease.state = { ...cur, heartbeatAt: now() };
+  const t = now();
+  if (t >= cur.deadlineAt) return false;
+  lease.state = { ...cur, heartbeatAt: t };
   const tmp = `${lease.file}.tmp.${process.pid}`;
   writeFileSync(tmp, JSON.stringify(lease.state));
   renameSync(tmp, lease.file);
   return true;
 }
 
-/** Removes the lease only when the stored token matches; false otherwise. */
+/** Removes the lease only when the stored token matches (checked on the moved file, so no check-then-unlink gap). */
 export function releaseLease(lease: Lease): boolean {
-  const cur = readState(lease.file);
-  if (!cur || !verifyToken(cur, lease.state.token)) return false;
-  try { unlinkSync(lease.file); } catch { return false; }
+  const moved = takeAside(lease.file);
+  if (!moved) return false;
+  if (!moved.state || !verifyToken(moved.state, lease.state.token)) {
+    putBack(moved.grave, lease.file);
+    return false;
+  }
+  try { unlinkSync(moved.grave); } catch { /* already gone */ }
   return true;
 }
