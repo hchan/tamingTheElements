@@ -1,5 +1,5 @@
 /**
- * Registers a running e2e router as a background job so .claude/hooks/stop-agent-pool.sh counts the waiting builder:
+ * Registers a running e2e router (or, with kind 'gate', a gate:fast/gate:commit run) as a background job so .claude/hooks/stop-agent-pool.sh counts the waiting builder:
  * `<lock root>/bgjobs/<name>.json` = {"worktree": "<abs path>", "pid": <n>}. Lock root: $TTE_LOCK_ROOT, else
  * `<git common dir>/tte-locks`. The file is removed on exit (normal, failure or signal-driven exit).
  */
@@ -14,16 +14,16 @@ export function lockRootOf(cwd: string, env: Record<string, string | undefined>)
   return out ? join(out, 'tte-locks') : undefined;
 }
 
-export function bgjobFile(lockRoot: string, cwd: string, pid: number): string {
-  return join(lockRoot, 'bgjobs', `${basename(cwd)}-e2e-${pid}.json`);
+export function bgjobFile(lockRoot: string, cwd: string, pid: number, kind = 'e2e'): string {
+  return join(lockRoot, 'bgjobs', `${basename(cwd)}-${kind}-${pid}.json`);
 }
 
 /** Writes the registration and returns the remover; never throws (a missing lock root just means no registration). */
-export function registerBgjob(cwd: string, pid: number, env: Record<string, string | undefined>): () => void {
+export function registerBgjob(cwd: string, pid: number, env: Record<string, string | undefined>, kind = 'e2e'): () => void {
   try {
     const root = lockRootOf(cwd, env);
     if (!root) return () => {};
-    const file = bgjobFile(root, cwd, pid);
+    const file = bgjobFile(root, cwd, pid, kind);
     mkdirSync(join(root, 'bgjobs'), { recursive: true });
     writeFileSync(file, `${JSON.stringify({ worktree: cwd, pid })}\n`);
     return () => rmSync(file, { force: true });

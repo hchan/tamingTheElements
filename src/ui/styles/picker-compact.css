@@ -64,8 +64,8 @@
 /* Laptop heights (QA r80/r81: the option rows pushed the Fire row behind the Fight bar). Pointer-fine only: smaller buttons and tiles. */
 @media (pointer: fine) and (min-width: 1001px) and (max-height: 820px) {
   #menu #arcadePick .heading {
-    margin-block: 0.15em;
-    font-size: 1.7em;
+    margin-block: 0.05em;
+    font-size: 1.4em;
   }
   #menu #arcadePick .pickScroll {
     padding-block: 4px 6px;
@@ -77,6 +77,15 @@
     min-height: 34px;
     padding: 2px 9px;
     font-size: 0.82em;
+  }
+  /* picker-bar-overshoot-remaining-11px (UNVERIFIED): the heading above (1.7em, 0.15em margins) cost the last 13 px at 1280x720. */
+  /* picker-bar-partner-slot-static (UNVERIFIED): the two-row option grid (8ff04072c) kept 36 px segments and pushed the 2v2 partner slot 33 px under the bar at 1280x720. */
+  #menu #arcadePick .vsOptGrid {
+    gap: 0 1em;
+  }
+  #menu #arcadePick .vsOptGrid .vsSegment {
+    min-height: 26px;
+    padding-block: 0;
   }
   #arcadePick .vsStage {
     gap: 0.5em;

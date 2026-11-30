@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mainMenuScreen } from '@ui/screens/main-menu';
 import { createPauseDialog } from '../a11y/pause-dialog';

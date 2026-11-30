@@ -255,7 +255,7 @@ test('a tab hidden for a few seconds mid-match still ends agreed on both pages',
     b.evaluate(`Object.defineProperty(document, 'hidden', { configurable: true, get: () => ${String(hidden)} }); document.dispatchEvent(new Event('visibilitychange'))`);
   await runTicks(a, 50);
   await setHidden(true);
-  await runTicks(a, 150); // estimate: well under the stall timeout
+  await runTicks(a, 75); // a stalls about 108 ticks after b hides (lockstep waits for b), so 150 is never reached (measured 2026-11-30: stuck at 300 from start 192); well under the stall timeout
   await setHidden(false);
   for (const p of [a, b]) await expect(p.locator('#quickAgain')).toBeVisible({ timeout: 90_000 });
   await expect.poll(() => results(rig).length, { timeout: 15_000, message: 'relay result events' }).toBeGreaterThan(0);

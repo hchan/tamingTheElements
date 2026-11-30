@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { EXIT_PACING, parseArgs } from '../../tools/ci/pool-check';
-import { claimWithWait, retryDelayMs, WAIT_CAP_MS } from '../../tools/ci/pool-claim-wait';
+import { claimWithWait, HEARTBEAT_MS, retryDelayMs, WAIT_CAP_MS } from '../../tools/ci/pool-claim-wait';
 
 describe('pool-claim-wait', () => {
   it('parses --wait', () => {
@@ -12,23 +12,22 @@ describe('pool-claim-wait', () => {
     expect(retryDelayMs('retry in 0 min')).toBe(60_000);
     expect(retryDelayMs('shared file X held by Y')).toBeUndefined();
   });
-  it('waits for the printed time on a fake clock, then claims', () => {
+  it('waits for the printed time (1 min) on a fake clock, then claims', () => {
     let clock = 0; const slept: number[] = [];
-    const attempt = () => (clock < 180_000 ? { code: EXIT_PACING, busy: 'launch pacing: x, retry in 3 min' } : { code: 0 });
+    const attempt = () => (clock < 60_000 ? { code: EXIT_PACING, busy: 'launch pacing: x, retry in 1 min' } : { code: 0 });
     const r = claimWithWait(attempt, (ms) => { slept.push(ms); clock += ms; }, EXIT_PACING);
     expect(r.code).toBe(0);
-    expect(slept).toEqual([180_000]);
-    expect(r.waitedMs).toBe(180_000);
+    expect(slept).toEqual([60_000]);
+    expect(r.waitedMs).toBe(60_000);
   });
-  it('gives up with exit 19 when the wait would pass the 6 min cap', () => {
+  it('caps the wait at 90 s by default and returns exit 19', () => {
     const slept: number[] = [];
     const r = claimWithWait(() => ({ code: EXIT_PACING, busy: 'launch pacing: x, retry in 9 min' }), (ms) => slept.push(ms), EXIT_PACING);
     expect(r.code).toBe(EXIT_PACING);
-    expect(slept).toEqual([]);
-    const r2 = claimWithWait(() => ({ code: EXIT_PACING, busy: 'launch pacing: x, retry in 4 min' }), (ms) => slept.push(ms), EXIT_PACING);
-    expect(r2.code).toBe(EXIT_PACING);
-    expect(slept).toEqual([240_000]);
-    expect(WAIT_CAP_MS).toBe(360_000);
+    expect(slept).toEqual([90_000]);
+    expect(r.waitedMs).toBe(90_000);
+    expect(WAIT_CAP_MS).toBe(90_000);
+    expect(HEARTBEAT_MS).toBe(30_000);
   });
   it('does not wait on other refusals', () => {
     const slept: number[] = [];

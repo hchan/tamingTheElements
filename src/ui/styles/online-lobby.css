@@ -14,6 +14,17 @@
   margin: 0;
   padding: 0;
   list-style: none;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+#menu .onlineLobby .onlineLobbyRow + .onlineLobbyRow {
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+#menu .onlineLobby .onlineLobbyJoining {
+  background: rgba(255, 255, 255, 0.08);
+}
+#menu .onlineLobby .onlineLobbyJoin:disabled {
+  opacity: 0.5;
 }
 #menu .onlineLobby .onlineLobbyRow {
   display: flex;
