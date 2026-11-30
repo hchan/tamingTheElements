@@ -334,6 +334,14 @@ export interface CleanupInput {
   cwd: string;
   /** `git status --porcelain` lines of the worktree. */
   statusLines: readonly string[];
+  /** A gate/vitest process has its cwd inside the worktree: keep it. */
+  busy?: boolean;
+}
+
+/** True when `lsof -d cwd -Fn` output (lines `n<path>`) has a process cwd at or below `path`. Pure. */
+export function busyFromLsof(out: string, path: string): boolean {
+  const root = path.replace(/\/+$/, '');
+  return out.split('\n').some((l) => l.startsWith('n') && (l.slice(1) === root || l.startsWith(`n${root}/`)));
 }
 export type CleanupPlan = { action: 'keep'; reason: string } | { action: 'remove'; archiveUntracked: boolean; reason: string };
 
@@ -342,6 +350,7 @@ export function cleanupPlan(i: CleanupInput): CleanupPlan {
   if (i.keepWorktree) return { action: 'keep', reason: '--keep-worktree' };
   if (!i.path) return { action: 'keep', reason: 'branch has no worktree' };
   if (i.path === i.cwd) return { action: 'keep', reason: 'it is the current checkout' };
+  if (i.busy) return { action: 'keep', reason: 'gate running' };
   const tracked = i.statusLines.filter((l) => l.trim() !== '' && !l.startsWith('??'));
   if (tracked.length > 0) return { action: 'keep', reason: `${String(tracked.length)} tracked edit(s) in the worktree` };
   const untracked = i.statusLines.some((l) => l.startsWith('??'));
