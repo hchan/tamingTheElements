@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
@@ -35,6 +35,14 @@ function setup() {
       git(p, 'add', 'f.txt');
       git(p, 'commit', '-q', '-m', name);
     }
+    // The script's idle() test is `find -mmin -IDLE_MIN`; with IDLE_MIN=0 BSD find still matches a file or directory
+    // touched moments ago (about 3 of 10 runs), so the fresh worktree looked busy and tier 1 skipped it. Backdate it.
+    const old = new Date(Date.now() - 10 * 60_000);
+    const age = (q: string): void => {
+      utimesSync(q, old, old);
+      for (const e of readdirSync(q, { withFileTypes: true })) if (e.isDirectory()) age(join(q, e.name)); else utimesSync(join(q, e.name), old, old);
+    };
+    age(p);
     return p;
   };
   const gitdir = (p: string): string => git(p, 'rev-parse', '--absolute-git-dir').trim();
