@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { diagnoseLine, notifyFile, runSlot } from '../../tools/ci/nightly-diagnose-slot';
+import type { FixStatus } from '../../tools/ci/nightly-fix-logic-types';
 import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
 
 const tmpl = readFileSync('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl', 'utf8');
@@ -24,11 +26,60 @@ describe('nightly launchd template', () => {
       expect(text).toContain('/b&amp;c');
       expect(text).not.toMatch(/\{\{/);
     }
-    expect(JOBS.map((j) => `${String(j.hour)}:${String(j.minute)}`)).toEqual(['23:0', '2:0', '9:0']);
+    expect(JOBS.map((j) => `${String(j.hour)}:${String(j.minute)}`)).toEqual(['23:0', '2:0', '5:0', '9:0']);
   });
   it('chains the 02:00 collect job into the fix loop', () => {
     expect(JOBS.find((j) => j.hour === 2)).toMatchObject({ script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix' });
     expect(JOBS.find((j) => j.hour === 9)).toMatchObject({ script: 'tools/ci/nightly-fix.ts', subcommand: 'report' });
+  });
+  it('has a 05:00 diagnose slot that logs to the notify file', () => {
+    expect(JOBS.find((j) => j.hour === 5)).toMatchObject({ script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', minute: 0 });
+    expect(notifyFile({ TTE_GATE_NOTIFY_FILE: '/n.log' }, '/h')).toBe('/n.log');
+    expect(notifyFile({}, '/h')).toBe('/h/claudetmp/nightly-diagnose.log');
+    expect(diagnoseLine(20, 'T')).toContain('NEEDS BUILDER BRIEF');
+    expect(diagnoseLine(21, 'T')).toContain('already marked');
+    expect(diagnoseLine(0, 'T')).toContain('ok');
+    expect(diagnoseLine(1, 'T')).toContain('exit 1');
+  });
+  describe('05:00 slot starts the fix loop itself on a red', () => {
+    const mk = (diag: number, fx: Partial<FixStatus> | undefined) => {
+      const calls: string[] = [];
+      const lines: string[] = [];
+      const marks: Record<string, unknown>[] = [];
+      const code = runSlot({
+        now: () => new Date('2026-12-01T05:00:00.000Z'),
+        diagnose: () => diag,
+        fix: () => (calls.push('fix'), fx?.pushed ? 0 : 1),
+        readFix: () => (fx ? ({ schema: 1, state: 'needs-human', sha: 'abc', finishedAt: '2026-12-01T06:00:00.000Z', pushed: false, results: [], blockers: [], ...fx }) : undefined),
+        notify: (l) => lines.push(l),
+        mark: (s) => marks.push(s),
+        fixLog: '/log',
+      });
+      return { calls, lines, marks, code };
+    };
+    it('runs the fix loop on exit 20, then notifies and marks when it stops red', () => {
+      const r = mk(20, { results: [{ file: 'a.spec.ts', title: 't', outcome: 'needs-human', rounds: 2, reason: 'no progress' }], blockers: ['hard stop'] });
+      expect(r.calls).toEqual(['fix']);
+      expect(r.code).toBe(1);
+      expect(r.lines.at(-1)).toMatch(/FIX LOOP STOPPED.*a\.spec\.ts "t".*no progress.*hard stop.*log \/log/);
+      expect(r.marks[0]).toMatchObject({ resolved: false, diagnoseExit: 20, state: 'needs-human' });
+    });
+    it('reports green when the loop pushed', () => {
+      const r = mk(20, { pushed: true, state: 'fixed-pushed' });
+      expect(r.code).toBe(0);
+      expect(r.lines.at(-1)).toContain('GREEN');
+      expect(r.marks[0]).toMatchObject({ resolved: true });
+    });
+    it('an old fix status does not count as tonight', () => {
+      const r = mk(20, { pushed: true, finishedAt: '2026-12-01T01:00:00.000Z' });
+      expect(r.code).not.toBe(0);
+      expect(r.marks[0]).toMatchObject({ resolved: false, state: 'no-status' });
+    });
+    it.each([0, 21])('does not start the loop on diagnose exit %i', (c) => {
+      const r = mk(c, undefined);
+      expect(r.calls).toEqual([]);
+      expect(r.marks).toEqual([]);
+    });
   });
   it('throws on an unfilled placeholder', () => {
     expect(() => render('{{NOPE}}', {})).toThrow(/unfilled/);

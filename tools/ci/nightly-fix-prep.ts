@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
 import { readStatus } from './nightly-e2e';
 import {
-  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures,
+  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
   GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
@@ -75,7 +75,8 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
     return 0;
   }
   const prior = readFixStatus(d.statusDir);
-  if (!dry && prior?.sha === st.sha && !prepOnlyFailure(prior)) {
+  const resumable = opts.resumeNight === true && prior !== undefined && !prior.pushed && !prior.pushedSha && d.now().getTime() - new Date(prior.finishedAt).getTime() < LOCK_STALE_MS;
+  if (!dry && prior?.sha === st.sha && !prepOnlyFailure(prior) && !resumable) {
     d.out(`nightly:fix: ${st.sha.slice(0, 7)} was already handled (see nightly:status)\n`);
     return 0;
   }

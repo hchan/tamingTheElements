@@ -1,0 +1,197 @@
+/**
+ * `pnpm nightly:diagnose`: when the night is NOT PUSHED, print a ready-to-launch builder brief and exit 20 ("needs fix"); exit 0 when fine;
+ * exit 21 when the night is NOT PUSHED but its brief was already launched (marker set), so later ticks do not relaunch it.
+ * A night is pushed when ANY of its status files (fix or push) says pushed:true or has a pushedSha. Otherwise it is NOT PUSHED when a status
+ * has pushed:false and there is something to push (main ahead of origin/main, or untestedLocal > 0), or when there is no status at all, it is
+ * past MISSED_PUSH_CHECK_HOUR (05:00 local) and origin/main (reflog) has not moved since the 02:00 slot while main is ahead.
+ * `--mark` writes the once-per-night marker (tte-gate/nightly-diagnose.json) after the tick launched the builder.
+ * Pure core below (no fs, git or clock); the CLI at the bottom is thin. Slots use local wall-clock time (setHours), so a DST change
+ * keeps the slot at 02:00 local.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
+import { redact } from './redact';
+
+export const EXIT_NEEDS_FIX = 20;
+export const EXIT_MARKED = 21;
+/** Local hour from which "origin/main unchanged since the 02:00 slot while main is ahead" counts as a missed push (owner 2026-11-30). */
+export const MISSED_PUSH_CHECK_HOUR = 5;
+export const PUSH_SLOT_HOUR = 2;
+/** A fix-loop lock older than the fix loop's own stale limit (LOCK_STALE_MS, 12 h, as acquireLock) is stale and no longer suppresses the alarm. */
+export const LOCK_MAX_AGE_MS = LOCK_STALE_MS;
+export const lockHeld = (mtimeMs: number | undefined, nowMs: number): boolean => mtimeMs !== undefined && nowMs - mtimeMs < LOCK_MAX_AGE_MS;
+
+export interface ResultLite {
+  readonly file?: string;
+  readonly title?: string;
+  readonly outcome?: string;
+  readonly reason?: string;
+  readonly errorTail?: readonly string[];
+}
+/** The parts of nightly-{fix,push}-status.json used here (FailureResult is in nightly-fix-logic-types.ts). */
+export interface StatusLite {
+  readonly pushed: boolean;
+  readonly finishedAt: string;
+  readonly pushedSha?: string;
+  readonly untestedLocal?: number;
+  readonly blockers?: readonly string[];
+  readonly gateTail?: readonly string[];
+  readonly results?: readonly ResultLite[];
+}
+export interface DiagInput {
+  readonly now: Date;
+  /** nightly-fix-status.json: its `pushedSha` means "reached origin/main". The night of each status is derived from finishedAt. */
+  readonly fix?: StatusLite;
+  /** nightly-push-status.json: `pushedSha` is written on every push status (also pushed:false), so only `pushed` counts. */
+  readonly push?: StatusLite;
+  /** When origin/main last moved (reflog of refs/remotes/origin/main); undefined when unknown. */
+  readonly originMovedAt?: Date;
+  readonly mainAhead: boolean;
+  /** The fix loop holds its lock: interim pushed:false statuses are ignored. */
+  readonly lockHeld?: boolean;
+  /** Night key already marked, if any. */
+  readonly marker?: string;
+  readonly logPath: string;
+}
+export interface Diagnosis {
+  readonly needsFix: boolean;
+  readonly night: string;
+  /** Idea slug for tonight's brief: the coordinator files ideas/brainstorm/<slug>.md, then runs pool:check <slug> --claim. */
+  readonly slug: string;
+  readonly cause: string;
+  readonly alreadyMarked: boolean;
+  readonly brief: string;
+}
+
+const ymd = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+/** Latest 02:00 slot at or before `now`. */
+export const slotOf = (now: Date): Date => {
+  const d = new Date(now);
+  if (d.getHours() < PUSH_SLOT_HOUR) d.setDate(d.getDate() - 1);
+  d.setHours(PUSH_SLOT_HOUR, 0, 0, 0);
+  return d;
+};
+/** The night is keyed by the date of its 02:00 slot. */
+export const nightKey = (now: Date): string => ymd(slotOf(now));
+/** A status written 22:00-01:59 belongs to the slot it precedes (00:00-01:59 -> that date's 02:00; 22:00-23:59 -> next date's); from 02:00 on it is the current slot's. */
+export function statusNight(t: Date): string {
+  if (t.getHours() < PUSH_SLOT_HOUR) return ymd(t);
+  if (t.getHours() < 22) return nightKey(t);
+  const n = new Date(t);
+  n.setDate(n.getDate() + 1);
+  return ymd(n);
+}
+/** Unix seconds from `git reflog -1 --date=unix --format=%gd` output (`refs/remotes/origin/main@{1764500000}`) as a Date; undefined when absent. */
+export function reflogMovedAt(out: string | undefined): Date | undefined {
+  const m = /@\{(\d+)\}/.exec(out ?? '');
+  return m?.[1] ? new Date(Number(m[1]) * 1000) : undefined;
+}
+/** Process exit code for a diagnosis: 0 fine, 21 NOT PUSHED but already launched (or just marked), 20 needs a builder. */
+export function exitFor(d: Pick<Diagnosis, 'needsFix' | 'alreadyMarked'>, argv: readonly string[]): number {
+  if (!d.needsFix) return 0;
+  return d.alreadyMarked || argv.includes('--mark') ? EXIT_MARKED : EXIT_NEEDS_FIX;
+}
+
+export function diagnose(i: DiagInput): Diagnosis {
+  const night = nightKey(i.now);
+  const slug = `nightly-not-pushed-${night}`;
+  const tonight = (s?: StatusLite): StatusLite | undefined => (s && statusNight(new Date(s.finishedAt)) === night ? s : undefined);
+  const fix = tonight(i.fix);
+  const push = tonight(i.push);
+  // pushedSha means "reached origin/main" only in the fix status; the push status writes it on every run.
+  const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed;
+  const lines: string[] = [];
+  let cause = '';
+  const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
+  if (pushedTonight || i.lockHeld) {
+    cause = '';
+  } else if (red.length > 0) {
+    // A pushed:false status is judged by its own fields: blockers or untested local commits mean unpushed work.
+    if (red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0)) {
+      cause = `a nightly status for ${night} has pushed:false with blockers or untested local commits`;
+      for (const s of red) {
+        lines.push(...(s.blockers ?? []).map((b) => `blocker: ${redact(b)}`));
+        for (const r of (s.results ?? []).filter((x) => x.outcome !== 'fixed' && x.outcome !== 'flaky')) {
+          lines.push(redact(`failing: ${r.file ?? '?'} ${r.title ?? ''} (${r.outcome ?? '?'}): ${r.reason ?? ''}`.trimEnd()));
+          lines.push(...(r.errorTail ?? []).slice(-3).map((e) => `    ${redact(e)}`));
+        }
+        lines.push(...(s.gateTail ?? []).map((g) => `gate: ${redact(g)}`));
+      }
+    }
+  } else if (i.now.getHours() >= MISSED_PUSH_CHECK_HOUR && i.mainAhead && i.originMovedAt && i.originMovedAt.getTime() < slotOf(i.now).getTime()) {
+    cause = `no nightly status for ${night}; past ${String(MISSED_PUSH_CHECK_HOUR).padStart(2, '0')}:00, origin/main has not moved since before the ${String(PUSH_SLOT_HOUR).padStart(2, '0')}:00 slot while main is ahead`;
+  }
+  const needsFix = cause !== '';
+  const alreadyMarked = needsFix && i.marker === night;
+  const brief = needsFix
+    ? [
+      `Brief (S, builder): the night of ${night} is NOT PUSHED. Cause: ${cause}.`,
+      ...lines.slice(0, 24).map((l) => `  ${l}`),
+      `Log tail: ${i.logPath} (tail -n 80). Also: pnpm nightly:status.`,
+      `Idea slug: ${slug} (file ideas/brainstorm/${slug}.md first, then pool:check ${slug} --claim).`,
+      'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; tools/ci is a risk row, so run `corepack pnpm gate:commit` (output to a file) to exit 0 before the commit.',
+    ].join('\n')
+    : '';
+  return { needsFix, night, slug, cause, alreadyMarked, brief };
+}
+
+function readJson<T>(p: string): T | undefined {
+  try {
+    return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+function lockMtime(p: string): number | undefined {
+  try {
+    return statSync(p).mtimeMs;
+  } catch {
+    return undefined;
+  }
+}
+/** git with every GIT_* variable stripped (a hook or worktree env would point it at the wrong repo); undefined when git fails. */
+function git(args: string[]): string | undefined {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  const r = spawnSync('git', args, { encoding: 'utf8', env });
+  return r.status === 0 ? r.stdout.trim() : undefined;
+}
+
+function main(argv: readonly string[]): number {
+  const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  if (!common) {
+    process.stderr.write('nightly:diagnose: git failed (rev-parse --git-common-dir); cannot read the status files\n');
+    return 0;
+  }
+  const dir = join(common, 'tte-gate');
+  const markerPath = join(dir, 'nightly-diagnose.json');
+  const moved = reflogMovedAt(git(['reflog', '-1', '--date=unix', '--format=%gd', 'refs/remotes/origin/main']));
+  const count = git(['rev-list', '--count', 'origin/main..main']);
+  if (moved === undefined || count === undefined) process.stderr.write('nightly:diagnose: git could not read origin/main (reflog or rev-list); missed-push check skipped\n');
+  const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'));
+  const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
+  const d = diagnose({
+    now: new Date(),
+    ...(fix ? { fix } : {}),
+    ...(push ? { push } : {}),
+    ...(moved ? { originMovedAt: moved } : {}),
+    mainAhead: Number(count ?? '0') > 0,
+    lockHeld: lockHeld(lockMtime(join(dir, 'nightly-fix.lock')), Date.now()),
+    marker: readJson<{ night?: string }>(markerPath)?.night,
+    logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
+  });
+  const code = exitFor(d, argv);
+  if (code === 0) process.stdout.write('nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n');
+  else if (argv.includes('--mark')) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);
+    process.stdout.write(`nightly:diagnose: marked ${d.night}\n`);
+  } else if (code === EXIT_MARKED) process.stdout.write(`nightly:diagnose: night ${d.night} NOT PUSHED, brief already launched (marker set); check the claim ${d.slug}\n`);
+  else process.stdout.write(`${d.brief}\n\nAfter launching the builder run: pnpm nightly:diagnose --mark\n`);
+  return code;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
