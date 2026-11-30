@@ -31,14 +31,15 @@ set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
 T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+DATA_VOL=/System/Volumes/Data; [ -d "$DATA_VOL" ] || DATA_VOL=/  # Linux (the PC gate lane) has no Data volume
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
     local v; v=$(head -n 1 "$DISK_GUARD_FREE_SEQ"); [ "$(wc -l < "$DISK_GUARD_FREE_SEQ")" -gt 1 ] && sed -i.bak 1d "$DISK_GUARD_FREE_SEQ"
     printf '%d' "$v"; return
   fi
-  df -k /System/Volumes/Data | awk 'NR==2{printf "%d", $4/1048576}'
+  df -k "$DATA_VOL" | awk 'NR==2{printf "%d", $4/1048576}'
 }
-used_pct() { df -k /System/Volumes/Data | awk 'NR==2{gsub("%","",$5); printf "%d", $5}'; }
+used_pct() { df -k "$DATA_VOL" | awk 'NR==2{gsub("%","",$5); printf "%d", $5}'; }
 trend_line() { printf '%s free=%sG used=%s%% worktrees_removed=%s\n' "$1" "$2" "$3" "$4"; }
 if [ "$MODE" = line ]; then trend_line "${NOW_ISO:-}" "${FREE_GB:-}" "${USED_PCT:-}" "${REMOVED:-0}"; exit 0; fi
 TREND_LOG=${DISK_GUARD_LOG:-$HOME/Library/Logs/dev.tte.disk-guard.log}
