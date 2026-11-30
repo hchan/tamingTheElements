@@ -24,6 +24,8 @@ Defaults in `src/game/platform/input/bindings.ts` are Super X/9, Dash E/7, Charg
 
 Stage 2+ can start with the lead nearly dead (r123), though r124 did not reproduce it. The "Your team" row in `src/ui/screens/tour.ts` should show life per hero. Severity medium.
 
+Progress (2026-11-29, qa-r123-tour-life): NOT DONE, blocked as a sim/save item. `TourRun` (`src/game/app/tour-model.ts`) holds only seed, hero, roster, stage, continues, status; there is no per-hero life in tour state or save, and every stage starts a fresh match, so the UI has no life to show. Also `tour.ts` has no visible "Your team" row (only an srOnly picker legend and the resume card text `team A, B, C`). Needs a schema decision (carry life between stages, or show the live in-match life) first.
+
 ## 5. Super cut-in band covers status chips
 
 The Titan Slam band (r123 `62-super-1.png`, r124 `52-super-a.png`) sits over the ADREN and SAFE chips and the combo text. Decide whether HUD chips dim or hide during the cut-in. The fix would touch shared fx and HUD files. Severity low.
