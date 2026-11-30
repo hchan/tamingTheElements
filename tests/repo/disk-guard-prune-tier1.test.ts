@@ -104,6 +104,35 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
     }
   }, 60000);
 
+  it('worktree count over WT_CAP triggers tier 1 with space free, and the batch loop runs until the count is back under the cap', () => {
+    const { dir, repo, run, mk } = setup();
+    try {
+      mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });
+      writeFileSync(join(repo, 'tools', 'dev', 'worktree-prune.ts'), '');
+      const wts = ['wt-a', 'wt-b', 'wt-c'].map((n) => mk(n, true));
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      const marker = join(dir, 'calls.txt');
+      // fake prune: removes one worktree directory per round
+      writeFileSync(join(bin, 'corepack'),
+        `#!/bin/sh\necho x >> '${marker}'\nfor d in '${join(repo, '.claude', 'worktrees')}'/*; do rm -rf "$d"; echo "removed $d"; break; done\nexit 0\n`);
+      chmodSync(join(bin, 'corepack'), 0o755);
+      const path = `${bin}:${process.env.PATH ?? ''}`;
+      const calls = (): number => (existsSync(marker) ? readFileSync(marker, 'utf8').trim().split('\n').length : 0);
+      const env = { PRUNE_STOP_GB: '5', PRUNE_ROUNDS: '8', T1_GB: '5', WT_CAP: '3' };
+      // space free (10 >= 5) and 3 worktrees = cap: nothing runs
+      expect(run('go', env, path)).toContain('disk ok');
+      expect(calls()).toBe(0);
+      // over the cap (cap 1, 3 worktrees): tier 1 runs despite free space, loops until 1 worktree is left (2 rounds)
+      const out = run('go', { ...env, WT_CAP: '1' }, path);
+      expect(out).toContain('== tier 1');
+      expect(calls()).toBe(2);
+      expect(wts.filter((p) => existsSync(p)).length).toBe(1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60000);
+
   it('tiers 5 and 6 drop <gitdir>/tte-e2e-build of finished and merged worktrees only', () => {
     const { dir, repo, git, run, mk, gitdir } = setup();
     try {

@@ -64,7 +64,7 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m2', join(wt, 'agent-m2'), 'main');
       git(repo, 'worktree', 'lock', '--reason', `x (pid ${String(process.pid)})`, join(wt, 'agent-m2'));
       age(join(wt, 'agent-m2'));
-      const rm = execFileSync('sh', [RM, repo], { encoding: 'utf8' });
+      const rm = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8' });
       expect(rm).toContain('removed');
       expect(existsSync(join(wt, 'agent-m2'))).toBe(false);
       for (const n of ['agent-dirty', 'agent-ahead', 'agent-fresh']) expect(existsSync(join(wt, n)), n).toBe(true);

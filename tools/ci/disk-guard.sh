@@ -9,7 +9,7 @@
 # Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
 # checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
 # playwright-report, blob-report, dist) go; source, branches and commits stay.
-# Tiers 5 and 6 also drop <gitdir>/tte-e2e-build of those worktrees. Tier 1 runs `corepack pnpm worktree:prune --apply --salvage --max 40 --min-age 120` in rounds (up to 8, until under 78% used or a round removes nothing)
+# Tiers 5 and 6 also drop <gitdir>/tte-e2e-build of those worktrees. Tier 1 runs `corepack pnpm worktree:prune --apply --salvage --max 40 --min-age 120` in rounds (up to 8, until under 78% used and at most WT_CAP (60) worktrees, or a round removes nothing; the count cap also triggers tier 1 with space free)
 # when tools/dev/worktree-prune.ts exists and exits 0; otherwise (script missing or failing) the loop in tier1 runs as before.
 # Tier 7 (harder reclaim) is described above its body; threshold T7_GB (default T1_GB).
 # Tier 6: fetched e2e output in agent-* worktrees whose branch is an ancestor of main (git merge-base --is-ancestor) and
@@ -77,10 +77,10 @@ run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled on
 }
 tier_n=""; tier_t0=0
 tier_due() {  # tier_due <n> <threshold>: should tier n run? Re-checks free space; stops once above the floor (T1).
-  if [ "$MODE" = go ] && [ "$avail" -ge "$T1" ]; then
+  if [ "$MODE" = go ] && [ "$avail" -ge "$T1" ] && { [ "$1" != 1 ] || [ "$overcap" = 0 ]; }; then
     echo "skip tier $1: ${avail}G free is at or above the floor (${T1}G)"; return 1
   fi
-  [ "$MODE" = report ] || [ "$avail" -lt "$2" ] || return 1
+  [ "$MODE" = report ] || [ "$avail" -lt "$2" ] || { [ "$1" = 1 ] && [ "$overcap" = 1 ]; } || return 1
   tier_n=$1; tier_t0=$SECONDS
   [ "${DISK_GUARD_STUB_TIERS:-}" = 1 ] && [ "${DISK_GUARD_STALL_TIER:-}" != "$1" ] && return 1  # test only: time and log the tier, run no cleanup
   return 0
@@ -147,8 +147,9 @@ prev=$(awk -v n="$now" '$1>=n-5400 && $1<=n-3600 {print $2; exit}' "$LOG")
 drop=0; [ -n "$prev" ] && drop=$((prev - avail))
 ratemsg=""; [ "$drop" -gt "$RATE" ] && ratemsg="WARN free space fell ${drop}G in the last hour (${prev}G -> ${avail}G)"
 
-nwt=$(ls -1 "$WT" 2>/dev/null | wc -l | tr -d ' ')
-if [ "$MODE" != report ] && [ "$avail" -ge "$T1" ]; then
+wt_count() { ls -1 "$WT" 2>/dev/null | wc -l | tr -d ' '; }
+nwt=$(wt_count); WT_CAP=${WT_CAP:-60}; overcap=0; [ "$nwt" -gt "$WT_CAP" ] && overcap=1  # too many worktrees runs tier 1 even with space free
+if [ "$MODE" != report ] && [ "$avail" -ge "$T1" ] && [ "$overcap" = 0 ]; then
   echo "disk ok: ${avail}G free (tier1 <${T1}G), ${nwt} worktrees, 1h change -${drop}G${ratemsg:+ | $ratemsg}"
   exit 0
 fi
@@ -193,7 +194,8 @@ WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branc
 # --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
 PRUNE_TS=$REPO/tools/dev/worktree-prune.ts
 PRUNE_ARGS="--apply --salvage --max 40 --min-age 120"  # salvage refs keep dirty/unmerged work; worktrees under 2 h old stay
-prune_goal() {  # the stop target: PRUNE_STOP_GB free (tests), else under DISK_GUARD_STOP (default 78) percent used
+prune_goal() {  # stop target: enough space (PRUNE_STOP_GB free in tests, else under DISK_GUARD_STOP, default 78, percent used) and at most WT_CAP worktrees
+  [ "$(wt_count)" -le "$WT_CAP" ] || return 1
   if [ -n "${PRUNE_STOP_GB:-}" ]; then [ "$(free_gb)" -ge "$PRUNE_STOP_GB" ]; else [ "$(used_pct)" -lt "${DISK_GUARD_STOP:-78}" ]; fi
 }
 tier1_prune() {  # the prune tool owns tier 1 when present; returns 0 only when it ran fine (else the old loop below runs)
