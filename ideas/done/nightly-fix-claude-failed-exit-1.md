@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -9,3 +9,7 @@ Goal: the nightly of 2026-11-28 (red at 3131139, 15 reds) ended `blocked: claude
 Files: tools/ci/nightly-fix-attempt.ts, tools/ci/nightly-fix-claude-diag.ts, tools/ci/nightly-claude-check.ts, tools/ci/nightly-fix-prep.ts, tests/repo or tools/ci/nightly-fix-claude-failure.test.ts (existing tests to extend).
 Tests: a vitest that fakes a `claude` run with exit 1 and empty stderr and fails without the change unless the blocker text carries version, path and env-var names; a second one that a failed pre-step check lands in the blockers.
 Acceptance: the next failed night's status and log name the cause in one line; the test fails on the old code. Sim: no.
+
+## Done 2026-11-29
+
+Built: `claudeExitDiag` now appends `claude <version> at <path>; auth env set: <names>` when stderr is empty (names only). The failed-preflight blocker already lands in status (tests/repo/nightly-fix-claude-auth.test.ts). Not built: running `nightly:claude-check` and `nightly:fix --dry-run` from the 02:00 collect job (launchd wiring, follow-up).
