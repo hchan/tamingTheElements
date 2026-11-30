@@ -233,8 +233,10 @@ tier1() {
       id=${b#wt-}; git -C "$REPO" log main --since=30.days --format=%s | grep -qF "($id)" && kept_done=$((kept_done+1))
       continue
     fi
-    if [ "$avail" -lt "$FLOOR" ] && has_commits "$p"; then :; else idle "$p" || continue; fi  # under the floor age does not matter
-    ! busy "$p" && clean "$p" || continue
+    if [ "$avail" -lt "$FLOOR" ] && has_commits "$p"; then :; else idle "$p" || { echo "skip not idle: $p"; continue; }; fi  # under the floor age does not matter
+    # one line per merged worktree that stays, so a silent skip never needs a `bash -x` replay
+    if busy "$p"; then echo "skip busy: $p"; continue; fi
+    clean "$p" || { echo "skip dirty: $p"; continue; }
     [ -d "$p/node_modules" ] && [ ! -L "$p/node_modules" ] && rmpath "$p/node_modules"
     case "$(lock_state "$(lock_reason "$p")")" in
       live) if lock_recent "$p"; then echo "skip locked worktree (owner pid alive, changed in last ${LOCK_LIVE_MIN:-30} min): $p"; continue; fi
