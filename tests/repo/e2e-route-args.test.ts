@@ -91,9 +91,15 @@ describe('route table', () => {
     expect(route(P('run', '--pc'), {}, undefined).where).toBe('refuse');
   });
   it('CI, TTE_E2E_LOCAL and --list stay local', () => {
-    expect(route(P('run'), { CI: 'true' }, ALIAS)).toEqual({ where: 'local' });
+    expect(route(P('run'), { CI: 'true' }, undefined)).toEqual({ where: 'local' });
+    expect(route(P('run'), { CI: 'true', TTE_ALLOW_MAC_E2E: '1' }, ALIAS)).toEqual({ where: 'local' });
     expect(route(P('run'), { TTE_E2E_LOCAL: '1' }, undefined)).toEqual({ where: 'local' });
     expect(route(P('run', '--', '--list'), {}, ALIAS)).toEqual({ where: 'local' });
+  });
+  it('CI with a remote is refused unless TTE_ALLOW_MAC_E2E=1; --list stays local', () => {
+    expect(route(P('run'), { CI: '1' }, ALIAS).where).toBe('refuse');
+    expect(route(P('smoke'), { CI: 'true' }, ALIAS).where).toBe('refuse');
+    expect(route(P('run', '--', '--list'), { CI: '1' }, ALIAS)).toEqual({ where: 'local' });
   });
   it('--local is refused with a remote unless TTE_ALLOW_MAC_E2E=1; free without one', () => {
     expect(route(P('run', '--local'), {}, ALIAS).where).toBe('refuse');

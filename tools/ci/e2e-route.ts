@@ -248,8 +248,10 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     const r = route(p, env, alias);
     if (r.where === 'refuse') throw new UsageError(r.why);
     if (r.where === 'local') {
-      if (alias && (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1')) noteLocal(cwd);
-      return await runLocal(p, env);
+      if (alias && (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1' || env['CI'])) noteLocal(cwd);
+      const code = await runLocal(p, env);
+      if (alias && env['CI'] && !p.rest.includes('--list')) process.stderr.write(`e2e ran on: Mac (CI) -> exit ${String(code)}\n`);
+      return code;
     }
     const remote = defaultRemote(alias as string, env);
     const d: Deps = { remote, plan: (c, id, o) => planSource(c, id, o), render: renderJob, count: realCount, out: process.stdout, err: process.stderr };

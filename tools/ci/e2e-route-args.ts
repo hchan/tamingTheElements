@@ -81,7 +81,12 @@ export type Route = { where: 'local' } | { where: 'remote' } | { where: 'refuse'
 export function route(p: Parsed, env: Env, alias: string | undefined): Route {
   const admin = p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status;
   if (admin) return alias ? { where: 'remote' } : { where: 'refuse', why: 'no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)' };
-  if (env['CI'] || p.rest.includes('--list')) return { where: 'local' };
+  if (p.rest.includes('--list')) return { where: 'local' };
+  if (env['CI']) {
+    // CI with a PC configured would silently run browsers on the Mac; GitHub Actions has no remote and stays local.
+    if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'CI is set and a PC is configured (tte.remote): refusing a silent Mac e2e run; unset CI, or the coordinator sets TTE_ALLOW_MAC_E2E=1' };
+    return { where: 'local' };
+  }
   if (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1') {
     if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'browser e2e runs on the GPU PC (pnpm e2e); a Mac run needs the coordinator: TTE_ALLOW_MAC_E2E=1' };
     return { where: 'local' };
