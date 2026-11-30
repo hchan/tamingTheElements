@@ -1,4 +1,4 @@
-import { get as httpGet } from 'node:http';
+import { createServer as createHttpServer, get as httpGet } from 'node:http';
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -319,24 +319,39 @@ describe('e2e-server supervisor (fake vite)', () => {
     await waitFor(() => answers(s.port), 'port answers again');
   });
 
-  it('E: a port that stays taken is reported (holder named), backed off, then given up on', async () => {
-    const holder = createServer();
+  // The holder answers like a real server on a taken port. A holder that accepts and never answers made the health probe
+  // time out against it, and on a loaded machine (slow preview start) the supervisor SIGKILLed the starting preview: that
+  // exit has a different failure key, so "same failure again" (4 identical exits) never appeared (PC reds 2026-11-30).
+  const takePort = async (): Promise<{ port: number; close: () => void }> => {
+    const holder = createHttpServer((_req, res) => {
+      res.end('held');
+    });
     const port = await new Promise<number>((res) => {
       holder.listen(0, 'localhost', () => {
         res((holder.address() as { port: number }).port);
       });
     });
-    try {
-      const s = await launch({}, [], port);
-      await waitFor(() => s.exited() !== undefined, 'supervisor gives up');
-      expect(s.exited()?.code).toBe(1);
-      const text = logText(s);
-      expect(text).toMatch(/stderr says: port in use/);
-      expect(text).toMatch(/gave up: 4 fast failures in a row/);
-      expect(text).toMatch(/same failure again/);
-      if (spawnSync('lsof', ['-v']).error === undefined) expect(text).toContain(`pid ${String(process.pid)}`);
-    } finally {
-      holder.close();
-    }
-  });
+    return { port, close: () => { holder.close(); } };
+  };
+
+  for (const [name, env] of [
+    ['', {}],
+    [' (first preview start is slow, as on a loaded machine)', { FAKE_MODE: 'slow-first', FAKE_SLOW_MS: '4500' }],
+  ] as const) {
+    it(`E: a port that stays taken is reported (holder named), backed off, then given up on${name}`, async () => {
+      const holder = await takePort();
+      try {
+        const s = await launch(env, [], holder.port);
+        await waitFor(() => s.exited() !== undefined, 'supervisor gives up');
+        expect(s.exited()?.code).toBe(1);
+        const text = logText(s);
+        expect(text).toMatch(/stderr says: port in use/);
+        expect(text).toMatch(/gave up: 4 fast failures in a row/);
+        expect(text).toMatch(/same failure again/);
+        if (spawnSync('lsof', ['-v']).error === undefined) expect(text).toContain(`pid ${String(process.pid)}`);
+      } finally {
+        holder.close();
+      }
+    });
+  }
 });
