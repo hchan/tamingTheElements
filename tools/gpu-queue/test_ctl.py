@@ -470,9 +470,83 @@ class RawJobs(Base):
         p.start()
         self.addCleanup(p.stop)
 
-    def raw(self, jid="j1", script="exit 0\n", lane="cpu-full", extra=None, owner="a", tok=b"tok\n"):
+    def raw(self, jid="j1", script="exit 0\n", lane="cpu-full", extra=None, owner="a", tok=b"tok\n", prio=None):
         files = {"./job.sh": script.encode(), **(extra or {})}
-        return self.call(["submit-raw", "--owner", owner, "--lane", lane, jid], tok + tar_bytes(files))
+        more = ["--priority", prio] if prio else []
+        return self.call(["submit-raw", "--owner", owner, "--lane", lane, *more, jid], tok + tar_bytes(files))
+
+    def places(self):
+        rows = self.call(["list", "--all"])[1]["jobs"]
+        return {r["id"]: r["place"] for r in rows}
+
+    def test_jump_count_pure(self):
+        q = [{"priority": "normal", "created": 100}, {"priority": "high", "created": 100}, {"priority": "normal", "created": 1000}]
+        self.assertEqual(ctl.jump_count([], 1000), 0)
+        self.assertEqual(ctl.jump_count(q, 1000, 1800), 1)  # behind the high job, ahead of the young normal one
+        self.assertEqual(ctl.jump_count(q[:1] + q[2:], 1000, 1800), 2)
+        self.assertEqual(ctl.jump_count(q[:1] + q[2:], 3000, 1800), 0)  # both aged out: never starved
+
+    def test_failed_switch_keeps_place_reached_and_unique_tids(self):
+        for j in ("n1", "n2", "n3"):
+            self.raw(j)
+        with mock.patch.dict(os.environ, {"FAKE_SWITCH_FAIL_AT": "2"}):
+            rc, o, _ = self.raw("h1", prio="high")
+        self.assertEqual(rc, 0)  # the job is queued, the client must not see a failure
+        self.assertEqual((o["place"], o["ahead"]), (3, 2))
+        self.assertEqual(self.places()["raw-h1"], 3)
+        tids = [ctl.read_meta("raw-" + j)["tid"] for j in ("n1", "n2", "n3", "h1")]
+        self.assertEqual(len(set(tids)), 4)
+        self.assertEqual(sorted(tids), sorted(int(t) for t in self.pstate()["tasks"]))
+
+    def test_jumps_hold_the_queue_lock_and_do_not_overlap(self):
+        import fcntl
+        for j in ("n1", "n2", "n3"):
+            self.raw(j)
+        seen = []
+        real = ctl.pq
+
+        def spy(*a, **kw):
+            if a and a[0] == "switch":  # a second submit or reorder must not get in between switches
+                fd = os.open(os.path.join(ctl.home(), "queue.lock"), os.O_RDWR)
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    seen.append("free")
+                except OSError:
+                    seen.append("held")
+                finally:
+                    os.close(fd)
+            return real(*a, **kw)
+
+        with mock.patch.object(ctl, "pq", spy):
+            self.assertEqual(self.raw("h1", prio="high")[0], 0)
+            self.assertEqual(self.raw("h2", prio="high")[0], 0)
+        self.assertEqual(set(seen), {"held"})
+        self.assertGreaterEqual(len(seen), 4)
+        pl = self.places()
+        self.assertEqual((pl["raw-h1"], pl["raw-h2"], pl["raw-n1"]), (1, 2, 3))
+        tids = [ctl.read_meta("raw-" + j)["tid"] for j in ("n1", "n2", "n3", "h1", "h2")]
+        self.assertEqual(sorted(tids), sorted(int(t) for t in self.pstate()["tasks"]))
+
+    def test_task_without_record_is_not_jumped(self):
+        self.raw("n1")
+        ctl.pq("add", "--group", "cpu-full", "--label", "x", "--", "true")  # hand-added task, no meta
+        self.raw("n2")
+        rc, o, _ = self.raw("h1", prio="high")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.places()["raw-h1"], 3)  # behind the record-less task, ahead of n2
+        self.assertEqual(self.places()["raw-n2"], 4)
+
+    def test_high_priority_jumps_young_normal_jobs_only(self):
+        for j in ("n1", "n2"):
+            self.assertEqual(self.raw(j)[0], 0)
+        rc, o, _ = self.raw("h1", prio="high")
+        self.assertEqual(rc, 0)
+        self.assertEqual(self.places()["raw-h1"], 1)
+        self.assertEqual(self.places()["raw-n1"], 2)
+        self.assertEqual(self.meta("h1")["priority"], "high")
+        self.assertEqual(self.raw("h2", prio="high")[0], 0)
+        self.assertEqual((self.places()["raw-h1"], self.places()["raw-h2"]), (1, 2))
+        self.assertEqual(self.call(["version"])[1]["caps"].count("raw-priority"), 1)
 
     def meta(self, jid="j1"):
         return ctl.read_meta("raw-" + jid)

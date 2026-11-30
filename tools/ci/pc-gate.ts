@@ -20,6 +20,7 @@ import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
+import { priorityFor } from './pc-priority';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
@@ -49,7 +50,7 @@ export type StoredStatus = PcGateStatus & {
 export interface GateQueue {
   /** False when the PC or its job server is not usable (token missing, unreachable, too old). */
   ready(): Promise<boolean>;
-  submit(id: string, jobDir: string): Promise<string>;
+  submit(id: string, jobDir: string, priority?: 'normal' | 'high'): Promise<string>;
   /** Job exit code once final, undefined while still queued or running. Throws when the PC is unreachable. */
   poll(rawId: string): Promise<number | undefined>;
   fetch(rawId: string, dest: string): Promise<void>;
@@ -207,7 +208,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredS
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
-    const rawId = await d.queue.submit(id, jobDir);
+    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: s.redSince !== null, env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
@@ -444,7 +445,7 @@ export function realQueue(env: Env, repo: string): GateQueue {
   };
   return {
     ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await q().caps()),
-    submit: (id, dir) => q().submitRaw('cpu-short', id, dir),
+    submit: (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
     poll: async (rawId) => {
       let timer: NodeJS.Timeout | undefined;
       const wait = q().waitRaw(rawId);
