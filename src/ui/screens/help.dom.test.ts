@@ -40,12 +40,16 @@ describe('helpScreen (DOM)', () => {
       helpScreen().mount(root);
       return root;
     };
-    expect(mountHelp().querySelector('[data-testid="practiceDone"]')).toBeNull();
+    const fresh = mountHelp();
+    expect(fresh.querySelector('[data-testid="practiceDone"]')).toBeNull();
+    expect(fresh.querySelector('li[data-route="tutorial"] [data-testid="practiceStart"]')?.textContent).toBe('Start here');
+    document.body.replaceChildren();
     setTutorialDone(true);
     const root = mountHelp();
     const chips = root.querySelectorAll('[data-testid="practiceDone"]');
     expect(chips).toHaveLength(1);
     expect(root.querySelector('li[data-route="tutorial"] a')?.contains(chips[0] ?? null)).toBe(true);
+    expect(root.querySelector('[data-testid="practiceStart"]')).toBeNull();
   });
 
   it('Ways to play links Practice, and How to fight points gamepad players at the pad table', () => {

@@ -70,10 +70,13 @@ export function helpScreen(): Screen {
         a.setAttribute('href', `#${l.route}`);
         li.append(a);
         // A finished Practice keeps a Done chip (the flag lives in localStorage, so it survives a reload).
-        if (l.route === 'tutorial' && getTutorialDone()) {
-          const chip = el('span', 'helpDoneChip', 'Done');
-          chip.setAttribute('data-testid', 'practiceDone');
-          a.append(' ', chip);
+        if (l.route === 'tutorial') {
+          const done = getTutorialDone();
+          const chip = el('span', 'helpDoneChip', done ? 'Done' : 'Start here');
+          chip.setAttribute('data-testid', done ? 'practiceDone' : 'practiceStart');
+          // Done stays inside the link (existing layout); the nudge sits beside it so the link text stays "Practice".
+          if (done) a.append(' ', chip);
+          else li.append(chip);
         }
         list.append(li);
       }
