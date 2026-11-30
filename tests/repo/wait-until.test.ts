@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:f
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
+import { findBareRaw as findBare } from '../../.claude/hooks/bare-sleep-loop.mjs';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const HELPER = join(ROOT, 'tools/ci/wait-until.sh');
@@ -82,10 +83,7 @@ describe('tools/ci/wait-until.sh', () => {
   });
 });
 
-/** True when the text contains a shell until/while loop whose body sleeps (single or multi line). */
-function findBare(text: string): boolean {
-  return /\b(until|while)\b[^;\n]*(?:;|\n)\s*do\b[\s\S]{0,160}?\bsleep\b/.test(text);
-}
+// The detector is shared with the PreToolUse hook .claude/hooks/reject-bare-sleep-loops.mjs.
 
 describe('no bare wait loops in instructions', () => {
   const files = spawnSync('git', ['ls-files', '.claude', 'docs'], { encoding: 'utf8', cwd: ROOT })
@@ -109,6 +107,11 @@ describe('no bare wait loops in instructions', () => {
   it('detector accepts the helper and prose', () => {
     expect(findBare('sh tools/ci/wait-until.sh --timeout 60 -- test -f x')).toBe(false);
     expect(findBare('Never write a bare shell `until` loop that sleeps.')).toBe(false);
+  });
+
+  it('file scan still flags a loop between apostrophes in markdown', () => {
+    const md = "Don't do this:\n\n```sh\nuntil [ -f x ]; do sleep 5; done\n```\n\nIt's bad.\n";
+    expect(findBare(md)).toBe(true);
   });
 
   it('has no bare until/while sleep loop in .claude/** or docs/**', () => {

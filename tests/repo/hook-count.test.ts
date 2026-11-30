@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Owner 2026-11-28: "less is more". Raising this cap needs a stated reason in the commit. */
-const MAX_HOOKS = 3;
+const MAX_HOOKS = 4; // 4: PreToolUse bare-sleep-loop rejector added 2026-11-30 (pretooluse-reject-bare-sleep-loops)
 
 const root = resolve(import.meta.dirname, '../..');
 const settings = JSON.parse(readFileSync(resolve(root, '.claude/settings.json'), 'utf8')) as {
