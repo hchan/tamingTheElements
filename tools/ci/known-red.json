@@ -56,6 +56,38 @@
       "firstSeen": "2026-11-28",
       "idea": "ideas/brainstorm/pseudo3d-orbit-three-flaky.md",
       "status": "open"
+    },
+    {
+      "file": "tests/e2e/help-controls.spec.ts",
+      "titleIncludes": "Help at 1280x720: the Jump to label has its own line, then six chips in one row",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/hero-unselect.spec.ts",
+      "titleIncludes": "World Tour picker 1280x720: tile names are not clipped and the rows sit inside the stack",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/keyboard.spec.ts",
+      "titleIncludes": "no keyboard trap on #help: Tab reaches Back and Enter leaves",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/picker-bar.spec.ts",
+      "titleIncludes": "Play: the three slots and the first tile row are above the bar at scroll 0",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
     }
   ]
 }
