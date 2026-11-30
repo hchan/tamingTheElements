@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { AMBIENT_STATES, BLEND_FULL, type AmbientSample, type AmbientState } from '../fx/ambient-weather';
-import { AMBIENT_LINES, AMBIENT_WORDS, ambientAnnouncer, ambientBadge, ambientHud } from './ambient-badge';
+import { AMBIENT_LINES, AMBIENT_WORDS, LIGHT_LINES, ambientAnnouncer, ambientBadge, ambientHud, lightAnnouncer, lightBadge } from './ambient-badge';
 
 const settled = (state: AmbientState): AmbientSample => ({ state, prev: state, blend: BLEND_FULL });
 const NON_CLEAR = Object.values(AMBIENT_STATES).flat();
@@ -57,5 +57,22 @@ describe('ambientHud', () => {
     const step = ambientHud();
     expect(step(settled('storm'), true, false)).toEqual({ badge: undefined, line: undefined });
     expect(step(settled('storm'), false, false).line?.text).toBe(AMBIENT_LINES.storm);
+  });
+});
+
+describe('light badge and announcer', () => {
+  it('names DAY and NIGHT, flipping at the crossfade midpoint, hidden under a cast', () => {
+    expect(lightBadge({ phase: 'day', blend: 1000 }, false, false)?.label).toBe('DAY');
+    expect(lightBadge({ phase: 'night', blend: 100 }, false, false)?.label).toBe('DAY');
+    expect(lightBadge({ phase: 'night', blend: 600 }, false, false)?.label).toBe('NIGHT');
+    expect(lightBadge({ phase: 'night', blend: 100 }, false, true)?.label).toBe('NIGHT');
+    expect(lightBadge({ phase: 'night', blend: 1000 }, true, false)).toBeUndefined();
+  });
+  it('speaks each flip once and nothing for the opening day', () => {
+    const say = lightAnnouncer();
+    expect(say('day')).toBeUndefined();
+    expect(say('night')?.text).toBe(LIGHT_LINES.night);
+    expect(say('night')).toBeUndefined();
+    expect(say('day')?.text).toBe(LIGHT_LINES.day);
   });
 });

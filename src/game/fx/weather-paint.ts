@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { WEATHER_CHARGE_FULL, arcadePlayfield } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { ambientHud } from '../hud/ambient-badge';
+import { ambientHud, lightAnnouncer, lightBadge } from '../hud/ambient-badge';
 import { ambientState } from './ambient-weather-view';
 import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
@@ -282,6 +282,7 @@ export function createWeatherPaint(
   const { chipBox, badgeBox, statusChips, publish } = createHudBoxes(hud);
   const drawn: WeatherDrawn = { badgeTop: 0, chipTop: 0, kind: 0, label: '', fill: -1, tint: 0, particles: 0, scale: 1, charge: -1, chargeText: '', chargeFill: 0, ready: 1, alpha: 1 };
   const skyHud = ambientHud();
+  const skyLight = lightAnnouncer();
   const sky = { text: '', alpha: 0, top: 0 };
   const pt: Particle = { x: 0, y: 0, dx: 0, dy: 0, r: 0, a: 0 };
   const view: WeatherPaintView = {
@@ -324,10 +325,18 @@ export function createWeatherPaint(
       paintCharge(p.bar.clear(), cy, p.chip.height, drawn.chargeFill, ready, alpha, flags.highContrast);
     },
     drawSky(p, a, castActive): void {
-      const f = skyHud(ambientState(arena), castActive, flags.reduced);
+      const vs = ambientState(arena);
+      const f = skyHud(vs, castActive, flags.reduced);
       if (f.line) say(f.line);
-      const alpha = f.badge ? a * f.badge.alpha : 0;
-      const label = f.badge && alpha > 0 ? f.badge.label : '';
+      // The DAY / NIGHT badge takes the slot while the sky is clear; a weather word wins it.
+      const lb = !f.badge && vs?.light ? lightBadge(vs.light, castActive, flags.reduced) : undefined;
+      if (vs?.light && !castActive) {
+        const l = skyLight(vs.light.phase);
+        if (l) say(l);
+      }
+      const shownBadge = f.badge ?? lb;
+      const alpha = shownBadge ? a * shownBadge.alpha : 0;
+      const label = shownBadge && alpha > 0 ? shownBadge.label : '';
       if (label === '') {
         if (sky.text !== '') {
           p.sbadge.clear();
