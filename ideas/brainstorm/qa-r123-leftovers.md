@@ -50,6 +50,8 @@ Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `sr
 
 In r123 a naive attack-only bot dealt no damage: its first shots hit a rock obstacle and stunned the player. Blasts that hit terrain need a clearer cue. Severity low.
 
+DONE (2026-11-30, obstacle-blast-stun-cue): closed, no build. `projectileBlocked` already drives rock sparks and the "Rock blocks the shot." line (`src/game/fx/terrain-fx.ts`), tested in `terrain-fx.test.ts`; the sim has no rock-to-player stun. See `ideas/done/obstacle-blast-stun-cue.md`.
+
 Progress (2026-11-29, qa-r123-keybindings-scrolltop): Key Bindings scroll-top CONFIRMED, no build. `tests/e2e/key-bindings-top.spec.ts` (P1, already in test-tiers) scrolls Settings down, routes to #keyBindings and asserts scrollY 0 plus heading and first row in viewport; passed on PC (job 20261130-055446-short-c363ba, 1 passed). Real-game screenshot shows the page at the top: `.scratch/qa-r123-keybindings-scrolltop/key-bindings.png` (run with SHOT_DIR).
 
 ## Item 4 closed (2026-11-30, qa-r123-leftovers)
