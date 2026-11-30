@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade round announcer and timer HUD (WP-arcade-announcer-view, FUN-DESIGN 2.10): "ROUND 1", "FIGHT!", the timer, "K.O."
 // with "PERFECT", the round result and pips, live-region lines, reduced motion (text stays, no scale-in), Classic
@@ -32,13 +33,13 @@ const live = (page: Page): Promise<string> =>
 async function demo(page: Page, ff: string): Promise<void> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
 }
 
 async function versus(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
 }
 
 test('Arcade Versus: ROUND 1, FIGHT!, the timer, K.O. PERFECT, the result with a pip, then ROUND 2', async ({ page }) => {
@@ -98,10 +99,10 @@ test('Arcade Versus: live-region lines for the round, the fight and the KO; leav
   await expect.poll(async () => (await rounds(page))?.main).toBe('ROUND 1');
   await step(page, INTRO);
   // FIGHT! is assertive, so it goes out at once (with "Round 1." if that line is still waiting).
-  await expect.poll(() => live(page)).toContain('Fight!');
+  await expect.poll(() => live(page), { message: 'live region announces Fight!' }).toContain('Fight!');
   const [foe] = await characters(page, 1);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foe?.id)}, 0); a.step(1); })()`);
-  await expect.poll(() => live(page)).toContain('K.O. You knocked out the enemy. Perfect.');
+  await expect.poll(() => live(page), { message: 'live region announces the perfect K.O.' }).toContain('K.O. You knocked out the enemy. Perfect.');
   await step(page, KO_TO_RESULT);
   await expect.poll(() => live(page), { timeout: 10_000 }).toContain('You win round 1. Rounds 1 to 0.');
   await page.evaluate(`window.location.hash = '#main'`);
@@ -118,7 +119,7 @@ test('Arcade Versus: a 2-2 draw starts sudden death, with its banner, live line 
   await expect.poll(async () => (await rounds(page))?.main).toBe('ROUND 1');
   // The first key press unlocks audio (browsers start a context suspended), so the sudden-death sting can be counted.
   await page.keyboard.press('Shift');
-  await page.waitForFunction(`window.__TTE__.arena.audio().unlocked === true`);
+  await waitFor(page, 'audio unlocked', `window.__TTE__.arena.audio().unlocked === true`);
   await step(page, INTRO);
   // Rounds are 1-1; a double KO is a draw that makes it 2-2, which needs one more round.
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setRoundsWon(1, 1); for (const c of a.characters()) a.setHp(c.id, 0); a.step(1); })()`);
@@ -132,7 +133,7 @@ test('Arcade Versus: a 2-2 draw starts sudden death, with its banner, live line 
   // The sting (one cue) played at the round start, and the timer says it in words and its own colour, not only red.
   expect(await played(page)).toBe(before + 1);
   expect(await rounds(page)).toMatchObject({ timer: expect.stringMatching(/^SUDDEN \d\d$/), timerColor: '#c07ab0' });
-  await expect.poll(() => page.evaluate<string>(`document.getElementById('liveRegionAssertive')?.textContent ?? ''`))
+  await expect.poll(() => page.evaluate<string>(`document.getElementById('liveRegionAssertive')?.textContent ?? ''`), { message: 'live region announces sudden death' })
     .toContain('Sudden death. One hit may decide the match.');
   const hp = await characters(page, 0);
   expect(hp[0]?.hp).toBeLessThan((hp[0]?.maxHp ?? 0) / 5);
@@ -176,7 +177,7 @@ test('Arcade intro banner: screenshot at tick 60 and wall time (qa-r110)', async
   // Free-running: first frame with the banner visible to the first frame it is hidden after FIGHT!.
   await page.goto('/?seed=7&ff=arcade#arcade');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const wall = await page.evaluate<string>(`new Promise((resolve) => {
     const t0 = performance.now(); let first = -1, fight = -1;
     const poll = async () => {
