@@ -210,11 +210,18 @@ export function finishedReason(
   const gate = gatedReason(text);
   if (gate) return `gated: ${gate}`;
   if (slicesFinished(text)) return 'progress: all slices DONE, none OPEN';
-  const m = mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
+  // An audit merge `(<slug>)` while a slice is still OPEN is not completion (slice branches are `<slug>-<slice>`).
+  const m = hasOpenSlice(text) ? undefined : mergeSubjects.find((s) => /\bMerge /.test(s) && !FILING_MERGE.test(s) && s.trimEnd().endsWith(`(${slug})`));
   if (m) return `merged: ${m}`;
   const files = ideaFiles(text);
   const since = /^added:\s*(\d{4}-\d{2}-\d{2})/m.exec(text)?.[1];
   return filesOnMain && since && files.length && filesOnMain(files, since) ? `all Files touched on main since ${since}` : undefined;
+}
+
+/** True when a Progress line `- OPEN slice:` exists. */
+export function hasOpenSlice(text: string): boolean {
+  const lines = PROGRESS_RE.exec(text)?.[1]?.split('\n') ?? [];
+  return lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
 }
 
 /** Paths on an idea's `Files:` line: backticked tokens, else comma-separated; only tokens that look like paths (contain `/` or `.`). */
