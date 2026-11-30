@@ -1,3 +1,8 @@
+---
+status: done
+added: 2026-11-29
+---
+
 # Dangling links in ideas/done break gate:fast
 
 `tests/repo/ideas-links.test.ts` fails on three dangling links: two in ideas/done/bench-support-hud-event-mapping.md and one in

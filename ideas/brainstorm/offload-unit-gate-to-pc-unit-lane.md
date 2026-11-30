@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # Move the vitest part of gate:commit (unit-gate) to the PC unit lane
 
 Owner 2026-11-29: offload heavy work. `gate:commit` and `unit-gate` are Mac-only in tools/ci/offload-routes.json; the PC has an idle `unit` lane

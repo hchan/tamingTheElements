@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # Hero life varies widely (Sindarosa 286, Curomo 542, Rokcore 321, Echo 675)
 
 status: idea

@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # online-result chat spec: "arena ends inside the viewport" still red on main
 
 Owner rule: fix means verified on main. After the pickAndReady fix (online-result-pickandready-red) merged, the PC short-lane rerun of

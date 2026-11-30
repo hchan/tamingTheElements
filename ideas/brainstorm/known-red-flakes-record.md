@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # Record the known flakes in known-red.json
 
 Goal: add the flaky or P2 reds to `tools/ci/known-red.json` so the nightly stops going red on them: responsive.spec.ts (menu, help, garrison and battle fit the viewport), roster24-shot.spec.ts (ouroth wyrm-coil cast shots), tour-tile-name-size.spec.ts, and the picker/help/keyboard/hero-unselect/status-ring specs, each only after a repeat run shows flaky or an owner-noted P2.

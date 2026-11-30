@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # e2e router: a PC-only switch that refuses the Mac fallback
 
 Owner 2026-11-29: browser runs go on the 4060, not the Mac. tools/ci/e2e-route.ts falls back to the Mac for short runs (<= 150 tests) when the PC is busy, and
