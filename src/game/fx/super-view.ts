@@ -8,7 +8,7 @@ import { punchAnchor } from './arena-camera';
 import { ELEMENT_COLORS } from './element-colors';
 import { setCutBand } from '../hud/cut-numbers';
 import { PUNCH_ZOOM, TICK_MS, superFrame, titleAlpha, type SuperFrame } from './super-cinematic';
-import { BURST_COLOR, BURST_REACH, BURST_SHAPE, burstRadius, superBurst } from './super-burst';
+import { createBurst, type SuperBurstState } from './super-burst-view';
 import {
   BAND_H, BAND_HIGH_Y, CASTER_WEIGHT, LANDSCAPE_WINDOW, bandExt, bandHidesWeather, sweptSpan,
   type BandSlot, type BandWindow, type Rect, type Span,
@@ -16,7 +16,7 @@ import {
 import { fitInBox } from './super-fit';
 import { NAME_SAFE_W, PORTRAIT_PX, PORTRAIT_X, bigTitleBox, fitTitlePx, nameHalfWidth, portraitCx, portraitRect } from './super-layout';
 import { superBandSlot } from './super-slot';
-import { embers, glowPair, mute, paintEmbers, softFill, softStroke, toPts } from './grim-fx';
+import { mute } from './grim-fx';
 
 /**
  * Phaser side of the super cinematic. The Phaser fx sink imports this module on the first super (Arcade only), so
@@ -58,6 +58,7 @@ const WIDE_SIDE = 320;
 const SPAN = LOGICAL_WIDTH + 2 * WIDE_SIDE;
 /** The element burst: over the dim, under the lifted caster. */
 const BURST_DEPTH = DIM_DEPTH + 0.5;
+export type { SuperBurstState };
 
 /** A hero body image on the display list: structural check of the fields `drawnBox` reads. */
 function isHeroImage(o: Phaser.GameObjects.GameObject): o is Phaser.GameObjects.Image {
@@ -90,13 +91,6 @@ interface Runner {
 const runners = new WeakMap<Phaser.Scene, Runner>();
 const bursts = new WeakMap<Phaser.Scene, () => SuperBurstState | undefined>();
 
-/** Read-out for the test probe: the element burst's shape, age (view ticks) and path count while it is drawn. */
-export interface SuperBurstState {
-  readonly element: Element;
-  readonly shape: string;
-  readonly age: number;
-  readonly paths: number;
-}
 
 /** The element burst drawn on the last frame in `scene` (test probe), or undefined when none. */
 export function superBurstState(scene: Phaser.Scene): SuperBurstState | undefined {
@@ -139,61 +133,6 @@ function createParts(scene: Phaser.Scene) {
   };
 }
 
-interface BurstSpec {
-  element: Element;
-  x: number;
-  y: number;
-  from: number;
-  reduced: boolean;
-}
-
-/** The element burst outlives the cinematic: one Graphics redrawn on `postupdate` until its clock runs out. */
-function createBurst(scene: Phaser.Scene, tick: () => number): { start(b: BurstSpec): void; dispose(): void; shown(): SuperBurstState | undefined } {
-  let burstG: Phaser.GameObjects.Graphics | undefined;
-  let burstGlow: Phaser.GameObjects.Graphics | undefined;
-  let burst: BurstSpec | undefined;
-  let burstShown: SuperBurstState | undefined;
-  const drawBurst = (): void => {
-    burstG?.clear();
-    burstGlow?.clear();
-    burstShown = undefined;
-    if (!burst) return;
-    const age = tick() - burst.from;
-    const b = superBurst(burst.element, burst.x, burst.y, age, burst.reduced);
-    if (!b) {
-      burst = undefined;
-      scene.events.off('postupdate', drawBurst);
-      return;
-    }
-    const g = (burstG ??= scene.add.graphics().setDepth(BURST_DEPTH));
-    const glow = (burstGlow ??= scene.add.graphics().setDepth(BURST_DEPTH + 0.1));
-    const pair = glowPair(g, glow);
-    const color = mute(BURST_COLOR[burst.element], 0.75, 0.85);
-    for (const p of b.paths) {
-      // Grim look (grim-fx.ts): a faint layered fill, a smoky underlay and soft additive glow strokes, no bold outline or white line.
-      if (p.fill) softFill(g, p.pts, color, b.alpha);
-      softStroke(pair, toPts(p.pts), p.closed, color, b.alpha);
-    }
-    paintEmbers(glow, embers(burst.x, burst.y, BURST_REACH * burstRadius(age, burst.reduced), age, burst.reduced, 36, 11), color, b.alpha);
-    burstShown = { element: burst.element, shape: BURST_SHAPE[burst.element], age, paths: b.paths.length };
-  };
-  return {
-    start(b): void {
-      scene.events.off('postupdate', drawBurst);
-      burst = b;
-      scene.events.on('postupdate', drawBurst);
-    },
-    dispose(): void {
-      scene.events.off('postupdate', drawBurst);
-      burstG?.destroy();
-      burstG = undefined;
-      burstGlow?.destroy();
-      burstGlow = undefined;
-      burst = undefined;
-    },
-    shown: () => burstShown,
-  };
-}
 
 /** Paints the element glow pool, band edge rules and speed lines for a band of scale `k` and half-extent `ext`. */
 function paintBandArt(parts: RunnerParts, tint: number, k: number, ext: number): void {
@@ -342,7 +281,7 @@ function createRunner(scene: Phaser.Scene, tick: () => number, paused: () => boo
   const res = (): number => resolutionOf(scene);
   const parts = createParts(scene);
   const all = Object.values(parts);
-  const burstCtl = createBurst(scene, tick);
+  const burstCtl = createBurst(scene, tick, BURST_DEPTH);
   bursts.set(scene, () => burstCtl.shown());
   for (const o of all) o.setVisible(false);
   const frame: SuperFrame = { dim: 0, bandAlpha: 0, slide: 0, zoom: 1 };
