@@ -1,15 +1,25 @@
 /**
  * `.scratch/builder-result.txt`: five `key: value` lines a builder writes last, so the coordinator reads the outcome
  * without opening the transcript (idea builder-writes-result-file).
- * Usage: tsx tools/ci/builder-result.ts --gate "gate:commit full" --exit 0 [--e2e "e2e ran on: PC"] [--followups "a,b"]
+ * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
+
+export const GATE_LABELS = ['gate:commit', 'gate:fast', 'fallback', 'skipped'] as const;
+export const FALLBACK_LABEL = 'NOT a full gate:commit (fallback)';
+
+/** Pure: a log holding the cpu-fallback marker forces the fallback label whatever the caller passed; unknown labels are refused (null). */
+export function resolveGateLabel(gate: string, logText: string): string | null {
+  if (logText.includes('NOT a full gate:commit')) return FALLBACK_LABEL;
+  if (!(GATE_LABELS as readonly string[]).includes(gate)) return null;
+  return gate === 'fallback' ? FALLBACK_LABEL : gate;
+}
 
 export interface BuilderResult {
   sha: string;
@@ -52,13 +62,15 @@ function arg(argv: string[], name: string): string | undefined {
 
 function main(): number {
   const argv = process.argv.slice(2);
-  const gate = arg(argv, 'gate');
   const exit = Number(arg(argv, 'exit'));
+  const logPath = arg(argv, 'gate-log');
+  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '');
   if (!gate || !Number.isInteger(exit)) {
-    console.error('usage: tsx tools/ci/builder-result.ts --gate <label> --exit <n> [--e2e <line>] [--followups a,b]');
+    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
   }
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
+  const root = git(['rev-parse', '--show-toplevel']).trim();
   const text = formatBuilderResult({
     sha: git(['rev-parse', 'HEAD']).trim(),
     gate,
@@ -67,8 +79,8 @@ function main(): number {
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     clean: git(['status', '--porcelain']).trim() === '',
   });
-  mkdirSync('.scratch', { recursive: true });
-  writeFileSync(RESULT_FILE, text);
+  mkdirSync(join(root, '.scratch'), { recursive: true });
+  writeFileSync(join(root, RESULT_FILE), text);
   process.stdout.write(text);
   return 0;
 }
