@@ -25,6 +25,8 @@ You implement ONE work package. You never push or tag; the coordinator does that
 
 ## SD (standard DO NOT)
 
+- No bare shell `until` or `while` loop that sleeps. When a wait cannot be a background notification, use `sh tools/ci/wait-until.sh --timeout SEC --interval SEC -- <test command>` (exit 124 on timeout, default 1200 s, max 3600 s); see .claude/rules/wait-loops.md.
+
 - No `git push` or `git tag`. Commit only locally in your worktree, once, before gates (step 6).
 - No use of the system temp directory; use the worktree `.scratch/`.
 - Never open, cat, grep or print `war/WEB-INF/user.properties`.
