@@ -10,7 +10,7 @@ function build(extra: Partial<QuickDeps> = {}, name = 'Wren') {
   const view = createQuickView({ find: noop, cancel: noop, ready: noop, retry: noop, reload: noop, again: noop, leave: noop, report: noop });
   document.body.append(view.root);
   const names: string[] = [];
-  const deps = {
+  const deps: QuickDeps = {
     now: () => 0,
     wallNow: () => 0,
     after: () => noop,
@@ -18,7 +18,7 @@ function build(extra: Partial<QuickDeps> = {}, name = 'Wren') {
     simVersion: 1,
     client: () => { throw new Error('no network in this test'); },
     ...extra,
-  } as QuickDeps;
+  };
   const x = mountQuickExtras({ view, deps, nameNow: () => name, setName: (n) => names.push(n) });
   return { view, x, names };
 }
