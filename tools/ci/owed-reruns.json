@@ -1,9 +1,32 @@
 {
   "entries": [
-    { "spec": "tests/e2e/picker-bar.spec.ts:87", "reason": "committed unverified while the PC was down", "addedBy": "coordinator", "added": "2026-11-30", "status": "owed" },
-    { "spec": "waitUp online specs", "reason": "waitUp change unverified; rerun the online specs that use it", "addedBy": "coordinator", "added": "2026-11-30", "status": "owed" },
-    { "spec": "terrain-chips-water --repeat-each 3", "reason": "flake check needs repeat runs", "addedBy": "coordinator", "added": "2026-11-30", "status": "owed" },
-    { "spec": "wraith shimmer", "reason": "committed unverified while the PC was down", "addedBy": "coordinator", "added": "2026-11-30", "status": "owed" },
-    { "spec": "ring-plates water-slow", "reason": "committed unverified while the PC was down", "addedBy": "coordinator", "added": "2026-11-30", "status": "owed" }
+    {
+      "spec": "tests/e2e/picker-bar.spec.ts:87",
+      "reason": "committed unverified while the PC was down",
+      "addedBy": "coordinator",
+      "added": "2026-11-30",
+      "status": "owed"
+    },
+    {
+      "spec": "waitUp online specs",
+      "reason": "waitUp change unverified; rerun the online specs that use it",
+      "addedBy": "coordinator",
+      "added": "2026-11-30",
+      "status": "owed"
+    },
+    {
+      "spec": "terrain-chips-water --repeat-each 3",
+      "reason": "flake check needs repeat runs",
+      "addedBy": "coordinator",
+      "added": "2026-11-30",
+      "status": "owed"
+    },
+    {
+      "spec": "ring-plates water-slow",
+      "reason": "committed unverified while the PC was down",
+      "addedBy": "coordinator",
+      "added": "2026-11-30",
+      "status": "owed"
+    }
   ]
 }
