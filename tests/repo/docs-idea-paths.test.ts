@@ -12,8 +12,7 @@ const walk = (dir: string): string[] =>
 describe('docs idea paths', () => {
   it('every backtick ideas/<folder>/<slug>.md path in docs/**/*.md exists', () => {
     const missing: string[] = [];
-    // REPO-MAP.md is a shared file held by others; its stale path is tracked separately.
-    for (const file of walk(join(root, 'docs')).filter((f) => !f.endsWith('REPO-MAP.md'))) {
+    for (const file of walk(join(root, 'docs'))) {
       const text = readFileSync(file, 'utf8');
       for (const m of text.matchAll(/`(ideas\/[a-z-]+\/[A-Za-z0-9._-]+\.md)`/g)) {
         const path = m[1] ?? '';
