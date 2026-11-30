@@ -180,3 +180,8 @@ export function columnEnvelope(ageMs: number, lifeMs: number, reduced: boolean):
   const scaleY = (COLUMN_MIN_SCALE_Y + (1 - COLUMN_MIN_SCALE_Y) * grow) * (COLUMN_END_SCALE_Y + (1 - COLUMN_END_SCALE_Y) * fade);
   return { scaleY, alpha: grow * fade };
 }
+
+/** True for the Talon Rake def (SimState.defId): its hit is drawn bone by the rake fx, never in the caster's element colour. */
+export function isRakeDef(defIdx: number): boolean {
+  return Number.isInteger(defIdx) && defIdx >= 0 && ALL_ABILITIES[defIdx]?.sprite === 'talonRake';
+}
