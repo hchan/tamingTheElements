@@ -87,6 +87,8 @@ export function resolveRoute(hash: string): ResolvedRoute {
   const name = hash.startsWith('#') ? hash.slice(1) : hash;
   // `#tutorial?hero=<slug>` is the per-hero drill: the screen reads the query itself.
   if (name.startsWith('tutorial?')) return { name: 'tutorial', param: null };
+  // `#replay?...` carries a parameter the replay screen reads from the fragment itself.
+  if (name.startsWith('replay?')) return { name: 'replay', param: null };
   if (Object.hasOwn(HASH_ALIASES, name)) return { name: HASH_ALIASES[name] as RouteName, param: null };
   if (PLAIN_ROUTES.has(name)) return { name: name as RouteName, param: null };
   return MAIN;
