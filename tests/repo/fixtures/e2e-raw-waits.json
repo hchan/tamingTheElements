@@ -336,8 +336,8 @@
     "expects": 10
   },
   "manual-fx-age.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -349,7 +349,7 @@
   },
   "menu-showcase.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -366,8 +366,8 @@
     "expects": 5
   },
   "own-element-fx.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
