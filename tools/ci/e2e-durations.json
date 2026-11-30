@@ -83,6 +83,7 @@
     "hud-text-clear.spec.ts": { "sec": 18, "tests": 2 },
     "ice-shock-fx.spec.ts": { "sec": 7, "tests": 1 },
     "idle-aura-menu.spec.ts": { "sec": 3, "tests": 2 },
+    "idle-aura-shots.spec.ts": { "sec": 33, "tests": 4 },
     "idle-aura.spec.ts": { "sec": 223, "tests": 12 },
     "idle-motif.spec.ts": { "sec": 29, "tests": 4 },
     "key-bindings-top.spec.ts": { "sec": 1, "tests": 1 },
