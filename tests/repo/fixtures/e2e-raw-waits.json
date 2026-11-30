@@ -36,8 +36,8 @@
     "expects": 13
   },
   "arcade-charge.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 2,
     "waitForTimeout": 0,
     "expects": 18
   },
@@ -90,8 +90,8 @@
     "expects": 83
   },
   "arcade-terrain.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 2,
     "waitForTimeout": 0,
     "expects": 21
   },
