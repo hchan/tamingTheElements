@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // qa-r119 N1: the first-fight card must stay readable over the floor: solid backing, >= 7:1 text, >= 16px at 720p.
-const css = readFileSync(resolve(__dirname, '../../src/ui/styles/main/09-help-first-run.css'), 'utf8');
+const css = readFileSync(resolve(__dirname, '../../src/ui/styles/main/10-help-first-run.css'), 'utf8');
 const lum = (hex: string): number => {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 0.2126 * (c[0] ?? 0) + 0.7152 * (c[1] ?? 0) + 0.0722 * (c[2] ?? 0);

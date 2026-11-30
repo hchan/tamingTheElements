@@ -98,7 +98,7 @@
   }
 }
 
-/* The "More below" pill lives inside the bar (main/10-picker-layout.css), so the bar reserves no strip above itself for it (a 28 px margin here left a dead band over the bar and shrank the scroll box). */
+/* The "More below" pill lives inside the bar (main/11-picker-layout.css), so the bar reserves no strip above itself for it (a 28 px margin here left a dead band over the bar and shrank the scroll box). */
 
 /* Play (tour pick) on a phone: the slot label "Hero 1 (lead)" stays on one line (QA r93 P3: it wrapped to "Hero 1 / (lead)"). */
 
