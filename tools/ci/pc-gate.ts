@@ -70,6 +70,8 @@ export interface Deps {
   load1?: () => number;
   newId: () => string;
   out: (s: string) => void;
+  /** True when commit `a` is an ancestor of (or equal to) `b`. Absent in tests that do not care: no "already passes" line. */
+  isAncestor?: (a: string, b: string) => boolean;
 }
 
 export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.json');
@@ -128,6 +130,18 @@ export function detailLines(s: StoredStatus): string[] {
   const label = failureLabel(s.failure);
   const pend = pendingLine(s, s.rawId);
   return [...(pend ? [pend] : []), ...(label ? [label] : []), ...failureLines(s.failure)];
+}
+
+/** Sha of a later green record (lastGreen, or a passing hourly gate:fast) that contains the failed sha and sits on main; null otherwise. */
+export function passesOnMain(s: StoredStatus, head: string | undefined, isAncestor: ((a: string, b: string) => boolean) | undefined): string | null {
+  if (!head || !isAncestor || !s.sha || (s.state !== 'red' && s.state !== 'not-run')) return null;
+  const sha = s.sha;
+  const cands = [s.lastGreenSha, s.hourly.state === 'pass' ? s.hourly.sha : null];
+  for (const c of cands) {
+    if (!c || c === sha) continue;
+    try { if (isAncestor(sha, c) && isAncestor(c, head)) return c; } catch { /* unknown ancestry: no claim */ }
+  }
+  return null;
 }
 
 const errText = (e: unknown): string => redact(e instanceof Error ? e.message : String(e));
@@ -333,6 +347,8 @@ export async function status(d: Deps): Promise<number> {
   if (unr) d.out(`${unr}\n`);
   d.out(`${describe(st, head)}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
+  const ok = passesOnMain(st, head, d.isAncestor);
+  if (ok) d.out(`pc-gate: already passes on main ${ok.slice(0, 7)} (a later green run contains the failed sha ${(st.sha ?? '').slice(0, 7)}); the red above is not live\n`);
   const fresh = freshSubmitHint(st, head);
   if (fresh) d.out(`${fresh}\n`);
   const stale = tickStale(d.now(), st);
@@ -423,6 +439,7 @@ function realDeps(): Deps {
     dir,
     now: () => new Date(),
     mainSha: () => git(repo, ['rev-parse', 'main']),
+    isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo),
     hourly: true,
     queue: realQueue(process.env, repo),
