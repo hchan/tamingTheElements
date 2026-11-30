@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import type { FullConfig, FullResult, Reporter, Suite, TestCase, TestResult, TestStep } from '@playwright/test/reporter';
-import { classify, renderMarkdown, verdict } from './e2e-report';
+import { classify, errorLinesOf, renderMarkdown, verdict } from './e2e-report';
 import type { IdeaText, KnownEntry, Outcome, RunRow } from './e2e-report';
 import { loadKnownRed } from './known-red';
 import { loadTiers, tierOf } from './test-tiers';
@@ -180,6 +180,8 @@ export default class E2eReporter implements Reporter {
       attempts: results.length,
       lastStep: bad ? lastStepOf(bad.steps ?? []) : '',
       error: firstLine(bad?.error?.message),
+      errorLines: errorLinesOf(bad?.error?.message),
+      artifacts: attachments.filter((a) => ['screenshot', 'video'].includes(a.name) && a.path).map((a) => relative(dir, a.path ?? '')),
       trace: trace ? relative(dir, trace) : '',
       consoleErrors,
     };
