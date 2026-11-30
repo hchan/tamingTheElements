@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors, tapTourSplash } from './parity/helpers';
+import { START, collectErrors, tapTourSplash } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // The portrait rigs (tools/assets/portrait-rig, ADR-0020: Pax, Sindarosa, Curomo and the owner's originals Rokcore, Lavax, Ishimi, Morblass, Echo, Wispera, Cyclonius) in real fights. Each is drawn from its own
 // 240 px sheet, ungraded, with frame names the manifest knows, and the body (the frame's visual box) keeps one display height
@@ -65,7 +66,7 @@ async function arcade(page: Page, race: string, foe: string): Promise<void> {
   await page.getByLabel('Your race').selectOption(race);
   await page.getByLabel('AI race').selectOption(foe);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(91)`);
@@ -94,7 +95,7 @@ for (const size of SIZES) {
         const errors = collectErrors(page);
         await arcade(page, p.race, p.foe);
         // each 4096 px atlas loads lazily the first time its hero is drawn (the legacy `map:` strip shows until then): sample only once both are in
-        await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.loaded : [])`), { timeout: 90_000 }).toEqual(expect.arrayContaining([p.race, p.foe]));
+        await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.loaded : [])`), { timeout: 90_000, message: 'portrait race and foe sheets load' }).toEqual(expect.arrayContaining([p.race, p.foe]));
         await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 560, 380, 0); a.place(f.id, 760, 380, 4); })()`);
         const samples = await fight(page, 40, 10);
         await shot(page, `${tag}-${p.race}-vs-${p.foe}-idle`);
@@ -118,11 +119,11 @@ for (const size of SIZES) {
       await page.getByRole('button', { name: 'Start tour' }).click();
       await page.getByRole('button', { name: 'Fight' }).click();
       await tapTourSplash(page);
-      await page.waitForFunction(ARENA_READY);
+      await waitForArena(page);
       await page.evaluate(`window.__TTE__.arena.step(91)`);
       // each atlas (the lead's and the stage 1 foe's) loads lazily the first time its hero is drawn (the legacy strip shows until then);
       // the foe depends on the seed and the roster (24 heroes now), so assert both drawn heroes use an atlas, whoever the foe is
-      await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`), { timeout: 90_000 }).toEqual(expect.arrayContaining(['sheet:sindarosa']));
+      await expect.poll(async () => page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`), { timeout: 90_000, message: 'sindarosa sheet is drawn' }).toEqual(expect.arrayContaining(['sheet:sindarosa']));
       const drawn = await page.evaluate<string[]>(`window.__TTE__.arena.sheets().then((p) => p ? p.characters.map((c) => c.texture) : [])`);
       expect(drawn.length === 2 && drawn.every((t) => t.startsWith('sheet:')), JSON.stringify(drawn)).toBe(true);
       const samples = await fight(page, 200, 8);
