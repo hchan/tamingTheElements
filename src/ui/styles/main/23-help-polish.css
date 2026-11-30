@@ -14,6 +14,14 @@
   #menu .helpJumpLabel {
     margin-bottom: 0.1em;
   }
+  /* Even grid (help-jump-chips-grid): the label takes its own full row, the six chips sit in 3 equal columns x 2 rows at every desktop width. */
+  #menu .helpJump.helpJumpGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #menu .helpJump.helpJumpGrid > .helpJumpLabel {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
   /* The jump row holds six chips and the page-link row seven (Back-to-top aside): seven equal columns on the links row ends the lone "About" third row. */
   #menu ul.helpLinks {
     grid-template-columns: repeat(7, 1fr);

@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
@@ -15,6 +17,18 @@ afterEach(() => {
 });
 
 describe('helpScreen (DOM)', () => {
+  it('lays the Jump to chips out as an even grid with the label on its own row', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const nav = root.querySelector('nav.helpJump');
+    expect(nav?.classList.contains('helpJumpGrid')).toBe(true);
+    expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(6);
+    const css = readFileSync(resolve(import.meta.dirname, '../styles/main/23-help-polish.css'), 'utf8');
+    expect(css).toMatch(/\.helpJump\.helpJumpGrid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
+    expect(css).toMatch(/\.helpJumpGrid > \.helpJumpLabel \{\s*grid-column: 1 \/ -1;/);
+  });
+
   it('shows a Done chip on Practice only after the lessons were finished', () => {
     const mountHelp = (): HTMLElement => {
       const root = document.createElement('div');
