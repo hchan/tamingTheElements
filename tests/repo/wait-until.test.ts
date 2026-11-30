@@ -48,10 +48,13 @@ describe('tools/ci/wait-until.sh', () => {
   });
 
   it('kills a probe that spawned its own child: 124 and no leftover sleep', () => {
-    const r = run(['--timeout', '2', '--', 'sh', '-c', 'sh -c "sleep 65; :"; :']);
+    // Unique duration per test process: a fixed "sleep 65" also matched sleeps of concurrent runs
+    // (other worktrees, the PC gate), which made pgrep report a leak that was not ours.
+    const secs = String(100000 + process.pid);
+    const r = run(['--timeout', '2', '--', 'sh', '-c', `sh -c "sleep ${secs}; :"; :`]);
     expect(r.hung).toBe(false);
     expect(r.status).toBe(124);
-    expect(spawnSync('pgrep', ['-f', 'sleep 65']).status).toBe(1);
+    expect(spawnSync('pgrep', ['-f', `sleep ${secs}`]).status).toBe(1);
   });
 
   it('accepts leading-zero numbers', () => {
