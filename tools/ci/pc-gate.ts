@@ -12,6 +12,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { join, resolve } from 'node:path';
 import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue/client';
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
@@ -65,6 +66,8 @@ export interface Deps {
   queue: GateQueue;
   /** True when `.claude/pc-gate.on` exists. */
   optIn: () => boolean;
+  /** Mac load1 (real deps: os.loadavg). Absent in tests that do not care; at or above LOAD_SKIP the tick skips its calls. */
+  load1?: () => number;
   newId: () => string;
   out: (s: string) => void;
 }
@@ -243,9 +246,18 @@ export interface TickOpts {
   force?: boolean;
 }
 
+/** Mac load1 at or above which tick skips the PC calls (they stalled past 120 s at load 59). */
+export const LOAD_SKIP = 28;
+export const loadSkipLine = (load1: number): string => `pc-gate: skipped, Mac load1 ${load1.toFixed(1)} >= ${String(LOAD_SKIP)} (PC calls stall under this load); run again when load falls`;
+
 export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   if (!d.optIn()) {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
+    return 0;
+  }
+  const load = d.load1?.();
+  if (load !== undefined && load >= LOAD_SKIP) {
+    d.out(`${loadSkipLine(load)}\n`);
     return 0;
   }
   const lockOpts = { root: join(d.dir, 'locks') };
@@ -415,6 +427,7 @@ function realDeps(): Deps {
     hourly: true,
     queue: realQueue(process.env, repo),
     optIn: () => existsSync(join(repo, '.claude', 'pc-gate.on')),
+    load1: () => loadavg()[0] ?? 0,
     newId: () => newId('unit'),
     out: (s) => {
       const t = redact(s);
