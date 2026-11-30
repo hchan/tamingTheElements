@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 # Tick probes the PC first
