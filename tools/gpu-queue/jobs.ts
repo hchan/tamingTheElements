@@ -15,7 +15,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } fro
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
-import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, ID_RE, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
+import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
@@ -112,10 +112,17 @@ async function wait(c: Ctx, f: Flags): Promise<number> {
     if (FINAL.has(state)) {
       const rc = r['rc'];
       c.err.write(`job ${id}: ${state}${typeof rc === 'number' ? ` (rc ${String(rc)})` : ''}\n`);
-      return state === 'done' ? 0 : state === 'lost' ? EXIT.lost : state === 'cancelled' ? 130 : 1;
+      return waitExit(state, rc);
     }
     await new Promise((res) => setTimeout(res, poll));
   }
+}
+
+/** Exit code of `gpu:wait`: done is 0; a failed job with no numeric rc is lost (93), with one it is that rc (never 0). */
+export function waitExit(state: string, rc: unknown): number {
+  if (state === 'done') return 0;
+  const code = finalExit(state, rc);
+  return state === 'failed' && code === 0 ? 1 : code;
 }
 
 async function fetchJob(c: Ctx, f: Flags): Promise<number> {
