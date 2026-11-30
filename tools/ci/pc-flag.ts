@@ -8,7 +8,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-export const FLAG_TTL_SEC = 600;
+/** Short on purpose (was 600): one failed probe under Mac load must not block builders for 10 minutes. */
+export const FLAG_TTL_SEC = 90;
 export const EXIT_FLAG_PC_DOWN = 94;
 
 export interface Flag {

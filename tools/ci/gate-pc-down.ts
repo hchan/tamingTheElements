@@ -1,19 +1,19 @@
 /**
  * Fail-fast check for the PC placement of `gate:fast` (idea gate-fast-pc-down-fail-fast). Before shipping a job to the PC,
- * look at a cached `pc:probe` (60 s TTL, shared by all worktrees) or take one probe (10 s cap). PC down: exit 94 with one line,
+ * look at a cached `pc:probe` (60 s TTL, 15 s for a down; shared by all worktrees) or take one probe (3 tries, 45 s reach cap plus up to 20 s for the optional detail script, 65 s worst case). PC down: exit 94 with one line,
  * never the Mac (owner rule: a down PC is waited out, not worked around) and never a host, address, user or alias.
  * Only a measured `down` stops the run; busy, broken or an unknown state go on to the normal path.
  */
 import { spawnSync } from 'node:child_process';
 import type { PcView } from './pc-decide';
-import { cacheFile, keyOf, probe, readCache, writeCache, type Probe } from './pc-probe';
+import { PROBE_TOTAL_MS, cacheFile, keyOf, probe, readCache, writeCache, type Probe } from './pc-probe';
 import { flagFileFor, flagVerdict } from './pc-flag';
 import type { Remote } from './pc-remote';
 
 export const EXIT_PC_DOWN = 94;
 export const PC_DOWN_LINE = 'PC down (unreachable): not running; do not fall back to the Mac (owner rule); retry later';
 export const PROBE_TTL_SEC = 60;
-export const PROBE_TIMEOUT_MS = 10_000;
+export const PROBE_TIMEOUT_MS = PROBE_TOTAL_MS; // same 3-try budget as pc:probe (one source of truth)
 
 /** Pure verdict: the exit code to stop with (and its line), or undefined to carry on. */
 export function pcDownVerdict(view: PcView | undefined): { code: number; line: string } | undefined {
