@@ -112,7 +112,7 @@ describe('hero panel Quirks chips', () => {
   const chips = (id: CharacterId): string[] => {
     const p = heroPanel();
     p.show(id);
-    return [...p.node.querySelectorAll('.heroQuirk')].map((n) => n.textContent ?? '');
+    return [...p.node.querySelectorAll('.heroQuirk')].map((n) => n.textContent);
   };
   it('shows the falloff chip for a Fire Blast hero and the drain chip for Wispera', () => {
     expect(chips('sindarosa' as CharacterId)).toEqual(['Shots fade with distance']);
