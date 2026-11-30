@@ -1,0 +1,59 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+import { ARENA_READY, START, collectErrors } from './parity/helpers';
+
+// Slow ring (status 6) on the water floor: slow.png drawn amber with a dark outline (plateStyle in src/game/fx/status-ring-art.ts).
+// The stage is forced the way arcade-stage-floors.spec.ts does (Curomo calls its weather). SHOT_DIR=<dir> saves the crops (never needed to pass).
+const WEATHER = 1 << 14;
+const INTRO = 91;
+const SHOT_DIR = process.env['SHOT_DIR'];
+const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+
+async function crop(page: Page, name: string, hero: number): Promise<Buffer> {
+  const box = await page.locator('#game canvas').boundingBox();
+  const at = await page.evaluate<{ x: number; y: number; w: number; h: number; cam: { camZoom: number; scrollX: number } } | undefined>(
+    `(async () => { const a = window.__TTE__.arena; const c = a.characters().find((k) => k.id === ${String(hero)}); return c && { x: c.x, y: c.y, w: c.w, h: c.h, cam: await a.camera() }; })()`,
+  );
+  let clip: { x: number; y: number; width: number; height: number } | undefined;
+  if (box && at) {
+    const k = box.width / 1280;
+    const cx = box.x + (at.x + at.w / 2 - at.cam.scrollX) * at.cam.camZoom * k;
+    const cy = box.y + (at.y + at.h * 0.8) * at.cam.camZoom * k;
+    clip = { x: Math.max(0, cx - 160), y: Math.max(0, cy - 150), width: 320, height: 220 };
+  }
+  const body = clip ? await page.screenshot({ clip }) : await page.locator('#game canvas').screenshot();
+  await test.info().attach(name, { body, contentType: 'image/png' });
+  if (SHOT_DIR) {
+    mkdirSync(SHOT_DIR, { recursive: true });
+    writeFileSync(`${SHOT_DIR}/${name}.png`, body);
+  }
+  return body;
+}
+
+test('slow ring draws on the water floor', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('curomo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await page.waitForFunction(ARENA_READY);
+  await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+  await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
+  await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+  await frames(page);
+  expect(await page.evaluate<{ stage: number; backdrop: string } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage: 2, backdrop: 'water' });
+  const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
+  await page.evaluate('window.__TTE__.arena.step(30, [0, 0])');
+  await frames(page);
+  const none = await crop(page, 'water-none', me);
+  await page.evaluate(`window.__TTE__.arena.grantStatus(${String(me)}, 6, 100)`);
+  await frames(page);
+  await page.evaluate('window.__TTE__.arena.step(14)');
+  await frames(page);
+  await expect.poll(async () => page.evaluate<boolean>(`window.__TTE__.arena.statusFx().then((s) => !!s && s.rings.some((r) => r.id === ${String(me)} && r.status === 6))`), { message: 'slow ring on water' }).toBe(true);
+  const slow = await crop(page, 'water-slow', me);
+  expect(slow.equals(none), 'slow crop differs from the no-status crop on water').toBe(false);
+  expect(errors).toEqual([]);
+});
