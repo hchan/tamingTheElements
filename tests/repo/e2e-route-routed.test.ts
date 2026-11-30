@@ -99,12 +99,11 @@ describe('runPc against the fake ssh', () => {
       expect(io.macRuns).toEqual([]);
     });
 
-    it('unreachable at submit (exit 94 after an up probe) falls back to the Mac', async () => {
+    it('unreachable at submit (exit 94 after an up probe) is 94, never the Mac, even with policy mac', async () => {
       process.env['FAKE_SSH_DOWN'] = '1';
       const io = fakeIo([UP, DOWN], [0]);
-      expect(await runRouted(P('run'), {}, root, deps(okBody), io)).toBe(0);
-      expect(io.noted).toEqual([94]);
-      expect(io.macRuns).toHaveLength(1);
+      expect(await runRouted(P('run'), { TTE_E2E_FALLBACK: 'mac' }, root, deps(okBody), io)).toBe(94);
+      expect(io.macRuns).toEqual([]);
     });
 
     it('a lost job (93) is retried once on the PC, then goes to the Mac', async () => {

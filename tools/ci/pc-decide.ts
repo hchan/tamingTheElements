@@ -155,6 +155,7 @@ function afterPc(ask: Ask, view: PcView, h: History, last: LastRun, macLoad: num
     case 255:
       return h.reattached ? toMac('ssh given up') : { do: 'pc', lane: ask.lane, attach: true };
     case 94:
+      return ask.allowMac ? toMac('PC exit 94') : failStep(94, 'PC down (final, no Mac fallback)');
     case 95:
       return toMac(`PC exit ${String(x)}`);
     case 96:
