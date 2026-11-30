@@ -21,3 +21,12 @@ Scratch vitest on main (9225785c5), Sindarosa vs Pax, Arcade rules, holding `Cmd
 - Not measured: banner wall time in the real game (HUD banner `until` = 2 + ROUND_INTRO_TICKS per round-announcer.test.ts) and a real-game screenshot; no PC e2e run was made.
 
 Verdict: sim hold is already 1.4 s and the first move is not dropped; the 3 s / ignored-input report predates 90 -> 70 (SIM_VERSION 51). Next (optional, narrow): one PC-router screenshot of the banner at tick 60 to confirm banner size, then close this idea.
+
+## Real-game screenshot and wall time (2026-11-30, measurement, PC e2e, Chromium)
+
+Spec: `tests/e2e/arcade-rounds.spec.ts` "Arcade intro banner: screenshot at tick 60 and wall time (qa-r110)" (long gate, untagged). Run with `SHOT_DIR=.scratch/e2e-shots TTE_E2E_PC_ONLY=1 pnpm e2e -- tests/e2e/arcade-rounds.spec.ts -g qa-r110`; PC job 20261130-022911-short-651c06, 1 passed.
+
+- Screenshot at tick 60 (Sindarosa vs Rokcore, 1280x720): "ROUND 1" is one medium banner in the middle on a dark strip, about 250 px wide, not blocking the fighters; the two hero names sit large on the left and right as a backing strip. Nothing is oversized. One nit seen: the small "Press to join in (J)" label overlaps the round timer "90" at top centre.
+- Wall time, free-running (measurement, one run, rAF polling): banner first visible 105 ms after the Fight! click, FIGHT! shown at 1124 ms, banner hidden at 1906 ms. So ROUND 1 plus FIGHT! is about 1.8 s on screen (about 1.4 s intro plus FIGHT! hold), not 3 s.
+
+Verdict: the r110 "large, about 3 s" finding no longer holds on main; the banner is 1.4 s in the sim and about 1.8 s in the real game, and the first move is not dropped. Close this idea. No "ready" cue needed. Optional tiny follow-up: the "Press to join in (J)" label overlapping the timer during the intro.
