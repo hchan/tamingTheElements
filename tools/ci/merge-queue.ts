@@ -11,8 +11,8 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
-import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_USAGE_RC } from './mq-rc';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -137,7 +137,13 @@ async function main(): Promise<number> {
     console.error(headMsg);
     return EXIT_HEAD_NOT_MAIN;
   }
-  const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
+  const common0 = resolve(git(['rev-parse', '--git-common-dir']).trim());
+  const frozenMsg = freezeRefusal({ frozen: isFrozen(common0), fix: args.fix });
+  if (frozenMsg) {
+    console.error(frozenMsg);
+    return EXIT_PC_FROZEN;
+  }
+  const root = lockRootFor(common0);
   const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeLocked(args));
   if (r.locked) {
     console.error(`merge:queue: ${r.message}`);
@@ -254,7 +260,8 @@ async function mergeLocked(args: Args): Promise<number> {
         return afterMerge(args, changed, pre);
       }
     }
-    if (files.length === 1 && files[0] === OWED_LEDGER) {
+    const plan = conflictPlan({ files, additive: ADDITIVE_FILES, resolvable: (f) => resolveAdditive(readFileSync(f, 'utf8')) !== undefined });
+    if (plan.action === 'ledger') {
       const text = ledgerResolution((n) => {
         const r = spawnSync('git', ['show', `:${String(n)}:${OWED_LEDGER}`], { encoding: 'utf8' });
         return r.status === 0 ? r.stdout : undefined;
@@ -267,13 +274,13 @@ async function mergeLocked(args: Args): Promise<number> {
         return afterMerge(args, changed, pre);
       }
     }
-    const { auto, hard } = classifyConflicts(files);
-    const resolved = hard.length === 0 ? auto.map((f) => ({ f, t: resolveAdditive(readFileSync(f, 'utf8')) })) : [];
-    if (hard.length || files.length === 0 || resolved.some((r) => r.t === undefined)) {
+    if (plan.action !== 'additive') {
       spawnSync('git', ['merge', '--abort']);
       console.error(`merge:queue: merge aborted; conflicts in: ${files.join(', ') || '(none listed)'}\n${m.stderr}`);
-      return EXIT_CONFLICT;
+      return plan.action === 'abort' ? plan.rc : EXIT_CONFLICT; // ideas-union or ledger here means not resolvable
     }
+    const auto = plan.files;
+    const resolved = auto.map((f) => ({ f, t: resolveAdditive(readFileSync(f, 'utf8')) }));
     for (const r of resolved) {
       writeFileSync(r.f, r.t as string);
       git(['add', r.f]);
