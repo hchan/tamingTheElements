@@ -82,8 +82,8 @@ const lin = (c: number): number => {
   const s = c / 255;
   return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
 };
-const lum = (r: number, g: number, b: number): number => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+export const lum = (r: number, g: number, b: number): number => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+export const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
 interface Floor {
   readonly mean: number;
@@ -155,37 +155,41 @@ interface Out {
   flag: boolean;
 }
 
-const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string', default: '1.5' } } });
-const MIN = Number(values.min);
-const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
-const floors = STAGES.map((_, i) => floorStats(floorPng, i));
-const manifest = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
+function main(): void {
+  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string', default: '1.5' } } });
+  const MIN = Number(values.min);
+  const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
+  const floors = STAGES.map((_, i) => floorStats(floorPng, i));
+  const manifest = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
 
-const out: Out[] = [];
-for (const c of CHARACTERS) {
-  const sheet = manifest.sheets.find((s) => s.sprite === c.sprite);
-  if (!sheet?.url) continue;
-  const sl = spriteLum(sheet, decodePng(readFileSync(resolve(ROOT, 'public/assets', sheet.url))));
-  if (!sl) continue;
-  const targets = values['all-floors'] ? [...STAGES] : STAGES.filter((s) => s === c.element);
-  for (const st of targets) {
-    const f = floors[STAGES.indexOf(st)];
-    if (!f) continue;
-    const bodyRatio = ratio(sl.body, f.mean);
-    const rimRatio = ratio(sl.rim, f.mean);
-    out.push({ hero: c.id, element: st, floorL: f.mean, bodyL: sl.body, rimL: sl.rim, bodyRatio, rimRatio, flag: Math.min(bodyRatio, rimRatio) < MIN });
+  const out: Out[] = [];
+  for (const c of CHARACTERS) {
+    const sheet = manifest.sheets.find((s) => s.sprite === c.sprite);
+    if (!sheet?.url) continue;
+    const sl = spriteLum(sheet, decodePng(readFileSync(resolve(ROOT, 'public/assets', sheet.url))));
+    if (!sl) continue;
+    const targets = values['all-floors'] ? [...STAGES] : STAGES.filter((s) => s === c.element);
+    for (const st of targets) {
+      const f = floors[STAGES.indexOf(st)];
+      if (!f) continue;
+      const bodyRatio = ratio(sl.body, f.mean);
+      const rimRatio = ratio(sl.rim, f.mean);
+      out.push({ hero: c.id, element: st, floorL: f.mean, bodyL: sl.body, rimL: sl.rim, bodyRatio, rimRatio, flag: Math.min(bodyRatio, rimRatio) < MIN });
+    }
+  }
+
+  if (values.json) {
+    console.log(JSON.stringify({ label: 'estimate', min: MIN, floors: Object.fromEntries(STAGES.map((s, i) => [s, floors[i]])), rows: out }, null, 2));
+  } else {
+    console.log(`Hero idle sprite vs floor luminance contrast (ESTIMATE, WCAG ratio of means, flag < ${String(MIN)})`);
+    console.log('floor  meanL  p10L   p90L');
+    STAGES.forEach((s, i) => console.log(`${s.padEnd(6)} ${(floors[i]?.mean ?? 0).toFixed(3)}  ${(floors[i]?.p10 ?? 0).toFixed(3)}  ${(floors[i]?.p90 ?? 0).toFixed(3)}`));
+    console.log('\nhero         floor  floorL bodyL  rimL   body:floor rim:floor flag');
+    for (const r of out) {
+      console.log(`${r.hero.padEnd(12)} ${r.element.padEnd(6)} ${r.floorL.toFixed(3)}  ${r.bodyL.toFixed(3)} ${r.rimL.toFixed(3)}  ${r.bodyRatio.toFixed(2).padStart(8)}   ${r.rimRatio.toFixed(2).padStart(7)}  ${r.flag ? 'LOW' : ''}`);
+    }
+    console.log(`\n${String(out.filter((r) => r.flag).length)} of ${String(out.length)} pairs under ${String(MIN)}`);
   }
 }
 
-if (values.json) {
-  console.log(JSON.stringify({ label: 'estimate', min: MIN, floors: Object.fromEntries(STAGES.map((s, i) => [s, floors[i]])), rows: out }, null, 2));
-} else {
-  console.log(`Hero idle sprite vs floor luminance contrast (ESTIMATE, WCAG ratio of means, flag < ${String(MIN)})`);
-  console.log('floor  meanL  p10L   p90L');
-  STAGES.forEach((s, i) => console.log(`${s.padEnd(6)} ${(floors[i]?.mean ?? 0).toFixed(3)}  ${(floors[i]?.p10 ?? 0).toFixed(3)}  ${(floors[i]?.p90 ?? 0).toFixed(3)}`));
-  console.log('\nhero         floor  floorL bodyL  rimL   body:floor rim:floor flag');
-  for (const r of out) {
-    console.log(`${r.hero.padEnd(12)} ${r.element.padEnd(6)} ${r.floorL.toFixed(3)}  ${r.bodyL.toFixed(3)} ${r.rimL.toFixed(3)}  ${r.bodyRatio.toFixed(2).padStart(8)}   ${r.rimRatio.toFixed(2).padStart(7)}  ${r.flag ? 'LOW' : ''}`);
-  }
-  console.log(`\n${String(out.filter((r) => r.flag).length)} of ${String(out.length)} pairs under ${String(MIN)}`);
-}
+if (import.meta.main) main();
