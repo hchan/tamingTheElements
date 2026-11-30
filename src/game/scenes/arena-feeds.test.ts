@@ -7,9 +7,12 @@ vi.mock('phaser', () => ({ default: {} }));
 const playSfx = vi.fn();
 vi.mock('../audio/sfx', () => ({ playSfx: (...a: unknown[]): void => { playSfx(...a); } }));
 const consume = vi.fn();
+const collectSide = vi.fn();
+vi.mock('../hud/bars', () => ({ collectSide: (...a: unknown[]): unknown => collectSide(...a) }));
 vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }));
 
-import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts } from './arena-feeds';
+import { LOW_HEALTH } from '../a11y/announcer';
+import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 
 const say = vi.fn();
 const announcer = { say } as never;
@@ -191,5 +194,41 @@ describe('playCasts', () => {
     const view = viewOf([{ id: 1, team: 0, element: 'fire', flags: EntityFlag.benched }]);
     playCasts(casts([{ id: 'x', team: 0 }], [0]), { audio } as never, view);
     expect(playSfx).toHaveBeenCalledWith('cast', 'void');
+  });
+});
+
+describe('pollLowHealth', () => {
+  const stubs = (fire: boolean) => ({ set: vi.fn(), update: vi.fn(() => fire) });
+  const poll = (a: Announcer | undefined, watch: { update: unknown }, vignette: { set: unknown } | undefined) =>
+    pollLowHealth({} as never, a, {} as RenderView, watch as never, vignette as never);
+
+  it('returns the passed vignette untouched without an announcer', () => {
+    const v = stubs(false);
+    const w = stubs(true);
+    expect(poll(undefined, w, v)).toBe(v);
+    expect(v.set).not.toHaveBeenCalled();
+    expect(w.update).not.toHaveBeenCalled();
+  });
+
+  it('sets the hp fraction and announces only when the watch fires', () => {
+    collectSide.mockReturnValue({ active: { hp: 25, maxHp: 100 } });
+    const { say, a } = fakeAnnouncer();
+    const v = stubs(false);
+    const w = stubs(false);
+    expect(poll(a, w, v)).toBe(v);
+    expect(v.set).toHaveBeenCalledWith(0.25);
+    expect(w.update).toHaveBeenCalledWith(0.25);
+    expect(say).not.toHaveBeenCalled();
+    w.update.mockReturnValue(true);
+    poll(a, w, v);
+    expect(say).toHaveBeenCalledWith(LOW_HEALTH);
+  });
+
+  it('passes an undefined fraction when there is no active hero', () => {
+    collectSide.mockReturnValue({ active: undefined });
+    const { a } = fakeAnnouncer();
+    const v = stubs(false);
+    poll(a, stubs(false), v);
+    expect(v.set).toHaveBeenCalledWith(undefined);
   });
 });
