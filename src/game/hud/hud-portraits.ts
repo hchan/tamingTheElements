@@ -10,7 +10,7 @@ import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
 import { layoutMarkerGlyphs } from './bench-marker-shapes';
-import { benchMarkers, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
+import { BENCH_LABEL_PX, benchMarkers, markerLabelSlot, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
 import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
@@ -112,10 +112,11 @@ export class HudPortraits {
       const key = `${String(team)}.${String(slot)}.${String(i)}`;
       let t = this.labels.get(key);
       if (!t) {
-        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '10px', color: '#ffffff', stroke: '#070a12', strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
+        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: `${String(BENCH_LABEL_PX)}px`, color: '#ffffff', stroke: '#070a12', strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
         this.labels.set(key, t);
       }
-      t.setText(m.label).setPosition(chip.x + chip.size - 2, chip.y + 2 + i * 11).setAlpha(m.alpha).setVisible(true);
+      const at = markerLabelSlot(chip, i);
+      t.setText(m.label).setPosition(at.x, at.y).setAlpha(m.alpha).setVisible(true);
     });
   }
 
