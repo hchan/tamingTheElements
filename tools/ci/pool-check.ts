@@ -27,7 +27,8 @@ import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
-import { simFlag, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { inferSim } from './pool-check-sim';
+import { type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -339,7 +340,7 @@ export function classedCandidates(
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
   const doneSlugs = new Set(names(join(top, 'ideas/done')));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: simFlag(text.get(slug) ?? '') }));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: inferSim(text.get(slug) ?? '') }));
 }
 
 /** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */
