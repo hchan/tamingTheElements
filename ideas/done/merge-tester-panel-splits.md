@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -21,3 +21,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 - Merge wt-long-ui8 via merge:queue (it carries ui4's commit); then drop wt-long-ui4: duplicate/empty after that merge.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-long-ui4(1) wt-long-ui8(2).
+
+Superseded (2026-11-29): the unmerged wt-long-ui4/ui8 chain is dropped; openTesterPanel was split afresh on main, see [split-tester-panel](split-tester-panel.md).
