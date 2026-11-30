@@ -118,6 +118,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 - `tests/repo/repo-map.test.ts`: every top-level directory tracked by git and every `src/*` directory must appear in
   `docs/REPO-MAP.md` as `` `dir/ `` text, and every backticked directory in that file must exist. Adding a directory means
   updating the map in the same change.
+- `tests/repo/wait-until.test.ts`: every wait loop uses `sh tools/ci/wait-until.sh --timeout SEC --interval SEC -- <test command>` (exit 0 on success, 124 on timeout, default 1200 s, max 3600 s), never a bare shell `until` loop that sleeps (nine such loops leaked for up to 9 h on 2026-11-30). The test also fails when a tracked `.md`, `.sh` or `.json` file under `.claude/` or `docs/` contains a shell `until`/`while ... do ... sleep` loop (one or several lines); it does not see loops a builder types into a Bash call.
 - `tests/repo/no-team-block-alias.test.ts`: `SimState.team` is per entity, `SimState.teams` is the per-team block. The test
   fails when a `.team[...]` index looks like a per-team block offset (`TEAM_`, `TeamField`, `STRIDE`, `idx`, `*` ...). Use `.teams[...]`.
 - `tests/repo/classic-hash-pins.test.ts`: every Classic golden in `tests/fixtures/replays/` (flags without `rulesetArcade`)
