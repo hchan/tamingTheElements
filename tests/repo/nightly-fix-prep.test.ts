@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { fix, type FixDeps } from '../../tools/ci/nightly-fix';
+import { prepOnlyFailure } from '../../tools/ci/nightly-fix-prep';
 import { calls, deps, dir, status, useHarness, writeRed } from './nightly-fix-harness';
 
 const wrap = (over: (line: string) => { code: number; stdout?: string; stderr?: string; timedOut?: boolean } | undefined): FixDeps => {
@@ -144,5 +145,21 @@ describe('nightly-fix prep failure reason', () => {
     writeFileSync(join(wt, '.git'), 'gitdir: elsewhere\n');
     fix(wrap((l) => (l.startsWith('git reset --hard') ? { code: 128 } : undefined)), false, {});
     expect(calls.some((c) => c.startsWith('git worktree add -B nightly-fix/'))).toBe(true);
+  });
+});
+
+describe('prepOnlyFailure', () => {
+  const base = { pushed: false, results: [] as never[], blockers: ['could not prepare the fix worktree: x'] };
+  it('true for a prep-only status (either accepted prefix, also mixed)', () => {
+    expect(prepOnlyFailure(base)).toBe(true);
+    expect(prepOnlyFailure({ ...base, blockers: ['blocked: disk 12 GB'] })).toBe(true);
+    expect(prepOnlyFailure({ ...base, blockers: ['blocked: disk 12 GB', 'could not prepare the fix worktree: y'] })).toBe(true);
+  });
+  it('false when pushed, when a round ran, with no blockers, or with any other blocker', () => {
+    expect(prepOnlyFailure({ ...base, pushed: true })).toBe(false);
+    expect(prepOnlyFailure({ ...base, results: [{}] as never[] })).toBe(false);
+    expect(prepOnlyFailure({ ...base, blockers: [] })).toBe(false);
+    expect(prepOnlyFailure({ ...base, blockers: [...base.blockers, 'claude failed'] })).toBe(false);
+    expect(prepOnlyFailure({ ...base, blockers: ['claude failed'] })).toBe(false);
   });
 });
