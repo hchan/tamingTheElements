@@ -26,7 +26,7 @@ import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
-import { simFlag, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { simFlag, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -198,6 +198,16 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
   if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
   return undefined;
+}
+
+/**
+ * Merged-but-unmoved: an implementing merge `(<slug>)` anywhere in main's history (not just the recent window) while the idea file is still in
+ * brainstorm. `--next` hides and flags it. An open Progress slice means the merge was an audit, not completion. Returns the merge line.
+ */
+export function mergedUnmoved(slug: string, text: string, git: Git): string | undefined {
+  if (hasOpenSlice(text)) return undefined;
+  return git(['log', '--oneline', `--grep=${slug}`, 'main']).split('\n')
+    .find((l) => /\bMerge /.test(l) && l.trimEnd().endsWith(`(${slug})`) && !isFilingSubject(l) && !/\bMerge (?:File|Add idea|Close) /.test(l));
 }
 
 const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
@@ -385,13 +395,16 @@ function main(): number {
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
+    const unmoved = (slug: string): string | undefined => mergedUnmoved(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
+      || unmoved(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     console.log(nextOutput(undefined, part.shown));
     console.log(hiddenLine(part.hidden));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) console.log(`${c.slug}: ${st}`); }
+    for (const c of all) { const m = unmoved(c.slug); if (m) console.log(`${c.slug}: merged but idea not moved to done (${m})`); }
     for (const l of inflightLines(claims)) console.log(l);
     const bsDir = join(top, 'ideas/brainstorm');
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];

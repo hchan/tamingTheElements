@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, mergedUnmoved, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -107,6 +107,15 @@ describe('pool-check', () => {
     expect(releaseClaims(root, 'one')).toBe(2);
     expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(0);
     expect(releaseClaims(root, 'nope')).toBe(0);
+  });
+
+  it('mergedUnmoved: flags an implementing merge for a slug whose idea is still in brainstorm', () => {
+    const git = (log: string) => (a: string[]) => (a.includes('--grep=s') ? log : '');
+    expect(mergedUnmoved('s', '# t', git('abc Merge Merge thing (s)\n'))).toMatch(/Merge Merge thing/);
+    expect(mergedUnmoved('s', '# t', git('abc Merge File follow-ups (s)\n'))).toBeUndefined();
+    expect(mergedUnmoved('s', '# t', git('abc Merge x about s (other)\n'))).toBeUndefined();
+    expect(mergedUnmoved('s', '## Progress\n- OPEN slice: a\n', git('abc Merge audit (s)\n'))).toBeUndefined();
+    expect(mergedUnmoved('s', '# t', git(''))).toBeUndefined();
   });
 
   it('doneReason: done file, Merge subject, probe symbol, else undefined', () => {
