@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: M
 priority: high
 added: 2026-11-30
@@ -22,3 +22,5 @@ Done 2026-11-30 (items 1, 2, 3, 5): the log was header-only because gate:commit 
 ## Progress
 
 - 2026-11-30 slice items 1-2 (gate-commit-e2e-debug-info-high-priority): logic was already on main (analyzeFailure/failureLines in tools/ci/pc-gate-logic.ts). Added header-only and incomplete-summary fixtures to tests/repo/pc-gate-stage-tail.test.ts; they passed without a code change, so the header-only case is pinned, not newly fixed. Items 3 and 5 are covered by the earlier Done note; item 4 done earlier. Remaining: owner confirmation that a real red shows the detail.
+
+Closed 2026-11-30: all 5 items done (see Done and Progress above); only the owner confirmation of a real red remained, noted and closed anyway per coordinator.
