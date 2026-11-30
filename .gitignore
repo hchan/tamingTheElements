@@ -45,6 +45,9 @@ __pycache__/
 
 # per-worktree scratch (agents)
 .scratch/
+# stray builder files at the worktree root (log files, node_modules symlink)
+/.scratch-*.log
+/node_modules
 .claude/agent-pool.on
 .claude/flake-nightly.on
 .claude/*.on
