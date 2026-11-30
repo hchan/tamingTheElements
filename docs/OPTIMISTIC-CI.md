@@ -14,7 +14,7 @@ and the pre-push hook stays. A buggy local main costs at most one day without a 
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
 | 2 | `.claude/pc-gate.on` | The ~30 min `gate:commit` on local main, run on the PC |
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
-| 4 | `.claude/agent-pool.on` | Stop hook keeps 10 builders alive; `pool:check` claims |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps 15 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
 | - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge cheap check (typecheck, depcruise, eslint) and keeps the conflict-marker scan and the deleted-tests refusal; `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
 
@@ -37,8 +37,24 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
   when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
-  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
-  10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
+  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check; exit codes
+  (pinned by `tests/repo/optimistic-ci-doc-exit-codes.test.ts`):
+
+  | Exit | Meaning |
+  |---|---|
+  | 0 | launchable |
+  | 10 | already done (ideas/done file, Merge commit, probe symbol, or a done idea) |
+  | 11 | a shared file is claimed by another slug |
+  | 12 | the single sim claim is held |
+  | 13 | `--claim` with no idea file on main or in the worktree (ghost claim) |
+  | 14 | `--claim` of a sim-blocked idea (or sim brief) while the sim hold is on |
+  | 15 | `--disk`: under 20 GB free, launch at most one builder |
+  | 16 | `--sim no --claim` whose `--files` are sim paths |
+  | 17 | `--claim` of an owner/soak/verify-only gated idea (waits, not done) |
+  | 18 | `--battery`, or `--claim`: battery at or below 20 % |
+  | 19 | `--claim` refused by launch pacing; retry after the printed time |
+
+  Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` BEFORE moving the idea to `ideas/done`
   (after that it exits 10 and records no claim); ideas in `ideas/brainstorm` use `status: idea`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
   each) and the PC gate status; the SessionStart hook prints it.
