@@ -43,7 +43,7 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
 
 /** Printed on exit 75 so a builder does not stall or skip checks silently: run the gate:fast pieces by hand and say so in the report. */
 /** Printed when the automatic fallback passed in place of the full gate. */
-export const FALLBACK_PASS_LINE = 'cpu-fallback pass (manual fallback, not gate:commit)';
+export const FALLBACK_PASS_LINE = 'NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)';
 
 export const MANUAL_FALLBACK = [
   'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
