@@ -142,3 +142,51 @@ export function needsReportLine(s: PcGateStatus): boolean {
 export function appendHistory<T>(history: readonly T[], entry: T): T[] {
   return [...history, entry].slice(-HISTORY_CAP);
 }
+
+/** Hourly gate:fast on the PC cpu-short lane, submitted by the tick at most once per 55 min (idea pc-hourly-gate-fast). */
+export const HOURLY_MIN_GAP_MS = 55 * 60_000;
+export type HourlyStatus = {
+  lastSubmitAt: number | null; // epoch ms of the last submission
+  state: GateState | null;
+  sha: string | null;
+  failed: string[];
+  finishedAt: number | null;
+};
+export const EMPTY_HOURLY: HourlyStatus = { lastSubmitAt: null, state: null, sha: null, failed: [], finishedAt: null };
+export type HourlyAction = 'collect' | 'cancel-stale' | 'submit' | 'skip';
+
+export type HourlyInput = {
+  now: Date;
+  hourly: HourlyStatus;
+  /** True when a hourly job id is recorded and not yet collected. */
+  inFlight: boolean;
+  /** The 30 min gate:commit job is pending (do not pile a second job on the lane). */
+  mainPending: boolean;
+  nightly: NightlyState;
+  optIn: boolean;
+};
+
+/** Order: opt-in, in-flight (collect or expire), nightly window, nightly pending, main job pending, 55 min gap, submit. */
+export function hourlyDecide(i: HourlyInput): { action: HourlyAction; reason: string } {
+  if (!i.optIn) return { action: 'skip', reason: 'opt-out' };
+  const nowMs = i.now.getTime();
+  if (i.inFlight) {
+    const age = i.hourly.lastSubmitAt === null ? Infinity : nowMs - i.hourly.lastSubmitAt;
+    return age > STALE_PENDING_MS ? { action: 'cancel-stale', reason: 'hourly job older than 60 min' } : { action: 'collect', reason: 'hourly job in flight' };
+  }
+  if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window' };
+  if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
+  if (i.mainPending) return { action: 'skip', reason: 'gate:commit job pending' };
+  if (i.hourly.lastSubmitAt !== null && nowMs - i.hourly.lastSubmitAt < HOURLY_MIN_GAP_MS) return { action: 'skip', reason: 'hourly ran less than 55 min ago' };
+  return { action: 'submit', reason: 'no hourly run in the last 55 min' };
+}
+
+export function hourlySubmitted(prev: HourlyStatus, sha: string, now: Date): HourlyStatus {
+  return { ...prev, lastSubmitAt: now.getTime(), state: 'pending', sha, failed: [], finishedAt: null };
+}
+
+/** rc 0 pass, 1 red, anything else not-run (no verdict). */
+export function hourlyFinished(prev: HourlyStatus, now: Date, rc: number, failed: readonly string[] = []): HourlyStatus {
+  const state: GateState = rc === 0 ? 'pass' : rc === 1 ? 'red' : 'not-run';
+  return { ...prev, state, failed: rc === 1 ? [...failed] : [], finishedAt: now.getTime() };
+}

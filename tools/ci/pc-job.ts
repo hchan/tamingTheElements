@@ -52,8 +52,13 @@ export type JobKind = 'e2e' | 'gate';
 /** The command a gate job runs (argv is ignored for kind 'gate'; one fixed, quoted-free line). */
 export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit';
 
+/** The hourly cheap gate (pc-gate-logic hourlyDecide); same env as GATE_COMMAND. */
+export const GATE_FAST_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:fast';
+
 export interface JobSpec {
   id: string;
+  /** For kind 'gate': run gate:fast instead of gate:commit (default false). */
+  fast?: boolean;
   lane: LaneName;
   /** Job kind (default 'e2e'). A 'gate' job needs lane 'unit' and renders no browser-slot/Playwright env. */
   kind?: JobKind;
@@ -261,7 +266,7 @@ ${samplerSection(lane)}
 # 6. Run.
 status running 0 pending
 T2=$SECONDS
-timeout -k 30 ${lane.hardSec} ${gate ? GATE_COMMAND : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
+timeout -k 30 ${lane.hardSec} ${gate ? (spec.fast ? GATE_FAST_COMMAND : GATE_COMMAND) : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
 RC=$?
 TR=$((SECONDS - T2))
 {
