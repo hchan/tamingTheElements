@@ -49,3 +49,5 @@ Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `sr
 ## 8. Obstacle blasts stun with no cue
 
 In r123 a naive attack-only bot dealt no damage: its first shots hit a rock obstacle and stunned the player. Blasts that hit terrain need a clearer cue. Severity low.
+
+Progress (2026-11-29, qa-r123-keybindings-scrolltop): Key Bindings scroll-top CONFIRMED, no build. `tests/e2e/key-bindings-top.spec.ts` (P1, already in test-tiers) scrolls Settings down, routes to #keyBindings and asserts scrollY 0 plus heading and first row in viewport; passed on PC (job 20261130-055446-short-c363ba, 1 passed). Real-game screenshot shows the page at the top: `.scratch/qa-r123-keybindings-scrolltop/key-bindings.png` (run with SHOT_DIR).
