@@ -74,6 +74,12 @@ describe('closeKnownRed', () => {
     expect(closeKnownRed([e('a', { redSha: sha('a') })], pass, (p, r) => p === sha('b') && r === sha('a')).closed).toHaveLength(1);
     expect(closeKnownRed([e('a', { redSha: sha('a') })], pass, never).closed).toEqual([]);
   });
+  it('keeps a unit entry open after a green e2e pass', () => {
+    const u = e('tests/repo/a.test.ts', { kind: 'unit' });
+    const r = closeKnownRed([u], [{ sha: sha('a'), finishedAt: '2026-11-30T02:10:00Z' }, { spec: 'tests/repo/a.test.ts', sha: sha('b'), finishedAt: '2026-11-30T03:00:00Z' }], never);
+    expect(r.closed).toEqual([]);
+    expect(r.entries[0]).toEqual(u);
+  });
   it('a rerun record closes only its own spec; fixed rows are untouched', () => {
     const r = closeKnownRed([e('a'), e('b'), e('c', { status: 'fixed' })], [{ spec: 'b', sha: sha('c'), finishedAt: '2026-11-30T09:00:00Z' }], never);
     expect(r.closed.map((x) => x.file)).toEqual(['b']);

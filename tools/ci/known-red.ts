@@ -70,7 +70,7 @@ export function closeKnownRed(
 ): { entries: KnownRedEntry[]; closed: KnownRedEntry[] } {
   const closed: KnownRedEntry[] = [];
   const out = entries.map((e) => {
-    if (e.status === 'fixed') return e;
+    if (e.status === 'fixed' || e.kind === 'unit') return e; // a green e2e run says nothing about a unit test
     const day = e.redAt ?? e.firstSeen;
     const p = passes.find((q) => (q.spec === undefined || q.spec === e.file) && (e.redSha ? isAfter(q.sha, e.redSha) : day !== undefined && q.finishedAt.slice(0, 10) > day));
     if (!p) return e;
@@ -129,7 +129,7 @@ function main(argv: readonly string[]): void {
   let lines: string[] = [];
   try { lines = readFileSync(join(common, 'tte-gate', 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean); } catch { /* no history yet */ }
   const passes = greenRunsFromHistory(lines).reverse();
-  if (argv[1] === '--rerun' && argv[2] && argv[3] && argv[4]) passes.unshift({ spec: argv[2], sha: argv[3], finishedAt: argv[4] });
+  if (argv[1] === '--rerun' && argv[2] && argv[3] && argv[4]) passes.unshift({ spec: argv[2].replace(/\\/g, '/').replace(/^\.\//, ''), sha: argv[3], finishedAt: argv[4] });
   const closed = applyClose(root, passes, gitIsAfter(root));
   for (const e of closed) console.log(`closed\t${e.file}\t${e.titleIncludes}\tby ${e.closedBy ?? ''}`);
   console.log(`known-red: closed ${String(closed.length)}`);
