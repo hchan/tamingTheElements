@@ -160,7 +160,10 @@ function git(args: string[]): string | undefined {
   return r.status === 0 ? r.stdout.trim() : undefined;
 }
 
-function main(argv: readonly string[]): number {
+/** Stderr line when the missed-push check cannot run (empty reflog of refs/remotes/origin/main, as in a fresh clone, or no origin/main). */
+export const SKIP_NOTE = 'nightly:diagnose: WARNING origin/main reflog or origin/main..main unreadable (fresh clone or no origin/main); missed-push check skipped, status-file checks still run';
+
+export function main(argv: readonly string[]): number {
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
     process.stderr.write('nightly:diagnose: git failed (rev-parse --git-common-dir); cannot read the status files\n');
@@ -170,7 +173,9 @@ function main(argv: readonly string[]): number {
   const markerPath = join(dir, 'nightly-diagnose.json');
   const moved = reflogMovedAt(git(['reflog', '-1', '--date=unix', '--format=%gd', 'refs/remotes/origin/main']));
   const count = git(['rev-list', '--count', 'origin/main..main']);
-  if (moved === undefined || count === undefined) process.stderr.write('nightly:diagnose: git could not read origin/main (reflog or rev-list); missed-push check skipped\n');
+  // Decision (2026-11-30): an empty reflog (fresh clone) or a missing origin/main cannot show whether origin moved, and alerting there would
+  // fire on every tick of a clone that never pushes, so the missed-push check is skipped (exit 0) with a loud stderr line; status-file checks still run.
+  if (moved === undefined || count === undefined) process.stderr.write(`${SKIP_NOTE}\n`);
   const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'));
   const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
   const d = diagnose({

@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
@@ -116,5 +118,82 @@ describe('nightly:diagnose', () => {
     expect(rules).toContain('exit 21');
     expect(rules).toContain('by 05:00 local');
     expect(rules).not.toContain('6 h after');
+  });
+});
+
+describe('nightly:diagnose DST', () => {
+  it('slotOf and statusNight key the same night across the spring-forward change (America/New_York, 2026-03-08)', () => {
+    const prev = process.env.TZ;
+    process.env.TZ = 'America/New_York';
+    try {
+      expect(new Date(2026, 2, 8, 12).getTimezoneOffset()).toBe(240); // EDT: the zone took effect
+      const key = '2026-03-08';
+      for (const t of [new Date(2026, 2, 8, 4), new Date(2026, 2, 8, 12), new Date(2026, 2, 8, 21, 59)]) {
+        expect(nightKey(t)).toBe(key);
+        expect(slotOf(t).getDate()).toBe(8);
+        expect(statusNight(t)).toBe(key);
+      }
+      expect(statusNight(new Date(2026, 2, 7, 23))).toBe(key); // evening before
+      expect(statusNight(new Date(2026, 2, 8, 1, 30))).toBe(key); // before the skipped 02:00
+      expect(nightKey(new Date(2026, 2, 8, 1, 30))).toBe('2026-03-07');
+      const d = diagnose({ now: new Date(2026, 2, 8, 8), mainAhead: false, logPath: 'L', fix: { pushed: false, finishedAt: new Date(2026, 2, 8, 3, 30).toISOString(), blockers: ['x'] } });
+      expect(d.night).toBe(key);
+      expect(d.needsFix).toBe(true);
+    } finally {
+      if (prev === undefined) delete process.env.TZ;
+      else process.env.TZ = prev;
+    }
+  });
+});
+
+describe('nightly:diagnose CLI main()', () => {
+  const root = join(process.cwd(), '.scratch', 'nightly-diagnose-cli');
+  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): { code: number | null; out: string; err: string } => {
+    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts'), ...args], { cwd, env, encoding: 'utf8' });
+    return { code: r.status, out: r.stdout, err: r.stderr };
+  };
+  const mkRepo = (name: string): string => {
+    const dir = join(root, name);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env });
+    return dir;
+  };
+  afterAll(() => {
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  it('git failure: prints the rev-parse note on stderr and exits 0', () => {
+    mkdirSync(root, { recursive: true });
+    const r = run(root, [], { ...process.env, PATH: '/nonexistent' });
+    expect(r.code).toBe(0);
+    expect(r.err).toContain('git failed (rev-parse --git-common-dir)');
+  });
+
+  it('fresh clone: SKIP_NOTE on stderr, fine on stdout, exit 0', () => {
+    const r = run(mkRepo('fresh'), []);
+    expect(r.code).toBe(0);
+    expect(r.err).toContain(SKIP_NOTE);
+    expect(r.out).toContain('night is fine');
+  });
+
+  it('red night: brief + exit 20, --mark writes the marker (21), a rerun reports already launched (21)', () => {
+    const dir = mkRepo('red');
+    const gate = join(dir, '.git', 'tte-gate');
+    mkdirSync(gate, { recursive: true });
+    const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
+    writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['gate:commit red'] }));
+    const first = run(dir, []);
+    expect(first.code).toBe(20);
+    expect(first.out).toContain('is NOT PUSHED');
+    expect(first.out).toContain('pnpm nightly:diagnose --mark');
+    const marked = run(dir, ['--mark']);
+    expect(marked.code).toBe(21);
+    expect(marked.out).toContain(`marked ${nightKey(new Date())}`);
+    expect((JSON.parse(readFileSync(join(gate, 'nightly-diagnose.json'), 'utf8')) as { night: string }).night).toBe(nightKey(new Date()));
+    const again = run(dir, []);
+    expect(again.code).toBe(21);
+    expect(again.out).toContain('brief already launched');
   });
 });
