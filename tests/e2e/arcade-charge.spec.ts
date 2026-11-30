@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Arcade melee Charge view (WP-arcade-charge, FUN-DESIGN 2.17): the CHARGE! pop, afterimages along the rush, the
 // live-region line, the H key and the touch Charge button; reduced motion keeps the word and the line and drops the
@@ -31,7 +32,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await place(page);
 }
@@ -49,7 +50,7 @@ test('Arcade Versus: H rushes Pax at the foe: CHARGE! pop, afterimages, a spoken
   expect(d?.pops).toContain('CHARGE!');
   expect(d?.ghosts).toBeGreaterThan(0);
   expect(await page.evaluate<number>(`window.__TTE__.arena.characters().find((c) => c.team === 0).x`)).toBeGreaterThan(x0 + 40);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('You charged.');
+  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge is announced' }).toContain('You charged.');
 
   await page.keyboard.press('Shift+P');
   await page.waitForFunction(`window.__TTE__.arena.paused === false`);
@@ -73,7 +74,7 @@ test('reduced motion: the charge keeps the CHARGE! word and the line but draws n
   const d = await defence(page);
   expect(d?.pops).toContain('CHARGE!');
   expect(d?.ghosts).toBe(0);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('You charged.');
+  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge is announced after resume' }).toContain('You charged.');
 });
 
 test('the touch Charge button holds the charge key while pressed', async ({ page }) => {
@@ -102,6 +103,6 @@ test('a Charge press that does nothing says why: on screen and in the live regio
   await page.evaluate(`window.__TTE__.arena.stepLive(30)`);
   await press();
   expect(await notice()).toMatch(/^Charge ready in \d\.\ds$/);
-  await expect.poll(() => live(page), { timeout: 5000 }).toMatch(/Charge ready in \d\.\ds/);
+  await expect.poll(() => live(page), { timeout: 5000, message: 'the charge cooldown is shown' }).toMatch(/Charge ready in \d\.\ds/);
   expect(errors).toEqual([]);
 });
