@@ -12,6 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
+import { writeGateResult } from './gate-result';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -127,4 +128,10 @@ async function main(): Promise<number> {
   return bad ? 1 : 0;
 }
 
-if (process.argv[1]?.endsWith('gate-fast.ts')) void main().then((c) => process.exit(c));
+if (process.argv[1]?.endsWith('gate-fast.ts')) {
+  const startedMs = Date.now();
+  void main().then((c) => {
+    writeGateResult(process.cwd(), 'fast', c, startedMs);
+    process.exit(c);
+  });
+}
