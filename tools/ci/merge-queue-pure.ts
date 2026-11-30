@@ -88,6 +88,25 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   return steps;
 }
 
+export const EXIT_INVALID_JSON = 10;
+
+/** Changed JSON ledgers the cheap check must parse: tools/ci/*.json and tests/fixtures/** /*.json. */
+export const isCheckedJsonPath = (p: string): boolean => /^tools\/ci\/[^/]+\.json$/.test(p) || /^tests\/fixtures\/.+\.json$/.test(p);
+
+/** One message per file whose text is not valid JSON (a trailing comma once broke owed-reruns.json on main). */
+export function invalidJsonFiles(files: readonly { path: string; text: string }[]): string[] {
+  const out: string[] = [];
+  for (const f of files) {
+    if (!isCheckedJsonPath(f.path)) continue;
+    try {
+      JSON.parse(f.text);
+    } catch (e) {
+      out.push(`${f.path}: invalid JSON (${e instanceof Error ? e.message : String(e)})`);
+    }
+  }
+  return out;
+}
+
 /** Changed-path prefix -> the fast tests/repo ratchets it can break (a new e2e spec once broke three of them past the cheap check). */
 export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[]])[] = [
   [/^tests\/e2e\//, ['tests/repo/e2e-raw-waits.test.ts', 'tests/repo/e2e-screenshot-paths.test.ts', 'tests/repo/test-tiers.test.ts', 'tests/repo/test-file-size.test.ts']],
