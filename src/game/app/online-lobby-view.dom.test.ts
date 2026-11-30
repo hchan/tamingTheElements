@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
-import { createLobbyView, LOBBY_ELEMENTS, lobbyElementName, pingWord } from './online-lobby-view';
+import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, pingWord } from './online-lobby-view';
 
 const FORBIDDEN = /\b(classic|arcade|ruleset|capture)\b/i;
 
@@ -43,6 +43,17 @@ describe('createLobbyView render', () => {
     expect(metas).toEqual(['Fire · Near', 'Water · Far', 'Air']);
     v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]')?.click();
     expect(h.join).toHaveBeenCalledWith('BBBB');
+  });
+
+  it('marks the panel long from LOBBY_LONG_ROWS rows and clears the mark when the list shrinks', () => {
+    const v = createLobbyView(handlers());
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`R${String(i)}AA`, 0, 3));
+    v.render(live({ rows: rows(LOBBY_LONG_ROWS - 1) }));
+    expect(v.root.classList.contains('onlineLobbyLong')).toBe(false);
+    v.render(live({ rows: rows(LOBBY_LONG_ROWS) }));
+    expect(v.root.classList.contains('onlineLobbyLong')).toBe(true);
+    v.render(live({ rows: rows(1) }));
+    expect(v.root.classList.contains('onlineLobbyLong')).toBe(false);
   });
 
   it('shows the empty line when usable with no rows, and Host / Cancel visibility follows hosting', () => {
