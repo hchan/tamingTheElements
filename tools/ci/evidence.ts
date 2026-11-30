@@ -3,7 +3,7 @@
  * JSONL rows at `<git common dir>/tte-gate/evidence.jsonl` (outside the tree, so never committed).
  * `pushable`, `explain` and `explainPush` are pure.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { Coverage, Verdict } from './result';
 
@@ -32,9 +32,22 @@ const VERDICTS: readonly string[] = ['ok', 'red', 'infra-lost', 'not-run', 'usag
 
 export const defaultEvidencePath = (gitCommonDir: string): string => join(gitCommonDir, 'tte-gate', 'evidence.jsonl');
 
+function lastByte(path: string): number {
+  const fd = openSync(path, 'r');
+  try {
+    const b = Buffer.alloc(1);
+    readSync(fd, b, 0, 1, statSync(path).size - 1);
+    return b[0] ?? 0x0a;
+  } finally {
+    closeSync(fd);
+  }
+}
+
 export function appendEvidence(row: EvidenceRow, path: string): void {
   mkdirSync(dirname(path), { recursive: true });
-  appendFileSync(path, `${JSON.stringify(row)}\n`);
+  // A writer that died mid-row leaves no trailing newline; start a fresh line so this row is not glued onto the partial one.
+  const needsNewline = existsSync(path) && statSync(path).size > 0 && lastByte(path) !== 0x0a;
+  appendFileSync(path, `${needsNewline ? '\n' : ''}${JSON.stringify(row)}\n`);
 }
 
 const isRow = (v: unknown): v is EvidenceRow => {

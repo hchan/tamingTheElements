@@ -64,6 +64,18 @@ describe('ledger io', () => {
     appendEvidence(row({ check: 'unit' }), p);
     expect(readEvidence(p).map((r) => r.check)).toEqual(['gate-commit', 'unit']);
   });
+  it('a torn last row does not swallow the next row (red stays visible, fails closed)', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    dir = mkdtempSync(join(process.cwd(), '.scratch', 'evidence-'));
+    const p = join(dir, 'evidence.jsonl');
+    appendEvidence(gate, p);
+    appendEvidence(e2e, p);
+    appendFileSync(p, '{"sha":"x"');
+    appendEvidence(row({ verdict: 'red' }), p);
+    const rows = readEvidence(p);
+    expect(rows[rows.length - 1]?.verdict).toBe('red');
+    expect(pushable(rc, rows, true)).toBe(false);
+  });
 });
 
 describe('result', () => {
