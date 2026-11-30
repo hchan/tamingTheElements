@@ -12,5 +12,3 @@ Show the earned title (src/ui/screens/titles.ts) on the Settings screen and the 
 Done: Settings shows `Title: <name>` from `titleForChapter(save.chapter)` (`src/ui/screens/settings-title.ts`, hooked in `settings.ts`; dom test `settings-title.dom.test.ts`). No save-schema change.
 
 Remaining: World Tour results screen title, ladder-rank titles, and the tour-clear persisted counter (needs a save-schema check).
-
-Objectives screen: already shows `Title: <name>` (`#playerTitle`, `titleForChapter`) since wow-rewards-and-titles, covered by `objectives.dom.test.ts`; no code change needed (checked 2026-11-29).

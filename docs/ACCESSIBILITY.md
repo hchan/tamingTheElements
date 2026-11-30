@@ -151,7 +151,7 @@ by the 6 s repeat filter.
 The Arcade terrain view (WP-arcade-terrain-view) says "The stage will turn to fire." when a weather cast starts the 30-tick swap,
 "The stage turns to fire." when it lands, "You stand on a fire patch: damage doubled." when the player's hero steps on a patch of
 its element and "Rock blocks the shot." when a rock stops a projectile (`src/game/fx/terrain-fx.ts`). Each patch has its own pattern
-(flames, waves, bricks, swirls) and a word (FIRE HERO x2, WATER HERO +HP, ROCK, AIR HERO x2), so no cue is colour alone; the buff badge is an icon
+(flames, waves, bricks, swirls) and a word (FIRE x2, WATER +HP, ROCK, AIR x2), so no cue is colour alone; the buff badge is an icon
 plus text. Reduced motion drops the particles, the glow pulse and the fades.
 
 The Arcade tag view (WP-arcade-tag-view) adds polite lines: "Tag! Pax is in, Sindarosa rests." or "The enemy tagged in

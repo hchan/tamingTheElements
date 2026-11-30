@@ -94,10 +94,10 @@ export const GAMEPAD_NOTE = 'On a gamepad: A attacks, right bumper dashes. The G
 export const ARENA_SHAPES = 'Fire is a triangle, water a circle, earth a square, air a diamond, the Eternal Void a star.';
 export const ARENA_PATCH_INTRO = 'Floor tiles help only a hero of the same element:';
 export const ARENA_PATCHES: readonly string[] = [
-  'FIRE HERO x2: a fire hero deals double damage.',
-  'WATER HERO +HP: a water hero heals slowly.',
+  'FIRE x2: double damage.',
+  'WATER +HP: slow healing.',
   'ROCK: only an earth hero crosses it; it stops shots.',
-  'AIR HERO x2: an air hero moves at double speed.',
+  'AIR x2: double speed.',
 ];
 export const ARENA_NOTES: readonly string[] = [
   'A badge shows while you stand in your patch: FIRE x2, HEAL, ROCK PASS or AIR x2.',

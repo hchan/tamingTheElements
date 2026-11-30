@@ -8,7 +8,7 @@ import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
 import { mountDefenceView, type Fighters } from '../fx/defence-view';
 import { mountWeatherView } from '../fx/weather-view';
 import {
-  PIP_R, PIP_Y, RoundAnnouncer, pipPairCentre, TICK_MS, TIMER_COLOR, TIMER_PX, TIMER_X, TIMER_Y, bannerScale, pips, timerStyle,
+  FINAL_SECONDS_CUE, PIP_R, PIP_Y, RoundAnnouncer, finalSecondsActive, timerPulse, pipPairCentre, TICK_MS, LOW_TIMER_COLOR, TIMER_COLOR, TIMER_PX, TIMER_X, TIMER_Y, bannerScale, pips, timerStyle,
 } from './round-announcer';
 import { bannerDims, easeClear, fighterUnder, type Box } from './banner-clear';
 import { screenBox } from './screen-box';
@@ -68,6 +68,8 @@ export interface RoundState {
   readonly scale: number;
   readonly timer: string;
   readonly timerColor: string;
+  /** "FINAL SECONDS" while the timer is in its last 10 s of a fight, else empty. */
+  readonly cue: string;
   /** The round-start name cards (left, right) while shown, else empty strings. */
   readonly cards: readonly [string, string];
   /** Core alpha of the dark band behind a small banner drawn now (0 when there is none). */
@@ -119,6 +121,7 @@ interface Ctx {
   shownSize: number;
   cardsFor: number;
   shownTimer: string;
+  shownCue: string;
   readonly shownWon: [number, number];
   shownColor: string;
   scale: number;
@@ -130,7 +133,7 @@ function newCtx(arena: Phaser.Scene, hud: Phaser.Scene, view: RenderView, prefs:
     banner: { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false },
     parts: undefined, cardEnd: -1, fightOverSent: false, settleAt: -1, settledSent: false, fightDropped: -1, clear: 1, fighterBoxes: [],
     cardStrips: [], cardBandKeys: ['', ''], cardState: { alpha: 0, offset: 0 }, cardNames: ['', ''], cardColors: ['#e8dcc0', '#e8dcc0'],
-    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownWon: [-1, -1], shownColor: '', scale: 1,
+    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownCue: '', shownWon: [-1, -1], shownColor: '', scale: 1,
   };
 }
 
@@ -299,6 +302,14 @@ function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<
     // The number is the cue; the warning colour (and the word in sudden death) only adds to it.
     parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px);
   }
+  // Final seconds: a word (not only colour), and a pulse that reduced motion turns off.
+  const final = finalSecondsActive(left, ar.phase, ar.round);
+  const cue = final ? FINAL_SECONDS_CUE : '';
+  if (cue !== c.shownCue) {
+    c.shownCue = cue;
+    parts.cue.setText(cue).setVisible(final);
+  }
+  parts.timer.setScale(timerPulse(c.view.tick, final, c.prefs().reduceMotion));
   if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1]) {
     c.shownWon[0] = ar.roundsWon[0];
     c.shownWon[1] = ar.roundsWon[1];
@@ -339,7 +350,7 @@ function draw(c: Ctx): void {
 function probe(c: Ctx): RoundState {
   draw(c);
   const { parts, cardNames } = c;
-  return { main: c.banner.main, sub: c.banner.sub, visible: parts?.main.visible ?? false, scale: c.scale, timer: c.shownTimer, timerColor: c.shownColor, cards: [parts?.cards[0].visible ? cardNames[0] : '', parts?.cards[1].visible ? cardNames[1] : ''], band: c.bandCore, won: [c.shownWon[0], c.shownWon[1]], result: c.results.result.state() };
+  return { main: c.banner.main, sub: c.banner.sub, visible: parts?.main.visible ?? false, scale: c.scale, timer: c.shownTimer, cue: c.shownCue, timerColor: c.shownColor, cards: [parts?.cards[0].visible ? cardNames[0] : '', parts?.cards[1].visible ? cardNames[1] : ''], band: c.bandCore, won: [c.shownWon[0], c.shownWon[1]], result: c.results.result.state() };
 }
 
 /** Destroys the game objects and clears the shared flags. */
@@ -347,7 +358,7 @@ function destroyParts(c: Ctx): void {
   c.hud.registry.set('tte.banner', false);
   c.results.destroy();
   const parts = c.parts;
-  if (parts) for (const o of [parts.main, parts.sub, parts.timer, parts.pips, ...parts.pipLabels, parts.halo, parts.band, ...parts.cardBands, ...parts.cards]) o.destroy();
+  if (parts) for (const o of [parts.main, parts.sub, parts.timer, parts.cue, parts.pips, ...parts.pipLabels, parts.halo, parts.band, ...parts.cardBands, ...parts.cards]) o.destroy();
   c.parts = undefined;
 }
 
@@ -383,7 +394,11 @@ export function mountRoundView(
   const a = view.arcade();
   if (a) announcer.sync(a, view.tick);
 
-  const update = (): void => { draw(c); };
+  const update = (): void => {
+    const ar = view.arcade();
+    if (ar) announcer.finalSeconds(ar);
+    draw(c);
+  };
   const build = (): void => {
     c.parts = buildParts(hud);
     hud.events.on('update', update);
@@ -409,14 +424,14 @@ export function mountRoundView(
 }
 
 type RoundParts = {
-  main: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text; timer: Phaser.GameObjects.Text; pips: Phaser.GameObjects.Graphics; pipLabels: Phaser.GameObjects.Text[];
+  main: Phaser.GameObjects.Text; sub: Phaser.GameObjects.Text; timer: Phaser.GameObjects.Text; cue: Phaser.GameObjects.Text; pips: Phaser.GameObjects.Graphics; pipLabels: Phaser.GameObjects.Text[];
   halo: Phaser.GameObjects.Graphics; cardBands: [Phaser.GameObjects.Graphics, Phaser.GameObjects.Graphics]; band: Phaser.GameObjects.Graphics; cards: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
 };
 
 /** The words: bone serif under a thick dark stroke, bold (QA r98: the banner was faint at phone sizes; the timer keeps its own stroke). */
-function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, grim = false): Phaser.GameObjects.Text {
+function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, grim = false, x = TIMER_X): Phaser.GameObjects.Text {
   return hud.add
-    .text(TIMER_X, y, '', {
+    .text(x, y, '', {
       fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(size)}px`, fontStyle: 'bold', color: grim ? '#ece2c8' : TIMER_COLOR, stroke: '#0a0806', strokeThickness: stroke,
       resolution: resolutionOf(hud),
     })
@@ -425,11 +440,12 @@ function makeText(hud: Phaser.Scene, size: number, y: number, stroke: number, gr
 
 /** Creates every round HUD game object in the hud scene. */
 function buildParts(hud: Phaser.Scene): RoundParts {
-  const text = (size: number, y: number, stroke: number, grim = false): Phaser.GameObjects.Text => makeText(hud, size, y, stroke, grim);
+  const text = (size: number, y: number, stroke: number, grim = false, x = TIMER_X): Phaser.GameObjects.Text => makeText(hud, size, y, stroke, grim, x);
   return {
     main: text(MAIN_PX, BANNER_Y, 10, true).setOrigin(0.5),
     sub: text(SUB_PX, BANNER_Y + SUB_GAP, 6, true).setOrigin(0.5, 0),
     timer: text(TIMER_PX, TIMER_Y, 5).setOrigin(0.5, 0),
+    cue: text(16, TIMER_Y + 10, 3, false, TIMER_X - 110).setOrigin(1, 0).setColor(LOW_TIMER_COLOR).setVisible(false),
     pips: hud.add.graphics().setDepth(DEPTH),
     // One WINS caption centred under each side's pair, so a count is never read as super charge.
     pipLabels: ([0, 1] as const).map(() => text(PIP_LABEL_PX, PIP_Y + PIP_R + 3, 3, true).setFontSize(Math.round(PIP_LABEL_PX * phoneBoost(hud, 1.7, 1100))).setText('WINS')).map((t, team) => placePipLabel(t, team === 0 ? 0 : 1)),
