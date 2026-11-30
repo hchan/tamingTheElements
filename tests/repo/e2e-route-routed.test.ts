@@ -1,9 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { runRouted, type Deps } from '../../tools/ci/e2e-route';
+import { runRouted as runRoutedPolicy, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
+
+/** These tests cover the Mac fallback path; the router default is `wait` (owner 2026-11-30), so they ask for `mac` unless a test sets its own policy. */
+const runRouted: typeof runRoutedPolicy = (p, env, ...rest) => runRoutedPolicy(p, { TTE_E2E_FALLBACK: 'mac', ...env }, ...rest);
 
 describe('runPc against the fake ssh', () => {
   let root: string;
