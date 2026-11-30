@@ -24,7 +24,8 @@ import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
-import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
+import { claimWithWait, HEARTBEAT_MS, randomJitterMs } from './pool-claim-wait';
+import { withClaimLock } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -484,20 +485,26 @@ function main(): number {
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const dep = !done && !p.force && !gate ? unmergedDeps(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', doneOnMain, isIdeaOnMain).join(', ') : '';
   const running = !done && !gate && !dep && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
-  const decide = (): { code: number; busy?: string } => {
+  const decideLocked = (): { code: number; busy?: string } => {
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
-    if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
+    if (v.code === 0 && p.claim) {
+      const gap = Number(process.env.TTE_POOL_RACE_DELAY_MS ?? 0); // test hook: widens the read-to-write window
+      if (gap > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap);
+      writeClaims(root, p.brief, process.cwd(), Date.now());
+    }
     return v;
   };
+  // The read-verdict-write must be atomic across processes, or two claims both win the sim slot / a shared file.
+  const decide = (): { code: number; busy?: string } => (p.claim ? withClaimLock(root, decideLocked) : decideLocked());
   const sleep = (ms: number): void => {
     for (let left = ms; left > 0; left -= HEARTBEAT_MS) {
       console.error(`launch pacing: waiting, ${String(Math.round(left / 1000))} s left before retrying the claim`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(left, HEARTBEAT_MS));
     }
   };
-  const v = p.claim && p.wait ? claimWithWait(decide, sleep, EXIT_PACING) : decide();
+  const v = p.claim && p.wait ? claimWithWait(decide, sleep, EXIT_PACING, undefined, randomJitterMs) : decide();
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
