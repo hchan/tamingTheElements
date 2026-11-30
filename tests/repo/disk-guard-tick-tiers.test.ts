@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -8,21 +8,26 @@ import { hermetic } from './disk-guard-hermetic';
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
 // Free space is stubbed from a file and tier bodies are no-ops (DISK_GUARD_STUB_TIERS), so nothing is deleted.
-function run(seq: number[], extra: Record<string, string> = {}): { out: string; log: string } {
+function run(seq: number[], extra: Record<string, string> = {}): { out: string; log: string; err: string } {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgt-'));
   const log = join(dir, 'dg.log');
   const freeSeq = join(dir, 'free.txt');
   writeFileSync(freeSeq, seq.join('\n') + '\n');
+  // The script runs `git -C $HOME/tamingTheElements ...`; give it a real repo so git has no missing directory to fail on.
+  const repo = join(dir, 'tamingTheElements');
+  mkdirSync(repo);
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
   try {
-    const out = execFileSync('bash', [SCRIPT, 'go'], {
+    const r = spawnSync('bash', [SCRIPT, 'go'], {
       encoding: 'utf8',
       env: {
         ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: log, DISK_GUARD_FREE_SEQ: freeSeq, DISK_GUARD_STUB_TIERS: '1',
         T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25', ...extra,
       },
     });
-    return { out, log: readFileSync(log, 'utf8') };
+    if (r.status !== 0) throw new Error(`disk-guard exited ${String(r.status)}: ${r.stderr}`);
+    return { out: r.stdout, log: readFileSync(log, 'utf8'), err: r.stderr };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -30,7 +35,8 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
 
 describe('disk-guard tier loop', () => {
   it('logs elapsed seconds per tier and runs every tier while free space stays under its threshold', () => {
-    const { out, log } = run([10]);
+    const { out, log, err } = run([10]);
+    expect(err).not.toContain('fatal:');
     for (const n of [1, 2, 3, 4, 5]) {
       expect(out).toMatch(new RegExp(`tier ${String(n)} took \\d+s`));
       expect(log).toMatch(new RegExp(`tier=${String(n)} elapsed=\\d+s`));
