@@ -66,6 +66,8 @@ export interface JobSpec {
   id: string;
   /** For kind 'gate': run gate:fast instead of gate:commit (default false). */
   fast?: boolean;
+  /** For kind 'gate': run this exact command line (built by check-pc.ts from shellQuote'd words) instead of a gate. */
+  checkCommand?: string;
   /** With `fast`: the sha gate:fast diffs against (the previous green sha); default HEAD~1. */
   fastBase?: string;
   lane: LaneName;
@@ -277,7 +279,7 @@ ${samplerSection(lane)}
 # 6. Run.
 status running 0 pending
 T2=$SECONDS
-timeout -k 30 ${lane.hardSec} ${gate ? (spec.fast ? gateFastCommand(spec.fastBase) : GATE_COMMAND) : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
+timeout -k 30 ${lane.hardSec} ${gate ? (spec.checkCommand ?? (spec.fast ? gateFastCommand(spec.fastBase) : GATE_COMMAND)) : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
 RC=$?
 TR=$((SECONDS - T2))
 {
