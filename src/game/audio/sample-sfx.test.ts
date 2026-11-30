@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VOLUME_KEY } from '../platform/volume-setting';
-import { MAX_SAMPLE_VOICES, createSampler, type SampleContext } from './sample-sfx';
+import { MAX_SAMPLE_VOICES, createSampler, fetchAsset, type SampleContext } from './sample-sfx';
 import { SFX_MUTE_KEY, createSfx } from './sfx';
 
 function fakeCtx() {
@@ -111,5 +111,22 @@ describe('playSfx with samples', () => {
     t.sfx.play('hit', 'water');
     expect(t.started).toEqual([]);
     expect(t.synthPlays).toEqual(['hit:water']);
+  });
+});
+
+describe('fetchAsset', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('requests the base-aware asset URL and resolves to the body', async () => {
+    const body = new ArrayBuffer(7);
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, status: 200, arrayBuffer: () => Promise.resolve(body) }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(fetchAsset('audio/x.ogg')).resolves.toBe(body);
+    expect(fetchMock).toHaveBeenCalledWith(`${import.meta.env.BASE_URL}assets/audio/x.ogg`);
+  });
+
+  it('rejects with status and url on a non-ok response', async () => {
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: false, status: 404, arrayBuffer: () => bytes(0) }));
+    await expect(fetchAsset('audio/missing.ogg')).rejects.toThrow('404 audio/missing.ogg');
   });
 });
