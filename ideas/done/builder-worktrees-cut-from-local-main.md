@@ -1,3 +1,7 @@
+---
+status: done
+added: 2026-11-29
+---
 # Builder worktrees are cut from the last pushed commit, not local main
 
 Seen 2026-11-29: `Agent` isolation worktrees start at origin/main (30564f3f9, the last push) while local main is about 2250 commits ahead, so a builder
