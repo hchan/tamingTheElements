@@ -63,6 +63,7 @@ describe('red notices', () => {
     expect(brief).toContain('- tests/a.test.ts');
     expect(brief).toContain('pc:gate status');
     expect(brief).not.toMatch(/10\.1\.2\.3/);
+    expect(brief).not.toMatch(/\bme@/);
     const bs = join(common, 'brainstorm');
     const file = writeIdea(n, bs, NOON);
     const text = readFileSync(file, 'utf8');
@@ -70,6 +71,7 @@ describe('red notices', () => {
     expect(text).toMatch(/^status: idea$/m);
     expect(text).toContain('tests/a.test.ts');
     expect(text).not.toMatch(/10\.1\.2\.3/);
+    expect(text).not.toMatch(/\bme@/);
     expect(readdirSync(bs)).toHaveLength(1);
   });
 });
