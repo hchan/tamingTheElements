@@ -4,6 +4,7 @@
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
 import { EXIT_NEW_RED } from './merge-queue-pure';
+import { EXIT_MARKERS } from './mq-markers';
 
 export const EXIT_CONFLICT = 4;
 /** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
@@ -35,18 +36,18 @@ export function dedupeQueue(lines: readonly string[]): string[] {
 
 export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
 
-const WHY: Record<number, string> = { [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main`, [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge' };
+const WHY: Record<number, string> = { [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main`, [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge', [EXIT_MARKERS]: 'merge left conflict markers in the tree' };
 
 /**
- * ready.md text to append for a failed merge (rc 4 or 7), or '' when rc needs no brief or the slug is already listed.
+ * ready.md text to append for a failed merge (rc 4, 7, 8 or 9), or '' when rc needs no brief or the slug is already listed.
  * The second line is a non-row note (parseReady skips it).
  */
-export function resolveBrief(branch: string, subject: string, rc: number, existingReady: string): string {
+export function resolveBrief(branch: string, subject: string, rc: number, existingReady: string, markerAt = ''): string {
   const why = WHY[rc];
   if (!why) return '';
   const slug = briefSlug(branch);
   if (existingReady.split('\n').some((l) => l.startsWith(`- ${slug} |`))) return '';
-  return `- ${slug} | size:S | files: | shared: | sim:no | probe:\n  note: rc ${String(rc)} ${why}; resolve against current main and requeue branch ${branch} ("${subject}")\n`;
+  return `- ${slug} | size:S | files: | shared: | sim:no | probe:\n  note: rc ${String(rc)} ${why}${markerAt ? ` (first at ${markerAt})` : ''}; resolve against current main and requeue branch ${branch} ("${subject}")\n`;
 }
 
 /** Runner log file name (inside ~/claudetmp); the skip line is appended here as well as printed. */
