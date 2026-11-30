@@ -3,7 +3,7 @@ import {
   CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
-import { detailLines, readStored } from '../../tools/ci/pc-gate';
+import { describe as describeStatus, detailLines, readStored } from '../../tools/ci/pc-gate';
 import { briefLine } from '../../tools/ci/red-notices';
 import { redact } from '../../tools/ci/redact';
 
@@ -241,5 +241,18 @@ describe('status labels the failure list with its raw id and sha', () => {
     expect(failureLabel(null)).toBeNull();
     expect(pendingLine({ state: 'red', sha: 'abc' }, 'r')).toBeNull();
     expect(detailLines({ ...readStored('/nonexistent-tte-gate-dir'), state: 'pass' })).toEqual([]);
+  });
+});
+
+describe('status line marks a stale sha', () => {
+  const red = { ...readStored('/nonexistent-tte-gate-dir'), state: 'red' as const, sha: 'aaaaaaa1111', failed: ['tests/repo/x.test.ts'] };
+  it('says STALE when the status sha is not main HEAD', () => {
+    const l = describeStatus(red, 'bbbbbbb2222');
+    expect(l).toContain('STALE (main is bbbbbbb)');
+    expect(l).toContain('failed tests/repo/x.test.ts');
+  });
+  it('is not stale when the sha matches or main is unknown', () => {
+    expect(describeStatus(red, 'aaaaaaa1111')).not.toContain('STALE');
+    expect(describeStatus(red)).not.toContain('STALE');
   });
 });
