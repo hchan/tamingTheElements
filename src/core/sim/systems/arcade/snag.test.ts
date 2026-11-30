@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ARCADE_SNAG_SLOT, SNAG_ABILITY, SNAG_COOLDOWN_TICKS, SNAG_DAMAGE, SNAG_FIRE_ABILITIES, SNAG_STUN_TICKS, SNAG_IMMUNE_TICKS, SNAG_RANGE_PX,
-  SNAG_ROOT_TICKS, SNAG_WIDTH_PX, SnagEvent, Weather, WEATHER_CHARGE_FULL,
+  SNAG_REFUSE_STUN_TICKS, SNAG_ROOT_TICKS, SNAG_WIDTH_PX, SnagEvent, Weather, WEATHER_CHARGE_FULL,
 } from '../../../data/arcade';
 import { ALL_ABILITIES } from '../../../data/abilities-all';
 import { CHARACTERS } from '../../../data/characters';
@@ -104,6 +104,26 @@ describe('Snag root', () => {
     expect(s.arcade[E(1, ArcadeE.rootImmuneUntil)]).toBe(g + SNAG_ROOT_TICKS + SNAG_IMMUNE_TICKS);
     run(world, 1, [0, Cmd.left]);
     expect(s.x[1]).toBeLessThan(x ?? 0); // walks again
+  });
+
+  it('refuses the root on a victim whose live combo stun budget is above SNAG_REFUSE_STUN_TICKS (SIM_VERSION 124)', () => {
+    const world = duel();
+    const s = world.state;
+    s.arcade[E(1, ArcadeE.stunUntil)] = now(s) + 200; // still stunned when the rope lands
+    s.arcade[E(1, ArcadeE.comboStunTotal)] = SNAG_REFUSE_STUN_TICKS + 1;
+    expect(throwSnag(world)).toMatchObject([{ id: 1, reason: SnagEvent.guarded }]);
+    expect(s.arcade[E(1, ArcadeE.rootUntil)]).toBe(0);
+    expect(isRooted(s, 1)).toBe(false);
+  });
+
+  it('still roots a stunned victim at or under SNAG_REFUSE_STUN_TICKS of combo stun, and one whose old budget is stale', () => {
+    const at = duel();
+    at.state.arcade[E(1, ArcadeE.stunUntil)] = now(at.state) + 200;
+    at.state.arcade[E(1, ArcadeE.comboStunTotal)] = SNAG_REFUSE_STUN_TICKS;
+    expect(throwSnag(at)).toMatchObject([{ id: 1, reason: SnagEvent.rooted }]);
+    const stale = duel(); // a long-expired combo leaves a negative budget behind; it must not block a later Snag
+    stale.state.arcade[E(1, ArcadeE.comboStunTotal)] = -60;
+    expect(throwSnag(stale)).toMatchObject([{ id: 1, reason: SnagEvent.rooted }]);
   });
 
   it('books the 400-tick Snag cooldown (+1, as legacy) and cannot refresh or chain a root', () => {

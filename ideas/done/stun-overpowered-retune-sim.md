@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 sim: yes (SIM_VERSION 124, baseline and golden re-record) | size: medium | blocked-by: night NOT PUSHED, single sim claim
 ---
@@ -51,3 +51,11 @@ Apply one lever at a time in rank order, re-measure, stop when the targets below
 - `pnpm gate:commit` green in the worktree before merge.
 
 Progress (2026-11-28, ideas hygiene): a13f84ac7 merged only this slice idea. Nothing shipped; still blocked on sim claim and night push.
+
+## Progress (2026-11-29): levers 1 and 2 shipped at SIM_VERSION 124 (branch stun-retune)
+
+Snag refused above `SNAG_REFUSE_STUN_TICKS` 36 (live or just-expired `comboStunTotal`), `COMBO_STUN_CAP_TICKS` 60, `SUPER_COMBO_STUN_CAP_TICKS` 66.
+Measurement (control-streaks 24 120 0, before -> after): Normal streaks over 120 wall ticks 1061 -> 913, longest game streak with Snag 130 -> 124,
+without 79 -> 65; Hard 1324 -> 1278, with Snag 148 -> 118, without 79 -> 65. 1v1 balance spread 46.2-56.3 %. 2v2 (8 seeds) now 37.0-64.9 %, outside 42.4-58.4.
+Not done and still owed as new ideas: the Snag-with-stun target of 96 is missed (a Snag lands first, a hit then stuns the rooted fighter: count root
+ticks into `comboStunTotal`), levers 3-5, and a 2v2 life re-fit (`ARCADE_2V2_LIFE_PM`; morblass 37.0, glimmaw 64.9).
