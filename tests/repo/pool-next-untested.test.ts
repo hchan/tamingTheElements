@@ -32,6 +32,21 @@ describe('untestedModules (fixture tree)', () => {
     expect(untestedModules(f)).toEqual(['src/ui/b.ts']);
   });
 
+  it('a sibling <name>.dom.test.ts or <name>.test.ts counts as tested even without importing it', () => {
+    const f = tree({
+      'src/ui/screens/pad.ts': '', 'src/ui/screens/pad.dom.test.ts': '',
+      'src/ui/screens/other.ts': '', 'src/ui/screens/other.test.ts': '',
+      'src/ui/screens/lone.ts': '', 'src/ui/elsewhere/lone.dom.test.ts': '',
+    });
+    expect(untestedModules(f)).toEqual(['src/ui/screens/lone.ts']);
+  });
+
+  it('--all prints every untested path, default stays capped', () => {
+    const many = Array.from({ length: UNTESTED_CAP + 2 }, (_, i) => `src/ui/m${String(i)}.ts`);
+    expect(untestedLines(many, true)).toHaveLength(UNTESTED_CAP + 2);
+    expect(untestedLines(many, true).some((l) => l.includes('more'))).toBe(false);
+  });
+
   it('formats and caps lines', () => {
     expect(untestedLines(['src/ui/gap.ts'])).toEqual(['untested src/ui/gap.ts [small]']);
     const many = Array.from({ length: UNTESTED_CAP + 2 }, (_, i) => `src/ui/m${String(i)}.ts`);
