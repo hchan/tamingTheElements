@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -20,3 +20,8 @@ Plan: verify with `--repeat-each 10` via the router; if still racy, make `seedVi
 
 - `pnpm e2e -- tests/e2e/keyboard.spec.ts --repeat-each 10` (80 tests, classed as the full lane) ended exit 94: PC unreachable (ssh connection reset on port 22 for ~13 min, queued behind the running full run), no report. `e2e ran on: PC (queue job raw-20261130-122007-full-7a7194, full lane) -> exit 94`.
 - Still OPEN: rerun when `pnpm pc:probe` is healthy. No source or spec change made.
+
+## Result (2026-11-30, third attempt): CLOSED, green 10/10
+
+- `pnpm e2e -- tests/e2e/keyboard.spec.ts -g 'tab order follows' --repeat-each 10` passed 10/10, no flakes, no retries. `e2e ran on: PC (job 20261130-155559-short-fabee7, short lane) -> exit 0`.
+- The source guard (`touched` on focus in src/ui/screens/game-master.ts) holds; no change to `seedViaGameMaster` needed. Re-open if the "Invalid JSON" status reappears.
