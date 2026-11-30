@@ -17,6 +17,8 @@ import { lockHolder } from './gate-locks';
 import { lockHolderSummary, lockRootFor, MERGE_LOCK } from './merge-queue-pure';
 import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
 import { liveNoticesText } from './red-superseded';
+import { loadavg } from 'node:os';
+import { depthLine, queueDepth } from './pool-queue-depth';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -217,7 +219,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });

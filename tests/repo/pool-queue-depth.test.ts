@@ -1,0 +1,49 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { showCoord } from '../../tools/ci/coord-state';
+import { depthLine, launchCap, queueDepth, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+
+const dirs: string[] = [];
+const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+const waiter = (root: string, n: number): void => {
+  const name = `cpu-wait-${String(process.pid + n)}`;
+  mkdirSync(join(root, `${name}.lock`), { recursive: true });
+  writeFileSync(join(root, `${name}.lock`, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + n, cwd: '/w/x', cmd: 'gate' }));
+};
+
+describe('cpu-slot queue depth in refill decisions', () => {
+  it('counts live waiters; missing root is 0', () => {
+    const root = tmp();
+    expect(queueDepth(join(root, 'none'))).toBe(0);
+    waiter(root, 1);
+    expect(queueDepth(root)).toBe(1);
+  });
+  it('launchCap limits launches at the cap only', () => {
+    expect(launchCap(5, QUEUE_DEPTH_CAP - 1)).toBe(5);
+    expect(launchCap(5, QUEUE_DEPTH_CAP)).toBe(1);
+  });
+  it('coord:show prints depth next to load1', () => {
+    const common = tmp();
+    expect(showCoord(common, 1)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 0 \(cap 4\)/);
+    expect(depthLine(3, 1.25)).toBe('load1 1.3, cpu-slot queue depth 3 (cap 4)');
+  });
+  it('Stop hook message names the queue depth and caps the launch at the cap', () => {
+    const out = tmp();
+    mkdirSync(join(out, 'proj', 's1', 'tasks'), { recursive: true });
+    const locks = tmp();
+    for (let i = 0; i < QUEUE_DEPTH_CAP; i++) waiter(locks, i);
+    const r = spawnSync('bash', [resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh')], {
+      input: '{"session_id":"s1"}',
+      env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: out, TTE_LOCK_ROOT: tmp(), TTE_AGENT_OUTPUT_ROOT: out,TTE_POOL_LOAD1: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '9', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: locks, TTE_HANDOFF_DIR: out },
+      encoding: 'utf8',
+    });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain(`cpu-slot queue depth ${String(QUEUE_DEPTH_CAP)}`);
+    expect(r.stderr).toContain('Launch 1 builders');
+  });
+});
