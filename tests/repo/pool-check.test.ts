@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -318,6 +318,22 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(simHoldFor(false, NP, true)).toBe(false);
     expect(simHoldFor(true, NP, true)).toBe(true);
     expect(simHoldFor(false, 'pushed', false)).toBe(false);
+  });
+
+  it('pacingVerdict low load: 30 s gap, 5 other claims allowed, 6th refused; high load unchanged', () => {
+    const claimsAt = (...ts: number[]): Map<string, import('../../tools/ci/pool-check').Claim> => new Map(ts.map((t, i) => [`slug:s${String(i)}`, { key: `slug:s${String(i)}`, slug: `s${String(i)}`, worktree: 'w', since: T0 + t }]));
+    const low = PACING_LOW_LOAD - 1;
+    const g = PACING_GAP_LOW_LOAD_MS;
+    expect(pacingVerdict('n', claimsAt(0), T0 + g - 1, low).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('n', claimsAt(0), T0 + g, low).code).toBe(0);
+    const spread = (n: number): number[] => Array.from({ length: n }, (_, i) => i * g);
+    const now = T0 + 5 * g + g;
+    expect(pacingVerdict('n', claimsAt(...spread(PACING_MAX_IN_WINDOW_LOW_LOAD - 1)), now, low).code).toBe(0);
+    expect(pacingVerdict('n', claimsAt(...spread(PACING_MAX_IN_WINDOW_LOW_LOAD)), now, low).code).toBe(EXIT_PACING);
+    // load at or above the threshold, or unknown, keeps the strict rule
+    expect(pacingVerdict('n', claimsAt(0), T0 + g, PACING_LOW_LOAD).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('n', claimsAt(0, 5 * 60_000), T0 + 9 * 60_000, PACING_LOW_LOAD + 5).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('n', claimsAt(0), T0 + g).code).toBe(EXIT_PACING);
   });
 
   it('pacingVerdict: refuses within 5 min of another claim and a third claim inside 10 min; own slug exempt', () => {

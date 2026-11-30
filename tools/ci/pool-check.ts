@@ -9,11 +9,12 @@
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
- * (or a sim brief) while the sim hold is on, 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * (or a sim brief) while the sim hold is on, 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
@@ -36,6 +37,10 @@ export const EXIT_PACING = 19;
 export const PACING_GAP_MS = 5 * 60_000;
 export const PACING_WINDOW_MS = 10 * 60_000;
 export const PACING_MAX_IN_WINDOW = 2;
+/** Mac load1 below this relaxes pacing to the low-load gap and window cap; at or above it (or unknown) the strict constants apply. */
+export const PACING_LOW_LOAD = 20;
+export const PACING_GAP_LOW_LOAD_MS = 30_000;
+export const PACING_MAX_IN_WINDOW_LOW_LOAD = 5;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
 export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
@@ -94,13 +99,17 @@ export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: 
 /**
  * Pure launch pacing: only the `slug:<slug>` claims of OTHER slugs count (the slug's own re-claim is never paced).
  * Refuses when the newest is under PACING_GAP_MS old, or PACING_MAX_IN_WINDOW or more were made within PACING_WINDOW_MS.
+ * With `load1` defined and below PACING_LOW_LOAD the relaxed PACING_GAP_LOW_LOAD_MS / PACING_MAX_IN_WINDOW_LOW_LOAD apply.
  * `now` is injected. A claim released by merge:queue drops out of the history (claim files are the only record).
  */
-export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, now: number): { code: number; busy?: string } {
+export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, now: number, load1?: number): { code: number; busy?: string } {
+  const low = load1 !== undefined && load1 < PACING_LOW_LOAD;
+  const gapMs = low ? PACING_GAP_LOW_LOAD_MS : PACING_GAP_MS;
+  const maxIn = low ? PACING_MAX_IN_WINDOW_LOW_LOAD : PACING_MAX_IN_WINDOW;
   const ages = [...claims.values()].filter((c) => c.key?.startsWith('slug:') && c.slug !== slug).map((c) => now - c.since).filter((a) => a < PACING_WINDOW_MS).sort((a, b) => a - b);
   const mins = (ms: number): string => String(Math.max(0, Math.ceil(ms / 60_000)));
-  if (ages.length && (ages[0] as number) < PACING_GAP_MS) return { code: EXIT_PACING, busy: `launch pacing: another claim is only ${String(Math.floor((ages[0] as number) / 60_000))} min old, retry in ${mins(PACING_GAP_MS - (ages[0] as number))} min` };
-  if (ages.length >= PACING_MAX_IN_WINDOW) return { code: EXIT_PACING, busy: `launch pacing: ${String(ages.length)} claims in the last 10 min, retry in ${mins(PACING_WINDOW_MS - (ages[PACING_MAX_IN_WINDOW - 1] as number))} min` };
+  if (ages.length && (ages[0] as number) < gapMs) return { code: EXIT_PACING, busy: `launch pacing: another claim is only ${String(Math.floor((ages[0] as number) / 60_000))} min old, retry in ${mins(gapMs - (ages[0] as number))} min` };
+  if (ages.length >= maxIn) return { code: EXIT_PACING, busy: `launch pacing: ${String(ages.length)} claims in the last 10 min, retry in ${mins(PACING_WINDOW_MS - (ages[maxIn - 1] as number))} min` };
   return { code: 0 };
 }
 
@@ -389,7 +398,7 @@ function main(): number {
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const lock = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
-  const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now()) : lock;
+  const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
   if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
