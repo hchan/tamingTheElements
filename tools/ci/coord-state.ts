@@ -82,10 +82,13 @@ export function overtimeSimClaims(claims: readonly Claim[], now: number): Abando
 }
 export const formatAbandoned = (rows: readonly AbandonedClaim[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.slug}  ${r.reason}  (release: pnpm pool:check --release ${r.slug})`).join('\n');
 
+export const RELEASE_ABANDONED_HINT = 'release all safe ones (dry run, add --yes to apply): pnpm pool:check --release-abandoned';
+
 function abandonedText(common: string, nowMs: number): string {
   try {
     const claims = [...readClaims(lockRootFor(common), nowMs).values()];
-    return formatAbandoned([...overtimeSimClaims(claims, nowMs), ...abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), nowMs)]);
+    const rows = [...overtimeSimClaims(claims, nowMs), ...abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), nowMs)];
+    return formatAbandoned(rows) + (rows.length ? `\n${RELEASE_ABANDONED_HINT}` : '');
   } catch { return '(unavailable)'; }
 }
 

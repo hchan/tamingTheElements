@@ -2,6 +2,7 @@
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] [--locks]`
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 90 s in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
+ * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
@@ -17,7 +18,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
+import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
+import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-release-abandoned';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
@@ -345,6 +347,20 @@ function main(): number {
     console.log(JSON.stringify({ slug, released: n }));
     return 0;
   }
+  if (process.argv[2] === '--release-abandoned') {
+    const apply = process.argv.includes('--yes');
+    const now = Date.now();
+    const root = lockRootFor(common);
+    const claims = [...readClaims(root, now).values()];
+    const topR = resolve(git(['rev-parse', '--show-toplevel']).trim());
+    const verdicts = releaseVerdicts(abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), now), claims, now, {
+      ideaDone: (slug) => doneReason(slug, [], git, (p) => existsSync(join(topR, p))) !== undefined,
+      lastActivity: worktreeActivity,
+    });
+    for (const v of verdicts) { if (apply && v.release) releaseClaims(root, v.slug); console.log(releaseAbandonedLine(v, apply)); }
+    if (!apply && verdicts.some((v) => v.release)) console.log('dry run; apply with: pnpm pool:check --release-abandoned --yes');
+    return 0;
+  }
   if (process.argv[2] === '--report') {
     console.log(JSON.stringify(poolReport(readPoolLog(common), Date.now())));
     return 0;
@@ -395,7 +411,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] | --locks | --release <slug> | --release-abandoned [--yes] | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const bv = p.claim && !p.force ? batteryVerdict(batteryPct()) : undefined;
