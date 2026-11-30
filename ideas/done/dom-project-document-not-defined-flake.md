@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: no
 size: S
@@ -23,3 +23,7 @@ Part 1 (menu-showcase stylesheet load) merged in e735b80a9. Part 2 (e2e-server.t
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: part 2: the e2e-server.test.ts "a port that stays taken" timing flake under PC load.
+
+## Done (2026-11-30, dom-project-document-not-defined-flake)
+
+Part 2 root cause: the test's port holder was a bare net server that accepts and never answers, so the supervisor's health probe timed out against it; when the first preview start was slow (loaded PC) it SIGKILLed the starting preview, a different failure key, so four identical "port in use" exits (needed for "same failure again") never happened. Fix: the holder answers 200 (http server), plus a slow-first fake-vite mode and a test that reproduces the slow start (fails with the old mute holder). Part 1 merged earlier (e735b80a9).
