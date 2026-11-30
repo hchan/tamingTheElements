@@ -115,7 +115,7 @@ function focusHeading(t: HTMLElement): void {
 }
 
 function jumpNav(): HTMLElement {
-  const nav = el('nav', 'helpJump');
+  const nav = el('nav', 'helpJump helpJumpGrid');
   nav.setAttribute('aria-label', 'On this page');
   nav.append(el('span', 'helpJumpLabel', 'Jump to'));
   for (const s of HELP_SECTIONS) {
