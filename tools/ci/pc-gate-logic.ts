@@ -291,6 +291,8 @@ export type FailureInfo = {
   sha?: string | null;
   /** Last lines of the failing stage's own output (or NO_STAGE_OUTPUT); absent in older statuses. */
   stageTail?: string[];
+  /** `log ended without summary after <last line>` + exit code and elapsed seconds, when no failing-test or summary line was found. */
+  noSummary?: string;
 };
 
 export const STAGE_TAIL_LINES = 20;
@@ -319,6 +321,10 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
   info.stageTail = stageOutputTail(log, stage, redactFn);
+  if (detail.length === 0 && !/^\s*Test Files\s/m.test(log.replace(ANSI, ''))) {
+    const sec = summary ? (summary.stages.find((st) => st.name === stage)?.sec ?? summary.stages.reduce((a, st) => a + st.sec, 0)) : null;
+    info.noSummary = `log ended without summary after ${tail[tail.length - 1] ?? '(empty log)'}; exit ${String(rc)}, elapsed ${sec === null ? '?' : String(sec)} s`;
+  }
   if (summary) {
     info.stages = summary.stages.map(stageLine);
     for (const st of summary.stages) if (!st.ok && st.firstError) {
@@ -349,6 +355,7 @@ export function failureLines(info: FailureInfo | null): string[] {
   if (info.died) out.push(`  ${info.died}`);
   if (info.stages && info.stages.length > 0) out.push(`  stages: ${info.stages.join('; ')}`);
   out.push(...info.detail.map((l) => `  ${l}`));
+  if (info.noSummary) out.push(`  ${info.noSummary}`);
   if (info.detail.length === 0) {
     out.push(`  ${NO_TEST_LINES}`);
     const t = info.tail.slice(-EMPTY_LOG_TAIL_LINES);
