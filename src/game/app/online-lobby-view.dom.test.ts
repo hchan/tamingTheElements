@@ -45,6 +45,22 @@ describe('createLobbyView render', () => {
     expect(h.join).toHaveBeenCalledWith('BBBB');
   });
 
+  it('marks the row being joined and sets aria-busy on the list only while joining', () => {
+    const v = createLobbyView(handlers());
+    const rows = [row('AAAA', 0, 3), row('BBBB', 3, 3)];
+    v.render(live({ rows }));
+    const list = v.root.querySelector('#lobbyList');
+    expect(list?.getAttribute('aria-busy')).toBe('false');
+    expect(v.root.querySelectorAll('.onlineLobbyJoining').length).toBe(0);
+    v.render(live({ rows, joining: 'BBBB' }));
+    expect(list?.getAttribute('aria-busy')).toBe('true');
+    const marked = v.root.querySelectorAll('.onlineLobbyJoining');
+    expect(marked.length).toBe(1);
+    expect(marked[0]?.querySelector('button')?.dataset['code']).toBe('BBBB');
+    v.render(live({ rows }));
+    expect(v.root.querySelectorAll('.onlineLobbyJoining').length).toBe(0);
+  });
+
   it('marks the panel long from LOBBY_LONG_ROWS rows and clears the mark when the list shrinks', () => {
     const v = createLobbyView(handlers());
     const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`R${String(i)}AA`, 0, 3));
@@ -79,6 +95,42 @@ describe('createLobbyView render', () => {
     v.render(live());
     expect(document.activeElement).toBe(host);
     v.root.remove();
+  });
+
+  // The panel is a plain section of the Online screen (Back lives in the screen, not here) and is not a focus trap: Tab leaves it
+  // at either end and the browser carries on through the page. So the contract is document order with no positive tabindex,
+  // hidden or disabled controls skipped, and no Tab key handler that could swallow the key.
+  const tabStops = (root: HTMLElement): string[] =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .filter((b) => !b.hidden && !b.disabled && b.tabIndex >= 0)
+      .map((b) => b.dataset['code'] ?? b.id);
+
+  it('tabs through the Join rows in list order, then Host, and never traps or reorders focus', () => {
+    const v = createLobbyView(handlers());
+    document.body.append(v.root);
+    v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20), row('CCCC', 1, 0)] }));
+    expect(tabStops(v.root)).toEqual(['AAAA', 'BBBB', 'CCCC', 'lobbyHost']);
+    for (const b of v.root.querySelectorAll('button')) expect(b.getAttribute('tabindex')).toBeNull();
+    for (const target of [v.root, ...v.root.querySelectorAll('button')]) {
+      for (const shiftKey of [false, true]) {
+        const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+        target.dispatchEvent(ev);
+        expect(ev.defaultPrevented).toBe(false);
+      }
+    }
+    v.root.remove();
+  });
+
+  it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {
+    const v = createLobbyView(handlers());
+    v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false } }));
+    expect(tabStops(v.root)).toEqual(['lobbyCancel']);
+    v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
+    expect(tabStops(v.root)).toEqual(['lobbyHost']);
+    v.render(live({ rows: [row('AAAA', 0, 3)] }));
+    expect(tabStops(v.root)).toEqual(['AAAA', 'lobbyHost']);
+    v.render(initialLobbyState());
+    expect(tabStops(v.root)).toEqual([]);
   });
 
   it('player-facing text never contains banned words across every state', () => {

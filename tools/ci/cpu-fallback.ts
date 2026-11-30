@@ -17,9 +17,17 @@ export function fallbackSteps(changed: readonly string[], exists: (p: string) =>
   return steps;
 }
 
+/** Files this branch changed since its merge-base with main (not files only main changed since), plus untracked ones. */
+export function branchChanges(git: (args: string[]) => string[]): { base: string; files: string[] } {
+  const base = git(['merge-base', 'main', 'HEAD'])[0] ?? 'main';
+  const files = [...new Set([...git(['diff', '--no-renames', '--name-only', base]), ...git(['ls-files', '--others', '--exclude-standard'])])];
+  return { base, files };
+}
+
 function main(): number {
   const git = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const changed = [...new Set([...git(['diff', '--no-renames', '--name-only', 'main']), ...git(['ls-files', '--others', '--exclude-standard'])])];
+  const { base, files: changed } = branchChanges(git);
+  console.log(`cpu-fallback merge-base ${base}; changed files (${changed.length}): ${changed.join(' ') || '(none)'}`);
   for (const args of fallbackSteps(changed)) {
     const r = spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' });
     if (r.status !== 0) { console.log(`cpu-fallback FAIL: pnpm ${args.slice(0, 3).join(' ')}`); return r.status ?? 1; }

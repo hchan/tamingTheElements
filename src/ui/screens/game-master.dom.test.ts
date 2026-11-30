@@ -207,3 +207,26 @@ describe('game master screen in the DOM', () => {
     expect(m.host.querySelector('.menuPage')).toBeNull();
   });
 });
+
+describe('game master editor focus race', () => {
+  it('a first read that resolves after focus and before input does not overwrite the editor', async () => {
+    let release: (() => void) | null = null;
+    const m = mount(SAVE, (s) => ({
+      ...s,
+      exportJson: async () => {
+        await new Promise<void>((r) => {
+          release = r;
+        });
+        return s.exportJson();
+      },
+    }));
+    // Like Playwright fill(): focus, then (after the read lands) insert.
+    m.area.dispatchEvent(new Event('focus'));
+    (release as (() => void) | null)?.();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(m.area.value).toBe('');
+    m.area.value = '{"typed":1}';
+    m.area.dispatchEvent(new Event('input'));
+    expect(m.area.value).toBe('{"typed":1}');
+  });
+});

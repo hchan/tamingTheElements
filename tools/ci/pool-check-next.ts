@@ -302,7 +302,7 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
-export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim' | 'backend';
+export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
 const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
 
 /** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
@@ -311,18 +311,20 @@ export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean;
   if (ctx.running.has(i.slug)) return 'running';
   if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
   if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';
-  if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim';
+  if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim-held';
   if (BACKEND_RE.test(i.text)) return 'backend';
+  if (blockerKind(i.text, i.slug) === 'art') return 'art';
   return undefined;
 }
 
-/** `blocked <slug>: <reason>` lines for blocked ideas, sorted by slug, capped at `max` with a `+N more` footer. */
-export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof blockerOf>[1], max = 40): string[] {
+/** `blocked <slug>: <reason>` lines for blocked ideas (a running one names the builder worktree holding the claim via `claimants`), sorted by slug, capped at `max` with a `+N more` footer. */
+export function blockerLines(ideas: readonly IdeaFile[], ctx: Parameters<typeof blockerOf>[1] & { claimants?: ReadonlyMap<string, string> }, max = 40): string[] {
   const rows = ideas.flatMap((i) => {
     const g = gatedReason(i.text);
     if (g && !i.text.match(/^status:\s*done\b/m)) return [`gated ${i.slug}: ${g}`];
     const b = blockerOf(i, ctx);
-    return b ? [`blocked ${i.slug}: ${b}`] : [];
+    const who = b === 'running' ? ctx.claimants?.get(i.slug) : undefined;
+    return b ? [`blocked ${i.slug}: ${b}${who ? `, claimed by ${who}` : ''}`] : [];
   }).sort();
   return rows.length > max ? [...rows.slice(0, max), `blocked +${String(rows.length - max)} more`] : rows;
 }

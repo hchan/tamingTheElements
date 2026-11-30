@@ -3,7 +3,7 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait). Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait). Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
@@ -13,6 +13,9 @@ import { parseCommand } from './browser-slot';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
+/** Exit when the waiting gate was dropped because its branch is merged or queued (tools/ci/cpu-slot-cancel.ts); the gate did NOT run. */
+export const EXIT_CPU_SLOT_CANCELLED = 76;
+export const CANCELLED = 'cpu-slot-cancelled';
 export const CPU_POLL_MS = 10_000;
 export const CPU_WAIT_TIMEOUT_MS = 30 * 60_000;
 /** Max wait while load1 is above the cap: then run the manual fallback instead of stalling (gate-commit-cpu-slot-fast-fail). */
@@ -58,7 +61,9 @@ export interface SlotWait { root: string; slots: number; pollMs: number; timeout
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
   /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
-  queue?: boolean }
+  queue?: boolean
+  /** Polled while waiting: a reason drops the wait (acquireSlot returns CANCELLED); undefined keeps waiting. */
+  cancel?: () => string | undefined; onCancel?: (reason: string) => void }
 
 export const RESERVED_SLOT = 'cpu-slot-q';
 
@@ -101,6 +106,8 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         }
         if (w.queue && acquireLock(opts, RESERVED_SLOT, makeOwner(cmd, w.now()))) return RESERVED_SLOT;
       }
+      const why = w.cancel?.();
+      if (why) { w.onCancel?.(why); return CANCELLED; }
       if (decideWait(w.load(), w.cap, w.now() - start, w.loadTimeoutMs ?? CPU_LOAD_WAIT_MS, w.timeoutMs) === 'run-manual-fallback') return undefined;
       if (w.log) {
         if (!ticketed) ticketed = acquireLock(opts, ticket, makeOwner(cmd, start));
@@ -160,7 +167,10 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? CPU_LOAD_WAIT_MS),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (m) => process.stderr.write(m + '\n'),
+    cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
+    onCancel: (m) => process.stderr.write(`cpu-slot: cancelled, ${m}; gate not run\n`),
   }, cmd.join(' '));
+  if (name === CANCELLED) return EXIT_CPU_SLOT_CANCELLED;
   if (!name) {
     process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
     const fb = env['TTE_CPU_FALLBACK_CMD'];

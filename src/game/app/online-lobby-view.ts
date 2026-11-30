@@ -87,8 +87,9 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       note.hidden = note.textContent === '';
       const rows = usable ? openGames(s) : [];
       list.replaceChildren();
+      list.setAttribute('aria-busy', String(s.joining !== undefined));
       for (const r of rows) {
-        const li = el('li', 'onlineLobbyRow');
+        const li = el('li', s.joining === r.code ? 'onlineLobbyRow onlineLobbyJoining' : 'onlineLobbyRow');
         const who = nameText(r.name);
         const ping = pingWord(r.pingHint);
         li.append(

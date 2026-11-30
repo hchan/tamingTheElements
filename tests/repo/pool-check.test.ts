@@ -112,8 +112,10 @@ describe('pool-check', () => {
   it('doneReason: done file, Merge subject, probe symbol, else undefined', () => {
     const none = () => '';
     expect(doneReason('s', [], none, (p) => p === 'ideas/done/s.md')).toMatch(/done file/);
-    expect(doneReason('s', [], () => 'abc Merge s (wp)\n', () => false)).toMatch(/merge on main/);
+    expect(doneReason('s', [], () => 'abc Merge x (s)\n', () => false)).toMatch(/merge on main/);
     expect(doneReason('s', [], () => 'abc add s\n', () => false)).toBeUndefined();
+    // a merge subject that merely mentions the slug is not done evidence
+    expect(doneReason('s', [], () => 'abc Merge fix s thing (other)\n', () => false)).toBeUndefined();
     const g = (a: string[]) => (a.includes('-S') && a.includes('camZoom') ? 'abc x' : '');
     expect(doneReason('s', ['camZoom'], g, () => false)).toMatch(/probe/);
     expect(EXIT_DONE).toBe(10);
@@ -140,11 +142,11 @@ describe('pool-check', () => {
     const w = (s: string, t: string): void => { writeFileSync(join(top, "ideas/brainstorm", `${s}.md`), t); };
     w('merged-one', '# m\nsmall\n'); w('simmy', '# s\nbumps SIM_VERSION\n'); w('arty', '# a\nnew sprite pass\n');
     w('epicy', '# e\nan epic theme\n'); w('plain', '# p\nfix a typo\n'); w('blocked', '# b\n\n## Sim-blocked\nyes\n');
-    const skip = (s: string) => doneReason(s, [], () => (s === 'merged-one' ? 'abc Merge merged-one (wp)\n' : ''), () => false) !== undefined;
+    const skip = (s: string) => doneReason(s, [], () => (s === 'merged-one' ? 'abc Merge x (merged-one)\n' : ''), () => false) !== undefined;
     const out = classedCandidates(top, new Map(), false, skip);
     expect(out.map((c) => `${c.slug}:${c.cls}`)).toEqual(['arty:art', 'blocked:sim', 'epicy:epic', 'plain:small', 'simmy:sim']);
     expect(nextOutput(undefined, out)).toContain('candidate simmy [sim]');
-    const g = () => 'abc Merge s (wp)\n';
+    const g = () => 'abc Merge x (s)\n';
     expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md')).toBeUndefined();
     expect(doneReason('s', [], g, (p) => p === 'ideas/brainstorm/s.md' || p === 'ideas/done/s.md')).toMatch(/done file/);
     expect(doneReason('s', [], g, () => false)).toMatch(/\(shipped\)/);
@@ -262,8 +264,12 @@ describe('pool:check --next blockers', () => {
       idea('api', 'needs the backend session'), idea('free', 'sim: no\nplain'),
     ], ctx)).toEqual([
       'blocked api: backend', 'blocked busy: running', 'blocked itch-pack: itch', 'blocked old: done',
-      'blocked roster24-x: owner', 'blocked simy: sim',
+      'blocked roster24-x: owner', 'blocked simy: sim-held',
     ]);
+  });
+  it('a running idea names the claimant worktree, not its own slug', () => {
+    const claimants = new Map([['busy', 'agent-abc123']]);
+    expect(blockerLines([idea('busy')], { ...ctx, claimants })).toEqual(['blocked busy: running, claimed by agent-abc123']);
   });
   it('caps long lists', () => {
     const many = Array.from({ length: 5 }, (_, i) => idea(`roster24-${String(i)}`));

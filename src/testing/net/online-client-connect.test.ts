@@ -96,6 +96,17 @@ describe('OnlineClient', () => {
     expect(h.svc.sockets.map((s) => s.url.split('=')[1])).toEqual(['t1', 't2']);
   });
 
+  it('a cached session within the skew margin of its expiry is minted again, an earlier one is reused', async () => {
+    for (const [advance, sessions] of [[86_400_000 - 30_000, 2], [86_400_000 - 120_000, 1]] as const) {
+      const h = new Harness();
+      const { c } = h.client();
+      await Promise.all([c.connect(), h.flush()]);
+      h.clock.ms += advance;
+      await Promise.all([c.connect(), h.flush()]);
+      expect(h.svc.fetched.filter((p) => p === '/session').length, String(advance)).toBe(sessions);
+    }
+  });
+
   it('two refused tickets fail with a typed result', async () => {
     const h = new Harness();
     h.svc.refuseSockets = 2;

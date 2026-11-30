@@ -4,7 +4,8 @@
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
  * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
- * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
+ * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 6, and a branch whose `tests/` files overlap another queued branch is refused with rc 6 too; `--allow-dup` overrides both.
+ * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
@@ -18,10 +19,13 @@ export const EXIT_USAGE = 64;
 export const EXIT_NO_COMMITS = 3;
 export const EXIT_LINT = 4;
 export const EXIT_NOTE_ONLY = 5;
+export const EXIT_DUPLICATE = 6;
 /** Main checkout is not on main; distinct from merge:queue rc 7 (reverted on a new red) and the runner log rcs. */
 export const EXIT_HEAD_NOT_MAIN = 65;
+/** Every changed file is already byte-identical on main. */
+export const EXIT_IDENTICAL = 66;
 
-export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number }
+export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number; allowDup: boolean }
 
 export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   const pos: string[] = [];
@@ -30,12 +34,14 @@ export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   let files: string[] = [];
   let allowNoteOnly = false;
   let wait = false;
+  let allowDup = false;
   let waitMin = DEFAULT_WAIT_MIN;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--slug') slug = argv[++i] ?? '';
     else if (a === '--files') files = (argv[++i] ?? '').split(',').map((f) => f.trim()).filter(Boolean);
     else if (a === '--allow-note-only') allowNoteOnly = true;
+    else if (a === '--allow-dup') allowDup = true;
     else if (a === '--wait') wait = true;
     else if (a === '--wait-min') waitMin = Number(argv[++i]) || DEFAULT_WAIT_MIN;
     else if (a === '--fix' || a === '--cleanup' || a === '--keep-worktree' || a === '--allow-stale') passthrough.push(a);
@@ -43,7 +49,7 @@ export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   }
   if (pos.length !== 2) return undefined;
   const branch = pos[0] as string;
-  return { branch, subject: pos[1] as string, slug: slug || branch.replace(/^worktree-/, ''), files, passthrough, allowNoteOnly, wait, waitMin };
+  return { branch, subject: pos[1] as string, slug: slug || branch.replace(/^worktree-/, ''), files, passthrough, allowNoteOnly, wait, waitMin, allowDup };
 }
 
 export const scratchPaths = (files: readonly string[]): string[] => files.filter((f) => /(^|\/)\.scratch(\/|$)/.test(f.replace(/^\.\//, '')));
@@ -53,7 +59,15 @@ export const lintable = (files: readonly string[]): string[] => files.filter((f)
 /** True when every changed file is under ideas/done/ (a note on an already-closed idea). */
 export const noteOnlyDone = (files: readonly string[]): boolean => files.length > 0 && files.every((f) => f.startsWith('ideas/done/'));
 
+/** Test files (under tests/) touched by both lists. */
+export const overlappingTests = (mine: readonly string[], other: readonly string[]): string[] =>
+  mine.filter((f) => f.startsWith('tests/') && other.includes(f));
+
 export interface MqDeps {
+  /** True when the slug's idea already sits in ideas/done/ on main (already merged). */
+  slugMerged?: (slug: string) => boolean;
+  /** Other branches waiting in the queue with their changed files. */
+  queuedOthers?: (branch: string) => { branch: string; files: string[] }[];
   /** Runs eslint on the given existing files and returns its exit code (errors printed). */
   lint: (files: string[]) => number;
   /** Runs `pnpm <args>` and returns its exit code. */
@@ -64,6 +78,12 @@ export interface MqDeps {
   ahead: (branch: string) => number;
   /** Branch checked out in the main checkout (`git branch --show-current`); undefined skips the guard. */
   head?: () => string;
+  /** `git diff --stat main...<branch>` text; undefined skips the scope print. */
+  stat?: (branch: string) => string;
+  /** Branches waiting in the serial runner queue; undefined skips the print. */
+  queueLength?: () => number;
+  /** True when every given changed file is byte-identical on main; undefined skips the guard. */
+  identicalOnMain?: (branch: string, files: string[]) => boolean;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
@@ -90,6 +110,23 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(`refused ${a.branch}: only touches closed ideas (${changed.join(', ')}); pass --allow-note-only to override`);
     return EXIT_NOTE_ONLY;
   }
+  if (!a.allowDup) {
+    if (d.slugMerged?.(a.slug)) {
+      d.log(`refused ${a.branch}: slug ${a.slug} is already merged (ideas/done/${a.slug}.md on main); pass --allow-dup to override`);
+      return EXIT_DUPLICATE;
+    }
+    for (const o of d.queuedOthers?.(a.branch) ?? []) {
+      const both = overlappingTests(changed, o.files);
+      if (both.length) {
+        d.log(`refused ${a.branch}: test files overlap queued ${o.branch}: ${both.join(', ')}; pass --allow-dup to override`);
+        return EXIT_DUPLICATE;
+      }
+    }
+  }
+  if (changed.length && d.identicalOnMain?.(a.branch, changed)) {
+    d.log(`refused ${a.branch}: every changed file is already identical on main (${changed.join(', ')})`);
+    return EXIT_IDENTICAL;
+  }
   const toLint = lintable(changed);
   if (toLint.length) {
     const lrc = d.lint(toLint);
@@ -99,6 +136,10 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     }
   }
   d.log(`queued ${a.branch}`);
+  const stat = d.stat?.(a.branch);
+  if (stat) d.log(stat.trimEnd());
+  const qlen = d.queueLength?.();
+  if (qlen !== undefined) d.log(`queue length ${String(qlen)}`);
   let rc: number;
   if (a.wait && d.enqueueAndWait) {
     const r = d.enqueueAndWait(a.branch, a.subject, a.waitMin * 60000);
@@ -127,6 +168,19 @@ const real: MqDeps = {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;
   },
+  slugMerged: (slug) => spawnSync('git', ['cat-file', '-e', `main:ideas/done/${slug}.md`], { stdio: 'ignore' }).status === 0,
+  queuedOthers: (branch) => {
+    const q = join(homedir(), 'claudetmp', 'mq.queue');
+    if (!existsSync(q)) return [];
+    return readFileSync(q, 'utf8').split('\n').map((l) => l.split('\t')[0] ?? '').filter((b) => b && b !== branch)
+      .map((b) => ({ branch: b, files: real.diff(b) }));
+  },
+  stat: (b) => spawnSync('git', ['diff', '--stat', `main...${b}`], { encoding: 'utf8' }).stdout,
+  queueLength: () => {
+    const f = join(homedir(), 'claudetmp', 'mq.queue');
+    return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).length : 0;
+  },
+  identicalOnMain: (b, files) => spawnSync('git', ['diff', '--quiet', 'main', b, '--', ...files]).status === 0,
   head: () => spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(),
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs) => {
@@ -146,7 +200,7 @@ const real: MqDeps = {
 if (process.argv[1]?.endsWith('mq-add.ts')) {
   const args = parseMqArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--keep-worktree] [--allow-note-only] [--wait [--wait-min n]]');
+    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--keep-worktree] [--allow-note-only] [--allow-dup] [--wait [--wait-min n]]');
     process.exit(EXIT_USAGE);
   }
   process.exit(mqAdd(args, real));
