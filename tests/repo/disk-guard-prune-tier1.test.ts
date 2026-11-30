@@ -5,6 +5,13 @@ import { describe, expect, it } from 'vitest';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
+// Knobs the script (and the fake corepack) read from the environment. A builder or gate shell that exports one of them
+// (DISK_GUARD_DRY_RUN above all: it forces a dry run, so nothing is removed) must not leak into these cases.
+const KNOB = /^(DISK_GUARD_.*|T[1-7]_GB|FLOOR_GB|FINISHED_MIN|IDLE_MIN|LOCK_LIVE_MIN|PRUNE_.*|WT_CAP|RATE_GB|FAKE_RC|FREE_AT|EMPTY)$/;
+function hermetic(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return Object.fromEntries(Object.entries(env).filter(([k]) => !KNOB.test(k)));
+}
+
 function setup() {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgp-'));
@@ -17,7 +24,7 @@ function setup() {
     return execFileSync('bash', [SCRIPT, mode], {
       encoding: 'utf8',
       env: {
-        ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
         T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '0', IDLE_MIN: '0', ...tiers,
         ...(path ? { PATH: path } : {}),
       },
@@ -55,7 +62,7 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
       const out0 = run('go', {}, path);
       expect(out0).not.toContain('worktree:prune');
       expect(existsSync(marker)).toBe(false);
-      expect(existsSync(merged)).toBe(false);
+      expect(existsSync(merged), `tier 1 left the merged worktree; script output:\n${out0}`).toBe(false);
       // script present, dry run: announced
       mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });
       writeFileSync(join(repo, 'tools', 'dev', 'worktree-prune.ts'), '');
