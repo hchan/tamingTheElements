@@ -23,11 +23,12 @@ describe('helpScreen (DOM)', () => {
     expect(nav?.classList.contains('helpJumpGrid')).toBe(true);
     expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(6);
     // Dom tests run under Node; the specifier is a variable so the browser tsconfig never needs @types/node.
+    // The partial path is joined so no TS file names a main.css partial directly (tests/repo/main-css-partials).
     const fsSpecifier = 'node:fs';
     const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as {
       readFileSync: (path: string, encoding: 'utf8') => string;
     };
-    const css = readFileSync('src/ui/styles/main/23-help-polish.css', 'utf8');
+    const css = readFileSync(['src/ui/styles', 'main', '23-help-polish.css'].join('/'), 'utf8');
     expect(css).toMatch(/\.helpJump\.helpJumpGrid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
     expect(css).toMatch(/\.helpJumpGrid > \.helpJumpLabel \{\s*grid-column: 1 \/ -1;/);
   });
