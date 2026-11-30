@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, lutimesSync, mkdirSync, readdirSync, symlinkSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { harvestIdeas, lastReflogEntryMs, queuedBranches, splitStatus } from '../../tools/dev/worktree-classify';
@@ -46,7 +46,7 @@ function age(wt: string, hoursAgo: number): void {
   const log = join(gd, 'logs', 'HEAD');
   const rows = readFileSync(log, 'utf8').split('\n');
   const epoch = String(Math.floor(t.getTime() / 1000));
-  writeFileSync(log, rows.map((r) => r.replace(/ (\d{9,}) ([+-]\d{4})\t/, ` ${epoch} $2\t`)).join('\n'));
+  writeFileSync(log, rows.map((r) => r.replace(/ (\d{9,}) ([+-]\d{4})(?=\t|$)/, ` ${epoch} $2`)).join('\n'));
 }
 
 function fmt(d: Date): string {
@@ -186,6 +186,66 @@ describe('worktree-prune fixtures', () => {
   });
 });
 
+describe('young worktrees and orphan dirs', () => {
+  const orphan = (name: string, files: Record<string, string>, hoursAgo: number): string => {
+    const p = join(repo, '.claude', 'worktrees', name);
+    mkdirSync(p, { recursive: true });
+    writeFileSync(join(p, '.git'), `gitdir: ${join(repo, '.git', 'worktrees', name)}\n`);
+    for (const [f, c] of Object.entries(files)) { mkdirSync(join(p, f, '..'), { recursive: true }); writeFileSync(join(p, f), c); }
+    const t = new Date(Date.now() - hoursAgo * HOUR);
+    const walk = (d: string): void => {
+      for (const e of readdirSync(d, { withFileTypes: true })) { const q = join(d, e.name); if (e.isDirectory()) walk(q); else lutimesSync(q, t, t); }
+      utimesSync(d, t, t);
+    };
+    walk(p);
+    return p;
+  };
+
+  it('keeps a worktree created 90 min ago under the default 120 min guard, removes it at 60', () => {
+    const p = wt('fresh2', { hoursAgo: 1.5 });
+    go({ apply: true, minAge: 120 });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.includes('recent-reflog'))).toBe(true);
+    go({ apply: true, minAge: 60 });
+    expect(existsSync(p)).toBe(false);
+  });
+
+  it('removes an old unregistered orphan dir holding only .git and node_modules', () => {
+    const p = orphan('gone', { 'node_modules/x/y.js': 'x' }, 72);
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+  });
+
+  it('removes a leftover dir whose node_modules is a symlink without touching the target', () => {
+    const target = join(home, 'claudetmp', 'keep');
+    mkdirSync(target, { recursive: true });
+    writeFileSync(join(target, 'f'), 'f');
+    const p = orphan('linked', {}, 72);
+    symlinkSync(target, join(p, 'node_modules'));
+    utimesSync(p, new Date(Date.now() - 72 * HOUR), new Date(Date.now() - 72 * HOUR));
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+    expect(existsSync(join(target, 'f'))).toBe(true);
+  });
+
+  it('keeps an orphan dir with real content, a young orphan, and prints why', () => {
+    const work = orphan('work', { 'src/a.ts': 'x' }, 72);
+    const young = orphan('young', {}, 0);
+    go({ apply: true });
+    expect(existsSync(work)).toBe(true);
+    expect(existsSync(young)).toBe(true);
+    expect(lines.some((l) => l.includes('keep orphan') && l.includes('has content'))).toBe(true);
+    expect(lines.some((l) => l.includes('keep orphan') && l.includes('young'))).toBe(true);
+  });
+
+  it('dry run only reports an orphan', () => {
+    const p = orphan('dry', {}, 72);
+    go();
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.includes('would remove orphan'))).toBe(true);
+  });
+});
+
 describe('worktree-prune pure helpers', () => {
   it('parses porcelain output', () => {
     const l = parseWorktreeList('worktree /r\nHEAD a\nbranch refs/heads/main\n\nworktree /r/w\nHEAD b\nbranch refs/heads/x\nlocked pid 5\n\nworktree /r/d\nHEAD c\ndetached\n');
@@ -194,8 +254,8 @@ describe('worktree-prune pure helpers', () => {
     expect(l[2]?.detached).toBe(true);
   });
 
-  it('defaults to a dry run with 25 per batch and a 60 min idle window', () => {
-    expect(parseArgs([])).toEqual({ apply: false, minAge: 60, max: 25, salvage: false, classes: false });
+  it('defaults to a dry run with 25 per batch and a 120 min idle window', () => {
+    expect(parseArgs([])).toEqual({ apply: false, minAge: 120, max: 25, salvage: false, classes: false });
     expect(parseArgs(['--apply', '--max', '3', '--salvage', '--classes'])).toMatchObject({ apply: true, max: 3, salvage: true, classes: true });
     expect(() => parseArgs(['--min-age', 'x'])).toThrow(/min-age/);
     expect(() => parseArgs(['--force'])).toThrow(/Unknown argument/);
