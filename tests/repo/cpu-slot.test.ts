@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, type SlotWait } from '../../tools/ci/cpu-slot';
+import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { cancelReason } from '../../tools/ci/cpu-slot-cancel';
 import { CANCELLED, EXIT_CPU_SLOT_CANCELLED } from '../../tools/ci/cpu-slot';
@@ -204,5 +204,20 @@ describe('cpu-slot', () => {
     expect(MANUAL_FALLBACK).toContain('eslint');
     expect(MANUAL_FALLBACK).toContain('typecheck');
     expect(MANUAL_FALLBACK).toContain('depcruise');
+  });
+});
+
+describe('loadWaitDefault (gate-commit-wait-for-slot-default)', () => {
+  const gate = ['tsx', 'tools/ci/gate.ts', 'commit'];
+  const wt = '/repo/.claude/worktrees/agent-x';
+  it('waits by default for gate commit in a builder worktree', () => { expect(loadWaitDefault(gate, wt, {})).toBe(true); });
+  it('TTE_CPU_LOAD_WAIT=0 opts out, =1 forces the wait anywhere', () => {
+    expect(loadWaitDefault(gate, wt, { TTE_CPU_LOAD_WAIT: '0' })).toBe(false);
+    expect(loadWaitDefault(gate, '/repo', { TTE_CPU_LOAD_WAIT: '1' })).toBe(true);
+  });
+  it('nightly (main checkout), merge queue and other commands are unchanged', () => {
+    expect(loadWaitDefault(gate, '/repo', {})).toBe(false);
+    expect(loadWaitDefault(gate, wt, { TTE_CPU_SLOT_QUEUE: '1' })).toBe(false);
+    expect(loadWaitDefault(['tsx', 'tools/ci/gate-fast.ts'], wt, {})).toBe(false);
   });
 });
