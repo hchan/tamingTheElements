@@ -11,8 +11,8 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
-import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
+import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -144,7 +144,7 @@ async function main(): Promise<number> {
     return EXIT_PC_FROZEN;
   }
   const root = lockRootFor(common0);
-  const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeLocked(args));
+  const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeGuarded(args));
   if (r.locked) {
     console.error(`merge:queue: ${r.message}`);
     return EXIT_MERGE_LOCKED;
@@ -203,6 +203,30 @@ function ledgerResolution(stage: (n: number) => string | undefined): string | un
   return b === undefined || o === undefined || t === undefined ? undefined : resolveLedgerConflict(b, o, t);
 }
 
+/** Runs the merge; a throw after `git merge` started aborts an unfinished merge (a landed merge commit stays) and returns EXIT_THREW with the reason. */
+export async function mergeGuarded(args: Args, run: (a: Args) => Promise<number> = mergeLocked, cwd?: string): Promise<number> {
+  try {
+    return await run(args);
+  } catch (e) {
+    const abort = spawnSync('git', ['merge', '--abort'], { encoding: 'utf8', cwd });
+    console.error(`merge:queue: threw: ${e instanceof Error ? e.message : String(e)}; git merge --abort ${abort.status === 0 ? 'done' : 'not needed'}; the branch is untouched`);
+    return EXIT_THREW;
+  }
+}
+
+/** Resets main to `pre` only when HEAD (re-read now) is still our merge commit on `pre`; returns false and says why otherwise. */
+export function resetIfOurs(pre: string, mergeSha: string, cwd?: string): boolean {
+  const g = (a: string[]) => spawnSync('git', a, { encoding: 'utf8', cwd });
+  const head = g(['rev-parse', 'HEAD']).stdout.trim();
+  const fp = g(['rev-parse', `${head}^1`]);
+  const msg = resetRefusal({ pre, head, merge: mergeSha, firstParent: fp.status === 0 ? fp.stdout.trim() : '' });
+  if (msg) {
+    console.error(`merge:queue: ${msg}`);
+    return false;
+  }
+  return g(['reset', '--hard', pre]).status === 0;
+}
+
 async function mergeLocked(args: Args): Promise<number> {
   if (alreadyMerged(args.branch, process.cwd())) {
     console.log(`mq: skip ${args.branch} (already on main)`);
@@ -232,6 +256,11 @@ async function mergeLocked(args: Args): Promise<number> {
       return EXIT_GATE_TIMEOUT;
     }
     await sleep(15000);
+  }
+  const dirty = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no']));
+  if (dirty) {
+    console.error(dirty);
+    return EXIT_DIRTY_MAIN;
   }
   const pre = git(['rev-parse', 'HEAD']).trim();
   const m = spawnSync('git', ['-c', 'merge.conflictstyle=diff3', 'merge', '--no-ff', args.branch, '-m', mergeMessage(args.subject)], { encoding: 'utf8' });
@@ -307,11 +336,12 @@ function runOnParent(parent: string, step: string[]): { passed: boolean; out: st
 }
 
 async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
+  const mergeSha = git(['rev-parse', 'HEAD']).trim(); // the merge commit we made; every reset below re-reads HEAD and requires it to equal this
   const markers = spawnSync('git', ['grep', '-nE', CONFLICT_MARKER_GREP], { encoding: 'utf8' });
   if (markers.status === 0) {
     console.error(`merge:queue: conflict markers found:\n${markers.stdout}`);
-    if (git(['rev-parse', 'HEAD']).trim() !== pre) {
-      git(['reset', '--hard', pre]); // refuse to land: main goes back to the pre-merge sha, the branch is kept
+    if (mergeSha !== pre) {
+      if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED; // refuse to land: main goes back to the pre-merge sha, the branch is kept
       console.error(`merge:queue: reset main to ${pre}; ${args.branch} not merged`);
     }
     return EXIT_MARKERS;
@@ -319,8 +349,8 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   const badJson = invalidJsonFiles(jsonFilesToCheck(changed, existsSync).map((path) => ({ path, text: readFileSync(path, 'utf8') })));
   if (badJson.length) {
     console.error(`merge:queue: refusing to land ${args.branch}, invalid JSON:\n${badJson.join('\n')}`);
-    if (git(['rev-parse', 'HEAD']).trim() !== pre) {
-      git(['reset', '--hard', pre]);
+    if (mergeSha !== pre) {
+      if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED;
       console.error(`merge:queue: reset main to ${pre}; ${args.branch} not merged`);
     }
     return EXIT_INVALID_JSON;
@@ -371,9 +401,8 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
           console.error(`merge:queue: ratchet failed with untracked inputs the clean parent lacks; keeping the merge (warn): ${stray.join(', ')}`);
         }
       }
-      const firstParent = git(['rev-parse', `${head}^1`]).trim();
-      if (v.action === 'revert' && canRevert({ pre, head, merge: head, firstParent })) {
-        git(['reset', '--hard', pre]);
+      if (v.action === 'revert') {
+        if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED;
         console.error(`merge:queue: reverted; new red: ${name}\n${tail(out)}`);
         return EXIT_NEW_RED;
       }
@@ -388,7 +417,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   if (g.status === 0) releaseClaims(lockRootFor(common), args.branch); // S15: free this branch's shared-file/sim claims
   if (g.status === 0) console.log(`merge:queue: worktree: ${removeBranchWorktree(args, common)}`);
-  return g.status === 0 ? 0 : 1;
+  return g.status === 0 ? 0 : EXIT_MERGED_PREEXISTING_RED;
 }
 
 if (process.argv[1]?.endsWith('merge-queue.ts')) void main().then((c) => process.exit(c));
