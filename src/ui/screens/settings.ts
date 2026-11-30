@@ -10,7 +10,7 @@ import {
 } from '@core/menu-index';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
-import { settingsTitleRow } from './settings-title';
+import { settingsRankRow, settingsTitleRow } from './settings-title';
 import { ARCADE_PREVIEW } from '../../game/platform/arcade-setting';
 import {
   applyPrefsToSave,
@@ -184,7 +184,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
     applyA11y(save);
     page.replaceChildren(
       el('h1', 'heading', 'Settings'),
-      ...[settingsTitleRow(save.chapter)].filter((n) => n !== null),
+      ...[settingsTitleRow(save.chapter), settingsRankRow(save.ladder)].filter((n) => n !== null),
       el('p', 'settingsIntro', 'Sound, controls and display. Press Save to keep your changes.'),
     );
     const form = el('form', 'settingsForm');

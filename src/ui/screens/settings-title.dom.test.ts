@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { settingsScreen } from './settings';
-import { settingsTitleRow } from './settings-title';
+import { settingsRankRow, settingsTitleRow } from './settings-title';
 import type { Screen } from './screen';
 
-const storeFor = (chapter: number): SaveStore => {
-  const st = { ...newEmptyState(), chapter };
+const storeFor = (chapter: number, ladder = newEmptyState().ladder): SaveStore => {
+  const st = { ...newEmptyState(), chapter, ladder };
   return {
     load: () => Promise.resolve({ ok: true as const, value: st }),
     save: (s) => Promise.resolve({ ok: true as const, value: s }),
@@ -48,5 +48,26 @@ describe('Settings screen title', () => {
     screen.mount(root);
     await flush();
     expect(root.querySelector('#settingsPlayerTitle')?.textContent).toBe('Title: Tide Caller');
+  });
+});
+
+describe('Settings rank title', () => {
+  it('maps a seasoned rating to a title and hides it while the season is empty', () => {
+    expect(settingsRankRow({ season: '2026-S4', rating: 1650 })?.textContent).toBe('Rank: Tide Caller');
+    expect(settingsRankRow({ season: '', rating: 1650 })).toBeNull();
+    expect(settingsRankRow({ season: '2026-S4', rating: 1500 })).toBeNull();
+    expect(settingsRankRow({ season: '2026-S4', rating: 1950 })?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+  it('shows the rank on the screen only for a seasoned ladder', async () => {
+    for (const [season, expected] of [['2026-S4', 'Rank: Tide Caller'], ['', undefined]] as const) {
+      const root = document.createElement('div');
+      document.body.append(root);
+      screen = settingsScreen(storeFor(3, { season, rating: 1650, wins: 1, losses: 0 }));
+      screen.mount(root);
+      await flush();
+      expect(root.querySelector('#settingsRankTitle')?.textContent).toBe(expected);
+      screen.unmount();
+      root.remove();
+    }
   });
 });
