@@ -30,8 +30,8 @@
     "expects": 12
   },
   "arcade-audio.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 13
   },
@@ -372,8 +372,8 @@
     "expects": 14
   },
   "parity/golden-paths.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 4,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 74
   },
