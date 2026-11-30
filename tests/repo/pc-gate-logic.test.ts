@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EMPTY_STATUS, HISTORY_CAP, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
+  CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
+import { briefLine } from '../../tools/ci/red-notices';
+import { redact } from '../../tools/ci/redact';
 
 const at = (h: number, m = 0) => new Date(2026, 10, 27, h, m);
 const base = { mainSha: 'bbb', status: { ...EMPTY_STATUS, sha: 'aaa', state: 'pass' as const }, nightly: 'idle' as const, optIn: true };
@@ -117,5 +119,62 @@ describe('tickStale', () => {
   it('never alarms inside the nightly window', () => {
     const old = { ...EMPTY_STATUS, state: 'pending' as const, pendingSince: 0, updatedAt: iso(at(1)) };
     expect(tickStale(at(3), old)).toBeNull();
+  });
+});
+
+describe('failure detail parser', () => {
+  const id = (s: string): string => s;
+  const lint = ['\u001b[4m/Users/bob/repo/src/a.ts\u001b[0m', '  12:5  error  Unexpected any  @typescript-eslint/no-explicit-any', ''].join('\n');
+  const tsc = 'src/b.ts(3,4): error TS2322: Type string is not assignable to number.\nsrc/c.ts:7:1 - error TS1005: ; expected.';
+  const vitest = ' RUN  v3.0.0\n ✓ tests/repo/ok.test.ts (3)\n FAIL  tests/repo/x.test.ts > suite > does a thing\nAssertionError: expected 1 to be 2\n Test Files  1 failed (2)';
+  const e2e = '  1) [chromium] › e2e/menu.spec.ts:10:5 › menu opens\n\n    Error: expect(locator).toBeVisible()';
+
+  it('lint: file header plus line:col error, redacted by the redactFn', () => {
+    expect(parseFailureDetail(lint, redact)).toEqual(['~/repo/src/a.ts:12:5  error  Unexpected any  @typescript-eslint/no-explicit-any']);
+  });
+  it('tsc error lines', () => {
+    expect(parseFailureDetail(tsc, id)).toEqual(['src/b.ts(3,4): error TS2322: Type string is not assignable to number.', 'src/c.ts:7:1 - error TS1005: ; expected.']);
+  });
+  it('vitest failing test names and assertion', () => {
+    expect(parseFailureDetail(vitest, id)).toEqual(['FAIL  tests/repo/x.test.ts > suite > does a thing', 'AssertionError: expected 1 to be 2']);
+  });
+  it('playwright failure heading and error', () => {
+    expect(parseFailureDetail(e2e, id)).toEqual(['1) [chromium] › e2e/menu.spec.ts:10:5 › menu opens', 'Error: expect(locator).toBeVisible()']);
+  });
+  it('caps at 10 lines and redacts addresses', () => {
+    const many = Array.from({ length: 30 }, (_, i) => `src/f${String(i)}.ts(1,1): error TS1: bad 10.0.0.${String(i)}`).join('\n');
+    const got = parseFailureDetail(many, redact);
+    expect(got).toHaveLength(FAILURE_DETAIL_MAX);
+    expect(got.join('\n')).not.toMatch(/10\.0\.0\.\d/);
+    expect(got[0]).toContain('<addr>');
+  });
+  it('empty for a clean log', () => { expect(parseFailureDetail('all good\n', id)).toEqual([]); });
+});
+
+describe('red notice detail', () => {
+  it('prints the redacted detail lines under the notice line', () => {
+    const n = { id: 'rn1', at: 'x', sha: 'abc1234', failed: ['a.ts'], acked: false, redmain: false, detail: ['stage lint exit 1', '  a.ts:1:1 error 10.1.2.3'.replace('10.1.2.3', '<addr>')] };
+    expect(briefLine(n)).toBe('rn1 x PC gate red at abc1234: a.ts\n  stage lint exit 1\n    a.ts:1:1 error <addr>');
+  });
+});
+
+describe('analyzeFailure', () => {
+  const id = (s: string): string => s;
+  const cut = ` RUN  v3.0.0\n${Array.from({ length: 60 }, (_, i) => ` ✓ tests/repo/t${String(i)}.test.ts (1)`).join('\n')}\n`;
+  it('names a log that ends without a vitest summary and keeps the last 40 lines', () => {
+    const f = analyzeFailure(cut, 1, 'vitest', 'raw-9', id);
+    expect(f.cause).toBe(CAUSE_NO_VITEST_SUMMARY);
+    expect(f.tail).toHaveLength(LOG_TAIL_LINES);
+    expect(f.tail[f.tail.length - 1]).toContain('t59.test.ts');
+    expect(f).toMatchObject({ stage: 'vitest', exitCode: 1, rawId: 'raw-9' });
+  });
+  it('no cause when the vitest summary is present', () => {
+    expect(analyzeFailure(`${cut} Test Files  60 passed (60)\n`, 1, null, null, id).cause).toBeNull();
+  });
+  it('no cause when vitest never started', () => { expect(logCause('eslint failed\n')).toBeNull(); });
+  it('failureLines: stage, exit, cause, detail and the gpu:log command', () => {
+    const f = analyzeFailure(`${cut}src/b.ts(3,4): error TS2322: nope\n`, 1, 'typecheck', 'raw-9', id);
+    expect(failureLines(f)).toEqual(['stage typecheck exit 1: log ended without a vitest summary', '  src/b.ts(3,4): error TS2322: nope', '  full log: pnpm gpu:log raw-9']);
+    expect(failureLines(null)).toEqual([]);
   });
 });
