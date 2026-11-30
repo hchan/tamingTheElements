@@ -81,6 +81,42 @@ describe('createLobbyView render', () => {
     v.root.remove();
   });
 
+  // The panel is a plain section of the Online screen (Back lives in the screen, not here) and is not a focus trap: Tab leaves it
+  // at either end and the browser carries on through the page. So the contract is document order with no positive tabindex,
+  // hidden or disabled controls skipped, and no Tab key handler that could swallow the key.
+  const tabStops = (root: HTMLElement): string[] =>
+    [...root.querySelectorAll<HTMLButtonElement>('button')]
+      .filter((b) => !b.hidden && !b.disabled && b.tabIndex >= 0)
+      .map((b) => b.dataset['code'] ?? b.id);
+
+  it('tabs through the Join rows in list order, then Host, and never traps or reorders focus', () => {
+    const v = createLobbyView(handlers());
+    document.body.append(v.root);
+    v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20), row('CCCC', 1, 0)] }));
+    expect(tabStops(v.root)).toEqual(['AAAA', 'BBBB', 'CCCC', 'lobbyHost']);
+    for (const b of v.root.querySelectorAll('button')) expect(b.getAttribute('tabindex')).toBeNull();
+    for (const target of [v.root, ...v.root.querySelectorAll('button')]) {
+      for (const shiftKey of [false, true]) {
+        const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+        target.dispatchEvent(ev);
+        expect(ev.defaultPrevented).toBe(false);
+      }
+    }
+    v.root.remove();
+  });
+
+  it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {
+    const v = createLobbyView(handlers());
+    v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false } }));
+    expect(tabStops(v.root)).toEqual(['lobbyCancel']);
+    v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
+    expect(tabStops(v.root)).toEqual(['lobbyHost']);
+    v.render(live({ rows: [row('AAAA', 0, 3)] }));
+    expect(tabStops(v.root)).toEqual(['AAAA', 'lobbyHost']);
+    v.render(initialLobbyState());
+    expect(tabStops(v.root)).toEqual([]);
+  });
+
   it('player-facing text never contains banned words across every state', () => {
     const issues: LobbyIssue[] = ['name-rejected', 'no-room', 'room-full', 'rate-limited', 'full', 'already-open'];
     const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false };

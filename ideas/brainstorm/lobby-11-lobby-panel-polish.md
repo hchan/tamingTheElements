@@ -33,3 +33,7 @@ Done: `?lobbyDemo=1` flag (flags.ts, dev and test builds only, like `?cheats=1`)
 
 Router run blocked, not verified: PC unreachable (ssh closed by host), exit 94, no Mac fallback by rule.
 `e2e ran on: PC (job ?, short lane) -> exit 94`. No screenshots produced. Rerun when `pnpm pc:probe` is healthy.
+
+## Progress (2026-11-30, branch lobby-panel-tab-wrap-dom)
+
+Done: focus order / Tab wrap. The panel is a plain section of the Online screen with no Back button of its own and is not a focus trap, so there is no wrap to add; dom tests in online-lobby-view.dom.test.ts pin tab order (Join rows in list order, then Host or Cancel; hidden and disabled controls skipped; no tabindex; no Tab key handler swallows the key). View unchanged, test passed on first run. Still open: private-game share code, lobby-06 stale styling.
