@@ -15,4 +15,4 @@ Follow-ups filed 2026-11-30, all non-sim, size S:
 - [coord-show-print-queue-runner-branch](coord-show-print-queue-runner-branch.md)
 - [mq-add-run-ideas-queue-check-for-idea-only-branches](mq-add-run-ideas-queue-check-for-idea-only-branches.md)
 - [merge-queue-rc8-reason-in-mq-add](merge-queue-rc8-reason-in-mq-add.md)
-- [gate-run-pollution-of-repo-tests](gate-run-pollution-of-repo-tests.md)
+- [gate-run-pollution-of-repo-tests](../done/gate-run-pollution-of-repo-tests.md)
