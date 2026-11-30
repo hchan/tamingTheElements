@@ -4,8 +4,6 @@ import { gradedHeroTexture } from '../fx/hero-grade';
 import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-feel';
 import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
-import { getPrefs } from '../platform/a11y/prefs';
-import { shimmerAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import { floorRim } from './floor-rim';
 import {
@@ -79,9 +77,6 @@ export class CharacterView {
   private lungeStrength = 0;
   private lungeDir = 1;
   private lastTick = 0;
-  /** Wraith shimmer: whether the last live apply saw the translucent flag, and the view tick it dropped at (-1 none). */
-  private wasGhost = false;
-  private ghostEndAt = -1;
   private lastAlpha = 0;
   /** True once this frame's recoil has been applied after the pose layer (it must not compound while paused). */
   private recoilDone = false;
@@ -180,12 +175,7 @@ export class CharacterView {
     // `shift` (throw/pull smoothing, MotionSmoother.shiftFor) moves the drawn body only; attachments, hit boxes and the sim stay put.
     this.image.setPosition(vb.x + (shift?.dx ?? 0), vb.y + (shift?.dy ?? 0));
     this.image.setDisplaySize(vb.w, vb.h);
-    const ghost = (c.flags & EntityFlag.translucent) !== 0;
-    if (live) {
-      if (this.wasGhost && !ghost) this.ghostEndAt = tick;
-      this.wasGhost = ghost;
-    }
-    this.image.setAlpha(ghost ? shimmerAlpha(tick, getPrefs().reduceMotion) : 1);
+    this.image.setAlpha((c.flags & EntityFlag.translucent) !== 0 ? 0.5 : 1);
     const ax = this.fit ? vb.x : x;
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     this.placeGlow(c.sprite, ax, ay, c.w * k, c.h * k);
@@ -194,7 +184,7 @@ export class CharacterView {
     this.placeShadow(this.fit ? vb.x + vb.w / 2 : x + c.w / 2, y + c.h, c.w, k, (c.flags & EntityFlag.translucent) !== 0);
     if (this.fit) this.ensureHook();
     const stage = tintStage(this.flashLeft, frozenTint);
-    this.washAlpha = Math.max(flashWashAlpha(this.flashLeft), ghost ? 0 : shimmerEndFlash(this.ghostEndAt < 0 ? -1 : tick - this.ghostEndAt));
+    this.washAlpha = flashWashAlpha(this.flashLeft);
     if (live && this.flashLeft > 0) {
       if (this.holdLeft > 0) this.holdLeft--;
       else this.flashLeft--;

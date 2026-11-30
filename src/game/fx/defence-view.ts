@@ -8,6 +8,7 @@ import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
 import { BENCHED_OR_DEAD, DashGhosts, drawGuardCues, resetDrawn, type Drawn, RingPool, SparkPool, createLocator, drawRoot, drawnBars, drawTrailDots } from './defence-draw';
+import { HealWatch, announceHeal, drawHealLayer } from './heal-fx';
 import { DefenceFx, GUARD_COLOR, TICK_MS, type DefenceSink } from './defence-fx';
 
 /**
@@ -60,6 +61,10 @@ export interface DefenceState {
   readonly sparks: number;
   readonly rings: number;
   readonly pops: readonly string[];
+  /** Heal pulses, their motes and the ice rims on held fighters drawn on the last frame. */
+  readonly heals: number;
+  readonly healMotes: number;
+  readonly frozenRims: number;
 }
 
 const states = new WeakMap<Phaser.Scene, () => DefenceState>();
@@ -87,7 +92,7 @@ export function mountDefenceView(
   const over = scene.add.graphics().setDepth(OVER_DEPTH);
   const ropeBack = scene.add.graphics().setDepth(ROPE_BACK_DEPTH);
 
-  // View time: the view tick plus the frame time since it changed (capped below one tick, so it holds while paused).
+  // View time: view tick plus frame time since it changed (capped below one tick, so it holds while paused).
   let tick = view.tick;
   let drawnTick = tick;
   let sub = 0;
@@ -128,14 +133,17 @@ export function mountDefenceView(
     drawn.trails += drawTrailDots(under, trails, p, teamColor[p.team] ?? GUARD_COLOR, tick);
   };
 
+  const heal = new HealWatch(); // heal pulse and frozen rim (fx/heal-fx.ts)
   const rootSince = new Float64Array(SLOTS).fill(-1);
   let ar: RenderArcade | undefined;
   const fighterBox = { x: 0, y: 0, w: 0, h: 0 };
   const drawFighter = (c: RenderCharacter): void => {
     if ((c.flags & BENCHED_OR_DEAD) !== 0) {
       rootSince[c.id & (SLOTS - 1)] = -1;
+      heal.forget(c.id);
       return;
     }
+    if (heal.read(c.id, c.hp, tick) > 0) announceHeal(scene, c.team === 0, say);
     if (c.team < 2) teamColor[c.team] = ELEMENT_COLORS[c.element];
     const img = fighters.peek(c.id)?.image;
     if (!ar || !img?.visible) return;
@@ -143,6 +151,7 @@ export function mountDefenceView(
     const cx = bx + w / 2;
     const slot = c.id & (SLOTS - 1);
     drawRoot(ropeBack, over, rootSince, slot, ar.rooted(c.id), tick, { cx, by, w, h }, reduced, highContrast, drawn);
+    drawHealLayer(over, heal, c.id, now(), ar.rooted(c.id) || ar.stunned(c.id), { cx, by, w, h }, reduced, highContrast);
     drawGuardCues(over, ar, c.id, cx, by, w, h, highContrast, drawn);
   };
 
@@ -166,6 +175,7 @@ export function mountDefenceView(
     ropeBack.clear();
     over.clear();
     resetDrawn(drawn);
+    heal.startFrame();
     ar = view.arcade();
     view.forEachCharacter(drawFighter);
     echo.frame();
@@ -181,6 +191,7 @@ export function mountDefenceView(
   const state = (): DefenceState => ({
     ghosts: drawn.ghosts, trails: drawn.trails, shields: drawn.shields, roots: drawn.roots, rootBack: drawn.rootBack, rootFront: drawn.rootFront,
     bars: drawnBars(drawn), projectiles: drawn.projectiles, sparks: sparks.live, rings: rings.live, pops: pops.words(),
+    heals: heal.drawn.pulses, healMotes: heal.drawn.motes, frozenRims: heal.drawn.rims,
   });
 
   const off = (): void => {
@@ -198,8 +209,8 @@ export function mountDefenceView(
     tick = view.tick;
     sub = 0;
     // A new round starts clean: no pop from the last one rides under the ROUND / FIGHT! banners.
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) pops.reset();
-    if (events.some((e) => e.kind === SimEventKind.roundStarted)) pops.publish();
+    if (events.some((e) => e.kind === SimEventKind.roundStarted)) { pops.reset(); pops.publish(); }
+    heal.consume(events);
     fx.consume(events);
     clash(events);
     onTick();

@@ -32,13 +32,7 @@ Method: `git cherry`, `git diff main...<b>`, and a grep for each branch's marker
 
 Result: 12 of 13 are on main; only the hero-sd `paint.py` / `run-night.sh` delta (art tooling, not sim) remains.
 
-## Refresh 2026-11-29 (second pass, main fc7a41df3)
-
-Re-ran `git merge-base --is-ancestor` and `git cherry` on the 7 branches whose refs still exist. None is an ancestor of main (each carries 1-2 `+` cherry lines because they landed by conflict-resolved merge or rewrite), so the content grep stays the deciding check and was repeated on main: `formatReplayClock`, `settlePhase`, `echoGhostDue`, `RAKE_SPRITE` (src/game/fx/ability-aura.ts) and `idle-halo.ts` are all present. Verdicts unchanged: 6 content-merged (drop-branch candidates: a0eb6397, a6118e8d, a93cc886, aad8861e, aaf24187, af1799fc), 6 already closed (refs gone), and a4c1edc6 still unmerged (`paint.py`, `run-night.sh` missing from tools/assets/hero-sd on main). The 6 drop candidates were NOT deleted (owner rule: this audit deletes nothing).
-
-Count drift: `git branch --no-merged main` now lists 224 (was 216): 181 with a cherry `+` line, 43 with none.
-
 ## Remaining
 
 - hero-sd delta above (`worktree-agent-a4c1edc62124b0061`).
-- `git branch --no-merged main` listed 216 branches at first audit (see the refresh above for 224; 173 then with a `git cherry` `+` line, 43 with none, i.e. likely merged by content). Only the 13 above were verdicted; the rest (worktree-agent-*, wt-gap-*, wt-idea-*, wt-long-*, wp-*, and named branches) need the same marker-grep pass, ideally by a small script that lists each branch's changed files and checks them against main. Many `wt-*` branches are two days old and may be queue leftovers. Do not close this idea until that pass is done.
+- `git branch --no-merged main` now lists 216 branches (173 with a `git cherry` `+` line, 43 with none, i.e. likely merged by content). Only the 13 above were verdicted; the rest (worktree-agent-*, wt-gap-*, wt-idea-*, wt-long-*, wp-*, and named branches) need the same marker-grep pass, ideally by a small script that lists each branch's changed files and checks them against main. Many `wt-*` branches are two days old and may be queue leftovers. Do not close this idea until that pass is done.

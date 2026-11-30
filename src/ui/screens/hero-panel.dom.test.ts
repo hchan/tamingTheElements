@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHARACTERS, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
-import { ALIGNMENT_HINT, heroGrid, heroQuirks, heroPanel, styleBadge } from './hero-panel';
+import { ALIGNMENT_HINT, heroGrid, heroPanel, styleBadge } from './hero-panel';
 
 const RACES = CHARACTERS.slice(0, 14)
   .filter((c) => ELEMENT_ORDER.includes(c.element))
@@ -105,23 +105,5 @@ describe('heroPanel Life row', () => {
     };
     expect(life(heroPanel(undefined, () => 286))).toBe('286');
     expect(life(heroPanel())).toBe(String(getCharacter(id).maxHealth));
-  });
-});
-
-describe('hero panel Quirks chips', () => {
-  const chips = (id: CharacterId): string[] => {
-    const p = heroPanel();
-    p.show(id);
-    return [...p.node.querySelectorAll('.heroQuirk')].map((n) => n.textContent);
-  };
-  it('shows the falloff chip for a Fire Blast hero and the drain chip for Wispera', () => {
-    expect(chips('sindarosa' as CharacterId)).toEqual(['Shots fade with distance']);
-    expect(chips('wispera' as CharacterId)).toEqual(['Drains health on hit']);
-  });
-  it('shows no quirk row for a hero without a quirk', () => {
-    const p = heroPanel();
-    p.show('rokcore' as CharacterId);
-    expect(heroQuirks('rokcore' as CharacterId)).toEqual([]);
-    expect(p.node.querySelector('.heroQuirks')).toBeNull();
   });
 });

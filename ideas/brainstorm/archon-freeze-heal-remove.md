@@ -27,7 +27,7 @@ Summary: only self heal ships. Targeted ally heal, enemy freeze and remove are a
 
 ### Follow-up slices
 
-- OPEN slice A (sim: no, ready): Heal and freeze presentation, reuse existing events.
+- DONE slice A (2026-11-29, branch heal-freeze-fx-a; heal pulse + chime + "Healed." line via `fx/heal-fx.ts`, ice rim while rooted or stunned; the HEAL word stays the ability cast's own pop; the `iced` look and ccIce cue already existed in cc-fx; `tests/e2e/heal-fx.spec.ts`) (sim: no): Heal and freeze presentation, reuse existing events.
   - Goal: a visible and audible heal cue (green rising pulse on the healed fighter, a soft chime, announcer line "Healed.") and a frozen-look tint plus a hold cue while `ArcadeE.rootUntil`/stun is active, using existing sim reads only (no new events, no sim edit). Respect reduced-motion and high-contrast like `drawRoot`.
   - Files: new `src/game/fx/heal-fx.ts` (+ `heal-fx.test.ts`), wire in `src/game/fx/defence-view.ts`, cue in `src/game/audio/arcade-cues.ts`.
   - Tests: pure model test that a rise in hp on a fighter with no damage event triggers one cue; reduced-motion path draws no particles.

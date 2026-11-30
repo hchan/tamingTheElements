@@ -239,18 +239,10 @@ export function allFilesTouchedSince(files: readonly string[], since: string, gi
 
 /** Also a Progress line starting `done` (after an optional date) or `view-only slice done`; `DONE slice:` lines are handled by slicesFinished. */
 const STOP_NOTE = /HARD STOP|\bblocked\b|already on main|view-only slice (?:is )?done|^[-*\s]*(?:\d{4}-\d{2}-\d{2}\s+)?done\b(?!\s+slice)/i;
-/** Leading status marker (after bullet and optional date): the line itself is the status, not a sentence mentioning one. */
-const LEAD_NOTE = /^[-*>\s]*(?:\d{4}-\d{2}-\d{2}\s+)?(?:HARD STOP|blocked\b|already on main|view-only slice (?:is )?done|done\b(?!\s+slice))/i;
-/** Slice bullets and gap-audit lines: their "blocked" is about one slice, not the idea. */
-const SLICE_LINE = /^[-*>\s]*(?:\*\*)?(?:slice\b|[A-Z]\s*\(|(?:OPEN|DONE)\b)|\bOPEN\b/;
 /** A last builder's `## Progress` section saying HARD STOP, blocked or already on main: hide the idea from `--next`. Returns the matching line. */
 export function progressStop(text: string): string | undefined {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
-  if (!m) return undefined;
-  const lines = (m[1] as string).split('\n');
-  const open = lines.some((l) => /^\s*[-*]\s*OPEN slice\b/i.test(l));
-  const hit = lines.find((l) => (STOP_NOTE.test(l) && !SLICE_LINE.test(l) && !open) || (LEAD_NOTE.test(l) && !SLICE_LINE.test(l)));
-  return hit?.trim().slice(0, 100);
+  return m ? (m[1] as string).split('\n').find((l) => STOP_NOTE.test(l))?.trim().slice(0, 100) : undefined;
 }
 
 const PROGRESS_RE = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m;

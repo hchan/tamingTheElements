@@ -35,6 +35,7 @@
     "ability-cue-shots.spec.ts": "P2",
     "foe-tray-shot.spec.ts": "P2",
     "ability-fx.spec.ts": "P1",
+    "heal-fx.spec.ts": "P2",
     "action-bar-groups.spec.ts": "P2",
     "app-flow.spec.ts": "P0",
     "arcade-audio.spec.ts": "P1",

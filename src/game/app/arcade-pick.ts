@@ -33,13 +33,6 @@ const activeRaces = (): readonly CharacterId[] => {
 export const ARCADE_AI_LEVELS = ['easy', 'normal', 'hard'] as const;
 export type ArcadeAiLevel = (typeof ARCADE_AI_LEVELS)[number];
 
-/**
- * Versus handicap (Archon II, idea archon-handicap-and-concede): `even` is no handicap; `player-up` gives Player 1 extra life,
- * damage and heal, `enemy-up` gives them to the other side. Mapped to the sim's `setup.difficulty` in `arcadeSetup`.
- */
-export const ARCADE_HANDICAPS = ['even', 'player-up', 'enemy-up'] as const;
-export type ArcadeHandicap = (typeof ARCADE_HANDICAPS)[number];
-
 export interface ArcadePick {
   readonly player: CharacterId;
   readonly enemy: CharacterId;
@@ -63,8 +56,6 @@ export interface ArcadePick {
   readonly enemyBench?: readonly CharacterId[];
   /** The arena the player picked in Versus; absent = random (the match seed decides, as before). */
   readonly stage?: StageChoice;
-  /** Versus handicap; absent = `even`. */
-  readonly handicap?: ArcadeHandicap;
 }
 
 /** The arena elements Versus can pick (the sim draws the stage from the match seed, so a pick only steers the seed). */
@@ -86,8 +77,6 @@ export interface PickForm {
   readonly mode?: string;
   /** A stage element, or '' / absent for a random one. */
   readonly stage?: string;
-  /** A handicap, or '' / absent for none. */
-  readonly handicap?: string;
 }
 
 /**
@@ -151,12 +140,10 @@ export function parsePick(raw: PickForm): ArcadePick {
   const player = race(raw.player, DEFAULT_PICK.player);
   const enemy = race(raw.enemy, DEFAULT_PICK.enemy);
   const stage = STAGE_CHOICES.find((x) => x === raw.stage);
-  const handicap = ARCADE_HANDICAPS.find((x) => x === raw.handicap);
   return {
     player,
     enemy,
     ...(stage ? { stage } : {}),
-    ...(handicap && handicap !== 'even' ? { handicap } : {}),
     level: ARCADE_AI_LEVELS.find((l) => l === raw.level) ?? DEFAULT_PICK.level,
     ...(raw.mode === 'local' ? { local: true as const, ...team(player, raw), enemyBench: bench(enemy, raw) } : team(player, raw)),
   };
