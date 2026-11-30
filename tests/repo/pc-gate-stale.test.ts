@@ -1,0 +1,47 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { freshSubmitHint, isStaleStatus } from '../../tools/ci/pc-gate-stale';
+import { main, statusFile, type Deps } from '../../tools/ci/pc-gate';
+
+const MAIN = 'bbbbbbb1111111';
+const OLD = 'aaaaaaa1111111';
+
+describe('pc-gate stale status (pure)', () => {
+  it('flags pending, red and not-run on a differing sha only', () => {
+    for (const state of ['pending', 'red', 'not-run']) {
+      expect(isStaleStatus({ state, sha: OLD }, MAIN)).toBe(true);
+      expect(isStaleStatus({ state, sha: MAIN }, MAIN)).toBe(false);
+    }
+    expect(isStaleStatus({ state: 'pass', sha: OLD }, MAIN)).toBe(false);
+    expect(isStaleStatus({ state: 'red', sha: OLD }, undefined)).toBe(false);
+    expect(isStaleStatus({ state: 'red', sha: null }, MAIN)).toBe(false);
+  });
+
+  it('hint names both shas and the fresh submit command, null when current', () => {
+    const h = freshSubmitHint({ state: 'red', sha: OLD }, MAIN);
+    expect(h).toContain('STALE');
+    expect(h).toContain('aaaaaaa');
+    expect(h).toContain('bbbbbbb');
+    expect(h).toContain('pc:gate submit --force');
+    expect(freshSubmitHint({ state: 'red', sha: MAIN }, MAIN)).toBeNull();
+  });
+});
+
+describe('pc-gate status prints the fresh-submit hint', () => {
+  const run = async (sha: string): Promise<string> => {
+    const dir = mkdtempSync(join(tmpdir(), 'pc-gate-stale-'));
+    try {
+      writeFileSync(statusFile(dir), JSON.stringify({ state: 'red', sha, failed: ['x'] }));
+      const lines: string[] = [];
+      const d = { env: {}, repo: dir, dir, now: () => new Date(2026, 10, 27, 12, 0), mainSha: () => MAIN, out: (s: string) => { lines.push(s); } } as unknown as Deps;
+      expect(await main(['status'], d)).toBe(0);
+      return lines.join('');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  };
+  it('differing sha: hint present', async () => { expect(await run(OLD)).toContain('start fresh: pnpm pc:gate submit --force'); });
+  it('equal sha: no hint', async () => { expect(await run(MAIN)).not.toContain('start fresh'); });
+});
