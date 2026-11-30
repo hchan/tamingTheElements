@@ -16,6 +16,7 @@ import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
 import { writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
+import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -107,7 +108,9 @@ async function main(): Promise<number> {
     if (rc !== undefined) return rc;
   }
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
-  const plan = planSteps(changed, base);
+  const plan: FastPlan = process.env[DOCS_ONLY_ENV] === '1'
+    ? { parallel: [], chain: [{ name: 'test:docs', args: ['exec', 'vitest', 'run', '--project', 'repo', ...DOCS_ONLY_TESTS] }] }
+    : planSteps(changed, base);
   const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
   const env = nocap ? process.env : fastEnv();
   const serial = async (): Promise<Result[]> => {
