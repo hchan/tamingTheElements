@@ -41,6 +41,17 @@ if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
   case "$b" in *"AC Power"*) ;; *) batt=$(printf '%s' "$b" | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1);; esac
 fi
 case "$batt" in ''|*[!0-9]*) ;; *) [ "$batt" -lt 10 ] && exit 0;; esac
+# Battery floor (pool-battery.ts BATTERY_FLOOR_PCT, owner 2026-11-29): at or below 20% launches are off, even on AC; says so once per low spell.
+bp="${TTE_POOL_BATTERY:-}"
+if [ -z "$bp" ] && command -v pmset >/dev/null 2>&1; then bp=$(pmset -g batt 2>/dev/null | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1); fi
+case "$bp" in ''|*[!0-9]*) ;; *)
+  if [ "$bp" -le 20 ]; then
+    bf="$root/tte-battery-said-$sid"
+    [ -f "$bf" ] || { echo "battery at ${bp}% (floor 20%): no new builders, not blocking the stop." >&2; : > "$bf" 2>/dev/null; }
+    exit 0
+  fi
+  rm -f "$root/tte-battery-said-$sid" 2>/dev/null;;
+esac
 n=0
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue

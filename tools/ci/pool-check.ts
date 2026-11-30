@@ -2,6 +2,7 @@
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
+ * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
@@ -14,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
+import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
 import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, pickNext, poolReport, readPoolLog } from './pool-check-next';
@@ -23,7 +25,7 @@ export const EXIT_SHARED_BUSY = 11;
 export const EXIT_SIM_BUSY = 12;
 export const EXIT_NO_IDEA = 13;
 export const EXIT_SIM_BLOCKED = 14;
-/** 15 is taken by `--disk`. */
+/** 15 is taken by `--disk`; 18 by the battery floor (pool-battery.ts; 14 was already EXIT_SIM_BLOCKED). */
 export const EXIT_SIM_NO_LIE = 16;
 /** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
 export const EXIT_GATED = 17;
@@ -256,6 +258,11 @@ function main(): number {
     console.log(JSON.stringify(v));
     return v.low ? EXIT_DISK_LOW : 0;
   }
+  if (process.argv[2] === '--battery') {
+    const bv = batteryVerdict(batteryPct());
+    console.log(JSON.stringify(bv));
+    return bv.low ? EXIT_BATTERY_LOW : 0;
+  }
   if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;
@@ -320,6 +327,11 @@ function main(): number {
   if (!p) {
     console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
+  }
+  const bv = p.claim && !p.force ? batteryVerdict(batteryPct()) : undefined;
+  if (bv?.low) {
+    console.log(JSON.stringify({ slug: p.brief.slug, code: EXIT_BATTERY_LOW, sim: isSimBrief(p.brief), reason: bv.line }));
+    return EXIT_BATTERY_LOW;
   }
   const root = lockRootFor(common);
   const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
