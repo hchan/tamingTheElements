@@ -5,7 +5,7 @@ added: 2026-11-30
 
 # Wraith veiled Echo: real-game screenshot run
 
-Work package for the owed screenshot in [wraith-shimmer-screenshot](wraith-shimmer-screenshot.md) (not edited here). Run `tests/e2e/status-fx.spec.ts -g "veiled Echo"` through the router, read `echo-veiled-a`, `echo-veiled-b`, `echo-unveiled`, and record whether the veil reads clearly.
+Work package for the owed screenshot in [wraith-shimmer-screenshot](../done/wraith-shimmer-screenshot.md) (not edited here). Run `tests/e2e/status-fx.spec.ts -g "veiled Echo"` through the router, read `echo-veiled-a`, `echo-veiled-b`, `echo-unveiled`, and record whether the veil reads clearly.
 
 ## Run 2026-11-30 (wraith-veiled-echo-shot): not verified
 
