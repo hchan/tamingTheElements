@@ -149,6 +149,15 @@ function rebaseInWorktree(branch: string): boolean {
       run(['add', f]);
     },
     next: () => run(['rebase', '--continue']).status === 0,
+    moved: (side, f) => {
+      const ref = side === 2 ? 'HEAD' : 'REBASE_HEAD';
+      const base = f.slice(f.lastIndexOf('/') + 1);
+      const hit = run(['ls-tree', '-r', '--name-only', ref, '--', 'ideas/']).stdout.split('\n').find((p) => p !== f && p.slice(p.lastIndexOf('/') + 1) === base);
+      if (!hit) return undefined;
+      const o = run(['show', `${ref}:${hit}`]);
+      return o.status === 0 ? { path: hit, text: o.stdout } : undefined;
+    },
+    remove: (f) => void run(['rm', '-f', '--', f]),
   });
   if (!ok) run(['rebase', '--abort']);
   return ok;
