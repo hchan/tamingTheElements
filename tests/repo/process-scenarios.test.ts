@@ -1,0 +1,164 @@
+/**
+ * Process failure scenario matrix (idea process-failure-scenario-matrix): drives the real pure/decision modules of the
+ * optimistic-CI process with fakes, no network, no git. One describe per scenario; each asserts the notify line, exit code
+ * or next action. Scenarios the modules hide are `it.todo` and listed in ideas/brainstorm/process-scenario-gaps.md.
+ */
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { CtlError } from '../../tools/gpu-queue/client';
+import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { AGED_FREEZE_REASON, EMPTY_STATUS, RED_FREEZE_MS, SUPERSEDE_PENDING_MS, decide, expireStale, finish, submitted, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
+import { notice } from '../../tools/ci/pc-gate-notify';
+import { isFrozen, isIdeasOnly, mergeIdeaSides, pcRunAfterMerge, postMergeMode } from '../../tools/ci/merge-queue-pure';
+import { EXIT_CONFLICT, EXIT_MARKERS, rcEntry } from '../../tools/ci/mq-rc';
+import { resolveBrief } from '../../tools/ci/mq-runner-pure';
+import { rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
+import { notGateCommitLine } from '../../tools/ci/cpu-fallback';
+
+const NOON = new Date(2026, 10, 27, 12, 0);
+const MAIN = 'a'.repeat(40);
+const OLD = 'b'.repeat(40);
+const min = (n: number): number => n * 60_000;
+
+let dir: string;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'proc-scn-')); });
+afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+interface Calls { cancel: string[]; submit: string[]; polls: number }
+function fakeDeps(opts: { now?: Date; pollErr?: boolean; queued?: boolean }, lines: string[], calls: Calls): Deps {
+  const down = (): Promise<never> => Promise.reject(new CtlError('PC unreachable (ssh failed)', 94));
+  const q: GateQueue = {
+    ready: () => Promise.resolve(opts.pollErr !== true),
+    submit: (id) => { calls.submit.push(id); return opts.pollErr === true ? down() : Promise.resolve('raw-new'); },
+    poll: () => { calls.polls++; return opts.pollErr === true ? down() : Promise.resolve(undefined); },
+    fetch: () => Promise.resolve(),
+    cancel: (id) => { calls.cancel.push(id); return Promise.resolve(); },
+    queued: () => Promise.resolve(opts.queued === true),
+  };
+  return { env: {}, repo: dir, dir, now: () => opts.now ?? NOON, mainSha: () => MAIN, prepare: () => undefined, queue: q, optIn: () => true, newId: () => 'id1', out: (s) => lines.push(s) };
+}
+const calls0 = (): Calls => ({ cancel: [], submit: [], polls: 0 });
+
+describe('(a) PC down while a job is pending', () => {
+  it('tick returns 0, names the reason, and neither cancels nor submits', async () => {
+    writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, sha: MAIN, state: 'pending', pendingSince: NOON.getTime() - min(5), rawId: 'raw-1', jobId: 'job-1' }));
+    const lines: string[] = [];
+    const calls = calls0();
+    expect(await tick(fakeDeps({ pollErr: true }, lines, calls))).toBe(0);
+    expect(calls.cancel).toEqual([]);
+    expect(calls.submit).toEqual([]);
+    expect(readStored(dir).state).toBe('pending');
+    expect(lines.join('')).toMatch(/pc-gate:/);
+  });
+  it('decide says collect (never submit) for a fresh pending job on main', () => {
+    const d = decide({ now: NOON, mainSha: MAIN, status: { ...EMPTY_STATUS, sha: MAIN, state: 'pending', pendingSince: NOON.getTime() - min(5) }, nightly: 'idle', optIn: true });
+    expect(d.action).toBe('collect');
+  });
+});
+
+describe('(b) pending job on a non-main sha older than 30 min, PC up', () => {
+  const pend = (age: number): PcGateStatus => ({ ...EMPTY_STATUS, sha: OLD, state: 'pending', pendingSince: NOON.getTime() - age });
+  it('decide supersedes after 30 min and collects before', () => {
+    const at = (age: number) => decide({ now: NOON, mainSha: MAIN, status: pend(age), nightly: 'idle', optIn: true });
+    expect(at(SUPERSEDE_PENDING_MS - 1).action).toBe('collect');
+    expect(at(SUPERSEDE_PENDING_MS + 1)).toMatchObject({ action: 'cancel-stale', superseded: true });
+  });
+  it('tick cancels a still-queued superseded job and records not-run, then submits on main', async () => {
+    writeFileSync(statusFile(dir), JSON.stringify({ ...pend(min(40)), rawId: 'raw-old', jobId: 'job-old' }));
+    const lines: string[] = [];
+    const calls = calls0();
+    expect(await tick(fakeDeps({ queued: true }, lines, calls))).toBe(0);
+    expect(calls.cancel).toEqual(['raw-old']);
+    expect(lines.join('')).toContain('cancelled, recorded not-run');
+    expect(calls.submit.length).toBe(1);
+  });
+  it('a superseded job already executing is left to finish (no cancel)', async () => {
+    writeFileSync(statusFile(dir), JSON.stringify({ ...pend(min(40)), rawId: 'raw-old', jobId: 'job-old' }));
+    const lines: string[] = [];
+    const calls = calls0();
+    await tick(fakeDeps({ queued: false }, lines, calls));
+    expect(calls.cancel).toEqual([]);
+    expect(lines.join('')).toContain('already executing: left to finish');
+  });
+});
+
+describe('(c) red longer than 90 min freezes', () => {
+  const red1 = finish(EMPTY_STATUS, { now: new Date(NOON.getTime() - min(100)), sha: OLD, rc: 1, failed: ['tests/x.test.ts'] });
+  it('a fresh single-file red does not freeze', () => {
+    expect(red1.freeze.on).toBe(false);
+  });
+  it('the same red still red after 90 min freezes with the aged reason', () => {
+    const again = finish(red1, { now: new Date((red1.redSince ?? 0) + RED_FREEZE_MS + 1), sha: MAIN, rc: 1, failed: ['tests/x.test.ts'] });
+    expect(again.freeze).toEqual({ on: true, reason: AGED_FREEZE_REASON });
+  });
+  it('the notify line for the red names the stage and failing file, never a bare red', () => {
+    const n = notice({ now: NOON, status: { ...red1, rawId: null, jobId: null }, lastKey: null, logPath: '/log' } as Parameters<typeof notice>[0]);
+    expect(n?.line).toContain('pc-gate RED');
+    expect(n?.line).toContain('tests/x.test.ts');
+  });
+  it('a newer-sha submit lifts an aged freeze while the fresh run is in flight', () => {
+    const frozen: PcGateStatus = { ...red1, freeze: { on: true, reason: AGED_FREEZE_REASON } };
+    expect(submitted(frozen, MAIN, NOON).freeze.on).toBe(false);
+  });
+  it('under a freeze: no PC auto-submit after a merge, and the merge mode names the freeze (a --fix merge is annotated, not blocked)', () => {
+    expect(pcRunAfterMerge({ subject: 'Merge red-fix x', branch: 'red-fix-x', frozen: true })).toEqual({ submit: false, reason: 'PC gate freeze' });
+    const m = postMergeMode({ flagOn: true, frozen: true, fix: true, changed: ['tools/ci/a.ts'] });
+    expect(m.mode).toBe('optimistic');
+    expect(m.reason).toContain('--fix merge');
+    expect(m.reason).toContain('PC gate freeze on');
+  });
+  it('isFrozen reads the status file freeze flag', () => {
+    expect(isFrozen('/g', () => JSON.stringify({ freeze: { on: true } }))).toBe(true);
+    expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(false);
+  });
+  it.todo('only --fix merges land under a freeze: merge-queue.ts never refuses a non-fix merge when frozen (postMergeMode only annotates)');
+});
+
+describe('(d) night NOT PUSHED then nightly:diagnose', () => {
+  it('a stale pending job expires to not-run and bumps the streak', () => {
+    const s = expireStale({ ...EMPTY_STATUS, sha: OLD, state: 'pending', pendingSince: NOON.getTime() - min(90) }, NOON);
+    expect(s.state).toBe('not-run');
+    expect(s.notRunStreak).toBe(1);
+  });
+  it.todo('nightly:diagnose exit 20/21 mapping: no nightly:diagnose script or module exists on main (see ideas/brainstorm/process-scenario-gaps.md)');
+});
+
+describe('(e) merge-queue conflicts', () => {
+  it('rc 4 is a conflict and writes a resolve brief naming the branch', () => {
+    expect(rcMeaning(EXIT_CONFLICT)).toBe('conflict');
+    expect(rcEntry(4)?.name).toBe('EXIT_CONFLICT');
+    const brief = resolveBrief('wp-x', 'Do x', EXIT_CONFLICT, '');
+    expect(brief).toContain('- resolve-wp-x |');
+    expect(brief).toContain('rc 4 merge aborted on conflicts');
+    expect(rcReport('wp-x', { rc: 4, line: 'mq: wp-x rc=4' })).toBe('mq: wp-x rc=4 (conflict)');
+  });
+  it('a second brief for the same branch is not appended', () => {
+    const first = resolveBrief('wp-x', 'Do x', EXIT_CONFLICT, '');
+    expect(resolveBrief('wp-x', 'Do x', EXIT_CONFLICT, first)).toBe('');
+  });
+  it('rc 5 (markers) also briefs; rc 3 (skip) does not', () => {
+    expect(resolveBrief('wp-y', 's', EXIT_MARKERS, '')).toContain('conflict markers');
+    expect(resolveBrief('wp-y', 's', 3, '')).toBe('');
+  });
+  it('a ledger-only (ideas/) conflict is auto-unioned, not rc 4: status follows the folder', () => {
+    expect(isIdeasOnly(['ideas/done/a.md', 'ideas/brainstorm/b.md'])).toBe(true);
+    expect(isIdeasOnly(['ideas/done/a.md', 'src/x.ts'])).toBe(false);
+    const ours = '---\nstatus: done\nadded: 2026-11-30\n---\n\n# A\n\nours line\n';
+    const theirs = '---\nstatus: idea\nadded: 2026-11-30\n---\n\n# A\n\ntheirs line\n';
+    const out = mergeIdeaSides('ideas/done/a.md', ours, theirs);
+    expect(out).toContain('status: done');
+    expect(out).toContain('ours line');
+    expect(out).toContain('theirs line');
+  });
+  it.todo('ledger-only conflict through merge-queue.ts (ready.md / queue.md rows): the union runs inside the IO shell with git, not in a pure function');
+});
+
+describe('(f) fallback gate label vs TTE_REQUIRE_FULL_GATE', () => {
+  it('the cpu-fallback result line says it is NOT a full gate:commit', () => {
+    expect(notGateCommitLine(3)).toBe('NOT a full gate:commit: cpu-fallback ran only 3 targeted test files');
+    expect(notGateCommitLine(3)).not.toMatch(/^gate:commit/);
+  });
+  it.todo('TTE_REQUIRE_FULL_GATE refusing the fallback label: the variable does not exist on main (see ideas/brainstorm/process-scenario-gaps.md)');
+});
