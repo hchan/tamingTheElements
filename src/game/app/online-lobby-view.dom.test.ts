@@ -47,7 +47,7 @@ describe('createLobbyView render', () => {
 
   it('marks the panel long from LOBBY_LONG_ROWS rows and clears the mark when the list shrinks', () => {
     const v = createLobbyView(handlers());
-    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`R${i}AA`, 0, 3));
+    const rows = (n: number) => Array.from({ length: n }, (_, i) => row(`R${String(i)}AA`, 0, 3));
     v.render(live({ rows: rows(LOBBY_LONG_ROWS - 1) }));
     expect(v.root.classList.contains('onlineLobbyLong')).toBe(false);
     v.render(live({ rows: rows(LOBBY_LONG_ROWS) }));
