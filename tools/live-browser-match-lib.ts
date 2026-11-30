@@ -1,6 +1,6 @@
 // Pure helpers for tools/live-browser-match.ts (argument parsing, run summary, frame-rate report); no browser, no network, tested in tests/repo.
 import { GRANT_FRAMES_PER_SEC } from './live-match-constants';
-import { LIVE_BROWSER_DEFAULT_RUNS, LIVE_BROWSER_MAX_RUNS } from './live-browser-match-constants';
+import { LIVE_BROWSER_DEFAULT_RUNS, LIVE_BROWSER_MAX_RUNS, LIVE_BROWSER_MIN_FPS } from './live-browser-match-constants';
 import type { RateSummary } from './live-rate';
 
 export interface BrowserArgs { readonly runs: number }
@@ -79,4 +79,19 @@ export function tickLine(name: string, now: NetSample, prev: NetSample, dtMs: nu
   const stepped = prev === null ? now.simTick : now.simTick - prev.simTick;
   const perSec = dtMs > 0 ? Math.round((stepped * 1000) / dtMs) : 0;
   return `${name} session ${now.status}: tick ${String(now.simTick)}, stepped ${String(stepped)} in ${String(Math.round(dtMs))} ms (${String(perSec)}/s) (measurement)`;
+}
+
+/** Animation frames per second, one decimal; 0 when no time has passed. */
+export const framesPerSec = (frames: number, ms: number): number => (ms > 0 ? Math.round((frames * 10000) / ms) / 10 : 0);
+
+export interface FpsVerdict { readonly slow: boolean; readonly lines: string[]; readonly message: string }
+
+/** fps per page, and whether either is under `minFps`: the sim runs at most 5 ticks per frame, so such a page cannot hold 50 ticks/s and the relay times it out. */
+export function fpsVerdict(fpsA: number, fpsB: number, minFps: number = LIVE_BROWSER_MIN_FPS): FpsVerdict {
+  const slow = fpsA < minFps || fpsB < minFps;
+  return {
+    slow,
+    lines: [`  fps: A ${String(fpsA)}, B ${String(fpsB)} (measurement; verdict threshold ${String(minFps)}, estimate)`],
+    message: slow ? 'rig too slow, not a transport failure' : '',
+  };
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine } from '../../tools/live-browser-match-lib';
+import { parseArgs, rateLines, tickLine, summarizeRuns, summaryLine, fpsVerdict, framesPerSec } from '../../tools/live-browser-match-lib';
 import { LIVE_BROWSER_MAX_RUNS } from '../../tools/live-browser-match-constants';
 import { GRANT_FRAMES_PER_SEC } from '../../tools/live-match-constants';
 import type { RateSummary } from '../../tools/live-rate';
@@ -37,5 +37,15 @@ describe('live browser match helpers', () => {
     expect(tickLine('B', { status: 'waiting', simTick: 7 }, null, 0)).toContain('stepped 7');
     expect(tickLine('B', null, null, 1000)).toBe('B session: none (measurement)');
     expect(tickLine('A', { status: 's', simTick: 1 }, null, 1000)).not.toMatch(/https?:|wss?:|\./);
+  });
+  it('computes fps and calls the rig too slow when either page is under 12 fps', () => {
+    expect(framesPerSec(300, 10_000)).toBe(30);
+    expect(framesPerSec(5, 0)).toBe(0);
+    expect(fpsVerdict(30, 25).slow).toBe(false);
+    expect(fpsVerdict(12, 60).slow).toBe(false);
+    const slow = fpsVerdict(60, 8.5);
+    expect(slow.slow).toBe(true);
+    expect(slow.message).toBe('rig too slow, not a transport failure');
+    expect(slow.lines.join('\n')).toContain('A 60, B 8.5');
   });
 });

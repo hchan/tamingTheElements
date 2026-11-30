@@ -13,3 +13,5 @@ export const LIVE_BROWSER_DEFAULT_RUNS = 1;
 export const LIVE_BROWSER_MAX_RUNS = 50;
 /** Pause between sequential runs, ms. Estimate (same 5 s as the old throwaway loop) so the relay sees the previous sessions gone. */
 export const LIVE_BROWSER_RUN_GAP_MS = 5000;
+/** A page under this many animation frames per second cannot hold 50 ticks/s (the sim steps at most 5 ticks per frame, so about 10 fps is the floor). Estimate. */
+export const LIVE_BROWSER_MIN_FPS = 12;
