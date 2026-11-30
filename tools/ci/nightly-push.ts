@@ -79,6 +79,8 @@ export interface PushStatus {
   readonly schema: 1;
   readonly verdict: NightVerdict;
   readonly sha: string;
+  /** The sha gated and (when pushed) pushed; differs from `sha` (the e2e-tested run) when the tip is pushed instead. */
+  readonly pushedSha?: string;
   readonly pushed: boolean;
   readonly blockers: readonly string[];
   /** Commits on main after the tested sha that stayed local (untested); 0 when main is the tested sha. */
@@ -132,8 +134,31 @@ export function dispatchPages(d: Pick<PushDeps, 'env' | 'repo' | 'run' | 'out'>)
 export const NIGHTLY_WT_REL = join('.scratch', 'nightly-wt');
 export const gateLogPath = (dir: string): string => join(dir, 'nightly-push-gate.log');
 
+export interface PushTipInput {
+  tested: string;
+  /** `rev-parse main`. */
+  tip: string;
+  /** `tested` is an ancestor of origin/main (already pushed). */
+  testedInOrigin: boolean;
+  /** `tested` is an ancestor of main. */
+  testedInMain: boolean;
+  /** origin/main is an ancestor of main (plain fast-forward to the tip). */
+  originInMain: boolean;
+  /** `rev-list --count origin/main..tip`. */
+  tipAhead: number;
+  /** The push second chance: it must gate and push the tip, never an older green sha. */
+  secondChance: boolean;
+}
+
+/** The sha to gate and push: main's tip when the tested run is already in origin/main, or (second chance) older than the tip; else the tested sha. Pure. */
+export function pickPushSha(i: PushTipInput): string {
+  const tipOk = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(i.tip) && i.tipAhead > 0 && i.originInMain;
+  if (i.tested === '' || !tipOk) return i.tested;
+  return i.testedInOrigin || (i.secondChance && i.testedInMain) ? i.tip : i.tested;
+}
+
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
-export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number): number {
+export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
   let st = st0;
   const git = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
   let verdict = nightVerdict(st);
@@ -141,7 +166,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number)
   let gateTail: string[] = [];
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushed, blockers, untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     for (const l of describePush(s)) d.out(`${l}\n`);
@@ -168,17 +193,15 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number)
   let tested = st.sha;
   // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
   // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
-  let tipFallback = false;
-  if (tested !== '' && git('merge-base', '--is-ancestor', tested, 'origin/main').code === 0 && git('merge-base', '--is-ancestor', 'origin/main', 'main').code === 0) {
-    const tip = git('rev-parse', 'main').stdout.trim();
-    if (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(tip) && num(git('rev-list', '--count', `origin/main..${tip}`)) > 0) {
-      tested = tip;
-      tipFallback = true;
-    }
-  }
+  const ancestor = (x: string, y: string): boolean => git('merge-base', '--is-ancestor', x, y).code === 0;
+  const tipSha = git('rev-parse', 'main').stdout.trim();
+  tested = pickPushSha({ tested, tip: tipSha, secondChance, testedInOrigin: tested !== '' && ancestor(tested, 'origin/main'), testedInMain: tested !== '' && ancestor(tested, 'main'),
+    originInMain: ancestor('origin/main', 'main'), tipAhead: num(git('rev-list', '--count', `origin/main..${tipSha}`)) });
+  const tipFallback = tested !== st.sha;
   const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
   const count = num(git('rev-list', '--count', `origin/main..${tested}`));
-  const moved = tipFallback ? 0 : num(git('rev-list', '--count', `${tested}..main`));
+  // Tip pushed instead of the e2e-tested sha: the commits between them were never covered by a full run.
+  const moved = tipFallback ? num(git('rev-list', '--count', `${st.sha}..${tested}`)) : num(git('rev-list', '--count', `${tested}..main`));
   untested = Number.isFinite(moved) && moved > 0 ? moved : 0;
   const cheap: CleanPushInput = {
     verdict,
@@ -331,7 +354,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const unrelated = last ? unrelatedRed(d, lines, tonightSha, last.sha) : undefined;
   if (unrelated) {
     d.out(`push second chance: reds at ${unrelated.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
-    pushCleanNight(d, { ...unrelated, unrecorded: [], reason: `${unrelated.reason}; every red unrelated to the diff since the last green run` }, startMs);
+    pushCleanNight(d, { ...unrelated, unrecorded: [], reason: `${unrelated.reason}; every red unrelated to the diff since the last green run` }, startMs, true);
     return true;
   }
   if (last) {
@@ -348,7 +371,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   }
   if (last) {
     d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
-    pushCleanNight(d, last, startMs);
+    pushCleanNight(d, last, startMs, true);
     return true;
   }
   const carried = carriedOverRed(lines, tonightSha);
@@ -365,6 +388,6 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     return false;
   }
   d.out(`push second chance: no clean run; reds at ${carried.sha.slice(0, 7)} were all red in the previous run too\n`);
-  pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs);
+  pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs, true);
   return true;
 }
