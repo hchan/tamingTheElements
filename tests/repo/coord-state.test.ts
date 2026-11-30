@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { abandonedClaims, cpuSlotText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -145,5 +145,36 @@ describe('coord:show cpu-slot block', () => {
   });
   it('reports zero when there is no lock root', () => {
     expect(cpuSlotText(tmp(), 1)).toBe('holders 0, waiting 0');
+  });
+});
+
+describe('coord:show merge runner block', () => {
+  const mlock = (common: string, pid: number, cmd: string, startedAt: number): void => {
+    const d = join(common, 'tte-locks', 'merge.lock');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'owner.json'), JSON.stringify({ pid, startedAt, cwd: '/w', cmd }));
+  };
+  const queued = (common: string): void => {
+    const row = (branch: string, done: boolean): QueueRow => ({ done, branch, id: branch, risk: 'normal', wt: '/w', head: 'h', gate: 'none', added: 'x', ...(done ? { merged: 's' } : {}) });
+    writeCoord(coordDir(common), 'queue.md', formatQueue([row('br-a', false), row('br-done', true), row('br-b', false)]));
+  };
+  it('names the branch holding the merge lock, its age and the queued branches', () => {
+    const common = tmp();
+    const now = 10_000_000;
+    mlock(common, process.pid, 'merge:queue br-now', now - 185_000);
+    queued(common);
+    expect(mergeRunnerText(common, now)).toBe(`merging: br-now (pid ${String(process.pid)}, held 3m05s)\nqueued: br-a, br-b`);
+    expect(showCoord(common, now)).toContain('== merge runner ==\nmerging: br-now');
+  });
+  it('reports idle when the lock is absent or its pid is dead', () => {
+    const common = tmp();
+    expect(mergeRunnerText(common, 1)).toBe('merging: (none)\nqueued: (none)');
+    mlock(common, 999_999_999, 'merge:queue br-dead', 0);
+    expect(mergeRunnerText(common, 1)).toBe('merging: (none)\nqueued: (none)');
+  });
+  it('shows a non-queue lock holder by its command', () => {
+    const common = tmp();
+    mlock(common, process.pid, 'nightly-fix integrateMain', 1000);
+    expect(mergeRunnerText(common, 2000)).toContain(`merging: nightly-fix integrateMain (pid ${String(process.pid)}, held 1s)`);
   });
 });
