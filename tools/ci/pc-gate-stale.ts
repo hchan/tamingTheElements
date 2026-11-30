@@ -4,7 +4,7 @@ export type StaleInput = { state: string | null; sha: string | null };
 /** True when a pending or failed (red, not-run) status refers to a sha that is no longer main HEAD. */
 export function isStaleStatus(s: StaleInput, mainSha: string | undefined): boolean {
   if (!mainSha || !s.sha || s.sha === mainSha) return false;
-  return s.state === 'pending' || s.state === 'red' || s.state === 'not-run';
+  return s.state === 'pending' || s.state === 'red' || s.state === 'not-run' || s.state === 'unreachable';
 }
 
 /** Hint line telling how to start a fresh run for main HEAD, or null when the status is current. */

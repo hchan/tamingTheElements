@@ -18,7 +18,7 @@ import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
 import { freshSubmitHint } from './pc-gate-stale';
-import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
@@ -270,10 +270,18 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         writeStored(d.dir, s);
         if (s.state === 'pending') break;
       } else if (dec.action === 'cancel-stale') {
+        let unreachable = false;
         try {
           if (s.rawId) await d.queue.cancel(s.rawId);
         } catch (e) {
           d.out(`pc-gate: cancel failed (${errText(e)})\n`);
+          unreachable = isUnreachableError(errText(e));
+        }
+        if (unreachable) {
+          s = { ...markUnreachable(s, d.now(), s.jobId ?? s.rawId), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+          d.out(`pc-gate: ${dec.reason}: cancel failed, PC unreachable, recorded unreachable (job may still exist)\n`);
+          writeStored(d.dir, s);
+          break; // the PC is down: do not submit another job this tick
         }
         s = { ...expireStale(s, d.now()), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
@@ -295,7 +303,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   }
 }
 
-export function status(d: Deps): number {
+export async function status(d: Deps): Promise<number> {
   const st = readStored(d.dir);
   let head: string | undefined;
   try {
@@ -303,6 +311,14 @@ export function status(d: Deps): number {
   } catch {
     head = undefined;
   }
+  const stale0 = freshSubmitHint(st, head) !== null || tickStale(d.now(), st) !== null;
+  if (st.state === 'pending' || st.state === 'unreachable' || stale0) {
+    let probe: boolean | undefined;
+    try { probe = await d.queue.ready(); } catch { probe = false; }
+    d.out(`${probeLine(st, stale0, probe) ?? ''}\n`);
+  }
+  const unr = unreachableLine(st);
+  if (unr) d.out(`${unr}\n`);
   d.out(`${describe(st, head)}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const fresh = freshSubmitHint(st, head);
@@ -315,7 +331,7 @@ export function status(d: Deps): number {
 export async function main(argv: readonly string[], d: Deps): Promise<number> {
   const args = argv.filter((a) => a !== '--');
   const cmd = args[0];
-  if (cmd === 'status') return status(d);
+  if (cmd === 'status') return await status(d);
   if (cmd === 'tick') return await tick(d);
   if (cmd === 'submit') return await tick(d, { force: args.includes('--force') });
   d.out('usage: pc-gate.ts <tick|status|submit [--force]>\n');
