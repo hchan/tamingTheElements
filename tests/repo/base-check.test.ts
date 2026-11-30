@@ -1,8 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { canReset, classifyBase, describeBase, staleForkWarning } from '../../tools/ci/base-check';
+import { canReset, classifyBase, describeBase, shaReport, staleForkWarning } from '../../tools/ci/base-check';
 
 describe('base-check', () => {
+  it('shaReport always carries both shas and fails when a commit-free HEAD differs from main', () => {
+    const ok = shaReport('aaa', 'aaa', 0);
+    expect(ok.ok).toBe(true);
+    expect(ok.lines.join('\n')).toContain('HEAD aaa');
+    expect(ok.lines.join('\n')).toContain('main aaa');
+    const bad = shaReport('aaa', 'bbb', 0);
+    expect(bad.ok).toBe(false);
+    expect(bad.lines.join('\n')).toContain('HEAD aaa');
+    expect(bad.lines.join('\n')).toContain('main bbb');
+    expect(bad.lines.join('\n')).toContain('MISMATCH');
+    expect(shaReport('aaa', 'bbb', 2).ok).toBe(true);
+  });
   it('classifies fresh, behind and diverged bases', () => {
     expect(classifyBase(0, 0)).toEqual({ kind: 'fresh' });
     expect(classifyBase(3, 0)).toEqual({ kind: 'fresh' });

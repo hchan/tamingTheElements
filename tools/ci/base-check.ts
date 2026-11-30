@@ -29,6 +29,14 @@ export const staleForkWarning = (firstParentBehind: number): string | null =>
 /** A reset is safe only for a clean worktree sitting purely behind main. */
 export const canReset = (v: BaseVerdict, dirty: boolean): boolean => v.kind === 'behind' && !dirty;
 
+/** Both shas as report lines; a worktree with no own commits whose HEAD is not main is a loud mismatch. */
+export const shaReport = (head: string, main: string, ahead: number): { ok: boolean; lines: string[] } => {
+  const lines = [`HEAD ${head}`, `main ${main}`];
+  const ok = ahead > 0 || head === main;
+  if (!ok) lines.push('MISMATCH: HEAD is not main although the worktree has no own commits; do not claim fresh, rebase onto main by hand');
+  return { ok, lines };
+};
+
 const git = (args: string[]): { rc: number; out: string } => {
   const r = spawnSync('git', args, { encoding: 'utf8' });
   return { rc: r.status ?? 1, out: r.stdout.trim() };
@@ -37,18 +45,23 @@ const git = (args: string[]): { rc: number; out: string } => {
 if (process.argv[1]?.endsWith('base-check.ts')) {
   const count = (range: string): number => Number(git(['rev-list', '--count', range]).out);
   const v = classifyBase(count('main..HEAD'), count('HEAD..main'));
+  const finish = (code: number): never => {
+    const rep = shaReport(git(['rev-parse', 'HEAD']).out, git(['rev-parse', 'main']).out, count('main..HEAD'));
+    for (const l of rep.lines) console.log(l);
+    process.exit(rep.ok ? code : EXIT_BASE_STALE);
+  };
   console.log(describeBase(v));
   const warn = staleForkWarning(count('--first-parent HEAD..main'));
   if (warn) console.log(warn);
-  if (v.kind === 'fresh') process.exit(0);
+  if (v.kind === 'fresh') finish(0);
   if (process.argv.includes('--fix')) {
     const branch = git(['branch', '--show-current']).out;
     if (!canReset(v, git(['status', '--porcelain']).out !== '')) {
       console.log('not reset: worktree dirty or has own commits; rebase by hand');
     } else if (branch && git(['checkout', '-B', branch, 'main']).rc === 0) {
       console.log(`reset ${branch} to main; run corepack pnpm install --frozen-lockfile if node_modules is missing`);
-      process.exit(0);
+      finish(0);
     }
   }
-  process.exit(EXIT_BASE_STALE);
+  finish(EXIT_BASE_STALE);
 }
