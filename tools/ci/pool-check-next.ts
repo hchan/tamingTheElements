@@ -114,6 +114,19 @@ export function greenGateLiftsNotPushed(lastGreenSha: string | null | undefined,
 export const simHoldFor = (explicit: boolean, nightly: string, lifted: boolean): boolean =>
   explicit || (nightly.startsWith('NOT PUSHED') && !lifted);
 
+/** A done file shares the idea's slug, or one slug is a whole-segment prefix of the other with at least 3 segments (`x-y-z` vs `x-y-z-minus-320`). */
+export function hasDoneTwin(slug: string, done: ReadonlySet<string>): boolean {
+  if (done.has(slug)) return true;
+  const seg = (s: string): string[] => s.split('-');
+  const a = seg(slug);
+  for (const d of done) {
+    const b = seg(d);
+    const n = Math.min(a.length, b.length);
+    if (n >= 3 && a.slice(0, n).join('-') === b.slice(0, n).join('-')) return true;
+  }
+  return false;
+}
+
 /** Brainstorm ideas a tick could launch: not taken/claimed/held, no `## Plan` yet, not blocked on PC/GPU/art/backend, no sim under a sim hold. */
 export function launchableIdeas(
   brainstorm: readonly IdeaFile[], taken: ReadonlySet<string>, claimedSlugs: ReadonlySet<string>, simHold = false,

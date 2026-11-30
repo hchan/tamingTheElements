@@ -20,7 +20,7 @@ import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -255,7 +255,8 @@ export function classedCandidates(
   const taken = new Set([...names(join(top, 'ideas/in-progress')), ...names(join(top, 'ideas/done'))]);
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
+  const doneSlugs = new Set(names(join(top, 'ideas/done')));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
 }
 
 /** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */
