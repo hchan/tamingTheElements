@@ -1,6 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--wait]] [--force] [--locks]`
- * `--claim --wait`: on exit 19 (launch pacing) sleeps until the printed retry time (cap 6 min in total, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim --wait`: on exit 19 (launch pacing) sleeps until the printed retry time (cap 90 s in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
@@ -20,7 +20,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
-import { claimWithWait } from './pool-claim-wait';
+import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
 import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
@@ -188,7 +188,8 @@ export function doneReason(slug: string, probes: readonly string[], git: Git, ex
   if (exists(`ideas/done/${slug}.md`)) return 'ideas/done file exists';
   const stale = staleLocation(slug, read);
   if (stale) return stale;
-  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l) && !isFilingSubject(l));
+  const endsWithSlug = (l: string): boolean => l.trimEnd().endsWith(`(${slug})`);
+  const merges = git(['log', '--oneline', '-20', `--grep=${slug}`, 'main']).split('\n').filter((l) => /\bMerge /.test(l) && endsWithSlug(l) && !isFilingSubject(l));
   // A merge that only recorded findings leaves the idea in brainstorm: not done (only ideas/done or an implementing merge counts).
   if (merges.length && !exists(`ideas/brainstorm/${slug}.md`)) return `merge on main (shipped): ${merges[0]}`;
   for (const s of probes.slice(0, 3)) if (git(['log', '--oneline', '-1', '-S', s, 'main']).trim()) return `probe symbol in history: ${s}`;
@@ -396,7 +397,7 @@ function main(): number {
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
-  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, existsSync, readOnMain) ?? split.done;
+  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain) ?? split.done;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
   const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
@@ -410,7 +411,12 @@ function main(): number {
     if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
     return v;
   };
-  const sleep = (ms: number): void => { console.error(`launch pacing: waiting ${String(Math.round(ms / 1000))} s before retrying the claim`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+  const sleep = (ms: number): void => {
+    for (let left = ms; left > 0; left -= HEARTBEAT_MS) {
+      console.error(`launch pacing: waiting, ${String(Math.round(left / 1000))} s left before retrying the claim`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(left, HEARTBEAT_MS));
+    }
+  };
   const v = p.claim && p.wait ? claimWithWait(decide, sleep, EXIT_PACING) : decide();
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
