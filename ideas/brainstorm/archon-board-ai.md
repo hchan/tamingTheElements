@@ -19,3 +19,7 @@ Source of the idea: Archon II. If the strategic board is built, the AI needs a p
 ## Progress (2026-11-29)
 
 Moved back to brainstorm (stale sweep): scoping only, no code and no agent holds it. Blocked by [archon-board-layer](archon-board-layer.md) (design approval); nothing buildable until the board state exists.
+
+## Pool-check note (2026-11-30, ideas-hygiene-1130b)
+
+The merge only added findings; the board AI itself is unbuilt and blocked by archon-board-layer. False positive of pool:check "merged but not moved".

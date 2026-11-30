@@ -13,3 +13,7 @@ Find the dom test that loads menu-showcase.css (a `<link>` in a fixture) and mak
 ## Second PC red, same change (raw-20261130-083356-unit-5e6424)
 
 `tests/repo/e2e-server.test.ts` "E: a port that stays taken is reported (holder named), backed off, then given up on" failed with `expected ... to match /same failure again/` on the loaded PC (the supervisor log shows a preview killed after 3 timeouts, so the expected line never appeared in time). It passed locally in `vitest run tests/repo` (333 files). Likely a timing flake under load: widen the wait or fake the clock. Both PC reds were outside the diff (one new test file plus an idea file).
+
+## Pool-check note (2026-11-30, ideas-hygiene-1130b)
+
+Part 1 (menu-showcase stylesheet load) merged in e735b80a9. Part 2 (e2e-server.test.ts "a port that stays taken" timing flake under PC load) is still open, so the idea stays. pool:check "merged but not moved" is a false positive.
