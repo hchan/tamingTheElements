@@ -72,10 +72,16 @@ export const PUSH_ARGS: readonly string[] = ['push', 'origin', 'HEAD:main'];
 
 const ENV_KEEP = /^(PATH|HOME|USER|LOGNAME|SHELL|LANG|LC_[A-Z]+|TERM|TMPDIR|XDG_[A-Z_]+|ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|CLAUDE_CODE_OAUTH_TOKEN|NODE_OPTIONS)$/;
 /** Env for the re-run and gate:push children: no credentials, pushes disabled, and TTE_CPU_SLOT_SKIP=1 so an unattended gate:commit never exits 75 behind builders (cpu-slot.ts). Only the final push gets the real env. */
-export function noPushEnv(env: Readonly<Record<string, string | undefined>>): Record<string, string> {
+export function noPushEnv(env: Readonly<Record<string, string | undefined>>, originUrl?: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(env)) if (v !== undefined && !/^(SSH_AUTH_SOCK|GITHUB_TOKEN|GH_TOKEN|GIT_.*)$/.test(k)) out[k] = v;
-  return { ...out, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:', TTE_CPU_SLOT_SKIP: '1' };
+  // A blanket remote.origin.pushurl leaks into every temp repo a gate test creates (their `git push origin main` then fails; precheck 2026-11-30,
+  // on a tree older than the test-side strip). With the real origin URL known, rewrite only pushes to THAT url; the blanket form is the fallback.
+  const url = originUrl?.trim();
+  const block = url
+    ? { GIT_CONFIG_KEY_0: 'url.file:///tte-nightly-push-blocked/.pushInsteadOf', GIT_CONFIG_VALUE_0: url }
+    : { GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
+  return { ...out, GIT_CONFIG_COUNT: '1', ...block, TTE_CPU_SLOT_SKIP: '1' };
 }
 const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
 /** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */
@@ -185,4 +191,9 @@ export function triage(i: RoundInput): { outcome: Outcome | 'retry'; reason: str
   if (i.rerunExit === 0) return i.diffEmpty ? { outcome: 'flaky', reason: 'green on re-run with no code change (candidate known-red; the coordinator acks it)' } : { outcome: 'fixed', reason: 'green on re-run after the fix' };
   if (i.noProgress) return { outcome: 'needs-human', reason: `no progress: round ${String(i.round)} left the same diff or the same first error as the round before` };
   return { outcome: 'retry', reason: 'still red' };
+}
+
+/** The origin URL from a `git remote get-url origin` result, or undefined when it failed or printed nothing. */
+export function originUrl(r: { code: number | null; stdout: string }): string | undefined {
+  return r.code === 0 && r.stdout.trim() ? r.stdout.trim() : undefined;
 }

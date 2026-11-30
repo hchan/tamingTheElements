@@ -16,7 +16,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv } from './nightly-fix-logic';
+import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
 import { redsAreUnrelated } from './nightly-red-unrelated';
 import { redact } from './redact';
@@ -198,7 +198,8 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number)
     gateTail = [...(pre.tail ?? [])];
     return finish(false, ['the 23:00 precheck gate:commit failed on the tested commit; not re-run']);
   }
-  const gateEnv = noPushEnv(d.env);
+  const origin = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
+  const gateEnv = noPushEnv(d.env, originUrl(origin));
   const wt = join(d.repo, NIGHTLY_WT_REL);
   const capped = (): number => capTimeout(GATE_TIMEOUT_MS, startMs, d.now());
   // Gate in the nightly worktree (same-tree stamp: a hit when the precheck passed), never in the main checkout.
