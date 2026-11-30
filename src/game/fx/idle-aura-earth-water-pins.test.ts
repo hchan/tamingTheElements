@@ -6,7 +6,7 @@ import { mute } from './grim-fx';
 import {
   CROWN_ALPHA_MAX, IDLE_SHAPES, INNER_ALPHA_MAX, LINES, LINE_STRIDE, LineKind, PARTS, idleLines, idleParts, makeCtx, type IdleCtx, type IdlePart,
 } from './idle-aura';
-import { HALO_SCALE, haloAlpha } from './idle-aura-view';
+import { HALO_SCALE, PART_LIFT, haloAlpha } from './idle-aura-view';
 
 /**
  * Pins the earth and water idle-aura look constants (idea earth-water-aura-owner-look-review). A failure here means the look
@@ -44,10 +44,10 @@ describe('earth and water idle aura constants', () => {
     expect(INNER_ALPHA_MAX).toBe(0.35);
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
-  it('halo alpha: water lifted to 0.98, fire 0.945, earth 0.9', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.9 / 0.7, fire: 1.35, water: 1.4 });
-    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(0.98, 9);
-    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.9, 9);
+  it('halo alpha: water 1.19, fire 1.12, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
+    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 1.6, water: 1.7 });
+    expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(1.19, 9);
+    expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.4, 9);
   });
   it('earth part colours and size caps', () => {
     const ps = sweep('earth');
@@ -100,6 +100,18 @@ describe('earth and water idle aura constants', () => {
     // Water no longer draws the vertical sheen streak; earth cracks have 6 trunk segments plus 3 forks.
     expect(sheen).toBe(0);
     expect(forks).toBe(9);
+  });
+});
+
+describe('part lift (idle-aura-readable)', () => {
+  it('lifts the small earth, water and fire parts, only for frames that exist', () => {
+    const all = new Set(Object.values(IDLE_SHAPES).flat());
+    for (const [f, l] of Object.entries(PART_LIFT)) {
+      expect(all.has(f), f).toBe(true);
+      expect(l.size).toBeGreaterThanOrEqual(1);
+      expect(l.alpha).toBeGreaterThanOrEqual(1);
+    }
+    for (const f of ['grit', 'pebble', 'dust', 'drop', 'bubble', 'ember', 'flame']) expect(PART_LIFT[f], f).toBeDefined();
   });
 });
 

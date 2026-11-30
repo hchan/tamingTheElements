@@ -43,7 +43,7 @@ const LINE_BOOST = 2.4;
  */
 const HALO_ALPHA = 0.7;
 /** Per-element scale on the halo alpha: earth is a flat dust pall at 0.9 absolute (it was 0.55 and vanished on the brown floor); fire and water are lifted (idle-aura-tune: water read as nothing, fire as marginal). */
-export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.9 / 0.7, fire: 1.35, water: 1.4 };
+export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.4 / 0.7, fire: 1.6, water: 1.7 };
 /** Peak alpha of one hero's halo. Pure. */
 export function haloAlpha(element: string, pulse: number, amount: number, dim: number, highContrast: boolean): number {
   return HALO_ALPHA * (HALO_SCALE[element] ?? 1) * pulse * amount * dim * (highContrast ? 0.5 : 1);
@@ -53,6 +53,16 @@ const MAX_HALOS = 4;
 const STAND_STEP = 0.4;
 /** Parts drawn flatter than tall (ground shapes), or taller than wide (flame tongues). */
 const FLAT: Readonly<Record<string, number>> = { flame: 2.2, puddle: 0.3, ripple: 0.3, kick: 0.5, dust: 0.5 };
+/**
+ * Extra lift per part frame on top of SIZE_BOOST / ALPHA_BOOST (idle-aura-readable): at 1280x720 fire embers and flames, water
+ * drops and bubbles and the earth dust, grit and pebbles were too small and faint to read. Frames are disjoint per element.
+ */
+export const PART_LIFT: Readonly<Record<string, { size: number; alpha: number }>> = {
+  flame: { size: 1.3, alpha: 1.4 }, ember: { size: 1.5, alpha: 1.5 },
+  drop: { size: 1.7, alpha: 1.6 }, bubble: { size: 1.7, alpha: 1.6 }, ripple: { size: 1.3, alpha: 1.8 }, puddle: { size: 1, alpha: 1.8 },
+  grit: { size: 2, alpha: 1.6 }, pebble: { size: 1.7, alpha: 1.5 }, dust: { size: 1.3, alpha: 2.2 },
+};
+const NO_LIFT = { size: 1, alpha: 1 };
 /** Earth cracks: a dark burnt-umber core with an amber edge. */
 const CRACK_CORE = 0x6a4a20;
 const CRACK_EDGE = 0xe0a030;
@@ -355,8 +365,9 @@ export function mountIdleAuraView(
           imgs.push(im);
         }
         if (im.frame.name !== p.frame) im.setFrame(p.frame);
-        const sc = (p.size * SIZE_BOOST) / CELL;
-        im.setVisible(true).setPosition(p.x, p.y).setScale(sc, sc * (FLAT[p.frame] ?? 1)).setRotation(p.rot).setAlpha(Math.min(1, p.alpha * ALPHA_BOOST)).setTint(p.color)
+        const lift = PART_LIFT[p.frame] ?? NO_LIFT;
+        const sc = (p.size * SIZE_BOOST * lift.size) / CELL;
+        im.setVisible(true).setPosition(p.x, p.y).setScale(sc, sc * (FLAT[p.frame] ?? 1)).setRotation(p.rot).setAlpha(Math.min(1, p.alpha * ALPHA_BOOST * lift.alpha)).setTint(p.color)
           .setBlendMode(wantAdd ? ADD : 0).setDepth(wantFront ? IDLE_FRONT_DEPTH : IDLE_BACK_DEPTH);
         used++;
         if (wantFront) front++;
