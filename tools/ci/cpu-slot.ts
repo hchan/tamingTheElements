@@ -247,4 +247,6 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   }
 }
 
-if (process.argv[1]?.endsWith('cpu-slot.ts')) process.exit(await main(process.argv.slice(2)));
+// No top-level await: main() dynamically imports modules, and any of them that (transitively) imports this file would wait on
+// its evaluation forever, so node exits 13 (unsettled top-level await) with the gate never run.
+if (process.argv[1]?.endsWith('cpu-slot.ts')) void main(process.argv.slice(2)).then((c) => process.exit(c));

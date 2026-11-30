@@ -264,3 +264,11 @@ describe('merge:queue never requires the full gate', () => {
     expect(readFileSync('tools/ci/merge-queue.ts', 'utf8')).not.toContain('TTE_REQUIRE_FULL_GATE');
   });
 });
+
+describe('cpu-slot entry has no top-level await (exit 13 unsettled-await deadlock)', () => {
+  it('runs main() via .then, so a dynamic import that cycles back to cpu-slot.ts cannot deadlock', () => {
+    const src = readFileSync('tools/ci/cpu-slot.ts', 'utf8');
+    expect(src).not.toMatch(/process\.exit\(await /);
+    expect(src).toMatch(/void main\(process\.argv\.slice\(2\)\)\.then\(/);
+  });
+});
