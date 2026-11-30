@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { mountTagView, tagState } from '../hud/tag-view';
+import { mountTagView, tagState, type TagFighters } from '../hud/tag-view';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
@@ -71,9 +71,10 @@ export function mountWeatherView(
   say: (line: Announcement) => void,
   prefs: () => WeatherPrefs,
   then?: (events: readonly SimEvent[]) => void,
+  fighters?: TagFighters,
 ): (events: readonly SimEvent[]) => void {
   // The tag-team view (WP-arcade-tag-view, its own chunk) rides on this one: it builds nothing in 1v1.
-  then = mountTagView(arena, hud, view, say, prefs, then);
+  then = mountTagView(arena, hud, view, say, prefs, then, fighters);
   const flags = { reduced: prefs().reduceMotion, highContrast: prefs().highContrast };
   let parts: WeatherParts | undefined;
 
