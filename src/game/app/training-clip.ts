@@ -19,18 +19,25 @@ export interface ClipController {
   sample(cmd: Command): void;
   /** The mode to apply to the dummy given the slot (Playback needs a clip). */
   mode(chosen: DummyMode): DummyMode;
+  /** Pushes the current clip and mode into the session; call when the session first appears (late load). */
+  flush(): void;
 }
 
 /** Drives a ClipRecorder from the panel's clip rows and keeps the slot, the dummy's clip and its mode in step. */
 export function createClipController(host: ClipControllerHost): ClipController {
   let slot: ClipSlot = EMPTY_CLIP_SLOT;
   let recorder: ClipRecorder | undefined;
+  let current: readonly Command[] = [];
+  const push = (): void => {
+    const s = host.session();
+    s?.setClip(current);
+    s?.setMode(effectiveDummyMode(host.chosenMode(), slot));
+  };
   const set = (next: ClipSlot, clip: readonly Command[]): void => {
     slot = next;
+    current = clip;
     host.showSlot(slot);
-    const s = host.session();
-    s?.setClip(clip);
-    s?.setMode(effectiveDummyMode(host.chosenMode(), slot));
+    push();
   };
   const stop = (): void => {
     if (!recorder) return;
@@ -58,5 +65,6 @@ export function createClipController(host: ClipControllerHost): ClipController {
       if (recorder.full) stop();
     },
     mode: (chosen) => effectiveDummyMode(chosen, slot),
+    flush: push,
   };
 }
