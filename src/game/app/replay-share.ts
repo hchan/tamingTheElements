@@ -28,3 +28,22 @@ export function decodeShareText(text: string): ShareDecode {
     return { ok: false, message: 'Replay text is damaged.' };
   }
 }
+
+/** Longest share link offered; browsers and chat apps truncate far beyond this, so larger replays use copy text. */
+export const MAX_LINK_LENGTH = 8000;
+const LINK_PARAM = 't';
+
+/** Builds `<base>#replay?t=<share text>`, or undefined when it would exceed MAX_LINK_LENGTH. */
+export function encodeShareLink(base: string, json: string): string | undefined {
+  const link = `${base.split('#')[0] ?? ''}#replay?${LINK_PARAM}=${encodeURIComponent(encodeShareText(json))}`;
+  return link.length > MAX_LINK_LENGTH ? undefined : link;
+}
+
+/** Reads a `#replay?t=...` fragment. Undefined when the fragment carries no share parameter. */
+export function readShareLink(hash: string): ShareDecode | undefined {
+  const m = /^#?replay\?(.*)$/.exec(hash);
+  if (!m) return undefined;
+  const value = new URLSearchParams(m[1]).get(LINK_PARAM);
+  if (value === null) return undefined;
+  return decodeShareText(value);
+}
