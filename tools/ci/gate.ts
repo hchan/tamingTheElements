@@ -19,6 +19,7 @@ import {
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
 import { redBlock } from './gate-red';
+import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { CONCURRENT, PNPM_RUN, runConcurrent, runStep } from './gate-steps';
 
 export { T1_STEPS, NEUTRAL, UsageError, parseArgs, refusal, childEnv, routerArgv, parseRanOn, isT1Neutral, e2eFingerprint, pushVerify, hookMayRunT1, pruneList, summaryLine } from './gate-pure';
@@ -326,6 +327,11 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
       return 2;
     }
     throw e;
+  }
+  if (a.kind === 'commit') {
+    const stale = checkStaleBase(cwd, env, 'gate:commit');
+    if (stale.message) console.log(stale.message);
+    if (stale.refuse) return EXIT_GATE_STALE_BASE;
   }
   return a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : runPush(a, cwd, env);
 }
