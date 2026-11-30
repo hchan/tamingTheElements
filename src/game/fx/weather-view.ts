@@ -1,8 +1,6 @@
 import type Phaser from 'phaser';
 import { SimEventKind, WEATHER_CHARGE_FULL, arcadePlayfield, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { LOGICAL_WIDTH, coreDisplayWidth, resolutionOf } from '../boot/viewport';
-import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import { mountTagView, tagState } from '../hud/tag-view';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { ambientHud } from '../hud/ambient-badge';
@@ -11,6 +9,10 @@ import { mute } from './grim-fx';
 import { clearOfChips } from './pop-lanes';
 import { emittersFrozen } from './weather-particles';
 import { createWeatherParticles } from './weather-particles-view';
+import {
+  ARENA_H, BADGE_SHIFT, BADGE_X, BADGE_Y, BAR_H, CALL_GAP, CHARGE_BAR_W, CHARGE_Y, GLYPH, TALL_EXTRA,
+  createHudBoxes, hex, layoutSkyBadge, makeParts, paintBadge, paintCharge, paintParticle, plate, type WeatherParts,
+} from './weather-paint';
 import {
   CALL_TICKS, MAX_PARTICLES, PARTICLE_COUNTS, SKY_TINTS, TICK_MS, WEATHER_COLORS, WEATHER_NAMES, WeatherFx,
   badgeFill, badgeLabel, callAlpha, weatherAlpha, callScale, chargeFill, chargeLabel, particle, progress, readyAlpha, tintAlpha, type Particle,
@@ -26,44 +28,9 @@ import {
  * `RenderView.arcade().weather` (so a replay or a late mount shows the weather up); the called line and the live-region
  * lines follow the events. Per match, on first use: two Arena Graphics, one Hud Graphics and two Hud Texts, reused; the
  * particles are computed into one reused object and drawn into a Graphics, so nothing allocates per frame. One Arena
- * `postupdate` listener; everything goes with the Arena or the Hud (shutdown or destroy).
+ * `postupdate` listener; everything goes with the Arena or the Hud (shutdown or destroy). The painting (plates, glyphs,
+ * particle strokes, the Hud box registry) lives in `weather-paint.ts`.
  */
-
-/** Tint over the background (-1), under the trails (-0.5) and the fighters (0); particles over the fighters, under the shields (3). */
-const SKY_DEPTH = -0.75;
-const FALL_DEPTH = 2;
-/** Over the HUD (100-102), like the round banners (110). */
-const HUD_DEPTH = 110;
-/** LOGICAL_HEIGHT (boot/viewport.ts), kept here so the phaser-config chunk need not export it. */
-const ARENA_H = 720;
-/** The tint also covers this much above and below the arena, so the portrait tall view shows no seam against the sky fills (never on screen in 16:9). */
-const TALL_EXTRA = 2000;
-/**
- * Badge: centred under the hyper meters (y 124 to 134), which leave too narrow a gap between them for a phone-sized
- * label (in 2v2 the meters start 80 px nearer the centre).
- */
-const BADGE_X = LOGICAL_WIDTH / 2;
-const BADGE_Y = 146;
-const LABEL_PX = 28;
-const GLYPH = 26;
-const BAR_H = 6;
-/** Time-bar notches every 2 s: the bar reads by its length and pattern, not colour. */
-const NOTCHES = 5;
-/**
- * Weather-charge chip (WP-arcade-weather-charge): team 0's charge ("WEATHER 60%" and a bar notched in quarters, or
- * "WEATHER READY" with a blinking border) always shown, centred under the badge's slot.
- */
-const CHARGE_Y = 160;
-const CHARGE_PX = 18;
-const CHARGE_BAR_W = 130;
-/** The weather badge sits on the same row as the chip, to its right, so the two read as one tucked-in strip. */
-const BADGE_SHIFT = 190;
-/**
- * The called line sits right under the weather badge (one cluster with it, x of the badge, qa-r110 #8) instead of floating
- * mid-arena: CALL_GAP below the badge plate, clear of the round banners (y 320). Its half height is added at the origin.
- */
-const CALL_GAP = 6;
-const CALL_PX = 30;
 
 export interface WeatherPrefs {
   readonly reduceMotion: boolean;
@@ -119,14 +86,7 @@ export function mountWeatherView(
   then = mountTagView(arena, hud, view, say, prefs, then);
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
-  let parts:
-    | {
-      sky: Phaser.GameObjects.Graphics; fall: Phaser.GameObjects.Graphics; badge: Phaser.GameObjects.Graphics;
-      label: Phaser.GameObjects.Text; call: Phaser.GameObjects.Text;
-      bar: Phaser.GameObjects.Graphics; chip: Phaser.GameObjects.Text;
-      sbadge: Phaser.GameObjects.Graphics; slabel: Phaser.GameObjects.Text;
-    }
-    | undefined;
+  let parts: WeatherParts | undefined;
 
   // View time: the view tick plus the frame time since it changed (capped below one tick, so it holds while paused).
   let tick = view.tick;
@@ -146,33 +106,10 @@ export function mountWeatherView(
   const pt: Particle = { x: 0, y: 0, dx: 0, dy: 0, r: 0, a: 0 };
   /** The grim textured particle layers (weather-particles-view.ts), on top of the Graphics streaks and grains below. */
   const wp = createWeatherParticles(arena);
-
-  const text = (px: number, stroke: number): Phaser.GameObjects.Text =>
-    hud.add
-      .text(0, 0, '', {
-        fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
-        resolution: resolutionOf(hud),
-      })
-      .setDepth(HUD_DEPTH)
-      .setVisible(false);
+  const { chipBox, badgeBox, statusChips, publish } = createHudBoxes(hud);
 
   /** The objects, made on the first frame the Hud runs. */
-  const made = (): NonNullable<typeof parts> => {
-    parts ??= {
-      sky: arena.add.graphics().setDepth(SKY_DEPTH),
-      fall: arena.add.graphics().setDepth(FALL_DEPTH),
-      badge: hud.add.graphics().setDepth(HUD_DEPTH),
-      // Up to 1.4x on a phone (as `phoneBoost` in boot/viewport.ts), so the label stays near 12 CSS px.
-      label: text(Math.round(LABEL_PX * Math.min(1.4, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)))), 5).setOrigin(0, 0),
-      call: text(CALL_PX, 5).setOrigin(0.5),
-      sbadge: hud.add.graphics().setDepth(HUD_DEPTH),
-      slabel: text(Math.round(LABEL_PX * 0.7), 4).setOrigin(0, 0),
-      bar: hud.add.graphics().setDepth(HUD_DEPTH),
-      // Up to 24 logical px so the chip reads at least 10.5 CSS px on a phone (QA r34: it was 9).
-      chip: text(Math.round(Math.min(24, Math.max(CHARGE_PX, 10.5 / ((coreDisplayWidth(hud) || 1280) / 1280)))), 4).setOrigin(0.5, 0).setVisible(true),
-    };
-    return parts;
-  };
+  const made = (): WeatherParts => (parts ??= makeParts(arena, hud));
 
   const fx = new WeatherFx(
     {
@@ -194,14 +131,8 @@ export function mountWeatherView(
     () => prefs().reduceMotion,
   );
 
-  /** A dark ash plate with a thin worn edge (a squared slab, not a rounded pill); opaque in high contrast. */
-  const plate = (g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void => {
-    g.fillStyle(0x0f0d0b, highContrast ? 0.9 : 0.68).fillRect(x, y, w, h);
-    g.lineStyle(1, highContrast ? 0xffffff : 0x4a4235, highContrast ? 1 : 0.7).strokeRect(x, y, w, h);
-  };
-
   /** The badge: a dark plate, the weather's glyph, its word and seconds, and the notched time bar under them. */
-  const drawBadge = (p: NonNullable<typeof parts>, kind: number, left: number): void => {
+  const drawBadge = (p: WeatherParts, kind: number, left: number): void => {
     const label = badgeLabel(kind, left);
     if (label !== drawn.label) p.label.setText(label).setVisible(true);
     const w = GLYPH + 8 + p.label.width;
@@ -218,44 +149,12 @@ export function mountWeatherView(
     drawn.badgeTop = badgeTop;
     drawn.label = label;
     drawn.fill = fill;
-    const h = p.label.height;
-    const color = highContrast ? (WEATHER_COLORS[kind - 1] ?? 0xffffff) : mute(WEATHER_COLORS[kind - 1] ?? 0xffffff, 0.55, 0.85);
     p.label.setPosition(x + GLYPH + 8, by0);
-    const g = p.badge.clear();
-    plate(g, x - 8, by0 - 4, w + 16, h + BAR_H + 12);
-    glyph(g, kind, x + GLYPH / 2, by0 + h / 2, color);
-    const by = by0 + h + 2;
-    g.fillStyle(0x000000, 0.8).fillRect(x, by, w, BAR_H);
-    g.fillStyle(color, 1).fillRect(x, by, fill, BAR_H);
-    g.lineStyle(highContrast ? 2 : 1, highContrast ? 0xffffff : 0x000000, 1).strokeRect(x, by, w, BAR_H);
-    for (let q = 1; q < NOTCHES; q++) g.lineBetween(x + (q * w) / NOTCHES, by, x + (q * w) / NOTCHES, by + BAR_H);
-  };
-
-  /** Boxes (HUD px) of the charge chip and the badge, published under CHIP_RECTS_KEY so call-outs (PARRY, BLOCK) stay clear of them (QA r109). */
-  const chipBox: { x: number; y: number; w: number; h: number } = { x: BADGE_X - CHARGE_BAR_W / 2 - 8, y: CHARGE_Y - 4, w: CHARGE_BAR_W + 16, h: 0 };
-  const badgeBox: { x: number; y: number; w: number; h: number } = { x: 0, y: BADGE_Y - 4, w: 0, h: 0 };
-  const boxes: HudRect[] = [];
-  /** The two teams' status chip rects (the Hud publishes them under the same key; slot 2 is ours). */
-  const chipsOf: HudRect[][] = [[], []];
-  const statusChips = (): readonly (readonly HudRect[])[] => {
-    const all = hud.registry.get(CHIP_RECTS_KEY) as HudRect[][] | undefined;
-    chipsOf[0] = all?.[0] ?? [];
-    chipsOf[1] = all?.[1] ?? [];
-    return chipsOf;
-  };
-  const publish = (chipShown: boolean, badgeShown: boolean, chipH: number): void => {
-    const reg = hud.registry;
-    let all = reg.get(CHIP_RECTS_KEY) as HudRect[][] | undefined;
-    if (!all) reg.set(CHIP_RECTS_KEY, (all = [[], []]));
-    chipBox.h = chipH + BAR_H + 12;
-    boxes.length = 0;
-    if (chipShown) boxes.push(chipBox);
-    if (badgeShown && badgeBox.w > 0) boxes.push(badgeBox);
-    all[2] = boxes;
+    paintBadge(p.badge.clear(), kind, WEATHER_COLORS[kind - 1] ?? 0xffffff, x, by0, w, p.label.height, fill, highContrast);
   };
 
   /** The charge chip: its text, then a plate, the bar (notched in quarters) and, ready, a blinking border. */
-  const drawCharge = (p: NonNullable<typeof parts>, pm: number, clock: number): void => {
+  const drawCharge = (p: WeatherParts, pm: number, clock: number): void => {
     const ready = pm >= WEATHER_CHARGE_FULL;
     const alpha = ready ? readyAlpha(clock, reduced) : 1;
     const chipTop = clearOfChips(statusChips(), chipBox.x, chipBox.x + chipBox.w, CHARGE_Y - 4, p.chip.height + BAR_H + 12);
@@ -269,19 +168,12 @@ export function mountWeatherView(
     if (label !== drawn.chargeText) p.chip.setText(label);
     drawn.chargeText = label;
     drawn.chargeFill = chargeFill(pm, CHARGE_BAR_W);
-    const x = BADGE_X - CHARGE_BAR_W / 2;
     p.chip.setPosition(BADGE_X, cy);
-    const by = cy + p.chip.height + 2;
-    const g = p.bar.clear();
-    plate(g, x - 8, cy - 4, CHARGE_BAR_W + 16, p.chip.height + BAR_H + 12);
-    g.fillStyle(0x000000, 0.8).fillRect(x, by, CHARGE_BAR_W, BAR_H);
-    g.fillStyle(ready ? 0xb39653 : 0x6f8796, 1).fillRect(x, by, drawn.chargeFill, BAR_H);
-    g.lineStyle(highContrast || ready ? 2 : 1, highContrast || ready ? 0xffffff : 0x000000, alpha).strokeRect(x, by, CHARGE_BAR_W, BAR_H);
-    for (let q = 1; q < 4; q++) g.lineBetween(x + (q * CHARGE_BAR_W) / 4, by, x + (q * CHARGE_BAR_W) / 4, by + BAR_H);
+    paintCharge(p.bar.clear(), cy, p.chip.height, drawn.chargeFill, ready, alpha, highContrast);
   };
 
   /** The ambient SKY badge: the cast badge's slot (the two never show together), a plate and its word. Speaks each change of sky. */
-  const drawSky = (p: NonNullable<typeof parts>, a: number, castActive: boolean): void => {
+  const drawSky = (p: WeatherParts, a: number, castActive: boolean): void => {
     const f = skyHud(ambientState(arena), castActive, reduced);
     if (f.line) say(f.line);
     const alpha = f.badge ? a * f.badge.alpha : 0;
@@ -300,18 +192,44 @@ export function mountWeatherView(
     p.slabel.setAlpha(alpha);
     sky.alpha = alpha;
     if (label !== sky.text) p.slabel.setText(label).setVisible(true);
-    const w = p.slabel.width + 16;
-    const x = BADGE_X + BADGE_SHIFT - w / 2;
-    badgeBox.x = x;
-    badgeBox.w = w;
-    badgeBox.h = p.slabel.height + 8;
-    const top = clearOfChips(statusChips(), x, x + w, BADGE_Y - 4, badgeBox.h);
-    badgeBox.y = top;
+    const { x, w, top } = layoutSkyBadge(badgeBox, statusChips(), p.slabel.width, p.slabel.height);
     if (label === sky.text && top === sky.top) return;
     sky.text = label;
     sky.top = top;
     p.slabel.setPosition(x + 8, top + 4);
-    plate(p.sbadge.clear(), x, top, w, p.slabel.height + 8);
+    plate(p.sbadge.clear(), x, top, w, p.slabel.height + 8, highContrast);
+  };
+
+  /** The called line, timed on the view tick, under the badge. */
+  const drawCall = (p: WeatherParts, clock: number, a: number): void => {
+    if (!p.call.visible) return;
+    const from = Math.max(callFrom, bannerUntil);
+    const c = progress(clock, from, CALL_TICKS);
+    drawn.scale = callScale(c, callReduced);
+    if (c >= 1) p.call.setVisible(false);
+    else p.call.setPosition(BADGE_X + BADGE_SHIFT, badgeBox.y + badgeBox.h + CALL_GAP + p.call.height / 2).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
+  };
+
+  /** The sky tint and the Graphics particles of `kind` (motion only: none with reduced motion). */
+  const drawWeather = (p: WeatherParts, kind: number, clock: number, left: number): void => {
+    drawBadge(p, kind, left);
+    drawn.kind = kind;
+    const tint = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
+    drawn.tint = tintAlpha(kind, clock - startedAt, left, reduced);
+    p.sky.clear().fillStyle(tint[0], drawn.tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+    // Particles are motion only: none with reduced motion (the tint, badge and line carry the information).
+    const fall = p.fall.clear();
+    const n = reduced ? 0 : Math.min(MAX_PARTICLES, PARTICLE_COUNTS[kind - 1] ?? 0);
+    const color = WEATHER_COLORS[kind - 1] ?? 0xffffff;
+    const fade = drawn.tint / tint[1];
+    wp.set(kind, reduced, arcadePlayfield().w);
+    wp.setFade(fade);
+    wp.setFrozen(emittersFrozen(sub, TICK_MS));
+    for (let i = 0; i < n; i++) {
+      particle(kind, i, clock, pt);
+      paintParticle(fall, kind, color, pt, fade);
+    }
+    drawn.particles = n;
   };
 
   function draw(_time: number, delta: number): void {
@@ -334,56 +252,18 @@ export function mountWeatherView(
     const kind = ar?.weather ?? 0;
     drawSky(p, a, kind !== 0);
     publish(shown > 0, (kind !== 0 && a > 0) || sky.text !== '', p.chip.height);
-    const left = ar?.weatherLeft ?? 0;
     drawCharge(p, ar?.weatherCharge[0] ?? 0, clock);
-    // The called line, timed on the view tick.
-    if (p.call.visible) {
-      const from = Math.max(callFrom, bannerUntil);
-      const c = progress(clock, from, CALL_TICKS);
-      drawn.scale = callScale(c, callReduced);
-      if (c >= 1) p.call.setVisible(false);
-      else p.call.setPosition(BADGE_X + BADGE_SHIFT, badgeBox.y + badgeBox.h + CALL_GAP + p.call.height / 2).setScale(drawn.scale).setAlpha(clock < from ? 0 : a * 0.85 * callAlpha(c));
+    drawCall(p, clock, a);
+    if (kind !== 0) {
+      drawWeather(p, kind, clock, ar?.weatherLeft ?? 0);
+    } else if (drawn.kind !== 0) {
+      p.sky.clear();
+      p.fall.clear();
+      p.badge.clear();
+      p.label.setVisible(false);
+      wp.set(0, reduced, 0);
+      Object.assign(drawn, { kind: 0, label: '', fill: -1, tint: 0, particles: 0 });
     }
-    if (kind === 0) {
-      if (drawn.kind !== 0) {
-        p.sky.clear();
-        p.fall.clear();
-        p.badge.clear();
-        p.label.setVisible(false);
-        wp.set(0, reduced, 0);
-        Object.assign(drawn, { kind: 0, label: '', fill: -1, tint: 0, particles: 0 });
-      }
-      return;
-    }
-    drawBadge(p, kind, left);
-    drawn.kind = kind;
-    const tint = SKY_TINTS[kind - 1] ?? SKY_TINTS[0];
-    drawn.tint = tintAlpha(kind, clock - startedAt, left, reduced);
-    p.sky.clear().fillStyle(tint[0], drawn.tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
-    // Particles are motion only: none with reduced motion (the tint, badge and line carry the information).
-    const fall = p.fall.clear();
-    const n = reduced ? 0 : Math.min(MAX_PARTICLES, PARTICLE_COUNTS[kind - 1] ?? 0);
-    const color = WEATHER_COLORS[kind - 1] ?? 0xffffff;
-    const fade = drawn.tint / tint[1];
-    wp.set(kind, reduced, arcadePlayfield().w);
-    wp.setFade(fade);
-    wp.setFrozen(emittersFrozen(sub, TICK_MS));
-    for (let i = 0; i < n; i++) {
-      particle(kind, i, clock, pt);
-      if (kind === 1) {
-        // No drawn sun ray: three hard-edged diagonal wedges read as a stray beam across the fire stage (QA r28). The warm sky tint, the
-        // badge and the ember/haze particle layer carry the sun; the ray paths stay in weather-fx for tests.
-        continue;
-      } else if (pt.r > 0) {
-        // A dark rim, then the grain or mote: readable on light and dark arenas alike.
-        fall.fillStyle(0x000000, pt.a * fade * 0.22).fillCircle(pt.x, pt.y, pt.r + 2);
-        fall.fillStyle(kind === 5 ? 0x3a1f66 : mute(color), pt.a * fade * 0.8).fillCircle(pt.x, pt.y, pt.r);
-      } else {
-        fall.lineStyle(4, 0x000000, pt.a * fade * 0.15).lineBetween(pt.x, pt.y, pt.x + pt.dx, pt.y + pt.dy);
-        fall.lineStyle(1.5, mute(color), pt.a * fade * 0.8).lineBetween(pt.x, pt.y, pt.x + pt.dx, pt.y + pt.dy);
-      }
-    }
-    drawn.particles = n;
   }
 
   const off = (): void => {
@@ -391,7 +271,7 @@ export function mountWeatherView(
     hud.events.off('shutdown', off).off('destroy', off);
     states.delete(arena);
     wp.destroy();
-    if (parts) for (const o of Object.values(parts)) o.destroy();
+    if (parts) for (const o of Object.values(parts) as { destroy: () => void }[]) o.destroy();
     parts = undefined;
   };
   arena.events.on('postupdate', draw);
@@ -417,48 +297,4 @@ export function mountWeatherView(
     fx.consume(events);
     then?.(events);
   };
-}
-
-const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
-
-/**
- * The weather's glyph in a GLYPH box centred on (x, y): a sun with rays, three rain drops, blown sand lines and grains,
- * three wind lines, an eclipsed sun (a dark disc in a bright ring). Shape, not colour, tells them apart.
- */
-function glyph(g: Phaser.GameObjects.Graphics, kind: number, x: number, y: number, color: number): void {
-  const r = GLYPH / 2;
-  switch (kind) {
-    case 1:
-      g.fillStyle(color, 1).fillCircle(x, y, r * 0.5);
-      g.lineStyle(3, color, 1);
-      for (let k = 0; k < 8; k++) {
-        const a = (k * Math.PI) / 4;
-        g.lineBetween(x + Math.cos(a) * r * 0.68, y + Math.sin(a) * r * 0.68, x + Math.cos(a) * r, y + Math.sin(a) * r);
-      }
-      break;
-    case 2:
-      g.fillStyle(color, 1);
-      for (const [dx, dy] of [[-0.55, -0.2], [0.05, 0.25], [0.6, -0.25]] as const) {
-        const cx = x + dx * r;
-        const cy = y + dy * r;
-        g.fillTriangle(cx, cy - r * 0.6, cx - r * 0.25, cy, cx + r * 0.25, cy).fillCircle(cx, cy, r * 0.25);
-      }
-      break;
-    case 3:
-      g.lineStyle(3, color, 1);
-      for (let k = -1; k <= 1; k++) g.lineBetween(x - r, y + k * r * 0.6, x + r * (0.4 - 0.3 * k), y + k * r * 0.6);
-      g.fillStyle(color, 1).fillCircle(x + r * 0.8, y - r * 0.3, 2).fillCircle(x + r * 0.9, y + r * 0.3, 2);
-      break;
-    case 4:
-      g.lineStyle(3, color, 1);
-      for (let k = -1; k <= 1; k++) {
-        const ly = y + k * r * 0.6;
-        g.lineBetween(x - r, ly, x + r * (0.7 - 0.25 * Math.abs(k)), ly);
-        g.strokeCircle(x + r * (0.7 - 0.25 * Math.abs(k)), ly - r * 0.2, r * 0.2);
-      }
-      break;
-    default:
-      g.fillStyle(color, 1).fillCircle(x, y, r);
-      g.fillStyle(0x10061e, 1).fillCircle(x + r * 0.15, y, r * 0.78);
-  }
 }
