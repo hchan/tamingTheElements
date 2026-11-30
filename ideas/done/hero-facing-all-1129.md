@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -41,3 +41,7 @@ Result: all 24 face their opponent on both sides; no new wrong hero, so no code 
 ## Ouroth (snake), what the real game shows
 
 Slug is `ouroth`. In play it is a dark scaled serpent in an S curve with a glowing orange head and lava seams, head toward the foe on both sides (correct). Problems seen: the lower body reads as one thick flat ring that does not clearly join the S curve above it; the head is small and bright against a soft dark body; between idle and attack frames there is almost no body change (the head stays level, a COIL label and a small hit box appear but the body does not rear or lunge); at P1 the body spills past the left edge of the arena frame, and as the foe the red target ring is much wider than the body. Full list for the art session is in `ouroth-art-fix-for-art-server.md`. No art was edited.
+
+Evidence 2026-11-29: audit found no wrong hero and no code change; `vitest run native-facing` passes 25/25 on main c6a87bb5b.
+
+Evidence 2026-11-29: audit found no wrong hero and no code change; `vitest run native-facing` passes 25/25 on main c6a87bb5b.
