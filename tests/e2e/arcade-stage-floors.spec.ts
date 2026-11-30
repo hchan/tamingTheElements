@@ -11,6 +11,8 @@ const CASES: ReadonlyArray<readonly [string, string, number]> = [['fire', 'sinda
 
 for (const [element, hero, stage] of CASES) {
   test(`Arcade ${element} stage draws its tile floor, patches and trap pads`, async ({ page }, info) => {
+    // Normal runs take 20-38 s (steps plus ~5 screenshots under SwiftShader); cold first runs on a loaded PC passed 60 s (2026-11-30).
+    test.slow();
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(hero);
