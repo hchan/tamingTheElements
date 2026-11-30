@@ -30,7 +30,7 @@ const LOOK: Readonly<Record<number, { c: number; g: number; w: number; a: number
 export const SLOW_PLATE = { fill: 0x7f9fa8, rim: 0xa3bfc6, tick: 0xc4d6da, glyph: 0xd4e2e5 } as const;
 
 /** Slow plate on a water floor: desaturated brass rim (contrasts with blue water) over a near-black underlay, pale half-opacity inner highlight, translucent brass fill, a dark outer outline, a baked inner shadow, ripple arcs (saturation stays under 0.6). */
-export const SLOW_WATER = { edge: 0x5a4a2c, under: 0x14100a, hi: 0xd8c9a0, fill: 0x8a7444, ripple: 0xc2ad78, outline: 0x1c1a16 } as const;
+export const SLOW_WATER = { edge: 0x5a4a2c, under: 0x14100a, hi: 0xd8c9a0, fill: 0x8a7444, ripple: 0xc2ad78, outline: 0x1c1a16, tick: 0x4a4030 } as const;
 
 export interface RingBody {
   readonly x: number;
@@ -240,6 +240,13 @@ function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number;
     add(arc(0, TAU, 28, 0.91, wb, 3).slice(0, 58), -1, SLOW_WATER.under, 0.3, 3, false, true);
     add(arc(Math.PI, TAU, 24, 0.99, wb, 4), -1, SLOW_WATER.hi, 0.3, 1.5);
     add(arc(0, Math.PI, 24, 0.99, wb, 4), 1, SLOW_WATER.hi, 0.38, 1.5);
+    // Shape cue for greyscale: 12 short dark ticks on the outer rim, 30 degrees apart.
+    for (let i = 0; i < 12; i++) {
+      const ang = (i * TAU) / 12 + 0.26;
+      const [x0, y0] = px(ang, 1.1);
+      const [x1, y1] = px(ang, 1.19);
+      add([x0, y0, x1, y1], ang, SLOW_WATER.tick, 0.85, 1.5);
+    }
     for (let i = 0; i < 3; i++) {
       const u = reduced ? i / 3 : (t * 0.004 + i / 3) % 1;
       const a0 = i * 2.1 + 0.4;

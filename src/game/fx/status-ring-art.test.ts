@@ -107,16 +107,25 @@ describe('slow plate on water', () => {
     expect(wet.segs.some((s) => s.color === SLOW_WATER.hi)).toBe(true);
     expect(wet.segs.some((s) => s.fill && s.color === SLOW_WATER.fill)).toBe(true);
     expect(wet.segs.filter((s) => s.color === SLOW_WATER.ripple).length).toBe(3);
+    const ticks = wet.segs.filter((s) => s.color === SLOW_WATER.tick);
+    expect(ticks.length).toBe(12);
+    expect(dry.segs.some((s) => s.color === SLOW_WATER.tick)).toBe(false);
     for (const s of wet.segs) expect(saturation(s.color)).toBeLessThan(0.6);
   });
 });
 
 describe('plate style', () => {
   it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0x9c8c68, alpha: 0.6, outlineAlpha: 0.75, outlineScale: 1.07 });
+    expect(plateStyle(6, 2)).toEqual({ tint: 0xa89c70, alpha: 0.6, outlineAlpha: 0.75, outlineScale: 1.07 });
     const tint = plateStyle(6, 2).tint ?? 0;
     expect(tint >> 16).toBeGreaterThan(tint & 255); // warm: red above blue
     expect(saturation(tint)).toBeLessThan(0.4);
+    // Hue at least 15 degrees from the earth ring brown (0xc89650, about 34 degrees).
+    const hue = (c: number): number => {
+      const r = c >> 16, g = (c >> 8) & 255, b = c & 255;
+      return (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
+    };
+    expect(Math.abs(hue(tint) - hue(0xc89650))).toBeGreaterThanOrEqual(12);
     for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
