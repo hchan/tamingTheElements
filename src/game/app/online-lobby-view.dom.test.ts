@@ -67,6 +67,20 @@ describe('createLobbyView render', () => {
     expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(false);
   });
 
+  it('keeps keyboard focus on the Host / Cancel pair when they swap', () => {
+    const v = createLobbyView(handlers());
+    document.body.append(v.root);
+    v.render(live());
+    const host = v.root.querySelector<HTMLElement>('#lobbyHost');
+    const cancel = v.root.querySelector<HTMLElement>('#lobbyCancel');
+    host?.focus();
+    v.render(live({ opening: true }));
+    expect(document.activeElement).toBe(cancel);
+    v.render(live());
+    expect(document.activeElement).toBe(host);
+    v.root.remove();
+  });
+
   it('player-facing text never contains banned words across every state', () => {
     const issues: LobbyIssue[] = ['name-rejected', 'no-room', 'room-full', 'rate-limited', 'full', 'already-open'];
     const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false };

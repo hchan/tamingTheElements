@@ -20,3 +20,7 @@ Not done:
 - Share code only for private games: the lobby panel (online-lobby-view.ts) shows no code at all today and `LobbyState.hosted` has no public/private flag; the private-room code UI (lobby-07) is not wired into a view yet. Blocked on that.
 - No `?lobbyDemo=1` flag exists on main, so no screenshot or Playwright spec was possible; add the flag first.
 - Stale-row styling (lobby-06) and focus order / Tab wrap.
+
+## Progress (2026-11-29, branch lobby-11-lobby-panel-polish-b)
+
+Done: focus handoff when Host and Cancel swap (a focused button that is hidden dropped focus to the page); dom test in online-lobby-view.dom.test.ts. Still open and blocked as listed above: share code for private games, `?lobbyDemo=1` plus Playwright spec, lobby-06 stale-row styling. Tab wrap across the whole page is not done.
