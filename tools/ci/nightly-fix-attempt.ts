@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { loadKnownRed } from './known-red';
 import {
   addsSkipMarkers, buildPrompt, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, claudeFailureFile, claudeFailureWhy, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, claudeArgs, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, scrub, deadlineReached, deadlineFor, extractFailures,
-  forbiddenTouched, FULL_RUN_MS, fullRunIncomplete, GATE_TIMEOUT_MS, judgeFullRun, landBlockers, mergeSubject, needsFullRun, noPushEnv, parseNulList, parseTriage,
+  forbiddenTouched, FULL_RUN_MS, fullRunIncomplete, GATE_TIMEOUT_MS, judgeFullRun, landBlockers, mergeSubject, needsFullRun, noPushEnv, originUrl, parseNulList, parseTriage,
   RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, slug, specPath, titlePassed, triage, verifyVerdict,
   type Failure, type FailureResult, type FixState, type FixStatus, type VerifyRound,
 } from './nightly-fix-logic';
@@ -298,7 +298,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
       continue;
     }
     // gate:commit on M (never gate:push), then a collateral full run if the diff leaves the re-run specs.
-    const g = sh(mergeWt, 'corepack', ['pnpm', 'gate:commit'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()), noPushEnv(d.env));
+    const g = sh(mergeWt, 'corepack', ['pnpm', 'gate:commit'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()), noPushEnv(d.env, originUrl(git(mergeWt, 'remote', 'get-url', 'origin'))));
     if (g.timedOut) {
       rounds.push(entry('skipped'));
       blockers.push(timeoutWhy('gate:commit'), 'nothing pushed, the fixes stay on a local branch');
