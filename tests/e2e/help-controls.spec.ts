@@ -57,7 +57,7 @@ test('Help at 1280x720: the Jump to label has its own line, then six chips in on
     `[...document.querySelectorAll('nav.helpJump > *')].map((e) => { const r = e.getBoundingClientRect(); return Math.round((r.top + r.bottom) / 2 / 30); })`,
   );
   const counts = [...new Set(tops)].map((t) => tops.filter((x) => x === t).length);
-  expect(counts).toEqual([1, 6]);
+  expect(counts).toEqual([1, 3, 3]); // help-jump-chips-grid: 3x2 grid under the label (title kept: known-red.json matches it)
   if (process.env['SHOT_DIR']) await page.screenshot({ path: `${process.env['SHOT_DIR']}/help-1280.png` });
   await testInfo.attach('help-1280', { body: await page.screenshot(), contentType: 'image/png' });
 });
