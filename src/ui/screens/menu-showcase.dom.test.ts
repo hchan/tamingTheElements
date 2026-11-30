@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mainMenuScreen } from './main-menu';
 import { mountShowcase, slotsFor } from './menu-showcase';
 
@@ -15,6 +15,18 @@ describe('menu showcase', () => {
     expect(slotsFor(844, 390)).toEqual(['ground', 'ground']);
     expect(slotsFor(1280, 720)).toEqual(['ground', 'ground']);
     expect(slotsFor(2560, 1440)).toEqual(['ground', 'ground', 'floater']);
+  });
+
+  it('a mount that resolves after the environment was torn down is a no-op instead of an unhandled ReferenceError', () => {
+    const host = document.createElement('div');
+    vi.stubGlobal('document', undefined);
+    try {
+      expect(() => {
+        mountShowcase(host)();
+      }).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('mounts an aria-hidden, unfocusable, text-free layer and leaves nothing behind', () => {
