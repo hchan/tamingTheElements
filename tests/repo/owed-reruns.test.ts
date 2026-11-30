@@ -13,7 +13,8 @@ describe('owed-reruns ledger', () => {
   });
   it('lists only owed entries and mark-done clears one', () => {
     const e = loadOwed(process.cwd());
-    const spec = e[0]!.spec;
+    const spec = e[0]?.spec ?? '';
+    expect(spec).not.toBe('');
     const after = markDone(e, spec);
     expect(listOwed(after).length).toBe(listOwed(e).length - 1);
     expect(listOwed(after).some((x) => x.spec === spec)).toBe(false);
