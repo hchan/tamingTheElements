@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { guardRemote, runScenario, schedule, setup, simRoot, SIM_MARKER } from '../../tools/ci/nightly-sim';
+import { gateRedProblems, guardRemote, runScenario, schedule, setup, simRoot, SIM_MARKER } from '../../tools/ci/nightly-sim';
 
 const g = (cwd: string, ...a: string[]): string => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -84,6 +84,31 @@ describe('nightly-sim', () => {
     expect(rep.remoteAfter).toBe(rep.remoteBefore);
     expect(rep.stages.map((s) => `${s.stage}:${s.verdict}`)).toEqual(['precheck:held', 'push:held', 'diagnose:held', 'fix:held']);
     expect(rep.stages.find((s) => s.stage === 'diagnose')?.evidence).toContain('needsFix true');
+  });
+
+  it('gate-red: e2e green but the stubbed gate fails, so nothing is pushed, the night explains itself, and diagnose asks for a builder', () => {
+    const clone = join(root, 'clone');
+    const rep = runScenario(root, 'gate-red', src, undefined, env());
+    expect(rep.remoteAfter).toBe(rep.remoteBefore);
+    expect(rep.stages.map((s) => `${s.stage}:${s.verdict}`)).toEqual(['precheck:held', 'push:held', 'diagnose:held', 'fix:held']);
+    expect(g(clone, 'show', '--stat', '--format=', 'HEAD')).toContain('tests/sim-injected-gate-red.mjs');
+    const ps = JSON.parse(readFileSync(join(clone, '.git', 'tte-gate', 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; blockers: string[]; gateTail: string[] };
+    expect(ps.pushed).toBe(false);
+    expect(ps.blockers).toContain('gate:commit failed on the tested commit');
+    expect(ps.gateTail.join('\n')).toContain('sim-injected-gate-red.mjs');
+    expect(existsSync(join(clone, '.git', 'tte-gate', 'nightly-push-gate.log'))).toBe(true);
+    const dx = rep.stages.find((s) => s.stage === 'diagnose')?.evidence ?? '';
+    expect(dx).toContain('needsFix true');
+    expect(dx).toMatch(/gate lines [1-9]/);
+    expect(rep.stages.find((s) => s.stage === 'fix')?.evidence).toContain('dry-run exit 0');
+  });
+
+  it('gate-red problems are reported when the blocker, gateTail or gate log is missing', () => {
+    const dir2 = join(dir, 'status');
+    mkdirSync(dir2);
+    expect(gateRedProblems({ blockers: [], gateTail: [] }, dir2)).toHaveLength(3);
+    writeFileSync(join(dir2, 'nightly-push-gate.log'), 'x');
+    expect(gateRedProblems({ blockers: ['gate:commit failed on the tested commit'], gateTail: ['l'] }, dir2)).toEqual([]);
   });
 
   it('schedule prints three expressions and no URL', () => {

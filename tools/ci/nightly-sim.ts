@@ -2,9 +2,9 @@
  * Nightly chain rehearsal (`corepack pnpm exec tsx tools/ci/nightly-sim.ts <setup|run|schedule>`), never touching origin:
  *   setup [--src <repo>]        a scratch bare repo plus a scratch clone of local main under <repo>/.scratch/nightly-sim/ (TTE_NIGHTLY_SIM_ROOT
  *                               overrides; setup only deletes an absent, empty or marker-bearing root); the clone's origin is the scratch bare repo, whose main starts one commit behind.
- *   run <clean|red> [--stage s] the real stages against the clone: precheck (23:00), push (02:00, `pushCleanNight`), diagnose (05:00
+ *   run <clean|red|gate-red> [--stage s] the real stages against the clone: precheck (23:00), push (02:00, `pushCleanNight`), diagnose (05:00
  *                               `diagnose`), fix (the fix loop in dry-run form). `red` commits one failing test in the CLONE and records a
- *                               new red. Prints a stage table, writes report-<scenario>.json next to the clone.
+ *                               new red; `gate-red` keeps e2e green but commits `tests/sim-injected-gate-red.mjs` (exit 1) so the stubbed 02:00 gate:commit fails. Prints a stage table, writes report-<scenario>.json next to the clone.
  *   schedule                    prints three one-time cron expressions (not installed; the coordinator CronCreates them).
  * The real job has no scratch-remote mode and gains none: the sim calls the same library function with deps pointing at the clone, and its
  * `run` wrapper allows `git push` only when `guardRemote` passes (env TTE_NIGHTLY_SIM_REMOTE equals the clone's origin, which is the scratch
@@ -19,10 +19,10 @@ import { claudeCheckStep, fixDryRunStep } from './nightly-collect-precheck';
 import { diagnose, type StatusLite } from './nightly-diagnose';
 import { fix } from './nightly-fix';
 import type { FixDeps } from './nightly-fix-types';
-import { pushCleanNight, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { gateLogPath, pushCleanNight, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import type { NightlyStatus } from './nightly-status';
 
-export type Scenario = 'clean' | 'red';
+export type Scenario = 'clean' | 'red' | 'gate-red';
 export type Verdict = 'held' | 'broke' | 'not-reached';
 export interface StageResult { readonly stage: string; readonly verdict: Verdict; readonly evidence: string }
 export interface SimReport {
@@ -98,11 +98,32 @@ export function readsPcGate(toolsDir: string): Record<string, boolean> {
   return Object.fromEntries(files.map((f) => [f, existsSync(join(toolsDir, f)) && PC_GATE.test(readFileSync(join(toolsDir, f), 'utf8'))]));
 }
 
-const simStatus = (scenario: Scenario, sha: string, at: string): NightlyStatus => ({
-  schema: 1, state: scenario === 'clean' ? 'pass' : 'red', sha, rawId: 'sim', startedAt: at, finishedAt: at, exit: scenario === 'clean' ? 0 : 1, ranOn: 'sim-scratch',
-  failed: scenario === 'clean' ? [] : [{ file: 'tests/sim-injected.test.mjs', title: 'sim injected failure' }], flaky: [],
-  unrecorded: scenario === 'clean' ? [] : [{ file: 'tests/sim-injected.test.mjs', title: 'sim injected failure' }], reason: scenario === 'clean' ? 'sim green' : 'sim injected red',
-});
+const simStatus = (scenario: Scenario, sha: string, at: string): NightlyStatus => {
+  const green = scenario !== 'red'; // gate-red: the e2e run is green, only the gate fails
+  const failed = green ? [] : [{ file: 'tests/sim-injected.test.mjs', title: 'sim injected failure' }];
+  return { schema: 1, state: green ? 'pass' : 'red', sha, rawId: 'sim', startedAt: at, finishedAt: at, exit: green ? 0 : 1, ranOn: 'sim-scratch', failed, flaky: [], unrecorded: failed, reason: green ? 'sim green' : 'sim injected red' };
+};
+
+const INJECTED: Readonly<Partial<Record<Scenario, string>>> = { red: 'sim-injected.test.mjs', 'gate-red': 'sim-injected-gate-red.mjs' };
+
+/** Commits the scenario's failing test in the scratch clone (red, gate-red); the stub gate runs `tests/sim-injected*.mjs`. */
+function injectFailure(clone: string, scenario: Scenario): void {
+  const name = INJECTED[scenario];
+  if (!name || existsSync(join(clone, 'tests', name))) return;
+  mkdirSync(join(clone, 'tests'), { recursive: true });
+  writeFileSync(join(clone, 'tests', name), 'process.exit(1); // sim: deliberately failing test (scratch clone only)\n');
+  git(clone, 'add', `tests/${name}`);
+  git(clone, 'commit', '--quiet', '-m', 'sim: inject failing test');
+}
+
+/** The gate-red push expectations: blocker text, gateTail, gate log file. Returns the problems found (empty when all hold). */
+export function gateRedProblems(ps: { blockers?: readonly string[]; gateTail?: readonly string[] } | undefined, statusDir: string): string[] {
+  const out: string[] = [];
+  if (!(ps?.blockers ?? []).includes('gate:commit failed on the tested commit')) out.push('blocker "gate:commit failed on the tested commit" missing');
+  if (!(ps?.gateTail ?? []).length) out.push('gateTail missing');
+  if (!existsSync(gateLogPath(statusDir))) out.push('nightly-push-gate.log missing');
+  return out;
+}
 
 interface Ctx { readonly clone: string; readonly statusDir: string; readonly env: Record<string, string>; readonly sim: Date; readonly pushes: string[][]; readonly stubbed: string[] }
 
@@ -136,12 +157,7 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
   const statusDir = join(clone, '.git', 'tte-gate');
   const sim = new Date();
   sim.setHours(2, 0, 0, 0);
-  if (scenario === 'red' && !existsSync(join(clone, 'tests', 'sim-injected.test.mjs'))) {
-    mkdirSync(join(clone, 'tests'), { recursive: true });
-    writeFileSync(join(clone, 'tests', 'sim-injected.test.mjs'), 'process.exit(1); // sim: deliberately failing test (scratch clone only)\n');
-    git(clone, 'add', 'tests/sim-injected.test.mjs');
-    git(clone, 'commit', '--quiet', '-m', 'sim: inject failing test');
-  }
+  injectFailure(clone, scenario);
   const sha = git(clone, 'rev-parse', 'HEAD').out;
   const head = (): string => git(bare, 'rev-parse', 'main').out;
   const remoteBefore = head();
@@ -169,8 +185,9 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
     else recordEarlyExit(d, sha, 'sim: new red, no clean run to push', '1970-01-01T00:00:00.000Z');
     const ps = readPushStatus(statusDir);
     const advanced = head() === sha;
-    const ok = scenario === 'clean' ? advanced && ps?.pushed === true : !advanced && ps?.pushed === false;
-    return { stage: 'push', verdict: ok ? 'held' : 'broke', evidence: `route ${route}; exit ${String(code)}; remote head ${remoteBefore.slice(0, 7)} -> ${head().slice(0, 7)}; pushes ${String(c.pushes.length)}; reason: ${ps?.reason ?? 'none'}` };
+    const problems = scenario === 'gate-red' ? gateRedProblems(ps, statusDir) : [];
+    const ok = scenario === 'clean' ? advanced && ps?.pushed === true : !advanced && ps?.pushed === false && problems.length === 0;
+    return { stage: 'push', verdict: ok ? 'held' : 'broke', evidence: `route ${route}; exit ${String(code)}; remote head ${remoteBefore.slice(0, 7)} -> ${head().slice(0, 7)}; pushes ${String(c.pushes.length)}; reason: ${ps?.reason ?? 'none'}${problems.length ? `; PROBLEMS: ${problems.join(', ')}` : ''}` };
   });
   attempt('diagnose', () => {
     const lite = (f: string): StatusLite | undefined => { try { return JSON.parse(readFileSync(join(statusDir, f), 'utf8')) as StatusLite; } catch { return undefined; } };
@@ -178,8 +195,10 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
     const morning = new Date(sim);
     morning.setHours(5, 30, 0, 0);
     const dx = diagnose({ now: morning, ...(push ? { push } : {}), mainAhead: Number(git(clone, 'rev-list', '--count', 'origin/main..main').out) > 0, logPath: 'sim' });
-    const want20 = scenario === 'red';
-    return { stage: 'diagnose', verdict: dx.needsFix === want20 ? 'held' : 'broke', evidence: `needsFix ${String(dx.needsFix)} (exit ${dx.needsFix ? '20' : '0'}); expected ${want20 ? '20' : '0'}; cause: ${dx.cause || 'none'}` };
+    const want20 = scenario !== 'clean';
+    const gateLines = dx.brief.split('\n').filter((l) => l.trim().startsWith('gate: ')).length;
+    const okGate = scenario !== 'gate-red' || gateLines > 0;
+    return { stage: 'diagnose', verdict: dx.needsFix === want20 && okGate ? 'held' : 'broke', evidence: `gate lines ${String(gateLines)}; ` + `needsFix ${String(dx.needsFix)} (exit ${dx.needsFix ? '20' : '0'}); expected ${want20 ? '20' : '0'}; cause: ${dx.cause || 'none'}` };
   });
   attempt('fix', () => {
     const n0 = log.length;
@@ -220,7 +239,7 @@ export function main(argv: readonly string[]): number {
     process.stdout.write('nightly-sim: scratch bare repo and clone ready\n');
     return 0;
   }
-  if (cmd === 'run' && (a === 'clean' || a === 'red')) {
+  if (cmd === 'run' && (a === 'clean' || a === 'red' || a === 'gate-red')) {
     const i = argv.indexOf('--stage');
     const rep = runScenario(root, a, repoRoot, i >= 0 ? argv[i + 1] : undefined, { ...process.env, TTE_NIGHTLY_SIM_REMOTE: join(root, 'origin.git') });
     writeFileSync(join(root, `report-${a}.json`), `${JSON.stringify(rep, null, 2)}\n`);
@@ -231,7 +250,7 @@ export function main(argv: readonly string[]): number {
     process.stdout.write(`${schedule(new Date()).join('\n')}\n(printed only; nothing installed)\n`);
     return 0;
   }
-  process.stderr.write('usage: nightly-sim.ts setup [--src repo] | run <clean|red> [--stage precheck|push|diagnose|fix] | schedule\n');
+  process.stderr.write('usage: nightly-sim.ts setup [--src repo] | run <clean|red|gate-red> [--stage precheck|push|diagnose|fix] | schedule\n');
   return 2;
 }
 
