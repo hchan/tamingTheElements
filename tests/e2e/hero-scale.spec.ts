@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Hero size on screen (qa-hero-scale-small): at the framing the pan camera settles on, a normal hero fills a fighting-game share
 // of the picture height. Measured from the hook (sim box height x display scale x camera zoom) against the arena height.
@@ -11,10 +12,10 @@ for (const [w, h] of [[1280, 720], [1920, 1080]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(91)`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 800, 380, 0); a.place(foe.id, 1000, 380, 4); })()`);
-    await expect.poll(async () => page.evaluate<number>(`window.__TTE__.arena.camera().then((c) => c.camZoom)`), { timeout: 10_000 }).toBeGreaterThan(0.9);
+    await expect.poll(async () => page.evaluate<number>(`window.__TTE__.arena.camera().then((c) => c.camZoom)`), { timeout: 10_000, message: 'camera zooms in on the placed fighters' }).toBeGreaterThan(0.9);
     const frac = await page.evaluate<number>(`window.__TTE__.arena.camera().then((c) => (80 * 2 * c.zoom) / 720)`);
     if (SHOT_DIR !== undefined) await page.screenshot({ path: `${SHOT_DIR}/hero-${String(w)}.png` });
     expect(frac).toBeGreaterThanOrEqual(0.18);
@@ -30,7 +31,7 @@ for (const [name, meX, meDir, foeX, foeDir] of [['left', 0, 0, 200, 4], ['right'
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(91)`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, ${String(meX)}, 380, ${String(meDir)}); a.place(foe.id, ${String(foeX)}, 380, ${String(foeDir)}); })()`);
     // The whole loop runs inside the page (one round trip): under load a SwiftShader frame takes ~100 ms, so the old 4 round

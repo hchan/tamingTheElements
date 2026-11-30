@@ -163,7 +163,7 @@
   },
   "cinematic-teardown.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
@@ -258,8 +258,8 @@
     "expects": 11
   },
   "hero-scale.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
@@ -343,7 +343,7 @@
   },
   "match-end.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 19
   },
@@ -468,8 +468,8 @@
     "expects": 7
   },
   "sfx-wiring.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },

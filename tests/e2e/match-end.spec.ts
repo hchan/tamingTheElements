@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters } from './parity/helpers';
-import { waitFor } from './support/wait';
+import { START, characters } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // The Versus match-end beat (QA r90 P2): winner portrait and name, the result word, the stat chip and the buttons, reachable at
 // desktop size (1280x720). Reaches the results with two forced super KOs (as arcade.spec does); `manual=1` holds the arena.
@@ -27,7 +27,7 @@ async function fightTo(page: Page, size: { width: number; height: number }): Pro
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
 }
 
@@ -73,7 +73,7 @@ async function fightLocal(page: Page, size: { width: number; height: number }): 
   await page.getByLabel('Player 1 hero 1').selectOption('sindarosa');
   await page.getByLabel('Player 2 hero 1').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
 }
 
@@ -127,7 +127,7 @@ for (const size of SIZES) {
     await page.getByLabel('Your race').selectOption('sindarosa');
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     await koFoe(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
