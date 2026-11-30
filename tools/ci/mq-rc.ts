@@ -2,8 +2,8 @@
  * The one return-code table for `merge:queue` and the serial runner log (tools/ci/mq-runner.ts). Each number has exactly one
  * meaning; `rcMeaning` (mq-wait-pure), the runner's resolve-brief reasons (mq-runner-pure) and the exit constants in
  * merge-queue.ts, merge-queue-pure.ts, mq-markers.ts and mq-runner-pure.ts all read from here. No imports: keep it a leaf.
- * Not covered: mq-add.ts's own pre-queue refusals (EXIT_SCRATCH 2, EXIT_NO_COMMITS 3, EXIT_LINT 4, EXIT_NOTE_ONLY 5, EXIT_DUPLICATE 6
- * overlap 2-6 by number but are printed by mq-add itself, never read from the runner log; 64+ are its own too) and 124/125 (mq-wait-pure.ts).
+ * mq-add.ts's own pre-queue refusals live below as MQ_ADD_* (64 and up, never overlapping this table; tests/repo/mq-add-rc-collision.test.ts).
+ * Not covered: 124/125 (mq-wait-pure.ts).
  */
 export const EXIT_MERGED = 0;
 export const EXIT_USAGE_RC = 2;
@@ -39,3 +39,29 @@ export const RC_TABLE: readonly RcEntry[] = [
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);
+
+/**
+ * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-12)
+ * or the wait codes 124/125; before 2026-11-30 they were 2-6 and clashed with the runner's conflict/markers/merge-lock codes.
+ */
+export const MQ_ADD_USAGE = 64;
+export const MQ_ADD_HEAD_NOT_MAIN = 65;
+export const MQ_ADD_IDENTICAL = 66;
+export const MQ_ADD_IDEAS_CHECK = 67;
+export const MQ_ADD_SCRATCH = 68;
+export const MQ_ADD_NO_COMMITS = 69;
+export const MQ_ADD_LINT = 70;
+export const MQ_ADD_NOTE_ONLY = 71;
+export const MQ_ADD_DUPLICATE = 72;
+
+export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
+  { code: MQ_ADD_USAGE, name: 'MQ_ADD_USAGE' },
+  { code: MQ_ADD_HEAD_NOT_MAIN, name: 'MQ_ADD_HEAD_NOT_MAIN' },
+  { code: MQ_ADD_IDENTICAL, name: 'MQ_ADD_IDENTICAL' },
+  { code: MQ_ADD_IDEAS_CHECK, name: 'MQ_ADD_IDEAS_CHECK' },
+  { code: MQ_ADD_SCRATCH, name: 'MQ_ADD_SCRATCH' },
+  { code: MQ_ADD_NO_COMMITS, name: 'MQ_ADD_NO_COMMITS' },
+  { code: MQ_ADD_LINT, name: 'MQ_ADD_LINT' },
+  { code: MQ_ADD_NOTE_ONLY, name: 'MQ_ADD_NOTE_ONLY' },
+  { code: MQ_ADD_DUPLICATE, name: 'MQ_ADD_DUPLICATE' },
+];

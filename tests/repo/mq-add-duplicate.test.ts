@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mqAdd, overlappingTests, parseMqArgs, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+import { EXIT_DUPLICATE, mqAdd, overlappingTests, parseMqArgs, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
 const mk = (extra: Partial<MqDeps>, diff: string[] = ['tests/repo/a.test.ts']): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
@@ -9,15 +9,15 @@ const mk = (extra: Partial<MqDeps>, diff: string[] = ['tests/repo/a.test.ts']): 
 const args = (argv: string[]): MqAddArgs => parseMqArgs(argv) as MqAddArgs;
 
 describe('mq-add duplicate guards', () => {
-  it('refuses an already-merged slug with rc 6', () => {
+  it('refuses an already-merged slug with rc 72', () => {
     const { d, calls, out } = mk({ slugMerged: (s) => s === 'foo' });
-    expect(mqAdd(args(['worktree-foo', 's']), d)).toBe(6);
+    expect(mqAdd(args(['worktree-foo', 's']), d)).toBe(EXIT_DUPLICATE);
     expect(calls).toEqual([]);
     expect(out[0]).toContain('already merged');
   });
   it('refuses overlapping test files with another queued branch', () => {
     const { d, calls, out } = mk({ queuedOthers: () => [{ branch: 'other', files: ['tests/repo/a.test.ts'] }] });
-    expect(mqAdd(args(['worktree-foo', 's']), d)).toBe(6);
+    expect(mqAdd(args(['worktree-foo', 's']), d)).toBe(EXIT_DUPLICATE);
     expect(calls).toEqual([]);
     expect(out[0]).toContain('overlap queued other');
   });
