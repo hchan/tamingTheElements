@@ -14,14 +14,14 @@ export interface HaloStyle {
   readonly h: number;
 }
 
-const glow = (color: number): HaloStyle => ({ color, add: true, cy: 0.55, w: 2.1, h: 1.6 });
+const glow = (color: number, w = 2.1, h = 1.6): HaloStyle => ({ color, add: true, cy: 0.55, w, h });
 
 export const HALO_STYLE: Readonly<Record<string, HaloStyle>> = {
-  fire: glow(0xff8a2c),
+  fire: glow(0xffa040, 2.9, 2.2),
   air: glow(0xa8d0ff),
-  water: glow(0x3f8cff),
+  water: glow(0x6ab4ff, 3.0, 2.3),
   void: glow(0x9a6bff),
-  earth: { color: 0x6b5233, add: false, cy: 0.96, w: 2.1, h: 0.35 },
+  earth: { color: 0xa88858, add: false, cy: 0.92, w: 2.6, h: 0.7 },
 };
 
 const FALLBACK: HaloStyle = glow(0xffffff);
