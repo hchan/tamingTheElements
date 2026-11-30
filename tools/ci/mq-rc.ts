@@ -65,3 +65,14 @@ export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
   { code: MQ_ADD_NOTE_ONLY, name: 'MQ_ADD_NOTE_ONLY' },
   { code: MQ_ADD_DUPLICATE, name: 'MQ_ADD_DUPLICATE' },
 ];
+
+/**
+ * Gate-level codes outside the runner table (cpu-slot.ts owns 75 timeout and 76 cancelled). 77: the cpu-slot targeted fallback
+ * passed while TTE_REQUIRE_FULL_GATE=1 (merge:queue, builder briefs): NOT a full gate:commit, so never a pass.
+ */
+export const GATE_CPU_FALLBACK_NOT_FULL = 77;
+export const GATE_CODES: readonly { code: number; name: string }[] = [
+  { code: 75, name: 'EXIT_CPU_SLOT_TIMEOUT' },
+  { code: 76, name: 'EXIT_CPU_SLOT_CANCELLED' },
+  { code: GATE_CPU_FALLBACK_NOT_FULL, name: 'GATE_CPU_FALLBACK_NOT_FULL' },
+];

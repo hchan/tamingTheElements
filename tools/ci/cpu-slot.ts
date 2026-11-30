@@ -3,13 +3,14 @@
  * locks (gate-locks.ts) under <git common dir>/tte-cpu-slots, waits while all are held or load1 is above the cap, then runs
  * the command with TTE_CPU_SLOT_HELD=1 so nested wrappers pass through. TTE_CPU_SLOTS=0, CI, TTE_CPU_SLOT_SKIP=1 (unattended nightly/PC gates) and an ancestor-held slot are
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
- * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). Wait timeout (3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
+ * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand } from './browser-slot';
+import { GATE_CPU_FALLBACK_NOT_FULL } from './mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
 export const EXIT_CPU_SLOT_TIMEOUT = 75;
@@ -20,6 +21,8 @@ export const CPU_POLL_MS = 10_000;
 export const CPU_WAIT_TIMEOUT_MS = 30 * 60_000;
 /** Max wait while load1 is above the cap: then run the manual fallback instead of stalling (gate-commit-cpu-slot-fast-fail). */
 export const CPU_LOAD_WAIT_MS = 3 * 60_000;
+/** Max load-over-cap wait for gate:commit in a builder worktree before any fallback (cpu-slot-fallback-not-a-gate). */
+export const CPU_BUILDER_LOAD_WAIT_MS = 25 * 60_000;
 type Env = Record<string, string | undefined>;
 
 /**
@@ -34,6 +37,13 @@ export function loadWaitDefault(cmd: readonly string[], cwd: string, env: Env): 
   if (env['TTE_CPU_SLOT_QUEUE'] === '1') return false;
   const c = cmd.join(' ');
   return /gate\.ts commit(\s|$)/.test(c) && /[\\/]\.claude[\\/]worktrees[\\/]/.test(cwd);
+}
+
+/** Load wait cap: long when loadWaitDefault says a builder-worktree gate:commit waits, else the short CPU_LOAD_WAIT_MS. */
+export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): number {
+  const c = cmd.join(' ');
+  const builder = env['TTE_CPU_LOAD_WAIT'] !== '0' && env['TTE_CPU_SLOT_QUEUE'] !== '1' && /gate\.ts commit(\s|$)/.test(c) && /[\\/]\.claude[\\/]worktrees[\\/]/.test(cwd);
+  return builder ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
 }
 
 /** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
@@ -206,7 +216,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
-    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? CPU_LOAD_WAIT_MS),
+    loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (m) => process.stderr.write(m + '\n'),
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
@@ -222,6 +232,8 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
     // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
     if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
+    // TTE_REQUIRE_FULL_GATE=1 (merge:queue, builder briefs): a fallback pass is never a pass, so it gets its own nonzero code.
+    if (code === 0 && env['TTE_REQUIRE_FULL_GATE'] === '1') return GATE_CPU_FALLBACK_NOT_FULL;
     return code;
   }
   const rel = (): void => { releaseLock({ root }, name); };
