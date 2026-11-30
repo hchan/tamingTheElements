@@ -4,8 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
-import { nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { classedCandidates, nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
+import { hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
@@ -31,6 +31,23 @@ describe('pool:check --next', () => {
   it('returns undefined for an empty or fully blocked list', () => {
     expect(pickNext([], () => 0)).toBeUndefined();
     expect(pickNext(parseReady(READY), () => 11)).toBeUndefined();
+  });
+});
+
+describe('done twins', () => {
+  it('matches the same slug or a whole-segment prefix variant, not unrelated slugs', () => {
+    const done = new Set(['verify-arcade-pan-scrollx', 'a-b']);
+    expect(hasDoneTwin('verify-arcade-pan-scrollx-minus-320', done)).toBe(true);
+    expect(hasDoneTwin('a-b', done)).toBe(true);
+    expect(hasDoneTwin('a-b-c', done)).toBe(false);
+    expect(hasDoneTwin('verify-arcade-pan-scroll', done)).toBe(false);
+  });
+  it('classedCandidates hides a brainstorm idea whose done twin exists', () => {
+    for (const d of ['brainstorm', 'done']) mkdirSync(join(root, 'ideas', d), { recursive: true });
+    writeFileSync(join(root, 'ideas/brainstorm/fix-the-thing-minus-1.md'), '# x\n');
+    writeFileSync(join(root, 'ideas/brainstorm/other-idea.md'), '# y\n');
+    writeFileSync(join(root, 'ideas/done/fix-the-thing.md'), '# x\n');
+    expect(classedCandidates(root, new Map(), false).map((c) => c.slug)).toEqual(['other-idea']);
   });
 });
 
