@@ -3,6 +3,8 @@
  * Not the real sim: a fight is a weighted coin flip, not a 50 Hz match. Run: `pnpm exec tsx tools/sim/board-paper.ts [games]`.
  * Own tiny seeded PRNG (this file is outside src/core, so the determinism ESLint rules do not apply, but runs are repeatable).
  */
+import { pathToFileURL } from 'node:url';
+
 type El = 'fire' | 'air' | 'earth' | 'water' | 'void';
 interface Hero {
   name: string;
@@ -12,7 +14,7 @@ interface Hero {
 }
 const H = (name: string, el: Hero['el'], hp: number, speed: number): Hero => ({ name, el, hp, speed });
 // The 24 playable heroes (src/core/data/characters.ts, 6 per element; maxHealth and speed copied).
-const ROSTER: Hero[] = [
+export const ROSTER: Hero[] = [
   H('fiara', 'fire', 130, 7), H('lavax', 'fire', 100, 6), H('sindarosa', 'fire', 100, 7),
   H('kindrel', 'fire', 85, 8), H('brazgor', 'fire', 150, 5), H('ouroth', 'fire', 130, 6),
   H('curomo', 'water', 100, 6), H('ishimi', 'water', 100, 7), H('morblass', 'water', 100, 7),
@@ -168,6 +170,7 @@ function game(): Result {
   return res;
 }
 
+function main(): void {
 const games = Number(process.argv[2] ?? 2000);
 let w0 = 0, w1 = 0, dr = 0, wipe = 0, nex = 0, tmo = 0, rounds = 0, fights = 0;
 const ew: Record<string, number> = {}, ef: Record<string, number> = {};
@@ -186,3 +189,7 @@ console.log(`games ${games}: first mover ${pct(w0)}, second ${pct(w1)}, tie ${pc
 console.log(`ends: wipe ${pct(wipe)}, nexus ${pct(nex)}, round cap ${pct(tmo)}`);
 console.log(`rounds mean ${(rounds / games).toFixed(1)}, median ${lens[Math.floor(games / 2)]}, p90 ${lens[Math.floor(games * 0.9)]}; fights/game ${(fights / games).toFixed(1)}`);
 for (const e of ['fire', 'water', 'air', 'earth']) console.log(`  ${e} fight win rate ${(((ew[e] ?? 0) / (ef[e] ?? 1)) * 100).toFixed(1)}%`);
+}
+
+// Only run the simulation when executed directly, so tests can import ROSTER.
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();
