@@ -66,11 +66,11 @@ describe('disk-guard-90pct.sh', () => {
     });
   };
 
-  it('does nothing at or below 90 percent', () => {
+  it('does nothing below 90 percent', () => {
     const { dir, repo, wt, git } = fixture();
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
-      expect(run(dir, repo, 90)).toBe('');
+      expect(run(dir, repo, 89)).toBe('');
       expect(existsSync(wt('agent-m'))).toBe(true);
       expect(existsSync(join(dir, 'tick.txt'))).toBe(false);
     } finally {
@@ -78,11 +78,11 @@ describe('disk-guard-90pct.sh', () => {
     }
   });
 
-  it('removes merged worktrees then runs the tick above 90 percent', () => {
+  it('removes merged worktrees then runs the tick at or above 90 percent', () => {
     const { dir, repo, wt, git } = fixture();
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
-      run(dir, repo, 91);
+      run(dir, repo, 90);
       expect(existsSync(wt('agent-m'))).toBe(false);
       expect(existsSync(join(dir, 'tick.txt'))).toBe(true);
     } finally {
