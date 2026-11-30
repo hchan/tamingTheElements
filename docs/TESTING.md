@@ -356,6 +356,8 @@ The interactive form of "Fix means verified on main" (CLAUDE.md). Run every step
 
 ## Optimistic CI and the PC gate
 
+Owed reruns (`tools/ci/owed-reruns.json`): never hand-edit the file (a trailing comma broke `tests/repo/owed-reruns.test.ts`). Clear an entry with `corepack pnpm exec tsx tools/ci/owed-reruns.ts mark-done "<spec>"` or delete it with `... remove "<spec>"`; both rewrite via `JSON.stringify`.
+
 With the opt-in switches in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md), builders run `pnpm check:builder` (targeted, load-capped) and `merge:queue`
 may use a cheap post-merge check for safe diffs; `pnpm pc:gate` runs `gate:commit` on main every ~30 minutes on the PC (quiet 22:30-07:00)
 and risk paths (src/core, goldens, balance, config, package.json) always get the full gate. Off by default.
