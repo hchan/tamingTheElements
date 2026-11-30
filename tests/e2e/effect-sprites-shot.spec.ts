@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Painted effect sprites (looping projectile strip and element impact) in a real headless browser: a projectile in flight and
 // the frame just after its hit render without page errors. Screenshots go to the test output dir for a visual check.
@@ -8,7 +8,7 @@ test('effect sprites: projectile in flight and impact render without page errors
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/?ff=arenaDemo&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const foe = await page.evaluate<number>(`(() => {
     const a = window.__TTE__.arena;
     const [me, foe] = a.characters();

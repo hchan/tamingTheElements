@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Element hit marks (QA r47/r48/r49): the contact mark on a hit and the super burst are tinted and shaped per element.
 // Screenshots go to HIT_SPARK_OUT when set (else the test output dir). Page-side code is passed as strings (no DOM lib).
@@ -11,7 +12,7 @@ const frames = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) 
 async function open(page: Page, hero: string): Promise<void> {
   await page.goto(`/?ff=arenaDemo,arcade&manual=1&seed=7&p1=${hero}`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
@@ -83,7 +84,7 @@ for (const reduced of [false, true]) {
         // The super view is a lazy chunk, so the burst appears a few frames after the cut-in starts.
         const burstOf = (): Promise<{ element: string } | undefined> => page.evaluate('window.__TTE__.arena.superBurst()');
                 await expect
-          .poll(async () => (await burstOf())?.element, { timeout: 20_000 })
+          .poll(async () => (await burstOf())?.element, { timeout: 20_000, message: 'hit burst carries the attacker element' })
           .toBe(element);
         const sup = await page.locator('#game canvas').screenshot({ path: shotPath(`super-${element}-${tag}`, info.outputPath('super.png')) });
         expect(sup.length).toBeGreaterThan(2000);

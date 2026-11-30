@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Redrawn map effect strips (tools/assets/fx-gen/batch-e-map.py): a real headless match with Cyclonius casting Tornado
 // (primary) loads the generated img/fx/tornado.png instead of the legacy img/map/tornado.png, draws it without page errors,
@@ -12,7 +12,7 @@ test('Tornado is drawn from the redrawn fx strip, not the legacy map PNG', async
   page.on('response', (r) => { if (/\/img\/(fx|map)\/tornado\.png/.test(r.url())) loaded.push(`${String(r.status())} ${r.url().replace(/^.*\/assets\//, '')}`); });
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=cyclonius');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     const [me, foe] = a.characters();
@@ -39,7 +39,7 @@ for (const [slug, key] of [['dummy', 'dummyTarget'], ['eternal-void', 'eternalVo
     page.on('response', (r) => { if (new RegExp(`/img/(fx|map)/${key}\\.png`).test(r.url())) loaded.push(`${String(r.status())} ${r.url().replace(/^.*\/assets\//, '')}`); });
     await page.goto(`/?ff=arenaDemo&manual=1&seed=7&p1=${slug}`);
     await page.locator('#game canvas').waitFor();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`(() => {
       const a = window.__TTE__.arena;
       const [me, foe] = a.characters();

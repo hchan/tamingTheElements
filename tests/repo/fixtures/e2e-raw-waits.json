@@ -12,8 +12,8 @@
     "expects": 7
   },
   "ability-fx.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 18
   },
@@ -151,7 +151,7 @@
   },
   "cc-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 12
   },
@@ -193,7 +193,7 @@
   },
   "effect-sprites-shot.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 4
   },
@@ -235,7 +235,7 @@
   },
   "fx-map-sprites.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -276,8 +276,8 @@
     "expects": 3
   },
   "hit-mark-element.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -301,7 +301,7 @@
   },
   "ice-shock-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Curomo's Ice Shock with real key input (QA r20): the foe in range, the First Blood card gone. Shots go to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -10,7 +11,7 @@ test('Curomo Ice Shock: held attack key hits a foe in range and the ice spear sh
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('rokcore');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(100)`);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   await expect(page.locator('#firstRunHint')).toHaveCount(0);
