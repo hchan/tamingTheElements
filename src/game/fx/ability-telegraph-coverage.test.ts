@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_ABILITIES, CHARACTERS } from '@core/index';
 import dangerViewSrc from './danger-view.ts?raw';
-import auraViewSrc from './ability-aura-view.ts?raw';
+import auraViewOnlySrc from './ability-aura-view.ts?raw';
+import castPaintSrc from './cast-fx-paint.ts?raw';
+
+/** The aura view's painters live in cast-fx-paint.ts, so a cue is wired when either file imports it. */
+const auraViewSrc = auraViewOnlySrc + castPaintSrc;
 
 /**
  * Coverage audit of ability-telegraphs (read-only: sim data in, no sim edit). Every ability of every hero (the 14 legacy plus the
@@ -70,7 +74,7 @@ describe('ability telegraph coverage', () => {
         expect(reason, `${id} has a cast cue (${cue.module}); its reason must say so`).toContain(`cast cue: `);
         expect(reason, `${id} has a cast cue; drop "no cast cue"`).not.toMatch(/no cast cue/);
         expect(reason).toContain(cue.module);
-        expect(auraViewSrc, `${cue.module} must be wired into ability-aura-view.ts`).toContain(cue.wiredBy);
+        expect(auraViewSrc, `${cue.module} must be wired into ability-aura-view.ts or cast-fx-paint.ts`).toContain(cue.wiredBy);
       } else {
         expect(reason, `${id} claims a cast cue but is not in CAST_CUE`).not.toContain('cast cue:');
       }
