@@ -328,8 +328,8 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     }
     throw e;
   }
-  if (a.kind === 'commit') {
-    const stale = checkStaleBase(cwd, env, 'gate:commit');
+  if (a.kind === 'commit' || (!a.verify && !a.dryRun)) {
+    const stale = checkStaleBase(cwd, env, a.kind === 'commit' ? 'gate:commit' : 'gate:push');
     if (stale.message) console.log(stale.message);
     if (stale.refuse) return EXIT_GATE_STALE_BASE;
   }
