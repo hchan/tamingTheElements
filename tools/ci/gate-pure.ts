@@ -169,6 +169,9 @@ export type GateSummary = {
   totalSec: number;
   head: string;
   finishedAt: string;
+  node: string;
+  platform: string;
+  arch: string;
   steps: { name: string; ok: boolean; sec: number; failingFiles: string[] }[];
 };
 
@@ -179,6 +182,9 @@ export function buildGateSummary(o: {
   totalSec: number;
   head: string;
   finishedAt: string;
+  node?: string;
+  platform?: string;
+  arch?: string;
 }): GateSummary {
   const steps = o.results.map((r) => ({
     name: r.name,
@@ -186,5 +192,6 @@ export function buildGateSummary(o: {
     sec: r.sec,
     failingFiles: r.code === 0 ? [] : failingFiles(o.tails?.[r.name] ?? ''),
   }));
-  return { schema: 1, pass: steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt, steps };
+  return { schema: 1, pass: steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
+    node: o.node ?? process.version, platform: o.platform ?? process.platform, arch: o.arch ?? process.arch, steps };
 }

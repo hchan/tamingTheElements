@@ -151,5 +151,13 @@ describe('health.csv', () => {
     expect(jobSh).toContain('nproc');
     expect(jobSh).toContain('"$OUT/health.csv"');
     expect(jobSh).toContain('"$OUT/run-summary.txt"');
+    expect(jobSh).toContain('node=$(node -v');
+    expect(jobSh).toContain('arch=$(uname -m)');
+  });
+  it('job.sh pins node with nvm use from the clone .nvmrc, exit 99 when missing', () => {
+    const { jobSh } = renderJob(base({ lane: 'full', direct: true }));
+    expect(jobSh).toMatch(/\[ -f \.nvmrc \] && \{ nvm use|if \[ -f \.nvmrc \]; then nvm use[^\n]*fail 99/);
+    expect(jobSh.indexOf('nvm use')).toBeGreaterThan(jobSh.indexOf('nvm.sh'));
+    expect(jobSh.indexOf('nvm use')).toBeLessThan(jobSh.indexOf('pnpm install --frozen-lockfile'));
   });
 });

@@ -6,6 +6,12 @@ describe('gate summary', () => {
     const tail = ' FAIL  tests/repo/a.test.ts > x > y\n FAIL  tests/core/b.test.ts\n FAIL  tests/repo/a.test.ts > z\nnoise';
     expect(failingFiles(tail)).toEqual(['tests/repo/a.test.ts', 'tests/core/b.test.ts']);
   });
+  it('records node, platform and arch', () => {
+    const s = buildGateSummary({ results: [], totalSec: 0, head: '', finishedAt: '', node: 'v22.1.0', platform: 'linux', arch: 'x64' });
+    expect([s.node, s.platform, s.arch]).toEqual(['v22.1.0', 'linux', 'x64']);
+    const d = buildGateSummary({ results: [], totalSec: 0, head: '', finishedAt: '' });
+    expect([d.node, d.platform, d.arch]).toEqual([process.version, process.platform, process.arch]);
+  });
   it('builds per-step ok/fail with seconds and failing files', () => {
     const s = buildGateSummary({
       results: [{ name: 'lint', sec: 1.5, code: 0 }, { name: 'test', sec: 20, code: 1 }],
