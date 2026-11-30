@@ -97,6 +97,10 @@ export interface Deps {
     /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
     ahead?(rawId: string): Promise<number>;
   };
+  /** Direct-path result fetch (default pc.fetchResults); tests inject a failing one. */
+  fetchResults?: typeof pc.fetchResults;
+  /** Fetch retry on ssh 255 (attempts counts retries; default 3 retries, 2000 ms apart); tests inject a no-wait sleep. */
+  fetchRetry?: { retries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> };
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }
@@ -181,6 +185,23 @@ export interface RemoteOpts {
   /** Filled in: what happened, for the router's decision. */
   note?: Note;
 }
+/** True for a fetch that died on the ssh transport (exit 255), e.g. a dropped connection after the tests passed. */
+const isSsh255 = (e: unknown): boolean => /\(ssh 255\b/.test((e as Error).message) || (e as { code?: unknown }).code === 255;
+
+/** Run a result fetch; on ssh 255 retry a few times with a short delay before giving up (other errors throw at once). */
+async function fetchWithRetry(d: Deps, fetch: () => Promise<void>): Promise<void> {
+  const { retries = 3, delayMs = 2000, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = d.fetchRetry ?? {};
+  for (let n = 0; ; n++) {
+    try {
+      return await fetch();
+    } catch (e) {
+      if (n >= retries || !isSsh255(e)) throw e;
+      d.err.write(`fetch failed with ssh 255; retry ${n + 1}/${retries}\n`);
+      await sleep(delayMs);
+    }
+  }
+}
+
 const refuseInteractive = (p: Parsed): void => {
   for (const bad of ['--headed', '--ui', '--debug']) if (p.rest.includes(bad)) throw new UsageError(`${bad} is not possible on the PC (headless only)`);
 };
@@ -245,7 +266,8 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
       if (fp.skip) d.err.write(`Mac disk under 300 MB free: results left on the PC (job ${id}); free space, then pnpm e2e:remote -- --pc-attach ${id}\n`);
       else {
         if (fp.capMb === 0) d.err.write('Mac disk under 3 GB free: fetching without traces (*.zip)\n');
-        await (fp.capMb === undefined ? pc.fetchResults(d.remote, id, dir) : pc.fetchResults(d.remote, id, dir, fp.capMb));
+        const fetchFn = d.fetchResults ?? pc.fetchResults;
+        await fetchWithRetry(d, () => (fp.capMb === undefined ? fetchFn(d.remote, id, dir) : fetchFn(d.remote, id, dir, fp.capMb)));
       }
     } catch (e) {
       d.err.write(`${redact((e as Error).message)}\n`);
@@ -355,7 +377,7 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
   }
   mkdirSync(dir, { recursive: true });
   try {
-    await q.fetchRaw(rawId, dir);
+    await fetchWithRetry(d, () => q.fetchRaw(rawId, dir));
   } catch (e) {
     d.err.write(`${redact((e as Error).message)}\n`);
     if (code === 0) {
