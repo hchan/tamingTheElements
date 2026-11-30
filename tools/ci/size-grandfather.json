@@ -1,7 +1,6 @@
 {
   "fileLines": {},
   "longFunctionFiles": [
-    "src/game/app/arcade-versus.ts",
     "src/game/app/online-quick.ts",
     "src/game/app/replay-viewer.ts",
     "src/game/app/tour.ts",
