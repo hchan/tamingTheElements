@@ -7,7 +7,6 @@
     "src/game/fx/ability-aura-view.ts",
     "src/game/fx/defence-pops.ts",
     "src/game/fx/defence-view.ts",
-    "src/game/fx/idle-aura-view.ts",
     "src/game/fx/weather-view.ts",
     "src/game/hud/round-view.ts",
     "src/game/hud/tag-view.ts",
