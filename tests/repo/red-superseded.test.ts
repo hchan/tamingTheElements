@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { addNotice } from '../../tools/ci/red-notices';
-import { liveNoticesBlock, liveNoticesText, splitSuperseded } from '../../tools/ci/red-superseded';
+import { cleanGitEnv, liveNoticesBlock, liveNoticesText, splitSuperseded } from '../../tools/ci/red-superseded';
 
 const n = (id: string, sha: string, acked = false) => ({ id, at: 'x', sha, failed: ['a'], acked, redmain: false });
 
@@ -18,10 +18,18 @@ describe('red-superseded', () => {
     expect(liveNoticesBlock([n('rn1', 'a', true)], () => true, 'g')).toBe('(none)');
     expect(splitSuperseded([n('rn1', 'a')], () => false).live).toHaveLength(1);
   });
+  it('cleanGitEnv drops every GIT_* variable and keeps the rest', () => {
+    const out = cleanGitEnv({ GIT_DIR: '/x', GIT_INDEX_FILE: 'i', PATH: '/bin', HOME: '/h' });
+    expect(out).toEqual({ PATH: '/bin', HOME: '/h' });
+  });
   it('reads lastGreenSha and git ancestry from a real gate dir', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const root = mkdtempSync(join(process.cwd(), '.scratch', 'rs-'));
-    const git = (...a: string[]): string => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+    const git = (...a: string[]): string =>
+      execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', '-c', 'safe.directory=*', ...a], {
+        encoding: 'utf8',
+        env: cleanGitEnv(),
+      }).trim();
     git('init', '-q');
     git('commit', '-q', '--allow-empty', '-m', 'one');
     const old = git('rev-parse', 'HEAD').slice(0, 7);
