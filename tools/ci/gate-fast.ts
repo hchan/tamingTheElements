@@ -10,6 +10,8 @@ import { cpus, loadavg } from 'node:os';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
+import { writeStamp } from './gate-git';
+import { buildGateSummary } from './gate-pure';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -115,6 +117,12 @@ async function main(): Promise<number> {
     console.log(`  ${r.code === 0 ? 'ok  ' : 'FAIL'} ${r.name.padEnd(13)} ${r.sec} s`);
   }
   if (ctx && !bad) record(ctx, 'fast');
+  try {
+    // per-file evidence for the PC hourly job (pc-gate collects it); never changes the result
+    const tails: Record<string, string> = {};
+    for (const r of results) tails[r.name] = r.out.split('\n').slice(-400).join('\n');
+    writeStamp(process.cwd(), 'gate-summary.json', buildGateSummary({ results, tails, totalSec: 0, head: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), finishedAt: new Date().toISOString() }));
+  } catch { /* evidence only */ }
   console.log(`gate:fast (changed vs ${base}): ${bad ? 'FAIL' : 'pass'}; full gate:commit runs nightly`);
   return bad ? 1 : 0;
 }
