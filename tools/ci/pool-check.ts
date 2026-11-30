@@ -22,7 +22,7 @@ import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { claimWithWait } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog } from './pool-check-next';
+import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -368,6 +368,7 @@ function main(): number {
     const running = new Set([...claims.values()].map((c) => c.slug));
     const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold })) console.log(l);
+    for (const l of untestedLines(untestedModules(readTsTree(top)))) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
