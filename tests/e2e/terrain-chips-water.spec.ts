@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Water (rain) stage floor chips (QA r40): the "WATER +HP" chips sit on dark plates under the fighters, read at full alpha when nobody is near,
 // and fade out of a fighter's way. The stage is forced by Curomo (water) calling its weather. Shots to $SHOT_DIR when set.
@@ -24,7 +25,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO + 20)})`);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   if ((await terrain(page)).stage !== 2) {
@@ -101,7 +102,7 @@ test('water stage: chips clear of the fighters read at full alpha 140 ticks afte
   await page.getByLabel('AI race').selectOption('fiara');
   await page.locator('button.vsSegment', { hasText: 'Water' }).first().click();
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   const chunk = async (): Promise<Terrain> => {
     await page.evaluate(`window.__TTE__.arena.stepLive(5)`);
