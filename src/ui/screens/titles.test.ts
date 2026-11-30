@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { titleForChapter } from './titles';
+import { titleForChapter, titleForRating } from './titles';
 
 describe('titleForChapter', () => {
   it.each([0, -1, NaN, Infinity, -Infinity, 0.5])('returns null for %s', (c) => {
@@ -26,5 +26,26 @@ describe('titleForChapter', () => {
   it('caps at Elemental Master', () => {
     expect(titleForChapter(6)).toBe('Elemental Master');
     expect(titleForChapter(99)).toBe('Elemental Master');
+  });
+});
+
+describe('titleForRating', () => {
+  it.each([NaN, Infinity, -Infinity, 0, 1400, 1499, 1500])('returns null for %s', (r) => {
+    expect(titleForRating(r)).toBeNull();
+  });
+
+  it.each([
+    [1501, 'Spark Tamer'],
+    [1599, 'Spark Tamer'],
+    [1600, 'Tide Caller'],
+    [1699, 'Tide Caller'],
+    [1700, 'Gale Rider'],
+    [1799, 'Gale Rider'],
+    [1800, 'Stone Warden'],
+    [1899, 'Stone Warden'],
+    [1900, 'Elemental Master'],
+    [3000, 'Elemental Master'],
+  ])('maps %s to %s', (r, t) => {
+    expect(titleForRating(r)).toBe(t);
   });
 });

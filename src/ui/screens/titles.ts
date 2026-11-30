@@ -14,3 +14,22 @@ export function titleForChapter(chapter: number): string | null {
   const cleared = Math.min(Math.floor(chapter) - 1, TITLES.length - 1);
   return TITLES[cleared] ?? null;
 }
+
+/** Starting ladder rating (mirrors RATING_START in game/app/rating-elo.ts; ui must not import it). */
+const RATING_BASE = 1500;
+/** Rating needed for each title above the base, lowest first. */
+const RATING_STEPS: ReadonlyArray<readonly [number, string]> = [
+  [RATING_BASE + 1, 'Spark Tamer'],
+  [1600, 'Tide Caller'],
+  [1700, 'Gale Rider'],
+  [1800, 'Stone Warden'],
+  [1900, 'Elemental Master'],
+];
+
+/** Title for a ladder rating; null at or below the starting rating (or for non-finite input). */
+export function titleForRating(rating: number): string | null {
+  if (!Number.isFinite(rating)) return null;
+  let title: string | null = null;
+  for (const [min, name] of RATING_STEPS) if (rating >= min) title = name;
+  return title;
+}
