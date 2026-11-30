@@ -194,6 +194,22 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(originMain()).toBe(t2);
   });
 
+  it('nightly-wt is a plain directory, main checkout dirty, HEAD == tested sha: refuses, main keeps its edit, nothing pushed', () => {
+    const t = commit(clone, 'tested.txt');
+    const wt = join(clone, NIGHTLY_WT_REL);
+    git(clone, 'worktree', 'remove', '--force', wt);
+    git(clone, 'worktree', 'prune');
+    mkdirSync(wt, { recursive: true }); // plain directory: git here resolves to the main checkout
+    writeFileSync(join(clone, 'tested.txt'), 'uncommitted edit in main\n');
+    const before = originMain();
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(readFileSync(join(clone, 'tested.txt'), 'utf8')).toBe('uncommitted edit in main\n');
+    expect(originMain()).toBe(before);
+    expect(pushes()).toHaveLength(0);
+    expect(readPushStatus(statusDir)?.blockers.join(' ')).toMatch(/not a linked git worktree/);
+    expect(calls.some((c) => c.cmd === 'git' && (c.args[0] === 'reset' || c.args[0] === 'clean'))).toBe(false);
+  });
+
   it('second chance, tonight new red at T, last green L, tip after T: pushes L, never the tip or a descendant of T', () => {
     const l = commit(clone, 'l.txt');
     const tRed = commit(clone, 'a.spec.ts');

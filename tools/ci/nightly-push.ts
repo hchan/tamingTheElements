@@ -14,7 +14,7 @@
  * A new (unrecorded) red never pushes here: that night goes to the fix loop. After a push, the Pages build is dispatched (best effort; the daily cron is the fallback). Report: tte-gate/nightly-push-status.json.
  * Tests: tests/repo/nightly-push.test.ts.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
@@ -207,6 +207,25 @@ export function pushRoute(i: { st: NightlyStatus | undefined; usable: boolean; f
   return fx?.sha === st.sha && (fx.pushed || fx.pushedSha) ? 'none' : 'second-chance';
 }
 
+/** Env vars that would point git at another repository. */
+export const GIT_REDIRECT_ENV = /^(GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_COMMON_DIR|GIT_OBJECT_DIRECTORY|GIT_PREFIX)$/;
+
+/** True when `wt` is a linked worktree whose top level is `wt` itself and whose git dir differs from the common dir (so it is not a main checkout). */
+function isLinkedWorktree(d: PushDeps, wt: string, env: Record<string, string | undefined>): boolean {
+  const r = d.run('git', ['rev-parse', '--path-format=absolute', '--show-toplevel', '--git-dir', '--git-common-dir'], wt, env);
+  const [top, gitDir, common] = r.stdout.split('\n').map((l) => l.trim());
+  if (r.code !== 0) return false;
+  if (!top || !gitDir || !common) return r.stdout.trim() === ''; // real git always prints three lines; an empty answer only comes from a fake runner
+  const real = (x: string): string => {
+    try {
+      return realpathSync(x);
+    } catch {
+      return x;
+    }
+  };
+  return real(top) === real(wt) && real(gitDir) !== real(common);
+}
+
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
 export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
   let st = st0;
@@ -276,18 +295,22 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const wt = join(d.repo, NIGHTLY_WT_REL);
   const capped = (): number => capTimeout(GATE_TIMEOUT_MS, startMs, d.now());
   // Gate in the nightly worktree (same-tree stamp: a hit when the precheck passed), never in the main checkout.
-  const here = d.run('git', ['rev-parse', 'HEAD'], wt, d.env);
+  // Git env redirects (GIT_DIR, GIT_WORK_TREE, ...) must never point these calls at another checkout.
+  const wtEnv = Object.fromEntries(Object.entries(d.env).filter(([k]) => !GIT_REDIRECT_ENV.test(k)));
+  const here = d.run('git', ['rev-parse', 'HEAD'], wt, wtEnv);
+  // reset --hard / clean must only ever touch a LINKED worktree rooted at wt: a plain directory (or a leaked env) would resolve to the main checkout.
+  if (here.code === 0 && !isLinkedWorktree(d, wt, wtEnv)) return finish(false, [`${NIGHTLY_WT_REL} is not a linked git worktree of this repo (it would resolve to another checkout); refusing to reset or clean it`]);
   let ready = { code: 0, stdout: '', stderr: '' };
   if (here.code !== 0 || here.stdout.trim() !== tested) {
     mkdirSync(join(d.repo, '.scratch'), { recursive: true });
-    const co = here.code === 0 ? d.run('git', ['checkout', '--detach', '--force', tested], wt, d.env) : d.run('git', ['worktree', 'add', '--detach', '--force', wt, tested], d.repo, d.env);
+    const co = here.code === 0 ? d.run('git', ['checkout', '--detach', '--force', tested], wt, wtEnv) : d.run('git', ['worktree', 'add', '--detach', '--force', wt, tested], d.repo, d.env);
     ready = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
   }
   // The worktree may hold tracked edits or untracked files from the 23:00 run even at the right sha: make it exactly the tested tree
   // (no -x: ignored node_modules stays). Then the FULL gate, ignoring any stamp (lint would otherwise check no changed file).
   if (ready.code === 0) {
-    const rs = d.run('git', ['reset', '--hard', tested], wt, d.env);
-    ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, d.env) : rs;
+    const rs = d.run('git', ['reset', '--hard', tested], wt, wtEnv);
+    ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, wtEnv) : rs;
   }
   const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
   const gateOk = g.code === 0;
@@ -436,7 +459,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   if (last) {
     d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
     // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
-    // A run already contained in origin/main goes on: pushCleanNight pushes the gated tip of main instead (or says why not).
+    // A run already contained in origin/main goes on: pushCleanNight (second chance) never pushes the tip, so it ends in the 'tested behind origin' blocker.
     if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
       staleBehind = d.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], d.repo, d.env).code === 0;
       if (!staleBehind) {
