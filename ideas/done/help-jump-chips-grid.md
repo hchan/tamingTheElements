@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # Help Jump-to chips as an even grid

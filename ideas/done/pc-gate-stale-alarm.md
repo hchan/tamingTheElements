@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # pc-gate STALE alarm
