@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: done
 priority: high
 size: S
 ---

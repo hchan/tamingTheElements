@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
+  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
+import { detailLines, readStored } from '../../tools/ci/pc-gate';
 import { briefLine } from '../../tools/ci/red-notices';
 import { redact } from '../../tools/ci/redact';
 
@@ -223,5 +224,22 @@ describe('empty-log and died-before-summary reports', () => {
   it('parseSummary: null on junk, old summaries count as complete', () => {
     expect(parseSummary('nope')).toBeNull();
     expect(parseSummary('{"steps":[]}')?.complete).toBe(true);
+  });
+});
+
+describe('status labels the failure list with its raw id and sha', () => {
+  it('shows the failing run and the pending job separately when the shas differ', () => {
+    const id = (x: string): string => x;
+    const failure = { ...analyzeFailure('src/b.ts(3,4): error TS2322: nope\n', 1, 'typecheck', 'raw-old', id), sha: 'aaaaaaa1111' };
+    const st = { ...readStored('/nonexistent-tte-gate-dir'), state: 'pending' as const, sha: 'bbbbbbb2222', rawId: 'raw-new', failure };
+    const lines = detailLines(st);
+    expect(lines[0]).toBe('pending job raw-new on bbbbbbb');
+    expect(lines[1]).toBe('failures from raw-old on aaaaaaa');
+    expect(lines.indexOf('failures from raw-old on aaaaaaa')).toBeLessThan(lines.findIndex((l) => l.startsWith('stage ')));
+  });
+  it('helpers: no label without a failure, no pending line unless pending', () => {
+    expect(failureLabel(null)).toBeNull();
+    expect(pendingLine({ state: 'red', sha: 'abc' }, 'r')).toBeNull();
+    expect(detailLines({ ...readStored('/nonexistent-tte-gate-dir'), state: 'pass' })).toEqual([]);
   });
 });

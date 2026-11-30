@@ -17,7 +17,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
-import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLines, parseSummary, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
@@ -118,7 +118,10 @@ const describe = (s: StoredStatus): string =>
 
 /** Detail block for `status`: the last non-green failure (red, not-run or a retry pending), never after a pass; stage, exit code, cause, parsed lines, then the gpu:log command. */
 export function detailLines(s: StoredStatus): string[] {
-  return s.state === 'pass' ? [] : failureLines(s.failure);
+  if (s.state === 'pass') return [];
+  const label = failureLabel(s.failure);
+  const pend = pendingLine(s, s.rawId);
+  return [...(pend ? [pend] : []), ...(label ? [label] : []), ...failureLines(s.failure)];
 }
 
 const errText = (e: unknown): string => redact(e instanceof Error ? e.message : String(e));
@@ -154,7 +157,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
       d.out(`pc-gate: could not fetch results (${errText(e)})\n`);
     }
     if (rc === 1 && failed.length === 0) failed = ['gate:commit'];
-    if (rc !== 0) failure = analyzeFailure(log, rc, failed[0] ?? null, rawId, redact, summary);
+    if (rc !== 0) failure = { ...analyzeFailure(log, rc, failed[0] ?? null, rawId, redact, summary), sha: s.sha };
   }
   const next = finish({ ...s, state: s.state }, { now: d.now(), sha: s.sha ?? '', rc, failed });
   if (next.state === 'red' && s.state !== 'red') {

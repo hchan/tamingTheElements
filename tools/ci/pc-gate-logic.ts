@@ -287,6 +287,8 @@ export type FailureInfo = {
   stages?: string[];
   /** Free RAM/disk and exit-code hint when the run died before a final summary. */
   died?: string | null;
+  /** Sha the failing job tested (absent in statuses written before the label existed). */
+  sha?: string | null;
 };
 
 const stageLine = (s: StageInfo): string => `${s.name} ${s.ok ? 'ok' : `FAIL exit ${String(s.exit)}`} ${String(s.sec)} s`;
@@ -333,4 +335,15 @@ export function failureLines(info: FailureInfo | null): string[] {
   }
   if (info.rawId) out.push(`  full log: pnpm gpu:log ${info.rawId}`);
   return out;
+}
+
+/** Label above a failure list: which job and sha it came from, so an old run's reds are not read as the pending sha's. */
+export function failureLabel(info: FailureInfo | null): string | null {
+  if (!info) return null;
+  return `failures from ${info.rawId ?? '?'} on ${info.sha ? info.sha.slice(0, 7) : '?'}`;
+}
+
+/** Separate line for a job still in flight: its raw id and sha; null when nothing is pending. */
+export function pendingLine(s: { state: GateState | null; sha: string | null }, rawId: string | null): string | null {
+  return s.state === 'pending' ? `pending job ${rawId ?? '?'} on ${s.sha ? s.sha.slice(0, 7) : '?'}` : null;
 }
