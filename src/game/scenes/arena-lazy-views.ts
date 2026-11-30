@@ -60,7 +60,7 @@ export function mountLazyViews(d: LazyViewDeps): void {
     });
     // The trap markers (WP 39b, its own lazy chunk).
     void import('../fx/trap-view').then((m) => {
-      if (d.hudCurrent()) m.mountTrapView(scene, view, reduced);
+      if (d.hudCurrent()) m.mountTrapView(scene, view, reduced, hudScene);
     });
     // The stage hazard telegraph (stage-selection-hazards, its own lazy chunk).
     void import('../fx/hazard-view').then((m) => {

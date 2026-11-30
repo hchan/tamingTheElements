@@ -4,6 +4,7 @@ import { clampSpanX } from '../views/hero-scale';
 import { resolutionOf } from '../boot/viewport';
 import { mute } from './grim-fx';
 import { TRAP_DECAL_R, paintTrap } from './trap-paint';
+import { mountTrapLifePips } from './trap-life-pips';
 import { TRAP_COLORS, TRAP_DECAL_HALF_PX, labelX, trapAlpha, trapLabel, trapPhase, trapRangeDashes } from './trap-fx';
 
 /**
@@ -34,7 +35,8 @@ export function trapState(arena: Phaser.Scene): readonly TrapMarker[] | undefine
   return states.get(arena)?.();
 }
 
-export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean): void {
+export function mountTrapView(arena: Phaser.Scene, view: RenderView, reduceMotion: () => boolean, hud?: Phaser.Scene): void {
+  if (hud) mountTrapLifePips(arena, hud, view, reduceMotion);
   let parts: { g: Phaser.GameObjects.Graphics; glow: Phaser.GameObjects.Graphics; labels: Phaser.GameObjects.Text[] } | undefined;
   let markers: TrapMarker[] = [];
 

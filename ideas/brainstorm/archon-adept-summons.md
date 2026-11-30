@@ -32,7 +32,7 @@ Summary: the arena already has "temporary thing with cap, cooldown, lifetime and
 ### Follow-up slices
 
 - OPEN slice A (sim yes, Opus plan): minion foundation, one `minion` trap-table kind with `chase` flag, per-kind life/cooldown tables, summoner HP tithe as upkeep; no per-hero rows yet. Shares the slot with `signature-slot3-*` and `summon-temporary-minions`; do those as one chain, not twice. Files: `src/core/data/arcade-traps.ts`, `src/core/sim/systems/arcade/trap.ts` (split a `trap-minion.ts`), `state.ts`. Needs SIM_VERSION bump and golden re-record with a stated reason.
-- OPEN slice B (sim no, READY BRIEF, presentation only): summon/trap lifetime readout on the HUD, so an upkeep-style countdown exists before minions land.
+- DONE slice B (2026-11-29, branch trap-life-pips: `src/game/fx/trap-life-pips.ts` + test, mounted from `trap-view.ts`, screenshot checked; was: sim no, READY BRIEF, presentation only): summon/trap lifetime readout on the HUD, so an upkeep-style countdown exists before minions land.
   - Goal: a small per-team strip near the action bar showing each live own trap as a draining pip (remaining life / total life), turning amber in the urgent last ticks (same threshold as `trapPhase` urgency), reduced motion = no pulse.
   - Files: new `src/game/fx/trap-life-pips.ts` (+ `.test.ts`), a call site in the existing HUD or `trap-view.ts` (read `ar.traps` already exposed to the view, no new view fields); `docs/REPO-MAP.md` append-only row (single holder of that shared file).
   - Tests: pure function `pipFractions(traps, tick, team)` unit-tested (empty, armed-not-yet, near-expiry, other team filtered); `pnpm exec vitest run --project dom` for the draw call; no e2e needed beyond `pnpm e2e:smoke`.
