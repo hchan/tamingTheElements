@@ -1,8 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { branchChanges, fallbackSteps } from '../../tools/ci/cpu-fallback';
+import { branchChanges, fallbackSteps, notGateCommitLine } from '../../tools/ci/cpu-fallback';
 
 describe('branchChanges (stale base)', () => {
   it('lists only files this branch changed, not files changed on main since the merge-base', () => {
@@ -66,5 +66,17 @@ describe('fallbackSteps', () => {
     const exts = ['ts', 'tsx', 'mts', 'cjs', 'js', 'mjs'].map((e) => `f.${e}`);
     expect(fallbackSteps(exts, all)[0]).toEqual(['exec', 'eslint', ...exts]);
     expect(fallbackSteps(['f.json', 'f.css', 'f.tsx.bak'], all)).toHaveLength(2);
+  });
+});
+
+describe('notGateCommitLine', () => {
+  it('states unmistakably that no full gate:commit ran', () => {
+    expect(notGateCommitLine(3)).toBe('NOT a full gate:commit: cpu-fallback ran only 3 targeted test files');
+  });
+
+  it('is printed last by cpu-fallback.ts main', () => {
+    const src = readFileSync(join(process.cwd(), 'tools/ci/cpu-fallback.ts'), 'utf8');
+    expect(src.trimEnd().split('\n').filter((l) => l.includes('console.log(notGateCommitLine(n))'))).toHaveLength(1);
+    expect(src.indexOf('console.log(notGateCommitLine(n))')).toBeGreaterThan(src.indexOf('cpu-fallback pass (manual'));
   });
 });
