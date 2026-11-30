@@ -210,6 +210,14 @@ export function mergedUnmoved(slug: string, text: string, git: Git): string | un
     .find((l) => /\bMerge /.test(l) && l.trimEnd().endsWith(`(${slug})`) && !isFilingSubject(l) && !/\bMerge (?:File|Add idea|Close) /.test(l));
 }
 
+/**
+ * `--next` ready.md path: done, or merged-but-unmoved. doneReason alone treats an implementing merge as not done while the idea file is still in
+ * brainstorm (so filing merges do not count), which let a merged slug (cpu-slot-cancel-queued-gate-on-queue) be printed as launchable.
+ */
+export function readyDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined): string | undefined {
+  return doneReason(slug, probes, git, exists, read) ?? mergedUnmoved(slug, read?.(`ideas/brainstorm/${slug}.md`) ?? '', git);
+}
+
 const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
 
 /**
@@ -384,7 +392,7 @@ function main(): number {
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
     const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
-      return doneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
+      return readyDoneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
