@@ -177,6 +177,48 @@ function placeOne(c: PlaceState, i: number, t0: Phaser.GameObjects.Text, p: numb
   t0.setPosition(cx, bottom).setAlpha(dim ? Math.min(popAlpha(p), NUMBER_BANNER_ALPHA) : popAlpha(p));
 }
 
+/** Per-frame setup of the placement scratch: reduced flag, projection, HUD/camera views, chips, bench and the starting obstacles. */
+function beginFrame(c: PlaceState, scene: Phaser.Scene, view: RenderView, reduced: () => boolean, delta: number): void {
+  const reg = scene.registry as Phaser.Data.DataManager | undefined;
+  const pops = (reg?.get(POP_RECTS_KEY) as readonly HudRect[] | undefined) ?? NO_RECTS;
+  const cam = (scene.cameras as Phaser.Cameras.Scene2D.CameraManager | undefined)?.main;
+  const vw = viewWidth(scene);
+  const vh = viewHeight(scene);
+  c.isReduced = reduced();
+  c.delta = delta;
+  c.proj = cam !== undefined && Number.isFinite(vw) && Number.isFinite(vh);
+  c.xLo = 0;
+  c.xHi = 0;
+  c.chips = undefined;
+  if (c.proj && cam !== undefined) {
+    viewOfCamera(cam, c.camView);
+    hudFrame(vw, c.hudView, vh);
+    c.s = c.camView.w / c.hudView.w; // world px per HUD px
+    c.xLo = c.camView.x + NUMBER_MARGIN * c.s;
+    c.xHi = c.camView.x + c.camView.w - NUMBER_MARGIN * c.s;
+    c.chips = reg?.get(CHIP_RECTS_KEY) as (readonly (readonly HudRect[])[]) | undefined;
+    c.bench.refresh((cb) => { view.forEachCharacter(cb); });
+  }
+  c.nObst = pops.length;
+  for (let k = 0; k < c.nObst; k++) c.obst[k] = pops[k] as Box;
+  c.placed = 0;
+}
+
+/** Writes the visible call-outs' rects (world px) into `rects`, trimming it to their count. */
+function fillCalloutRects(texts: Phaser.GameObjects.Text[], rects: { x: number; y: number; w: number; h: number }[]): void {
+  let k = 0;
+  for (const t of texts) {
+    if (!t.visible || t.alpha <= 0.05) continue;
+    const r = rects[k] ?? { x: 0, y: 0, w: 0, h: 0 };
+    rects[k++] = r;
+    r.x = t.x - t.displayWidth * t.originX;
+    r.y = t.y - t.displayHeight * t.originY;
+    r.w = t.displayWidth;
+    r.h = t.displayHeight;
+  }
+  rects.length = k;
+}
+
 /** `reduced()` is read on every placement (the view refreshes it once a second). */
 export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: () => boolean): PopBoard {
   const c = newPlaceState();
@@ -187,17 +229,7 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
     const reg = scene.registry as Phaser.Data.DataManager | undefined;
     if (!reg) return;
     if (!calloutRects) reg.set(CALLOUT_RECTS_KEY, (calloutRects = []));
-    let k = 0;
-    for (const t of texts) {
-      if (!t.visible || t.alpha <= 0.05) continue;
-      const r = calloutRects[k] ?? { x: 0, y: 0, w: 0, h: 0 };
-      calloutRects[k++] = r;
-      r.x = t.x - t.displayWidth * t.originX;
-      r.y = t.y - t.displayHeight * t.originY;
-      r.w = t.displayWidth;
-      r.h = t.displayHeight;
-    }
-    calloutRects.length = k;
+    fillCalloutRects(texts, calloutRects);
   };
   const { popData, lift, shownLift, slideX, shownX, dropY, headTop, held } = c;
   const resetEased = (i: number): void => {
@@ -250,29 +282,7 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
    * a later gold number never does, it dims the call-out while they overlap.
    */
   function place(clock: number, delta: number): void {
-    const reg = scene.registry as Phaser.Data.DataManager | undefined;
-    const pops = (reg?.get(POP_RECTS_KEY) as readonly HudRect[] | undefined) ?? NO_RECTS;
-    const cam = (scene.cameras as Phaser.Cameras.Scene2D.CameraManager | undefined)?.main;
-    const vw = viewWidth(scene);
-    const vh = viewHeight(scene);
-    c.isReduced = reduced();
-    c.delta = delta;
-    c.proj = cam !== undefined && Number.isFinite(vw) && Number.isFinite(vh);
-    c.xLo = 0;
-    c.xHi = 0;
-    c.chips = undefined;
-    if (c.proj && cam !== undefined) {
-      viewOfCamera(cam, c.camView);
-      hudFrame(vw, c.hudView, vh);
-      c.s = c.camView.w / c.hudView.w; // world px per HUD px
-      c.xLo = c.camView.x + NUMBER_MARGIN * c.s;
-      c.xHi = c.camView.x + c.camView.w - NUMBER_MARGIN * c.s;
-      c.chips = reg?.get(CHIP_RECTS_KEY) as (readonly (readonly HudRect[])[]) | undefined;
-      c.bench.refresh((cb) => { view.forEachCharacter(cb); });
-    }
-    c.nObst = pops.length;
-    for (let k = 0; k < c.nObst; k++) c.obst[k] = pops[k] as Box;
-    c.placed = 0;
+    beginFrame(c, scene, view, reduced, delta);
     for (let n = 0; n < POP_POOL; n++) {
       let i = -1;
       let oldest = Infinity;
@@ -295,7 +305,6 @@ export function createPopBoard(scene: Phaser.Scene, view: RenderView, reduced: (
       placeOne(c, i, t0, p);
     }
   }
-
 
   return {
     spawn,

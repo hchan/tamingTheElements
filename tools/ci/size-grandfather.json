@@ -5,7 +5,6 @@
     "src/game/app/online-quick.ts",
     "src/game/app/tour.ts",
     "src/game/fx/ability-aura-view.ts",
-    "src/game/fx/defence-pops.ts",
     "src/game/fx/defence-view.ts",
     "src/game/fx/idle-aura-view.ts",
     "src/game/fx/weather-view.ts",
