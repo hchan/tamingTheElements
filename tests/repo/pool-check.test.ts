@@ -265,6 +265,10 @@ describe('pool:check --next blockers', () => {
       'blocked roster24-x: owner', 'blocked simy: sim',
     ]);
   });
+  it('a running idea names the claimant worktree, not its own slug', () => {
+    const claimants = new Map([['busy', 'agent-abc123']]);
+    expect(blockerLines([idea('busy')], { ...ctx, claimants })).toEqual(['blocked busy: running, claimed by agent-abc123']);
+  });
   it('caps long lists', () => {
     const many = Array.from({ length: 5 }, (_, i) => idea(`roster24-${String(i)}`));
     expect(blockerLines(many, ctx, 2)).toHaveLength(3);
