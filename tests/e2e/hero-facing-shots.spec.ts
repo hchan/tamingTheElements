@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import { test } from '@playwright/test';
+import { waitForArena } from './support/wait';
 
 // Hero facing re-audit (idea hero-facing-reaudit-after-roster24-art): one real-game idle and attack frame per hero, as P1 (left)
 // and as the foe (right), to check each baked sheet looks at its opponent. Shots go to SHOT_DIR when set, else the output dir.
@@ -16,7 +17,7 @@ for (const slug of HEROES) {
       const [hero, foe] = side === 'p1' ? [slug, other] : [other, slug];
       await page.goto(`/?manual=1&seed=7&hero=${hero}&foe=${foe}`);
       await page.locator('#game canvas').waitFor();
-      await page.waitForFunction('window.__TTE__?.arena?.characters?.().length >= 2');
+      await waitForArena(page);
       await page.evaluate('window.__TTE__.arena.step(260)');
       await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
       const chars = await page.evaluate<{ id: number; team: number }[]>('window.__TTE__.arena.characters()');
