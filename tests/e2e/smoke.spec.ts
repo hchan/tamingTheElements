@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { waitFor } from './support/wait';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
 
@@ -18,14 +19,14 @@ test('loads without console errors and shows the menu', { tag: '@smoke' }, async
   page.on('pageerror', (e) => errors.push(e.message));
 
   await page.goto('/');
-  await page.waitForFunction(READY);
+  await waitFor(page, 'the app test hook is ready', READY);
   await expect(page.locator('#menu')).toBeVisible();
   expect(errors).toEqual([]);
 });
 
 test('WebGL renderer is SwiftShader when a game canvas exists', { tag: '@smoke' }, async ({ page }) => {
   await page.goto('/?ff=play');
-  await page.waitForFunction(READY);
+  await waitFor(page, 'the app test hook is ready', READY);
   const hasCanvas = await page
     .locator('#game canvas')
     .waitFor({ timeout: 5000 })

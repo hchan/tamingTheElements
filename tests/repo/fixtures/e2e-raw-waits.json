@@ -487,7 +487,7 @@
   },
   "smoke.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 3
   },
@@ -504,8 +504,8 @@
     "expects": 25
   },
   "stage-ambient.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
@@ -541,7 +541,7 @@
   },
   "terrain-chips-water.spec.ts": {
     "poll": 0,
-    "waitForFunction": 2,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 16
   },
@@ -552,8 +552,8 @@
     "expects": 80
   },
   "tour-fight-match.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
