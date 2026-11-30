@@ -356,3 +356,32 @@ export function cleanupPlan(i: CleanupInput): CleanupPlan {
   const untracked = i.statusLines.some((l) => l.startsWith('??'));
   return { action: 'remove', archiveUntracked: untracked, reason: untracked ? 'merged; untracked files archived' : 'merged and clean' };
 }
+
+export interface RebaseIdeasDeps {
+  /** Conflicted paths of the rebase step in progress. */
+  unmerged: () => string[];
+  /** Index stage text (2 = main side, 3 = branch commit) of a conflicted path; undefined when that side deleted it. */
+  stage: (n: 2 | 3, file: string) => string | undefined;
+  /** Writes the resolved file and stages it. */
+  write: (file: string, text: string) => void;
+  /** `git rebase --continue`; true when the rebase is finished, false when it stopped again (more conflicts). */
+  next: () => boolean;
+}
+
+/**
+ * Drives a stopped rebase to its end while every conflict is ideas/-only and both sides have the file (bodies unioned, the
+ * branch's front matter kept). Returns false on the first other conflict (the caller aborts the rebase).
+ */
+export function resolveIdeasRebase(deps: RebaseIdeasDeps, maxSteps = 50): boolean {
+  for (let i = 0; i < maxSteps; i++) {
+    const files = deps.unmerged();
+    if (!isIdeasOnly(files)) return false;
+    const sides = files.map((f) => ({ f, main: deps.stage(2, f), branch: deps.stage(3, f) }));
+    if (sides.some((s) => s.main === undefined || s.branch === undefined)) return false;
+    const unions = sides.map((s) => ({ f: s.f, text: mergeIdeaSides(s.f, s.branch as string, s.main as string) }));
+    if (unions.some((u) => hasConflictMarkers(u.text))) return false;
+    for (const u of unions) deps.write(u.f, u.text);
+    if (deps.next()) return true;
+  }
+  return false;
+}
