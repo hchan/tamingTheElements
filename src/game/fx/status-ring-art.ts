@@ -26,9 +26,9 @@ export interface PlateStyle {
   readonly outlineScale: number;
 }
 
-/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn desaturated frosted teal with a dark outline copy behind it. */
+/** Slow's blue-grey plate vanishes on the blue water floor: there it is drawn desaturated amber/brass (contrasts with blue water) with a darker, wider outline copy behind it. */
 export function plateStyle(status: number, stage: number): PlateStyle {
-  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0x5a8087, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 };
+  if (status === SLOW_STATUS && stage === WATER_STAGE) return { tint: 0x9c8c68, alpha: 0.6, outlineAlpha: 0.75, outlineScale: 1.07 };
   return { tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 };
 }
 

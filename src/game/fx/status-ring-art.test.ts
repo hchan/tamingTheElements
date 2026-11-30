@@ -112,10 +112,10 @@ describe('slow plate on water', () => {
 });
 
 describe('plate style', () => {
-  it('draws slow cold teal (not amber) with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0x5a8087, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 });
+  it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor only', () => {
+    expect(plateStyle(6, 2)).toEqual({ tint: 0x9c8c68, alpha: 0.6, outlineAlpha: 0.75, outlineScale: 1.07 });
     const tint = plateStyle(6, 2).tint ?? 0;
-    expect(tint >> 16).toBeLessThan(tint & 255); // cold: blue above red
+    expect(tint >> 16).toBeGreaterThan(tint & 255); // warm: red above blue
     expect(saturation(tint)).toBeLessThan(0.4);
     for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });

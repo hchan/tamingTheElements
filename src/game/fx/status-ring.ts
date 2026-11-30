@@ -29,8 +29,8 @@ const LOOK: Readonly<Record<number, { c: number; g: number; w: number; a: number
 /** Slow plate on a cold stage: desaturated teal / steel (frosted fill, rim, ice ticks, droplet glyph). Saturation stays under 0.6. */
 export const SLOW_PLATE = { fill: 0x7f9fa8, rim: 0xa3bfc6, tick: 0xc4d6da, glyph: 0xd4e2e5 } as const;
 
-/** Slow plate on a water floor: deep teal edge over a navy underlay, pale inner highlight, translucent teal fill, ripple arcs (saturation stays under 0.6). */
-export const SLOW_WATER = { edge: 0x30606a, under: 0x0a2230, hi: 0xb4cdd0, fill: 0x3d7a84, ripple: 0x8fb8be } as const;
+/** Slow plate on a water floor: desaturated brass rim (contrasts with blue water) over a near-black underlay, pale half-opacity inner highlight, translucent brass fill, a dark outer outline, a baked inner shadow, ripple arcs (saturation stays under 0.6). */
+export const SLOW_WATER = { edge: 0x5a4a2c, under: 0x14100a, hi: 0xd8c9a0, fill: 0x8a7444, ripple: 0xc2ad78, outline: 0x1c1a16 } as const;
 
 export interface RingBody {
   readonly x: number;
@@ -230,12 +230,16 @@ function dazeShapes({ px, add, mote, t, rimC, glintC }: RingCtx): void {
 function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number; reduced: boolean; rx: number; ry: number; cx: number; cy: number; water: boolean }): void {
   const { px, arc, add, mote, t, reduced, rx, ry, cx, cy, water } = k;
   if (water) {
-    // Over light water the pale ring vanished: translucent teal fill, a double-width dark teal edge, a pale inner highlight and slow ripples.
+    // Over light water the pale ring vanished: brass fill and a double-width dark brass edge with a soft noisy outline (static wobble), a thin dark outer line, a baked inner shadow, a half-opacity pale highlight and slow ripples.
+    const wb = 1.6 / rx;
     add(arc(0, TAU, 28, 0.95).slice(0, 58), -1, SLOW_WATER.fill, 0.32, 0, true, true);
-    add(arc(Math.PI, TAU, 24, 1.06), -1, SLOW_WATER.edge, 0.85, 4);
-    add(arc(0, Math.PI, 24, 1.06), 1, SLOW_WATER.edge, 0.95, 5);
-    add(arc(Math.PI, TAU, 24, 0.99), -1, SLOW_WATER.hi, 0.6, 1.5);
-    add(arc(0, Math.PI, 24, 0.99), 1, SLOW_WATER.hi, 0.75, 1.5);
+    add(arc(Math.PI, TAU, 24, 1.13, wb, 1), -1, SLOW_WATER.outline, 0.6, 1.5);
+    add(arc(0, Math.PI, 24, 1.13, wb, 1), 1, SLOW_WATER.outline, 0.7, 1.5);
+    add(arc(Math.PI, TAU, 24, 1.06, wb, 2), -1, SLOW_WATER.edge, 0.85, 4);
+    add(arc(0, Math.PI, 24, 1.06, wb, 2), 1, SLOW_WATER.edge, 0.95, 5);
+    add(arc(0, TAU, 28, 0.91, wb, 3).slice(0, 58), -1, SLOW_WATER.under, 0.3, 3, false, true);
+    add(arc(Math.PI, TAU, 24, 0.99, wb, 4), -1, SLOW_WATER.hi, 0.3, 1.5);
+    add(arc(0, Math.PI, 24, 0.99, wb, 4), 1, SLOW_WATER.hi, 0.38, 1.5);
     for (let i = 0; i < 3; i++) {
       const u = reduced ? i / 3 : (t * 0.004 + i / 3) % 1;
       const a0 = i * 2.1 + 0.4;
