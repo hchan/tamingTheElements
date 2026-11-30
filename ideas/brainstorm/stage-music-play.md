@@ -10,4 +10,4 @@ Player for `src/game/audio/stage-music-score.ts`: `StageMusicPlayer` (`src/game/
 ## Progress
 
 - DONE slice: player module plus unit test with a fake context.
-- OPEN slice: start it on arena enter (needs the stage's element in `arena-setup.ts`/`Arena.ts`, call `tick()` per frame, `dispose()` on teardown); see [stage-music-hook](stage-music-hook.md).
+- OPEN slice: start it on arena enter (needs the stage's element in `arena-setup.ts`/`Arena.ts`, call `tick()` per frame, `dispose()` on teardown); see [stage-music-hook](../done/stage-music-hook.md).
