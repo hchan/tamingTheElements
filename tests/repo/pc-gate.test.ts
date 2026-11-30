@@ -250,3 +250,36 @@ describe('pc-gate empty log (job raw-...-unit-f515b2)', () => {
     expect(text).toContain('stages: lint ok 4 s');
   });
 });
+
+describe('pc-gate tick supersede (end to end)', () => {
+  const stale = (sha: string, rawId: string, ageMin: number): void => {
+    writeFileSync(statusFile(dir), JSON.stringify({ sha, state: 'pending', pendingSince: NOON.getTime() - ageMin * 60_000, rawId, jobId: 'oldid', lastGreenSha: 'g', failed: [], freeze: { on: false, reason: '' } }));
+  };
+  it('a queued job on an old sha is cancelled, then main is submitted in the same tick', async () => {
+    const q = fakeQueue();
+    q.queued = () => Promise.resolve(true);
+    stale('old1111', 'raw-old', 40);
+    await tick(deps(q));
+    expect(q.cancelled).toEqual(['raw-old']);
+    expect(q.submitted).toHaveLength(1);
+    expect(readStored(dir)).toMatchObject({ state: 'pending', sha: 'aaa1111' });
+  });
+  it('a 40 min job already executing on an old sha is left to finish, never cancelled', async () => {
+    const q = fakeQueue();
+    q.queued = () => Promise.resolve(false);
+    stale('old1111', 'raw-old', 40);
+    await tick(deps(q));
+    expect(q.cancelled).toEqual([]);
+    expect(q.submitted).toEqual([]);
+    expect(readStored(dir)).toMatchObject({ state: 'pending', sha: 'old1111' });
+  });
+  it('a finished 40 min job on an old sha is collected (verdict kept), then main is submitted', async () => {
+    const q = fakeQueue();
+    q.pollRc = 0;
+    stale('old1111', 'raw-old', 40);
+    await tick(deps(q));
+    expect(q.cancelled).toEqual([]);
+    expect(readStored(dir).lastGreenSha).toBe('old1111');
+    expect(q.submitted).toHaveLength(1);
+  });
+});

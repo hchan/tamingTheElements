@@ -40,8 +40,10 @@ describe('pending handling', () => {
   const pend = (min: number): PcGateStatus => ({ ...EMPTY_STATUS, sha: 'aaa', state: 'pending', pendingSince: at(12).getTime() - min * 60_000 });
   it('collects, never submits a second job', () => { expect(decide({ ...base, now: at(12), status: pend(10) }).action).toBe('collect'); });
   it('60 min is still fresh, 61 is stale', () => {
-    expect(decide({ ...base, now: at(12), status: pend(60) }).action).toBe('collect');
-    expect(decide({ ...base, now: at(12), status: pend(61) }).action).toBe('cancel-stale');
+    // sha equals main: only the 60 min limit applies (a pending job on an older sha is superseded after 30 min, see pc-gate-supersede.test.ts)
+    const onMain = (min: number): PcGateStatus => ({ ...pend(min), sha: base.mainSha });
+    expect(decide({ ...base, now: at(12), status: onMain(60) }).action).toBe('collect');
+    expect(decide({ ...base, now: at(12), status: onMain(61) }).action).toBe('cancel-stale');
   });
   it('collects inside the nightly window', () => { expect(decide({ ...base, now: at(23), status: { ...EMPTY_STATUS, state: 'pending', pendingSince: at(22, 50).getTime() } }).action).toBe('collect'); });
   it('expireStale records not-run and clears pending', () => {
