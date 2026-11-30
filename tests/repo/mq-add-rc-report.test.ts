@@ -20,7 +20,19 @@ describe('mq-add rc report', () => {
       enqueueAndWait: () => { throw new Error('runner wait must be skipped'); },
     });
     expect(mqAdd(args(['b', 's']), d)).toBe(8);
-    expect(out).toEqual(['queued b', 'rc 8', 'merge:queue rc=8 (behind main)']);
+    expect(out.slice(0, 3)).toEqual(['queued b', 'rc 8', 'merge:queue rc=8 (behind main)']);
+  });
+  it('rc 8 prints the fork distance, limit and the merge-main fix', () => {
+    const { d, out } = mk(8, { behind: () => 37 });
+    expect(mqAdd(args(['b', 's', '--allow-stale']), d)).toBe(8);
+    const line = out.find((l) => l.startsWith('rc 8 reason')) ?? '';
+    expect(line).toContain('fork distance 37 > limit 20');
+    expect(line).toContain('merge main into the branch');
+  });
+  it('other rcs print no reason line', () => {
+    const { d, out } = mk(4, { behind: () => 37 });
+    mqAdd(args(['b', 's']), d);
+    expect(out.some((l) => l.includes('reason'))).toBe(false);
   });
   it('--wait (background runner) prints the runner line with meaning', () => {
     const log = 'mq: other rc=0\nmq: b rc=4\n';

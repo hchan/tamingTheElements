@@ -257,6 +257,33 @@ describe('pc:probe CLI', () => {
     expect(o.text()).not.toContain('"key"');
     expect(formatProbe(parseProbe('', 255, 1))).toBe('PC down (unreachable)');
   });
+  describe('queue clause', () => {
+    const QUEUE = { proto: 1, lanes: { 'cpu-short': { running: [{ owner: 'holderx' }], queued: [{}, {}] }, 'cpu-full': { running: [], queued: [{}] } } };
+    const queueEnv = (): NodeJS.ProcessEnv => {
+      const bin = join(root, 'bin');
+      mkdirSync(bin, { recursive: true });
+      const stub = join(bin, 'python3');
+      writeFileSync(stub, `#!/bin/sh\ncat >/dev/null\necho '${JSON.stringify(QUEUE)}'\n`, { mode: 0o755 });
+      process.env['PATH'] = `${bin}:${process.env['PATH'] ?? ''}`;
+      return { ...env(), TTE_PC_PROBE_NO_QUEUE: '', TTE_JOBS_TOKEN: 'tok', TTE_JOBS_OWNER: 'probe-test' };
+    };
+    it('ends the line with the router queue clause', async () => {
+      const o = sink();
+      await main([], queueEnv(), repo, o);
+      expect(o.text().trim().split('\n')).toHaveLength(1);
+      expect(o.text().trim()).toMatch(/; router queue busy \(3 queued, holder holderx\)$/);
+      expect(o.text()).not.toContain(ALIAS);
+    });
+    it('omits it with TTE_PC_PROBE_NO_QUEUE=1 and with --json', async () => {
+      const a = sink();
+      await main([], { ...queueEnv(), TTE_PC_PROBE_NO_QUEUE: '1' }, repo, a);
+      expect(a.text()).not.toContain('router queue');
+      const b = sink();
+      await main(['--json'], queueEnv(), repo, b);
+      expect(b.text()).not.toContain('router queue');
+      expect(JSON.parse(b.text()) as unknown).toMatchObject({ state: expect.any(String) as unknown });
+    });
+  });
   it('rejects unknown flags and a missing remote', async () => {
     expect(await main(['--bogus'], env(), repo, sink())).toBe(2);
     expect(await main([], { ...process.env, TTE_REMOTE: '' }, repo, sink())).toBe(2);

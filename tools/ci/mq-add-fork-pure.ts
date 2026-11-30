@@ -9,5 +9,5 @@ export const EXIT_FORK_TOO_FAR = EXIT_STALE_FORK;
  */
 export function forkPrecheck(branch: string, behind: number, allowStale: boolean, max = MAX_FORK_BEHIND): string | undefined {
   if (allowStale || behind <= max) return undefined;
-  return `refused ${branch}: forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); rebase first: git checkout ${branch} && git rebase main (or pass --allow-stale)`;
+  return `refused ${branch}: forked ${String(behind)} first-parent commits behind main (limit ${String(max)}); merge main first: git merge main in its worktree (or base:check --fix if it has no commits), then re-run mq-add; --allow-stale overrides`;
 }

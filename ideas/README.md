@@ -9,6 +9,15 @@ Three folders say where an idea stands:
 - `in-progress/`: being built (`status: in-progress`).
 - `done/`: shipped (`status: done`); kept for history.
 
+**Status words are exact.** A file in `brainstorm/` uses `status: idea` (or `planned`), never `status: brainstorm` and never `status: done`. `brainstorm`, `idea` and `done` are not interchangeable: the folder name is not a status. New idea files start as:
+
+```
+---
+status: idea
+added: YYYY-MM-DD
+---
+```
+
 Move a file with `git mv` when its stage changes and update `status:` to match. Each file starts with front matter:
 
 ```

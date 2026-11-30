@@ -4,7 +4,7 @@
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
  * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
- * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
+ * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
  * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 6, and a branch whose `tests/` files overlap another queued branch is refused with rc 6 too; `--allow-dup` overrides both.
  * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
  */
@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { forkBehind } from './merge-queue-pure';
+import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
@@ -79,8 +79,6 @@ export interface MqDeps {
   diff: (branch: string) => string[];
   /** Commits the branch has ahead of main (`git rev-list --count main..<branch>`); 0 when missing. */
   ahead: (branch: string) => number;
-  /** First-parent commits main is ahead of the branch's fork point; undefined skips the stale-fork precheck. */
-  behind?: (branch: string) => number;
   /** Branch checked out in the main checkout (`git branch --show-current`); undefined skips the guard. */
   head?: () => string;
   /** `git diff --stat main...<branch>` text; undefined skips the scope print. */
@@ -89,6 +87,8 @@ export interface MqDeps {
   queueLength?: () => number;
   /** True when every given changed file is byte-identical on main; undefined skips the guard. */
   identicalOnMain?: (branch: string, files: string[]) => boolean;
+  /** First-parent commits main is ahead of the branch's fork point; undefined skips the rc 8 reason line. */
+  behind?: (branch: string) => number;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
@@ -165,6 +165,11 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     rc = d.pnpm(['merge:queue', a.branch, a.subject, ...a.passthrough]);
     d.log(`rc ${String(rc)}`);
     d.log(`merge:queue rc=${String(rc)} (${rcMeaning(rc)})`);
+  }
+  if (rc === EXIT_STALE_FORK) {
+    const n = d.behind?.(a.branch);
+    const dist = n === undefined ? 'fork distance unknown' : `fork distance ${String(n)} > limit ${String(MAX_FORK_BEHIND)}`;
+    d.log(`rc 8 reason: ${a.branch} forked too far behind main (${dist}); fix: merge main into the branch (git merge main in its worktree, or base:check --fix if it has no commits), then re-run mq-add; --allow-stale overrides`);
   }
   if (rc === 0) {
     const r = d.pnpm(['pool:check', '--release', a.slug]);

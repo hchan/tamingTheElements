@@ -16,8 +16,8 @@ describe('mq-add fork-distance precheck', () => {
     expect(mqAdd(args(['worktree-foo', 's']), d)).toBe(8);
     expect(calls).toEqual([]);
     expect(out).toHaveLength(1);
-    expect(out[0]).toContain('rebase first');
-    expect(out[0]).toContain('git rebase main');
+    expect(out[0]).toContain('merge main first');
+    expect(out[0]).toContain('git merge main');
   });
   it('accepts a branch exactly at the limit', () => {
     const { d, calls } = mk(MAX_FORK_BEHIND);
