@@ -1,78 +1,213 @@
-import { describe, expect, it } from 'vitest';
-import { isActive, isPrunable, parseArgs, parseWorktreeList } from '../../tools/dev/worktree-prune';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { harvestIdeas, lastReflogEntryMs, queuedBranches, splitStatus } from '../../tools/dev/worktree-classify';
+import { parseArgs, parseWorktreeList, run, type PruneOptions } from '../../tools/dev/worktree-prune';
 
-const PORCELAIN = `worktree /r
-HEAD aaa
-branch refs/heads/main
+const base = join(process.cwd(), '.scratch');
+mkdirSync(base, { recursive: true });
+const root = mkdtempSync(join(base, 'wtprune-'));
+afterAll(() => { rmSync(root, { recursive: true, force: true }); });
 
-worktree /r/.claude/worktrees/a
-HEAD bbb
-branch refs/heads/wt-a
+const g = (cwd: string, ...a: string[]): string =>
+  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', '-c', 'commit.gpgsign=false', ...a], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
-worktree /r/.claude/worktrees/b
-HEAD ccc
-branch refs/heads/wt-b
-locked agent running
+const HOUR = 3_600_000;
+const opts = (o: Partial<PruneOptions> = {}): PruneOptions => ({ apply: false, minAge: 60, max: 25, salvage: false, classes: false, ...o });
 
-worktree /r/.claude/worktrees/c
-HEAD ddd
-detached
-`;
+let n = 0;
+let repo = '';
+let home = '';
+let lines: string[] = [];
 
-function at(i: number) {
-  const e = parseWorktreeList(PORCELAIN)[i];
-  if (e === undefined) throw new Error('missing');
-  return e;
+beforeEach(() => {
+  n++;
+  const dir = join(root, `r${String(n)}`);
+  repo = join(dir, 'main');
+  home = join(dir, 'home');
+  mkdirSync(repo, { recursive: true });
+  mkdirSync(join(home, 'claudetmp'), { recursive: true });
+  g(repo, 'init', '-q', '-b', 'main');
+  mkdirSync(join(repo, 'ideas', 'brainstorm'), { recursive: true });
+  writeFileSync(join(repo, 'a.txt'), 'one\n');
+  writeFileSync(join(repo, 'ideas', 'brainstorm', 'old.md'), 'old\n');
+  g(repo, 'add', '.');
+  g(repo, 'commit', '-q', '-m', 'init');
+  lines = [];
+});
+
+/** Rewrite every file mtime and the newest reflog entry epoch to `hoursAgo` (file mtime of logs/HEAD stays "now"). */
+function age(wt: string, hoursAgo: number): void {
+  const t = new Date(Date.now() - hoursAgo * HOUR);
+  execFileSync('find', [wt, '-name', '.git', '-prune', '-o', '-exec', 'touch', '-h', '-t', fmt(t), '{}', '+']);
+  const gd = /gitdir: (.+)/.exec(readFileSync(join(wt, '.git'), 'utf8'))?.[1]?.trim() ?? '';
+  const log = join(gd, 'logs', 'HEAD');
+  const rows = readFileSync(log, 'utf8').split('\n');
+  const epoch = String(Math.floor(t.getTime() / 1000));
+  writeFileSync(log, rows.map((r) => r.replace(/ (\d{9,}) ([+-]\d{4})\t/, ` ${epoch} $2\t`)).join('\n'));
 }
 
-const ok = { merged: true, clean: true };
+function fmt(d: Date): string {
+  const p = (x: number): string => String(x).padStart(2, '0');
+  return `${String(d.getFullYear())}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}.${p(d.getSeconds())}`;
+}
 
-describe('worktree-prune', () => {
+function wt(name: string, o: { commit?: boolean; untracked?: Record<string, string>; edit?: boolean; hoursAgo?: number; dir?: string } = {}): string {
+  const p = join(o.dir ?? join(repo, '.claude', 'worktrees'), name);
+  g(repo, 'worktree', 'add', '-q', p, '-b', `b-${name}`, 'main');
+  if (o.commit) { writeFileSync(join(p, 'own.txt'), name); g(p, 'add', '.'); g(p, 'commit', '-q', '-m', `own ${name}`); }
+  if (o.edit) writeFileSync(join(p, 'a.txt'), 'edited\n');
+  for (const [f, c] of Object.entries(o.untracked ?? {})) { mkdirSync(join(p, f, '..'), { recursive: true }); writeFileSync(join(p, f), c); }
+  age(p, o.hoursAgo ?? 72);
+  return p;
+}
+
+const go = (o: Partial<PruneOptions> = {}, extra: { queueFile?: string; home?: string } = {}): void => {
+  run(opts(o), { repo, home: extra.home ?? home, nowMs: Date.now(), queueFile: extra.queueFile, log: (s) => { lines.push(s); } });
+};
+const branches = (): string[] => g(repo, 'branch', '--format=%(refname:short)').split('\n').filter(Boolean);
+
+describe('worktree-prune fixtures', () => {
+  it('removes a merged clean worktree and deletes its branch', () => {
+    const p = wt('m1');
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+    expect(branches()).not.toContain('b-m1');
+  });
+
+  it('salvages untracked idea files to refs/salvage and prints a harvest line', () => {
+    const p = wt('m2', { untracked: { 'ideas/brainstorm/x.md': 'new idea\n' } });
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+    expect(g(repo, 'show', 'refs/salvage/m2:ideas/brainstorm/x.md')).toBe('new idea\n');
+    expect(lines.some((l) => l.startsWith('harvest') && l.includes('ideas/brainstorm/x.md'))).toBe(true);
+  });
+
+  it('salvages tracked edits only with --salvage', () => {
+    const p = wt('m3', { edit: true });
+    go({ apply: true });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.startsWith('keep') && l.includes('tracked-edits'))).toBe(true);
+    go({ apply: true, salvage: true });
+    expect(existsSync(p)).toBe(false);
+    expect(g(repo, 'show', 'refs/salvage/m3:a.txt')).toBe('edited\n');
+    expect(g(repo, 'rev-parse', 'refs/salvage/m3^')).toBe(g(repo, 'rev-parse', 'main'));
+  });
+
+  it('keeps a worktree with an untracked file over 5 MB (large-untracked)', () => {
+    const p = wt('big', { edit: true, untracked: { 'art/big.bin': 'x'.repeat(6 * 1024 * 1024) } });
+    go({ apply: true, salvage: true });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.startsWith('keep') && l.includes('large-untracked'))).toBe(true);
+  });
+
+  it('removes an idle unmerged clean worktree but keeps the branch ref', () => {
+    const p = wt('u1', { commit: true, hoursAgo: 48 });
+    const tip = g(repo, 'rev-parse', 'b-u1').trim();
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+    expect(g(repo, 'rev-parse', 'b-u1').trim()).toBe(tip);
+    expect(lines.some((l) => l.includes('kept branch b-u1 (1 ahead)'))).toBe(true);
+  });
+
+  it('keeps an unmerged worktree whose newest reflog entry is 1 h old', () => {
+    const p = wt('young', { commit: true, hoursAgo: 1.5 });
+    go({ apply: true });
+    expect(existsSync(p)).toBe(true);
+  });
+
+  it('judges idleness by the reflog entry time, not logs/HEAD mtime', () => {
+    const p = wt('gc', { hoursAgo: 72 });
+    const gd = /gitdir: (.+)/.exec(readFileSync(join(p, '.git'), 'utf8'))?.[1]?.trim() ?? '';
+    const now = new Date();
+    utimesSync(join(gd, 'logs', 'HEAD'), now, now);
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+  });
+
+  it('keeps a recent reflog entry even when every file is old', () => {
+    const p = wt('fresh', { hoursAgo: 72 });
+    const gd = /gitdir: (.+)/.exec(readFileSync(join(p, '.git'), 'utf8'))?.[1]?.trim() ?? '';
+    const e = Math.floor(Date.now() / 1000);
+    writeFileSync(join(gd, 'logs', 'HEAD'), readFileSync(join(gd, 'logs', 'HEAD'), 'utf8').replace(/ (\d{9,}) ([+-]\d{4})\t/g, ` ${String(e)} $2\t`));
+    go({ apply: true });
+    expect(existsSync(p)).toBe(true);
+  });
+
+  it('keeps a branch listed in the merge queue file', () => {
+    const p = wt('queued', { commit: true, hoursAgo: 72 });
+    const q = join(root, `queue${String(n)}.md`);
+    writeFileSync(q, '- [ ] b-queued | id | risk:normal | wt:x | head:y | gate:fast | added:z\n');
+    go({ apply: true }, { queueFile: q });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.includes('merge-queue'))).toBe(true);
+  });
+
+  it('keeps a locked worktree with a live pid and a file newer than 30 min', () => {
+    const p = wt('lk', { hoursAgo: 72 });
+    g(repo, 'worktree', 'lock', '--reason', `agent (pid ${String(process.pid)})`, p);
+    const t = new Date(Date.now() - 20 * 60_000);
+    utimesSync(join(p, 'a.txt'), t, t);
+    go({ apply: true, minAge: 10 });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.includes('locked-live'))).toBe(true);
+  });
+
+  it('unlocks and removes a locked worktree whose owner is gone and files are old', () => {
+    const p = wt('lk2', { hoursAgo: 72 });
+    g(repo, 'worktree', 'lock', '--reason', 'agent (pid 2147483000)', p);
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+  });
+
+  it('never touches worktrees under HOME/claudetmp', () => {
+    const p = wt('ct', { hoursAgo: 72, dir: join(home, 'claudetmp') });
+    go({ apply: true });
+    expect(existsSync(p)).toBe(true);
+  });
+
+  it('dry run changes nothing and prints the plan and class table', () => {
+    const p = wt('dry', { untracked: { 'ideas/brainstorm/y.md': 'y\n' } });
+    go();
+    expect(existsSync(p)).toBe(true);
+    expect(branches()).toContain('b-dry');
+    expect(g(repo, 'for-each-ref', 'refs/salvage')).toBe('');
+    expect(lines.some((l) => l.startsWith('would remove'))).toBe(true);
+    expect(lines.some((l) => /^M2b\s/.test(l))).toBe(true);
+  });
+
+  it('respects --max', () => {
+    const a = wt('x1');
+    const b = wt('x2');
+    go({ apply: true, max: 1 });
+    expect([existsSync(a), existsSync(b)].filter(Boolean)).toHaveLength(1);
+  });
+});
+
+describe('worktree-prune pure helpers', () => {
   it('parses porcelain output', () => {
-    const l = parseWorktreeList(PORCELAIN);
-    expect(l.map((e) => e.branch)).toEqual(['main', 'wt-a', 'wt-b', null]);
-    expect(l.map((e) => e.locked)).toEqual([false, false, true, false]);
+    const l = parseWorktreeList('worktree /r\nHEAD a\nbranch refs/heads/main\n\nworktree /r/w\nHEAD b\nbranch refs/heads/x\nlocked pid 5\n\nworktree /r/d\nHEAD c\ndetached\n');
+    expect(l.map((e) => e.branch)).toEqual(['main', 'x', null]);
+    expect(l.map((e) => e.locked)).toEqual([false, true, false]);
+    expect(l[2]?.detached).toBe(true);
   });
 
-  it('prunes only merged, clean, unlocked worktrees under .claude/worktrees', () => {
-    const [main, a, b, c] = [at(0), at(1), at(2), at(3)];
-    expect(isPrunable(a, ok, '/elsewhere')).toBe(true);
-    expect(isPrunable(a, { merged: false, clean: true }, '/elsewhere')).toBe(false);
-    expect(isPrunable(a, { merged: true, clean: false }, '/elsewhere')).toBe(false);
-    expect(isPrunable(b, ok, '/elsewhere')).toBe(false);
-    expect(isPrunable(c, ok, '/elsewhere')).toBe(false);
-    expect(isPrunable(main, ok, '/elsewhere')).toBe(false);
-  });
-
-  it('skips the current cwd and anything inside it', () => {
-    const a = at(1);
-    expect(isPrunable(a, ok, '/r/.claude/worktrees/a')).toBe(false);
-    expect(isPrunable(a, ok, '/r/.claude/worktrees/a/src')).toBe(false);
-    expect(isPrunable(a, ok, '/r/.claude/worktrees/ab')).toBe(true);
-  });
-
-  it('defaults to dry run', () => {
-    expect(parseArgs([])).toEqual({ apply: false, minAge: 30 });
-    expect(parseArgs(['--apply', '--min-age', '5'])).toEqual({ apply: true, minAge: 5 });
+  it('defaults to a dry run with 25 per batch and a 60 min idle window', () => {
+    expect(parseArgs([])).toEqual({ apply: false, minAge: 60, max: 25, salvage: false, classes: false });
+    expect(parseArgs(['--apply', '--max', '3', '--salvage', '--classes'])).toMatchObject({ apply: true, max: 3, salvage: true, classes: true });
     expect(() => parseArgs(['--min-age', 'x'])).toThrow(/min-age/);
     expect(() => parseArgs(['--force'])).toThrow(/Unknown argument/);
   });
 
-  describe('isActive', () => {
-    const now = 10_000_000_000;
-    const min = 60_000;
-    it('flags a fresh empty-branch worktree, not an old merged one', () => {
-      expect(isActive({ fsMtimeMs: null, reflogMs: now - 2 * min, ahead: 0 }, now, 30)).toBe(true);
-      expect(isActive({ fsMtimeMs: now - 300 * min, reflogMs: now - 300 * min, ahead: 0 }, now, 30)).toBe(false);
-    });
-    it('flags recently modified dirs even with commits, not old ones', () => {
-      expect(isActive({ fsMtimeMs: now - 5 * min, reflogMs: now - 300 * min, ahead: 0 }, now, 30)).toBe(true);
-      expect(isActive({ fsMtimeMs: now - 5 * min, reflogMs: null, ahead: 4 }, now, 30)).toBe(true);
-      expect(isActive({ fsMtimeMs: now - 31 * min, reflogMs: now - 31 * min, ahead: 4 }, now, 30)).toBe(false);
-    });
-    it('honours --min-age and unknown facts', () => {
-      expect(isActive({ fsMtimeMs: now - 31 * min, reflogMs: null, ahead: 0 }, now, 60)).toBe(true);
-      expect(isActive({ fsMtimeMs: null, reflogMs: null, ahead: 0 }, now, 30)).toBe(false);
-    });
+  it('reads the reflog entry epoch, not a file time', () => {
+    expect(lastReflogEntryMs('0 1 A <a@b> 1000 +0000\tcommit: x\n0 1 A <a@b> 1700000000 +0100\tcheckout: y\n')).toBe(1_700_000_000_000);
+    expect(lastReflogEntryMs('')).toBeNull();
+  });
+
+  it('splits status, parses queue rows and filters harvest', () => {
+    expect(splitStatus(' M a.txt\n?? b.txt\n')).toEqual({ tracked: ['a.txt'], untracked: ['b.txt'] });
+    expect([...queuedBranches('- [ ] one | x\n- [x] two | y\n')]).toEqual(['one']);
+    expect(harvestIdeas(['ideas/a.md', 'ideas/b.md', 'src/c.md'], (p) => p === 'ideas/a.md')).toEqual(['ideas/b.md']);
   });
 });
