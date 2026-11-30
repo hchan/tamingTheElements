@@ -96,8 +96,8 @@
     "expects": 21
   },
   "arcade-trap.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
@@ -121,7 +121,7 @@
   },
   "audio-mute.spec.ts": {
     "poll": 0,
-    "waitForFunction": 4,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
@@ -157,7 +157,7 @@
   },
   "cinematic-keys.spec.ts": {
     "poll": 0,
-    "waitForFunction": 4,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 1
   },
