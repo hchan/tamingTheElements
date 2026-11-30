@@ -15,4 +15,4 @@ Scope, in order:
 4. **e2e:** the router, nightly and pc-gate show spec:line, test title, first error line, trace/screenshot paths and which machine ran it (already built: tools/ci/e2e-failure-detail.ts; extend to stages that die before Playwright reports).
 5. **Per-stage timing** in the status so a hung stage is visible.
 
-Related: [pc-gate-status-empty-log-tail.md](pc-gate-status-empty-log-tail.md), [e2e-failure-detail-report.md](../done/e2e-failure-detail-report.md). Files: tools/ci/pc-gate.ts, tools/ci/pc-gate-logic.ts, tools/ci/gate.ts, tools/ci/e2e-failure-detail.ts, tests. No src/core. No laptop gates.
+Related: [pc-gate-status-empty-log-tail.md](pc-gate-status-empty-log-tail.md), [e2e-failure-detail-report.md](e2e-failure-detail-report.md). Files: tools/ci/pc-gate.ts, tools/ci/pc-gate-logic.ts, tools/ci/gate.ts, tools/ci/e2e-failure-detail.ts, tests. No src/core. No laptop gates.
