@@ -1,0 +1,12 @@
+---
+status: idea
+added: 2026-11-30
+sim: no
+size: S
+---
+
+# picker-bar "Versus 2v2 partner slot above the bar" red on PC rerun 2026-11-30
+
+Found by known-red-verify-1130 (PC job 20261130-073135-short-a3dccc, main 0efbd0406). `tests/e2e/picker-bar.spec.ts:87` "Versus 2v2 at 1280x720 > the partner slot is visible above the bar at scroll 0" failed on both attempts: expected <= 633.28, received 666.27 (slot bottom 33 px below the bar top). Not in known-red.json (the open picker-bar entry is the Play spec, which passed). Not yet stress-run; PC load1 max was 46 during the job, so a layout race is possible, but a fixed 33 px offset on both attempts looks like a real layout regression at 1280x720. Next: `pnpm e2e:flake --repeat 10 --grep 'partner slot is visible above the bar'`, then fix or record.
+
+Also seen, flaky (passed on retry): `keyboard.spec.ts:46` "tab order follows the visual order and focus is clearly visible" failed once with status text "Invalid JSON: Unexpected non-whitespace character after JSON at position 148" instead of "Save written." (a save-import status race in the test setup).
