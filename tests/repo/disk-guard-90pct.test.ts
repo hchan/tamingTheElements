@@ -40,12 +40,26 @@ describe('rm-merged-worktrees.sh', () => {
       writeFileSync(join(wt('agent-unmerged'), 'u.txt'), 'u');
       git(wt('agent-unmerged'), 'add', 'u.txt');
       git(wt('agent-unmerged'), 'commit', '-q', '-m', 'u');
-      const out = execFileSync('sh', [RM, repo], { encoding: 'utf8' });
+      const out = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8' });
       expect(out).toContain('removed ' + wt('agent-merged'));
       expect(existsSync(wt('agent-merged'))).toBe(false);
       for (const n of ['agent-locked', 'agent-dirty', 'agent-unmerged', 'other-merged']) {
         expect(existsSync(wt(n))).toBe(true);
       }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('rm-merged-worktrees.sh dry run', () => {
+  it('is a dry run without --apply: reports would remove and keeps the worktree', () => {
+    const { dir, repo, wt, git } = fixture();
+    try {
+      git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
+      const out = execFileSync('sh', [RM, repo], { encoding: 'utf8' });
+      expect(out).toContain('would remove ' + wt('agent-m'));
+      expect(existsSync(wt('agent-m'))).toBe(true);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
