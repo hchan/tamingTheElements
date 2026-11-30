@@ -12,7 +12,7 @@
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
- * (or a sim brief) while the sim hold is on, 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
+ * (or a sim brief) while the sim hold is on, 20 the idea's `blocked-by` names an idea not yet done on main (pool-check-deps.ts), 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
@@ -28,11 +28,12 @@ import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
+import { EXIT_BLOCKED_BY, blockedByReason, unmergedDeps } from './pool-check-deps';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_PACING, pacingVerdict } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
-import { REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -316,6 +317,8 @@ const readOnHead = (rel: string): string | undefined => {
 const readInTree = (rel: string): string | undefined => (existsSync(rel) ? readFileSync(rel, 'utf8') : undefined);
 /** Idea text from main, else the claiming worktree's own branch, else its working tree (a new idea filed on the builder's branch counts). */
 const readIdea = firstReader(readOnMain, readOnHead, readInTree);
+const doneOnMain = (slug: string): boolean => readOnMain(`ideas/done/${slug}.md`) !== undefined;
+const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'done'].some((d) => readOnMain(`ideas/${d}/${slug}.md`) !== undefined);
 
 export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
@@ -412,7 +415,7 @@ function main(): number {
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
       || unmoved(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
-      (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'),
+      (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', doneOnMain, isIdeaOnMain) !== undefined, process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
     try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
@@ -429,6 +432,7 @@ function main(): number {
     const claimants = new Map([...claims.values()].map((c) => [c.slug, basename(c.worktree)] as const));
     const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold, claimants })) console.log(l);
+    for (const i of ideas) { const r = blockedByReason(i.text, doneOnMain, isIdeaOnMain); if (r && !shown.has(i.slug)) console.log(`blocked-by ${i.slug}: ${r}`); }
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) console.log(l);
     return part.shown.length ? 0 : 1;
   }
@@ -473,8 +477,9 @@ function main(): number {
     : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
+  const dep = !done && !p.force && !gate ? unmergedDeps(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', doneOnMain, isIdeaOnMain).join(', ') : '';
   const decide = (): { code: number; busy?: string } => {
-    const lock = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+    const lock = done ? { code: EXIT_DONE, busy: undefined } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
     if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
