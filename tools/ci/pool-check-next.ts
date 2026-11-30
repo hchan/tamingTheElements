@@ -2,7 +2,7 @@
  * Pool refill helpers (pure, no git): `pickNext` for `pool:check --next` and the efficiency log behind `pnpm pool:log` /
  * `pool:check --report`. Log = JSONL `<git common dir>/tte-gate/pool-log.jsonl` (append-only, no host data).
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReadyRow } from './coord-state';
 
@@ -339,4 +339,66 @@ export function blockerKind(text: string, slug = ''): BlockerKind {
   if (ART_KIND_RE.test(text) || classifyIdea(text) === 'art') return 'art';
   if (classifyIdea(text) === 'sim') return 'sim';
   return 'none';
+}
+
+/** Dirs scanned for modules no test imports (`pool:check --next` lists them as S test candidates). */
+export const UNTESTED_DIRS = ['src/game', 'src/ui', 'tools/ci'] as const;
+const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p);
+/** A helper a test reaches through: imports made by these files count as imports by the tests that use them. */
+const isHelperFile = (p: string): boolean => /(test-?kit|testing|support|helpers?)[^/]*\.ts$/.test(p) || p.startsWith('tests/');
+const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g;
+
+function resolveImport(from: string, spec: string, files: ReadonlySet<string>): string | undefined {
+  const parts = from.split('/').slice(0, -1);
+  for (const seg of spec.split('/')) {
+    if (seg === '..') parts.pop(); else if (seg !== '.') parts.push(seg);
+  }
+  const base = parts.join('/');
+  return [base, `${base}.ts`, `${base}/index.ts`, base.replace(/\.js$/, '.ts')].find((c) => files.has(c));
+}
+
+/**
+ * Pure: modules under UNTESTED_DIRS that no test imports, directly or through a test-kit/helper file (helpers are followed
+ * transitively; ordinary modules reached stop the walk). `files` maps repo-relative .ts path -> source text.
+ */
+export function untestedModules(files: ReadonlyMap<string, string>): string[] {
+  const known = new Set(files.keys());
+  const tested = new Set<string>();
+  const seen = new Set<string>();
+  const queue = [...known].filter(isTestFile);
+  for (const t of queue) seen.add(t);
+  while (queue.length) {
+    const cur = queue.pop() as string;
+    for (const m of (files.get(cur) ?? '').matchAll(IMPORT_RE)) {
+      const dep = resolveImport(cur, m[1] as string, known);
+      if (!dep) continue;
+      tested.add(dep);
+      if (isHelperFile(dep) && !seen.has(dep)) { seen.add(dep); queue.push(dep); }
+    }
+  }
+  return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
+    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !tested.has(p)).sort();
+}
+
+/** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
+export function readTsTree(top: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (rel: string): void => {
+    for (const e of readdirSync(join(top, rel), { withFileTypes: true })) {
+      const r = `${rel}/${e.name}`;
+      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
+      if (e.isDirectory()) walk(r);
+      else if (e.name.endsWith('.ts')) out.set(r, readFileSync(join(top, r), 'utf8'));
+    }
+  };
+  for (const d of ['src', 'tests', 'tools']) if (existsSync(join(top, d))) walk(d);
+  return out;
+}
+
+export const UNTESTED_CAP = 15;
+/** Output lines for `--next`: `untested <path> [small]`, capped, with a trailing count when truncated. */
+export function untestedLines(paths: readonly string[]): string[] {
+  const out = paths.slice(0, UNTESTED_CAP).map((p) => `untested ${p} [small]`);
+  if (paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
+  return out;
 }
