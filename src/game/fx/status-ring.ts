@@ -29,6 +29,9 @@ const LOOK: Readonly<Record<number, { c: number; g: number; w: number; a: number
 /** Slow plate on a cold stage: desaturated teal / steel (frosted fill, rim, ice ticks, droplet glyph). Saturation stays under 0.6. */
 export const SLOW_PLATE = { fill: 0x7f9fa8, rim: 0xa3bfc6, tick: 0xc4d6da, glyph: 0xd4e2e5 } as const;
 
+/** Slow plate on a water floor: deep teal edge over a navy underlay, pale inner highlight, translucent teal fill, ripple arcs (saturation stays under 0.6). */
+export const SLOW_WATER = { edge: 0x30606a, under: 0x0a2230, hi: 0xb4cdd0, fill: 0x3d7a84, ripple: 0x8fb8be } as const;
+
 export interface RingBody {
   readonly x: number;
   readonly y: number;
@@ -116,6 +119,8 @@ export interface RingArgs {
   readonly highContrast: boolean;
   /** A painted plate (status-ring-art.ts) is drawn for this ring: keep only the timer arc, skip the procedural rim and shapes. */
   readonly plate?: boolean;
+  /** The slow plate sits on a water floor: bolder deep-teal ring with ripples (see SLOW_WATER). */
+  readonly water?: boolean;
 }
 
 const isFar = (ang: number): boolean => Math.sin(ang) < 0;
@@ -222,8 +227,22 @@ function dazeShapes({ px, add, mote, t, rimC, glintC }: RingCtx): void {
 }
 
 /** SLOW over a painted plate: frosted translucent fill (under the hero), an outer rim, drifting ice/droplet ticks and a droplet-with-chevron glyph on the front edge (shape identifies the status, not only colour). */
-function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number; reduced: boolean; rx: number; ry: number; cx: number; cy: number }): void {
-  const { px, arc, add, mote, t, reduced, rx, ry, cx, cy } = k;
+function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number; reduced: boolean; rx: number; ry: number; cx: number; cy: number; water: boolean }): void {
+  const { px, arc, add, mote, t, reduced, rx, ry, cx, cy, water } = k;
+  if (water) {
+    // Over light water the pale ring vanished: translucent teal fill, a double-width dark teal edge, a pale inner highlight and slow ripples.
+    add(arc(0, TAU, 28, 0.95).slice(0, 58), -1, SLOW_WATER.fill, 0.32, 0, true, true);
+    add(arc(Math.PI, TAU, 24, 1.06), -1, SLOW_WATER.edge, 0.85, 4);
+    add(arc(0, Math.PI, 24, 1.06), 1, SLOW_WATER.edge, 0.95, 5);
+    add(arc(Math.PI, TAU, 24, 0.99), -1, SLOW_WATER.hi, 0.6, 1.5);
+    add(arc(0, Math.PI, 24, 0.99), 1, SLOW_WATER.hi, 0.75, 1.5);
+    for (let i = 0; i < 3; i++) {
+      const u = reduced ? i / 3 : (t * 0.004 + i / 3) % 1;
+      const a0 = i * 2.1 + 0.4;
+      add(arc(a0, a0 + 1.6, 12, 0.92 - u * 0.4), a0 + 0.8, SLOW_WATER.ripple, 0.7 * Math.sin(u * Math.PI), 1.5);
+    }
+    return;
+  }
   add(arc(0, TAU, 28, 0.95).slice(0, 58), -1, SLOW_PLATE.fill, 0.28, 0, true, true);
   add(arc(Math.PI, TAU, 24, 1.06), -1, SLOW_PLATE.rim, 0.7, 2);
   add(arc(0, Math.PI, 24, 1.06), 1, SLOW_PLATE.rim, 0.85, 2.5);
@@ -286,8 +305,9 @@ export function ringFrame(a: RingArgs): RingFrame {
   if (f > 0) add(arc(-Math.PI / 2, -Math.PI / 2 + f * TAU, 24, 0.8), 1, glintC, status === 9 ? 0.3 : 0.7, 2.5);
 
   if (a.plate) {
-    if (status === 6) slowPlateExtras({ px, arc, add, mote, t, reduced, rx, ry, cx, cy });
-    return { cx, cy, rx, ry, segs, motes };
+    const water = status === 6 && a.water === true;
+    if (status === 6) slowPlateExtras({ px, arc, add, mote, t, reduced, rx, ry, cx, cy, water });
+    return { cx, cy, rx, ry, segs: water ? segs.map((g) => (g.width > 0 && g.color === SLOW_WATER.edge ? { ...g, under: SLOW_WATER.under } : g)) : segs, motes };
   }
 
   const k: RingCtx = { px, arc, add, mote, t, id, reduced, pal, rimC, glintC, wob, kr, ph };
