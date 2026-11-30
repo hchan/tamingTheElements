@@ -2,7 +2,7 @@
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
  * gate-locks.ts (stale after 30 min or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
@@ -294,4 +294,28 @@ export function deletedTestsMessage(branch: string, deleted: readonly string[], 
   const tests = deleted.filter(isTestFile);
   if (!tests.length || DELETE_OK.test(tipSubject)) return undefined;
   return `${branch} deletes test file(s) (${tests.slice(0, 5).join(', ')}) but its tip subject "${tipSubject}" does not say split, delete, remove, drop or move; refusing. Reword the tip commit if the deletion is intended.`;
+}
+
+/** Subject markers of a PC-gate red fix: `redmain-fix`, `red-fix`, `fix red`, `pc-gate red`. */
+const RED_FIX_RE = /\b(red-?main[- ]?fix|red[- ]fix|fix(?:es|ed)? (?:the )?(?:pc[- ]gate )?reds?|pc[- ]gate red)\b/i;
+
+export type PcRunDecision = { submit: boolean; reason: string };
+
+/** Pure: should a merge auto-submit the PC unit run for the merged sha? Only red-fix merges, never under a freeze. */
+export function pcRunAfterMerge(i: { subject: string; branch: string; frozen: boolean }): PcRunDecision {
+  if (!RED_FIX_RE.test(i.subject) && !RED_FIX_RE.test(i.branch.replace(/-/g, ' ').replace(/\bred fix\b/i, 'red-fix'))) return { submit: false, reason: 'not a red-fix merge' };
+  if (i.frozen) return { submit: false, reason: 'PC gate freeze' };
+  return { submit: true, reason: 'red-fix merge: verify on the PC' };
+}
+
+/** Fire-and-forget `pc-gate.ts submit` (non-force: it already skips a sha that was tested and never doubles a pending job). Never throws. */
+export function triggerPcRun(cwd: string, spawnFn: typeof spawn = spawn): string {
+  try {
+    const c = spawnFn('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/pc-gate.ts', 'submit'], { cwd, detached: true, stdio: 'ignore' });
+    c.on('error', () => undefined);
+    c.unref();
+    return 'submitted';
+  } catch (e) {
+    return `failed (${e instanceof Error ? e.message : String(e)})`;
+  }
 }
