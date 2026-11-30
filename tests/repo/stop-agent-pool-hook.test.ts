@@ -74,10 +74,11 @@ describe('stop-agent-pool hook', () => {
       symlinkSync(jsonl, join(tasks, `a${id}.output`));
     };
     const ty = (x: string) => JSON.stringify({ agentType: x });
-    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'code-reviewer', 'docs-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
+    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'gameplay-balance-analyst', 'repo-score', 'parity-verifier', 'code-reviewer', 'docs-reviewer', 'test-reviewer', 'determinism-reviewer', 'netcode-reviewer', 'a11y-ux-reviewer', 'perf-budget-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
     const count = (target: number) => runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: String(target) });
-    expect(count(1)).toMatchObject({ status: 2 });
-    expect(count(1).stderr).toContain('~0 of 1');
+    const none = count(1);
+    expect(none.status).toBe(2);
+    expect(none.stderr).toContain('~0 of 1');
     add('b1', ty('wp-implementer'));
     add('b2', ty('general-purpose'));
     add('b3', null);
