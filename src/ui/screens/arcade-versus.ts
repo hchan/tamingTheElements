@@ -46,6 +46,8 @@ export interface PickValues {
   readonly mode?: string;
   /** 'fire', 'water', 'earth' or 'air'; '' (or absent) for a random arena. */
   readonly stage?: string;
+  /** 'even' (default), 'player-up' (You up) or 'enemy-up' (Foe up): a Versus handicap against the computer. */
+  readonly handicap?: string;
 }
 
 export interface PickViewOptions {
@@ -173,6 +175,8 @@ function keysFold(): HTMLDetailsElement {
 }
 
 /** The options strip: who plays, team size, AI level and arena, each a radio group over its real select. */
+const HANDICAPS = [{ value: 'even', label: 'Even' }, { value: 'player-up', label: 'You up' }, { value: 'enemy-up', label: 'Foe up' }];
+
 function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLElement[] {
   const choice = (row: HTMLElement, describedBy?: string): HTMLElement => {
     refreshers.push(segmented(row, describedBy));
@@ -188,6 +192,7 @@ function optionsStrip(o: PickViewOptions, refreshers: (() => void)[]): HTMLEleme
   strip.append(
     choice(select('size', 'Team', sizes, o.current.size), 'arcadeTeamHint'),
     choice(select('level', 'AI level', o.levels, o.current.level)),
+    choice(select('handicap', 'Handicap', HANDICAPS, o.current.handicap ?? 'even')),
     choice(select('stage', 'Arena', [{ value: '', label: 'Random' }, ...arenas], o.current.stage ?? ''), 'arcadeStageHint'),
   );
   const mode = [{ value: 'ai', label: 'Computer' }, { value: 'local', label: 'Two players, same screen' }];
@@ -229,12 +234,14 @@ function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: strin
   sel(f, 'enemyPartner').disabled = !local || size === '1';
   sel(f, 'enemyPartner2').disabled = !local || size !== '3';
   sel(f, 'level').disabled = local;
+  sel(f, 'handicap').disabled = local;
   // The row's own display rule beats the hidden attribute, so hide by style (out of the layout and the accessibility tree).
   const hide = (n: string, off: boolean): void => {
     const row = sel(f, n).closest<HTMLElement>('.settingsOption');
     if (row) row.style.display = off ? 'none' : '';
   };
   hide('level', local);
+  hide('handicap', local);
   hide('enemyPartner', !local);
   hide('enemyPartner2', !local);
   const labels: [string, string][] = [

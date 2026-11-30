@@ -54,12 +54,12 @@ describe('arcadePickView (DOM)', () => {
     const opts = document.getElementById('arcadeOptsRow') as HTMLElement;
     const roster = document.querySelector('.rosterPick') as HTMLElement;
     expect(mode.compareDocumentPosition(roster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeStage']);
+    expect([...opts.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage']);
     expect(opts.contains(mode)).toBe(false);
     // One grid holds all four rows (Who plays first), so CSS can align them as two columns with one label width.
     const grid = document.getElementById('arcadeOptsGrid') as HTMLElement;
     expect(grid.classList.contains('vsOptGrid')).toBe(true);
-    expect([...grid.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeStage']);
+    expect([...grid.querySelectorAll('select')].map((s) => s.id)).toEqual(['arcadeMode', 'arcadeSize', 'arcadeLevel', 'arcadeHandicap', 'arcadeStage']);
     const help = document.getElementById('arcadeLocalHelp') as HTMLDetailsElement;
     expect(help.tagName).toBe('DETAILS');
     expect(help.open).toBe(false);
@@ -221,5 +221,18 @@ describe('Versus intro line (menu-cleanup)', () => {
       expect(t).toContain('Online');
       expect(t).not.toMatch(/classic|arcade|ruleset|capture/i);
     }
+  });
+});
+
+describe('Versus handicap choice', () => {
+  it('offers Even / You up / Foe up, defaults to Even, and sends the pick', () => {
+    const onStart = vi.fn();
+    const page = mount(onStart);
+    const h = sel('arcadeHandicap');
+    expect([...h.options].map((o) => o.textContent)).toEqual(['Even', 'You up', 'Foe up']);
+    expect(h.value).toBe('even');
+    change(h, 'player-up');
+    page.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onStart).toHaveBeenCalledWith(expect.objectContaining({ handicap: 'player-up' }));
   });
 });
