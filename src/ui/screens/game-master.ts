@@ -102,6 +102,10 @@ function buildEditor(store: SaveStore): Editor {
   area.addEventListener('input', () => {
     touched = true;
   });
+  // fill() focuses before inserting; a read resolving in between would move the caret to the end.
+  area.addEventListener('focus', () => {
+    touched = true;
+  });
   void readStored(store).then((t) => {
     if (!touched) area.value = t;
   });
