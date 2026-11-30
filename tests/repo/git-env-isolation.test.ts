@@ -17,6 +17,18 @@ describe('git env isolation for repo tests', () => {
     expect(env['GIT_CONFIG_VALUE_0']).toBe('git@example.com:o/r.git');
   });
 
+  it('also drops hook-inherited config and quarantine vars, and a runner-set GIT_CONFIG_COUNT block', () => {
+    const env: NodeJS.ProcessEnv = {
+      GIT_CONFIG_PARAMETERS: "'core.hooksPath=/x'", GIT_QUARANTINE_PATH: '/q', GIT_REPLACE_REF_BASE: 'refs/r/',
+      GIT_CONFIG_COUNT: '2', GIT_CONFIG_KEY_0: 'core.hooksPath', GIT_CONFIG_VALUE_0: '/x', GIT_CONFIG_KEY_1: 'a.b', GIT_CONFIG_VALUE_1: 'c',
+    };
+    stripAmbientGitEnv(env, 'git@example.com:o/r.git');
+    for (const k of ['GIT_CONFIG_PARAMETERS', 'GIT_QUARANTINE_PATH', 'GIT_REPLACE_REF_BASE', 'GIT_CONFIG_KEY_1', 'GIT_CONFIG_VALUE_1']) expect(env[k], k).toBeUndefined();
+    expect(env['GIT_CONFIG_COUNT']).toBe('1');
+    expect(env['GIT_CONFIG_KEY_0']).toContain('pushInsteadOf');
+    expect(Object.keys(env).filter((k) => k.startsWith('GIT_CONFIG_KEY_'))).toEqual(['GIT_CONFIG_KEY_0']);
+  });
+
   it('a git push to the real origin URL is rewritten to a dead path, never sent', () => {
     const origin = execFileSync('git', ['remote', 'get-url', 'origin'], { encoding: 'utf8' }).trim();
     const out = execFileSync('git', ['ls-remote', '--get-url', 'origin'], { encoding: 'utf8' }).trim();

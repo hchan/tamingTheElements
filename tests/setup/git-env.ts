@@ -8,8 +8,10 @@ import { AMBIENT_GIT_VARS } from '../../tools/ci/pc-snapshot';
  */
 export function stripAmbientGitEnv(env: NodeJS.ProcessEnv, realOriginUrl: string | undefined): void {
   for (const k of AMBIENT_GIT_VARS) Reflect.deleteProperty(env, k);
+  // Config injected by a parent git (hooks, `-c`) or the runner could re-point hooks or remotes; start from an empty block.
+  for (const k of Object.keys(env)) if (/^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(k) || k === 'GIT_CONFIG_COUNT') Reflect.deleteProperty(env, k);
   if (!realOriginUrl) return;
-  const n = Number(env['GIT_CONFIG_COUNT'] ?? '0') || 0;
+  const n = 0;
   env[`GIT_CONFIG_KEY_${String(n)}`] = 'url.file:///tte-test-push-blocked/.pushInsteadOf';
   env[`GIT_CONFIG_VALUE_${String(n)}`] = realOriginUrl;
   env['GIT_CONFIG_COUNT'] = String(n + 1);
