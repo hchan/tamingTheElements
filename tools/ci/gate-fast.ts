@@ -14,6 +14,7 @@ import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
 import { writeGateResult } from './gate-result';
+import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -84,6 +85,9 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
   });
 
 async function main(): Promise<number> {
+  const stale = checkStaleBase(process.cwd());
+  if (stale.message) console.log(stale.message);
+  if (stale.refuse) return EXIT_GATE_STALE_BASE;
   const base = parseBase(process.argv.slice(2));
   const ctx = cacheDisabled(process.argv.slice(2), process.env) ? undefined : makeCtx(process.cwd(), base);
   const hit = ctx && lookup(ctx, 'fast');
