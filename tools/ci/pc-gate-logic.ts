@@ -62,6 +62,15 @@ export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string
   return `STALE: no tick for ${String(Math.round((nowMs - last) / 60_000))} min`;
 }
 
+/** Tick note for a pending job whose sha is not main: says why it is not resubmitted yet (null when it is on main or not pending). */
+export function behindMainNote(status: PcGateStatus, mainSha: string, now: Date): string | null {
+  if (status.state !== 'pending' || status.sha === null || status.sha === mainSha) return null;
+  const age = status.pendingSince === null ? 0 : now.getTime() - status.pendingSince;
+  const left = Math.max(0, Math.ceil((SUPERSEDE_PENDING_MS - age) / 60_000));
+  const when = left > 0 ? `a still-queued job is cancelled and resubmitted on main in ${String(left)} min` : 'a still-queued job is cancelled and resubmitted on main now';
+  return `pc-gate: pending job is on ${status.sha.slice(0, 7)}, main is ${mainSha.slice(0, 7)}: ${when}; a job already executing is never cancelled (60 min limit)\n`;
+}
+
 export type DecideInput = {
   now: Date;
   mainSha: string;
