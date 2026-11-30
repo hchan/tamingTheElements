@@ -128,6 +128,22 @@ describe('createPauseDialog (DOM)', () => {
     expect(onPause).toHaveBeenCalledTimes(2);
   });
 
+  it('Give up shows only when offered, keeps Resume first and calls onConcede', () => {
+    const onConcede = vi.fn();
+    dialog = createPauseDialog({ onResume: vi.fn(), onConcede });
+    const btn = document.getElementById('pauseGiveUp');
+    expect(btn?.textContent).toBe('Give up');
+    dialog.open();
+    expect(active()).toBe('pauseResume');
+    btn?.click();
+    expect(onConcede).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no Give up button without onConcede (tour, tester, Online)', () => {
+    dialog = createPauseDialog({ onResume: vi.fn() });
+    expect(document.getElementById('pauseGiveUp')).toBeNull();
+  });
+
   it('has no Restart or Pause button without the options (Online)', () => {
     dialog = createPauseDialog({ onResume: vi.fn() });
     expect(dialog.button).toBeNull();
