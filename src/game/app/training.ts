@@ -76,14 +76,17 @@ export function createTrainingPage(
   });
   let newest: ReplayFile | undefined;
   let ghost = DEFAULT_TRAINING_PANEL.ghost;
+  const applyGhost = (): void => {
+    const replay = newest;
+    session?.setGhost(replay && ghost !== 'off' ? () => ghostAgent(replay, ghost as 'p1' | 'p2') : undefined);
+  };
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
       if (s.ghost !== ghost) {
         ghost = s.ghost;
-        const replay = newest;
-        session?.setGhost(replay && s.ghost !== 'off' ? () => ghostAgent(replay, s.ghost as 'p1' | 'p2') : undefined);
+        applyGhost();
       }
       history.setVisible(s.showInputs);
     },
@@ -163,6 +166,10 @@ export function createTrainingPage(
           if (combo) panel.setCombo(combo);
         });
       });
+      // Hand over what the panel chose while the session was loading.
+      clips.flush();
+      session.setMode(clips.mode(panel.state().dummyMode));
+      if (ghost !== 'off') applyGhost();
       session.start();
     });
   }
