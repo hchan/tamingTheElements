@@ -135,7 +135,7 @@ export function releaseClaims(root: string, slug: string): number {
 }
 
 /** Filing commits (`Merge Merge follow-up filing ...`, subjects starting `File `) reuse the slug but ship nothing. */
-export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+)?(?:(?:Merge )+follow-up filing|File )/i.test(line.trim());
+export const isFilingSubject = (line: string): boolean => /^(?:[0-9a-f]{7,40}\s+)?(?:(?:Merge )+(?:follow-up filing|Ideas?:)|Ideas?: |File )/i.test(line.trim());
 
 export type Git = (args: string[]) => string;
 
