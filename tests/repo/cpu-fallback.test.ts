@@ -1,5 +1,42 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { fallbackSteps } from '../../tools/ci/cpu-fallback';
+import { branchChanges, fallbackSteps } from '../../tools/ci/cpu-fallback';
+
+describe('branchChanges (stale base)', () => {
+  it('lists only files this branch changed, not files changed on main since the merge-base', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'cpu-fallback-'));
+    try {
+      const sh = (...a: string[]): string => execFileSync('git', a, { cwd: dir, encoding: 'utf8' });
+      const put = (f: string, s: string): void => {
+        writeFileSync(join(dir, f), s);
+      };
+      sh('init', '-q', '-b', 'main');
+      sh('config', 'user.email', 't@t');
+      sh('config', 'user.name', 't');
+      sh('config', 'commit.gpgsign', 'false');
+      put('a.ts', '1');
+      sh('add', '.');
+      sh('commit', '-qm', 'base');
+      sh('checkout', '-qb', 'feat');
+      put('mine.ts', '1');
+      sh('add', '.');
+      sh('commit', '-qm', 'mine');
+      sh('checkout', '-q', 'main');
+      put('a.ts', '2');
+      sh('commit', '-qam', 'main fix');
+      sh('checkout', '-q', 'feat');
+      put('wip.ts', '1');
+      const r = branchChanges((a) => sh(...a).split('\n').filter(Boolean));
+      expect([...r.files].sort()).toEqual(['mine.ts', 'wip.ts']);
+      expect(r.base).toBe(sh('rev-parse', 'main~1').trim());
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
 
 const all = (): boolean => true;
 
