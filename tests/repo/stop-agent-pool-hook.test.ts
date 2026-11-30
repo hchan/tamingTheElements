@@ -79,7 +79,17 @@ describe('stop-agent-pool hook', () => {
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '28.5' })).toBe(0);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27' })).toBe(2);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '9' })).toBe(0);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '10' })).toBe(2);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '21' })).toBe(2);
+  });
+  it('battery floor: at or below 20% (even on AC) it does not block, and says so once per low spell', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const input = '{"session_id":"s1"}';
+    const low = runFull(root, input, { TTE_POOL_BATTERY: '20' });
+    expect(low.status).toBe(0);
+    expect(low.stderr).toContain('floor 20%');
+    expect(runFull(root, input, { TTE_POOL_BATTERY: '10' })).toEqual({ status: 0, stderr: '' });
+    expect(runFull(root, input, { TTE_POOL_BATTERY: '21' }).status).toBe(2);
+    expect(runFull(root, input, { TTE_POOL_BATTERY: '20' }).stderr).toContain('floor 20%');
   });
   it('ignores stale outputs and non-agent task outputs', () => {
     const root = makeRoot([
