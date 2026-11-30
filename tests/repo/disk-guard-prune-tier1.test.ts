@@ -2,15 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
-
-// Knobs the script (and the fake corepack) read from the environment. A builder or gate shell that exports one of them
-// (DISK_GUARD_DRY_RUN above all: it forces a dry run, so nothing is removed) must not leak into these cases.
-const KNOB = /^(DISK_GUARD_.*|T[1-7]_GB|FLOOR_GB|FINISHED_MIN|IDLE_MIN|LOCK_LIVE_MIN|PRUNE_.*|WT_CAP|RATE_GB|FAKE_RC|FREE_AT|EMPTY)$/;
-function hermetic(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return Object.fromEntries(Object.entries(env).filter(([k]) => !KNOB.test(k)));
-}
 
 function setup() {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });

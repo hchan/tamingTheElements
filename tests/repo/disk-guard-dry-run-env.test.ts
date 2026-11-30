@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const ROOT = process.cwd();
 
@@ -19,7 +20,7 @@ describe('DISK_GUARD_DRY_RUN never prunes', () => {
       git('worktree', 'add', '-q', '-b', 'agent-m', join(repo, '.claude', 'worktrees', 'agent-m'), 'main');
       const state = (): string => git('worktree', 'list') + git('branch', '--list');
       const before = state();
-      const env = { ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_DRY_RUN: '1' };
+      const env = { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_DRY_RUN: '1' };
       execFileSync('bash', [join(ROOT, 'tools/ci/disk-guard.sh'), 'go'], { env, encoding: 'utf8' });
       execFileSync('sh', [join(ROOT, 'tools/ci/rm-merged-worktrees.sh'), '--apply', repo], { env, encoding: 'utf8' });
       expect(state()).toBe(before);

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -23,7 +24,7 @@ describe('disk-guard tier 3 keeps the nightly worktrees', () => {
       execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
         env: {
-          ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+          ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '50', T4_GB: '0', T5_GB: '0', T6_GB: '0', IDLE_MIN: '0',
         },
       });
