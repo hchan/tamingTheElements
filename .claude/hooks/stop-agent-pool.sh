@@ -31,7 +31,7 @@ if [ -n "${TTE_AGENT_OUTPUT_ROOT:-}" ]; then root="$TTE_AGENT_OUTPUT_ROOT"; else
 fi
 [ -n "$root" ] && [ -d "$root" ] || exit 0
 target="${TTE_POOL_TARGET:-15}"
-case "$target" in ''|*[!0-9]*) target=10;; esac
+case "$target" in ''|*[!0-9]*) target=15;; esac
 load="${TTE_POOL_LOAD1:-${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}}"
 load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac
