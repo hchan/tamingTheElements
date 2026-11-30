@@ -28,6 +28,20 @@ export const MARKER_TICKS = 75;
 /** Ticks of the pop-in and fade-out ramps (animated variant only). */
 export const MARKER_RAMP_TICKS = 10;
 
+/** Font px of the number beside a bench marker (was 10, too small for "+15%" at 1280x720) and the row pitch that keeps rows from touching. */
+export const BENCH_LABEL_PX = 12;
+export const BENCH_LABEL_ROW = 14;
+/** Rough glyph advance of the label font, as a fraction of its px (digits, plus and percent in sans-serif). */
+const LABEL_ADVANCE = 0.62;
+
+/** Where marker `i`'s number goes on a chip: right-aligned at the chip's right edge, one row per marker, clear of the glyph column. */
+export function markerLabelSlot(chip: { x: number; y: number; size: number }, i: number): { x: number; y: number; px: number } {
+  return { x: chip.x + chip.size - 2, y: chip.y + 2 + i * BENCH_LABEL_ROW, px: BENCH_LABEL_PX };
+}
+
+/** Estimated width of a label at `BENCH_LABEL_PX`. */
+export const labelWidth = (label: string): number => Math.ceil(label.length * BENCH_LABEL_PX * LABEL_ADVANCE);
+
 export interface SupportMarker {
   readonly kind: SupportKind;
   readonly shape: 'heart' | 'arrow' | 'drop';
