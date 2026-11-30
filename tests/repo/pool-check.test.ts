@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, mergedUnmoved, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, mergedUnmoved, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -160,6 +160,17 @@ describe('pool-check', () => {
     const none = brainstormCandidates(top, readClaims(root, T0), false);
     expect(none).toEqual([]);
     expect(nextOutput(undefined, none)).toBe('none');
+  });
+
+  it('--next hides PC-bound candidates when the injected probe says busy/down, not when up or unknown', () => {
+    const text: Record<string, string> = { a: 'run pnpm e2e -- spec', b: 'take a real-game screenshot', c: 'pure tools change' };
+    const cands = [{ slug: 'a' }, { slug: 'b' }, { slug: 'c' }];
+    const t = (s: string): string => text[s] ?? '';
+    expect(needsPc(text['a'] ?? '')).toBe(true);
+    expect(hidePcBound(cands, 'busy', t)).toEqual({ shown: [{ slug: 'c' }], hidden: 2 });
+    expect(hidePcBound(cands, 'down', t).hidden).toBe(2);
+    expect(hidePcBound(cands, 'up', t)).toEqual({ shown: cands, hidden: 0 });
+    expect(hidePcBound(cands, undefined, t).hidden).toBe(0);
   });
 
   it('--next skips done/ghost/sim-blocked candidates and tags classes; exit 10 says findings-only vs shipped', () => {
