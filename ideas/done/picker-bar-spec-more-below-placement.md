@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # picker-bar spec still expects the More below tab above the bar
