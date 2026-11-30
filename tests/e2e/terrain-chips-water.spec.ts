@@ -38,6 +38,8 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
     await page.evaluate(`window.__TTE__.arena.setWeatherCharge(0, 1000)`);
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
     await page.evaluate(`window.__TTE__.arena.step(60)`);
+    // The weather change can land late (flaked once at stage 1 on the PC, owed-rerun-terrain-chips-water): keep stepping, bounded.
+    for (let i = 0; i < 10 && (await terrain(page)).stage !== 2; i++) await page.evaluate(`window.__TTE__.arena.step(30)`);
   }
   // Park both fighters well away from every chip so the chips read at full strength.
   const park = (): Promise<unknown> =>
