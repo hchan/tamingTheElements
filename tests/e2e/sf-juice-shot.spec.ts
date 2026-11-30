@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Street Fighter feel (presentation only): round-start name cards, the big K.O. banner with its halo, reduced motion.
 // Screenshots land in test-results via info.outputPath. Page-side code is passed as strings (no DOM lib in tsconfig.node).
@@ -12,8 +13,8 @@ const settle = (page: Page): Promise<unknown> => page.evaluate('new Promise((r) 
 async function versus(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
-  await expect.poll(async () => (await rounds(page))?.main).toBe('ROUND 1');
+  await waitForArena(page);
+  await expect.poll(async () => (await rounds(page))?.main, { message: 'round 1 card is showing' }).toBe('ROUND 1');
 }
 
 for (const size of [{ w: 1280, h: 720 }, { w: 1920, h: 1080 }]) {
