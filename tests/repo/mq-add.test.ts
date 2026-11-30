@@ -11,6 +11,19 @@ const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps
 };
 const args = (argv: string[]): MqAddArgs => parseMqArgs(argv) as MqAddArgs;
 
+describe('mq-add 0-ahead status file', () => {
+  const run = (merged: boolean): string[] => {
+    const wrote: string[] = [];
+    const { d } = mk(0, [], 0);
+    d.zeroAheadFacts = () => ({ branchSha: 'aaa', mainSha: 'bbb', mergedIntoMain: merged });
+    d.writeStatus = (b, t) => wrote.push(`${b}|${t}`);
+    expect(mqAdd(args(['b', 's']), d)).toBe(EXIT_NO_COMMITS);
+    return wrote;
+  };
+  it('records merged with shas', () => { expect(run(true)).toEqual(['b|merged b branch=aaa main=bbb\n']); });
+  it('records empty with shas', () => { expect(run(false)).toEqual(['b|empty b branch=aaa main=bbb\n']); });
+});
+
 describe('mq-add', () => {
   it('refuses a branch 0 commits ahead of main with rc 69', () => {
     const { d, calls, out } = mk(0, [], 0);

@@ -3,19 +3,21 @@
  * Prints `queued <branch>`, runs `pnpm merge:queue`, prints `rc <n>`, and on rc 0 releases the pool claim
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
  * `.scratch/` (in `--files` or in the branch diff) are refused with rc 68 before anything is queued; a branch with 0 commits ahead of main is refused with rc 69 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from the merge:queue table in tools/ci/mq-rc.ts);
+ * A 0-ahead refusal also writes `<MQ_STATUS_DIR or ~/claudetmp/mq-status>/<branch>.status` (`merged` when a merge commit on main has the branch tip as parent, else `empty`, with branch and main shas; tools/ci/mq-status-pure.ts).
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
  * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main, runner table in mq-rc.ts; mq-add's own refusals are 64-72, constants MQ_ADD_*; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
  * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 72, and a branch whose `tests/` files overlap another queued branch is refused with rc 72 too; `--allow-dup` overrides both.
  * eslint runs on the changed lintable files and a non-zero exit refuses with rc 70; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 71 unless `--allow-note-only`.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
 import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_USAGE } from './mq-rc';
+import { statusFileName, statusText, zeroAheadStatus, type ZeroAheadFacts } from './mq-status-pure';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
@@ -93,6 +95,10 @@ export interface MqDeps {
   ideasCheck?: (tests: string[], branch: string) => number;
   /** First-parent commits main is ahead of the branch's fork point; undefined skips the rc 8 reason line. */
   behind?: (branch: string) => number;
+  /** Shas and merged-ness for a 0-ahead branch; undefined skips the status file. */
+  zeroAheadFacts?: (branch: string) => ZeroAheadFacts;
+  /** Persists the status text for a branch (file under MQ_STATUS_DIR); undefined skips. */
+  writeStatus?: (branch: string, text: string) => void;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
@@ -106,6 +112,8 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   }
   if (d.ahead(a.branch) === 0) {
     d.log(skipLine(a.branch));
+    const facts = d.zeroAheadFacts?.(a.branch);
+    if (facts) d.writeStatus?.(a.branch, statusText(zeroAheadStatus(a.branch, facts)));
     d.log(`refused ${a.branch}: 0 commits ahead of main, commit first`);
     return EXIT_NO_COMMITS;
   }
@@ -212,6 +220,17 @@ const real: MqDeps = {
       .find((blk) => blk.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
     if (!wt) return 0; // no checkout of the branch to test; the merge-time gate still covers it
     return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit' }).status ?? 1;
+  },
+  zeroAheadFacts: (b) => {
+    const rev = (r: string): string => spawnSync('git', ['rev-parse', r], { encoding: 'utf8' }).stdout.trim();
+    const branchSha = rev(b);
+    const parents = spawnSync('git', ['rev-list', '--merges', '--parents', 'main'], { encoding: 'utf8' }).stdout.split('\n');
+    return { branchSha, mainSha: rev('main'), mergedIntoMain: branchSha !== '' && parents.some((l) => l.split(' ').slice(2).includes(branchSha)) };
+  },
+  writeStatus: (b, text) => {
+    const dir = process.env.MQ_STATUS_DIR ?? join(homedir(), 'claudetmp', 'mq-status');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, statusFileName(b)), text);
   },
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs) => {
