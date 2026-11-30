@@ -3,7 +3,6 @@
   "longFunctionFiles": [
     "src/game/app/arcade-versus.ts",
     "src/game/app/online-quick.ts",
-    "src/game/app/replay-viewer.ts",
     "src/game/app/tour.ts",
     "src/game/fx/ability-aura-view.ts",
     "src/game/fx/defence-pops.ts",
