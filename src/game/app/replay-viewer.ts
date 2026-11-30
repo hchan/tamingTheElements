@@ -86,6 +86,156 @@ function recentList(entries: readonly { readonly replay: ReplayFile }[], open: (
   return recent;
 }
 
+type Open = (candidate: ReplayFile) => Promise<void>;
+type StatusLine = { textContent: string | null };
+
+interface BarParts {
+  readonly bar: HTMLElement;
+  readonly input: HTMLInputElement;
+  readonly status: HTMLElement;
+  readonly progress: HTMLElement;
+}
+
+function buildBar(
+  controls: { current: PlaybackControls | undefined },
+  inputs: { current: InputDisplay | undefined },
+  view: { showInputs: boolean },
+): BarParts {
+  const bar = el('div', 'replayBar');
+  bar.append(el('span', 'heading', 'Replay viewer'));
+  const input = el('input');
+  input.type = 'file';
+  input.id = 'replayFile';
+  input.accept = 'application/json,.json';
+  input.setAttribute('aria-label', 'Replay file');
+  const status = el('span');
+  status.id = 'replayStatus';
+  status.setAttribute('role', 'status');
+  status.textContent = 'Choose a .replay.json file.';
+  // Visible progress (tick counter) is not a live region: it updates every frame.
+  const progress = el('span');
+  progress.id = 'replayProgress';
+  const button = controlButton(controls);
+  // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
+  const toggle = inputsToggle(inputs, view);
+  const back = el('a', 'menuButton', 'Back');
+  back.href = '#main';
+  bar.append(
+    input,
+    button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
+    button('replayPlay', 'Play', (c) => { c.setPaused(false); }),
+    button('replayHalf', '0.5x', (c) => { c.setSpeed(0.5); }),
+    button('replay1x', '1x', (c) => { c.setSpeed(1); }),
+    button('replay2x', '2x', (c) => { c.setSpeed(2); }),
+    button('replayStep', 'Step', (c) => { c.step(); }),
+    toggle,
+    status,
+    progress,
+    back,
+  );
+  return { bar, input, status, progress };
+}
+
+interface ShareParts {
+  readonly share: HTMLElement;
+  readonly paste: HTMLTextAreaElement;
+  readonly loadBtn: HTMLButtonElement;
+  readonly copyBtn: HTMLButtonElement;
+}
+
+function buildShare(): ShareParts {
+  const share = el('div', 'replayShare');
+  const paste = el('textarea');
+  paste.id = 'replayPaste';
+  paste.rows = 2;
+  paste.setAttribute('aria-label', 'Replay text');
+  paste.placeholder = 'Paste replay text here';
+  const loadBtn = el('button', 'menuButton', 'Load pasted text');
+  loadBtn.id = 'replayLoadText';
+  loadBtn.type = 'button';
+  const copyBtn = el('button', 'menuButton', 'Copy replay text');
+  copyBtn.id = 'replayCopyText';
+  copyBtn.type = 'button';
+  share.append(paste, loadBtn, copyBtn);
+  return { share, paste, loadBtn, copyBtn };
+}
+
+function reportInvalid(status: StatusLine, e: unknown): void {
+  status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
+}
+
+function wireFileInput(input: HTMLInputElement, status: StatusLine, open: Open): void {
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    void file
+      .text()
+      .then(async (text) => {
+        const { parseReplayChecked } = await import('@core/lazy-index');
+        const r = parseReplayChecked(text);
+        if (!r.ok) {
+          status.textContent = r.message;
+          return undefined;
+        }
+        return open(r.value);
+      })
+      .catch((e: unknown) => { reportInvalid(status, e); });
+  });
+}
+
+function wireLoadText(parts: ShareParts, status: StatusLine, open: Open): void {
+  parts.loadBtn.addEventListener('click', () => {
+    const decoded = decodeShareText(parts.paste.value);
+    if (!decoded.ok) {
+      status.textContent = decoded.message;
+      return;
+    }
+    void import('@core/lazy-index')
+      .then(async ({ parseReplayChecked }) => {
+        const r = parseReplayChecked(decoded.json);
+        if (!r.ok) {
+          status.textContent = r.message;
+          return undefined;
+        }
+        return open(r.value);
+      })
+      .catch((e: unknown) => { reportInvalid(status, e); });
+  });
+}
+
+function wireCopyText(
+  parts: ShareParts,
+  status: StatusLine,
+  current: { replay: ReplayFile | undefined },
+): void {
+  const { paste, copyBtn } = parts;
+  copyBtn.addEventListener('click', () => {
+    const replay = current.replay;
+    if (!replay) {
+      status.textContent = 'Open a replay first.';
+      return;
+    }
+    void import('@core/lazy-index')
+      .then(async ({ serializeReplay }) => {
+        const text = encodeShareText(serializeReplay(replay));
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = 'Replay text copied.';
+        } catch {
+          // No clipboard permission: leave the text selected so it can be copied by hand.
+          paste.value = text;
+          paste.select();
+          status.textContent = 'Copy the selected replay text.';
+        }
+      })
+      .catch((e: unknown) => {
+        status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
+      });
+  });
+}
+
+
 /** Loads a replay file (or a recent playtest) and plays it in the Arena, verifying the recorded hashes. */
 export function replayViewerScreen(deps: ViewerDeps): Screen {
   let node: HTMLElement | undefined;
@@ -98,58 +248,16 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
       const root = el('div');
       node = root;
       root.id = 'replayViewer';
-      const bar = el('div', 'replayBar');
-      bar.append(el('span', 'heading', 'Replay viewer'));
-      const input = el('input');
-      input.type = 'file';
-      input.id = 'replayFile';
-      input.accept = 'application/json,.json';
-      input.setAttribute('aria-label', 'Replay file');
-      const status = el('span');
-      status.id = 'replayStatus';
-      status.setAttribute('role', 'status');
-      status.textContent = 'Choose a .replay.json file.';
-      // Visible progress (tick counter) is not a live region: it updates every frame.
-      const progress = el('span');
-      progress.id = 'replayProgress';
       const controls: { current: PlaybackControls | undefined } = { current: undefined };
-      const button = controlButton(controls);
-      // The display is its own lazy chunk (created on the first replay) so the menu entry chunk stays small.
       const inputs: { current: InputDisplay | undefined } = { current: undefined };
       const view = { showInputs: true };
-      const toggle = inputsToggle(inputs, view);
-      const back = el('a', 'menuButton', 'Back');
-      back.href = '#main';
-      bar.append(
-        input,
-        button('replayPause', 'Pause', (c) => { c.setPaused(true); }),
-        button('replayPlay', 'Play', (c) => { c.setPaused(false); }),
-        button('replayHalf', '0.5x', (c) => { c.setSpeed(0.5); }),
-        button('replay1x', '1x', (c) => { c.setSpeed(1); }),
-        button('replay2x', '2x', (c) => { c.setSpeed(2); }),
-        button('replayStep', 'Step', (c) => { c.step(); }),
-        toggle,
-        status,
-        progress,
-        back,
-      );
+      const { bar, input, status, progress } = buildBar(controls, inputs, view);
       root.append(bar);
       container.append(root);
-      const share = el('div', 'replayShare');
-      const paste = el('textarea');
-      paste.id = 'replayPaste';
-      paste.rows = 2;
-      paste.setAttribute('aria-label', 'Replay text');
-      paste.placeholder = 'Paste replay text here';
       const current: { replay: ReplayFile | undefined } = { replay: undefined };
-      const loadBtn = el('button', 'menuButton', 'Load pasted text');
-      loadBtn.id = 'replayLoadText';
-      loadBtn.type = 'button';
-      const copyBtn = el('button', 'menuButton', 'Copy replay text');
-      copyBtn.id = 'replayCopyText';
-      copyBtn.type = 'button';
-      share.append(paste, loadBtn, copyBtn);
-      bar.after(share);
+      const shareParts = buildShare();
+      bar.after(shareParts.share);
+
 
       const open = async (candidate: ReplayFile): Promise<void> => {
         const { validateReplay, setupFromHeader } = await import('@core/lazy-index');
@@ -208,69 +316,9 @@ export function replayViewerScreen(deps: ViewerDeps): Screen {
         });
       };
 
-      input.addEventListener('change', () => {
-        const file = input.files?.[0];
-        input.value = '';
-        if (!file) return;
-        void file
-          .text()
-          .then(async (text) => {
-            const { parseReplayChecked } = await import('@core/lazy-index');
-            const r = parseReplayChecked(text);
-            if (!r.ok) {
-              status.textContent = r.message;
-              return undefined;
-            }
-            return open(r.value);
-          })
-          .catch((e: unknown) => {
-            status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
-          });
-      });
-
-      loadBtn.addEventListener('click', () => {
-        const decoded = decodeShareText(paste.value);
-        if (!decoded.ok) {
-          status.textContent = decoded.message;
-          return;
-        }
-        void import('@core/lazy-index')
-          .then(async ({ parseReplayChecked }) => {
-            const r = parseReplayChecked(decoded.json);
-            if (!r.ok) {
-              status.textContent = r.message;
-              return undefined;
-            }
-            return open(r.value);
-          })
-          .catch((e: unknown) => {
-            status.textContent = `Invalid replay: ${e instanceof Error ? e.message : String(e)}`;
-          });
-      });
-
-      copyBtn.addEventListener('click', () => {
-        const replay = current.replay;
-        if (!replay) {
-          status.textContent = 'Open a replay first.';
-          return;
-        }
-        void import('@core/lazy-index')
-          .then(async ({ serializeReplay }) => {
-            const text = encodeShareText(serializeReplay(replay));
-            try {
-              await navigator.clipboard.writeText(text);
-              status.textContent = 'Replay text copied.';
-            } catch {
-              // No clipboard permission: leave the text selected so it can be copied by hand.
-              paste.value = text;
-              paste.select();
-              status.textContent = 'Copy the selected replay text.';
-            }
-          })
-          .catch((e: unknown) => {
-            status.textContent = `Could not copy: ${e instanceof Error ? e.message : String(e)}`;
-          });
-      });
+      wireFileInput(input, status, open);
+      wireLoadText(shareParts, status, open);
+      wireCopyText(shareParts, status, current);
 
       const first = deps.initial?.();
       if (first) void open(first);

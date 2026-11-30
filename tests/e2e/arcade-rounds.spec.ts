@@ -162,3 +162,34 @@ test('Arcade Versus: both hero names show on a backing strip while ROUND slides 
     await page.screenshot({ path: info.outputPath(`round-names-t20-${String(w)}.png`) });
   }
 });
+
+// QA r110 #11 (long gate, untagged: screenshot and wall-time measurement): the intro banner at tick 60 and its wall time in a
+// free-running match. SHOT_DIR=<dir> saves intro-t60.png and intro-wall.txt (never needed to pass).
+test('Arcade intro banner: screenshot at tick 60 and wall time (qa-r110)', async ({ page }) => {
+  const shotDir = process.env['SHOT_DIR'];
+  await versus(page);
+  await expect.poll(async () => (await rounds(page))?.main).toBe('ROUND 1');
+  await step(page, 60);
+  expect(await rounds(page)).toMatchObject({ main: 'ROUND 1', visible: true });
+  if (shotDir) await page.screenshot({ path: `${shotDir}/intro-t60.png` });
+
+  // Free-running: first frame with the banner visible to the first frame it is hidden after FIGHT!.
+  await page.goto('/?seed=7&ff=arcade#arcade');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await page.waitForFunction(ARENA_READY);
+  const wall = await page.evaluate<string>(`new Promise((resolve) => {
+    const t0 = performance.now(); let first = -1, fight = -1;
+    const poll = async () => {
+      const r = await window.__TTE__.arena.rounds();
+      const now = performance.now() - t0;
+      if (r && r.visible && first < 0) first = now;
+      if (r && r.main === 'FIGHT!' && r.visible && fight < 0) fight = now;
+      if (first >= 0 && fight >= 0 && r && !r.visible) return resolve(JSON.stringify({ firstVisibleMs: Math.round(first), fightShownMs: Math.round(fight), hiddenMs: Math.round(now) }));
+      if (now > 8000) return resolve(JSON.stringify({ timeout: true, first, fight }));
+      requestAnimationFrame(poll);
+    };
+    poll();
+  })`);
+  test.info().annotations.push({ type: 'intro-wall', description: wall });
+  if (shotDir) await (await import('node:fs/promises')).writeFile(`${shotDir}/intro-wall.txt`, wall);
+});

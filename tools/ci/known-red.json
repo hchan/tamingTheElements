@@ -42,16 +42,9 @@
       "titleIncludes": "orbit",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/pseudo3d-orbit-three-flaky.md",
-      "status": "open"
-    },
-    {
-      "file": "tests/e2e/help-controls.spec.ts",
-      "titleIncludes": "Help at 1280x720: the Jump to label has its own line, then six chips in one row",
-      "tier": "P2",
-      "firstSeen": "2026-11-29",
-      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
-      "status": "open"
+      "idea": "ideas/done/pseudo3d-orbit-three-flaky.md",
+      "status": "open",
+      "note": "linked idea moved to done; spec still recorded open until a nightly passes (repointed by known-red-stale-idea-path)"
     },
     {
       "file": "tests/e2e/hero-unselect.spec.ts",
