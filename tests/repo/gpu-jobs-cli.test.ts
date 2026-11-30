@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { queueClient, type Env, type QueueClient } from '../../tools/gpu-queue/client';
 import { CtlError, ownerId, parseArgs, run, UsageError } from '../../tools/gpu-queue/jobs';
 
@@ -79,13 +79,30 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
+// A real `setup` costs several python+ssh spawns, so run it once into a template and copy that tree per test.
+let template: { home: string; cfg: string; pueue: string | null; admin: string } | null = null;
 const setup = async (): Promise<string> => {
-  const r = await gpu(['setup']);
-  expect(r.code, r.err + r.out).toBe(0);
-  // The real gpu-queue.py needs a GPU venv; swap in a fake that only answers --dry-run.
-  writeFileSync(join(home, 'tte-jobs', 'bin', 'gpu-queue.py'), FAKE_GQ);
-  return /ADMIN TOKEN[^:]*: (\w+)/.exec(r.out)?.[1] ?? '';
+  if (!template) {
+    const r = await gpu(['setup']);
+    expect(r.code, r.err + r.out).toBe(0);
+    // The real gpu-queue.py needs a GPU venv; swap in a fake that only answers --dry-run.
+    writeFileSync(join(home, 'tte-jobs', 'bin', 'gpu-queue.py'), FAKE_GQ);
+    const keep = resolve(mkdtempSync(join('.scratch', 'gjc-tpl-')));
+    cpSync(home, join(keep, 'home'), { recursive: true });
+    cpSync(join(root, 'cfg'), join(keep, 'cfg'), { recursive: true });
+    const ps = join(root, 'pueue-state.json');
+    if (existsSync(ps)) copyFileSync(ps, join(keep, 'pueue-state.json'));
+    template = { home: join(keep, 'home'), cfg: join(keep, 'cfg'), pueue: existsSync(ps) ? join(keep, 'pueue-state.json') : null, admin: /ADMIN TOKEN[^:]*: (\w+)/.exec(r.out)?.[1] ?? '' };
+    return template.admin;
+  }
+  cpSync(template.home, home, { recursive: true });
+  cpSync(template.cfg, join(root, 'cfg'), { recursive: true });
+  if (template.pueue) copyFileSync(template.pueue, join(root, 'pueue-state.json'));
+  return template.admin;
 };
+afterAll(() => {
+  if (template) rmSync(resolve(template.home, '..'), { recursive: true, force: true });
+});
 
 describe('pure helpers', () => {
   it('parses flags and rejects unknown ones', () => {
