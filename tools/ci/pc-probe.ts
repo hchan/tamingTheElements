@@ -17,6 +17,8 @@ import { resolve } from 'node:path';
 import { LANES, type Lane, type LaneName } from './pc-job';
 import type { PcView } from './pc-decide';
 import { PID1_MIN_AGE_SEC, type Remote } from './pc-remote';
+import { formatQueue, readQueue } from './pc-probe-queue';
+import { queueClient } from '../gpu-queue/client';
 
 export type Probe = PcView & {
   /** Epoch ms when measured. */
@@ -299,7 +301,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   if (!hit) writeCache(file, p);
   const { key: _key, ...shown } = p;
   void _key;
-  out.write(`${json ? JSON.stringify(shown) : formatProbe(p, hit !== undefined)}\n`);
+  const q = p.state === 'down' || json || env['TTE_PC_PROBE_NO_QUEUE'] ? '' : formatQueue(await readQueue(queueClient(remote, { ...env }, cwd, process.stderr)));
+  out.write(`${json ? JSON.stringify(shown) : `${formatProbe(p, hit !== undefined)}${q ? `; ${q}` : ''}`}\n`);
   return probeExit(p);
 }
 

@@ -4,6 +4,7 @@
  * `<git common dir>/tte-gate/` (shared by every worktree) and are keyed by tree id, so a stamp is convenience evidence,
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
+import { registerBgjob } from './e2e-bgjob';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -328,4 +329,8 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
   return a.kind === 'commit' ? await runCommit(a, cwd) : runPush(a, cwd, env);
 }
 
+if (process.argv[1]?.endsWith('gate.ts')) {
+  // A builder waiting on its gate counts as running for the stop hook (stop-agent-pool.sh).
+  process.on('exit', registerBgjob(process.cwd(), process.pid, process.env, 'gate'));
+}
 if (process.argv[1]?.endsWith('gate.ts')) void main(process.argv.slice(2)).then((c) => process.exit(c));

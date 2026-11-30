@@ -6,6 +6,7 @@
 # Usage: rm-merged-worktrees.sh [--apply] [repo-path]   (default: the repo this script lives in)
 APPLY=
 if [ "${1:-}" = "--apply" ]; then APPLY=1; shift; fi
+[ -n "${DISK_GUARD_DRY_RUN:-}" ] && APPLY=  # DISK_GUARD_DRY_RUN forces a dry run
 REPO=${1:-$(cd "$(dirname "$0")/../.." && pwd)}
 cd "$REPO" || exit 1
 # Thin wrapper: when the repo has the prune tool (tools/dev/worktree-prune.ts, never forced, skips active worktrees) and its

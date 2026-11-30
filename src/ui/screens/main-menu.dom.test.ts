@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options { "settings": { "handleDisabledFileLoadingAsSuccess": true } }
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { newEmptyState } from '@core/menu-index';
 import { MENU_ITEMS, mainMenuScreen, type MainMenuDeps } from './main-menu';

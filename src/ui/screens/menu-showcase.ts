@@ -65,6 +65,8 @@ function image(hero: ShowcaseHero): HTMLImageElement {
 
 /** Builds the layer and puts it in `container`; returns a function that removes it. */
 export function mountShowcase(container: HTMLElement): () => void {
+  // The chunk resolves asynchronously; a test environment torn down meanwhile has no document left.
+  if (typeof document === 'undefined') return () => undefined;
   loadCss();
   const layer = el('div');
   layer.id = 'menuShowcase';

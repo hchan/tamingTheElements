@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { skipLine } from '../../tools/ci/mq-runner-pure';
 import { findResult, waitForResult } from '../../tools/ci/mq-wait-pure';
-import { EXIT_HEAD_NOT_MAIN, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
+import { EXIT_HEAD_NOT_MAIN, EXIT_IDENTICAL, mqAdd, parseMqArgs, scratchPaths, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
 
 const mk = (rc: number, diff: string[] = [], ahead = 1, lintRc = 0): { d: MqDeps; calls: string[][]; out: string[] } => {
   const calls: string[][] = [];
@@ -129,5 +129,20 @@ describe('waitForResult', () => {
   });
   it('times out', () => {
     expect(run(['', ''], 3000)).toBeUndefined();
+  });
+});
+
+describe('mq-add scope', () => {
+  it('prints diff stat and queue length after queued', () => {
+    const m = mk(0, ['a.md']);
+    expect(mqAdd(args(['b', 's']), { ...m.d, stat: () => ' a.md | 2 +-\n', queueLength: () => 3 })).toBe(0);
+    expect(m.out.slice(0, 3)).toEqual(['queued b', ' a.md | 2 +-', 'queue length 3']);
+  });
+  it('refuses when every changed file is identical on main', () => {
+    const m = mk(0, ['a.md']);
+    expect(mqAdd(args(['b', 's']), { ...m.d, identicalOnMain: () => true })).toBe(EXIT_IDENTICAL);
+    expect(m.calls).toEqual([]);
+    expect(m.out[0]).toContain('identical on main');
+    expect(mqAdd(args(['b', 's']), { ...mk(0, ['a.md']).d, identicalOnMain: () => false })).toBe(0);
   });
 });

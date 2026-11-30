@@ -7,8 +7,9 @@
  * Writes are tmp + rename. `pnpm coord:show` prints all three plus the PC gate status. Reads never throw (missing = empty).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { basename, join, resolve } from 'node:path';
+import { pidAlive, readOwner } from './browser-slot';
 import { unfinishedText } from './coord-worktrees';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
@@ -85,6 +86,20 @@ function abandonedText(common: string, nowMs: number): string {
     const claims = [...readClaims(lockRootFor(common), nowMs).values()];
     return formatAbandoned([...overtimeSimClaims(claims, nowMs), ...abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), nowMs)]);
   } catch { return '(unavailable)'; }
+}
+
+/** cpu-slot queue: live holders (`cpu-slot*` locks) and waiters (`cpu-wait-<pid>` tickets) under <common>/tte-cpu-slots, with slug (worktree dir) and age. */
+export function cpuSlotText(common: string, nowMs: number, alive: (pid: number) => boolean = pidAlive): string {
+  const root = join(common, 'tte-cpu-slots');
+  let names: string[];
+  try { names = readdirSync(root); } catch { return 'holders 0, waiting 0'; }
+  const rows = (re: RegExp): string[] => names.flatMap((n) => {
+    const o = re.test(n) ? readOwner(join(root, n)) : undefined;
+    return o && alive(o.pid) ? [`${n.replace(/\.lock$/, '')} ${basename(o.cwd)} ${String(Math.max(0, Math.round((nowMs - o.startedAt) / 60_000)))}m`] : [];
+  });
+  const held = rows(/^cpu-slot[\w-]*\.lock$/);
+  const wait = rows(/^cpu-wait-\d+\.lock$/);
+  return [`holders ${String(held.length)}, waiting ${String(wait.length)}`, ...held.map((x) => `  held: ${x}`), ...wait.map((x) => `  wait: ${x}`)].join('\n');
 }
 
 export function formatReady(rows: readonly ReadyRow[]): string {
@@ -184,7 +199,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });

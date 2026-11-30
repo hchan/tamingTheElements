@@ -31,7 +31,10 @@
 # The coordinator tick runs `sh tools/ci/disk-guard.sh` (see ideas/done/disk-guard-wrapper-in-repo.md).
 # `disk-guard.sh line` prints a line from FREE_GB, USED_PCT, REMOVED, NOW_ISO (for the format test).
 set -u
-MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
+MODE=${1:-dry}
+# DISK_GUARD_DRY_RUN (any non-empty value) forces a dry run: tests and builders set it so nothing is ever really pruned.
+[ -n "${DISK_GUARD_DRY_RUN:-}" ] && MODE=dry
+REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
 T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; T7=${T7_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
 DATA_VOL=/System/Volumes/Data; [ -d "$DATA_VOL" ] || DATA_VOL=/  # Linux (the PC gate lane) has no Data volume
