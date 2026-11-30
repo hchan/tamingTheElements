@@ -13,7 +13,7 @@ const CASES: ReadonlyArray<{ name: string; hero: string; cmd: number; gap: numbe
 ];
 
 for (const c of CASES) {
-  test(`${c.name} procedural fx renders`, async ({ page }) => {
+  test(`${c.name} procedural fx renders`, async ({ page }, info) => {
     const errors: string[] = [];
     page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', (e) => errors.push(e.message));
@@ -29,6 +29,7 @@ for (const c of CASES) {
     expect(await fxCount(), 'cast fx live at the shot').toBeGreaterThan(0);
     const shot = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}.png` });
     expect(shot.length).toBeGreaterThan(2000);
+    await info.attach(c.name, { body: shot, contentType: 'image/png' });
     // Stuck check: move the foe away, run on, and shoot again; the effect must have cleared.
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(foe.id, 900, 380, 4); a.step(150, [0, 0]); })()`);
     // The fx age in sim ticks (not wall-clock), so they clear on the first drawn frame after the steps; real frames still run for 2 s.
@@ -36,6 +37,7 @@ for (const c of CASES) {
     expect(await fxCount(), 'cast fx cleared after 150 ticks').toBe(0);
     const after = await page.locator('#game canvas').screenshot({ path: `.scratch/procedural-fx/${c.name}-after.png` });
     expect(after.length).toBeGreaterThan(2000);
+    await info.attach(`${c.name}-after`, { body: after, contentType: 'image/png' });
     expect(errors).toEqual([]);
   });
 }
