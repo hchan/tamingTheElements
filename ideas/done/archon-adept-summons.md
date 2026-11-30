@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-12
 ---
 
@@ -38,3 +38,7 @@ Summary: the arena already has "temporary thing with cap, cooldown, lifetime and
   - Tests: pure function `pipFractions(traps, tick, team)` unit-tested (empty, armed-not-yet, near-expiry, other team filtered); `pnpm exec vitest run --project dom` for the draw call; no e2e needed beyond `pnpm e2e:smoke`.
   - Acceptance: `gate:fast` green; no file under `src/core`; real-game screenshot of a placed trap with a draining pip; Player-facing text avoids the words Classic/Arcade/ruleset/Capture.
 - OPEN slice C (sim yes, blocked on A and owner decision): AI usage rule and hit/Snag interaction for minions, then per-hero rows (one element family per batch, as `action-bar-kits.md:120`). The board form (adepts summoning pieces with per-turn upkeep) stays in epic AR-2 behind `archon-board-layer` and `archon-power-points`.
+
+## Findings (2026-11-30)
+
+Merged work was audit/design note only; remaining slices split into S ideas: archon-adept-minion-foundation, archon-adept-minion-ai-and-hits.
