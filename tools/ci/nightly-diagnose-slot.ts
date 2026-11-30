@@ -1,6 +1,6 @@
 /**
  * 05:00 launchd slot for the missed-push check (MISSED_PUSH_CHECK_HOUR = 5): runs `pnpm nightly:diagnose`. Exit codes of nightly:diagnose:
- * 0 nothing to do, 20 a builder brief is needed (a red), 21 the night is already marked. On 20 the slot does not stop at a brief: it starts
+ * 0 nothing to do, 20 a builder brief is needed (a red), 21 the night is already marked. On 20 and 21 the slot does not stop at a brief: it starts
  * the fix loop itself (`nightly-fix.ts run`: fix, merge, re-run the same specs and gate on the merged tree, PC only via the router, until
  * green, the 07:00 hard stop, no progress or the spend cap; those stops live in nightly-fix-*.ts). When the loop ends without a push, one notify
  * line (file:line and test names from the fix status, log path) is appended and tte-gate/nightly-diagnose-status.json is written for the
@@ -53,12 +53,13 @@ export function stopSummary(s: FixStatus | undefined, fixLog: string, fixExit: n
   return `state ${s.state}; ${bad.length ? `unfixed: ${bad.join(', ')}; ` : ''}${why ? `blockers: ${why}; ` : ''}log ${fixLog}`;
 }
 
-/** Returns the slot's exit code. Exit 20 starts the fix loop; every other diagnose code only logs. */
+/** Returns the slot's exit code. Exits 20 and 21 start the fix loop; every other diagnose code only logs. */
 export function runSlot(d: SlotDeps): number {
   const code = d.diagnose();
   const at = d.now().toISOString();
   d.notify(diagnoseLine(code, at));
-  if (code !== DIAGNOSE_BRIEF_NEEDED) return code ?? 1;
+  // 21 = NOT PUSHED with the brief already launched (a tick ran --mark before 05:00): the slot still owns the fix loop, so it runs on 20 and 21.
+  if (code !== DIAGNOSE_BRIEF_NEEDED && code !== DIAGNOSE_ALREADY_MARKED) return code ?? 1;
   const startedAt = at;
   const rc = d.fix();
   const fx = d.readFix();

@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
+import { lockDead, parseLockPid } from './nightly-lock';
 import { redact } from './redact';
 
 export const EXIT_NEEDS_FIX = 20;
@@ -22,7 +23,9 @@ export const MISSED_PUSH_CHECK_HOUR = 5;
 export const PUSH_SLOT_HOUR = 2;
 /** A fix-loop lock older than the fix loop's own stale limit (LOCK_STALE_MS, 12 h, as acquireLock) is stale and no longer suppresses the alarm. */
 export const LOCK_MAX_AGE_MS = LOCK_STALE_MS;
-export const lockHeld = (mtimeMs: number | undefined, nowMs: number): boolean => mtimeMs !== undefined && nowMs - mtimeMs < LOCK_MAX_AGE_MS;
+/** Held = the lock exists and is not dead: holder pid gone, past 07:00 plus margin, or older than LOCK_MAX_AGE_MS all count as dead (nightly-lock.ts). */
+export const lockHeld = (mtimeMs: number | undefined, nowMs: number, pid?: number, isAlive?: (pid: number) => boolean): boolean =>
+  mtimeMs !== undefined && !lockDead({ startedMs: mtimeMs, nowMs, pid, isAlive });
 
 export interface ResultLite {
   readonly file?: string;
@@ -146,11 +149,11 @@ function readJson<T>(p: string): T | undefined {
     return undefined;
   }
 }
-function lockMtime(p: string): number | undefined {
+function lockFacts(p: string): { mtime: number | undefined; pid: number | undefined } {
   try {
-    return statSync(p).mtimeMs;
+    return { mtime: statSync(p).mtimeMs, pid: parseLockPid(readFileSync(p, 'utf8')) };
   } catch {
-    return undefined;
+    return { mtime: undefined, pid: undefined };
   }
 }
 /** git with every GIT_* variable stripped (a hook or worktree env would point it at the wrong repo); undefined when git fails. */
@@ -178,13 +181,14 @@ export function main(argv: readonly string[]): number {
   if (moved === undefined || count === undefined) process.stderr.write(`${SKIP_NOTE}\n`);
   const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'));
   const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
+  const lock = lockFacts(join(dir, 'nightly-fix.lock'));
   const d = diagnose({
     now: new Date(),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
     ...(moved ? { originMovedAt: moved } : {}),
     mainAhead: Number(count ?? '0') > 0,
-    lockHeld: lockHeld(lockMtime(join(dir, 'nightly-fix.lock')), Date.now()),
+    lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid),
     marker: readJson<{ night?: string }>(markerPath)?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
   });

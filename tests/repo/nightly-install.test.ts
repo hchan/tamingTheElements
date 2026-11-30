@@ -75,8 +75,14 @@ describe('nightly launchd template', () => {
       expect(r.code).not.toBe(0);
       expect(r.marks[0]).toMatchObject({ resolved: false, state: 'no-status' });
     });
-    it.each([0, 21])('does not start the loop on diagnose exit %i', (c) => {
-      const r = mk(c, undefined);
+    it('runs the fix loop exactly once on exit 21 (marker set by an earlier tick)', () => {
+      const r = mk(21, { pushed: true, state: 'fixed-pushed' });
+      expect(r.calls).toEqual(['fix']);
+      expect(r.code).toBe(0);
+      expect(r.marks[0]).toMatchObject({ diagnoseExit: 21, resolved: true });
+    });
+    it('does not start the loop on diagnose exit 0', () => {
+      const r = mk(0, undefined);
       expect(r.calls).toEqual([]);
       expect(r.marks).toEqual([]);
     });
