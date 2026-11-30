@@ -4,6 +4,7 @@
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
  * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
+ * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
  * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 6, and a branch whose `tests/` files overlap another queued branch is refused with rc 6 too; `--allow-dup` overrides both.
  * eslint runs on the changed lintable files and a non-zero exit refuses with rc 4; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 5 unless `--allow-note-only`.
  */
@@ -12,7 +13,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { skipLine } from './mq-runner-pure';
-import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, waitForResult } from './mq-wait-pure';
+import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
 export const EXIT_SCRATCH = 2;
 export const EXIT_USAGE = 64;
@@ -148,10 +149,13 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
       return EXIT_WAIT_TIMEOUT;
     }
     d.log(r.line);
+    d.log(rcReport(a.branch, r));
     rc = r.rc;
   } else {
+    // Direct synchronous merge: the exit code is the result, no runner-log wait.
     rc = d.pnpm(['merge:queue', a.branch, a.subject, ...a.passthrough]);
     d.log(`rc ${String(rc)}`);
+    d.log(`merge:queue rc=${String(rc)} (${rcMeaning(rc)})`);
   }
   if (rc === 0) {
     const r = d.pnpm(['pool:check', '--release', a.slug]);

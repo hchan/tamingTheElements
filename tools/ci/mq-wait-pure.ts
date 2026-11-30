@@ -24,6 +24,19 @@ export function findResult(log: string, branch: string): WaitResult | undefined 
   return undefined;
 }
 
+/** Plain meaning of a runner rc. */
+export function rcMeaning(rc: number): string {
+  if (rc === 0) return 'merged';
+  if (rc === 4) return 'conflict';
+  if (rc === 8) return 'behind main';
+  return 'not merged';
+}
+
+/** One print line for a runner result, or the timeout note when the runner is not done. */
+export function rcReport(branch: string, r: WaitResult | undefined): string {
+  return r ? `${r.line} (${rcMeaning(r.rc)})` : `queued ${branch}, runner not done`;
+}
+
 export interface WaitDeps {
   /** Full runner log text ('' when missing). */
   readLog: () => string;
