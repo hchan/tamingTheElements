@@ -84,6 +84,278 @@ export function roundState(hud: Phaser.Scene): RoundState | undefined {
   return states.get(hud)?.();
 }
 
+interface Banner { main: string; sub: string; from: number; until: number; reduced: boolean; hc: boolean }
+
+/** Everything the round HUD draws from and remembers between frames (one per mounted view). */
+interface Ctx {
+  readonly arena: Phaser.Scene;
+  readonly hud: Phaser.Scene;
+  readonly view: RenderView;
+  readonly prefs: () => RoundPrefs;
+  readonly fighters: Fighters | undefined;
+  readonly results: ReturnType<typeof mountResultView>;
+  readonly banner: Banner;
+  parts: RoundParts | undefined;
+  /** The view tick the last round result card ends: an intro banner's clock (fade, scale-in, name cards) starts then, not under the card. */
+  cardEnd: number;
+  fightOverSent: boolean;
+  settleAt: number;
+  settledSent: boolean;
+  /** The start tick of the FIGHT! banner a super cut in on (qa-r43): it is dropped for good, not redrawn over the burst that outlives the cut-in. */
+  fightDropped: number;
+  /** Eased alpha multiplier that keeps FIGHT! / ROUND off the fighters (banner-clear.ts, QA r117). */
+  clear: number;
+  /** The live fighters' sprite boxes in logical screen px, reused each frame. */
+  readonly fighterBoxes: Box[];
+  readonly cardStrips: BandStrip[];
+  readonly cardBandKeys: [string, string];
+  readonly cardState: CardFrame;
+  readonly cardNames: [string, string];
+  readonly cardColors: [string, string];
+  shownHalo: number;
+  readonly strips: BandStrip[];
+  shownBand: string;
+  bandCore: number;
+  shownSize: number;
+  cardsFor: number;
+  shownTimer: string;
+  readonly shownWon: [number, number];
+  shownColor: string;
+  scale: number;
+}
+
+function newCtx(arena: Phaser.Scene, hud: Phaser.Scene, view: RenderView, prefs: () => RoundPrefs, fighters: Fighters | undefined, results: Ctx['results']): Ctx {
+  return {
+    arena, hud, view, prefs, fighters, results,
+    banner: { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false },
+    parts: undefined, cardEnd: -1, fightOverSent: false, settleAt: -1, settledSent: false, fightDropped: -1, clear: 1, fighterBoxes: [],
+    cardStrips: [], cardBandKeys: ['', ''], cardState: { alpha: 0, offset: 0 }, cardNames: ['', ''], cardColors: ['#e8dcc0', '#e8dcc0'],
+    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownWon: [-1, -1], shownColor: '', scale: 1,
+  };
+}
+
+/** When the banner's clock starts: its own start, or for an intro banner the end of the result card. */
+function clockFrom(c: Ctx): number {
+  return isIntroBanner(c.banner.main) ? introClockStart(c.banner.from, c.cardEnd) : c.banner.from;
+}
+
+/** Reads the live fighters' sprite boxes in logical screen px (from the Arena's camera). */
+function readFighterBoxes(c: Ctx): void {
+  const { arena, fighters, fighterBoxes } = c;
+  fighterBoxes.length = 0;
+  if (!fighters || !(arena as { cameras?: unknown }).cameras) return;
+  const box = screenBox(arena);
+  c.view.forEachCharacter((ch) => {
+    if ((ch.flags & (EntityFlag.dead | EntityFlag.benched)) !== 0) return;
+    const img = fighters.peek(ch.id)?.image;
+    if (!img?.visible) return;
+    const b = img.getBounds();
+    fighterBoxes.push({ x: (b.x - box.x) / box.scale, y: (b.y - box.y) / box.scale, w: b.width / box.scale, h: b.height / box.scale });
+  });
+}
+
+/** A soft warm glow behind a KO or FIGHT! call (stacked additive ellipses); redrawn only when its strength changes. */
+function drawHalo(c: Ctx, k: number): void {
+  if (!c.parts) return;
+  const q = Math.round(k * 50);
+  if (q === c.shownHalo) return;
+  c.shownHalo = q;
+  c.parts.halo.clear().setVisible(q > 0);
+  for (let i = 0; i < 6 && q > 0; i++) {
+    c.parts.halo.fillStyle(0xffd88a, (q / 50) * 0.1).fillEllipse(TIMER_X, BANNER_Y, 760 - i * 90, 190 - i * 22);
+  }
+}
+
+/** The feathered dark band behind a small banner, redrawn only when its quantised alpha or bounds change. */
+function drawBand(c: Ctx, on: boolean, fade: number): void {
+  const { parts, banner, strips } = c;
+  if (!parts) return;
+  const m = parts.main;
+  const s = parts.sub;
+  const subOn = s.visible && banner.sub !== '';
+  const halfW = Math.max((m.displayWidth) / 2, subOn ? s.displayWidth / 2 : 0);
+  const top = m.y - m.displayHeight / 2;
+  const bottom = subOn ? s.y + s.displayHeight : m.y + m.displayHeight / 2;
+  const n = on ? bannerBandFor(banner.main, fade, banner.hc, TIMER_X, top, bottom, halfW, strips) : 0;
+  c.bandCore = n > 0 ? (banner.hc ? BANNER_BAND_ALPHA_HC : BANNER_BAND_ALPHA) * fade : 0;
+  const key = n === 0 ? '' : `${String(Math.round(fade * 50))}|${String(Math.round(top))}|${String(Math.round(bottom))}|${String(Math.round(halfW))}|${banner.hc ? "h" : "n"}`;
+  if (key === c.shownBand) return;
+  c.shownBand = key;
+  parts.band.clear().setVisible(n > 0);
+  fillStrips(parts.band, strips, n);
+}
+
+/** The active hero of each side, read once per intro. */
+function readCards(c: Ctx): void {
+  c.cardNames[0] = '';
+  c.cardNames[1] = '';
+  c.view.forEachCharacter((ch) => {
+    if ((ch.flags & (EntityFlag.dead | EntityFlag.benched)) !== 0 || ch.team > 1 || c.cardNames[ch.team] !== '') return;
+    c.cardNames[ch.team] = heroName(ch.sprite).toUpperCase();
+    c.cardColors[ch.team] = cardColorFor(ELEMENT_COLORS[ch.element]);
+  });
+}
+
+/** Hides both name cards and their bands. */
+function hideCards(c: Ctx, parts: RoundParts): void {
+  c.cardsFor = -1;
+  for (const t of parts.cards) t.setVisible(false);
+  for (const team of [0, 1] as const) if (c.cardBandKeys[team] !== '') { c.cardBandKeys[team] = ''; parts.cardBands[team].clear().setVisible(false); }
+}
+
+/** The feathered dark strip behind one name card, redrawn only when its quantised alpha or place changes. */
+function drawCardBand(c: Ctx, parts: RoundParts, team: 0 | 1, t: Phaser.GameObjects.Text, edge: number): void {
+  const w = t.displayWidth;
+  const cx = team === 0 ? edge + w / 2 : edge - w / 2;
+  const n = bannerBandFor('ROUND', c.cardState.alpha, c.banner.hc, cx, CARD_Y - t.displayHeight / 2, CARD_Y + t.displayHeight / 2, w / 2, c.cardStrips);
+  const key = `${String(Math.round(c.cardState.alpha * 50))}|${String(Math.round(cx))}|${String(Math.round(w))}|${c.banner.hc ? 'h' : 'n'}`;
+  if (key === c.cardBandKeys[team]) return;
+  c.cardBandKeys[team] = key;
+  const g = parts.cardBands[team];
+  g.clear().setVisible(true);
+  fillStrips(g, c.cardStrips, n);
+}
+
+function drawCards(c: Ctx, on: boolean, tick: number): void {
+  const { parts, banner, cardState, cardNames } = c;
+  if (!parts) return;
+  if (!on || !isIntroBanner(banner.main)) {
+    hideCards(c, parts);
+    return;
+  }
+  if (c.cardsFor !== banner.from) {
+    c.cardsFor = banner.from;
+    readCards(c);
+  }
+  cardFrame(tick - clockFrom(c), banner.until - clockFrom(c), banner.reduced, cardState);
+  for (const team of [0, 1] as const) {
+    const t = parts.cards[team];
+    if (t.text !== cardNames[team]) t.setText(cardNames[team]);
+    // The slide runs inward from the resting place (qa-r15, HF2-4: never nearer the edge than CARD_MARGIN).
+    const edge = team === 0 ? CARD_MARGIN + cardState.offset : LOGICAL_WIDTH - CARD_MARGIN - cardState.offset;
+    const shown = cardState.alpha > 0 && cardNames[team] !== '';
+    t.setColor(c.cardColors[team]).setPosition(edge, CARD_Y).setAlpha(cardState.alpha).setVisible(shown);
+    if (shown) drawCardBand(c, parts, team, t, edge);
+    else if (c.cardBandKeys[team] !== '') {
+      c.cardBandKeys[team] = '';
+      parts.cardBands[team].clear().setVisible(false);
+    }
+  }
+}
+
+/** Fires the DOM events keyed to the FIGHT! banner running out and the first-run card settling (fight time, not wall clock). */
+function fireFightEvents(c: Ctx, tick: number): void {
+  // The FIGHT! banner has run out (tick based): the first-run card (app/first-run-hint.ts, FIGHT_OVER_EVENT) may now appear; a literal keeps that card out of this lazy chunk.
+  if (c.banner.main === 'FIGHT!' && tick >= c.banner.until && !c.fightOverSent && typeof window !== 'undefined') {
+    c.fightOverSent = true;
+    c.settleAt = tick + FIGHT_SETTLED_TICKS;
+    window.dispatchEvent(new Event('tte:fight-over'));
+  }
+  // Fight time, not wall clock: the first-run card (FIGHT_SETTLED_EVENT in app/first-run-hint.ts) fades once, FIGHT_SETTLED_TICKS after FIGHT! ends.
+  if (c.settleAt >= 0 && !c.settledSent && tick >= c.settleAt && typeof window !== 'undefined') {
+    c.settledSent = true;
+    window.dispatchEvent(new Event('tte:fight-settled'));
+  }
+}
+
+/** Whether the banner is drawn now. Lanes (banner-lanes.ts): the super cut-in outranks the banner; an intro banner waits out the round result card. */
+function bannerOn(c: Ctx, tick: number): boolean {
+  const { banner, hud, results } = c;
+  if (banner.main === 'FIGHT!' && cutUp(hud.registry)) c.fightDropped = banner.from;
+  return banner.main !== '' && tick < banner.until && !fightYields(banner.main, banner.from, c.fightDropped) && bannerDraws(cutUp(hud.registry), results.result.state().visible, isIntroBanner(banner.main), results.result.state().compact);
+}
+
+/** Eases the clear multiplier toward keeping a dimming banner off the fighters. */
+function updateClear(c: Ctx, on: boolean, parts: RoundParts): void {
+  if (on && bannerDims(c.banner.main, isIntroBanner(c.banner.main))) {
+    readFighterBoxes(c);
+    const m = parts.main;
+    c.clear = easeClear(c.clear, fighterUnder({ x: m.x - m.displayWidth / 2, y: m.y - m.displayHeight / 2, w: m.displayWidth, h: m.displayHeight }, c.fighterBoxes));
+  } else c.clear = 1;
+}
+
+/** Sets the banner texts' size and colours for this frame. */
+function styleBanner(c: Ctx, on: boolean, parts: RoundParts, size: number): void {
+  const { banner } = c;
+  if (on && size !== c.shownSize) {
+    c.shownSize = size;
+    // Big calls get a hard, thick outline so they stay solid over floor detail and damage numbers.
+    parts.main.setFontSize(MAIN_PX * size).setStroke('#0a0806', size > 1 ? 12 : 10);
+  }
+  if (on) {
+    parts.main.setColor(bannerColorFor(banner.main, banner.hc));
+    parts.sub.setColor(banner.hc ? '#ffffff' : '#ece2c8');
+  }
+}
+
+/** The round timer and the round-win pips, redrawn only on change. */
+function drawTimerAndPips(c: Ctx, parts: RoundParts, ar: NonNullable<ReturnType<RenderView['arcade']>>): void {
+  // Before its first tick (round 0) the world has no timer yet: show the full one round 1 starts with.
+  const left = ar.round === 0 ? ROUND_TIMER_TICKS : ar.timer;
+  const style = timerStyle(left, ar.sudden);
+  if (style.text !== c.shownTimer || style.color !== c.shownColor) {
+    c.shownTimer = style.text;
+    c.shownColor = style.color;
+    // The number is the cue; the warning colour (and the word in sudden death) only adds to it.
+    parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px);
+  }
+  if (ar.roundsWon[0] !== c.shownWon[0] || ar.roundsWon[1] !== c.shownWon[1]) {
+    c.shownWon[0] = ar.roundsWon[0];
+    c.shownWon[1] = ar.roundsWon[1];
+    drawPips(parts.pips, c.shownWon, c.prefs().highContrast);
+  }
+}
+
+function draw(c: Ctx): void {
+  const { banner, hud, results } = c;
+  const ar = c.view.arcade();
+  const parts = c.parts;
+  if (!parts || !ar) return;
+  const tick = c.view.tick;
+  fireFightEvents(c, tick);
+  const on = bannerOn(c, tick);
+  const slow = bannerScale((tick - clockFrom(c)) * TICK_MS, banner.reduced);
+  // The damage numbers (Hud.drawArcade) thin out under a banner, so the stacked KO numbers never bury its caption.
+  if (hud.registry.get('tte.banner') !== on) hud.registry.set('tte.banner', on);
+  if (parts.main.text !== banner.main) parts.main.setText(banner.main);
+  if (parts.sub.text !== banner.sub) parts.sub.setText(banner.sub);
+  const frame = bannerFrame(banner.main, tick - clockFrom(c), banner.until - tick, banner.reduced, slow, FADE_IN_TICKS, FADE_OUT_TICKS);
+  updateClear(c, on, parts);
+  const fade = frame.alpha * c.clear;
+  c.scale = frame.scale;
+  const size = bannerSizeFor(banner.main);
+  styleBanner(c, on, parts, size);
+  parts.main.setVisible(on).setScale(c.scale).setAlpha(fade);
+  parts.sub.setY(BANNER_Y + SUB_GAP + (size > 1 ? Math.round(MAIN_PX * (size - 1) * 0.55) : 0));
+  drawHalo(c, on ? haloFor(banner.main, tick - clockFrom(c), banner.reduced) * c.clear : 0);
+  drawCards(c, on, tick);
+  // the result card says who won the round, so its duplicate under the banner is hidden while the card is up
+  parts.sub.setVisible(on && banner.sub !== '' && !results.result.state().visible).setAlpha(Math.max(0, fade));
+  drawBand(c, on, Math.max(0, fade));
+  drawTimerAndPips(c, parts, ar);
+}
+
+/** The test probe's read-out (draws first, so it reads the current tick even between two rendered frames). */
+function probe(c: Ctx): RoundState {
+  draw(c);
+  const { parts, cardNames } = c;
+  return { main: c.banner.main, sub: c.banner.sub, visible: parts?.main.visible ?? false, scale: c.scale, timer: c.shownTimer, timerColor: c.shownColor, cards: [parts?.cards[0].visible ? cardNames[0] : '', parts?.cards[1].visible ? cardNames[1] : ''], band: c.bandCore, won: [c.shownWon[0], c.shownWon[1]], result: c.results.result.state() };
+}
+
+/** Destroys the game objects and clears the shared flags. */
+function destroyParts(c: Ctx): void {
+  c.hud.registry.set('tte.banner', false);
+  c.results.destroy();
+  const parts = c.parts;
+  if (parts) for (const o of [parts.main, parts.sub, parts.timer, parts.pips, ...parts.pipLabels, parts.halo, parts.band, ...parts.cardBands, ...parts.cards]) o.destroy();
+  c.parts = undefined;
+}
+
+/** The round-end sequence starts at the K.O. or the time call: DOM overlays (the first-run card, ROUND_OVER_EVENT in app/first-run-hint.ts) get out of its way; a literal keeps that card out of this lazy chunk. */
+function notifyRoundOver(events: readonly SimEvent[]): void {
+  if (typeof window !== 'undefined' && events.some((e) => e.kind === SimEventKind.ko || e.kind === SimEventKind.timeOver)) window.dispatchEvent(new Event('tte:round-over'));
+}
+
 /**
  * Mounts the round HUD for `view` in the `hud` scene (built once the Hud has run its `create`) and returns the event
  * consumer the Arena feeds every tick. `say` is the Arena's throttled live region; `prefs` the accessibility prefs,
@@ -100,8 +372,8 @@ export function mountRoundView(
   // The defence and weather views (WP-arcade-defence-view, WP-arcade-weather-view) come with the round HUD, each in its
   // own chunk (vite.config.ts), so the Arena pays only for one more argument.
   const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters), fighters);
-  const results = mountResultView(hud, view, prefs);
-  const banner = { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false };
+  const c = newCtx(arena, hud, view, prefs, fighters, mountResultView(hud, view, prefs));
+  const { banner, results } = c;
   const announcer = new RoundAnnouncer({
     banner(main, sub, from, until): void {
       Object.assign(banner, { main, sub, from, until, reduced: prefs().reduceMotion, hc: prefs().highContrast });
@@ -111,221 +383,25 @@ export function mountRoundView(
   const a = view.arcade();
   if (a) announcer.sync(a, view.tick);
 
-  /** The view tick the last round result card ends: an intro banner's clock (fade, scale-in, name cards) starts then, not under the card. */
-  let cardEnd = -1;
-  let fightOverSent = false;
-  let settleAt = -1;
-  let settledSent = false;
-  /** The start tick of the FIGHT! banner a super cut in on (qa-r43): it is dropped for good, not redrawn over the burst that outlives the cut-in. */
-  let fightDropped = -1;
-  /** When the banner's clock starts: its own start, or for an intro banner the end of the result card. */
-  const clockFrom = (): number => (isIntroBanner(banner.main) ? introClockStart(banner.from, cardEnd) : banner.from);
-
-  /** Eased alpha multiplier that keeps FIGHT! / ROUND off the fighters (banner-clear.ts, QA r117). */
-  let clear = 1;
-  const fighterBoxes: Box[] = [];
-  /** The live fighters' sprite boxes in logical screen px (read from the Arena's camera), reused each frame. */
-  function readFighterBoxes(): void {
-    fighterBoxes.length = 0;
-    if (!fighters || !(arena as { cameras?: unknown }).cameras) return;
-    const box = screenBox(arena);
-    view.forEachCharacter((c) => {
-      if ((c.flags & (EntityFlag.dead | EntityFlag.benched)) !== 0) return;
-      const img = fighters.peek(c.id)?.image;
-      if (!img?.visible) return;
-      const b = img.getBounds();
-      fighterBoxes.push({ x: (b.x - box.x) / box.scale, y: (b.y - box.y) / box.scale, w: b.width / box.scale, h: b.height / box.scale });
-    });
-  }
-
-  let parts: RoundParts | undefined;
-  const cardStrips: BandStrip[] = [];
-  const cardBandKeys: [string, string] = ['', ''];
-  const cardState: CardFrame = { alpha: 0, offset: 0 };
-  const cardNames: [string, string] = ['', ''];
-  const cardColors: [string, string] = ['#e8dcc0', '#e8dcc0'];
-  let shownHalo = -1;
-  const strips: BandStrip[] = [];
-  let shownBand = '';
-  let bandCore = 0;
-  let shownSize = 1;
-  let cardsFor = -1;
-  let shownTimer = '';
-  const shownWon: [number, number] = [-1, -1];
-  let shownColor = '';
-  let scale = 1;
-
-  /** A soft warm glow behind a KO or FIGHT! call (stacked additive ellipses); redrawn only when its strength changes. */
-  function drawHalo(k: number): void {
-    if (!parts) return;
-    const q = Math.round(k * 50);
-    if (q === shownHalo) return;
-    shownHalo = q;
-    parts.halo.clear().setVisible(q > 0);
-    for (let i = 0; i < 6 && q > 0; i++) {
-      parts.halo.fillStyle(0xffd88a, (q / 50) * 0.1).fillEllipse(TIMER_X, BANNER_Y, 760 - i * 90, 190 - i * 22);
-    }
-  }
-
-  /** The feathered dark band behind a small banner, redrawn only when its quantised alpha or bounds change. */
-  function drawBand(on: boolean, fade: number): void {
-    if (!parts) return;
-    const m = parts.main;
-    const s = parts.sub;
-    const subOn = s.visible && banner.sub !== '';
-    const halfW = Math.max((m.displayWidth) / 2, subOn ? s.displayWidth / 2 : 0);
-    const top = m.y - m.displayHeight / 2;
-    const bottom = subOn ? s.y + s.displayHeight : m.y + m.displayHeight / 2;
-    const n = on ? bannerBandFor(banner.main, fade, banner.hc, TIMER_X, top, bottom, halfW, strips) : 0;
-    bandCore = n > 0 ? (banner.hc ? BANNER_BAND_ALPHA_HC : BANNER_BAND_ALPHA) * fade : 0;
-    const key = n === 0 ? '' : `${String(Math.round(fade * 50))}|${String(Math.round(top))}|${String(Math.round(bottom))}|${String(Math.round(halfW))}|${banner.hc ? "h" : "n"}`;
-    if (key === shownBand) return;
-    shownBand = key;
-    parts.band.clear().setVisible(n > 0);
-    fillStrips(parts.band, strips, n);
-  }
-
-  /** The active hero of each side, read once per intro. */
-  function readCards(): void {
-    cardNames[0] = '';
-    cardNames[1] = '';
-    view.forEachCharacter((c) => {
-      if ((c.flags & (EntityFlag.dead | EntityFlag.benched)) !== 0 || c.team > 1 || cardNames[c.team] !== '') return;
-      cardNames[c.team] = heroName(c.sprite).toUpperCase();
-      cardColors[c.team] = cardColorFor(ELEMENT_COLORS[c.element]);
-    });
-  }
-
-  function drawCards(on: boolean, tick: number): void {
-    if (!parts) return;
-    if (!on || !isIntroBanner(banner.main)) {
-      cardsFor = -1;
-      for (const t of parts.cards) t.setVisible(false);
-      for (const team of [0, 1] as const) if (cardBandKeys[team] !== '') { cardBandKeys[team] = ''; parts.cardBands[team].clear().setVisible(false); }
-      return;
-    }
-    if (cardsFor !== banner.from) {
-      cardsFor = banner.from;
-      readCards();
-    }
-    cardFrame(tick - clockFrom(), banner.until - clockFrom(), banner.reduced, cardState);
-    for (const team of [0, 1] as const) {
-      const t = parts.cards[team];
-      if (t.text !== cardNames[team]) t.setText(cardNames[team]);
-      // The slide runs inward from the resting place (qa-r15, HF2-4: never nearer the edge than CARD_MARGIN).
-      const edge = team === 0 ? CARD_MARGIN + cardState.offset : LOGICAL_WIDTH - CARD_MARGIN - cardState.offset;
-      const shown = cardState.alpha > 0 && cardNames[team] !== '';
-      t.setColor(cardColors[team]).setPosition(edge, CARD_Y).setAlpha(cardState.alpha).setVisible(shown);
-      if (shown) {
-        // A feathered dark strip behind the name (the banner band's maths), redrawn only when its quantised alpha or place changes.
-        const w = t.displayWidth;
-        const cx = team === 0 ? edge + w / 2 : edge - w / 2;
-        const n = bannerBandFor('ROUND', cardState.alpha, banner.hc, cx, CARD_Y - t.displayHeight / 2, CARD_Y + t.displayHeight / 2, w / 2, cardStrips);
-        const key = `${String(Math.round(cardState.alpha * 50))}|${String(Math.round(cx))}|${String(Math.round(w))}|${banner.hc ? 'h' : 'n'}`;
-        if (key !== cardBandKeys[team]) {
-          cardBandKeys[team] = key;
-          const g = parts.cardBands[team];
-          g.clear().setVisible(true);
-          fillStrips(g, cardStrips, n);
-        }
-      } else if (cardBandKeys[team] !== '') {
-        cardBandKeys[team] = '';
-        parts.cardBands[team].clear().setVisible(false);
-      }
-    }
-  }
-
-  function draw(): void {
-    const ar = view.arcade();
-    if (!parts || !ar) return;
-    const tick = view.tick;
-    // The FIGHT! banner has run out (tick based): the first-run card (app/first-run-hint.ts, FIGHT_OVER_EVENT) may now appear; a literal keeps that card out of this lazy chunk.
-    if (banner.main === 'FIGHT!' && tick >= banner.until && !fightOverSent && typeof window !== 'undefined') {
-      fightOverSent = true;
-      settleAt = tick + FIGHT_SETTLED_TICKS;
-      window.dispatchEvent(new Event('tte:fight-over'));
-    }
-    // Fight time, not wall clock: the first-run card (FIGHT_SETTLED_EVENT in app/first-run-hint.ts) fades once, FIGHT_SETTLED_TICKS after FIGHT! ends.
-    if (settleAt >= 0 && !settledSent && tick >= settleAt && typeof window !== 'undefined') {
-      settledSent = true;
-      window.dispatchEvent(new Event('tte:fight-settled'));
-    }
-    // Lanes (banner-lanes.ts): the super cut-in outranks the banner; an intro banner waits out the round result card.
-    if (banner.main === 'FIGHT!' && cutUp(hud.registry)) fightDropped = banner.from;
-    const on = banner.main !== '' && tick < banner.until && !fightYields(banner.main, banner.from, fightDropped) && bannerDraws(cutUp(hud.registry), results.result.state().visible, isIntroBanner(banner.main), results.result.state().compact);
-    const slow = bannerScale((tick - clockFrom()) * TICK_MS, banner.reduced);
-    // The damage numbers (Hud.drawArcade) thin out under a banner, so the stacked KO numbers never bury its caption.
-    if (hud.registry.get('tte.banner') !== on) hud.registry.set('tte.banner', on);
-    if (parts.main.text !== banner.main) parts.main.setText(banner.main);
-    if (parts.sub.text !== banner.sub) parts.sub.setText(banner.sub);
-    const frame = bannerFrame(banner.main, tick - clockFrom(), banner.until - tick, banner.reduced, slow, FADE_IN_TICKS, FADE_OUT_TICKS);
-    if (on && bannerDims(banner.main, isIntroBanner(banner.main))) {
-      readFighterBoxes();
-      const m = parts.main;
-      clear = easeClear(clear, fighterUnder({ x: m.x - m.displayWidth / 2, y: m.y - m.displayHeight / 2, w: m.displayWidth, h: m.displayHeight }, fighterBoxes));
-    } else clear = 1;
-    const fade = frame.alpha * clear;
-    scale = frame.scale;
-    const size = bannerSizeFor(banner.main);
-    if (on && size !== shownSize) {
-      shownSize = size;
-      // Big calls get a hard, thick outline so they stay solid over floor detail and damage numbers.
-      parts.main.setFontSize(MAIN_PX * size).setStroke('#0a0806', size > 1 ? 12 : 10);
-    }
-    if (on) {
-      parts.main.setColor(bannerColorFor(banner.main, banner.hc));
-      parts.sub.setColor(banner.hc ? '#ffffff' : '#ece2c8');
-    }
-    parts.main.setVisible(on).setScale(scale).setAlpha(fade);
-    parts.sub.setY(BANNER_Y + SUB_GAP + (size > 1 ? Math.round(MAIN_PX * (size - 1) * 0.55) : 0));
-    drawHalo(on ? haloFor(banner.main, tick - clockFrom(), banner.reduced) * clear : 0);
-    drawCards(on, tick);
-    // the result card says who won the round, so its duplicate under the banner is hidden while the card is up
-    parts.sub.setVisible(on && banner.sub !== '' && !results.result.state().visible).setAlpha(Math.max(0, fade));
-    drawBand(on, Math.max(0, fade));
-    // Before its first tick (round 0) the world has no timer yet: show the full one round 1 starts with.
-    const left = ar.round === 0 ? ROUND_TIMER_TICKS : ar.timer;
-    const style = timerStyle(left, ar.sudden);
-    if (style.text !== shownTimer || style.color !== shownColor) {
-      shownTimer = style.text;
-      shownColor = style.color;
-      // The number is the cue; the warning colour (and the word in sudden death) only adds to it.
-      parts.timer.setText(style.text).setColor(style.color).setFontSize(style.px);
-    }
-    if (ar.roundsWon[0] !== shownWon[0] || ar.roundsWon[1] !== shownWon[1]) {
-      shownWon[0] = ar.roundsWon[0];
-      shownWon[1] = ar.roundsWon[1];
-      drawPips(parts.pips, shownWon, prefs().highContrast);
-    }
-  }
-
+  const update = (): void => { draw(c); };
   const build = (): void => {
-    parts = buildParts(hud);
-    hud.events.on('update', draw);
-    // The probe draws first, so it reads the current tick even between two rendered frames.
-    states.set(hud, () => {
-      draw();
-      return { main: banner.main, sub: banner.sub, visible: parts?.main.visible ?? false, scale, timer: shownTimer, timerColor: shownColor, cards: [parts?.cards[0].visible ? cardNames[0] : '', parts?.cards[1].visible ? cardNames[1] : ''], band: bandCore, won: [shownWon[0], shownWon[1]], result: results.result.state() };
-    });
-    draw();
+    c.parts = buildParts(hud);
+    hud.events.on('update', update);
+    states.set(hud, () => probe(c));
+    draw(c);
   };
-
   const off = (): void => {
-    hud.events.off('create', build).off('update', draw).off('shutdown', off).off('destroy', off);
+    hud.events.off('create', build).off('update', update).off('shutdown', off).off('destroy', off);
     arena.events.off('shutdown', off).off('destroy', off);
     states.delete(hud);
-    hud.registry.set('tte.banner', false);
-    results.destroy();
-    if (parts) for (const o of [parts.main, parts.sub, parts.timer, parts.pips, ...parts.pipLabels, parts.halo, parts.band, ...parts.cardBands, ...parts.cards]) o.destroy();
-    parts = undefined;
+    destroyParts(c);
   };
   if (hud.sys.isActive()) build();
   else hud.events.once('create', build);
   for (const s of [arena, hud]) s.events.once('shutdown', off).once('destroy', off);
   return (events) => {
-    // The round-end sequence starts at the K.O. or the time call: DOM overlays (the first-run card, ROUND_OVER_EVENT in app/first-run-hint.ts) get out of its way; a literal here keeps that card out of this lazy chunk.
-    if (typeof window !== 'undefined' && events.some((e) => e.kind === SimEventKind.ko || e.kind === SimEventKind.timeOver)) window.dispatchEvent(new Event('tte:round-over'));
-    for (const e of events) if (e.kind === SimEventKind.roundEnded) cardEnd = e.tick + RESULT_TICKS;
+    notifyRoundOver(events);
+    for (const e of events) if (e.kind === SimEventKind.roundEnded) c.cardEnd = e.tick + RESULT_TICKS;
     results.result.consume(events);
     announcer.consume(events);
     views(events);
