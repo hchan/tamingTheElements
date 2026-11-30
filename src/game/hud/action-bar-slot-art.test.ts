@@ -93,8 +93,8 @@ describe('ActionBarSlotArt', () => {
     a.setBox({ x: 10, y: 20, scale: 2 });
     const { g, log } = gfxLog();
     const hs = [
-      { group: 'attack', text: 'Attack', x: 5, y: 7, w: 50 },
-      { group: 'attack', text: 'Move', x: 100, y: 7, w: 30 },
+      { group: 'hero', text: 'Attack', x: 5, y: 7, w: 50 },
+      { group: 'common', text: 'Move', x: 100, y: 7, w: 30 },
     ] as GroupHeader[];
     a.headers(g, hs);
     expect(log).toEqual(['lineStyle:1,7038296,0.9', 'lineBetween:5,21,55,21', 'lineStyle:1,7038296,0.9', 'lineBetween:100,21,130,21']);
