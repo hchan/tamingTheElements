@@ -57,7 +57,8 @@ import { stepOnline } from './arena-online-step';
 import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
-import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage } from './arena-setup';
+import type { StageMusic } from '../audio/stage-music-hook';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
 import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
@@ -260,6 +261,7 @@ export class Arena extends Phaser.Scene {
     const audio = createSceneAudio(this);
     this.audio = audio;
     if (audio) this.cleanups.push(() => { audio.dispose(); this.audio = undefined; });
+    this.music = mountStageMusic(audio, view, this.cleanups);
     if (arcade && this.launch && !isPlayback) {
       const notice = new SwapFeedback({
         scene: this,
@@ -353,6 +355,7 @@ export class Arena extends Phaser.Scene {
     const timedOut = !over && this.session !== undefined && this.session.status === 'ended';
     if (!over && !timedOut) return;
     this.ended = true;
+    this.music?.dispose();
     this.driver?.pause('ended');
     if (this.session) this.cleanups.push(lingerSession(this.session, this.launch?.net?.batchEvery));
     const s = world.state;
@@ -412,6 +415,7 @@ export class Arena extends Phaser.Scene {
     this.actionBar2?.update();
     this.swapNotice?.checkBusySwap(view.arcade()?.gameTick);
     this.swapNotice?.update(this.time.now);
+    this.music?.tick();
     this.backdrop?.update(live ? this.game.loop.delta : 0, getPrefs().reduceMotion);
     this.ambient?.update(getPrefs().reduceMotion); if (this.arcadeBg && arcade) syncArcadeBg(this.arcadeBg, arcade.stage, view.heroElement(), this.textures);
     this.playbackCtl?.report();
@@ -434,6 +438,7 @@ export class Arena extends Phaser.Scene {
 
   /** Test hook: let frame-timed view effects (hit flash, HUD numbers, white pops, rings, sparks, streaks, KO wash) age on real frames while the sim stays paused. */
   private fxAges = false;
+  private music: StageMusic | undefined;
 
   private readonly shutdownHandler = (): void => {
     this.onShutdown();
