@@ -26,7 +26,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 - **Metrics** (`tools/ci/always5-metrics.ts`, `pnpm always5:metrics [sample|report]`): appends `{t, load1, worktrees, mainRed}` to
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
 - **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
-  and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
+  and wait while load is above the cap (wait timeout exit 75); builders run `pnpm check:pc` (the same burst as one PC unit-lane job on the working-tree snapshot; prints `FIRST FAILURE: file:line`; exit 94/95 = PC did not run it, never a Mac fallback; live-verified 2026-11-30 for tsc, eslint and vitest reds) instead of local tsc/eslint/vitest; `pnpm check:builder` is the local builder-only targeted check (vitest related,
   `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
 - **PC gate** (`tools/ci/pc-gate.ts`, `pc-gate-logic.ts`, `pnpm pc:gate [tick|status|submit --force]`): `tick` collects a finished job,
@@ -81,7 +81,8 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm coord:show` | coordinator state and PC gate status |
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
-| `pnpm check:builder` | builder targeted check |
+| `pnpm check:pc` | builder check on the PC (tsc, eslint, vitest related) |
+| `pnpm check:builder` | builder targeted check (local) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
 ## Known gaps

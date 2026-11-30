@@ -34,6 +34,9 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   return `env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 bash -c ${shellQuote(script)}`;
 }
 
+/** eslint prints absolute paths of the PC checkout; keep the repo-relative tail. */
+const repoRelative = (p: string): string => p.replace(/^.*?\/((?:src|tests|tools)\/)/, '$1');
+
 /** Pure: first failing `file:line` in tsc, eslint (stylish) or vitest output; a failing test file without a line is returned bare. */
 export function firstFailure(log: string): string | null {
   const lines = log.split('\n').map((l) => l.replace(ANSI, ''));
@@ -44,7 +47,7 @@ export function firstFailure(log: string): string | null {
     if (ts) return `${ts[1] as string}:${ts[2] as string}`;
     if (/^\/?[\w./@-]+\.(?:[cm]?[jt]sx?)$/.test(l.trim()) && !l.startsWith(' ')) { eslintFile = l.trim(); continue; }
     const es = /^\s+(\d+):\d+\s+error\s/.exec(l);
-    if (es && eslintFile) return `${eslintFile}:${es[1] as string}`;
+    if (es && eslintFile) return `${repoRelative(eslintFile)}:${es[1] as string}`;
     const at = /(?:❯|at)\s+(?:.*\()?((?:src|tests|tools)\/[\w./-]+\.[cm]?[jt]sx?):(\d+):\d+/.exec(l);
     if (at) return `${at[1] as string}:${at[2] as string}`;
     const fail = /^\s*(?:FAIL|×)\s+(?:\|[^|]+\|\s+)?((?:src|tests|tools)\/\S+\.[cm]?[jt]sx?)/.exec(l);
