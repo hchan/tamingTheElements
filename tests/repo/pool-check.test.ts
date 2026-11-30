@@ -264,7 +264,7 @@ describe('pool:check --next blockers', () => {
       idea('api', 'needs the backend session'), idea('free', 'sim: no\nplain'),
     ], ctx)).toEqual([
       'blocked api: backend', 'blocked busy: running', 'blocked itch-pack: itch', 'blocked old: done',
-      'blocked roster24-x: owner', 'blocked simy: sim',
+      'blocked roster24-x: owner', 'blocked simy: sim-held',
     ]);
   });
   it('a running idea names the claimant worktree, not its own slug', () => {
