@@ -2,7 +2,7 @@
  * `pnpm merge:queue --status <branch>` prints the serial runner's final `mq: <branch> rc=N` line with its meaning (read-only; exit = rc, 125 still queued, 1 unknown; pure `statusReport` in mq-wait-pure.ts).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
+ * sides appended: keep both), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -277,7 +277,7 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
     }
     return 5;
   }
-  const badJson = invalidJsonFiles(changed.filter((p) => existsSync(p)).map((path) => ({ path, text: readFileSync(path, 'utf8') })));
+  const badJson = invalidJsonFiles(jsonFilesToCheck(changed, existsSync).map((path) => ({ path, text: readFileSync(path, 'utf8') })));
   if (badJson.length) {
     console.error(`merge:queue: refusing to land ${args.branch}, invalid JSON:\n${badJson.join('\n')}`);
     if (git(['rev-parse', 'HEAD']).trim() !== pre) {

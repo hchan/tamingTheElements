@@ -66,7 +66,7 @@ export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p)
 
 /** Optimistic mode (plan S13; owner 2026-11-28: gate:fast dropped everywhere): with the opt-in flag every merge gets the cheap check, including risky paths, `--fix` and PC-freeze merges. The risk lane is information only; the nightly gate:commit is the full check. */
 export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[]; noLaptopGates?: boolean }): PostMergeMode {
-  if (i.noLaptopGates) return { mode: 'skip', reason: 'no-laptop-gates switch on: only the conflict-marker scan runs; the PC runs the checks' };
+  if (i.noLaptopGates) return { mode: 'skip', reason: 'no-laptop-gates switch on: only the conflict-marker scan and the changed-JSON check run; the PC runs the checks' };
   if (!i.flagOn) return { mode: 'full', reason: 'optimistic mode off' };
   const v = classify(i.changed);
   const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
@@ -92,6 +92,9 @@ export const EXIT_INVALID_JSON = 10;
 
 /** Changed JSON ledgers the cheap check must parse: tools/ci/*.json and tests/fixtures/** /*.json. */
 export const isCheckedJsonPath = (p: string): boolean => /^tools\/ci\/[^/]+\.json$/.test(p) || /^tests\/fixtures\/.+\.json$/.test(p);
+
+/** Changed paths to JSON-check: checked JSON paths that still exist (a deleted file has nothing to parse). */
+export const jsonFilesToCheck = (changed: readonly string[], exists: (p: string) => boolean): string[] => changed.filter((p) => isCheckedJsonPath(p) && exists(p));
 
 /** One message per file whose text is not valid JSON (a trailing comma once broke owed-reruns.json on main). */
 export function invalidJsonFiles(files: readonly { path: string; text: string }[]): string[] {
