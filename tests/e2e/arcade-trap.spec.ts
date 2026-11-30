@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
+import { START, collectErrors } from './parity/helpers';
 
 // Arcade trap input and markers (WP 39b, docs/ideas wp39): Z sends the Trap command, a marker with its words appears on
 // the floor, the Trap slot and touch button show the cooldown; 0 listeners after leaving. Page-side code is passed as
@@ -25,7 +26,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1500, 360, 4); })()`);
 }
@@ -43,13 +44,13 @@ test('Arcade Versus: Z lays a trap with its words and starts the cooldown; 0 lis
   expect(t?.length).toBe(1);
   expect(t?.[0]?.team).toBe(0);
   expect(t?.[0]?.label).toMatch(/^(Fire Bomb|Puddle|Spike|Gust)/);
-  await expect.poll(async () => { await frames(page); return page.locator('#arcadeTrap').innerText(); }, { timeout: 5000 }).toMatch(/\d+s/);
+  await expect.poll(async () => { await frames(page); return page.locator('#arcadeTrap').innerText(); }, { message: 'trap slot shows the cooldown seconds', timeout: 5000 }).toMatch(/\d+s/);
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'arena unpaused after Shift+P', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'hash #main after Quit to menu', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await expect(page.locator('#arcadeTrap')).toHaveCount(0);
