@@ -24,3 +24,7 @@ Not done:
 ## Progress (2026-11-29, branch lobby-11-lobby-panel-polish-b)
 
 Done: focus handoff when Host and Cancel swap (a focused button that is hidden dropped focus to the page); dom test in online-lobby-view.dom.test.ts. Still open and blocked as listed above: share code for private games, `?lobbyDemo=1` plus Playwright spec, lobby-06 stale-row styling. Tab wrap across the whole page is not done.
+
+## Progress (2026-11-29, branch lobby-11-lobby-demo)
+
+Done: `?lobbyDemo=1` flag (flags.ts, dev and test builds only, like `?cheats=1`); main.ts routes `#online` to `online-lobby-demo.ts` (canned rows, no network) when set; spec `tests/e2e/online-lobby-demo.spec.ts` (P1 in test-tiers.json) with screenshots under `.scratch/lobby-11-lobby-demo/`; flag test and dom test. Still open: private-game share code, lobby-06 stale styling, focus order / Tab wrap.

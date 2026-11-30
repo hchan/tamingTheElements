@@ -16,6 +16,8 @@ export interface UiFlags {
   readonly lockstep: boolean;
   /** An online match's local side is played by the Arcade scripted AI instead of the keyboard (`?ff=netbot`, dev and test builds; the two-context e2e proof). */
   readonly netbot: boolean;
+  /** The Online route shows the open-games panel with canned rows and no network (`?lobbyDemo=1`, dev and test builds only; e2e screenshot). */
+  readonly lobbyDemo: boolean;
   /** Play path starts the intro cinematic after Preload. */
   readonly cinematicDemo: boolean;
   /** Record playtests (`?ff=record`, dev and test builds); production uses the Settings checkbox instead. */
@@ -47,6 +49,7 @@ export const DEFAULT_UI_FLAGS: UiFlags = {
   cc: false,
   lockstep: false,
   netbot: false,
+  lobbyDemo: false,
   cinematicDemo: false,
   record: false,
   failLoad: false,
@@ -90,6 +93,7 @@ export function parseUiFlags(search: string, env: FlagEnv): UiFlags {
     cc: on.has('cc'),
     lockstep: on.has('lockstep'),
     netbot: on.has('netbot'),
+    lobbyDemo: q.get('lobbyDemo') === '1',
     cinematicDemo: on.has('cinematicDemo'),
     record: on.has('record'),
     failLoad: on.has('failLoad'),

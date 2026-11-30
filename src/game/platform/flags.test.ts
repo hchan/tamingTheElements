@@ -40,6 +40,13 @@ describe('ui flags', () => {
     expect(parseUiFlags('?cheats=1', { DEV: false, MODE: 'production' }).cheats).toBe(false);
   });
 
+  it('reads ?lobbyDemo=1 in dev and test builds only', () => {
+    expect(parseUiFlags('?lobbyDemo=1', { DEV: true, MODE: 'development' }).lobbyDemo).toBe(true);
+    expect(parseUiFlags('?lobbyDemo=1', { DEV: false, MODE: 'test' }).lobbyDemo).toBe(true);
+    expect(parseUiFlags('?lobbyDemo=0', { DEV: true, MODE: 'development' }).lobbyDemo).toBe(false);
+    expect(parseUiFlags('?lobbyDemo=1', { DEV: false, MODE: 'production' }).lobbyDemo).toBe(false);
+  });
+
   it('reads ff=holdSplash in dev and test builds only', () => {
     expect(parseUiFlags('?ff=holdSplash', { DEV: false, MODE: 'test' }).holdSplash).toBe(true);
     expect(parseUiFlags('?ff=arcade', { DEV: true, MODE: 'development' }).holdSplash).toBe(false);
