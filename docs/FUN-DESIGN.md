@@ -72,6 +72,37 @@ These are not bugs for Classic: most are legacy behaviour that parity requires. 
     `SUDDEN_HP_PM` (10%) of max life, a `SUDDEN_TIMER_TICKS` (30 s) timer, `ArcadeW.sudden = 1`. Its winner takes the
     match; a draw there stands. Players see a "SUDDEN DEATH" banner and a screen-reader line (the view reads
     `RenderArcade.sudden`; `round-announcer.ts`).
+  - **Apocalypse (design note, not built; idea `archon-apocalypse`, flag `withApocalypse`, default off).** A late-round
+    draw-breaker that converts a full hyper meter into a screen-clearing attack. Numbers fixed here so the sim slice has a
+    spec (constants live in `src/core/data/arcade.ts`, tests import them; all values are design estimates until
+    balance runs):
+    - **Window:** the fight-phase round timer is at or under `APOCALYPSE_WINDOW_TICKS` = 500 game ticks (the last 10 s
+      of the 4500-tick round; the timer pauses in freezes, so the window does too). Normal rounds only: it is off in
+      the sudden-death round (everyone is already at 10% life and the timer is 30 s).
+    - **Cost:** the whole meter and nothing less: needs `meter == METER_MAX` (3 bars, 3000) and `canAct`; the meter
+      drops to 0. A partial meter cannot trigger it, so the normal Super (1 bar) stays the cheaper choice earlier.
+      Once per team per round (a one-bit flag in the team block, cleared at the round reset); the meter still carries
+      over between rounds as in 2.5.
+    - **Input:** a new `Cmd` bit, or the Super input held for 30 ticks while the window is open and the meter is full
+      (the sim slice picks one; the hold avoids a new key).
+    - **Hit rule:** after the same 16-tick cinematic freeze as a Super (caster invulnerable), one unblockable,
+      unparryable hit lands on every living enemy on screen (the whole arena, no band or range), including a benched
+      one. Translucent or invulnerable victims are missed, as for the Super.
+    - **Damage share:** `APOCALYPSE_DAMAGE_PM` = 350, i.e. 35% of the victim's max life per hit, level-independent (not
+      scaled by `dmgMult`), so it is about one Super (28-36%, 2.5) on every enemy at once, never a full wipe.
+    - **KO rule:** it cannot KO. Damage is clamped to leave 1 HP (the DoT floor), so the round is decided by the time-over
+      compare (2.10), not by the attack. It is a draw-breaker that shifts the life sum by up to 35% per enemy, not an
+      instant kill. It gives the victim's team no meter and the caster's team none (the meter is spent).
+    - **Events and view:** one `apocalypse {caster}` event after the freeze (view and audio read it; the word
+      "Apocalypse" is not shown to players until it ships, and the final-seconds cue only says "Super ready" before).
+    - **AI use:** the Arcade AI (2.11, 2.21) fires it when the window is open, the meter is full and its team's life sum
+      is not already ahead of the enemy's after the hit it would take (it would lose the time-over compare), or when the
+      enemy's sum is within 35% of its own and a hit would flip the result. Easy never uses it, Normal uses it in the
+      last 3 s, Hard from the window start with the reaction delay of its difficulty. The observation view needs the
+      window flag and both teams' life sums; no new randomness (the existing sfc32 stream only).
+    - **Tests for the sim slice:** flag off leaves every golden and baseline unchanged; unit cases at 501 and 500 ticks,
+      2999 and 3000 meter, second use in one round, sudden-death round, KO clamp to 1 HP, benched enemy; a determinism
+      property test; SIM_VERSION bump with the flag on only.
 - **Game clock.** `W.tick` stays the replay and event index and always advances. Arcade adds `gameTick`, which does
   not advance during hit-stop or super freeze and advances every second tick during KO slow-motion (WP 13). Built in WP 1:
   `advanceGameClock` advances it at the end of every unfrozen `step`, so with no freeze set `gameTick == W.tick`. Systems read
