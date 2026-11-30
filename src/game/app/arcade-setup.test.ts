@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ScriptedAI, scriptedProfileFor } from '@core/lazy-index';
 import {
   ARCADE_T,
   ARCADE_TEAM_BASE,
@@ -23,7 +24,12 @@ import {
 } from '@core/index';
 import { ARCADE_RACES, DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
 import { heroLife } from '../../ui/screens/arcade-versus';
-import { arcadeEnemy, arcadeLaunch, arcadeSetup, enemyPartner, enemyPartners, heroesOf, type ArcadeResult } from './arcade-setup';
+import { arcadeBot, arcadeEnemy, arcadeLaunch, arcadeSetup, enemyPartner, enemyPartners, heroesOf, type ArcadeResult } from './arcade-setup';
+
+vi.mock('@core/lazy-index', async (orig) => {
+  const m = await orig<typeof import('@core/lazy-index')>();
+  return { ...m, scriptedProfileFor: vi.fn(m.scriptedProfileFor) };
+});
 
 const pick: ArcadePick = { player: characterId('sindarosa'), enemy: characterId('pax'), level: 'normal' };
 
@@ -348,5 +354,47 @@ describe('picker life equals the HUD life', () => {
         expect(heroLife(player, size), `${player} ${String(size)}`).toBe(w.state.maxHp[0]);
       }
     }
+  });
+});
+
+describe('arcadeBot side offset and foe fallback', () => {
+  const view = (id: number) => ({ self: { id, y: 0, h: 10 }, opponent: { y: 0, h: 10 } }) as never;
+  const hero = (c: string) => ({ character: characterId(c), xp: 0 });
+  const base = arcadeSetup(pick, 1);
+  const twoVsTwo = { ...base, p1: [hero('sindarosa'), hero('pax')], p2: [hero('pax'), hero('sindarosa')] };
+  const foeOf = (call: number): unknown => vi.mocked(scriptedProfileFor).mock.calls[call]?.[1].id;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(scriptedProfileFor).mockClear();
+  });
+
+  it('side 1 indexes its heroes from setup.p1.length, side 0 from 0', () => {
+    const seen: unknown[] = [];
+    vi.spyOn(ScriptedAI.prototype, 'observe').mockImplementation(function (this: unknown) {
+      seen.push(this);
+      return 0;
+    });
+    const side1 = arcadeBot(twoVsTwo, 1);
+    side1.observe(view(2), 0);
+    side1.observe(view(3), 1);
+    expect(seen[0]).not.toBe(seen[1]);
+    seen.length = 0;
+    const side0 = arcadeBot(twoVsTwo, 0);
+    side0.observe(view(0), 0);
+    side0.observe(view(1), 1);
+    expect(seen[0]).not.toBe(seen[1]);
+  });
+
+  it('the foe is the other side lead; an empty other team falls back to its own lead', () => {
+    arcadeBot(twoVsTwo, 0);
+    expect(foeOf(0)).toBe('pax');
+    vi.mocked(scriptedProfileFor).mockClear();
+    arcadeBot({ ...base, p1: [hero('sindarosa')], p2: [] }, 0);
+    expect(foeOf(0)).toBe('sindarosa');
+  });
+
+  it('a 1v1 bot is the lone scripted AI', () => {
+    expect(arcadeBot({ ...base, p1: [hero('sindarosa')], p2: [hero('pax')] }, 1)).toBeInstanceOf(ScriptedAI);
   });
 });
