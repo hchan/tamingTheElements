@@ -124,15 +124,111 @@ function appendHeader(page: HTMLElement): void {
   );
 }
 
+interface Session {
+  bindings: Bindings;
+  capture: Capture;
+  readonly status: HTMLElement;
+  readonly save: () => void;
+  readonly finish: (focusId: string | null) => void;
+}
+
+function bindingRow(bindings: Bindings, action: GameAction, startCapture: (action: GameAction, slot: number, btn: HTMLElement) => void): HTMLTableRowElement {
+  const tr = el('tr');
+  // The bar's key name comes from the same source (actionKeyLabel); say it when it is not the key column's, so table and bar agree.
+  const barKey = actionKeyLabel(bindings, action);
+  const first = bindings[action][0];
+  const differs = barKey !== undefined && first !== undefined && barKey !== codeLabel(first);
+  const th = el('th', undefined, differs ? `${ACTION_LABELS[action]} (bar: ${barKey})` : ACTION_LABELS[action]);
+  th.scope = 'row';
+  tr.append(th);
+  for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) {
+    const code = bindings[action][slot];
+    const btn = el('button', 'menuButton', code === undefined ? 'None' : codeLabel(code));
+    btn.type = 'button';
+    btn.id = `bind-${action}-${String(slot)}`;
+    btn.setAttribute(
+      'aria-label',
+      `${ACTION_LABELS[action]}, ${slot === 0 ? 'key' : 'alternate key'}: ${code === undefined ? 'none' : codeLabel(code)}. Activate to change.`,
+    );
+    btn.addEventListener('click', () => {
+      startCapture(action, slot, btn);
+    });
+    const td = el('td');
+    td.append(btn);
+    tr.append(td);
+  }
+  return tr;
+}
+
+/** Conflict: say so, and offer to move the key instead of silently stealing it. */
+function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: string): void {
+  if (s.capture === null) return;
+  const { action: a, slot: sl } = s.capture;
+  const owner = ACTION_LABELS[withAction];
+  s.status.textContent = `${codeLabel(e.code)} is already used by ${owner}.`;
+  const move = el('button', 'menuButton', `Move ${codeLabel(e.code)} to ${ACTION_LABELS[a]}`);
+  move.type = 'button';
+  move.addEventListener('click', () => {
+    s.bindings = bindSteal(s.bindings, a, sl, e.code);
+    s.save();
+    s.status.textContent = `${ACTION_LABELS[a]} is now ${codeLabel(e.code)}; ${owner} lost that key.`;
+    move.remove();
+    s.finish(id);
+  });
+  s.status.append(' ', move);
+  s.finish(null);
+  move.focus();
+}
+
+function captureKey(s: Session, e: KeyboardEvent, id: string): void {
+  // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
+  if (e.code === 'Tab') {
+    s.finish(null);
+    return;
+  }
+  // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.repeat || s.capture === null) return;
+  if (e.code === 'Escape') {
+    s.status.textContent = 'Cancelled.';
+    s.finish(id);
+    return;
+  }
+  if ((e.code === 'Backspace' || e.code === 'Delete') && s.capture.slot > 0) {
+    s.bindings = clearAlternate(s.bindings, s.capture.action);
+    s.save();
+    s.status.textContent = `${ACTION_LABELS[s.capture.action]} alternate key cleared.`;
+    s.finish(id);
+    return;
+  }
+  const r = tryBind(s.bindings, s.capture.action, s.capture.slot, e.code);
+  if (r.ok) {
+    s.bindings = r.bindings;
+    s.save();
+    s.status.textContent = `${ACTION_LABELS[s.capture.action]} is now ${codeLabel(e.code)}.`;
+    s.finish(id);
+  } else if (r.reason === 'reserved') {
+    s.status.textContent = `${codeLabel(e.code) || 'That key'} cannot be used. Press another key, or Escape to cancel.`;
+  } else {
+    offerMove(s, e, r.with, id);
+  }
+}
+
+function actionButton(id: string, label: string, onClick: () => void): HTMLButtonElement {
+  const btn = el('button', 'menuButton', label);
+  btn.type = 'button';
+  btn.id = id;
+  btn.addEventListener('click', onClick);
+  return btn;
+}
+
 export function keyBindingsScreen(store?: SaveStore): Screen {
   let node: HTMLElement | null = null;
   let stopCapture: (() => void) | null = null;
   let padSection: PadSection | null = null;
   return {
     mount(container) {
-      let bindings = bindingsFromSave(readLocal());
-      setBindings(bindings);
-      let capture: Capture = null;
       const page = el('div', 'menuPage');
       node = page;
       appendHeader(page);
@@ -142,105 +238,38 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const body = el('tbody');
       table.append(body);
 
-      const save = (): void => {
-        setBindings(bindings);
-        void persist(store, bindings);
+      const s: Session = {
+        bindings: bindingsFromSave(readLocal()),
+        capture: null,
+        status,
+        save: () => {
+          setBindings(s.bindings);
+          void persist(store, s.bindings);
+        },
+        finish: (focusId) => {
+          stopCapture?.();
+          stopCapture = null;
+          s.capture = null;
+          render();
+          if (focusId !== null) document.getElementById(focusId)?.focus();
+        },
       };
+      setBindings(s.bindings);
 
       const render = (): void => {
         body.replaceChildren();
-        for (const action of GAME_ACTIONS) {
-          const tr = el('tr');
-          // The bar's key name comes from the same source (actionKeyLabel); say it when it is not the key column's, so table and bar agree.
-          const barKey = actionKeyLabel(bindings, action);
-          const first = bindings[action][0];
-          const differs = barKey !== undefined && first !== undefined && barKey !== codeLabel(first);
-          const th = el('th', undefined, differs ? `${ACTION_LABELS[action]} (bar: ${barKey})` : ACTION_LABELS[action]);
-          th.scope = 'row';
-          tr.append(th);
-          for (let slot = 0; slot < SLOTS_PER_ACTION; slot++) {
-            const code = bindings[action][slot];
-            const btn = el('button', 'menuButton', code === undefined ? 'None' : codeLabel(code));
-            btn.type = 'button';
-            btn.id = `bind-${action}-${String(slot)}`;
-            btn.setAttribute(
-              'aria-label',
-              `${ACTION_LABELS[action]}, ${slot === 0 ? 'key' : 'alternate key'}: ${code === undefined ? 'none' : codeLabel(code)}. Activate to change.`,
-            );
-            btn.addEventListener('click', () => {
-              startCapture(action, slot, btn);
-            });
-            const td = el('td');
-            td.append(btn);
-            tr.append(td);
-          }
-          body.append(tr);
-        }
-      };
-
-      const finish = (focusId: string | null): void => {
-        stopCapture?.();
-        stopCapture = null;
-        capture = null;
-        render();
-        if (focusId !== null) document.getElementById(focusId)?.focus();
+        for (const action of GAME_ACTIONS) body.append(bindingRow(s.bindings, action, startCapture));
       };
 
       const startCapture = (action: GameAction, slot: number, btn: HTMLElement): void => {
         stopCapture?.();
-        capture = { action, slot };
+        s.capture = { action, slot };
         btn.textContent = 'Press a key...';
         btn.classList.add('keyCapturing');
         status.textContent = `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
         const id = btn.id;
         const onKey = (e: KeyboardEvent): void => {
-          // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
-          if (e.code === 'Tab') {
-            finish(null);
-            return;
-          }
-          // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
-          e.preventDefault();
-          e.stopPropagation();
-          if (e.repeat || capture === null) return;
-          if (e.code === 'Escape') {
-            status.textContent = 'Cancelled.';
-            finish(id);
-            return;
-          }
-          if ((e.code === 'Backspace' || e.code === 'Delete') && capture.slot > 0) {
-            bindings = clearAlternate(bindings, capture.action);
-            save();
-            status.textContent = `${ACTION_LABELS[capture.action]} alternate key cleared.`;
-            finish(id);
-            return;
-          }
-          const r = tryBind(bindings, capture.action, capture.slot, e.code);
-          if (r.ok) {
-            bindings = r.bindings;
-            save();
-            status.textContent = `${ACTION_LABELS[capture.action]} is now ${codeLabel(e.code)}.`;
-            finish(id);
-          } else if (r.reason === 'reserved') {
-            status.textContent = `${codeLabel(e.code) || 'That key'} cannot be used. Press another key, or Escape to cancel.`;
-          } else {
-            // Conflict: say so, and offer to move the key instead of silently stealing it.
-            const { action: a, slot: sl } = capture;
-            const owner = ACTION_LABELS[r.with];
-            status.textContent = `${codeLabel(e.code)} is already used by ${owner}.`;
-            const move = el('button', 'menuButton', `Move ${codeLabel(e.code)} to ${ACTION_LABELS[a]}`);
-            move.type = 'button';
-            move.addEventListener('click', () => {
-              bindings = bindSteal(bindings, a, sl, e.code);
-              save();
-              status.textContent = `${ACTION_LABELS[a]} is now ${codeLabel(e.code)}; ${owner} lost that key.`;
-              move.remove();
-              finish(id);
-            });
-            status.append(' ', move);
-            finish(null);
-            move.focus();
-          }
+          captureKey(s, e, id);
         };
         window.addEventListener('keydown', onKey, true);
         stopCapture = () => {
@@ -248,24 +277,17 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         };
       };
 
-      const reset = el('button', 'menuButton', 'Reset to defaults');
-      reset.type = 'button';
-      reset.id = 'resetBindings';
-      reset.addEventListener('click', () => {
-        bindings = resetBindings();
-        save();
+      const reset = actionButton('resetBindings', 'Reset to defaults', () => {
+        s.bindings = resetBindings();
+        s.save();
         status.textContent = 'Key bindings reset to defaults.';
-        finish(null);
+        s.finish(null);
       });
-
-      const sf = el('button', 'menuButton', 'Fighting-game layout (J K L, U I O, N M)');
-      sf.type = 'button';
-      sf.id = 'presetFighting';
-      sf.addEventListener('click', () => {
-        bindings = SF_PRESET_BINDINGS;
-        save();
+      const sf = actionButton('presetFighting', 'Fighting-game layout (J K L, U I O, N M)', () => {
+        s.bindings = SF_PRESET_BINDINGS;
+        s.save();
         status.textContent = 'Fighting-game layout applied: attacks on J K L and U I O, Tag on N M and Comma, Trap on P, Cleanse on Semicolon. Reset to defaults brings the number keys back.';
-        finish(null);
+        s.finish(null);
       });
 
       const system = fixedKeysTable();
