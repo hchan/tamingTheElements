@@ -3,13 +3,16 @@ import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const root = resolve(import.meta.dirname, '../..');
-const files = [
-  'README.md',
-  'CONTRIBUTING.md',
-  ...readdirSync(resolve(root, 'docs'))
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => `docs/${f}`),
-];
+function mdIn(dir: string): string[] {
+  return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? mdIn(`${dir}/${e.name}`)
+      : e.name.endsWith('.md')
+        ? [`${dir}/${e.name}`]
+        : [],
+  );
+}
+const files = ['README.md', 'CONTRIBUTING.md', 'CLAUDE.md', ...mdIn('docs')];
 
 const linkRe = /\[[^\]]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g;
 
