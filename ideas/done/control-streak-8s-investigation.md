@@ -80,6 +80,6 @@ combo stun cap 72, Snag root 60, Snag immune 75.
 
 Progress (2026-11-28, ideas hygiene): 22082d26a shipped the measurements and harness. Remains: the fix itself (count root ticks in combo stun total, threshold 36 ticks) as a sim slice, then re-measure.
 
-Owner report (2026-11-28): the owner said twice that "stun is overpowered right now". The open question above (is a long lock acceptable) is answered no; the fix is wanted. Slice: [stun-overpowered-retune-sim.md](../brainstorm/stun-overpowered-retune-sim.md).
+Owner report (2026-11-28): the owner said twice that "stun is overpowered right now". The open question above (is a long lock acceptable) is answered no; the fix is wanted. Slice: [stun-overpowered-retune-sim.md](../done/stun-overpowered-retune-sim.md).
 
 Shipped: 22082d26a Merge Merge control-streak measurements (control-streak-8s-investigation)

@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 priority: HIGH
 ---
 # Fix the nightly red: weather-d5-help.spec.ts "Help lists the Sky lesson without banned words"

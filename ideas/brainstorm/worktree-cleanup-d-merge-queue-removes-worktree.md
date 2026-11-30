@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 priority: HIGH
 size: M
 ---

@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 size: S
 ---
 # Pacing guard: skip the 5-minute gap when Mac load1 is low
