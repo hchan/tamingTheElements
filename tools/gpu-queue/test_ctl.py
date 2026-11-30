@@ -1,6 +1,6 @@
 """unittest for ctl.py with a fake pueue, fake nvidia-smi and fake gpu-queue.py. No network, no GPU, no real pueue.
 Run: python3 -m unittest discover -s tools/gpu-queue"""
-import io, json, os, shutil, sys, tarfile, tempfile, time, unittest
+import io, json, os, shutil, subprocess, sys, tarfile, tempfile, time, unittest
 from contextlib import redirect_stdout, redirect_stderr
 from unittest import mock
 
@@ -27,9 +27,40 @@ def tar_bytes(files):
     return b.getvalue()
 
 
+def rd(path):
+    with open(path) as f:
+        return f.read()
+
+
 def wr(path, text):
     with open(path, "w") as f:
         f.write(text)
+
+
+REAL_RUN = subprocess.run
+_FAKE_SRC = {n: compile(open(os.path.join(TD, f"fake_{n}.py")).read(), f"fake_{n}.py", "exec") for n in ("pueue", "pueued")}
+
+
+def _fake_run(cmd, *a, **kw):
+    """Run the fake pueue/pueued/nvidia-smi in-process (no interpreter start per call); everything else is real."""
+    exe = os.path.basename(str(cmd[0])) if cmd else ""
+    if cmd and str(cmd[0]) in (os.environ.get("TTE_JOBS_PUEUE"), os.environ.get("TTE_JOBS_PUEUED")):
+        out, err, rc = io.StringIO(), io.StringIO(), 0
+        old = sys.argv
+        sys.argv = [str(cmd[0])] + [str(c) for c in cmd[1:]]
+        try:
+            with redirect_stdout(out), redirect_stderr(err):
+                exec(_FAKE_SRC[exe], {"__name__": "__main__"})
+        except SystemExit as e:
+            rc = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
+        finally:
+            sys.argv = old
+        return subprocess.CompletedProcess(cmd, rc, out.getvalue(), err.getvalue())
+    if cmd and str(cmd[0]) == os.environ.get("TTE_JOBS_NVSMI") and "FAKE_APPS_RAW" not in os.environ:
+        if any("query-compute-apps" in str(c) for c in cmd):
+            return subprocess.CompletedProcess(cmd, 0, "1234, 3000\n" if os.environ.get("FAKE_APPS") else "", "")
+        return subprocess.CompletedProcess(cmd, 0, f"12, 1000, 8188, {os.environ.get('FAKE_TEMP', '50')}, 40.5\n", "")
+    return REAL_RUN(cmd, *a, **kw)
 
 
 class Base(unittest.TestCase):
@@ -55,6 +86,9 @@ class Base(unittest.TestCase):
         p = mock.patch.dict(os.environ, env)
         p.start()
         self.addCleanup(p.stop)
+        r = mock.patch.object(ctl.subprocess, "run", _fake_run)
+        r.start()
+        self.addCleanup(r.stop)
 
     def setproc(self, avail_kb):
         wr(os.path.join(self.proc, "meminfo"), f"MemTotal: 33554432 kB\nMemAvailable: {avail_kb} kB\n")
@@ -513,10 +547,10 @@ class RawJobs(Base):
         p = __import__("subprocess").Popen([sys.executable, os.path.join(HERE, "ctl.py"), "run-raw", "j1"], env=env)
         try:
             for _ in range(100):
-                if os.path.exists(pidf) and open(pidf).read():
+                if os.path.exists(pidf) and rd(pidf):
                     break
                 time.sleep(0.1)
-            gpid = int(open(pidf).read())
+            gpid = int(rd(pidf))
             p.terminate()
             p.wait(timeout=10)
             for _ in range(50):
