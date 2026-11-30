@@ -1540,7 +1540,7 @@ How each is measured with existing tools, and what is new:
 - `pnpm sim:match` / `tools/sim/run-match.ts`: add `--ruleset arcade`, `--team-size 2`, `--ai-level`; pass the flag
   through `MatchSetup.flags`. Arcade's `hitConfirmed.ability` removes the approximate `melee-or-status` bucket.
 - New `tools/sim/fun-metrics.ts`: a pure reducer `(events per tick, final state) -> FunMetrics`, used by `run-match`,
-  by a new `pnpm fun:report` (writes `out/fun-report.json`) (a planned `pnpm fun:compare` against
+  by a new `pnpm fun:report` (writes `out/fun-report.json`) (a planned `fun:compare` script against
   `tests/fixtures/balance/arcade-baseline.json` with bands is not built yet).
 - `pnpm balance:compare` stays Classic-only; a new `tests/fixtures/balance/arcade-baseline.json` and
   `balance.ts --ruleset arcade` track Arcade win rates separately.
