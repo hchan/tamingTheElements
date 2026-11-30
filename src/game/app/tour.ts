@@ -128,192 +128,216 @@ function tourLaunch(
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
-export function tourScreen(deps: TourDeps): Screen {
-  let container: HTMLElement | undefined;
-  let view: HTMLElement | undefined;
-  let game: GameHandle | undefined;
-  /** Bumped on every view change, so a late Phaser import or match end from an old battle is ignored. */
-  let epoch = 0;
-  let offKeys: (() => void) | undefined;
-  let run: TourRun | undefined;
-  /** Removes the versus splash's timer and key listener, when one is up. */
-  let offSplash: (() => void) | undefined;
+/** Card for a finished (won) tour: heroes, a two-line summary and Play again. */
+function victoryCard(r: TourRun, onAgain: () => void): HTMLElement {
+  const sum = runSummary(r, raceLabel);
+  return tourVictoryView({
+    heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
+    lines: sum.lines.slice(0, 2),
+    onAgain,
+  });
+}
 
-  const show = (next: HTMLElement): void => {
-    epoch++;
-    offSplash?.();
-    if (game) destroyGame(game, view);
-    else view?.remove();
-    game = undefined;
-    view = next;
-    container?.append(next);
+function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElement {
+  const sum = runSummary(r, raceLabel);
+  return tourCardView({
+    id: 'tourOver',
+    heading: 'Game over',
+    lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
+    actions: [{ id: 'tourAgain', label: 'Play again', onClick: onAgain }],
+  });
+}
+
+function lostCard(r: TourRun, n: string, onContinue: () => void, onGiveUp: () => void): HTMLElement {
+  const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
+  return tourCardView({
+    id: 'tourLost',
+    heading: `Defeat at ${n}`,
+    lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
+    actions: [
+      { id: 'tourContinue', label: `Continue (${String(r.continues)} left)`, disabled: r.continues === 0, onClick: onContinue },
+      { id: 'tourGiveUp', label: 'Give up', onClick: onGiveUp },
+    ],
+  });
+}
+
+function resumeCard(saved: TourRun, onResume: () => void, onNew: () => void): HTMLElement {
+  const stage = String(saved.stage + 1);
+  return tourCardView({
+    id: 'tourResume',
+    heading: 'World Tour',
+    lines: [
+      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+    ],
+    actions: [
+      { id: 'tourResumeRun', label: 'Resume', onClick: onResume },
+      { id: 'tourNew', label: 'New tour', onClick: onNew },
+    ],
+  });
+}
+
+function bonusResultCard(final: Parameters<typeof bonusResultLines>[0], tier: ReturnType<typeof bonusTier>, onContinue: () => void): HTMLElement {
+  return tourCardView({
+    id: 'bonusResult',
+    heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
+    lines: bonusResultLines(final),
+    actions: [{ id: 'bonusContinue', label: 'Continue', onClick: onContinue }],
+    menu: false,
+  });
+}
+
+function pickCard(onStart: Parameters<typeof tourPickView>[0]['onStart']): HTMLElement {
+  return tourPickView({
+    races: ARCADE_RACES,
+    current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
+    onStart,
+  });
+}
+
+/** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. */
+function listenEscape(navigate: (route: string) => void): () => void {
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
+      e.preventDefault();
+      navigate('main');
+    }
+  };
+  document.addEventListener('keydown', onKey);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+  };
+}
+
+/** The mounted Tour screen's state and transitions (one instance per `tourScreen`). */
+class TourController {
+  private container: HTMLElement | undefined;
+  private view: HTMLElement | undefined;
+  private game: GameHandle | undefined;
+  /** Bumped on every view change, so a late Phaser import or match end from an old battle is ignored. */
+  private epoch = 0;
+  private offKeys: (() => void) | undefined;
+  private run: TourRun | undefined;
+  /** Removes the versus splash's timer and key listener, when one is up. */
+  private offSplash: (() => void) | undefined;
+
+  constructor(private readonly deps: TourDeps) {}
+
+  private readonly show = (next: HTMLElement): void => {
+    this.epoch++;
+    this.offSplash?.();
+    if (this.game) destroyGame(this.game, this.view);
+    else this.view?.remove();
+    this.game = undefined;
+    this.view = next;
+    this.container?.append(next);
     focusHeading(next);
   };
 
-  /** Escape goes back to the menu on every card (the route has no backHash: the battle lives here too), but a select keeps it. */
-  const listenEscape = (): void => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === 'Escape' && !e.defaultPrevented && !(e.target instanceof HTMLSelectElement)) {
-        e.preventDefault();
-        deps.navigate('main');
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    offKeys = () => {
-      document.removeEventListener('keydown', onKey);
-    };
+  private readonly again = (): void => {
+    clearRun(this.deps.storage);
+    this.showPick();
   };
 
   /** Saves the run after a transition and shows the card it lands on. */
-  const set = (next: TourRun): void => {
-    run = next;
-    saveRun(deps.storage, next);
-    showRun();
+  private readonly set = (next: TourRun): void => {
+    this.run = next;
+    saveRun(this.deps.storage, next);
+    this.showRun();
   };
 
   /** A win saves the next stage first, then, after every third win, runs a Bonus Stage before the next card. */
-  const afterFight = (r: TourRun, win: boolean): void => {
+  private afterFight(r: TourRun, win: boolean): void {
     const next = advance(r, win);
     const wins = r.stage + 1;
     if (!win || !bonusStageDue(wins)) {
-      set(next);
+      this.set(next);
       return;
     }
-    run = next;
-    saveRun(deps.storage, next);
+    this.run = next;
+    saveRun(this.deps.storage, next);
     const stage = bonusStageView({
       element: bonusElementFor(wins),
       onDone: (final) => {
         const tier = bonusTier(final.score);
-        grantReward(deps.storage, tier);
-        show(
-          tourCardView({
-            id: 'bonusResult',
-            heading: `Bonus Stage: ${bonusTierLabel(tier)}`,
-            lines: bonusResultLines(final),
-            actions: [{ id: 'bonusContinue', label: 'Continue', onClick: () => { showRun(); } }],
-            menu: false,
-          }),
-        );
+        grantReward(this.deps.storage, tier);
+        this.show(bonusResultCard(final, tier, () => { this.showRun(); }));
         document.getElementById('bonusContinue')?.focus();
       },
     });
-    show(stage.view);
-    offSplash = stage.stop;
-  };
+    this.show(stage.view);
+    this.offSplash = stage.stop;
+  }
 
-  const showPick = (): void => {
-    show(
-      tourPickView({
-        races: ARCADE_RACES,
-        current: [DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player), partner2For(DEFAULT_PICK.player, partnerFor(DEFAULT_PICK.player))],
-        onStart: (v) => {
-          const team = parseCompleteTeam(v);
-          if (team) set(startRun(team, deps.flags.seed ?? deps.randomSeed()));
-        },
+  private showPick(): void {
+    this.show(
+      pickCard((v) => {
+        const team = parseCompleteTeam(v);
+        if (team) this.set(startRun(team, this.deps.flags.seed ?? this.deps.randomSeed()));
       }),
     );
-  };
+  }
 
-  const showResume = (saved: TourRun): void => {
-    const stage = String(saved.stage + 1);
-    show(
-      tourCardView({
-        id: 'tourResume',
-        heading: 'World Tour',
-        lines: [
-          `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
-        ],
-        actions: [
-          { id: 'tourResumeRun', label: 'Resume', onClick: () => { set(saved); } },
-          { id: 'tourNew', label: 'New tour', onClick: () => { clearRun(deps.storage); showPick(); } },
-        ],
-      }),
-    );
-  };
+  private showResume(saved: TourRun): void {
+    this.show(resumeCard(saved, () => { this.set(saved); }, this.again));
+  }
 
-  function showRun(): void {
-    if (!run) {
-      showPick();
+  private showWon(r: TourRun): void {
+    const victory = victoryCard(r, this.again);
+    this.show(victory);
+    void appendEarnedTitle(victory);
+    victory.querySelector<HTMLElement>('#tourAgain')?.focus();
+  }
+
+  private showStage(r: TourRun, stage: TourStage, n: string): void {
+    const card = stageCard(r, stage, n, () => { markFirstRunSeen(); this.showSplash(r); });
+    this.show(card);
+    // The primary action is focused and pulses, so the stage card does not read as a loading screen (Enter starts the fight).
+    const fight = card.querySelector<HTMLButtonElement>('#tourFight');
+    fight?.classList.add('tourFightCta');
+    // preventScroll (QA r40): the card grows when enhanced, and a scrolling focus() pushed its title above the viewport.
+    fight?.focus({ preventScroll: true });
+    const mine = this.epoch;
+    void preloadBattleModules().catch(() => undefined); // warm the arena chunks while the briefing is read
+    void import('@ui/screens/tour-select').then((m) => {
+      if (this.epoch !== mine) return;
+      m.enhanceStage(card, stage, r.continues, TOUR_CONTINUES, raceLabel, r.hero);
+    });
+  }
+
+  private showRun(): void {
+    const r = this.run;
+    if (!r) {
+      this.showPick();
       return;
     }
-    const r = run;
     const { stage } = tourFight(r);
     const n = `Stage ${String(stage.index + 1)} of ${String(TOUR_STAGES)}`;
-    const left = `${String(r.continues)} of ${String(TOUR_CONTINUES)} continues left`;
-    if (r.status === 'won') {
-      const sum = runSummary(r, raceLabel);
-      const victory = tourVictoryView({
-        heroes: r.hero.map((id) => ({ id, name: raceLabel(id) })),
-        lines: sum.lines.slice(0, 2),
-        onAgain: () => { clearRun(deps.storage); showPick(); },
-      });
-      show(victory);
-      void appendEarnedTitle(victory);
-      victory.querySelector<HTMLElement>('#tourAgain')?.focus();
-    } else if (r.status === 'over') {
-      const sum = runSummary(r, raceLabel);
-      show(
-        tourCardView({
-          id: 'tourOver',
-          heading: 'Game over',
-          lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
-          actions: [{ id: 'tourAgain', label: 'Play again', onClick: () => { clearRun(deps.storage); showPick(); } }],
-        }),
-      );
-    } else if (r.status === 'lost') {
-      show(
-        tourCardView({
-          id: 'tourLost',
-          heading: `Defeat at ${n}`,
-          lines: [`${left}.${r.continues === 0 ? ' None left: the tour is over.' : ''}`],
-          actions: [
-            {
-              id: 'tourContinue',
-              label: `Continue (${String(r.continues)} left)`,
-              disabled: r.continues === 0,
-              onClick: () => { set(useContinue(r)); },
-            },
-            { id: 'tourGiveUp', label: 'Give up', onClick: () => { set(gameOver(r)); } },
-          ],
-        }),
-      );
-    } else {
-      const card = stageCard(r, stage, n, () => { markFirstRunSeen(); showSplash(r); });
-      show(card);
-      // The primary action is focused and pulses, so the stage card does not read as a loading screen (Enter starts the fight).
-      const fight = card.querySelector<HTMLButtonElement>('#tourFight');
-      fight?.classList.add('tourFightCta');
-      // preventScroll (QA r40): the card grows when enhanced, and a scrolling focus() pushed its title above the viewport.
-      fight?.focus({ preventScroll: true });
-      const mine = epoch;
-      void preloadBattleModules().catch(() => undefined); // warm the arena chunks while the briefing is read
-      void import('@ui/screens/tour-select').then((m) => {
-        if (epoch !== mine) return;
-        m.enhanceStage(card, stage, r.continues, TOUR_CONTINUES, raceLabel, r.hero);
-      });
-    }
+    if (r.status === 'won') this.showWon(r);
+    else if (r.status === 'over') this.show(overCard(r, n, this.again));
+    else if (r.status === 'lost') {
+      this.show(lostCard(r, n, () => { this.set(useContinue(r)); }, () => { this.set(gameOver(r)); }));
+    } else this.showStage(r, stage, n);
   }
 
   /**
    * The versus splash: 1.2 s, skipped by Enter, Space or a click/tap. Under reduced motion it is not shown at all. The view change
    * bumps `epoch` (and `show` drops the listeners), so leaving the screen mid-splash never starts a battle.
    */
-  function showSplash(r: TourRun): void {
+  private showSplash(r: TourRun): void {
     if (getPrefs().reduceMotion) {
-      startBattle();
+      this.startBattle();
       return;
     }
     const { stage } = tourFight(r);
     const view2 = splashView(r, stage);
-    show(view2);
-    const mine = epoch;
+    this.show(view2);
+    const mine = this.epoch;
     let done = false;
     const go = (): void => {
-      if (done || epoch !== mine) return;
+      if (done || this.epoch !== mine) return;
       done = true;
       cleanup();
-      startBattle();
+      this.startBattle();
     };
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Enter' || e.key === ' ') {
@@ -321,25 +345,25 @@ export function tourScreen(deps: TourDeps): Screen {
         go();
       }
     };
-    const timer = deps.flags.holdSplash ? undefined : window.setTimeout(go, SPLASH_MS);
+    const timer = this.deps.flags.holdSplash ? undefined : window.setTimeout(go, SPLASH_MS);
     const cleanup = (): void => {
       if (timer !== undefined) window.clearTimeout(timer);
       document.removeEventListener('keydown', onKey);
-      offSplash = undefined;
+      this.offSplash = undefined;
     };
     document.addEventListener('keydown', onKey);
     view2.addEventListener('click', go);
-    offSplash = cleanup;
+    this.offSplash = cleanup;
   }
 
-  function startBattle(): void {
-    const r = run;
+  private startBattle(): void {
+    const r = this.run;
     if (!r) return;
     const battle = el('div');
     battle.id = 'battle';
-    show(battle);
-    const mine = epoch;
-    if (!detectWebgl(deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+    this.show(battle);
+    const mine = this.epoch;
+    if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
       showWebglError(battle);
       return;
     }
@@ -347,51 +371,64 @@ export function tourScreen(deps: TourDeps): Screen {
     focusHeading(battle);
     const fight = tourFight(r);
     preloadBattleModules()
-      .then(({ arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }) => {
-        if (epoch !== mine) return;
-        const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-        const launch = tourLaunch(arcadeLaunch, deps, fight, buttons, (win) => {
-          if (epoch === mine) afterFight(r, win);
-        });
-        const host = el('div');
-        host.id = 'game';
-        battle.replaceChildren(host);
-        game = createGame(host, launch);
-        host.append(tourStageChip(r.stage + 1, TOUR_STAGES, r.continues));
-        host.append(...inVisualOrder(buttons));
+      .then((mods) => {
+        if (this.epoch !== mine) return;
+        this.launchBattle(r, fight, battle, mine, mods);
       })
       .catch((e: unknown) => {
-        if (epoch !== mine) return;
-        if (game) destroyGame(game, undefined);
-        game = undefined;
+        if (this.epoch !== mine) return;
+        if (this.game) destroyGame(this.game, undefined);
+        this.game = undefined;
         showErrorScreen(battle, 'The battle could not start', e instanceof Error ? e.message : String(e));
       });
   }
 
-  return {
-    mount: (c) => {
-      container = c;
-      listenEscape();
-      const saved = loadRun(deps.storage);
-      if (saved && (saved.status === 'playing' || saved.status === 'lost')) showResume(saved);
-      else if (saved?.status === 'won') {
-        // A finished tour reopens its victory screen, not the team picker.
-        run = saved;
-        showRun();
-      }
-      else showPick();
-    },
-    unmount: () => {
-      epoch++;
-      offSplash?.();
-      offKeys?.();
-      offKeys = undefined;
-      destroyGame(game, view);
-      game = undefined;
-      view = undefined;
-      container = undefined;
-    },
-  };
+  private launchBattle(
+    r: TourRun,
+    fight: ReturnType<typeof tourFight>,
+    battle: HTMLElement,
+    mine: number,
+    { arcadeSetup: { arcadeLaunch }, phaserConfig: { createGame } }: Awaited<ReturnType<typeof preloadBattleModules>>,
+  ): void {
+    const buttons = touchButtons(3, [fight.pick.player, fight.pick.partner, fight.pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
+    const launch = tourLaunch(arcadeLaunch, this.deps, fight, buttons, (win) => {
+      if (this.epoch === mine) this.afterFight(r, win);
+    });
+    const host = el('div');
+    host.id = 'game';
+    battle.replaceChildren(host);
+    this.game = createGame(host, launch);
+    host.append(tourStageChip(r.stage + 1, TOUR_STAGES, r.continues));
+    host.append(...inVisualOrder(buttons));
+  }
+
+  mount(c: HTMLElement): void {
+    this.container = c;
+    this.offKeys = listenEscape(this.deps.navigate);
+    const saved = loadRun(this.deps.storage);
+    if (saved && (saved.status === 'playing' || saved.status === 'lost')) this.showResume(saved);
+    else if (saved?.status === 'won') {
+      // A finished tour reopens its victory screen, not the team picker.
+      this.run = saved;
+      this.showRun();
+    } else this.showPick();
+  }
+
+  unmount(): void {
+    this.epoch++;
+    this.offSplash?.();
+    this.offKeys?.();
+    this.offKeys = undefined;
+    destroyGame(this.game, this.view);
+    this.game = undefined;
+    this.view = undefined;
+    this.container = undefined;
+  }
+}
+
+export function tourScreen(deps: TourDeps): Screen {
+  const ctl = new TourController(deps);
+  return { mount: (c) => { ctl.mount(c); }, unmount: () => { ctl.unmount(); } };
 }
 
 let active: Screen | undefined;
