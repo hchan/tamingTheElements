@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import {
   diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
+import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
 
@@ -227,5 +228,34 @@ describe('nightly:diagnose CLI main()', () => {
     const again = run(dir, []);
     expect(again.code).toBe(21);
     expect(again.out).toContain('brief already launched');
+  });
+
+  it('prints the PC-gate line (red ancestor and no-verdict) without changing needsFix or the exit code', () => {
+    const redAnc: PcGateNote = { label: 'pc-red-ancestor', view: 'pc-red-ancestor', shaMatch: 'ancestor', state: 'red', pcSha: 'abc1234', firstRedSha: 'def5678', stage: 'e2e', failing: ['a.spec.ts', 'b.spec.ts'], freeze: { on: false, reason: '', stale: false }, ageMin: 42 };
+    const noV: PcGateNote = { label: 'no-pc-verdict', view: 'no-verdict', reason: 'no pc-gate status', shaMatch: 'none', state: null, pcSha: null, failing: [], freeze: { on: false, reason: '', stale: false }, ageMin: null };
+    const plain = diagnose({ ...base, push: red() });
+    const withPush = diagnose({ ...base, push: { ...red(), pcGate: redAnc } });
+    expect(withPush.pcLine).toContain('pc-red-ancestor');
+    expect(withPush.pcLine).toContain('red since def5678');
+    expect(withPush.pcLine).toContain('stage e2e');
+    expect(withPush.pcLine).toContain('a.spec.ts, b.spec.ts');
+    expect(withPush.pcLine).toContain('42 min old');
+    expect(withPush.brief).toContain(withPush.pcLine);
+    const fromFile = diagnose({ ...base, push: red(), pcGate: noV });
+    expect(fromFile.pcLine).toContain('no-pc-verdict');
+    expect(fromFile.brief).toContain('no-pc-verdict');
+    expect(plain.pcLine).toBe('');
+    for (const d of [withPush, fromFile]) {
+      expect(d.needsFix).toBe(plain.needsFix);
+      expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+    }
+    expect(diagnose({ ...base, push: ok(), pcGate: redAnc }).needsFix).toBe(false);
+  });
+
+  it('the brief does not tell builders to run gate:commit', () => {
+    const d = diagnose({ ...base, push: red() });
+    expect(d.brief).toContain('nightly logs');
+    expect(d.brief).not.toMatch(/run `?corepack pnpm gate:commit/);
+    expect(d.brief).toContain('do not re-run gate:commit');
   });
 });

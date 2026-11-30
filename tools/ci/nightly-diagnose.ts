@@ -13,6 +13,7 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
+import { describePcGate, pcGateNote, type PcGateNote } from './nightly-pc-gate';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { redact } from './redact';
 
@@ -43,6 +44,8 @@ export interface StatusLite {
   readonly blockers?: readonly string[];
   readonly gateTail?: readonly string[];
   readonly results?: readonly ResultLite[];
+  /** PC gate note the push status carries (PushStatus.pcGate); label only. */
+  readonly pcGate?: PcGateNote;
 }
 export interface DiagInput {
   readonly now: Date;
@@ -58,6 +61,8 @@ export interface DiagInput {
   /** Night key already marked, if any. */
   readonly marker?: string;
   readonly logPath: string;
+  /** PC gate note read from the PC status file; used when the push status carries none. Label only: never changes needsFix. */
+  readonly pcGate?: PcGateNote;
 }
 export interface Diagnosis {
   readonly needsFix: boolean;
@@ -67,6 +72,8 @@ export interface Diagnosis {
   readonly cause: string;
   readonly alreadyMarked: boolean;
   readonly brief: string;
+  /** One PC-gate line ('' when no note is known). */
+  readonly pcLine: string;
 }
 
 const ymd = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -128,18 +135,20 @@ export function diagnose(i: DiagInput): Diagnosis {
   } else if (i.now.getHours() >= MISSED_PUSH_CHECK_HOUR && i.mainAhead && i.originMovedAt && i.originMovedAt.getTime() < slotOf(i.now).getTime()) {
     cause = `no nightly status for ${night}; past ${String(MISSED_PUSH_CHECK_HOUR).padStart(2, '0')}:00, origin/main has not moved since before the ${String(PUSH_SLOT_HOUR).padStart(2, '0')}:00 slot while main is ahead`;
   }
+  const pcLine = describePcGate(push?.pcGate ?? i.pcGate).map((l) => l.trim()).join('\n');
   const needsFix = cause !== '';
   const alreadyMarked = needsFix && i.marker === night;
   const brief = needsFix
     ? [
       `Brief (S, builder): the night of ${night} is NOT PUSHED. Cause: ${cause}.`,
       ...lines.slice(0, 24).map((l) => `  ${l}`),
+      ...(pcLine ? [pcLine] : []),
       `Log tail: ${i.logPath} (tail -n 80). Also: pnpm nightly:status.`,
       `Idea slug: ${slug} (file ideas/brainstorm/${slug}.md first, then pool:check ${slug} --claim).`,
-      'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; tools/ci is a risk row, so run `corepack pnpm gate:commit` (output to a file) to exit 0 before the commit.',
+      'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; start from the PC-gate line above and the nightly logs; do not re-run gate:commit to reproduce (it runs on the Mac, pc:gate on the PC, and they can disagree).',
     ].join('\n')
     : '';
-  return { needsFix, night, slug, cause, alreadyMarked, brief };
+  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine };
 }
 
 function readJson<T>(p: string): T | undefined {
@@ -182,8 +191,10 @@ export function main(argv: readonly string[]): number {
   const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'));
   const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
   const lock = lockFacts(join(dir, 'nightly-fix.lock'));
+  const head = git(['rev-parse', 'main']) ?? '';
   const d = diagnose({
     now: new Date(),
+    pcGate: pcGateNote(dir, head, 'unknown', (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
     ...(moved ? { originMovedAt: moved } : {}),
@@ -198,7 +209,7 @@ export function main(argv: readonly string[]): number {
     mkdirSync(dir, { recursive: true });
     writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);
     process.stdout.write(`nightly:diagnose: marked ${d.night}\n`);
-  } else if (code === EXIT_MARKED) process.stdout.write(`nightly:diagnose: night ${d.night} NOT PUSHED, brief already launched (marker set); check the claim ${d.slug}\n`);
+  } else if (code === EXIT_MARKED) process.stdout.write(`nightly:diagnose: night ${d.night} NOT PUSHED, brief already launched (marker set); check the claim ${d.slug}\n${d.pcLine ? `${d.pcLine}\n` : ''}`);
   else process.stdout.write(`${d.brief}\n\nAfter launching the builder run: pnpm nightly:diagnose --mark\n`);
   return code;
 }
