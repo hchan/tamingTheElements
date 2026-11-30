@@ -36,6 +36,8 @@ The Titan Slam band (r123 `62-super-1.png`, r124 `52-super-a.png`) sits over the
 
 ## 6. No wind-up cue before the Tour rush
 
+DONE (2026-11-30, tour-rush-windup-cue): the cue already exists in `src/game/app/tour-windup.ts`.
+
 The foe holds at 232 px, then rushes with no flash or growl. A short telegraph would mark the fight start. r124 found the opening lively, so priority is low.
 
 ## 7. Heavy hits have no hit-stop
