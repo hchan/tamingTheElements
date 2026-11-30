@@ -1,7 +1,9 @@
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
 import {
   brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
@@ -234,5 +236,33 @@ describe('pool:check --next blockers', () => {
   it('caps long lists', () => {
     const many = Array.from({ length: 5 }, (_, i) => idea(`roster24-${String(i)}`));
     expect(blockerLines(many, ctx, 2)).toHaveLength(3);
+  });
+});
+
+describe('battery floor', () => {
+  const tsx = join(process.cwd(), 'node_modules/.bin/tsx');
+  const script = join(process.cwd(), 'tools/ci/pool-check.ts');
+  const run = (cwd: string, batt: string, args: string[]) => spawnSync(tsx, [script, ...args], { cwd, encoding: 'utf8', env: { ...process.env, TTE_POOL_BATTERY: batt } });
+  it('verdict is low at or under the floor, ok above, and never low when unreadable', () => {
+    expect(batteryVerdict(BATTERY_FLOOR_PCT).low).toBe(true);
+    expect(batteryVerdict(BATTERY_FLOOR_PCT + 1).low).toBe(false);
+    expect(batteryVerdict(undefined).low).toBe(false);
+    expect(batteryPct({ TTE_POOL_BATTERY: '20' })).toBe(20);
+    expect(batteryPct({ TTE_POOL_BATTERY: 'x' }, 'darwin')).toBeUndefined();
+    expect(batteryPct({}, 'linux')).toBeUndefined();
+    expect(parseBatteryPct("Now drawing from 'AC Power'\n -InternalBattery-0 (id=1)\t19%; charging")).toBe(19);
+    expect(parseBatteryPct('No batteries available')).toBeUndefined();
+  });
+  it('--claim exits 18 at 20% without claiming, proceeds at 21%; unreadable does not block', () => {
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    mkdirSync(join(root, '.claude'), { recursive: true });
+    writeFileSync(join(root, '.claude/agent-pool.on'), '');
+    expect(run(root, '20', ['--battery']).status).toBe(EXIT_BATTERY_LOW);
+    expect(run(root, '21', ['--battery']).status).toBe(0);
+    expect(run(root, 'n/a', ['--battery']).status).toBe(0);
+    const low = run(root, '20', ['some-slug', '--claim']);
+    expect(low.status).toBe(EXIT_BATTERY_LOW);
+    expect(low.stdout).toMatch(/battery low: 20%/);
+    expect(run(root, '21', ['some-slug', '--claim']).status).not.toBe(EXIT_BATTERY_LOW);
   });
 });
