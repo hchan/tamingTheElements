@@ -19,6 +19,7 @@ import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
 import { freshSubmitHint } from './pc-gate-stale';
+import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
@@ -73,6 +74,8 @@ export interface Deps {
   optIn: () => boolean;
   /** Mac load1 (real deps: os.loadavg). Absent in tests that do not care; at or above LOAD_SKIP the tick skips its calls. */
   load1?: () => number;
+  /** The shared pc:probe verdict (cache or one probe): a line when the PC is measured down, else undefined. Absent in tests that do not care. */
+  pcDown?: () => Promise<string | undefined>;
   newId: () => string;
   out: (s: string) => void;
   /** True when commit `a` is an ancestor of (or equal to) `b`. Absent in tests that do not care: no "already passes" line. */
@@ -292,6 +295,11 @@ export interface TickOpts {
 export const LOAD_SKIP = 28;
 export const loadSkipLine = (load1: number): string => `pc-gate: skipped, Mac load1 ${load1.toFixed(1)} >= ${String(LOAD_SKIP)} (PC calls stall under this load); run again when load falls`;
 
+/** pc:probe's verdict (same cache and flag); a throwing check counts as unknown, not down. */
+async function downLine(d: Deps): Promise<string | undefined> {
+  try { return await d.pcDown?.(); } catch { return undefined; }
+}
+
 export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   if (!d.optIn()) {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
@@ -300,6 +308,11 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   const load = d.load1?.();
   if (load !== undefined && load >= LOAD_SKIP) {
     d.out(`${loadSkipLine(load)}\n`);
+    return 0;
+  }
+  const down = await downLine(d);
+  if (down) {
+    d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
     return 0;
   }
   const lockOpts = { root: join(d.dir, 'locks') };
@@ -389,7 +402,9 @@ export async function status(d: Deps): Promise<number> {
     head = undefined;
   }
   const stale0 = freshSubmitHint(st, head) !== null || tickStale(d.now(), st) !== null;
-  if (st.state === 'pending' || st.state === 'unreachable' || stale0) {
+  const down = await downLine(d);
+  if (down) d.out(`pc-gate: PC down (same verdict as pc:probe): ${down}\n`);
+  if (!down && (st.state === 'pending' || st.state === 'unreachable' || stale0)) {
     let probe: boolean | undefined;
     try { probe = await d.queue.ready(); } catch { probe = false; }
     d.out(`${probeLine(st, stale0, probe) ?? ''}\n`);
@@ -497,6 +512,10 @@ function realDeps(): Deps {
     queue: realQueue(process.env, repo),
     optIn: () => existsSync(join(repo, '.claude', 'pc-gate.on')),
     load1: () => loadavg()[0] ?? 0,
+    pcDown: async () => {
+      const dd = realDownDeps(repo);
+      return dd ? (await checkPcDown(dd))?.line : undefined;
+    },
     newId: () => newId('unit'),
     out: (s) => {
       const t = redact(s);
