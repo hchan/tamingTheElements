@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 source: qa-r123-findings.md (open items)
 ---
@@ -22,6 +22,8 @@ The `data-more` cue is set in `src/ui/dom.ts:28`; the chip sits on the sticky ba
 
 ## 3. Key labels disagree between the table, the bar and Help
 
+DONE (2026-11-30, qa-r123-leftovers-3-5): already consistent, no build. The bar and first-run card read `actionKeyLabel` (`bindings.ts`); Help's bar list shows both keys (`H / 5 Charge`, `help-guide.ts` `actionBarKeys`); the Key Bindings table header says `Super (bar: 9)` and keeps Charge as H because Tag 3 owns Digit5 in a four-hero party (SHARED_CODE stays). Pinned by `key-bindings.dom.test.ts` and `help-guide.test.ts`.
+
 Defaults in `src/game/platform/input/bindings.ts` are Super X/9, Dash E/7, Charge H/5. Help (`src/ui/screens/help-guide.ts:36-40`) and the bar show the number keys only. Digit5 is shared with Swap 3 on purpose (SHARED_CODE), so pick one primary label per action for the bar and Help. Touches the shared action bar. Severity low.
 
 ## 4. Tour card shows no per-hero life
@@ -31,6 +33,8 @@ Stage 2+ can start with the lead nearly dead (r123), though r124 did not reprodu
 Progress (2026-11-29, qa-r123-tour-life): NOT DONE, blocked as a sim/save item. `TourRun` (`src/game/app/tour-model.ts`) holds only seed, hero, roster, stage, continues, status; there is no per-hero life in tour state or save, and every stage starts a fresh match, so the UI has no life to show. Also `tour.ts` has no visible "Your team" row (only an srOnly picker legend and the resume card text `team A, B, C`). Needs a schema decision (carry life between stages, or show the live in-match life) first.
 
 ## 5. Super cut-in band covers status chips
+
+DONE (2026-11-30, qa-r123-leftovers-3-5): already fixed, no build. `chipHiddenByCut` (`src/game/hud/combo-cut.ts`, used in `hud-status-chips.ts:105`) hides chips under the band and `comboCutFade` fades the combo text; tested in `combo-cut.test.ts`.
 
 The Titan Slam band (r123 `62-super-1.png`, r124 `52-super-a.png`) sits over the ADREN and SAFE chips and the combo text. Decide whether HUD chips dim or hide during the cut-in. The fix would touch shared fx and HUD files. Severity low.
 
@@ -62,4 +66,4 @@ Checked on main 144a43f72: no build, nothing to show. `TourRun` (`src/game/app/t
 
 ## Remaining
 
-Item 3 (key labels disagree between table, bar and Help) is still owed; it touches the shared action bar. Items 5, 6 and 8 also stay open.
+None: all items are DONE or closed (2026-11-30).

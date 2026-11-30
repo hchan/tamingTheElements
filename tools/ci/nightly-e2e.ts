@@ -19,7 +19,7 @@ import { loadKnownRed } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
-import { noPushEnv } from './nightly-fix-logic';
+import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
@@ -132,7 +132,8 @@ function startWatcher(d: Deps): void {
 /** Before the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. 'fail' means the caller must not submit. Never throws. */
 export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
   try {
-    const env = noPushEnv(d.env);
+    const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
+    const env = noPushEnv(d.env, originUrl(o));
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
     const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);

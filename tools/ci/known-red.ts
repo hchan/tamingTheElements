@@ -1,3 +1,4 @@
+// Loads tools/ci/known-red.json and matches failing e2e tests against recorded known reds.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

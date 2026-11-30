@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, mergedUnmoved, slugDoneReason, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, mergedUnmoved, slugDoneReason, readyDoneReason, directCommitDone, queuedDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
+import { inferSim } from '../../tools/ci/pool-check-sim';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-check-')); });
@@ -117,6 +118,32 @@ describe('pool-check', () => {
     expect(doneReason(slug, [], git, exists, () => text)).toBeUndefined();
     expect(slugDoneReason(slug, [], git, exists, () => text)).toMatch(/Merge Merge ko-fx/);
     expect(slugDoneReason(slug, [], git, exists, () => `${text}- OPEN slice: more\n`)).toBeUndefined();
+  });
+
+  it('directCommitDone: a plain fix commit (slug) on main with no open idea file is done; an open draft or filing commit is not', () => {
+    const git = ((a: string[]) => (a.includes('--grep=s') ? 'a54aaa3 Fix the thing (s)\n' : '')) as (a: string[]) => string;
+    expect(slugDoneReason('s', [], git, () => false)).toMatch(/Fix the thing/);
+    expect(slugDoneReason('s', [], git, (p) => p === 'ideas/brainstorm/s.md')).toBeUndefined();
+    expect(directCommitDone('s', () => 'b1 File follow-ups (s)\n', () => false)).toBeUndefined();
+  });
+
+  it('queuedDoneReason: a done file on another unmerged branch is done, with an untracked brainstorm draft present; own branch is ignored', () => {
+    const repo = join(root, 'q');
+    mkdirSync(join(repo, 'ideas/done'), { recursive: true });
+    const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' });
+    g('init', '-q', '-b', 'main');
+    writeFileSync(join(repo, 'a.txt'), 'a');
+    g('add', '-A'); g('commit', '-qm', 'init');
+    g('checkout', '-qb', 'builder-1');
+    writeFileSync(join(repo, 'ideas/done/s.md'), '# s');
+    g('add', '-A'); g('commit', '-qm', 'done (s)');
+    g('checkout', '-q', 'main');
+    mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });
+    writeFileSync(join(repo, 'ideas/brainstorm/s.md'), 'TODO');
+    const git = (a: string[]): string => g(...a);
+    expect(queuedDoneReason('s', 'builder-2', git)).toMatch(/builder-1/);
+    expect(queuedDoneReason('s', 'builder-1', git)).toBeUndefined();
+    expect(queuedDoneReason('other', 'builder-2', git)).toBeUndefined();
   });
 
   it('mergedUnmoved: flags an implementing merge for a slug whose idea is still in brainstorm', () => {
@@ -399,5 +426,21 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(pacingVerdict('n', claimsAt(0, 5 * min), T0 + 11 * min).code).toBe(0);
     expect(pacingVerdict('s0', claimsAt(0), T0 + min).code).toBe(0);
     expect(pacingVerdict('n', new Map([['sim', { key: 'sim', slug: 'x', worktree: 'w', since: T0 }]]), T0 + min).code).toBe(0);
+  });
+});
+
+describe('pool-check sim inference', () => {
+  it('explicit front matter wins, sim words give yes, vague words unknown, else no', () => {
+    expect(inferSim('---\nsim: no\n---\ntouches src/core')).toBe('no');
+    expect(inferSim('---\nsim: yes\n---\ndocs only')).toBe('yes');
+    expect(inferSim('Bump SIM_VERSION and re-record goldens')).toBe('yes');
+    expect(inferSim('Retune the ability data for Fiara')).toBe('yes');
+    expect(inferSim('Improve the menu button layout')).toBe('no');
+    expect(inferSim('Maybe the balance feels off in 3v3')).toBe('unknown');
+  });
+  it('classedCandidates tags sim=no for a plain idea (was unknown)', () => {
+    mkdirSync(join(root, 'ideas/brainstorm'), { recursive: true });
+    writeFileSync(join(root, 'ideas/brainstorm/plain.md'), '---\nstatus: idea\n---\n# Plain\n\nTweak the menu css.\n');
+    expect(classedCandidates(root, new Map(), false).find((c) => c.slug === 'plain')?.sim).toBe('no');
   });
 });

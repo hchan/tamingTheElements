@@ -1,3 +1,4 @@
+// Tracks specs committed unverified (PC down) that must be rerun when the PC returns.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +44,12 @@ export function markDone(entries: readonly OwedRerun[], spec: string): OwedRerun
   return entries.map((e) => (e.spec === spec ? { ...e, status: 'done' as const } : e));
 }
 
+/** Pure: returns a copy without entries whose spec equals `spec`; throws when none matches. */
+export function removeOwed(entries: readonly OwedRerun[], spec: string): OwedRerun[] {
+  if (!entries.some((e) => e.spec === spec)) throw new Error(`owed-reruns: no entry for ${spec}`);
+  return entries.filter((e) => e.spec !== spec);
+}
+
 function main(argv: readonly string[]): void {
   const root = process.cwd();
   const [cmd, spec] = argv;
@@ -51,8 +58,10 @@ function main(argv: readonly string[]): void {
     for (const e of listOwed(entries)) console.log(`${e.spec}\t${e.added}\t${e.reason}`);
   } else if (cmd === 'mark-done' && spec) {
     writeFileSync(join(root, LEDGER_PATH), JSON.stringify({ entries: markDone(entries, spec) }, null, 2) + '\n');
+  } else if (cmd === 'remove' && spec) {
+    writeFileSync(join(root, LEDGER_PATH), JSON.stringify({ entries: removeOwed(entries, spec) }, null, 2) + '\n');
   } else {
-    console.error('usage: owed-reruns.ts list | mark-done <spec>');
+    console.error('usage: owed-reruns.ts list | mark-done <spec> | remove <spec>');
     process.exitCode = 2;
   }
 }

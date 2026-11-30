@@ -1,4 +1,5 @@
 /**
+ * `pnpm merge:queue --status <branch>` prints the serial runner's final `mq: <branch> rc=N` line with its meaning (read-only; exit = rc, 125 still queued, 1 unknown; pure `statusReport` in mq-wait-pure.ts).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
  * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
@@ -6,9 +7,10 @@
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { loadavg } from 'node:os';
+import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
+import { RUNNER_LOG, statusReport } from './mq-wait-pure';
 import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -111,6 +113,19 @@ const pgrep = (): string => spawnSync('pgrep', ['-fl', 'tools/ci/gate.ts'], { en
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 async function main(): Promise<number> {
+  const si = process.argv.indexOf('--status');
+  if (si >= 0) {
+    const branch = process.argv[si + 1];
+    if (!branch) {
+      console.error('usage: pnpm merge:queue --status <branch>');
+      return 2;
+    }
+    const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');
+    const dir = resolve(homedir(), 'claudetmp');
+    const r = statusReport(read(resolve(dir, RUNNER_LOG)), read(resolve(dir, 'mq.queue')), branch);
+    console.log(r.text);
+    return r.rc;
+  }
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
     console.error('usage: pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import { createWeatherParticles, softenHaze } from './weather-particles-view';
+import type { WeatherLayer } from './weather-particles';
+import { createWeatherParticles, emitterConfig, softenHaze } from './weather-particles-view';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -70,5 +71,23 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     }
     wp.destroy();
     expect(wp.count()).toBe(0);
+  });
+});
+
+describe('emitterConfig', () => {
+  const layer: WeatherLayer = {
+    id: 't', tex: 'speck', depth: 'front', x: { min: -0.1, max: 0.5 }, y: { min: 0.25, max: 1 }, lifespan: { min: 100, max: 200 },
+    speedX: { min: -1, max: 2 }, speedY: { min: 3, max: 4 }, scale: { start: { min: 1, max: 3 }, end: { min: 0, max: 2 } },
+    alpha: { start: 0.5, end: 0 }, tint: [0x112233, 0x445566], quantity: 2, frequency: 50, advance: 0,
+  };
+
+  it('scales x by the width and y by the arena height (720), starts not emitting and copies the tint', () => {
+    const c = emitterConfig(layer, 1000);
+    expect(c.x).toEqual({ min: -100, max: 500 });
+    expect(c.y).toEqual({ min: 180, max: 720 });
+    expect(c.emitting).toBe(false);
+    expect(c.tint).toEqual([0x112233, 0x445566]);
+    expect(c.tint).not.toBe(layer.tint);
+    expect(c.scale).toEqual({ start: 2, end: 1 });
   });
 });
