@@ -42,8 +42,8 @@
     "expects": 18
   },
   "arcade-defence.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 5,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 37
   },
@@ -66,7 +66,7 @@
     "expects": 43
   },
   "arcade-rounds.spec.ts": {
-    "poll": 8,
+    "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 45
