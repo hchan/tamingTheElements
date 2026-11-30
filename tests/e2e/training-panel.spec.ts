@@ -12,7 +12,7 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
   await waitForRoute(page, '#help');
   await page.locator('li[data-route="training"] a').click();
   await waitForRoute(page, '#training');
-  await expect(page.locator('#trainingPanel button')).toHaveCount(5);
+  await expect(page.locator('#trainingPanel button')).toHaveCount(7); // six option rows plus Record dummy (clip rows d601ceb72, ghost row 360613d73)
   // Layout: at 1280x720 the panel and keys display sit beside the arena, inside the first screen.
   const arenaBox = await page.locator('#trainingArena').boundingBox();
   const panelBox = await page.locator('#trainingPanel').boundingBox();

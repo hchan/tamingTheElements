@@ -234,7 +234,7 @@ test.describe('parity golden paths', () => {
     ['v0-with-params', 0.66],
     ['v0-settings-strings', 1.12],
   ] as const) {
-    test(`7. legacy ${name} loads, migrates to v1 and leaves a raw v0 backup`, async ({ page }) => {
+    test(`7. legacy ${name} loads, migrates to the current schema and leaves a raw v0 backup`, async ({ page }) => {
       const errors = collectErrors(page);
       const raw = fixtureText(name);
       await page.goto(START);
@@ -245,7 +245,7 @@ test.describe('parity golden paths', () => {
       // Starting a battle makes the app load (and so migrate) the stored save.
       await startBattle(page, PRACTICE);
       const save = await storedSave(page);
-      expect(save.schemaVersion).toBe(1);
+      expect(save.schemaVersion).toBe(2); // v2 since 4589466e9 (ladder record and tour clears)
       expect(save.difficulty).toBe(difficulty);
       // Unknown fields (the legacy battle `params`) are preserved by design (docs/SAVE-FORMAT.md) and ignored by the app.
       expect(save.garrison[0]?.characterName).toBe('Fiara');
