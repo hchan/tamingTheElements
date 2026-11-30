@@ -3,10 +3,11 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { join } from 'node:path';
 import { readStatus } from './nightly-e2e';
 import {
-  describeFix, finalState, LOCK_STALE_MS, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, specPath,
+  describeFix, finalState, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, specPath,
   type FailureResult, type FixState, type FixStatus, type LandInput,
 } from './nightly-fix-logic';
 import type { FixDeps } from './nightly-fix-types';
+import { lockBody, lockDead, parseLockPid } from './nightly-lock';
 import { describeStatus } from './nightly-status';
 import { redact } from './redact';
 import { tierOf } from './test-tiers';
@@ -69,13 +70,16 @@ export function writeFixStatus(d: FixDeps, sha: string, results: FailureResult[]
   return s;
 }
 
-/** One run at a time: an exclusive lock file; a lock older than LOCK_STALE_MS is a crashed run and is taken over. */
+/** One run at a time: an exclusive lock file; a lock whose pid is gone, or past its hard stop plus margin (nightly-lock.ts), is a crashed run and is taken over. */
 export function acquireLock(d: FixDeps): boolean {
   const p = lockPath(d.statusDir);
   mkdirSync(d.statusDir, { recursive: true });
   try {
-    if (existsSync(p) && d.now().getTime() - statSync(p).mtimeMs > LOCK_STALE_MS) rmSync(p, { force: true });
-    writeFileSync(p, `${d.now().toISOString()}\n`, { flag: 'wx' });
+    if (existsSync(p)) {
+      const dead = lockDead({ startedMs: statSync(p).mtimeMs, nowMs: d.now().getTime(), pid: parseLockPid(readFileSync(p, 'utf8')) });
+      if (dead) rmSync(p, { force: true });
+    }
+    writeFileSync(p, lockBody(d.now(), process.pid), { flag: 'wx' });
     return true;
   } catch {
     return false;

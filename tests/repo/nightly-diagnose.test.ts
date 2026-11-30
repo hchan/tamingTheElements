@@ -79,6 +79,38 @@ describe('nightly:diagnose', () => {
     expect(lockHeld(undefined, now)).toBe(false);
   });
 
+  it('a lock whose pid is gone is dead at once; a live pid keeps it held; no pid falls back to age', () => {
+    const now = at(3).getTime();
+    const young = now - 600_000;
+    expect(lockHeld(young, now, 4242, () => false)).toBe(false);
+    expect(lockHeld(young, now, 4242, () => true)).toBe(true);
+    expect(lockHeld(young, now)).toBe(true);
+  });
+
+  it('a lock past 07:00 plus 30 min is dead even with a live pid (hard stop passed)', () => {
+    const start = at(2).getTime();
+    const alive = (): boolean => true;
+    expect(lockHeld(start, at(7, 20).getTime(), 1, alive)).toBe(true);
+    expect(lockHeld(start, at(7, 31).getTime(), 1, alive)).toBe(false);
+    expect(lockHeld(start, at(7, 31).getTime())).toBe(false);
+  });
+
+  it('a hard-dead 02:00 job (no pid alive) is reported by diagnose: CLI exit 20 with a dead-pid lock and a red status', () => {
+    const root = join(process.cwd(), '.scratch', 'nightly-diagnose-deadlock');
+    rmSync(root, { recursive: true, force: true });
+    mkdirSync(root, { recursive: true });
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env });
+    const gate = join(root, '.git', 'tte-gate');
+    mkdirSync(gate, { recursive: true });
+    const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
+    writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['gate:commit red'] }));
+    writeFileSync(join(gate, 'nightly-fix.lock'), `${new Date().toISOString()}\npid ${String(2 ** 22 + 54321)}\n`);
+    const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts')], { cwd: root, env, encoding: 'utf8' });
+    rmSync(root, { recursive: true, force: true });
+    expect(r.status).toBe(20);
+  });
+
   it('missed push is only flagged from 05:00, with no status tonight', () => {
     expect(MISSED_PUSH_CHECK_HOUR).toBe(5);
     const stale = { originMovedAt: new Date(2026, 10, 29, 12, 0, 0) };
