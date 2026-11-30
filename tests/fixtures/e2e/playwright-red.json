@@ -1,0 +1,3 @@
+{"suites":[{"title":"menu.spec.ts","file":"menu.spec.ts","specs":[
+ {"title":"opens settings","file":"menu.spec.ts","line":42,"tests":[{"status":"unexpected","results":[{"status":"failed","error":{"message":"Error: expect(locator).toBeVisible()\n\nLocator: #settings\nTimeout 5000ms"},"attachments":[{"name":"trace","path":"test-results/a/trace.zip"}],"stderr":[{"text":"console boom\n"}]}]}]},
+ {"title":"passes","file":"menu.spec.ts","line":50,"tests":[{"status":"expected","results":[{"status":"passed"}]}]}]}]}

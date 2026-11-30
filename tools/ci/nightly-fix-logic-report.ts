@@ -73,7 +73,7 @@ export function morningReport(i: MorningInput): string[] {
   else if (status?.state === 'red' && status.unrecorded.length) {
     out.push('', ...TABLE_HEAD);
     for (const t of status.unrecorded) out.push(`| ${cell(specPath(t.file))} | ${cell(t.title)} | ? | unclassified | 0 | none | - |`);
-    out.push('', 'Do next:', ...status.unrecorded.map((t) => `  - ${t.title}: corepack pnpm e2e -- ${specPath(t.file)}`));
+    out.push('', 'Do next:', ...status.unrecorded.map((t) => `  - ${t.title}${t.line || t.error ? ` (${specPath(t.file)}${t.line ? `:${String(t.line)}` : ''}${t.error ? `, first error: ${t.error}` : ''})` : ''}: corepack pnpm e2e -- ${specPath(t.file)}`));
   }
   const gt = push?.gateTail ?? [];
   if (gt.length) out.push('', `gate:commit red, last ${String(gt.length)} lines:`, ...gt.map((l) => `  | ${l}`));

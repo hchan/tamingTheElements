@@ -204,6 +204,8 @@ const DETAIL_PATTERNS: readonly RegExp[] = [
   /^\s*(?:FAIL|×|✗)\s+\S/, // vitest
   /^\s*(?:AssertionError|Error):\s*\S/, // vitest/playwright assertion line
   /^\s*\d+\)\s+\[[\w-]+\]\s+›\s+\S/, // playwright failure heading
+  /^(?:FAILED|FLAKY)\s+\S+:\d+\s/, // router end-of-run summary (e2e-report.ts renderFailureSummary): spec file:line and title
+  /^RUN ENDED WITHOUT A REPORTER SUMMARY/, // the same summary when the run died before the reporter finished
 ];
 const clean = (raw: string): string => raw.replace(ANSI, '').trimEnd();
 
@@ -214,8 +216,21 @@ const clean = (raw: string): string => raw.replace(ANSI, '').trimEnd();
 export function parseFailureDetail(log: string, redactFn: (s: string) => string, max = FAILURE_DETAIL_MAX): string[] {
   const out: string[] = [];
   let header = '';
+  let afterError = false;
   for (const raw of log.split('\n')) {
     const line = clean(raw);
+    // First error line under a summary entry's "  error:" label (renderFailureSummary), so the cause is stored, not only the spec.
+    if (afterError && line.trim() && !/^\s*(?:none recorded)?$/.test(line)) {
+      afterError = false;
+      const t = redactFn(line.trim()).slice(0, DETAIL_LINE_MAX);
+      if (!out.includes(t)) out.push(`error: ${t}`);
+      if (out.length >= max) break;
+      continue;
+    }
+    if (/^ {2}error:$/.test(line)) {
+      afterError = true;
+      continue;
+    }
     if (/^\/?[\w@./-]+\.\w+$/.test(line)) { header = line; continue; }
     if (!DETAIL_PATTERNS.some((p) => p.test(line))) continue;
     const shown = /^\s*\d+:\d+\s+error/.test(line) && header ? `${header}:${line.trim()}` : line.trim();

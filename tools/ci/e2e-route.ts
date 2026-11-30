@@ -19,6 +19,7 @@
  * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
  * Output is redacted (addresses, user@host, home paths). Plan: ~/claudetmp/plans/pc-first-fallback-plan.md (F3).
  */
+import { printFailureSummary } from './e2e-failure-detail';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
@@ -287,7 +288,10 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       local: (pp, reason, load) => runLocal(pp, env, reason, load),
     };
     const ro = retryOpts(env, (sec) => io.sleep(sec, ctl.signal), (l) => process.stderr.write(`${l}\n`));
-    return await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
+    const t0 = Date.now();
+    const rc = await retryOn89(() => runRouted(p, env, cwd, d, io, ctl.signal), p.detach ? { ...ro, retries: 0 } : ro);
+    if (!p.detach) printFailureSummary(rc, env, cwd, t0, process.stderr);
+    return rc;
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
     return e instanceof PcError ? e.code : e instanceof LineFilterError ? LINE_FILTER_EXIT : 2;

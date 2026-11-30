@@ -1,5 +1,8 @@
 // Nightly full e2e on the PC: the recorded status and its pure logic. No fs, no git, no clock (callers inject them).
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
+import { errorLinesOf } from './e2e-report';
+import { redact } from './redact';
+
 export const STALE_HOURS = 36;
 export const HISTORY_MAX = 60;
 export const SHA_RE = /^[0-9a-f]{40}$/;
@@ -11,6 +14,14 @@ export interface TestRef {
   readonly title: string;
   /** Set (> 1) when identical file+title entries were collapsed into this one by dedupeByTitle. */
   readonly times?: number;
+  /** Spec line and first error line of a failed test (from the JSON report); absent in older statuses. */
+  readonly line?: number;
+  readonly error?: string;
+}
+
+/** `file:line` plus the first error line, e.g. for "Do next" lines; just the file when no detail was recorded. */
+export function refWhere(t: TestRef): string {
+  return `${t.file}${t.line ? `:${String(t.line)}` : ''}${t.error ? ` ${t.error}` : ''}`;
 }
 export interface Counts {
   readonly total: number;
@@ -64,10 +75,12 @@ export interface Results {
 
 interface PwTest {
   status?: string;
+  results?: { status?: string; error?: { message?: string } }[];
 }
 interface PwSpec {
   title?: string;
   file?: string;
+  line?: number;
   tests?: PwTest[];
 }
 interface PwSuite {
@@ -86,7 +99,10 @@ export function parseResults(json: unknown): Results {
     const f = s.file ?? file;
     for (const spec of Array.isArray(s.specs) ? s.specs : []) {
       // Full title (describe path + spec title): the same spec title under two describes is two reds, not one.
-      const ref = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
+      const base = { file: spec.file ?? f, title: [...path, spec.title ?? ''].filter(Boolean).join(' > ') };
+      const failRes = (spec.tests ?? []).flatMap((t) => t.results ?? []).find((r) => r.status !== 'passed' && r.status !== 'skipped' && r.error?.message);
+      const err = errorLinesOf(failRes?.error?.message)[0];
+      const ref: TestRef = { ...base, ...(spec.line ? { line: spec.line } : {}), ...(err ? { error: redact(err).slice(0, 200) } : {}) };
       const statuses = (spec.tests ?? []).map((t) => t.status);
       // One entry per test (a spec runs once per project/repeat): Playwright's stats count tests, so the list must too.
       const bad = statuses.filter((x) => x === 'unexpected').length;
@@ -265,7 +281,7 @@ export function makeTouchedSince(git: (args: readonly string[]) => string, night
 /** One ready S-brief line for an unrecorded red: spec, title, exact rerun, and the commit that touched the spec since the nightly (when known). */
 export function briefLine(t: TestRef, since?: string): string {
   const path = t.file.startsWith('tests/') ? t.file : `tests/e2e/${t.file}`;
-  return `spec ${path} | title "${t.title}" | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
+  return `spec ${path}${t.line ? `:${String(t.line)}` : ''} | title "${t.title}"${t.error ? ` | first error: ${t.error}` : ''} | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
 }
 
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
@@ -284,7 +300,8 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
     for (const t of s.failed) {
       const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
       const since = unrec ? touchedSince?.(t.file) : undefined;
-      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      out.push(`  [${unrec ? 'NEW' : 'known-red'}] ${t.file}${t.line ? `:${String(t.line)}` : ''}: ${t.title}${t.times ? ` (x${String(t.times)})` : ''}${since ? ` (touched since: ${since})` : ''}`);
+      if (t.error) out.push(`    error: ${t.error}`);
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
