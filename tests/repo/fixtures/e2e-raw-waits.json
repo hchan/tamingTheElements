@@ -1,7 +1,7 @@
 {
   "a11y-features.spec.ts": {
-    "poll": 4,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 39
   },
@@ -546,8 +546,8 @@
     "expects": 16
   },
   "tester-mode.spec.ts": {
-    "poll": 5,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 80
   },
