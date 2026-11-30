@@ -23,6 +23,7 @@ import {
   prepReasonLines,
   makeTouchedSince,
   verdictLine,
+  staleRedNote,
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
@@ -308,5 +309,19 @@ describe('verdictLine', () => {
     expect(verdictLine({ greenSha: g, originIsAncestor: false, greenInOrigin: false, ahead: 1 })).toContain('diverged');
     expect(verdictLine({ ahead: 5 })).toContain('no green full run recorded');
     expect(verdictLine({ greenSha: g })).toContain('unknown number of commits ahead');
+  });
+});
+
+describe('staleRedNote', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  const at = '2026-11-30T10:00:00Z';
+  it('says how old the sha is, how far main moved on, and to rerun the failing files', () => {
+    expect(staleRedNote(SHA, at, 3, now)).toBe('  aaaaaaa is 2 h old, main is 3 commits ahead; aaaaaaa is not main HEAD: rerun the failing files before treating this as live');
+  });
+  it('is silent when S is main HEAD and unsure when the ahead count is unknown', () => {
+    expect(staleRedNote(SHA, at, 0, now)).toBeUndefined();
+    expect(staleRedNote(SHA, at, undefined, now)).toContain('main is ? commits ahead');
+    expect(staleRedNote(SHA, 'junk', 1, now)).toContain('age unknown');
+    expect(staleRedNote(SHA, at, 1, now)).toContain('1 commit ahead');
   });
 });
