@@ -58,7 +58,7 @@ import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage } from './arena-setup';
-import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
+import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, TranslucentWatch, pollLowHealth } from './arena-feeds';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
@@ -306,6 +306,7 @@ export class Arena extends Phaser.Scene {
   }
 
   private readonly casts = new CastDetector();
+  private readonly fades = new TranslucentWatch();
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
     session: () => this.session, view: () => this.view, pool: () => this.pool, projPool: () => this.projPool, motion: () => this.motion, arcadeHud: () => this.arcadeHud,
@@ -342,6 +343,7 @@ export class Arena extends Phaser.Scene {
     feedCleanse(this.view, events, true, this.cleanseFx, this.swapNotice);
     this.audio?.audio.consume(events);
     playCasts(this.casts, this.audio, this.view);
+    this.fades.update(this.view, true);
     announceEvents(this.announcer, this.world, events);
     this.rounds?.(events);
     this.terrain?.(events);

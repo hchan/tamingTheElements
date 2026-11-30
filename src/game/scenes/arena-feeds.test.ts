@@ -9,7 +9,7 @@ vi.mock('../audio/sfx', () => ({ playSfx: (...a: unknown[]): void => { playSfx(.
 const consume = vi.fn();
 vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }));
 
-import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts } from './arena-feeds';
+import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, TranslucentWatch } from './arena-feeds';
 
 const say = vi.fn();
 const announcer = { say } as never;
@@ -191,5 +191,23 @@ describe('playCasts', () => {
     const view = viewOf([{ id: 1, team: 0, element: 'fire', flags: EntityFlag.benched }]);
     playCasts(casts([{ id: 'x', team: 0 }], [0]), { audio } as never, view);
     expect(playSfx).toHaveBeenCalledWith('cast', 'void');
+  });
+});
+
+describe('TranslucentWatch', () => {
+  const viewOf = (flags: number) => ({ forEachCharacter: (f: (c: unknown) => void) => { f({ id: 3, flags, element: 'air' }); } }) as never;
+
+  it('plays fade and reveal once per edge, and nothing on first sight or when muted', () => {
+    const w = new TranslucentWatch();
+    playSfx.mockClear();
+    w.update(viewOf(EntityFlag.translucent), true);
+    w.update(viewOf(EntityFlag.translucent), true);
+    expect(playSfx).not.toHaveBeenCalled();
+    w.update(viewOf(0), true);
+    w.update(viewOf(0), true);
+    w.update(viewOf(EntityFlag.translucent), true);
+    w.update(viewOf(0), false);
+    expect(playSfx.mock.calls).toEqual([['reveal', 'air'], ['fade', 'air']]);
+    w.update(undefined, true);
   });
 });
