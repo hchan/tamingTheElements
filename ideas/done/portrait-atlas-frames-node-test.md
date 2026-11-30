@@ -68,7 +68,7 @@ added: 2026-11-30
 
 # Re-measure the round intro banner hold (QA r110 #11)
 
-Slice of [qa-r110-shorter-intro-banners](../brainstorm/qa-r110-shorter-intro-banners.md). Main has ROUND_INTRO_TICKS = 70 (1.4 s). Measure on main in the real game (headless) how long input is held and whether the first move during FIGHT! is taken; record numbers and a screenshot, then close or narrow the parent.
+Slice of [qa-r110-shorter-intro-banners](../done/qa-r110-shorter-intro-banners.md). Main has ROUND_INTRO_TICKS = 70 (1.4 s). Measure on main in the real game (headless) how long input is held and whether the first move during FIGHT! is taken; record numbers and a screenshot, then close or narrow the parent.
 Files: the parent idea file only. Size S. Sim: no.
 
 === portrait-atlas-frames-node-test.md
