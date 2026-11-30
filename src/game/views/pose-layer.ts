@@ -26,6 +26,7 @@ import { PoseSlots } from './pose-slots';
 import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
+import { TurnFlip } from './turn-flip';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { drawnCharacters } from './pose-probe';
 import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, HURRICANE_REPEAT_MS, LUNGE_HOLD_MS, SUPER_CHARGE_MS } from './pose-layer-consts';
@@ -83,6 +84,7 @@ export class PoseLayer {
     castFrom: (best, p) => { this.castFrom(best, p); },
     dustAt: (j) => { this.dustAt(j); },
   });
+  private readonly turn = new TurnFlip();
   private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1, strikeAt: -1e9, strikeDir: 1 };
 
   constructor(private readonly deps: PoseLayerDeps) {
@@ -305,6 +307,8 @@ export class PoseLayer {
       p.sx = 1;
       p.sy = 1;
     }
+    // Turn-around card flip: X scale dips when the drawn mirror state changes (draw only; the hit box is the sim's).
+    p.sx *= this.turn.scale(i, img.flipX, this.clk.animMs, this.clk.reduced);
     // Depth step (Arcade): a super or cast steps the hero toward the camera, last before place() so it sits on every other pose.
     if (this.clk.arcade) this.depth.step(i, p, bh, boxedRig);
     this.place(img, bx + bw / 2, by + bh, p);
