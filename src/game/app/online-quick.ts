@@ -26,7 +26,8 @@ import type { OnlineChat } from './online-chat';
 import type { LobbyChatDock } from './lobby-chat-dock';
 import type { MountedLobby } from './online-lobby';
 import { mountQuickExtras } from './online-quick-mount';
-import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
+import type { QuickLobby } from './online-lobby-link';
+import { openQuickLive } from './online-quick-live';
 import { createQuickView, type QuickView } from './online-quick-view';
 
 /**
@@ -332,22 +333,14 @@ class QuickScreen implements Screen {
   private readonly startLive = (): void => {
     if (!this.deps.liveLobby || !this.view) return;
     this.stopLive();
-    if (!this.liveWanted) {
-      // No socket until the player asks (lobby-10c).
-      const ask = showListButton(() => { this.liveWanted = true; ask.remove(); this.startLive(); });
-      this.view.root.querySelector('#quickBack')?.before(ask);
-      this.live = { holder: ask, stop: () => { ask.remove(); } };
-      return;
-    }
     const g = this.gen;
-    this.live = startQuickLobby({
-      client: this.deps.client,
-      now: this.deps.now,
-      after: this.deps.after,
+    this.live = openQuickLive({
+      deps: this.deps,
+      view: this.view,
+      wanted: this.liveWanted,
+      onAsk: () => { this.liveWanted = true; this.startLive(); },
       name: this.nameNow,
-      onConnected: (c) => { this.dock?.attach(c); },
-      onState: (s) => { this.dock?.sync(s); },
-      element: () => (this.view ? heroElementByte(this.view.pick().race) : 0),
+      dock: () => this.dock,
       adopt: (c, e) => {
         if (g !== this.gen) { c.close(); return; }
         this.live = undefined;
@@ -358,9 +351,7 @@ class QuickScreen implements Screen {
         this.chat?.attach(c);
         this.onEvent(e, c, g);
       },
-      onFail: () => { /* no list; Find an opponent still works */ },
     });
-    this.view.root.querySelector('#quickBack')?.before(this.live.holder);
   };
 
   private readonly find = (): void => {
