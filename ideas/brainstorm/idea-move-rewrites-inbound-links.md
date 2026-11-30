@@ -1,0 +1,20 @@
+---
+status: idea
+added: 2026-11-30
+sim: no
+size: S
+---
+
+# idea-move-rewrites-inbound-links
+
+## Goal
+
+`pnpm idea:move` rewrites links to the moved idea in other ideas files, so `tests/repo/ideas-links.test.ts` never goes red after a move (cause: followups-1130f left a dangling link).
+
+## Files
+
+The idea:move script under tools/ideas (or wherever it lives), plus a test.
+
+## Acceptance
+
+A test moves an idea that other ideas link to and asserts those links point at the new folder. `gate:fast` green.
