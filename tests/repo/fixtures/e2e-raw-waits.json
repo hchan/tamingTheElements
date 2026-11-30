@@ -426,8 +426,8 @@
     "expects": 8
   },
   "responsive.spec.ts": {
-    "poll": 5,
-    "waitForFunction": 5,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 38
   },
