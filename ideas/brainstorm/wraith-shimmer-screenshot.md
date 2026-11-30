@@ -15,3 +15,9 @@ The shimmer code had been silently deleted from main by d68a1e10c (heal-freeze-f
 
 Router run blocked, not verified: PC unreachable (ssh closed by host), exit 94, no Mac fallback by rule.
 `e2e ran on: PC (job ?, short lane) -> exit 94`. No screenshots produced. Rerun when `pnpm pc:probe` is healthy.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: the owed Echo screenshot run of status-fx.spec.ts "a veiled Echo shimmers" when the PC is healthy.

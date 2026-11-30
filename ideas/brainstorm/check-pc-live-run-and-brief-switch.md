@@ -10,3 +10,9 @@ added: 2026-11-30
 Done 2026-11-30: step 1's parsing half. `tests/repo/check-pc-real-logs.test.ts` pins `firstFailure` against real tsc, eslint and vitest output captured locally (`tests/fixtures/check-pc/`); all three parse. Still owed: a run through the live PC queue (log framing, `output.log` fetch), then steps 2 and 3.
 
 Remaining: the live PC run (steps 1-3) is still owed because the PC is down; merge 6c8e20cd6 shipped only the stubbed-queue part.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: the live PC run (steps 1-3), owed while the PC is down.

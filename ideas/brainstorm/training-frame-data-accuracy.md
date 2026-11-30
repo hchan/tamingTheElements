@@ -12,3 +12,9 @@ The Training readout (src/game/app/training-frame-data.ts) estimates startup = d
 ## Progress
 
 - 2026-11-29 (training-frame-data-n/a): view-only slice done. `FrameData.startupKnown` is false when the ability has no `delayAfterAttackTicks`; the readout prints `Startup n/a` instead of a false `0f`. Still open: the sim-side cast-phase trace and Dash/Guard slots (sim brief, blocked while the night is NOT PUSHED).
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: the sim cast-phase trace for true startup frames (sim brief, blocked by the not-pushed rule).

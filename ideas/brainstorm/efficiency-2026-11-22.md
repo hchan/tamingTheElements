@@ -307,3 +307,9 @@ This continues [test-pyramid-shift-e2e-down](../brainstorm/test-pyramid-shift-e2
 - known-red.json has one open entry: perf.spec.ts (P2).
 - Progress 2026-11-28 (depcruise-transpiler): the warning did weaken rules (tsPreCompilationDeps was silently inactive, so type-only imports were unseen). Fixed in .dependency-cruiser.cjs: parser swc, no tsPreCompilationDeps; no-circular ignores type-only edges (event-fx <-> phaser-fx-sink). Test: tests/repo/depcruise-transpiler.test.ts.
 - Progress 2026-11-29 (ideas-close-stale-verified-1130): closed three stale verified ideas (lobby-chat-dock-dom-test-red, training-dom-tests-red-on-main, hero-facing-all-1129); dom and native-facing tests green on main.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: ideas in this review not yet built or recorded as done (see its numbered sections and Progress lines).

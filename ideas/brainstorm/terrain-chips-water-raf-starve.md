@@ -12,3 +12,9 @@ Follow-up to `terrain-chips-water-screenshot-cost.md`. Skipping artifact screens
 ## Pool-check note (2026-11-30, ideas-hygiene-1130b)
 
 Merge 3bb2cf0b1 capped the rAF waits but no PC run verified it; the idea stays until `e2e -- tests/e2e/terrain-chips-water.spec.ts` is green on the PC. pool:check "merged but not moved" is a false positive.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: PC verification of the rAF-wait cap: `e2e -- tests/e2e/terrain-chips-water.spec.ts` green.

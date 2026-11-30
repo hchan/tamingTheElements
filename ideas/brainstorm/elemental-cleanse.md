@@ -31,3 +31,9 @@ Related: [snag-ability](../done/snag-ability.md), [audio-and-music](audio-and-mu
 Status: sim cleanse, Cmd.cleanse bindings and element sfx exist (src/game/input, src/game/audio/element-sfx.ts); remaining: confirm HUD box, four animations, water ability rename. (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): 032118f38 shipped Cleanse key, animations and sound (WP2). Remains: confirm HUD box and water ability rename; re-check against code before closing.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: WP2 view/HUD box/touch button/four animations/sfx wiring confirmation, and WP3 docs.

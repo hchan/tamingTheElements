@@ -41,3 +41,9 @@ Remaining follow-ups (art or rig work, not done here):
 ## IA9 re-port (2026-11-29)
 
 IA8 flame tongues were already on main. IA9 earth halo ported onto main: `src/game/fx/idle-halo.ts` gives earth a dark, flat, normal-blend dust pall at the feet (fire, air, water, void keep the additive glow); main's amber crack edge and halo alpha pins are kept.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: per-hero idle motion beyond the element aura (needs rigs) and the owner look review of earth and water.

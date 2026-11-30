@@ -61,3 +61,9 @@ Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 - Repeated full e2e runs and `e2e:pages` / `e2e:itch`: PC or CI runs, not done.
 
 Progress (2026-11-28, ideas hygiene): a5d874708 shipped Hud/Arena pure-logic coverage and tour splash hold flag. Remains: Firefox/WebKit e2e (CI only), repeated full runs, e2e:pages, coverage tooling decision.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: Arena/Hud wiring specs, Firefox/WebKit e2e, coverage tooling decision (see its Remaining section).

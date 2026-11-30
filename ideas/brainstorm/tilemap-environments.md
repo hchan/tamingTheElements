@@ -16,3 +16,9 @@ Fire, water, air, earth arenas as seeded tile maps with better art. Done: proced
 Moved back to brainstorm 2026-11-28: no progress since 2026-11-27
 
 Status (2026-11-29, decoration variety): shipped on this branch (view only): pure decorGrid (seeded `tiledecor.<element>`, 6 natural kinds per stage, 4% of cells, point-symmetric, skips patch-covered cells) and a runtime canvas atlas painter (paintDecorAtlas) in terrain-tiles.ts, wired as one more tilemap layer in terrain-floor.ts; no asset file, no src/core. Not yet seen in a real-game screenshot; shapes are simple placeholders. Still open: hand-painted decoration art, gameplay tiles, Lighting and Noise backgrounds.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: patch autotile borders, lower-contrast air stage, gameplay tiles, Lighting and Noise backgrounds.

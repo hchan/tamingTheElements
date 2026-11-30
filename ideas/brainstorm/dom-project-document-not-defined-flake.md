@@ -17,3 +17,9 @@ Find the dom test that loads menu-showcase.css (a `<link>` in a fixture) and mak
 ## Pool-check note (2026-11-30, ideas-hygiene-1130b)
 
 Part 1 (menu-showcase stylesheet load) merged in e735b80a9. Part 2 (e2e-server.test.ts "a port that stays taken" timing flake under PC load) is still open, so the idea stays. pool:check "merged but not moved" is a false positive.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: part 2: the e2e-server.test.ts "a port that stays taken" timing flake under PC load.

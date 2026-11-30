@@ -13,3 +13,9 @@ Also seen, flaky (passed on retry): `keyboard.spec.ts:46` "tab order follows the
 
 ## Fix 2026-11-30 (picker-bar-versus-partner-slot-red-1130), UNVERIFIED by the spec
 Combined 2c0ed2686 (26 px option segments, no row gap) and 673352f24 (heading 1.4em, margins 0.05em); measured headless at 1280x720 by the latter: partner bottom 645 -> 627, bar top 632 (clears by 5 px). PC down (exit 94): owed `pnpm e2e -- tests/e2e/picker-bar.spec.ts` (before/after repeats of the partner-slot test) and a Versus 2v2 screenshot at 1280x720.
+
+## Progress (2026-11-30, pool-next-merged-unmoved-sweep)
+
+Not every slice is shipped; the "merged but idea not moved" note is a false positive.
+
+- OPEN slice: owed `pnpm e2e -- tests/e2e/picker-bar.spec.ts` before/after repeats and a Versus 2v2 1280x720 screenshot (PC down), plus the keyboard.spec.ts:46 save-import status race.
