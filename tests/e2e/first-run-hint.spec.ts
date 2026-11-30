@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // The e2e harness is manually stepped (?manual=1: the tick stays 0 until stepped), so the ROUND 1 / FIGHT! banner never runs out by itself and the card, which never shows over a banner, would wait for the 7 s + 12 s fallbacks. Step past the banner first.
@@ -11,7 +11,7 @@ test('first-run hint is gone the moment a super cut-in starts', async ({ page })
   const errors = collectErrors(page);
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(PAST_BANNER);
   const card = page.locator('#firstRunHint');
   await expect(card).toBeVisible({ timeout: 15_000 });
@@ -25,7 +25,7 @@ test('first-run hint shows, dismisses and is remembered', async ({ page }) => {
   const fight = async (): Promise<void> => {
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByRole('button', { name: /^Fight/ }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(PAST_BANNER);
   };
   await fight();
@@ -44,7 +44,7 @@ test('first-run hint at 1280x720 is a slim strip above the bar and fades on its 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(PAST_BANNER);
   const card = page.locator('#firstRunHint');
   await expect(card).toBeVisible({ timeout: 15_000 });
@@ -107,7 +107,7 @@ for (const vp of [
       await page.getByLabel('Your race').selectOption('morblass');
       await page.getByLabel('AI race').selectOption('fiara');
       await page.getByRole('button', { name: 'Fight!' }).click();
-      await page.waitForFunction(ARENA_READY, undefined, { timeout: 90_000 });
+      await waitForArena(page, { timeout: 90_000 });
       const shot = async (label: string): Promise<void> => {
         await page.screenshot({ path: testInfo.outputPath(`${vp.name}-${label}.png`) });
         if (shotDir) await page.screenshot({ path: `${shotDir}/hint-cut-${vp.name}-${label}.png` });
@@ -125,7 +125,7 @@ for (const vp of [
         a.step(5);
       })()`);
       const card = page.locator('#firstRunHint');
-      await expect.poll(async () => (await probe(page)).alpha).toBeGreaterThan(0.05);
+      await expect.poll(async () => (await probe(page)).alpha, { message: 'hint alpha rises' }).toBeGreaterThan(0.05);
       // QA r92: a super before the reveal means the fight is under way: the card is dropped, never shown over the band.
       await expect(card).toHaveCount(0);
       await shot('band');
