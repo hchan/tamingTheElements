@@ -60,6 +60,7 @@
     "flake:hunt": "tsx tools/ci/flake-hunt.ts",
     "flake:ledger": "tsx tools/ci/flake-ledger.ts",
     "idea:claim": "tsx tools/ci/idea-claim.ts",
+    "idea:move": "tsx tools/ci/idea-move.ts",
     "ideas:shipped": "tsx tools/ci/ideas-shipped.ts",
     "idea:audit": "tsx tools/coord/idea-audit.ts",
     "progress:snapshot": "tsx tools/ci/progress-snapshot.ts",
