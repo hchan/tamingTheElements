@@ -177,7 +177,8 @@
     "procedural-fx-shots.spec.ts": "P2",
     "bench-chip-markers.spec.ts": "P2",
     "idle-aura-shots.spec.ts": "P2",
-    "hero-facing-shots.spec.ts": "P2"
+    "hero-facing-shots.spec.ts": "P2",
+    "online-lobby-shots.spec.ts": "P2"
   },
   "overrides": [
     {
