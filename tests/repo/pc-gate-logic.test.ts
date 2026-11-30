@@ -175,7 +175,7 @@ describe('analyzeFailure', () => {
   it('no cause when vitest never started', () => { expect(logCause('eslint failed\n')).toBeNull(); });
   it('failureLines: stage, exit, cause, detail and the gpu:log command', () => {
     const f = analyzeFailure(`${cut}src/b.ts(3,4): error TS2322: nope\n`, 1, 'typecheck', 'raw-9', id);
-    expect(failureLines(f)).toEqual(['stage typecheck exit 1: log ended without a vitest summary', '  src/b.ts(3,4): error TS2322: nope', '  full log: pnpm gpu:log raw-9']);
+    expect(failureLines(f)).toEqual(['stage typecheck exit 1: log ended without a vitest summary', '  src/b.ts(3,4): error TS2322: nope', '  typecheck output:', '  > log has no stage output', '  full log: pnpm gpu:log raw-9']);
     expect(failureLines(null)).toEqual([]);
   });
 });

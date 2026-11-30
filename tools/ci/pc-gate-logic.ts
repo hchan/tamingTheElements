@@ -289,7 +289,27 @@ export type FailureInfo = {
   died?: string | null;
   /** Sha the failing job tested (absent in statuses written before the label existed). */
   sha?: string | null;
+  /** Last lines of the failing stage's own output (or NO_STAGE_OUTPUT); absent in older statuses. */
+  stageTail?: string[];
 };
+
+export const STAGE_TAIL_LINES = 20;
+export const NO_STAGE_OUTPUT = 'log has no stage output';
+
+/**
+ * Pure: the last `n` lines of one stage's output from a gate job log (gate.ts prints each line as `[stage] text`),
+ * ANSI stripped, redacted, prefix removed. The fallback line when the log has none (cut before the stage ran).
+ */
+export function stageOutputTail(log: string, stage: string | null, redactFn: (s: string) => string = (s) => s, n = STAGE_TAIL_LINES): string[] {
+  if (!stage) return [NO_STAGE_OUTPUT];
+  const prefix = `[${stage}] `;
+  const lines: string[] = [];
+  for (const raw of log.split('\n')) {
+    const l = clean(raw);
+    if (l.startsWith(prefix)) lines.push(redactFn(l.slice(prefix.length)));
+  }
+  return lines.length > 0 ? lines.slice(-n) : [NO_STAGE_OUTPUT];
+}
 
 const stageLine = (s: StageInfo): string => `${s.name} ${s.ok ? 'ok' : `FAIL exit ${String(s.exit)}`} ${String(s.sec)} s`;
 
@@ -298,6 +318,7 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
   const detail = parseFailureDetail(log, redactFn);
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
+  info.stageTail = stageOutputTail(log, stage, redactFn);
   if (summary) {
     info.stages = summary.stages.map(stageLine);
     for (const st of summary.stages) if (!st.ok && st.firstError) {
@@ -333,6 +354,7 @@ export function failureLines(info: FailureInfo | null): string[] {
     const t = info.tail.slice(-EMPTY_LOG_TAIL_LINES);
     out.push(...(t.length > 0 ? t.map((l) => `  | ${l}`) : ['  | (log is empty)']));
   }
+  if (info.stageTail && info.stageTail.length > 0) out.push(`  ${info.stage ?? '?'} output:`, ...info.stageTail.map((l) => `  > ${l}`));
   if (info.rawId) out.push(`  full log: pnpm gpu:log ${info.rawId}`);
   return out;
 }
