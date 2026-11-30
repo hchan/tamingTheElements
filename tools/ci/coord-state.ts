@@ -10,7 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
-import { unfinishedText } from './coord-worktrees';
+import { parseWorktrees, unfinishedText } from './coord-worktrees';
+import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
 import { lockHolder } from './gate-locks';
@@ -251,10 +252,15 @@ function stalledText(): string {
   try { return formatStalled(stalledBuilders(parseBuilderWorktrees(git('.', 'worktree', 'list', '--porcelain')), realGit)); } catch { return '(unavailable)'; }
 }
 
+function queueReadyBlock(): string {
+  try { return queueReadyText(parseWorktrees(git('.', 'worktree', 'list', '--porcelain')), realQueueReadyIo((c, a) => git(c, ...a))); } catch { return '(unavailable)'; }
+}
+
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common));
     process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
+    process.stdout.write(`\n== queue-ready ==\n${queueReadyBlock()}\n`);
   } catch { /* never fail a session start */ }
 }
