@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -10,3 +10,5 @@ Jobs 740733 (c35266d) and cce9be (db6d167) were collected red, but `gpu:log` for
 Goal: when `stageOutputTail` (tools/ci/pc-gate-logic.ts) finds no failing-test line and no summary line, `pc:gate status` prints `log ended without summary after <last non-empty line>` plus the job's exit code and elapsed seconds, so the red always carries a cause.
 Files: tools/ci/pc-gate-logic.ts, tests/repo/pc-gate-stage-tail.test.ts. Tests: a truncated log fixture fails without the change. Sim: no.
 Also check whether the job wrapper kills vitest on a timeout or the PC log is cut by the fetch; record the answer in the idea.
+
+Done: `analyzeFailure` sets `noSummary` (`log ended without summary after <last line>; exit N, elapsed S s`, elapsed from gate-summary.json, `?` without it) and `failureLines` prints it. Wrapper-vs-fetch question not investigated (no PC access in this slice).
