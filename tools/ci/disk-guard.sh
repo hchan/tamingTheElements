@@ -9,6 +9,8 @@
 # Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
 # checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
 # playwright-report, blob-report, dist) go; source, branches and commits stay.
+# Tiers 5 and 6 also drop <gitdir>/tte-e2e-build of those worktrees. Tier 1 runs `corepack pnpm worktree:prune --apply --max 25`
+# when tools/dev/worktree-prune.ts exists and exits 0; otherwise (script missing or failing) the loop in tier1 runs as before.
 # Tier 7 (harder reclaim) is described above its body; threshold T7_GB (default T1_GB).
 # Tier 6: fetched e2e output in agent-* worktrees whose branch is an ancestor of main (git merge-base --is-ancestor) and
 # that are not locked by a live pid: .scratch/remote-e2e, .scratch/pc-shots, .scratch/headless-shots, playwright-report,
@@ -189,8 +191,18 @@ clean() { [ -z "$(git -C "$1" status --porcelain 2>/dev/null | grep -v node_modu
 WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branch /{print p" "$2} /^detached/{print p" DETACHED"}' | grep "^$WT/")
 
 # --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
+PRUNE_TS=$REPO/tools/dev/worktree-prune.ts
+tier1_prune() {  # the prune tool owns tier 1 when present; returns 0 only when it ran fine (else the old loop below runs)
+  [ -f "$PRUNE_TS" ] || return 1
+  if [ "$MODE" != go ]; then echo "would: corepack pnpm worktree:prune --apply --max 25"; return 0; fi
+  local out rc; out=$(cd "$REPO" && corepack pnpm worktree:prune --apply --max 25 2>&1); rc=$?
+  if [ "$rc" = 0 ]; then echo "done: worktree:prune --apply --max 25"; printf '%s\n' "$out" | tail -n 5
+    [ -n "$(printf '%s' "$out" | grep -iE 'removed')" ] && printf x >> "$RMF"; return 0; fi
+  echo "FAILED: worktree:prune (exit $rc): $(printf '%s\n' "$out" | tail -n 1 | cut -c1-300); falling back to the loop"; return 1
+}
 tier1() {
   echo "== tier 1: merged/clean/idle worktrees"
+  if tier1_prune; then git -C "$REPO" worktree prune 2>/dev/null; return 0; fi
   kept_done=0
   while read -r p b; do
     b=${b#refs/heads/}
@@ -264,6 +276,11 @@ finished() {  # no commit/checkout in FIN minutes (file mtimes are ignored: the 
   [ -n "$gd" ] || return 1
   a=$(reflog_age_min "$gd"); [ -z "$a" ] || [ "$a" -ge "$FIN" ]
 }
+e2e_build_rm() {  # drop <gitdir>/tte-e2e-build (the per-worktree e2e bundle, see tools/ci/e2e-port.ts) of worktree $1
+  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  [ -n "$gd" ] && [ -d "$gd/tte-e2e-build" ] && rmpath "$gd/tte-e2e-build"
+  return 0
+}
 tier5() {
   echo "== tier 5: finished unmerged worktrees (node_modules and build output only)"
   while read -r p b; do
@@ -276,6 +293,7 @@ tier5() {
     for a in node_modules test-results playwright-report blob-report dist; do
       [ -e "$p/$a" ] && { [ "$a" != node_modules ] || [ ! -L "$p/$a" ]; } && rmpath "$p/$a"
     done
+    e2e_build_rm "$p"
   done <<< "$WTL"
 }
 if tier_due 5 "$T5"; then run_body tier5; fi
@@ -297,6 +315,7 @@ tier6() {
     for a in .scratch/remote-e2e .scratch/pc-shots .scratch/headless-shots playwright-report test-results; do
       [ -e "$p/$a" ] && rmpath "$p/$a"
     done
+    e2e_build_rm "$p"
   done <<< "$WTL"
 }
 if tier_due 6 "$T6"; then run_body tier6; fi
