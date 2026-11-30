@@ -6,8 +6,8 @@
     "expects": 39
   },
   "a11y-trap.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
@@ -60,8 +60,8 @@
     "expects": 37
   },
   "arcade-pan.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 3,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 43
   },
@@ -78,8 +78,8 @@
     "expects": 4
   },
   "arcade-super.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 25
   },

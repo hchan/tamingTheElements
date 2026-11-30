@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { waitForArena } from './support/wait';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 
 // Super cinematic in the browser (WP-arcade-super-view): dim, element cut-in, camera punch-in; reduced motion keeps the
 // information and drops the motion; Classic never shows it; it adds no listeners. Page-side code is passed as
@@ -28,7 +28,7 @@ const superFx = (page: Page): Promise<SuperFx | undefined> => page.evaluate<Supe
 async function castSuper(page: Page, ff: string, ticks: number): Promise<void> {
   await page.goto(`/?ff=${ff}&manual=1&seed=7`);
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await cast(page, ticks, ff.includes('arcade'));
 }
 
@@ -49,7 +49,7 @@ test('Arcade: a super dims the arena, slides in the element cut-in and punches t
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo,arcade', 5);
   // The cinematic code loads on the first super, then follows the view tick.
-  await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await frames(page);
   const f = await superFx(page);
   expect(f?.sub).toBe('WATER');
@@ -75,7 +75,7 @@ test('Arcade with reduced motion: no slide or punch-in, but the dim, band and na
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const errors = collectErrors(page);
   await castSuper(page, 'arenaDemo,arcade', 10);
-  await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await frames(page);
   const f = await superFx(page);
   expect(f?.slide).toBe(0);
@@ -122,10 +122,10 @@ test('Arcade: the super adds no window or document listeners (the arena teardown
   // only uses scene events (dropped with the scene), so the counted listeners must not move.
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   const before = await page.evaluate<number>(`window.__TTE__.listeners()`);
   await cast(page, 5);
-  await expect.poll(async () => (await superFx(page))?.name).toBe('GLACIER CRASH');
+  await expect.poll(async () => (await superFx(page))?.name, { message: 'GLACIER CRASH super cut-in shows' }).toBe('GLACIER CRASH');
   await page.evaluate(`window.__TTE__.arena.step(45)`);
   await frames(page);
   expect(await superFx(page)).toBeUndefined();
