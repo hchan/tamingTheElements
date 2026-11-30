@@ -14,7 +14,7 @@ function stub(failLoad = false): { store: SaveStore; saved: SaveV2[] } {
     save: (s) => { saved.push(s); return Promise.resolve({ ok: true, value: s }); },
     clear: () => Promise.resolve(),
     exportJson: () => Promise.resolve({ ok: true, value: '' }),
-    importJson: () => Promise.resolve(bad as Result<SaveV2>),
+    importJson: () => Promise.resolve(bad),
   };
   return { store, saved };
 }
