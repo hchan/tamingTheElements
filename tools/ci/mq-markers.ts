@@ -4,9 +4,10 @@
  * turns an otherwise clean rc into EXIT_MARKERS when N is not 0.
  */
 import { spawnSync } from 'node:child_process';
+import { EXIT_MARKERS } from './mq-rc';
 
 /** Pseudo exit code: the merge succeeded but conflict markers are left in the tree. */
-export const EXIT_MARKERS = 9;
+export { EXIT_MARKERS };
 export const MARKER_GREP_ARGS = ['grep', '-nE', '^(<<<<<<<|>>>>>>>) '] as const;
 
 export interface MarkerScan {

@@ -14,11 +14,11 @@ describe('merge:queue --status parse', () => {
   it('takes the latest result of a re-queued branch', () => {
     expect(latestResult(log, 'worktree-a')?.rc).toBe(0);
   });
-  it('reports meanings for 0, 4, 8, 9 and skip', () => {
+  it('reports meanings for 0, 4, 8, 9 (deleted tests) and skip', () => {
     expect(statusReport(log, '', 'worktree-b').text).toBe('mq: worktree-b rc=0 (merged)');
     expect(statusReport('mq: worktree-a rc=4', '', 'worktree-a')).toEqual({ rc: 4, text: 'mq: worktree-a rc=4 (conflict)' });
     expect(statusReport(log, '', 'worktree-e').text).toContain('behind main');
-    expect(statusReport(log, '', 'worktree-d')).toEqual({ rc: 9, text: 'mq: worktree-d rc=9 (conflict markers)' });
+    expect(statusReport(log, '', 'worktree-d')).toEqual({ rc: 9, text: 'mq: worktree-d rc=9 (deletes test files)' });
     expect(statusReport(log, '', 'worktree-c').text).toContain('skipped');
   });
   it('says queued while waiting and unknown otherwise', () => {

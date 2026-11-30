@@ -2,7 +2,7 @@
  * Merge-queue add helper: `pnpm exec tsx tools/ci/mq-add.ts <branch> "<subject>" [--slug <slug>] [--files a,b] [--fix] [--keep-worktree]`.
  * Prints `queued <branch>`, runs `pnpm merge:queue`, prints `rc <n>`, and on rc 0 releases the pool claim
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
- * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
+ * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from the merge:queue table in tools/ci/mq-rc.ts);
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
  * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
  * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 6, and a branch whose `tests/` files overlap another queued branch is refused with rc 6 too; `--allow-dup` overrides both.
@@ -24,7 +24,7 @@ export const EXIT_NO_COMMITS = 3;
 export const EXIT_LINT = 4;
 export const EXIT_NOTE_ONLY = 5;
 export const EXIT_DUPLICATE = 6;
-/** Main checkout is not on main; distinct from merge:queue rc 7 (reverted on a new red) and the runner log rcs. */
+/** Main checkout is not on main; distinct from the merge:queue table in tools/ci/mq-rc.ts and the runner log rcs. */
 export const EXIT_HEAD_NOT_MAIN = 65;
 /** Every changed file is already byte-identical on main. */
 export const EXIT_IDENTICAL = 66;

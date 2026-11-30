@@ -1,7 +1,7 @@
 /**
  * `tsx tools/ci/mq-runner.ts [queue-file]`: single serial merge runner (was ~/claudetmp/mq-runner.sh). Queue lines are
  * `branch<TAB>subject` (default ~/claudetmp/mq.queue). Each pass dedupes the queue by branch, skips branches with nothing
- * ahead of main, runs `pnpm merge:queue`, and on rc 4 or 7 appends a resolve-and-requeue brief to ready.md.
+ * ahead of main, runs `pnpm merge:queue`, and on rc 4, 5, 7, 8 or 10 appends a resolve-and-requeue brief to ready.md.
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

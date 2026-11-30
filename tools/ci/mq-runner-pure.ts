@@ -1,14 +1,13 @@
 /**
  * Pure helpers for the serial merge runner (tools/ci/mq-runner.ts): queue lines are `branch<TAB>subject`; duplicates by
- * branch are dropped (first wins), and a merge that exits 4 (conflict abort) or 7 (reverted new red) yields a
+ * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
-import { EXIT_INVALID_JSON, EXIT_NEW_RED } from './merge-queue-pure';
-import { EXIT_MARKERS } from './mq-markers';
+import { EXIT_CONFLICT, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
 
-export const EXIT_CONFLICT = 4;
+export { EXIT_CONFLICT };
 /** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
-export const EXIT_STALE_BASE = 8;
+export const EXIT_STALE_BASE = EXIT_STALE_FORK;
 /** A branch whose base is more than this many first-parent commits behind main is refused (estimate, not measured). */
 export const MAX_BASE_BEHIND = 100;
 
@@ -36,10 +35,10 @@ export function dedupeQueue(lines: readonly string[]): string[] {
 
 export const briefSlug = (branch: string): string => `resolve-${branch.replace(/[^A-Za-z0-9._-]/g, '-')}`;
 
-const WHY: Record<number, string> = { [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main`, [EXIT_CONFLICT]: 'merge aborted on conflicts', [EXIT_NEW_RED]: 'merge reverted: cheap check went red only after the merge', [EXIT_MARKERS]: 'merge left conflict markers in the tree', [EXIT_INVALID_JSON]: 'merge reset: invalid JSON in a changed ledger' };
+const WHY: Record<number, string> = { ...Object.fromEntries(RC_TABLE.filter((e) => e.why).map((e) => [e.code, e.why as string])), [EXIT_STALE_BASE]: `base is more than ${String(MAX_BASE_BEHIND)} commits behind main` };
 
 /**
- * ready.md text to append for a failed merge (rc 4, 7, 8, 9 or 10), or '' when rc needs no brief or the slug is already listed.
+ * ready.md text to append for a failed merge (rc 4, 5, 7, 8 or 10), or '' when rc needs no brief or the slug is already listed.
  * The second line is a non-row note (parseReady skips it).
  */
 export function resolveBrief(branch: string, subject: string, rc: number, existingReady: string, markerAt = ''): string {
