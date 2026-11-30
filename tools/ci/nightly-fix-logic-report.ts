@@ -59,7 +59,7 @@ export function morningReport(i: MorningInput): string[] {
   if (push?.pushed) head = `PUSHED ${push.sha.slice(0, 7)} to origin/main`;
   else if (fix?.pushed || fix?.pushedSha) head = `PUSHED ${(fix.pushedSha ?? fix.sha).slice(0, 7)} to origin/main`;
   else {
-    const why = push?.blockers[0] ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
+    const why = push?.blockers[0] ?? push?.reason ?? fix?.blockers[0] ?? (fix ? `fix loop ended ${fix.state}` : status ? (status.state === 'red' ? 'red night, nothing classified yet' : `nightly e2e is ${status.state}`) : 'no nightly status recorded');
     head = `NOT PUSHED: ${why}`;
   }
   const out = [head];

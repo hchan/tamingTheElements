@@ -88,6 +88,39 @@ export interface PushStatus {
   /** Last lines of the failed `gate:commit` output (what went red), so a blocked night explains itself. */
   readonly gateTail?: readonly string[];
   readonly finishedAt: string;
+  /** One line saying why the night ended as it did ('pushed' or the first blocker); written on every exit path, early ones included. */
+  readonly reason?: string;
+}
+
+/** The one-line reason for a push status: `pushed`, else the blockers joined, newlines flattened, capped; never empty. Pure. */
+export function pushReason(pushed: boolean, blockers: readonly string[]): string {
+  if (pushed) return 'pushed';
+  const one = blockers.join('; ').replace(/\s+/g, ' ').trim();
+  return (one || 'no reason recorded').slice(0, 300);
+}
+
+/** True when no push status from this run exists yet (none, or finished before `notBeforeIso`), so an early exit must write one. Pure. */
+export function needsEarlyReason(prev: PushStatus | undefined, notBeforeIso: string): boolean {
+  return !prev || prev.finishedAt < notBeforeIso;
+}
+
+/** Status for a job that ended before (or without) reaching the push logic: pushed:false with the reason as its only blocker. Pure. */
+export function earlyExitStatus(sha: string, reason: string, finishedAt: string): PushStatus {
+  const r = pushReason(false, [reason]);
+  return { schema: 1, verdict: 'not-run', sha, pushed: false, blockers: [r], untestedLocal: 0, finishedAt, reason: r };
+}
+
+/** Write the early-exit status unless this run already wrote one (see `needsEarlyReason`). Best effort: never throws. */
+export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, sha: string, reason: string, notBeforeIso: string): void {
+  try {
+    if (!needsEarlyReason(readPushStatus(d.statusDir), notBeforeIso)) return;
+    const s = earlyExitStatus(sha, reason, d.now().toISOString());
+    mkdirSync(d.statusDir, { recursive: true });
+    writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+    d.out(`nightly push: not pushed: ${s.blockers[0] ?? ''}\n`);
+  } catch {
+    /* best effort: the job's own exit path matters more */
+  }
 }
 
 /** Lines of a failed gate:commit kept in the push status. */
@@ -166,7 +199,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let gateTail: string[] = [];
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     for (const l of describePush(s)) d.out(`${l}\n`);
@@ -377,10 +410,10 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const carried = carriedOverRed(lines, tonightSha);
   if (!carried) {
     if (stale) {
-      const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(),
-        blockers: [staleBehind
-          ? `last green full run ${stale.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
-          : `last green full run ${stale.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`] };
+      const why = staleBehind
+        ? `last green full run ${stale.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
+        : `last green full run ${stale.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`;
+      const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]) };
       mkdirSync(d.statusDir, { recursive: true });
       writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
       for (const l of describePush(s)) d.out(`${l}\n`);

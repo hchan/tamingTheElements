@@ -24,7 +24,7 @@ import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
-import { nightVerdict, pushCleanNight, pushLastGreen, readPushStatus } from './nightly-push';
+import { nightVerdict, pushCleanNight, pushLastGreen, readPushStatus, recordEarlyExit } from './nightly-push';
 import { pendingStatus } from './nightly-status';
 import { redact } from './redact';
 
@@ -139,11 +139,15 @@ export function main(argv: readonly string[], d: FixDeps): number {
       // The fix loop pushed nothing (for example claude failed): second chance for the last sha whose full run had no new reds.
       const fx = readFixStatus(d.statusDir);
       if (st && !(fx?.sha === st.sha && (fx.pushed || fx.pushedSha))) pushLastGreen(d, st.sha, start.getTime());
+      const fxNow = fx && fx.finishedAt >= notBefore ? fx : undefined; // a fix status from an earlier night says nothing about tonight
+      if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
       recordPrecheckBlockers(d, st?.sha ?? '', pre, notBefore);
       return rc;
     } catch (e) {
       const st = readStatus(d.statusDir);
-      writeFixStatus(d, st?.sha ?? '', [], false, [`error: ${redact(e instanceof Error ? e.message : String(e)).slice(0, 300)}`], 'needs-human');
+      const msg = redact(e instanceof Error ? e.message : String(e));
+      recordEarlyExit(d, st?.sha ?? '', `nightly job threw: ${msg.slice(0, 200)}`, notBefore);
+      writeFixStatus(d, st?.sha ?? '', [], false, [`error: ${msg.slice(0, 300)}`], 'needs-human');
       return 1;
     } finally {
       rmSync(lockPath(d.statusDir), { force: true });
