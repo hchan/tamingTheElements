@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -157,5 +157,16 @@ describe('disk-guard-tick.sh tier 1 threshold', () => {
 
   it('does not run tier 1 on a small volume with the same free space (100 GiB disk: threshold 21)', () => {
     expect(tick(100, 150)).not.toMatch(/tier 1 took/);
+  });
+});
+
+describe('disk guard threshold wording', () => {
+  it('the launchd template and REPO-MAP state 80/78, never a 90 percent trigger', () => {
+    const plist = readFileSync(join(process.cwd(), 'tools/ci/launchd/dev.tte.disk-guard.plist.template'), 'utf8');
+    const map = readFileSync(join(process.cwd(), 'docs/REPO-MAP.md'), 'utf8');
+    const line = map.split('\n').find((l) => l.startsWith('- Disk guard:')) ?? '';
+    expect(plist).toContain('starts at 80% used, stops under 78%');
+    expect(plist).not.toMatch(/above 90%/);
+    expect(line).toContain('starts at 80% used and stops under 78%');
   });
 });

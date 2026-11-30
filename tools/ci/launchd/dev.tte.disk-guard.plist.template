@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- Template: replace {{REPO}} (repo dir) and {{HOME}}, save as ~/Library/LaunchAgents/dev.tte.disk-guard.plist. Not installed by any script. Every 30 min runs tools/ci/disk-guard-90pct.sh (acts only above 90% used). -->
+<!-- Template: replace {{REPO}} (repo dir) and {{HOME}}, save as ~/Library/LaunchAgents/dev.tte.disk-guard.plist. Not installed by any script. Every 30 min runs tools/ci/disk-guard-90pct.sh (starts at 80% used, stops under 78%). -->
 <plist version="1.0">
 <dict>
   <key>Label</key>
