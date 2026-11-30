@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'watch';
+  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch';
   readonly hour: number;
   readonly minute: number;
 }
@@ -29,9 +29,17 @@ export const FLAKE_JOB: Job = { label: 'dev.tte.nightly-flake', script: 'tools/c
 export const WATCH_JOB: Job = { label: 'dev.tte.nightly-e2e-watch', script: 'tools/ci/nightly-watch.ts', subcommand: 'watch', hour: 0, minute: 0 };
 export const WATCH_INTERVAL_SEC = 900;
 
+/** Event-driven pc:gate tick (collects a finished PC job, submits the next sha) every 5 min, so results never wait for a coordinator tick. Installed by default; interval job, no Hour key. The tick is itself a no-op without `.claude/pc-gate.on`. */
+export const PC_GATE_JOB: Job = { label: 'dev.tte.pc-gate-tick', script: 'tools/ci/pc-gate.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const PC_GATE_INTERVAL_SEC = 300;
+export const PC_GATE_TMPL = 'tools/ci/launchd/dev.tte.pc-gate.plist.tmpl';
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
+
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -49,7 +57,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     SCRIPT: job.script,
     SUBCOMMAND: job.subcommand,
     HOUR: String(job.hour),
-    INTERVAL: String(job === WATCH_JOB ? WATCH_INTERVAL_SEC : METRICS_INTERVAL_SEC),
+    INTERVAL: String(intervalSec(job)),
     MINUTE: String(job.minute),
     REPO: o.repo,
     COREPACK: o.corepack,
@@ -78,7 +86,8 @@ export function main(argv: readonly string[]): number {
     return 2;
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), WATCH_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
+  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), WATCH_JOB, PC_GATE_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
@@ -90,7 +99,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(job === PC_GATE_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
@@ -104,7 +113,7 @@ export function main(argv: readonly string[]): number {
       process.stderr.write(`launchctl bootstrap failed for ${job.label}: ${r.stderr}\n`);
       return 1;
     }
-    process.stdout.write(`installed ${job.label} (${job.subcommand} ${job === METRICS_JOB || job === WATCH_JOB ? `every ${String(job === WATCH_JOB ? WATCH_INTERVAL_SEC : METRICS_INTERVAL_SEC)}s` : `${String(job.hour)}:${String(job.minute).padStart(2, '0')}`})\n`);
+    process.stdout.write(`installed ${job.label} (${job.subcommand} ${INTERVALS.has(job) ? `every ${String(intervalSec(job))}s` : `${String(job.hour)}:${String(job.minute).padStart(2, '0')}`})\n`);
   }
   return 0;
 }
