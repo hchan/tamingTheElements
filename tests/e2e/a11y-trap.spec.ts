@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
+import { START, collectErrors } from './parity/helpers';
 
 // A11y of Arcade traps (idea a11y-trap-announcements): laying a trap is spoken in the polite live region.
 // Page-side code is passed as strings (no DOM lib in tsconfig.node).
@@ -15,7 +16,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 300, 360, 0); a.place(foe.id, 1500, 360, 4); })()`);
 }
@@ -28,17 +29,17 @@ test('laying a trap is spoken politely in words; no listener left behind', async
   await page.keyboard.up('KeyZ');
   await page.evaluate(`window.__TTE__.arena.stepLive(4)`);
   await frames(page);
-  await expect.poll(() => polite(page), { timeout: 5000 }).toMatch(/^Your (Fire Bomb|Puddle|Spike|Gust) placed\.$/);
+  await expect.poll(() => polite(page), { message: 'polite live region announces the placed trap', timeout: 5000 }).toMatch(/^Your (Fire Bomb|Puddle|Spike|Gust) placed\.$/);
   await expect(page.locator('#liveRegion')).toHaveAttribute('aria-live', 'polite');
   // The arming tick follows (TRAP_ARM_TICKS); it is spoken after the throttle gap.
   await page.evaluate(`window.__TTE__.arena.stepLive(40)`);
-  await expect.poll(async () => { await frames(page); return polite(page); }, { timeout: 8000 }).toMatch(/armed\.$/);
+  await expect.poll(async () => { await frames(page); return polite(page); }, { message: 'polite live region announces the trap armed', timeout: 8000 }).toMatch(/armed\.$/);
 
   await page.keyboard.press('Shift+P');
-  await page.waitForFunction(`window.__TTE__.arena.paused === false`);
+  await waitFor(page, 'arena unpaused after Shift+P', `window.__TTE__.arena.paused === false`);
   await page.keyboard.press('Shift+P');
   await page.getByRole('link', { name: 'Quit to menu' }).click();
-  await page.waitForFunction(`window.location.hash === '#main'`);
+  await waitFor(page, 'Quit to menu navigates to #main', `window.location.hash === '#main'`);
   await page.evaluate(`window.__TTE__.settled()`);
   await expect(page.locator('#game canvas')).toHaveCount(0);
   await expect(page.locator('#arcadeTrap')).toHaveCount(0);
