@@ -61,6 +61,7 @@ vi.mock('./tour', () => m.tour);
 const baseFlags = {
   play: false,
   arenaDemo: false,
+  lobbyDemo: false,
   cinematicDemo: false,
   forceNoWebgl: false,
   cheats: false,

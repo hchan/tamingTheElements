@@ -1,0 +1,27 @@
+import { mkdirSync } from 'node:fs';
+import { expect, test } from '@playwright/test';
+
+// lobby-11: `?lobbyDemo=1#online` shows the open-games panel with canned rows and no network (dev and test builds only).
+// Real-game headless shot goes to .scratch/lobby-11-lobby-demo/. Run: corepack pnpm e2e -- tests/e2e/online-lobby-demo.spec.ts
+
+const SHOT_DIR = '.scratch/lobby-11-lobby-demo';
+
+test('lobbyDemo shows the open-games list with Host and a Join per row', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?manual=1&seed=7&lobbyDemo=1#online');
+  const panel = page.locator('#lobby');
+  await expect(panel).toBeVisible();
+  await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(4);
+  await expect(page.locator('#lobbyList .onlineLobbyName')).toHaveText(['Ember', 'Tidecaller', 'Gale', 'Boulder']);
+  await expect(page.locator('#lobbyList .onlineLobbyJoin')).toHaveCount(4);
+  await expect(page.locator('#lobbyHost')).toBeVisible();
+  await expect(page.locator('#lobbyCancel')).toBeHidden();
+  mkdirSync(SHOT_DIR, { recursive: true });
+  await panel.screenshot({ path: `${SHOT_DIR}/lobby-demo.png` });
+  await page.screenshot({ path: `${SHOT_DIR}/lobby-demo-page.png` });
+});
+
+test('without the flag the Online route does not show the canned list', async ({ page }) => {
+  await page.goto('/?manual=1&seed=7#online');
+  await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(0);
+});
