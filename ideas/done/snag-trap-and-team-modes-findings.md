@@ -1,5 +1,6 @@
 ---
-status: in-progress
+status: done
+merge: 00f14d9d2
 added: 2026-11-12
 ---
 # Snag-then-trap lockdown and 2v2 / 3v3 Arcade: measurements (SIM_VERSION 36)

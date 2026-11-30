@@ -8,4 +8,4 @@ added: 2026-11-28
 8735 expired vs 79 freed. Find what changed: Opus planner reads the Snag resolve path in src/core, decides whether the free reason now covers more than
 fire, and whether the effective root time fell well below 60 ticks (Snag's value as a combo starter). Sim-needing, so plan before building.
 
-Source: [snag-trap-and-team-modes-findings.md](../in-progress/snag-trap-and-team-modes-findings.md).
+Source: [snag-trap-and-team-modes-findings.md](../done/snag-trap-and-team-modes-findings.md).

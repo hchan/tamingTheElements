@@ -1,5 +1,6 @@
 ---
-status: brainstorm
+status: done
+merge: dcd0a7e90
 size: S
 added: 2026-11-30
 ---

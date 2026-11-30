@@ -51,7 +51,7 @@
       "titleIncludes": "World Tour picker 1280x720: tile names are not clipped and the rows sit inside the stack",
       "tier": "P2",
       "firstSeen": "2026-11-29",
-      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "idea": "ideas/done/p1-specs-flake-check.md",
       "status": "open"
     },
     {
@@ -59,7 +59,7 @@
       "titleIncludes": "no keyboard trap on #help: Tab reaches Back and Enter leaves",
       "tier": "P2",
       "firstSeen": "2026-11-29",
-      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "idea": "ideas/done/p1-specs-flake-check.md",
       "status": "open"
     },
     {
@@ -67,7 +67,7 @@
       "titleIncludes": "Play: the three slots and the first tile row are above the bar at scroll 0",
       "tier": "P2",
       "firstSeen": "2026-11-29",
-      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "idea": "ideas/done/p1-specs-flake-check.md",
       "status": "open"
     }
   ]

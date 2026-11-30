@@ -1,4 +1,4 @@
-// Analysis harness (ideas/brainstorm/snag-trap-and-team-modes-findings.md); read-only, no sim change.
+// Analysis harness (ideas/done/snag-trap-and-team-modes-findings.md); read-only, no sim change.
 // usage (repo root): tsx tools/sim/snag-trap-teams.mts snag <seeds> <out.json>
 //                    tsx tools/sim/snag-trap-teams.mts teams <2|3> <seeds> <out.json>
 //                    tsx tools/sim/snag-trap-teams.mts partners <2|3> <seeds> <out.json>

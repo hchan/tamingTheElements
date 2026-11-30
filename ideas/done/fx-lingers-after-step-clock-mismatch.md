@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: 9467aaf04
 size: S
 ---
 # Rake, hoof and damage numbers still drawn after 150 ticks in manual stepping

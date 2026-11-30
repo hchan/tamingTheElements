@@ -21,7 +21,7 @@ Audit done 2026-11-28: [docs/CC-ANIMATION-AUDIT.md](../../docs/CC-ANIMATION-AUDI
 
 Moved back to brainstorm (stale sweep): renderer slices are done ([cc-animations-hard-cc-bodies](../done/cc-animations-hard-cc-bodies.md), [cc-animations-dot-hot-overlays](../done/cc-animations-dot-hot-overlays.md)); the OPEN slice is the new CC abilities (sim, Arcade), which queue behind other sim work, and no agent holds it.
 - OPEN slice: new crowd-control abilities (daze/gust, freeze/soak, root/entomb, blind) with diminishing returns
-- Gap table refreshed 2026-11-29: [cc-animation-gaps-audit](../brainstorm/cc-animation-gaps-audit.md)
+- Gap table refreshed 2026-11-29: [cc-animation-gaps-audit](cc-animation-gaps-audit.md)
 
 ## Result (2026-11-29)
 

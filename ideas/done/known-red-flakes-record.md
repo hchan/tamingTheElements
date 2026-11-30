@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: dfc48aad5
 added: 2026-11-29
 ---
 

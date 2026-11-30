@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: f4b893a73
 added: 2026-11-29
 ---
 # Bench +15% label at 12 px in hud-portraits

@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: 89da3f9cc
 size: S
 ---
 # Red notices PC to Mac

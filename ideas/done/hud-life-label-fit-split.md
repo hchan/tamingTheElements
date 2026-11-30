@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: c0e87afd0
 size: S
 ---
 # Move life-label fitting out of Hud.ts
