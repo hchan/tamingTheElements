@@ -30,3 +30,11 @@ describe('builders leave a clean worktree', () => {
     expect(t).toContain('worktree clean: yes');
   });
 });
+
+describe('builders rerun a red on main in the same job', () => {
+  it('requires the same spec on main in the same router job with both e2e ran on lines', () => {
+    const t = readFileSync('.claude/agents/wp-implementer.md', 'utf8');
+    expect(t).toContain('rerun that same spec on main in the same router job');
+    expect(t).toContain('copy both `e2e ran on:` lines');
+  });
+});
