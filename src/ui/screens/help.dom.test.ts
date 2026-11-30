@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { setBindings, DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
@@ -17,14 +15,19 @@ afterEach(() => {
 });
 
 describe('helpScreen (DOM)', () => {
-  it('lays the Jump to chips out as an even grid with the label on its own row', () => {
+  it('lays the Jump to chips out as an even grid with the label on its own row', async () => {
     const root = document.createElement('div');
     document.body.append(root);
     helpScreen().mount(root);
     const nav = root.querySelector('nav.helpJump');
     expect(nav?.classList.contains('helpJumpGrid')).toBe(true);
     expect(nav?.querySelectorAll('button.helpJumpBtn')).toHaveLength(6);
-    const css = readFileSync(resolve(process.cwd(), 'src/ui/styles/main/23-help-polish.css'), 'utf8');
+    // Dom tests run under Node; the specifier is a variable so the browser tsconfig never needs @types/node.
+    const fsSpecifier = 'node:fs';
+    const { readFileSync } = (await import(/* @vite-ignore */ fsSpecifier)) as {
+      readFileSync: (path: string, encoding: 'utf8') => string;
+    };
+    const css = readFileSync('src/ui/styles/main/23-help-polish.css', 'utf8');
     expect(css).toMatch(/\.helpJump\.helpJumpGrid \{\s*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
     expect(css).toMatch(/\.helpJumpGrid > \.helpJumpLabel \{\s*grid-column: 1 \/ -1;/);
   });
