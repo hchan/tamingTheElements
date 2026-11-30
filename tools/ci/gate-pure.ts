@@ -184,9 +184,13 @@ export type GateSummary = {
 
 /** First line of a step's output tail that looks like a cause (error, FAIL, assertion), trimmed; '' when none. */
 export function firstErrorLine(tail: string): string {
-  for (const raw of tail.split('\n')) {
+  const lines = tail.split('\n');
+  for (const [i, raw] of lines.entries()) {
     const l = raw.trim();
-    if (/\b(?:error|FAIL|AssertionError|ERR_|Cannot find)\b/.test(l)) return l.slice(0, 200);
+    if (!/\b(?:error|FAIL|FAILED|AssertionError|ERR_|Cannot find)\b/.test(l)) continue;
+    // a bare `<step> FAILED:` header (size:check) carries its cause on the next line
+    const next = l.endsWith('FAILED:') ? (lines.slice(i + 1).find((x) => x.trim() !== '') ?? '').trim() : '';
+    return (next ? `${l} ${next}` : l).slice(0, 200);
   }
   return '';
 }
