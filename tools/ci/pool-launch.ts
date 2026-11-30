@@ -7,6 +7,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { NO_LAPTOP_GATES_FLAG } from './merge-queue-pure';
 import { parseArgs, type Parsed } from './pool-check';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply@${'anthropic'}.com>`; // built so the host-literal scan does not read it as user@host
@@ -16,7 +17,7 @@ export function checkArgs(argv: readonly string[]): string[] {
   return [...argv.filter((a) => a !== '--claim'), '--claim'];
 }
 
-export function briefSkeleton(p: Parsed, worktree: string): string {
+export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false): string {
   const { slug, files, shared, sim } = p.brief;
   return [
     `# Brief: ${slug}`,
@@ -26,7 +27,9 @@ export function briefSkeleton(p: Parsed, worktree: string): string {
     `Files: ${files.join(', ') || '<fill in>'}${shared.length ? ` (shared: ${shared.join(', ')})` : ''}`,
     `Sim: ${sim ? 'yes' : p.simNo ? 'no' : 'unspecified'}`,
     'Tests: <a test that fails without the change>',
-    'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
+    noLaptopGates
+      ? 'Acceptance (no-laptop-gates switch on): run only your touched unit tests (`corepack pnpm exec vitest run <file>`), eslint and tsc on touched files. Do NOT run gate:fast, gate:commit or check:builder; the PC runs the checks. Move the idea file to ideas/done/ with status: done.'
+      : 'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
     'Report: ONE final report only (branch, sha, results, follow-ups as idea files).',
@@ -51,7 +54,7 @@ function main(): number {
     execFileSync('git', ['branch', '-D', p.brief.slug], { cwd: root, stdio: 'inherit' });
     return code;
   }
-  console.log(briefSkeleton(p, wt));
+  console.log(briefSkeleton(p, wt, existsSync(join(root, NO_LAPTOP_GATES_FLAG))));
   return 0;
 }
 

@@ -50,7 +50,9 @@ export async function withMergeLockAsync<T>(opts: GateLockOptions, cmd: string, 
 
 export const OPTIMISTIC_FLAG = '.claude/optimistic-merge.on';
 
-export type PostMergeMode = { mode: 'optimistic' | 'full'; reason: string };
+export const NO_LAPTOP_GATES_FLAG = '.claude/no-laptop-gates.on';
+
+export type PostMergeMode = { mode: 'optimistic' | 'full' | 'skip'; reason: string };
 
 /** Reads the PC gate freeze from `<git-common-dir>/tte-gate/pc-gate-status.json`; a missing or unreadable file means not frozen. */
 export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): boolean {
@@ -63,13 +65,16 @@ export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p)
 }
 
 /** Optimistic mode (plan S13; owner 2026-11-28: gate:fast dropped everywhere): with the opt-in flag every merge gets the cheap check, including risky paths, `--fix` and PC-freeze merges. The risk lane is information only; the nightly gate:commit is the full check. */
-export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[] }): PostMergeMode {
+export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[]; noLaptopGates?: boolean }): PostMergeMode {
+  if (i.noLaptopGates) return { mode: 'skip', reason: 'no-laptop-gates switch on: only the conflict-marker scan runs; the PC runs the checks' };
   if (!i.flagOn) return { mode: 'full', reason: 'optimistic mode off' };
   const v = classify(i.changed);
   const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
   const lane = v.risk === 'risky' ? `risk lane (info only): ${v.reason}` : v.reason;
   return { mode: 'optimistic', reason: [...extra, lane].join('; ') };
 }
+
+export const noLaptopGatesOn = (repoRoot: string): boolean => existsSync(join(repoRoot, NO_LAPTOP_GATES_FLAG));
 
 export const flagExists = (repoRoot: string): boolean => existsSync(join(repoRoot, OPTIMISTIC_FLAG));
 

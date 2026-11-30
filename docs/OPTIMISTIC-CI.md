@@ -16,6 +16,7 @@ and the pre-push hook stays. A buggy local main costs at most one day without a 
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
 | 4 | `.claude/agent-pool.on` | Stop hook keeps 10 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
+| - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge cheap check (typecheck, depcruise, eslint) and keeps the conflict-marker scan and the deleted-tests refusal; `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
 
 Enable one step per day and compare the metrics before the next. Rollback rule: if nights pushed drops below 5 of 7, or Mac load median
 rises, remove the newest switch first. Removing a file takes effect on the next call.
