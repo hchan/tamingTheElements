@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseArgs } from '../../tools/ci/merge-queue';
+import { parseArgs, worktreeBusy } from '../../tools/ci/merge-queue';
 import { cleanupPlan } from '../../tools/ci/merge-queue-pure';
 
 const base = { keepWorktree: false, path: '/r/.claude/worktrees/b', cwd: '/r', statusLines: [] as string[] };
@@ -14,6 +14,16 @@ describe('merge:queue removes the merged worktree by default', () => {
     expect(cleanupPlan({ ...base, keepWorktree: true }).action).toBe('keep');
     expect(cleanupPlan({ ...base, path: undefined }).action).toBe('keep');
     expect(cleanupPlan({ ...base, path: '/r' }).action).toBe('keep');
+  });
+  it('keeps a busy worktree (gate running) but still removes an idle one', () => {
+    expect(cleanupPlan({ ...base, busy: true })).toEqual({ action: 'keep', reason: 'gate running' });
+    expect(cleanupPlan({ ...base, busy: false }).action).toBe('remove');
+  });
+  it('detects a process cwd inside the worktree from lsof output', () => {
+    const out = 'p1\nn/r/.claude/worktrees/b/src\np2\nn/r/.claude/worktrees/bb\n';
+    expect(worktreeBusy('/r/.claude/worktrees/b', () => out)).toBe(true);
+    expect(worktreeBusy('/r/.claude/worktrees/c', () => out)).toBe(false);
+    expect(worktreeBusy('/r/.claude/worktrees/bb', () => 'n/r/.claude/worktrees/b\n')).toBe(false);
   });
   it('parses --keep-worktree', () => {
     expect(parseArgs(['b', 's'])).toMatchObject({ keepWorktree: false });

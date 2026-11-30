@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSyn
 import { loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { alreadyMerged, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -300,12 +300,18 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
 
 if (process.argv[1]?.endsWith('merge-queue.ts')) void main().then((c) => process.exit(c));
 
+/** True when some process (a builder's gate/vitest) has its cwd inside `path`. Injectable runner for tests; lsof failure means not busy. */
+export function worktreeBusy(path: string, run: () => string = () => spawnSync('lsof', ['-d', 'cwd', '-Fn'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).stdout ?? ''): boolean {
+  return busyFromLsof(run(), path);
+}
+
 /** Removes the merged branch's worktree per cleanupPlan; returns the one outcome line. Never uses -D and never stashes. */
 function removeBranchWorktree(args: Args, common: string): string {
   const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));
   const path = wt?.match(/^worktree (.+)$/m)?.[1];
   const statusLines = path ? spawnSync('git', ['status', '--porcelain'], { cwd: path, encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
-  const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines });
+  const busy = path ? worktreeBusy(path) : false;
+  const plan = cleanupPlan({ keepWorktree: args.keepWorktree, path, cwd: process.cwd(), statusLines, busy });
   if (plan.action === 'keep' || !path) return `kept ${path ?? args.branch} (${plan.reason})`;
   let archived = '';
   if (plan.archiveUntracked) {
