@@ -364,3 +364,25 @@ export function prepReasonLines(blockers: readonly string[]): string[] {
 export function appendHistory(lines: readonly string[], s: NightlyStatus): string[] {
   return [...lines, JSON.stringify(s)].slice(-HISTORY_MAX);
 }
+
+export interface VerdictInput {
+  /** Newest full run with no new reds (green or known-red only); undefined when none is recorded. */
+  readonly greenSha?: string;
+  /** `git merge-base --is-ancestor origin/main <greenSha>`: the green run is newer than origin/main (a plain fast-forward). */
+  readonly originIsAncestor?: boolean;
+  /** `git merge-base --is-ancestor <greenSha> origin/main`: the green run is already contained in origin/main. */
+  readonly greenInOrigin?: boolean;
+  /** `git rev-list --count origin/main..main`; undefined when unknown. */
+  readonly ahead?: number;
+}
+
+/** The one line `pnpm nightly:status` prints first: last green full run, newer than origin/main or not, commits ahead, and the push blocker in words. */
+export function verdictLine(i: VerdictInput): string {
+  const ahead = i.ahead === undefined ? 'unknown number of' : String(i.ahead);
+  if (!i.greenSha) return `verdict: no green full run recorded; main is ${ahead} commits ahead of origin/main; blocker: need a green full run before anything can be pushed`;
+  const g = i.greenSha.slice(0, 7);
+  const head = `verdict: last green full run ${g}`;
+  if (i.originIsAncestor && !i.greenInOrigin) return `${head} is newer than origin/main; main is ${ahead} commits ahead; blocker: none, the push of ${g} can fast-forward origin/main`;
+  if (i.greenInOrigin) return `${head} is not newer than origin/main (already contained in it); main is ${ahead} commits ahead; blocker: last green ${g} is older than origin/main; need a green full run on a newer commit`;
+  return `${head} is not newer than origin/main (diverged); main is ${ahead} commits ahead; blocker: origin/main is not an ancestor of ${g}; need a green full run on a commit that contains origin/main`;
+}
