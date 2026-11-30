@@ -179,6 +179,7 @@ function howToFight(b: Bindings = getBindings()): HTMLElement {
   const bar = el('ul', 'helpBar');
   for (const k of actionBarKeys(b)) {
     const li = el('li');
+    if (k.alt !== undefined) li.append(keyChip(k.alt), ' / ');
     li.append(keyChip(k.key));
     const w = KEY_WORDS[k.key];
     if (w) li.append(el('span', 'srOnly', ` (${w})`));
