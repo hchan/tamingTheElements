@@ -63,24 +63,31 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(2);
     expect(runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: missing }).status).toBe(0);
   });
-  it('counts only wp-implementer builders, not small-planner or reviewer agents', () => {
+  it('does not count planners, reviewers or other non-builder agents; unknown, missing or malformed meta counts', () => {
     const root = makeRoot([]);
     const tasks = join(root, 'proj', 's1', 'tasks');
     mkdirSync(tasks, { recursive: true });
-    const add = (id: string, type: string) => {
+    const add = (id: string, meta: string | null) => {
       const jsonl = join(root, `agent-${id}.jsonl`);
       writeFileSync(jsonl, 'x');
-      writeFileSync(join(root, `agent-${id}.meta.json`), JSON.stringify({ agentType: type }));
+      if (meta !== null) writeFileSync(join(root, `agent-${id}.meta.json`), meta);
       symlinkSync(jsonl, join(tasks, `a${id}.output`));
     };
-    add('b1', 'wp-implementer');
-    add('p1', 'small-planner');
-    add('p2', 'small-planner');
-    add('r1', 'code-reviewer');
-    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' }).status).toBe(0);
-    const two = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' });
-    expect(two.status).toBe(2);
-    expect(two.stderr).toContain('~1 of 2');
+    const ty = (x: string) => JSON.stringify({ agentType: x });
+    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'code-reviewer', 'docs-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
+    const count = (target: number) => runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: String(target) });
+    expect(count(1)).toMatchObject({ status: 2 });
+    expect(count(1).stderr).toContain('~0 of 1');
+    add('b1', ty('wp-implementer'));
+    add('b2', ty('general-purpose'));
+    add('b3', null);
+    add('b4', '');
+    add('b5', 'not json');
+    add('b6', '{"other":1}');
+    expect(count(6).status).toBe(0);
+    const seven = count(7);
+    expect(seven.status).toBe(2);
+    expect(seven.stderr).toContain('~6 of 7');
   });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
