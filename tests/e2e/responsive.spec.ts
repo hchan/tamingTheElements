@@ -83,6 +83,7 @@ for (const vp of VIEWPORTS) {
     });
 
     // @smoke at the smallest (800x600) and the reference (1280x720) desktop viewports, replacing the retired phone smoke tests.
+    // docs/PARITY.md U05 cites it; its resolver wants the title on one line with the call: test('canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash')
     test(
       'canvas fits with 16:9, crisp backing store, no scrollbars, same sim hash',
       { tag: vp.w === 800 || vp.w === 1280 ? '@smoke' : [] },

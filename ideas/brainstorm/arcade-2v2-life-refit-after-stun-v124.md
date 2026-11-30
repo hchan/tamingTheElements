@@ -1,5 +1,5 @@
 ---
-status: brainstorm
+status: idea
 size: S
 sim: yes
 ---
