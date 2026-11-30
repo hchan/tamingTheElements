@@ -53,4 +53,18 @@ describe('gate:commit call site', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('gate:push refuses too, and warns under the opt-out', async () => {
+    const dir = staleRepo();
+    try {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      expect(await main(['push'], {}, dir)).toBe(EXIT_GATE_STALE_BASE);
+      expect(log.mock.calls.flat().join('\n')).toContain('gate:push: base is');
+      log.mockClear();
+      await main(['push'], { [ALLOW_STALE_ENV]: '1' }, dir).catch(() => 0);
+      expect(log.mock.calls.flat().join('\n')).toMatch(/WARNING gate:push: base is/);
+      log.mockRestore();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
