@@ -34,6 +34,20 @@ describe('Arcade setup crowd-control flag', () => {
   });
 });
 
+describe('Arcade Versus handicap', () => {
+  it('maps the pick to setup.difficulty and scales Player 1 life in the sim', () => {
+    expect(arcadeSetup(pick, 1).difficulty).toBe(1);
+    expect(parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'bogus' }).handicap).toBeUndefined();
+    const up = parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'player-up' });
+    const down = parsePick({ player: 'sindarosa', enemy: 'pax', level: 'normal', handicap: 'enemy-up' });
+    expect(arcadeSetup(up, 1).difficulty).toBeLessThan(1);
+    expect(arcadeSetup(down, 1).difficulty).toBeGreaterThan(1);
+    const hp = (p: ArcadePick): number => createMatch(arcadeSetup(p, 1)).state.hp[0] ?? 0;
+    expect(hp(up)).toBeGreaterThan(hp(pick));
+    expect(hp(down)).toBeLessThan(hp(pick));
+  });
+});
+
 describe('Arcade Versus setup', () => {
   it('offers the 12 legacy races plus any released roster24 hero (no void characters) and defaults to Sindarosa vs Fiara, AI Normal', () => {
     expect(ARCADE_RACES).toHaveLength(12 + RELEASED_ROSTER24.size);
