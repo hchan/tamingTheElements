@@ -158,6 +158,13 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
     return 2;
   }
   if (isPassthrough(env)) return run(cmd, env);
+  if (env['TTE_CPU_SLOT_NO_DOCS_ONLY'] !== '1') {
+    const d = await import('./gate-docs-only');
+    if (d.wantsDocsOnlyPath(cmd, process.cwd())) {
+      process.stderr.write(d.DOCS_ONLY_REASON + '\n');
+      return run(cmd, { ...env, [d.DOCS_ONLY_ENV]: '1' });
+    }
+  }
   let root = env['TTE_CPU_LOCK_ROOT'];
   if (!root) {
     const g = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { encoding: 'utf8' });
