@@ -3,6 +3,9 @@
   "defaultTier": "P1",
   "files": {
     "damage-number-shot.spec.ts": "P2",
+    "fx-rake-colour.spec.ts": "P2",
+    "picker-more-below-shot.spec.ts": "P2",
+    "tag-out-stinger-shot.spec.ts": "P2",
     "nykra-void-rim.spec.ts": "P2",
     "headless-fixed-tick-shots.spec.ts": "P2",
     "hit-debris-shot.spec.ts": "P2",
