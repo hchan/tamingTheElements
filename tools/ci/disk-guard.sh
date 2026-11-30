@@ -9,7 +9,7 @@
 # Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
 # checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
 # playwright-report, blob-report, dist) go; source, branches and commits stay.
-# Tiers 5 and 6 also drop <gitdir>/tte-e2e-build of those worktrees. Tier 1 runs `corepack pnpm worktree:prune --apply --max 25`
+# Tiers 5 and 6 also drop <gitdir>/tte-e2e-build of those worktrees. Tier 1 runs `corepack pnpm worktree:prune --apply --salvage --max 40 --min-age 120` in rounds (up to 8, until under 78% used or a round removes nothing)
 # when tools/dev/worktree-prune.ts exists and exits 0; otherwise (script missing or failing) the loop in tier1 runs as before.
 # Tier 7 (harder reclaim) is described above its body; threshold T7_GB (default T1_GB).
 # Tier 6: fetched e2e output in agent-* worktrees whose branch is an ancestor of main (git merge-base --is-ancestor) and
@@ -192,13 +192,28 @@ WTL=$(git -C "$REPO" worktree list --porcelain | awk '/^worktree /{p=$2} /^branc
 
 # --- tier 1: merged (or done-idea) worktrees, clean, idle, no process ---
 PRUNE_TS=$REPO/tools/dev/worktree-prune.ts
+PRUNE_ARGS="--apply --salvage --max 40 --min-age 120"  # salvage refs keep dirty/unmerged work; worktrees under 2 h old stay
+prune_goal() {  # the stop target: PRUNE_STOP_GB free (tests), else under DISK_GUARD_STOP (default 78) percent used
+  if [ -n "${PRUNE_STOP_GB:-}" ]; then [ "$(free_gb)" -ge "$PRUNE_STOP_GB" ]; else [ "$(used_pct)" -lt "${DISK_GUARD_STOP:-78}" ]; fi
+}
 tier1_prune() {  # the prune tool owns tier 1 when present; returns 0 only when it ran fine (else the old loop below runs)
   [ -f "$PRUNE_TS" ] || return 1
-  if [ "$MODE" != go ]; then echo "would: corepack pnpm worktree:prune --apply --max 25"; return 0; fi
-  local out rc; out=$(cd "$REPO" && corepack pnpm worktree:prune --apply --max 25 2>&1); rc=$?
-  if [ "$rc" = 0 ]; then echo "done: worktree:prune --apply --max 25"; printf '%s\n' "$out" | tail -n 5
-    [ -n "$(printf '%s' "$out" | grep -iE 'removed')" ] && printf x >> "$RMF"; return 0; fi
-  echo "FAILED: worktree:prune (exit $rc): $(printf '%s\n' "$out" | tail -n 1 | cut -c1-300); falling back to the loop"; return 1
+  if [ "$MODE" != go ]; then echo "would: corepack pnpm worktree:prune $PRUNE_ARGS (rounds, up to ${PRUNE_ROUNDS:-8})"; return 0; fi
+  local out rc round=0
+  while [ "$round" -lt "${PRUNE_ROUNDS:-8}" ]; do
+    round=$((round+1))
+    out=$(cd "$REPO" && corepack pnpm worktree:prune $PRUNE_ARGS 2>&1); rc=$?
+    if [ "$rc" != 0 ]; then
+      echo "FAILED: worktree:prune (exit $rc): $(printf '%s\n' "$out" | tail -n 1 | cut -c1-300); falling back to the loop"
+      [ "$round" -gt 1 ] && return 0; return 1
+    fi
+    echo "done: worktree:prune $PRUNE_ARGS (round $round)"; printf '%s\n' "$out" | tail -n 5
+    printf '%s\n' "$out" | grep -q '^removed ' || break  # a round that removes nothing ends the loop
+    printf x >> "$RMF"
+    git -C "$REPO" worktree prune 2>/dev/null
+    prune_goal && { echo "prune goal reached after round $round"; break; }
+  done
+  return 0
 }
 tier1() {
   echo "== tier 1: merged/clean/idle worktrees"

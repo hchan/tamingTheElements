@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -60,16 +60,45 @@ describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
       mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });
       writeFileSync(join(repo, 'tools', 'dev', 'worktree-prune.ts'), '');
       const merged2 = mk('wt-merged2', false);
-      expect(run('dry', {}, path)).toContain('would: corepack pnpm worktree:prune --apply --max 25');
+      expect(run('dry', {}, path)).toContain('would: corepack pnpm worktree:prune --apply --salvage --max 40');
       // script present, success: the tool is invoked with the flags and the loop is skipped
       const out1 = run('go', {}, path);
-      expect(out1).toContain('done: worktree:prune --apply --max 25');
-      expect(execFileSync('cat', [marker], { encoding: 'utf8' })).toContain('pnpm worktree:prune --apply --max 25');
+      expect(out1).toContain('done: worktree:prune --apply --salvage --max 40 --min-age 120');
+      expect(execFileSync('cat', [marker], { encoding: 'utf8' })).toContain('pnpm worktree:prune --apply --salvage --max 40 --min-age 120');
       expect(existsSync(merged2)).toBe(true);
       // script present, failing: falls back to the loop
       const out2 = run('go', { FAKE_RC: '3' }, path);
       expect(out2).toContain('FAILED: worktree:prune');
       expect(existsSync(merged2)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60000);
+
+  it('tier 1 loops worktree:prune until the free-space goal, a round that removes nothing, or the round cap', () => {
+    const { dir, repo, run } = setup();
+    try {
+      mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });
+      writeFileSync(join(repo, 'tools', 'dev', 'worktree-prune.ts'), '');
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      const marker = join(dir, 'calls.txt');
+      // fake prune: prints a removal each round; from round FREE_AT on it frees space (rewrites the free-space file)
+      writeFileSync(join(bin, 'corepack'),
+        `#!/bin/sh\necho x >> '${marker}'\nn=$(wc -l < '${marker}')\n[ "$n" -ge "\${FREE_AT:-99}" ] && echo 60 > '${join(dir, 'free.txt')}'\n[ "\${EMPTY:-0}" = 1 ] || echo "removed /x/$n"\nexit 0\n`);
+      chmodSync(join(bin, 'corepack'), 0o755);
+      const path = `${bin}:${process.env.PATH ?? ''}`;
+      const calls = (): number => (existsSync(marker) ? readFileSync(marker, 'utf8').trim().split('\n').length : 0);
+      const reset = (): void => { rmSync(marker, { force: true }); };
+      const base = { PRUNE_STOP_GB: '50', PRUNE_ROUNDS: '4' };
+      run('go', { ...base }, path); // never reaches the goal: stops at the round cap
+      expect(calls()).toBe(4);
+      reset();
+      run('go', { ...base, FREE_AT: '2' }, path); // goal reached in round 2
+      expect(calls()).toBe(2);
+      reset();
+      run('go', { ...base, EMPTY: '1' }, path); // nothing removed: one round
+      expect(calls()).toBe(1);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

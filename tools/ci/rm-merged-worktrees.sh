@@ -14,7 +14,7 @@ cd "$REPO" || exit 1
 ONLY_LOCKED=
 if [ -f tools/dev/worktree-prune.ts ] && [ -x node_modules/.bin/tsx ] && command -v corepack >/dev/null 2>&1; then
   if [ -n "$APPLY" ]; then
-    corepack pnpm --dir "$REPO" worktree:prune --apply --max 25 && ONLY_LOCKED=1
+    corepack pnpm --dir "$REPO" worktree:prune --apply --salvage --max 40 --min-age 120 && ONLY_LOCKED=1
   else
     corepack pnpm --dir "$REPO" worktree:prune && ONLY_LOCKED=1
   fi
