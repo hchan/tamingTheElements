@@ -118,7 +118,7 @@ const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN
 
 async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const rawId = s.rawId;
-  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
   let rc: number | undefined;
   try {
     rc = await d.queue.poll(rawId);
@@ -147,11 +147,11 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, updatedAt: d.now().toISOString() };
+  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, updatedAt: d.now().toISOString() };
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
-  const stamp = (n: PcGateStatus, extra: Partial<StoredStatus> = {}): StoredStatus => ({ ...n, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
+  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
     return stamp(finish(s, { now: d.now(), sha, rc }));
@@ -255,7 +255,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         } catch (e) {
           d.out(`pc-gate: cancel failed (${errText(e)})\n`);
         }
-        s = { ...expireStale(s, d.now()), rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        s = { ...expireStale(s, d.now()), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
