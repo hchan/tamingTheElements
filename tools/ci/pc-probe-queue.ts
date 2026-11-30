@@ -22,12 +22,21 @@ export function formatQueue(lanes: QueueStatus | undefined): string {
   return `router queue busy (${String(queued)} queued, holder ${holders.length ? holders.join('+') : 'none'})`;
 }
 
-/** Best effort: undefined when the queue cannot be read (the probe line then stays as it was). */
-export async function readQueue(client: { laneStatus(): Promise<QueueStatus> } | undefined): Promise<QueueStatus | undefined> {
+/** Limit of the optional queue read: it runs after the verdict, so a hung ssh there must never hang pc:probe. */
+export const QUEUE_READ_MS = 10_000;
+
+/** Best effort: undefined when the queue cannot be read or does not answer within `ms` (the probe line then stays as it was). */
+export async function readQueue(client: { laneStatus(): Promise<QueueStatus> } | undefined, ms: number = QUEUE_READ_MS): Promise<QueueStatus | undefined> {
   if (!client) return undefined;
+  let timer: NodeJS.Timeout | undefined;
   try {
-    return await client.laneStatus();
+    const limit = new Promise<undefined>((res) => {
+      timer = setTimeout(() => res(undefined), ms);
+    });
+    return await Promise.race([client.laneStatus(), limit]);
   } catch {
     return undefined;
+  } finally {
+    clearTimeout(timer);
   }
 }

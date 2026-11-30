@@ -14,4 +14,9 @@ describe('pc:probe router queue clause', () => {
     expect(formatQueue({ gpu: { running: [{ owner: 'x' }] } })).toBe('');
     expect(await readQueue({ laneStatus: () => Promise.reject(new Error('ssh')) })).toBeUndefined();
   });
+
+  it('gives up on a queue read that never answers (pc:probe must not hang)', async () => {
+    const never = new Promise<never>(() => undefined);
+    expect(await readQueue({ laneStatus: () => never }, 30)).toBeUndefined();
+  });
 });
