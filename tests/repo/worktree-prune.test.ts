@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { harvestIdeas, lastReflogEntryMs, queuedBranches, splitStatus } from '../../tools/dev/worktree-classify';
+import { selectExpired } from '../../tools/dev/worktree-salvage-expire';
 import { parseArgs, parseWorktreeList, run, type PruneOptions } from '../../tools/dev/worktree-prune';
 
 const base = join(process.cwd(), '.scratch');
@@ -209,5 +210,39 @@ describe('worktree-prune pure helpers', () => {
     expect(splitStatus(' M a.txt\n?? b.txt\n')).toEqual({ tracked: ['a.txt'], untracked: ['b.txt'] });
     expect([...queuedBranches('- [ ] one | x\n- [x] two | y\n')]).toEqual(['one']);
     expect(harvestIdeas(['ideas/a.md', 'ideas/b.md', 'src/c.md'], (p) => p === 'ideas/a.md')).toEqual(['ideas/b.md']);
+  });
+});
+
+describe('--expire-salvage', () => {
+  const salvageAt = (name: string, daysAgo: number): void => {
+    const when = `${String(Math.floor((Date.now() - daysAgo * 86_400_000) / 1000))} +0000`;
+    const tree = g(repo, 'rev-parse', 'HEAD^{tree}').trim();
+    const env = { ...process.env, GIT_COMMITTER_DATE: when, GIT_AUTHOR_DATE: when };
+    const c = execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', tree, '-m', `salvage ${name}`], { cwd: repo, env, encoding: 'utf8' }).trim();
+    g(repo, 'update-ref', `refs/salvage/${name}`, c);
+  };
+  const refs = (): string[] => g(repo, 'for-each-ref', '--format=%(refname)').split('\n').filter(Boolean);
+
+  it('selectExpired picks only old refs/salvage entries', () => {
+    const now = 100 * 86_400_000;
+    const mk = (ref: string, d: number) => ({ ref, commitMs: now - d * 86_400_000, subject: '' });
+    const got = selectExpired([mk('refs/salvage/a', 20), mk('refs/salvage/b', 3), mk('refs/heads/c', 90)], now, 14);
+    expect(got.map((r) => r.ref)).toEqual(['refs/salvage/a']);
+  });
+
+  it('dry run lists, --apply deletes only old salvage refs and leaves other refs', () => {
+    salvageAt('old', 30);
+    salvageAt('new', 1);
+    g(repo, 'branch', 'keepme');
+    expect(parseArgs(['--expire-salvage']).expireSalvage).toBe(14);
+    expect(parseArgs(['--expire-salvage', '3', '--apply']).expireSalvage).toBe(3);
+    go({ expireSalvage: 14 });
+    expect(lines.join('\n')).toMatch(/would delete refs\/salvage\/old .*salvage old/);
+    expect(refs()).toContain('refs/salvage/old');
+    lines = [];
+    go({ expireSalvage: 14, apply: true });
+    expect(refs()).not.toContain('refs/salvage/old');
+    expect(refs()).toContain('refs/salvage/new');
+    expect(refs()).toContain('refs/heads/keepme');
   });
 });

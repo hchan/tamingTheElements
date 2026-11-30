@@ -8,11 +8,13 @@
  * Dirty worktrees are saved first to refs/salvage/<name> (temporary GIT_INDEX_FILE + write-tree/commit-tree/update-ref,
  * never `git stash`). Untracked-only worktrees are salvaged automatically; tracked edits need --salvage. Branch refs of
  * unmerged work always stay; only ancestor-merged branches are deleted (`branch -d`). Never touches ~/claudetmp.
+ * `--expire-salvage [days]` (default 14) instead lists refs/salvage older than N days and deletes them only with --apply.
  */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { DEFAULT_SALVAGE_DAYS, expireSalvage } from './worktree-salvage-expire';
 import {
   DEFAULT_MIN_AGE_MIN, LARGE_UNTRACKED_BYTES, MB, classify, harvestIdeas, lastReflogEntryMs, queuedBranches,
   reflogHasNoCommits, splitStatus, totalsByClass, type PruneFacts, type Verdict,
@@ -36,6 +38,8 @@ export interface PruneOptions {
   max: number;
   salvage: boolean;
   classes: boolean;
+  /** Expire-only mode: refs/salvage older than this many days. */
+  expireSalvage?: number;
 }
 
 export interface PruneEnv {
@@ -84,7 +88,10 @@ export function parseArgs(argv: string[]): PruneOptions {
     if (a === '--apply') o.apply = true;
     else if (a === '--salvage') o.salvage = true;
     else if (a === '--classes') o.classes = true;
-    else if (a === '--min-age') o.minAge = num('--min-age', argv[++i]);
+    else if (a === '--expire-salvage') {
+      const nx = argv[i + 1];
+      if (nx !== undefined && !nx.startsWith('--')) { o.expireSalvage = num('--expire-salvage', nx); i++; } else o.expireSalvage = DEFAULT_SALVAGE_DAYS;
+    } else if (a === '--min-age') o.minAge = num('--min-age', argv[++i]);
     else if (a === '--max') o.max = num('--max', argv[++i]);
     else throw new Error(`Unknown argument: ${a}`);
   }
@@ -263,6 +270,10 @@ function harvestFromRefs(repo: string): string[] {
 
 export function run(opt: PruneOptions, env: PruneEnv): { rows: Row[]; removed: string[] } {
   const { log } = env;
+  if (opt.expireSalvage !== undefined) {
+    expireSalvage(env.repo, opt.expireSalvage, env.nowMs, opt.apply, log);
+    return { rows: [], removed: [] };
+  }
   const list = parseWorktreeList(git(['worktree', 'list', '--porcelain'], env.repo));
   const common = resolve(env.repo, git(['rev-parse', '--git-common-dir'], env.repo).trim());
   const queueFile = env.queueFile ?? join(common, 'tte-gate', 'coord', 'queue.md');
