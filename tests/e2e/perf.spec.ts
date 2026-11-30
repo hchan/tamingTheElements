@@ -2,6 +2,7 @@
 // generous (SwiftShader is software rendering, CI machines are shared) so these catch only order-of-magnitude regressions.
 import { expect, test } from '@playwright/test';
 import { bestWindow } from './support/frame-stats';
+import { waitFor } from './support/wait';
 
 const READY = 'window.__TTE__ && window.__TTE__.ready === true';
 const ARENA_READY = `window.__TTE__ && window.__TTE__.scene === 'Arena' && !!window.__TTE__.arena`;
@@ -52,7 +53,7 @@ const FRAME_PROBE = (frames: number, budgetMs: number): string => `new Promise((
 test('stepped battle frame time under SwiftShader stays within a very generous bound', async ({ page }, testInfo) => {
   await page.goto('/?ff=arenaDemo&manual=1');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'demo arena scene is up', ARENA_READY);
   // Warm up shader compilation and texture upload so they do not count as frame time.
   await page.evaluate(`window.__TTE__.arena.step(30)`);
 
@@ -83,7 +84,7 @@ test('menu loads without Phaser: time to interactive and transferred bytes', asy
   page.on('response', (r) => urls.push(r.url()));
 
   await page.goto('/');
-  await page.waitForFunction(READY);
+  await waitFor(page, 'test hook ready', READY);
   await page.locator('#menu').waitFor({ state: 'visible' });
 
   const timing = await page.evaluate<{ tti: number; transferred: number; resources: string[] }>(`(() => {
