@@ -35,7 +35,7 @@ describe('portrait atlas frames', () => {
   });
 
   it('fails when one frame key is deleted from a copy of the atlas', () => {
-    const copy = structuredClone(manifest) as { sheets: { sprite: string; rows: { key: string }[] }[] };
+    const copy = structuredClone(manifest) as unknown as { sheets: { sprite: string; rows: { key: string }[] }[] };
     const sheet = copy.sheets.find((s) => s.sprite === 'pax');
     if (!sheet) throw new Error('pax sheet missing');
     sheet.rows = sheet.rows.filter((r) => r.key !== 'cast/NE');
