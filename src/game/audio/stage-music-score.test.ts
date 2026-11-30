@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   MUSIC_ELEMENTS,
+  type MusicNote,
   SCORES,
   STEPS_PER_BAR,
   loopMs,
@@ -25,7 +26,7 @@ describe('stage music score', () => {
   });
 
   it('no two elements share scale and tempo', () => {
-    const keys = MUSIC_ELEMENTS.map((e) => `${SCORES[e].bpm}|${SCORES[e].scale.join(',')}`);
+    const keys = MUSIC_ELEMENTS.map((e) => `${String(SCORES[e].bpm)}|${SCORES[e].scale.join(',')}`);
     expect(new Set(keys).size).toBe(MUSIC_ELEMENTS.length);
   });
 
@@ -72,7 +73,7 @@ describe('stage music score', () => {
 
   it('first note of each element is a bass root at ms 0', () => {
     for (const e of MUSIC_ELEMENTS) {
-      const n = stepsFor(e, 0, 1)[0]!;
+      const n = stepsFor(e, 0, 1)[0] as MusicNote;
       expect(n).toMatchObject({ voice: 'bass', startMs: 0, midi: SCORES[e].rootMidi });
     }
   });

@@ -107,7 +107,7 @@ export const MUSIC_ELEMENTS: readonly MusicElement[] = ['fire', 'water', 'air', 
 function degreeToMidi(score: Score, degree: number): number {
   const n = score.scale.length;
   const oct = Math.floor(degree / n);
-  return score.rootMidi + oct * 12 + score.scale[degree - oct * n]!;
+  return score.rootMidi + oct * 12 + (score.scale[degree - oct * n] as number);
 }
 
 /** Steps in one full loop of the score. */
@@ -145,7 +145,7 @@ export function stepsFor(element: MusicElement, fromMs: number, toMs: number): M
     const pos = step % len;
     const bar = Math.floor(pos / STEPS_PER_BAR);
     const col = pos % STEPS_PER_BAR;
-    const bd = score.bass[bar]![col]!;
+    const bd = (score.bass[bar] as readonly number[])[col] as number;
     if (bd !== R) {
       out.push({
         voice: 'bass',
@@ -154,11 +154,11 @@ export function stepsFor(element: MusicElement, fromMs: number, toMs: number): M
         midi: degreeToMidi(score, bd),
       });
     }
-    const pd = score.pad[bar]![col]!;
+    const pd = (score.pad[bar] as readonly number[])[col] as number;
     if (pd !== R) {
       // Pads ring until the next pad note or the bar end, whichever is first.
       let span = 1;
-      while (col + span < STEPS_PER_BAR && score.pad[bar]![col + span] === R) span++;
+      while (col + span < STEPS_PER_BAR && (score.pad[bar] as readonly number[])[col + span] === R) span++;
       out.push({
         voice: 'pad',
         startMs: start,

@@ -37,7 +37,9 @@ function fakeScene() {
     scene,
     g,
     made: () => made,
-    emit: (e: string) => [...(handlers.get(e) ?? [])].forEach((h) => h()),
+    emit: (e: string) => {
+      for (const h of handlers.get(e) ?? []) h();
+    },
     count: (e: string) => (handlers.get(e) ?? []).length,
   };
 }

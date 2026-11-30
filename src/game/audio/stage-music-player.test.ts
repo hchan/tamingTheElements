@@ -56,7 +56,7 @@ function fake(): { ctx: MusicContext & { currentTime: number }; recs: Rec[]; end
       return o as unknown as ReturnType<MusicContext['createOscillator']>;
     },
   };
-  return { ctx: ctx as unknown as MusicContext & { currentTime: number }, recs, ends };
+  return { ctx: ctx, recs, ends };
 }
 
 function host(ctx: MusicContext, o: { muted?: boolean; unlocked?: boolean } = {}): MusicHost & { muted: boolean } {
@@ -81,10 +81,11 @@ describe('StageMusicPlayer', () => {
     const want = stepsFor('fire', 0, len);
     expect(recs).toHaveLength(want.length);
     want.forEach((n, i) => {
-      expect(recs[i]!.start).toBeCloseTo(n.startMs / 1000, 9);
-      expect(recs[i]!.stop).toBeCloseTo((n.startMs + n.durMs) / 1000, 9);
-      expect(recs[i]!.hz).toBe(midiHz(n.midi));
-      expect(recs[i]!.type).toBe(n.voice === 'bass' ? 'triangle' : 'sine');
+      const r = recs[i] as (typeof recs)[number];
+      expect(r.start).toBeCloseTo(n.startMs / 1000, 9);
+      expect(r.stop).toBeCloseTo((n.startMs + n.durMs) / 1000, 9);
+      expect(r.hz).toBe(midiHz(n.midi));
+      expect(r.type).toBe(n.voice === 'bass' ? 'triangle' : 'sine');
     });
     expect(midiHz(69)).toBe(440);
   });
@@ -93,7 +94,7 @@ describe('StageMusicPlayer', () => {
     const { ctx, recs } = fake();
     const p = new StageMusicPlayer(host(ctx), 'water');
     run(p, ctx, 3000);
-    const starts = recs.map((r) => `${r.start}/${r.hz}`);
+    const starts = recs.map((r) => `${String(r.start)}/${String(r.hz)}`);
     expect(new Set(starts).size).toBe(starts.length);
   });
 
