@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classedCandidates } from '../../tools/ci/pool-check';
-import { scoutBriefProblems } from '../../tools/ci/scout-brief-check';
+import { classLines, classifySlugs, scoutBriefProblems } from '../../tools/ci/scout-brief-check';
 
 describe('scout brief check', () => {
   it('flags slugs without a pool:check result', () => {
@@ -13,6 +13,22 @@ describe('scout brief check', () => {
     expect(scoutBriefProblems('- a-b pool:check exit 0')).toEqual([]);
     expect(scoutBriefProblems('- a-b pool:check exit 11')).toEqual(['a-b: exit 11 but not marked dropped/blocked']);
     expect(scoutBriefProblems('- a-b pool:check exit 10 dropped')).toEqual([]);
+    expect(scoutBriefProblems('- a-b pool:check exit 13')).toEqual(['a-b: exit 13 but not marked dropped/blocked']);
+    expect(scoutBriefProblems('- a-b pool:check exit 13 dropped')).toEqual([]);
+  });
+});
+
+describe('scout prefilter via pool verdict', () => {
+  const verdicts: Record<string, { code: number; reason?: string }> = {
+    done: { code: 10, reason: 'ideas/done file exists' },
+    noidea: { code: 13, reason: 'no idea file' },
+    mention: { code: 10, reason: 'merge on main (shipped): abc Merge foo (mention)' },
+    fresh: { code: 0 },
+  };
+  const cs = classifySlugs(['done', 'noidea', 'mention', 'fresh'], (s) => verdicts[s] as { code: number });
+  it('drops done and no-idea slugs, keeps launchable, verifies merge-only exit 10', () => {
+    expect(cs.map((c) => [c.slug, c.kind])).toEqual([['done', 'drop'], ['noidea', 'drop'], ['mention', 'verify'], ['fresh', 'keep']]);
+    expect(classLines(cs)).toEqual(['DROP done: ideas/done file exists', 'DROP noidea: no idea file', 'VERIFY mention: merge on main (shipped): abc Merge foo (mention)']);
   });
 });
 

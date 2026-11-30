@@ -4,9 +4,10 @@
  * Line format: `- <slug> ... pool:check exit <N>` (then `dropped` or `blocked` for 10/11/12).
  * Usage: tsx tools/ci/scout-brief-check.ts <scout-output.md>  (exit 1 on problems)
  */
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
-const BLOCK_EXITS = new Set([10, 11, 12]);
+const BLOCK_EXITS = new Set([10, 11, 12, 13]);
 
 export function scoutBriefProblems(text: string): string[] {
   const out: string[] = [];
@@ -21,10 +22,51 @@ export function scoutBriefProblems(text: string): string[] {
   return out;
 }
 
+export interface PoolVerdict { code: number; reason?: string }
+export interface SlugClass { slug: string; kind: 'drop' | 'verify' | 'keep'; reason?: string }
+
+/** Slugs listed in scout output, in order, without duplicates. */
+export function scoutSlugs(text: string): string[] {
+  const seen = new Set<string>();
+  for (const line of text.split('\n')) {
+    const m = /^\s*[-*]\s+`?([a-z0-9][a-z0-9-]*)`?/.exec(line);
+    if (m) seen.add(m[1] as string);
+  }
+  return [...seen];
+}
+
+/**
+ * Prefilter through an injected pool:check verdict (never claims). Exit 13 (no idea file) and exit 10 with an
+ * `ideas/done` reason are DROP; any other exit 10 (a merge subject or probe that may only mention the slug) is VERIFY.
+ */
+export function classifySlugs(slugs: readonly string[], poolVerdict: (slug: string) => PoolVerdict): SlugClass[] {
+  return slugs.map((slug): SlugClass => {
+    const v = poolVerdict(slug);
+    const reason = v.reason ?? '';
+    if (v.code === 13) return { slug, kind: 'drop', reason: reason || 'no idea file' };
+    if (v.code === 10) return /^ideas\/done\b/.test(reason) ? { slug, kind: 'drop', reason } : { slug, kind: 'verify', reason };
+    return { slug, kind: 'keep' };
+  });
+}
+
+export const classLines = (cs: readonly SlugClass[]): string[] =>
+  cs.filter((c) => c.kind !== 'keep').map((c) => `${c.kind === 'drop' ? 'DROP' : 'VERIFY'} ${c.slug}: ${c.reason ?? ''}`);
+
+/** Real verdict: spawns `pool:check <slug> --sim no` (never --claim) and parses its JSON line. */
+export function spawnPoolVerdict(slug: string): PoolVerdict {
+  const r = spawnSync('corepack', ['pnpm', '--silent', 'pool:check', slug, '--sim', 'no'], { encoding: 'utf8' });
+  const line = r.stdout.split('\n').reverse().find((l) => l.trim().startsWith('{'));
+  let reason: string | undefined;
+  try { reason = line ? (JSON.parse(line) as { reason?: string }).reason : undefined; } catch { /* keep undefined */ }
+  return { code: r.status ?? 1, reason };
+}
+
 if (process.argv[1]?.endsWith('scout-brief-check.ts')) {
   const file = process.argv[2];
   if (!file) { console.error('usage: scout-brief-check.ts <file>'); process.exit(2); }
-  const problems = scoutBriefProblems(readFileSync(file, 'utf8'));
-  for (const p of problems) console.log(p);
-  process.exit(problems.length ? 1 : 0);
+  const text = readFileSync(file, 'utf8');
+  const problems = scoutBriefProblems(text);
+  const classes = classLines(classifySlugs(scoutSlugs(text), spawnPoolVerdict));
+  for (const p of [...problems, ...classes]) console.log(p);
+  process.exit(problems.length || classes.some((l) => l.startsWith('DROP')) ? 1 : 0);
 }
