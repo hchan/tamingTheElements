@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { SaveV1 } from '@core/menu-index';
+import type { SaveV2 } from '@core/menu-index';
 import type { UiFlags } from '../platform/flags';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
@@ -104,7 +104,7 @@ describe('results screen', () => {
     let failing = false;
     const store: SaveStore = {
       ...real,
-      save: (s) => (failing ? Promise.resolve({ ok: false, error: { kind: 'storage', message: 'disk full' } } as Result<SaveV1>) : real.save(s)),
+      save: (s) => (failing ? Promise.resolve({ ok: false, error: { kind: 'storage', message: 'disk full' } } as Result<SaveV2>) : real.save(s)),
     };
     const r = await pendingRig({}, { store });
     await real.save(r.save);

@@ -6,7 +6,8 @@ import { LEGACY_CHARACTERS } from '../data/characters';
 import { CHARACTER_TEXT } from '../data/text-ids';
 import type { IdSource } from '../rules/garrison';
 import { levelFromXp } from '../rules/progression';
-import type { GarrisonMemberV1, SaveV1 } from '../save/v1';
+import type { GarrisonMemberV1 } from '../save/v1';
+import type { SaveV2 } from '../save/v2';
 
 /** Highest chapter number; the tester cannot advance past it. */
 export const LAST_CHAPTER = 5;
@@ -23,7 +24,7 @@ export function xpForLevel(level: number): number {
 export type LevelEdit = { readonly by: number } | { readonly to: number };
 
 /** Sets one garrison hero's level (XP is set to the level's minimum); an out-of-range index returns the save unchanged. */
-export function levelHero(save: SaveV1, index: number, edit: LevelEdit): SaveV1 {
+export function levelHero(save: SaveV2, index: number, edit: LevelEdit): SaveV2 {
   const hero = save.garrison[index];
   if (hero === undefined) return save;
   const target = 'by' in edit ? levelFromXp(hero.experience) + edit.by : edit.to;
@@ -33,12 +34,12 @@ export function levelHero(save: SaveV1, index: number, edit: LevelEdit): SaveV1 
 }
 
 /** Next chapter, capped at the last one; a save that never started (chapter 0) starts at chapter 1. */
-export function advanceChapterCheat(save: SaveV1): SaveV1 {
+export function advanceChapterCheat(save: SaveV2): SaveV2 {
   return { ...save, chapter: Math.min(LAST_CHAPTER, Math.max(1, save.chapter + 1)) };
 }
 
 /** Adds one level-1 hero of every playable race the garrison lacks (the last boss is not a hero). */
-export function addEveryRace(save: SaveV1, now: number, ids: IdSource): SaveV1 {
+export function addEveryRace(save: SaveV2, now: number, ids: IdSource): SaveV2 {
   const have = new Set(save.garrison.map((g) => g.characterName));
   const added: GarrisonMemberV1[] = [];
   for (const c of LEGACY_CHARACTERS) {
@@ -54,7 +55,7 @@ export function addEveryRace(save: SaveV1, now: number, ids: IdSource): SaveV1 {
  * The full cheat garrison: one hero of every character, the last boss included, all at `level`. A hero of that name already in
  * the garrison is raised to `level`; missing ones are added. Heroes of other names are kept. Starts chapter 1 if needed.
  */
-export function fullGarrison(save: SaveV1, now: number, ids: IdSource, level = 15): SaveV1 {
+export function fullGarrison(save: SaveV2, now: number, ids: IdSource, level = 15): SaveV2 {
   const experience = xpForLevel(level);
   const raised = new Set<string>();
   const garrison: GarrisonMemberV1[] = save.garrison.map((g) => {

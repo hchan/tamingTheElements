@@ -9,7 +9,7 @@ describe('local save store', () => {
   it('returns empty state when nothing is saved', async () => {
     const s = createLocalSaveStore(createMemoryStorage(), () => 5);
     const r = await s.load();
-    expect(r.ok && r.value.schemaVersion).toBe(1);
+    expect(r.ok && r.value.schemaVersion).toBe(2);
   });
 
   it('migrates v0 once, backs it up raw and writes v1 back', async () => {
@@ -18,7 +18,7 @@ describe('local save store', () => {
     expect((await s.load()).ok).toBe(true);
     expect(mem.getItem(BACKUP_KEY)).toBe(v0);
     const stored = JSON.parse(mem.getItem(SAVE_KEY) ?? '') as { schemaVersion: number; savedAt: number };
-    expect(stored.schemaVersion).toBe(1);
+    expect(stored.schemaVersion).toBe(2);
     expect(stored.savedAt).toBe(99);
     mem.setItem(SAVE_KEY, v0);
     mem.setItem(BACKUP_KEY, 'first');

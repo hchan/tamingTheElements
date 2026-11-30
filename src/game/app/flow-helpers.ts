@@ -1,4 +1,4 @@
-import { DEFAULT_SIM_FLAGS, SIM_VERSION, characterId, type Agent, type ChapterNumber, type MatchOutcome, type MatchSetup as CoreSetup, type SaveV1, type SimFlags } from '@core/menu-index';
+import { DEFAULT_SIM_FLAGS, SIM_VERSION, characterId, type Agent, type ChapterNumber, type MatchOutcome, type MatchSetup as CoreSetup, type SaveV2, type SimFlags } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { MatchEnd } from '../scenes/launch';
 import { matchOutcome } from './match-outcome';
@@ -11,7 +11,7 @@ export function slugOf(name: string): string {
 /** Garrison selection -> sim setup: heroes in battle order (team 0) against the drawn opponents (team 1). */
 export function toCoreSetup(
   ui: UiSetup,
-  save: Pick<SaveV1, 'chapter' | 'difficulty'>,
+  save: Pick<SaveV2, 'chapter' | 'difficulty'>,
   seed: number,
   flags: SimFlags = DEFAULT_SIM_FLAGS,
 ): CoreSetup {
@@ -29,7 +29,7 @@ export function toCoreSetup(
 }
 
 /** Arena's end report -> rules input. `activeIndex` is a garrison index, not a battle-order index. */
-export function toOutcome(ui: UiSetup, save: Pick<SaveV1, 'garrison'>, end: MatchEnd): MatchOutcome {
+export function toOutcome(ui: UiSetup, save: Pick<SaveV2, 'garrison'>, end: MatchEnd): MatchOutcome {
   const hero = ui.heroes[end.activeSlot];
   return {
     winner: matchOutcome(end.winner, ui.mode === 'practice' ? 'practice' : 'battle'),

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
 import { settingsScreen } from './settings';
@@ -10,7 +10,7 @@ const flush = async (): Promise<void> => {
   for (let i = 0; i < 5; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-function fakeStore(imports: SaveV1[]): SaveStore {
+function fakeStore(imports: SaveV2[]): SaveStore {
   const base = newEmptyState();
   return {
     load: () => Promise.resolve({ ok: true as const, value: base }),
@@ -18,7 +18,7 @@ function fakeStore(imports: SaveV1[]): SaveStore {
     clear: () => Promise.resolve(),
     exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
     importJson: (text) => {
-      const v = (JSON.parse(text) as { data?: SaveV1 }).data ?? base;
+      const v = (JSON.parse(text) as { data?: SaveV2 }).data ?? base;
       imports.push(v);
       return Promise.resolve({ ok: true as const, value: v });
     },
@@ -45,8 +45,8 @@ afterEach(() => {
   document.documentElement.removeAttribute('style');
 });
 
-async function pickFile(confirm: boolean, text: string): Promise<{ status: string; imports: SaveV1[] }> {
-  const imports: SaveV1[] = [];
+async function pickFile(confirm: boolean, text: string): Promise<{ status: string; imports: SaveV2[] }> {
+  const imports: SaveV2[] = [];
   vi.stubGlobal('confirm', () => confirm);
   screen = settingsScreen(fakeStore(imports));
   screen.mount(root);

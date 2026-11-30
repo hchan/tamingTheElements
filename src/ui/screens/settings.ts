@@ -6,7 +6,7 @@ import {
   DISPLAY_SCALE,
   GARRISON_SORT_ORDER,
   newEmptyState,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import { onlineGuestControls } from './settings-online';
 import { gameSpeedControls } from './settings-speed';
@@ -64,8 +64,8 @@ function pick(table: Readonly<Record<string, number>>, raw: string | number, fal
 }
 
 /** Pure: returns a new save with the form applied. Values are written as NUMBERS (legacy wrote strings). */
-export function applySettings(save: SaveV1, form: SettingsForm, os: OsA11y = readOsPrefs()): SaveV1 {
-  const base: SaveV1 = {
+export function applySettings(save: SaveV2, form: SettingsForm, os: OsA11y = readOsPrefs()): SaveV2 {
+  const base: SaveV2 = {
     ...save,
     difficulty: pick(DIFFICULTY, form.difficulty, save.difficulty),
     displaySettings: pick(DISPLAY_SCALE, form.displaySettings, save.displaySettings),
@@ -87,7 +87,7 @@ export function applySettings(save: SaveV1, form: SettingsForm, os: OsA11y = rea
 }
 
 
-export function loadSave(): SaveV1 {
+export function loadSave(): SaveV2 {
   try {
     return readSave(tester.saveStorage(window.localStorage)) ?? newEmptyState();
   } catch {
@@ -135,7 +135,7 @@ function checkbox(name: 'reduceMotion' | 'highContrast', label: string, hint: st
   return row;
 }
 
-function accessibilityGroup(save: SaveV1): HTMLElement {
+function accessibilityGroup(save: SaveV2): HTMLElement {
   const set = el('fieldset', 'settingsGroup');
   set.append(el('legend', 'heading', 'Accessibility'));
   const prefs = resolvePrefs(savedPrefs(save), readOsPrefs());
@@ -179,7 +179,7 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
   let offTab: (() => void) | null = null;
   const isAlive = (): boolean => alive;
 
-  function renderForm(page: HTMLElement, save: SaveV1, notice = ''): void {
+  function renderForm(page: HTMLElement, save: SaveV2, notice = ''): void {
     applyUiScale(save.displaySettings);
     applyA11y(save);
     page.replaceChildren(

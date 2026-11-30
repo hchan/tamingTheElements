@@ -12,9 +12,10 @@ import {
   DEFAULT_GARRISON_SORT_ORDER,
   metaIdSource,
   migrate,
+  newLadderRecord,
   seedSfc32,
   type Sfc32,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
@@ -33,24 +34,24 @@ function nameOf(id: CharacterId): string {
 }
 
 /** Pure: builds a v1 save like legacy chapterHelper (5 random characters at cap-1) or chapterComplete (all at cap). */
-export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV1 {
+export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV2 {
   const ids = metaIdSource(meta);
   const chapter = preset === 'complete' ? 4 : preset;
-  const entry = (characterName: string, experience: number): SaveV1['garrison'][number] => ({
+  const entry = (characterName: string, experience: number): SaveV2['garrison'][number] => ({
     id: ids.next(),
     experience,
     characterName,
     createdTime: now,
     lastModifiedTime: now,
   });
-  const garrison: SaveV1['garrison'] = [];
+  const garrison: SaveV2['garrison'] = [];
   if (preset === 'complete') {
     for (const c of LEGACY_CHARACTERS) garrison.push(entry(nameOf(c.id), maxXp(4)));
   } else {
     for (let i = 0; i < 5; i++) garrison.push(entry(nameOf(meta.pick(LEGACY_CHARACTERS).id), maxXp(chapter) - 1));
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     savedAt: now,
     chapter,
     garrisonSortOrder: DEFAULT_GARRISON_SORT_ORDER,
@@ -58,12 +59,14 @@ export function buildPreset(preset: Preset, meta: Sfc32, now: number): SaveV1 {
     displaySettings: DEFAULT_DISPLAY_SCALE,
     garrison,
     createdTime: now,
+    ladder: newLadderRecord(),
+    tourClears: 0,
     lastModifiedTime: now,
   };
 }
 
 /** Pure: parses and validates editor text; empty text means "clear the save". */
-export function parseEditorText(text: string): { ok: true; save: SaveV1 | null } | { ok: false; message: string } {
+export function parseEditorText(text: string): { ok: true; save: SaveV2 | null } | { ok: false; message: string } {
   const trimmed = text.trim();
   if (trimmed === '') return { ok: true, save: null };
   let raw: unknown;
@@ -121,7 +124,7 @@ function buildEditor(store: SaveStore): Editor {
 }
 
 /** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
-async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV1 | null, done: string): Promise<void> {
+async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV2 | null, done: string): Promise<void> {
   if (save === null) {
     await store.clear();
     status.textContent = done;
@@ -140,7 +143,7 @@ function menuButton(label: string, onClick: () => void): HTMLButtonElement {
 
 function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
   const { area, status } = ed;
-  const write = (save: SaveV1 | null, done: string): Promise<void> => writeSave(store, status, save, done);
+  const write = (save: SaveV2 | null, done: string): Promise<void> => writeSave(store, status, save, done);
   const buttons: HTMLElement[] = [
     menuButton('Apply JSON', () => {
       const r = parseEditorText(area.value);

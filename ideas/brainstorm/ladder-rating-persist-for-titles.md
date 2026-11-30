@@ -10,3 +10,5 @@ Finding from slug titles-on-settings-and-results: src/game/app/rating-elo.ts (La
 Order: (1) add a ladder record to the save (schema bump + migration test), (2) wire recordMatch after Online matches, (3) add titleForRating in src/ui/screens/titles.ts with thresholds over RATING_START 1500, (4) show on Settings and results via settings-title.ts / results-title.ts. The tour-clear counter is the same schema change; do both in one bump.
 
 Step 3 done: [ladder-rank-title-pure](../done/ladder-rank-title-pure.md) (`titleForRating`, thresholds 1501/1600/1700/1800/1900).
+
+Step 1 done: save schema v2 adds `ladder` (LadderRecordV2, default rating 1500, season "") and `tourClears` (0) with a v1-to-v2 migration (`src/core/save/v2.ts`, `migrations/v1-to-v2.ts`). Still open: step 2 (wire recordMatch after Online matches, bump tourClears on tour clear) and step 4 (UI).

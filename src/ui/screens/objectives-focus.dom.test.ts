@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest';
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { objectivesScreen } from './objectives';
 
@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 it('keeps the focused heading node when the save loads (chapter 3)', async () => {
-  const s: SaveV1 = { ...newEmptyState(), chapter: 3 };
+  const s: SaveV2 = { ...newEmptyState(), chapter: 3 };
   const store: SaveStore = {
     load: () => Promise.resolve({ ok: true as const, value: s }),
     save: (v) => Promise.resolve({ ok: true as const, value: v }),

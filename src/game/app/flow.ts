@@ -7,7 +7,7 @@ import {
   type MatchReport,
   type MatchSetup as CoreSetup,
   type ReplayFile,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import { el } from '@ui/dom';
 import { defaultScreens, type ScreenTable } from '@ui/router';
@@ -65,7 +65,7 @@ export class AppFlow {
   /** Filled by the results screen's "Watch replay"; the viewer pops it once on mount. */
   private readonly watching: ReplayFile[] = [];
   /** A finished match whose save failed; the results screen offers a retry. */
-  private unsaved: SaveV1 | undefined;
+  private unsaved: SaveV2 | undefined;
   private saveError = '';
   /** Chapter whose objectives the last result met (so the results screen can point at Current Objectives), or undefined. */
   private objectivesChapter: number | undefined;
@@ -232,7 +232,7 @@ export class AppFlow {
   ): Promise<void> {
     const { flags } = this.deps;
     try {
-      const r: Result<SaveV1> = flags.failLoad
+      const r: Result<SaveV2> = flags.failLoad
         ? { ok: false, error: { kind: 'storage', message: 'injected load failure' } }
         : await this.deps.store.load();
       if (life.isDisposed()) return;
@@ -318,7 +318,7 @@ export class AppFlow {
   }
 
   /** Writes to the store; false (never a throw) when it failed. */
-  private async persist(save: SaveV1): Promise<boolean> {
+  private async persist(save: SaveV2): Promise<boolean> {
     if (this.deps.flags.failSave && !this.failedOnce) {
       this.failedOnce = true;
       this.saveError = 'injected save failure';

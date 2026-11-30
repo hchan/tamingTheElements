@@ -5,7 +5,7 @@ import {
   DISPLAY_SCALE,
   GARRISON_SORT_ORDER,
   newEmptyState,
-  type SaveV1,
+  type SaveV2,
 } from '@core/menu-index';
 import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { setSavedPrefs } from '../../game/platform/a11y/prefs';
@@ -14,13 +14,13 @@ import type { Screen } from './screen';
 import { expectTabWraps } from '../tab-wrap-kit';
 
 interface FakeStore extends SaveStore {
-  saved: SaveV1[];
-  loadResult: Result<SaveV1>;
-  saveResult: Result<SaveV1> | null;
+  saved: SaveV2[];
+  loadResult: Result<SaveV2>;
+  saveResult: Result<SaveV2> | null;
   loads: number;
 }
 
-function fakeStore(initial: SaveV1 = newEmptyState()): FakeStore {
+function fakeStore(initial: SaveV2 = newEmptyState()): FakeStore {
   const s: FakeStore = {
     saved: [],
     loads: 0,

@@ -11,7 +11,7 @@ describe('createSaveStore', () => {
     vi.stubGlobal('localStorage', undefined);
     const s = createSaveStore(() => 7);
     const r = await s.load();
-    expect(r.ok && r.value.schemaVersion).toBe(1);
+    expect(r.ok && r.value.schemaVersion).toBe(2);
   });
 
   it('uses localStorage (no IndexedDB) and reads an existing save from it', async () => {

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { newEmptyState, type SaveV1 } from '@core/menu-index';
+import { newEmptyState, type SaveV2 } from '@core/menu-index';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { FULL_CHEAT_OPTIONS, tester } from '../../game/platform/tester/session';
 import { cheatsButton, testerControls } from './settings-sections';
@@ -8,8 +8,8 @@ import { cheatsButton, testerControls } from './settings-sections';
 const opener = vi.hoisted(() => vi.fn());
 vi.mock('../tester/install', () => ({ requestOpenTesterPanel: opener }));
 
-function fakeStore(): SaveStore & { saved: SaveV1[] } {
-  const saved: SaveV1[] = [];
+function fakeStore(): SaveStore & { saved: SaveV2[] } {
+  const saved: SaveV2[] = [];
   return {
     saved,
     load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),

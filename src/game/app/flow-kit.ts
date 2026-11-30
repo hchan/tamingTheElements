@@ -1,5 +1,5 @@
 import { expect, vi } from 'vitest';
-import { newGame, seedSfc32, type ReplayFile, type SaveV1 } from '@core/menu-index';
+import { newGame, seedSfc32, type ReplayFile, type SaveV2 } from '@core/menu-index';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import type { ArenaLaunch, MatchEnd } from '../scenes/launch';
 import { DEFAULT_UI_FLAGS, type UiFlags } from '../platform/flags';
@@ -44,11 +44,11 @@ export const FAKE_REPLAY = { fake: true } as unknown as ReplayFile;
 export const memTesterStore = { getItem: () => null };
 export const newSession = (): TesterSession => new TesterSession(undefined, memTesterStore);
 
-export function freshSave(): SaveV1 {
+export function freshSave(): SaveV2 {
   return newGame(seedSfc32(1, 'meta'), { now: clock });
 }
 
-export function uiFor(save: SaveV1, mode: UiSetup['mode'] = 'battle'): UiSetup {
+export function uiFor(save: SaveV2, mode: UiSetup['mode'] = 'battle'): UiSetup {
   const hero = save.garrison[0];
   if (!hero) throw new Error('new game has a garrison');
   return {
@@ -65,7 +65,7 @@ export interface Rig {
   navigate: ReturnType<typeof vi.fn>;
   replays: { add: ReturnType<typeof vi.fn>; list: ReturnType<typeof vi.fn> };
   host: HTMLElement;
-  save: SaveV1;
+  save: SaveV2;
   screens: ReturnType<Flow['screens']>;
 }
 export interface Over {
