@@ -1,0 +1,74 @@
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { guardRemote, runScenario, schedule, setup } from '../../tools/ci/nightly-sim';
+
+const g = (cwd: string, ...a: string[]): string => {
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
+  return spawnSync('git', a, { cwd, encoding: 'utf8', env }).stdout.trim();
+};
+
+describe('nightly-sim', () => {
+  let dir = '';
+  let src = '';
+  let root = '';
+  beforeEach(() => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    dir = mkdtempSync(join(resolve('.scratch'), 'nightly-sim-test-'));
+    src = join(dir, 'src');
+    root = join(dir, 'sim');
+    mkdirSync(src);
+    g(src, 'init', '-q', '-b', 'main');
+    g(src, 'config', 'user.email', 't.invalid');
+    g(src, 'config', 'user.name', 't');
+    for (const n of ['a', 'b', 'c']) {
+      writeFileSync(join(src, `${n}.txt`), n);
+      g(src, 'add', '.');
+      g(src, 'commit', '-q', '-m', n);
+    }
+    setup(root, src);
+  });
+  afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+  const bare = (): string => join(root, 'origin.git');
+  const env = (): Record<string, string> => ({ PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '', TTE_NIGHTLY_SIM_REMOTE: bare() });
+
+  it('guard refuses a remote equal to the real origin, or an env that does not name the scratch origin', () => {
+    expect(() => { guardRemote('/x/real.git', '/x/real.git', { TTE_NIGHTLY_SIM_REMOTE: '/x/real.git' }); }).toThrow(/equals the real origin/);
+    expect(() => { guardRemote(bare(), undefined, {}); }).toThrow(/TTE_NIGHTLY_SIM_REMOTE/);
+    expect(() => { guardRemote(bare(), '/x/real.git', { TTE_NIGHTLY_SIM_REMOTE: bare() }); }).not.toThrow();
+  });
+
+  it('setup leaves the scratch remote one commit behind the clone', () => {
+    expect(g(root + '/clone', 'rev-list', '--count', 'origin/main..main')).toBe('1');
+  });
+
+  it('a push is refused (and the scratch remote unchanged) when the clone origin equals the source repo origin', () => {
+    g(src, 'remote', 'add', 'origin', bare());
+    const before = g(bare(), 'rev-parse', 'main');
+    const rep = runScenario(root, 'clean', src, 'push', env());
+    expect(rep.stages.find((s) => s.stage === 'push')?.verdict).toBe('broke');
+    expect(rep.remoteAfter).toBe(before);
+  });
+
+  it('clean advances the scratch remote head, with every stage held', () => {
+    const rep = runScenario(root, 'clean', src, undefined, env());
+    expect(rep.remoteAfter).not.toBe(rep.remoteBefore);
+    expect(rep.remoteAfter).toBe(g(join(root, 'clone'), 'rev-parse', 'HEAD'));
+    expect(rep.stages.map((s) => `${s.stage}:${s.verdict}`)).toEqual(['precheck:held', 'push:held', 'diagnose:held', 'fix:held']);
+  });
+
+  it('red leaves the scratch remote head alone and diagnose asks for a builder', () => {
+    const rep = runScenario(root, 'red', src, undefined, env());
+    expect(rep.remoteAfter).toBe(rep.remoteBefore);
+    expect(rep.stages.map((s) => `${s.stage}:${s.verdict}`)).toEqual(['precheck:held', 'push:held', 'diagnose:held', 'fix:held']);
+    expect(rep.stages.find((s) => s.stage === 'diagnose')?.evidence).toContain('needsFix true');
+  });
+
+  it('schedule prints three expressions and no URL', () => {
+    const s = schedule(new Date(2026, 10, 30, 12, 0));
+    expect(s).toHaveLength(3);
+    expect(s[0]).toMatch(/^4 12 30 11 \*/);
+    expect(s.join('')).not.toMatch(/https?:|@/);
+  });
+});
