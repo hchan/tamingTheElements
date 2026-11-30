@@ -134,7 +134,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
         if (line === `git rev-list --count origin/main..${SHA}`) return ok(`${n.ahead ?? '2'}\n`);
         if (line === `git rev-list --count ${SHA}..main`) return ok(n.moved ? '3\n' : '0\n');
         if (line.startsWith('git worktree')) return ok();
-        if (line === 'corepack pnpm gate:commit') {
+        if (line === 'corepack pnpm gate:commit --full --force') {
           expect(env['GIT_CONFIG_VALUE_0']).toBe('disabled:');
           return { code: n.gate ?? 0, stdout: n.gate ? (n.gateOut ?? 'x\nFAIL tests/repo/pin.test.ts\n') : '', stderr: '' };
         }
@@ -151,7 +151,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(main(['collect-and-fix'], deps({}))).toBe(0);
     expect(gates()).toHaveLength(1);
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
-    expect(calls.join('\n')).not.toMatch(/--force|-f\b|\+HEAD/);
+    expect(calls.filter((c) => c.startsWith('git push')).join('\n')).not.toMatch(/--force|-f\b|\+HEAD/);
     expect(pushStatus()).toMatchObject({ verdict: 'green', pushed: true, blockers: [], reason: 'pushed' });
     expect(out).toContain('pushed main to origin/main');
     expect(calls.filter((c) => c.startsWith('gh '))).toEqual(['gh workflow run ci.yml --ref main']);
@@ -220,7 +220,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
   });
   it('gate:commit runs in the nightly worktree, not the main checkout', () => {
     main(['collect-and-fix'], deps({}));
-    expect(cwds.filter((c) => c.startsWith('corepack pnpm gate:commit'))).toEqual([`corepack pnpm gate:commit @ ${join(dir, '.scratch', 'nightly-wt')}`]);
+    expect(cwds.filter((c) => c.startsWith('corepack pnpm gate:commit --full --force'))).toEqual([`corepack pnpm gate:commit --full --force @ ${join(dir, '.scratch', 'nightly-wt')}`]);
   });
   it('the nightly worktree on another sha is moved to the tested sha and installed first', () => {
     main(['collect-and-fix'], deps({ wtHead: OTHER }));

@@ -224,6 +224,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
       const git = args[0] === '--no-optional-locks' ? args.slice(1) : args;
       switch (git[0]) {
         case 'rev-parse':
+          if (git[1] === '--path-format=absolute') return ok(); // nightly-wt linked-worktree check (fake: no answer)
           if (git[1] === '--git-path') return ok(`.git/${git[2] ?? ''}\n`);
           if (git.some((a) => a.endsWith('^{tree}'))) return ok(`${TREE}\n`);
           if (git.includes('refs/heads/main')) return ok(`${mainAt}\n`);

@@ -15,7 +15,7 @@ import { readStatus } from './nightly-e2e';
 import { readFixStatus, realDeps } from './nightly-fix';
 import { statusUsable } from './nightly-fix-logic';
 import type { FixDeps, FixRun } from './nightly-fix-types';
-import { NIGHTLY_WT_REL, nightVerdict, pushCleanNight, pushLastGreen, pushRoute, pushStatusPath, readPushStatus, type PushStatus } from './nightly-push';
+import { GIT_REDIRECT_ENV, NIGHTLY_WT_REL, nightVerdict, pushCleanNight, pushLastGreen, pushRoute, pushStatusPath, readPushStatus, type PushStatus } from './nightly-push';
 
 export const DRY_DIR_REL = join('.scratch', 'nightly-push-dry');
 const COPIED = ['nightly-status.json', 'nightly-history.jsonl', 'nightly-precheck.json', 'nightly-fix-status.json'];
@@ -30,8 +30,7 @@ export function dryPushArgs(args: readonly string[]): string[] {
 
 /** git subcommands that read (or only fetch refs) and may reach the real runner; everything else is stubbed or throws. */
 export const REAL_GIT_ALLOW: readonly string[] = ['fetch', 'merge-base', 'rev-parse', 'rev-list', 'remote get-url', 'diff'];
-/** Env vars that would point git at another repository. */
-export const GIT_REDIRECT_ENV = /^(GIT_DIR|GIT_WORK_TREE|GIT_INDEX_FILE|GIT_COMMON_DIR|GIT_OBJECT_DIRECTORY|GIT_PREFIX)$/;
+export { GIT_REDIRECT_ENV };
 const allowedGit = (args: readonly string[]): boolean => REAL_GIT_ALLOW.some((p) => args.join(' ') === p || args.join(' ').startsWith(`${p} `));
 
 export interface DryRun {
