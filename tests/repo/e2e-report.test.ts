@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classify, knownMatch, meaning, renderMarkdown, stressCommand, verdict } from '../../tools/ci/e2e-report';
+import { classify, failuresFromJson, knownMatch, meaning, renderFailureSummary, renderMarkdown, stressCommand, verdict } from '../../tools/ci/e2e-report';
 import type { RunInfo, RunRow } from '../../tools/ci/e2e-report';
 
 const row = (o: Partial<RunRow> = {}): RunRow => ({
@@ -33,6 +33,58 @@ describe('known matching', () => {
     const ideas = [{ path: 'ideas/brainstorm/x.md', text: 'menu.spec.ts opens the menu is red' }];
     expect(knownMatch(row(), [], ideas)).toBe('ideas/brainstorm/x.md');
     expect(knownMatch(row({ title: 'other' }), [], ideas)).toBe('');
+  });
+});
+
+const att = (name: string, extra: object = {}) => ({ name, path: `test-results/x/${name}.bin`, ...extra });
+const fixture = {
+  suites: [{ file: 'a.spec.ts', suites: [], specs: [
+    { title: 'assert fails', file: 'a.spec.ts', line: 7, tests: [{ status: 'unexpected', results: [
+      { status: 'failed', error: { message: 'Error: expect(received).toBe(1)\nExpected: 1\nReceived: 2\nl4\nl5\nl6 extra' }, attachments: [att('trace'), att('screenshot')] },
+      { status: 'failed', error: { message: 'x' }, attachments: [] }] }] },
+    { title: 'times out', file: 'a.spec.ts', line: 20, tests: [{ status: 'unexpected', results: [
+      { status: 'timedOut', error: { message: 'Test timeout of 30000ms exceeded.' }, attachments: [att('video')], stderr: [{ text: 'warn one\nwarn two\n' }] }] }] },
+    { title: 'page error', file: 'a.spec.ts', line: 30, tests: [{ status: 'unexpected', results: [
+      { status: 'failed', error: { message: 'boom at 10.1.2.3' }, attachments: [att('pageerror', { body: 'TypeError: x is undefined' }), att('console', { body: 'console.error: bad' })] }] }] },
+    { title: 'flaky pass', file: 'a.spec.ts', line: 40, tests: [{ status: 'flaky', results: [
+      { status: 'failed', error: { message: 'first try' }, attachments: [] }, { status: 'passed', attachments: [] }] }] },
+    { title: 'fine', file: 'a.spec.ts', line: 50, tests: [{ status: 'expected', results: [{ status: 'passed' }] }] },
+  ] }],
+};
+
+describe('failure detail summary', () => {
+  const details = failuresFromJson(fixture);
+  it('parses only failed and flaky tests with spec line, error cap, artifacts and retries', () => {
+    expect(details.map((d) => d.title)).toEqual(['assert fails', 'times out', 'page error', 'flaky pass']);
+    expect(details[0]).toMatchObject({ file: 'a.spec.ts', line: 7, attempts: 2, passedOnRetry: false });
+    expect(details[0]?.errorLines).toHaveLength(5);
+    expect(details[0]?.artifacts).toEqual(['test-results/x/trace.bin', 'test-results/x/screenshot.bin']);
+    expect(details[1]?.consoleErrors).toEqual(['warn one', 'warn two']);
+    expect(details[2]?.pageErrors).toEqual(['TypeError: x is undefined']);
+    expect(details[3]).toMatchObject({ passedOnRetry: true, attempts: 2 });
+  });
+  it('renders cause, artifacts, rerun command, redaction and the ran-on line', () => {
+    const s = renderFailureSummary(details, { ranOn: 'e2e ran on: pc' });
+    expect(s).toContain('FAILED a.spec.ts:7 assert fails');
+    expect(s).toContain('Expected: 1');
+    expect(s).not.toContain('l6 extra');
+    expect(s).toContain('FLAKY a.spec.ts:40 flaky pass');
+    expect(s).toContain('(passed on retry)');
+    expect(s).toContain('page errors:');
+    expect(s).toContain('boom at <addr>');
+    expect(s).toContain("rerun: pnpm e2e -- --grep 'assert fails' a.spec.ts");
+    expect(s.endsWith('e2e ran on: pc')).toBe(true);
+  });
+  it('reports a run with no reporter summary as its own cause with the log tail', () => {
+    const s = renderFailureSummary([], { finished: false, logTail: 'Killed\nlast line' });
+    expect(s).toContain('RUN ENDED WITHOUT A REPORTER SUMMARY');
+    expect(s).toContain('last line');
+  });
+  it('renderMarkdown shows multi-line errors and artifacts', () => {
+    const c = cls([row({ errorLines: ['l1', 'l2'], artifacts: ['shot.png'] })]);
+    const md = renderMarkdown(c, info, verdict(c, 'failed'));
+    expect(md).toContain('  l2');
+    expect(md).toContain('- artifacts: shot.png');
   });
 });
 
