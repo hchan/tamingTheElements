@@ -2,8 +2,9 @@ import type { Box } from '../views/hero-scale';
 import { tri } from '../views/pose-anim';
 import type { IdleElement, IdleLook } from '../platform/idle-look';
 import { hash01 } from './grim-fx';
+import { elementLines } from './idle-aura-lines';
 import {
-  LineKind, LINE_STRIDE, TIER_CAPS, HIGH_CONTRAST_PARTS, INNER_ALPHA_MAX, CROWN_ALPHA_MAX, BOX_MARGIN, wallFade,
+  LINE_STRIDE, TIER_CAPS, HIGH_CONTRAST_PARTS, INNER_ALPHA_MAX, CROWN_ALPHA_MAX, BOX_MARGIN, wallFade,
   COL, EMBER, ASH, SMOKE, SEAM, DUST, EARTH_DUST, LEAF, FROST, DIRS, clamp, sstep, life, env, put, count,
 } from './idle-aura-look';
 import type { IdleCtx, IdlePart, PartCtx } from './idle-aura-look';
@@ -226,18 +227,6 @@ function finish(b: Box, el: IdleElement, out: IdlePart[], start: number, end: nu
   return end - start;
 }
 
-function seg(lines: Float32Array, n: number, cap: number, x1: number, y1: number, x2: number, y2: number, a: number, kind: number): number {
-  if (n >= cap) return n;
-  const o = n * LINE_STRIDE;
-  lines[o] = x1;
-  lines[o + 1] = y1;
-  lines[o + 2] = x2;
-  lines[o + 3] = y2;
-  lines[o + 4] = a;
-  lines[o + 5] = kind;
-  return n + 1;
-}
-
 /**
  * Writes this hero's line shapes (arcs, cracks, sheen, sonar ring) into `lines` from segment `start` and returns how
  * many segments it wrote. Alphas are final (intensity applied), strikes at most 0.55.
@@ -255,53 +244,7 @@ export function idleLines(look: IdleLook, b: Box, c: IdleCtx, lines: Float32Arra
   const by = b.y + b.h;
   let n = start;
 
-  if (el === 'air') {
-    if (!c.reduced && c.strike >= 0 && caps.bolts > 0) {
-      const a = 0.5 * Math.min(1, inten) * (1 - c.strike / 6);
-      const nB = Math.min(caps.bolts, hash01(c.strike, s + 110) < 0.5 ? 1 : 2);
-      for (let k = 0; k < nB; k++) {
-        const left = hash01(k, s + 111) < 0.5;
-        let x = b.x + (left ? 0.03 : 0.97) * b.w;
-        let y = b.y + (0.2 + 0.2 * hash01(k, s + 112)) * b.h;
-        for (let j = 0; j < 6; j++) {
-          const nx = b.x + (left ? 0.03 : 0.97) * b.w + (hash01(j, s + 113 + k * 31) - 0.5) * 0.16 * b.w;
-          const ny = y + 0.09 * b.h;
-          n = seg(lines, n, cap, x, y, nx, ny, a, LineKind.arc);
-          x = nx;
-          y = ny;
-        }
-        // One short branch off the middle of the bolt.
-        n = seg(lines, n, cap, x, y, x + (left ? 0.1 : -0.1) * b.w, y + 0.05 * b.h, a * 0.7, LineKind.arc);
-        n = seg(lines, n, cap, x + (left ? 0.1 : -0.1) * b.w, y + 0.05 * b.h, x + (left ? 0.15 : -0.15) * b.w, y + 0.12 * b.h, a * 0.5, LineKind.arc);
-      }
-    }
-    if (look.signature === 'sonarPing' && !c.reduced) {
-      const l = (t % 120) / 120;
-      const r = l * 0.9 * b.w;
-      for (let d = 0; d < 8; d++) {
-        const e = (d + 1) % 8;
-        n = seg(lines, n, cap, cx + (DIRS[d * 2] ?? 0) * r, b.y + 0.5 * b.h + (DIRS[d * 2 + 1] ?? 0) * r, cx + (DIRS[e * 2] ?? 0) * r, b.y + 0.5 * b.h + (DIRS[e * 2 + 1] ?? 0) * r, 0.3 * (1 - l) * inten, LineKind.sonar);
-      }
-    }
-  } else if (el === 'earth') {
-    if (!c.noGround) {
-      const a = (c.reduced ? 0.3 : 0.18 + 0.2 * tri(t / 120)) * inten;
-      let x = cx - 0.35 * b.w;
-      let y = by - 3;
-      for (let j = 0; j < 6; j++) {
-        const nx = x + (0.12 * b.w) * (1 + hash01(j, s + 120) * 0.4);
-        const ny = by - 3 + (hash01(j, s + 121) - 0.3) * 4;
-        n = seg(lines, n, cap, x, y, nx, ny, a, LineKind.crack);
-        // Three of the joints fork into a short branch that dips toward the floor.
-        if (j % 2 === 1) {
-          const dir = hash01(j, s + 122) < 0.5 ? -1 : 1;
-          n = seg(lines, n, cap, nx, ny, nx + dir * 0.06 * b.w, ny + 2 + 3 * hash01(j, s + 123), a * 0.8, LineKind.crack);
-        }
-        x = nx;
-        y = ny;
-      }
-    }
-  }
+  n = elementLines(el, look, b, c, lines, n, { cap, inten, t, s, cx, by }, caps.bolts);
   const out = n - start;
   // Keep every segment end near the box too (the same 25 percent margin as the parts).
   const x0 = b.x - BOX_MARGIN * b.w;
