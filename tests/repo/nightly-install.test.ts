@@ -1,6 +1,7 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { JOBS, METRICS_JOB, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
+import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
 
 const tmpl = readFileSync('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl', 'utf8');
 
@@ -40,5 +41,18 @@ describe('nightly launchd template', () => {
     expect(text).toContain('<string>sample</string>');
     expect(JOBS).not.toContain(METRICS_JOB);
     expect(m).not.toMatch(/\/Users\/|\.ssh|\b\d{1,3}(?:\.\d{1,3}){3}\b|@/);
+  });
+  it('pc-gate tick plist is a 300 s interval job without an Hour key, and is installed by default', () => {
+    const m = readFileSync(PC_GATE_TMPL, 'utf8');
+    const text = render(m, varsFor(PC_GATE_JOB, { repo: '/r', corepack: '/c/corepack', path: '/a', home: '/h', log: '/l.log' }));
+    expect(PC_GATE_JOB.label).toBe('dev.tte.pc-gate-tick');
+    expect(text).toContain('<key>StartInterval</key>\n  <integer>300</integer>');
+    expect(text).not.toMatch(/Hour|StartCalendarInterval/);
+    expect(text).toContain('<string>tools/ci/pc-gate.ts</string>');
+    expect(text).toContain('<string>tick</string>');
+    expect(JOBS).not.toContain(PC_GATE_JOB);
+    expect(m).not.toMatch(/\/Users\/|\.ssh|\b\d{1,3}(?:\.\d{1,3}){3}\b|@/);
+    const dry = spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-install.ts', '--dry-run'], { encoding: 'utf8' });
+    expect(dry.stdout).toContain('dev.tte.pc-gate-tick.plist');
   });
 });
