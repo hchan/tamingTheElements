@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 size: S
 ---
@@ -15,3 +15,7 @@ Status: three dom tests fail on main 4ed9965e4 (seen 2026-11-29 in a docs-only w
 - `src/game/app/training-history.dom.test.ts` "hides and shows the history from the panel toggle".
 
 Likely one cause (a new training panel control). Fix: update the three tests to the new panel, or fix the panel if the button is unintended. Check `git log -S` on the panel view for the commit that added it.
+
+Evidence 2026-11-29: `vitest run --project dom training` passes 4 files, 21/21 on main c6a87bb5b (twin: done/training-dom-reds-on-main.md).
+
+Evidence 2026-11-29: `vitest run --project dom training` passes 4 files, 21/21 on main c6a87bb5b (twin: done/training-dom-reds-on-main.md).
