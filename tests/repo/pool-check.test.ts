@@ -9,6 +9,7 @@ import {
   brainstormCandidates, mergedUnmoved, slugDoneReason, readyDoneReason, directCommitDone, queuedDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
+import { inferSim } from '../../tools/ci/pool-check-sim';
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-check-')); });
@@ -425,5 +426,21 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(pacingVerdict('n', claimsAt(0, 5 * min), T0 + 11 * min).code).toBe(0);
     expect(pacingVerdict('s0', claimsAt(0), T0 + min).code).toBe(0);
     expect(pacingVerdict('n', new Map([['sim', { key: 'sim', slug: 'x', worktree: 'w', since: T0 }]]), T0 + min).code).toBe(0);
+  });
+});
+
+describe('pool-check sim inference', () => {
+  it('explicit front matter wins, sim words give yes, vague words unknown, else no', () => {
+    expect(inferSim('---\nsim: no\n---\ntouches src/core')).toBe('no');
+    expect(inferSim('---\nsim: yes\n---\ndocs only')).toBe('yes');
+    expect(inferSim('Bump SIM_VERSION and re-record goldens')).toBe('yes');
+    expect(inferSim('Retune the ability data for Fiara')).toBe('yes');
+    expect(inferSim('Improve the menu button layout')).toBe('no');
+    expect(inferSim('Maybe the balance feels off in 3v3')).toBe('unknown');
+  });
+  it('classedCandidates tags sim=no for a plain idea (was unknown)', () => {
+    mkdirSync(join(root, 'ideas/brainstorm'), { recursive: true });
+    writeFileSync(join(root, 'ideas/brainstorm/plain.md'), '---\nstatus: idea\n---\n# Plain\n\nTweak the menu css.\n');
+    expect(classedCandidates(root, new Map(), false).find((c) => c.slug === 'plain')?.sim).toBe('no');
   });
 });
