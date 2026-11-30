@@ -9,7 +9,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, symlinkSyn
 import { loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -130,14 +130,28 @@ async function main(): Promise<number> {
   return r.value;
 }
 
-/** `git rebase <main HEAD>` inside the branch's worktree; aborts and returns false on conflict or when the branch has no worktree. */
+/** `git rebase <main HEAD>` inside the branch's worktree; auto-resolves ideas/-only conflicts (bodies unioned), aborts and returns false on any other conflict or when the branch has no worktree. */
 function rebaseInWorktree(branch: string): boolean {
   const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
   const path = wt?.match(/^worktree (.+)$/m)?.[1];
   if (!path) return false;
   const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
-  if (r.status !== 0) spawnSync('git', ['rebase', '--abort'], { cwd: path });
-  return r.status === 0;
+  if (r.status === 0) return true;
+  const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+  const ok = resolveIdeasRebase({
+    unmerged: () => run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean),
+    stage: (n, f) => {
+      const o = run(['show', `:${String(n)}:${f}`]);
+      return o.status === 0 ? o.stdout : undefined;
+    },
+    write: (f, text) => {
+      writeFileSync(resolve(path, f), text);
+      run(['add', f]);
+    },
+    next: () => run(['rebase', '--continue']).status === 0,
+  });
+  if (!ok) run(['rebase', '--abort']);
+  return ok;
 }
 
 async function mergeLocked(args: Args): Promise<number> {
