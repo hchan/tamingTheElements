@@ -24,6 +24,19 @@ const wait = (over: Partial<SlotWait> = {}): SlotWait => {
 const node = (code: string): string[] => ['--', process.execPath, '-e', code];
 
 describe('cpu-slot', () => {
+  it('priority lane: the merge queue never defers, and a dead-pid high ticket is ignored', async () => {
+    acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', Date.now()), pid: process.ppid });
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('builder', Date.now()));
+    expect(await acquireSlot(wait({ queue: true }), 'mq')).toBe('cpu-slot-q');
+    releaseLock({ root }, 'cpu-slot-1');
+    releaseLock({ root }, 'cpu-slot-q');
+    releaseLock({ root }, `cpu-high-${String(process.ppid)}`, process.ppid);
+    acquireLock({ root }, 'cpu-high-999999', { ...makeOwner('dead', Date.now()), pid: 999999 });
+    let polls = 0;
+    expect(await acquireSlot(wait({ sleep: () => { polls++; return Promise.resolve(); } }), 'n')).toBe('cpu-slot-1');
+    expect(polls).toBe(0);
+  });
+
   it('priority lane: a normal waiter defers to a live high waiter, but only for PRIORITY_MAX_DEFER_MS', async () => {
     // A high waiter ticket held by this (live) process but registered under a fake pid name: use the parent pid so it counts as another waiter.
     acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', Date.now()), pid: process.ppid });

@@ -161,7 +161,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
   try {
     for (;;) {
       if (w.skipLoadWait && shouldWaitForLoad(w.load(), w.cap)) return undefined;
-      const deferring = w.priority !== 'high' && w.now() - start < PRIORITY_MAX_DEFER_MS && highWaiterPresent(w.root, process.pid);
+      const deferring = !w.queue && w.priority !== 'high' && w.now() - start < PRIORITY_MAX_DEFER_MS && highWaiterPresent(w.root, process.pid);
       if (!deferring && !shouldWaitForLoad(w.load(), w.cap)) {
         for (let i = 1; i <= w.slots; i++) {
           const name = `cpu-slot-${String(i)}`;
