@@ -74,21 +74,40 @@ describe('stop-agent-pool hook', () => {
       symlinkSync(jsonl, join(tasks, `a${id}.output`));
     };
     const ty = (x: string) => JSON.stringify({ agentType: x });
-    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'gameplay-balance-analyst', 'repo-score', 'parity-verifier', 'code-reviewer', 'docs-reviewer', 'test-reviewer', 'determinism-reviewer', 'netcode-reviewer', 'a11y-ux-reviewer', 'perf-budget-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
+    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'gameplay-balance-analyst', 'repo-score', 'parity-verifier', 'hero-artist', 'code-reviewer', 'docs-reviewer', 'test-reviewer', 'determinism-reviewer', 'netcode-reviewer', 'a11y-ux-reviewer', 'perf-budget-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
     const count = (target: number) => runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: String(target) });
     const none = count(1);
     expect(none.status).toBe(2);
     expect(none.stderr).toContain('~0 of 1');
     add('b1', ty('wp-implementer'));
-    add('b2', ty('general-purpose'));
+    add('b2', JSON.stringify({ agentType: 'general-purpose', spawnedWithWorktree: true }));
+    add('b2b', JSON.stringify({ agentType: 'general-purpose', worktreePath: '/x/.claude/worktrees/y' }));
     add('b3', null);
     add('b4', '');
     add('b5', 'not json');
     add('b6', '{"other":1}');
-    expect(count(6).status).toBe(0);
-    const seven = count(7);
-    expect(seven.status).toBe(2);
-    expect(seven.stderr).toContain('~6 of 7');
+    expect(count(7).status).toBe(0);
+    const eight = count(8);
+    expect(eight.status).toBe(2);
+    expect(eight.stderr).toContain('~7 of 8');
+  });
+  it('a general-purpose agent without a worktree (planner, scout) is not a builder', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const jsonl = join(root, 'agent-g.jsonl');
+    writeFileSync(jsonl, 'x');
+    writeFileSync(join(root, 'agent-g.meta.json'), JSON.stringify({ agentType: 'general-purpose', spawnedWithWorktree: false }));
+    symlinkSync(jsonl, join(tasks, 'ag.output'));
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('~0 of 1');
+  });
+  it('a non-numeric TTE_POOL_MAX_BLOCKS falls back to 4', () => {
+    const root = makeRoot([]);
+    const active = '{"session_id":"s1","stop_hook_active":true}';
+    for (let i = 0; i < 4; i++) expect(run(root, active, { TTE_AGENT_POOL: '1', TTE_POOL_MAX_BLOCKS: 'abc' })).toBe(2);
+    expect(run(root, active, { TTE_AGENT_POOL: '1', TTE_POOL_MAX_BLOCKS: 'abc' })).toBe(0);
   });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);

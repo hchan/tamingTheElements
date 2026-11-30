@@ -65,7 +65,9 @@ for d in "$root"/*/"$sid"/tasks; do
     lt=$(readlink "$f" 2>/dev/null); case "$lt" in /*|"") ;; *) lt="$(dirname "$f")/$lt";; esac; mf="${lt%.jsonl}.meta.json"
     if [ -n "$lt" ] && [ -f "$mf" ]; then
       t=$(sed -n 's/.*"agentType" *: *"\([^"]*\)".*/\1/p' "$mf" 2>/dev/null | head -n 1)
-      case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|*-reviewer) continue;; esac
+      case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) continue;; esac
+      # A general-purpose agent is a builder only when it has its own worktree (read-only planners and scouts have none).
+      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null; then continue; fi
     fi
     n=$((n+1))
   done
@@ -89,9 +91,10 @@ if [ -n "$lroot" ] && [ -d "$lroot/bgjobs" ] && [ -d "$lroot/claims" ]; then
     done
   done
 fi
+maxb="${TTE_POOL_MAX_BLOCKS:-4}"; case "$maxb" in ''|*[!0-9]*) maxb=4;; esac
 blk="$root/tte-blocks-$sid"; bn=$(cat "$blk" 2>/dev/null); case "$bn" in ''|*[!0-9]*) bn=0;; esac
 if [ "$n" -ge "$target" ]; then printf '0\n' > "$blk" 2>/dev/null; exit 0; fi
-if [ "$active" -eq 1 ] && [ "$bn" -ge "${TTE_POOL_MAX_BLOCKS:-4}" ]; then exit 0; fi
+if [ "$active" -eq 1 ] && [ "$bn" -ge "$maxb" ]; then exit 0; fi
 if [ "$active" -eq 0 ]; then bn=0; fi
 printf '%s\n' "$((bn+1))" > "$blk" 2>/dev/null
 idle="$root/tte-idle-$sid"; s=$(cat "$idle" 2>/dev/null); case "$s" in ''|*[!0-9]*) s=0;; esac
