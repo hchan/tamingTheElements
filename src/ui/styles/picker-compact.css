@@ -98,13 +98,7 @@
   }
 }
 
-/* The bar keeps a 28 px strip above it while the "More below" tab shows, so the tab covers no card. */
-@media (max-width: 520px), (max-height: 520px) {
-  #menu #arcadePick .pickScroll[data-more] + .vsActions,
-  #menu .heroSelect > .pickScroll[data-more] + .heroActions {
-    margin-top: 28px;
-  }
-}
+/* The "More below" pill lives inside the bar (main/10-picker-layout.css), so the bar reserves no strip above itself for it (a 28 px margin here left a dead band over the bar and shrank the scroll box). */
 
 /* Play (tour pick) on a phone: the slot label "Hero 1 (lead)" stays on one line (QA r93 P3: it wrapped to "Hero 1 / (lead)"). */
 
