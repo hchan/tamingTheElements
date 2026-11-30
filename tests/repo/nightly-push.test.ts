@@ -152,12 +152,13 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(gates()).toHaveLength(1);
     expect(pushes()).toEqual([`git push origin ${SHA}:main`]);
     expect(calls.join('\n')).not.toMatch(/--force|-f\b|\+HEAD/);
-    expect(pushStatus()).toMatchObject({ verdict: 'green', pushed: true, blockers: [] });
+    expect(pushStatus()).toMatchObject({ verdict: 'green', pushed: true, blockers: [], reason: 'pushed' });
     expect(out).toContain('pushed main to origin/main');
     expect(calls.filter((c) => c.startsWith('gh '))).toEqual(['gh workflow run ci.yml --ref main']);
   });
   it('a red gate:commit keeps the output tail in the status and the report', () => {
     main(['collect-and-fix'], deps({ gate: 1 }));
+    expect(pushStatus().reason).toBe('gate:commit failed on the tested commit'); // the clean-night status is never replaced by the early-exit one
     expect(pushStatus().gateTail).toContain('FAIL tests/repo/pin.test.ts');
     expect(out).toContain('| FAIL tests/repo/pin.test.ts');
   });
