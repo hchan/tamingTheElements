@@ -33,7 +33,7 @@ describe('Arcade playfield vs the HUD', () => {
     expect(PLAYFIELD_INSET_TOP).toBeGreaterThanOrEqual(constant('hud/arcade-hud.ts', 'METER_Y') + constant('hud/arcade-hud.ts', 'SEGMENT_H'));
     // Plate: y BADGE_Y - 4, height the label (28 px text; 1.4x on a phone is 40 px) + the bar + 12.
     const plateBottom =
-      constant('fx/weather-view.ts', 'BADGE_Y') - 4 + Math.ceil(constant('fx/weather-view.ts', 'LABEL_PX') * 1.4) + constant('fx/weather-view.ts', 'BAR_H') + 12;
+      constant('fx/weather-paint.ts', 'BADGE_Y') - 4 + Math.ceil(constant('fx/weather-paint.ts', 'LABEL_PX') * 1.4) + constant('fx/weather-paint.ts', 'BAR_H') + 12;
     expect(PLAYFIELD_INSET_TOP).toBeGreaterThanOrEqual(plateBottom);
     // And no looser than needed: at most 4 px of slack over the plate.
     expect(PLAYFIELD_INSET_TOP - plateBottom).toBeLessThanOrEqual(4);
