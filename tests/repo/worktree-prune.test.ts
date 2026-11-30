@@ -85,6 +85,18 @@ describe('worktree-prune fixtures', () => {
     expect(lines.some((l) => l.startsWith('harvest') && l.includes('ideas/brainstorm/x.md'))).toBe(true);
   });
 
+  it('salvages on a host with no git identity (PC gate had none)', () => {
+    const p = wt('noid', { untracked: { 'ideas/brainstorm/z.md': 'z\n' } });
+    const saved = { ...process.env };
+    const empty = join(root, 'empty-gitconfig');
+    writeFileSync(empty, '');
+    for (const k of ['GIT_AUTHOR_NAME', 'GIT_AUTHOR_EMAIL', 'GIT_COMMITTER_NAME', 'GIT_COMMITTER_EMAIL']) Reflect.deleteProperty(process.env, k);
+    Object.assign(process.env, { GIT_CONFIG_GLOBAL: empty, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true' });
+    try { go({ apply: true }); } finally { for (const k of Object.keys(process.env)) if (!(k in saved)) Reflect.deleteProperty(process.env, k); Object.assign(process.env, saved); }
+    expect(existsSync(p)).toBe(false);
+    expect(g(repo, 'show', 'refs/salvage/noid:ideas/brainstorm/z.md')).toBe('z\n');
+  });
+
   it('salvages tracked edits only with --salvage', () => {
     const p = wt('m3', { edit: true });
     go({ apply: true });
