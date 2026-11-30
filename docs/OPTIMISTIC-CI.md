@@ -33,7 +33,16 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   expires a stale one, and submits `gate:commit` on local main when the sha is new. It is the unit lane on `cpu-short` via the job
   server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
   `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. A red sets a **freeze** when it has lasted over 90 minutes or
-  3 or more files fail; a pass clears it. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
+  3 or more files fail; a pass clears it. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
+  the same tick) after 30 min (`SUPERSEDE_PENDING_MS`) only if it is still queued behind other jobs; the tick polls first, collects a
+  finished job and leaves an executing one to its 60 min limit (`STALE_PENDING_MS`, which cancels any pending job). Supersede runs inside
+  the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
+  freeze is lifted while a fresh run on a newer sha is in flight; a verdict clears or re-sets it, and a not-run or unreachable result
+  re-freezes it (no verdict, no unfrozen main).
+  **Notification queue** (`pc-gate-notify.ts`): each tick appends one line to `$HOME/claudetmp/pc-gate-notify.log` (override `TTE_GATE_NOTIFY_FILE`)
+  per state change, deduped on state+sha+stage: `<ISO time> pc-gate RED sha=<sha> stage=<stage> <first failing file:line> log=<path>` (also
+  for not-run exits 93/94/97 and unreachable; one line, no embedded newlines), `pc-gate GREEN sha=<sha>` on recovery, and
+  a `pc-gate HEARTBEAT ... state=<state>` line every `HEARTBEAT_MIN` (4 h) in every state, so a missing heartbeat means a dead tick; the coordinator watches the file with a Monitor. No host, IP or URL in a line. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
   when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.

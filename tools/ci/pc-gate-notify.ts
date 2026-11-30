@@ -1,0 +1,62 @@
+/** Pure formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). No IO. */
+import type { FailureInfo, PcGateStatus } from './pc-gate-logic';
+
+export type NotifyInput = {
+  now: Date;
+  status: PcGateStatus & { failure?: FailureInfo | null; jobId?: string | null };
+  /** Key of the last line written (from the stored status); null when none yet. */
+  lastKey: string | null;
+  /** Path of the failing job's output log; shown as `log=`. */
+  logPath: string | null;
+};
+export type Notice = { key: string; line: string };
+
+/** A heartbeat line at most this often in every state (the line names the state), so a dead monitor shows as a missing heartbeat. Not part of the dedupe-per-state rule. */
+export const HEARTBEAT_MIN = 4 * 60;
+export const NOTIFY_FILE_ENV = 'TTE_GATE_NOTIFY_FILE';
+
+/** Notification file: the env override, else `$HOME/claudetmp/pc-gate-notify.log`, else null (no HOME: no file written). */
+export function notifyFile(env: Readonly<Record<string, string | undefined>>): string | null {
+  if (env[NOTIFY_FILE_ENV]) return env[NOTIFY_FILE_ENV] ?? null;
+  return env['HOME'] ? `${env['HOME']}/claudetmp/pc-gate-notify.log` : null;
+}
+
+/** Heartbeat line (any state, including red) when the last heartbeat is older than HEARTBEAT_MIN; null otherwise. */
+export function heartbeat(now: Date, status: Pick<PcGateStatus, 'state' | 'sha'>, lastAt: number | null): string | null {
+  if (lastAt !== null && now.getTime() - lastAt < HEARTBEAT_MIN * 60_000) return null;
+  return `${now.toISOString()} pc-gate HEARTBEAT sha=${(status.sha ?? '-').slice(0, 7)} state=${status.state ?? 'never-run'}`;
+}
+
+/** First failing file:line or test/lint line of a red, never a bare "red". Falls back to the failing files or the log-tail hint. */
+export function firstFailure(s: NotifyInput['status']): string {
+  const d = s.failure?.detail.find((l) => l.trim() !== '');
+  if (d) return d.trim().replace(/\s+/g, ' ').slice(0, 200);
+  if (s.failed.length > 0) return s.failed.slice(0, 3).join(',');
+  const t = s.failure?.tail.at(-1);
+  return t ? `tail: ${t.trim().slice(0, 160)}` : 'no failure detail captured (see log)';
+}
+
+/** The queue line for a state change, or null when nothing changed since `lastKey` (dedupe on state + sha + stage) or nothing to say yet. */
+export function notice(i: NotifyInput): Notice | null {
+  const s = i.status;
+  const sha = (s.sha ?? '?').slice(0, 7);
+  const at = i.now.toISOString();
+  const log = i.logPath ?? 'none';
+  let key: string;
+  let line: string;
+  if (s.state === 'red') {
+    const stage = s.failure?.stage ?? s.failed[0] ?? '?';
+    key = `red:${s.failure?.sha ?? s.sha ?? '?'}:${stage}`;
+    line = `${at} pc-gate RED sha=${(s.failure?.sha ?? s.sha ?? '?').slice(0, 7)} stage=${stage} ${firstFailure(s)} log=${log}`;
+  } else if (s.state === 'not-run' || s.state === 'unreachable') {
+    key = `${s.state}:${s.sha ?? '?'}`;
+    line = `${at} pc-gate RED sha=${sha} stage=not-run ${s.state === 'unreachable' ? 'PC unreachable, job fate unknown' : `not run (exit 93/94/97: PC busy, down, low disk, or stale/lost job), streak ${String(s.notRunStreak)}`} log=${log}`;
+  } else if (s.state === 'pass') {
+    if (i.lastKey === null || i.lastKey.startsWith('green:')) return null;
+    key = `green:${s.sha ?? '?'}`;
+    line = `${at} pc-gate GREEN sha=${sha}`;
+  } else {
+    return null;
+  }
+  return key === i.lastKey ? null : { key, line: line.replace(/[\r\n]+/g, ' ') };
+}

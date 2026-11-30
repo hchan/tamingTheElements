@@ -13,8 +13,8 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
-import { join, resolve } from 'node:path';
-import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue/client';
+import { dirname, join, resolve } from 'node:path';
+import { queueClient, userToken, CtlError, type AheadClient } from '../gpu-queue/client';
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
@@ -24,6 +24,7 @@ import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
 import { addNotice } from './red-notices';
+import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
@@ -39,6 +40,8 @@ export type StoredStatus = PcGateStatus & {
   hourly: HourlyStatus; hourlyRawId: string | null; hourlyJobId: string | null;
   /** Parsed failure of the last red job (detail max 10 lines, last 40 log lines, cause, stage, exit code; redacted). */
   failure: FailureInfo | null;
+  /** Dedupe key of the last line written to the notification queue, and epoch ms of the last heartbeat line. */
+  notifiedKey?: string | null; heartbeatAt?: number | null;
 };
 
 /** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
@@ -50,6 +53,8 @@ export interface GateQueue {
   poll(rawId: string): Promise<number | undefined>;
   fetch(rawId: string, dest: string): Promise<void>;
   cancel(rawId: string): Promise<void>;
+  /** True when the job is still waiting behind others in its lane (not executing). Absent or throwing: unknown, treated as not queued. */
+  queued?(rawId: string): Promise<boolean>;
 }
 
 export interface Deps {
@@ -256,6 +261,29 @@ async function hourlyStep(d: Deps, s: StoredStatus, mainSha: string, nightly: Ni
   }
 }
 
+/**
+ * Append at most one state-change line (plus a heartbeat when due) to the notification queue the coordinator monitors.
+ * Never throws; with no file (no HOME, no override) nothing is written. The dedupe key and heartbeat time are persisted in the status.
+ */
+export function emitNotices(d: Deps, s: StoredStatus): void {
+  try {
+    const file = notifyFile(d.env);
+    if (!file) return;
+    const now = d.now();
+    const id = s.jobId ?? s.failure?.rawId ?? null;
+    const n = notice({ now, status: s, lastKey: s.notifiedKey ?? null, logPath: id ? join(d.dir, 'pc-gate', id, 'out', 'output.log') : null });
+    const hb = heartbeat(now, s, s.heartbeatAt ?? null);
+    const lines = [n?.line, hb].filter((l): l is string => l !== null && l !== undefined);
+    // First sighting of a pass records the key without a line (nothing to recover from).
+    const key = n?.key ?? (s.state === 'pass' && !s.notifiedKey ? `green:${s.sha ?? '?'}` : null);
+    if (lines.length > 0) {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${redact(lines.join('\n'))}\n`);
+    }
+    if (key !== null || hb) writeStored(d.dir, { ...s, notifiedKey: key ?? s.notifiedKey ?? null, heartbeatAt: hb ? now.getTime() : (s.heartbeatAt ?? null) });
+  } catch (e) { d.out(`pc-gate: notify failed (${errText(e)})\n`); }
+}
+
 export interface TickOpts {
   force?: boolean;
 }
@@ -296,6 +324,28 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         writeStored(d.dir, s);
         if (s.state === 'pending') break;
       } else if (dec.action === 'cancel-stale') {
+        if (dec.superseded === true && s.rawId) {
+          // Never cancel a job that is executing or already finished: collect a finished one, leave a running one to its 60 min limit.
+          let rc: number | undefined;
+          let isQueued = false;
+          try {
+            rc = await d.queue.poll(s.rawId);
+            if (rc === undefined) isQueued = (await d.queue.queued?.(s.rawId)) === true;
+          } catch (e) {
+            d.out(`pc-gate: superseded check failed, job stays pending (${errText(e)})\n`);
+            break;
+          }
+          if (rc !== undefined) {
+            s = await collect(d, s);
+            writeStored(d.dir, s);
+            o = { force: false };
+            continue;
+          }
+          if (!isQueued) {
+            d.out('pc-gate: pending job is not main but already executing: left to finish\n');
+            break;
+          }
+        }
         let unreachable = false;
         try {
           if (s.rawId) await d.queue.cancel(s.rawId);
@@ -321,8 +371,9 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     }
     if (d.hourly === true) {
       const h = await hourlyStep(d, s, mainSha, nightly);
-      if (h !== s) writeStored(d.dir, h);
+      if (h !== s) { writeStored(d.dir, h); s = h; }
     }
+    emitNotices(d, s);
     return 0;
   } finally {
     releaseLock(lockOpts, LOCK);
@@ -370,8 +421,8 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
 export function realQueue(env: Env, repo: string): GateQueue {
   const alias = remoteAlias(env, repo);
   const sink = { write: (): boolean => true } as unknown as NodeJS.WritableStream;
-  let client: QueueClient | undefined;
-  const q = (): QueueClient => {
+  let client: AheadClient | undefined;
+  const q = (): AheadClient => {
     if (!alias) throw new CtlError('no PC remote configured (git config tte.remote)', NOT_RUN_UNREACHABLE);
     client ??= queueClient(defaultRemote(alias, env), { ...env }, repo, sink);
     return client;
@@ -394,6 +445,7 @@ export function realQueue(env: Env, repo: string): GateQueue {
     },
     fetch: (rawId, dest) => q().fetchRaw(rawId, dest),
     cancel: (rawId) => q().cancelRaw(rawId),
+    queued: async (rawId) => (await q().ahead(rawId)) > 0,
   };
 }
 

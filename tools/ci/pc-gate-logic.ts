@@ -2,6 +2,9 @@
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
+/** A pending job whose sha is no longer main is superseded (cancelled, fresh run on main) once this old. */
+export const SUPERSEDE_PENDING_MS = 30 * 60_000;
+export const AGED_FREEZE_REASON = 'red longer than 90 min';
 /** Ticks run every 30 min; two missed ticks outside the night window count as stale. */
 export const TICK_STALE_MS = 2 * 30 * 60_000;
 export const RED_FREEZE_MS = 90 * 60_000;
@@ -32,7 +35,8 @@ export type NightlyState = 'pending' | 'idle';
 export type Decision =
   | { action: 'run'; reason: string; risk?: 'risky' | 'safe' }
   | { action: 'collect'; reason: string }
-  | { action: 'cancel-stale'; reason: string }
+  /** `superseded`: the sha is no longer main; the IO shell polls first and cancels only a job still queued (or past the 60 min limit). */
+  | { action: 'cancel-stale'; reason: string; superseded?: boolean }
   | { action: 'skip'; reason: string };
 
 export const EMPTY_STATUS: PcGateStatus = {
@@ -77,6 +81,7 @@ export function decide(i: DecideInput): Decision {
   if (status.state === 'pending') {
     const age = status.pendingSince === null ? Infinity : nowMs - status.pendingSince;
     if (age > STALE_PENDING_MS) return { action: 'cancel-stale', reason: `pending older than ${STALE_PENDING_MS / 60_000} min` };
+    if (status.sha !== null && status.sha !== i.mainSha && age > SUPERSEDE_PENDING_MS) return { action: 'cancel-stale', superseded: true, reason: `superseded: pending sha is not main and older than ${SUPERSEDE_PENDING_MS / 60_000} min` };
     return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
   }
   if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
@@ -98,7 +103,7 @@ export const NOT_RUN_RCS: readonly number[] = [93, 94, 97];
 function freezeFor(s: { state: GateState; redSince: number | null; failed: string[] }, nowMs: number): PcGateStatus['freeze'] {
   if (s.state !== 'red') return { on: false, reason: '' };
   if (s.failed.length >= FREEZE_FAILING_FILES) return { on: true, reason: `${s.failed.length} failing files` };
-  if (s.redSince !== null && nowMs - s.redSince > RED_FREEZE_MS) return { on: true, reason: 'red longer than 90 min' };
+  if (s.redSince !== null && nowMs - s.redSince > RED_FREEZE_MS) return { on: true, reason: AGED_FREEZE_REASON };
   return { on: false, reason: '' };
 }
 
@@ -107,7 +112,8 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
   const nowMs = f.now.getTime();
   const base = { ...prev, sha: f.sha, pendingSince: null, unreachableSince: null, unreachableJob: null };
   if (f.rc !== 0 && f.rc !== 1) {
-    const kept = prev.state === 'red' ? 'red' : prev.state === 'pass' ? 'pass' : null;
+    // `submitted` leaves state 'pending': derive the verdict being kept from redSince / lastGreenSha, as expireStale does.
+    const kept = prev.state === 'red' || (prev.state === 'pending' && prev.redSince !== null) ? 'red' : prev.state === 'pass' || (prev.state === 'pending' && prev.lastGreenSha) ? 'pass' : null;
     const next: PcGateStatus = { ...base, state: 'not-run', notRunStreak: prev.notRunStreak + 1, failed: prev.failed };
     // Re-evaluate freeze time-wise: a red that persists through not-runs can still age into a freeze.
     if (kept === 'red') next.freeze = freezeFor({ state: 'red', redSince: prev.redSince, failed: prev.failed }, nowMs);
@@ -130,7 +136,9 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
 
 /** Mark a new submission pending. */
 export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateStatus {
-  return { ...prev, sha, state: 'pending', pendingSince: now.getTime() };
+  // A time-aged freeze belongs to an older sha: lift it while a fresh run on a newer sha is in flight; its verdict re-evaluates it.
+  const lift = prev.freeze.on && prev.freeze.reason === AGED_FREEZE_REASON && prev.sha !== sha;
+  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), ...(lift ? { freeze: { on: false, reason: '' } } : {}) };
 }
 
 /** A stale pending job was cancelled: record not-run (no verdict). */
@@ -143,7 +151,9 @@ export function expireStale(prev: PcGateStatus, now: Date): PcGateStatus {
  * The verdict, freeze and notRunStreak stay as they were; the pending marker is cleared so the next tick retries.
  */
 export function markUnreachable(prev: PcGateStatus, now: Date, jobId: string | null): PcGateStatus {
-  return { ...prev, state: 'unreachable', pendingSince: null, unreachableSince: prev.unreachableSince ?? now.getTime(), unreachableJob: jobId };
+  // The pending marker may have lifted an aged freeze (`submitted`); no verdict arrived, so the red it belonged to still freezes.
+  const freeze = prev.redSince !== null ? freezeFor({ state: 'red', redSince: prev.redSince, failed: prev.failed }, now.getTime()) : prev.freeze;
+  return { ...prev, freeze, state: 'unreachable', pendingSince: null, unreachableSince: prev.unreachableSince ?? now.getTime(), unreachableJob: jobId };
 }
 
 /** True when a cancel failure means the PC could not be reached (ssh failed, exit 94), so the job may still exist. */
