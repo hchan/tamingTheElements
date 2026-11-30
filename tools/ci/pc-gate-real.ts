@@ -1,0 +1,81 @@
+/** Real job prep for the PC gate (split from pc-gate.ts to keep it small): a clean detached worktree of `sha`, bundle, unit-lane job scripts. */
+import { spawnSync } from 'node:child_process';
+import { rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { CtlError, queueClient, userToken, type AheadClient } from '../gpu-queue/client';
+import { defaultRemote } from './e2e-route-remote';
+import { remoteAlias } from './redact';
+import { withTimeout } from './pc-gate-fallbacks';
+import { renderJob, type JobSpec } from './pc-job';
+import { planSource } from './pc-snapshot';
+
+/** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
+export const NOT_RUN_UNREACHABLE = 94;
+export const POLL_TIMEOUT_MS = 20_000;
+export const SUMMARY_FETCH = '.git/tte-gate/gate-summary.json';
+export const GATE_LOGS_FETCH = '.git/tte-gate/gate-logs';
+
+export const git = (cwd: string, args: string[]): string => {
+  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error(`git ${args[0] ?? ''} failed`);
+  return r.stdout.trim();
+};
+
+type Prepare = (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
+
+/** Real job prep: a clean detached worktree of `sha` (so the snapshot is committed state only), bundle, unit-lane job scripts. */
+export function realPrepare(repo: string): Prepare {
+  return (sha, id, jobDir, fast, fastBase) => {
+    const wt = join(repo, '.scratch', 'pc-gate-wt');
+    spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
+    rmSync(wt, { recursive: true, force: true });
+    git(repo, ['worktree', 'prune']);
+    git(repo, ['worktree', 'add', '--detach', wt, sha]);
+    try {
+      const source = planSource(wt, id, { outDir: jobDir });
+      const spec: JobSpec = {
+        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
+        source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
+      };
+      const { jobSh, startSh } = renderJob(spec);
+      writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
+      writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
+      writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate', ...(fast ? { fast: true } : {}) })}\n`);
+    } finally {
+      spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
+    }
+  };
+}
+
+/** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
+export interface GateQueue {
+  /** False when the PC or its job server is not usable (token missing, unreachable, too old). */
+  ready(): Promise<boolean>;
+  submit(id: string, jobDir: string, priority?: 'normal' | 'high'): Promise<string>;
+  /** Job exit code once final, undefined while still queued or running. Throws when the PC is unreachable. */
+  poll(rawId: string): Promise<number | undefined>;
+  fetch(rawId: string, dest: string): Promise<void>;
+  cancel(rawId: string): Promise<void>;
+  /** True when the job is still waiting behind others in its lane (not executing). Absent or throwing: unknown, treated as not queued. */
+  queued?(rawId: string): Promise<boolean>;
+}
+
+/** The real queue: the cpu-short lane through the job server client. poll() never blocks longer than POLL_TIMEOUT_MS. */
+export function realQueue(env: Readonly<Record<string, string | undefined>>, repo: string): GateQueue {
+  const alias = remoteAlias(env, repo);
+  const sink = { write: (): boolean => true } as unknown as NodeJS.WritableStream;
+  let client: AheadClient | undefined;
+  const q = (): AheadClient => {
+    if (!alias) throw new CtlError('no PC remote configured (git config tte.remote)', NOT_RUN_UNREACHABLE);
+    client ??= queueClient(defaultRemote(alias, env), { ...env }, repo, sink);
+    return client;
+  };
+  return {
+    ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await q().caps()),
+    submit: (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
+    poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
+    fetch: (rawId, dest) => q().fetchRaw(rawId, dest),
+    cancel: (rawId) => q().cancelRaw(rawId),
+    queued: async (rawId) => (await q().ahead(rawId)) > 0,
+  };
+}

@@ -366,6 +366,8 @@ With the opt-in switches in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md), builders run `
 may use a cheap post-merge check for safe diffs; `pnpm pc:gate` runs `gate:commit` on main every ~30 minutes on the PC (quiet 22:30-07:00)
 and risk paths (src/core, goldens, balance, config, package.json) always get the full gate. Off by default.
 
+Gate fallbacks (owner 2026-11-30): two extra fallbacks, each appending one JSON line `{ts, id, trigger, outcome}` to `~/claudetmp/gate-fallbacks.jsonl` (env `TTE_GATE_FALLBACK_LOG`) when it fires, so the owner can later decide which to remove or improve: `red-classify` (a PC-gate red whose failing entries are all unit/repo specs is re-run once alone through `corepack pnpm exec tsx tools/ci/cpu-slot.ts -- corepack pnpm exec vitest run` on the Mac checkout when HEAD is the tested sha (no cpu-fallback, 10 min cap, whole process group killed on timeout; only exit 0 = flaky and 1 = real), never e2e; verdict `class=flaky|real|unknown` goes into the stored status and the RED notify line), `status-fallback` (`pc:gate status` probe hangs or fails: the last cached state is printed with its age). `pnpm fallbacks:report` counts uses per id; `pnpm fallbacks:selftest` fires both against a scratch dir (fake queue, no PC, no Mac) and exits 1 if one did not fire, work or log. Code: `tools/ci/fallback-log.ts`, `pc-gate-fallbacks.ts`; test `tests/repo/gate-fallbacks.test.ts`.
+
 ## Nightly full e2e (PC, launchd)
 
 `tools/ci/nightly-e2e.ts` runs the full e2e suite on the PC every night, in two phases so a sleeping Mac cannot lose a run.

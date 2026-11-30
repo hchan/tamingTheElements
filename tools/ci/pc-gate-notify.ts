@@ -1,9 +1,10 @@
 /** Pure formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). No IO. */
 import type { FailureInfo, PcGateStatus } from './pc-gate-logic';
+import { classLabel, type RedClass } from './pc-gate-fallbacks';
 
 export type NotifyInput = {
   now: Date;
-  status: PcGateStatus & { failure?: FailureInfo | null; jobId?: string | null };
+  status: PcGateStatus & { failure?: FailureInfo | null; jobId?: string | null; redClass?: RedClass | null };
   /** Key of the last line written (from the stored status); null when none yet. */
   lastKey: string | null;
   /** Path of the failing job's output log; shown as `log=`. */
@@ -47,7 +48,7 @@ export function notice(i: NotifyInput): Notice | null {
   if (s.state === 'red') {
     const stage = s.failure?.stage ?? s.failed[0] ?? '?';
     key = `red:${s.failure?.sha ?? s.sha ?? '?'}:${stage}`;
-    line = `${at} pc-gate RED sha=${(s.failure?.sha ?? s.sha ?? '?').slice(0, 7)} stage=${stage} ${firstFailure(s)} log=${log}`;
+    line = `${at} pc-gate RED sha=${(s.failure?.sha ?? s.sha ?? '?').slice(0, 7)} stage=${stage} ${firstFailure(s)}${s.redClass ? ` ${classLabel(s.redClass)}` : ''} log=${log}`;
   } else if (s.state === 'not-run' || s.state === 'unreachable') {
     key = `${s.state}:${s.sha ?? '?'}`;
     line = `${at} pc-gate RED sha=${sha} stage=not-run ${s.state === 'unreachable' ? 'PC unreachable, job fate unknown' : `not run (exit 93/94/97: PC busy, down, low disk, or stale/lost job), streak ${String(s.notRunStreak)}`} log=${log}`;
