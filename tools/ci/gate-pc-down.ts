@@ -1,6 +1,6 @@
 /**
  * Fail-fast check for the PC placement of `gate:fast` (idea gate-fast-pc-down-fail-fast). Before shipping a job to the PC,
- * look at a cached `pc:probe` (60 s TTL, 15 s for a down; shared by all worktrees) or take one probe (3 tries, 45 s cap). PC down: exit 94 with one line,
+ * look at a cached `pc:probe` (60 s TTL, 15 s for a down; shared by all worktrees) or take one probe (3 tries, 45 s reach cap plus up to 20 s for the optional detail script, 65 s worst case). PC down: exit 94 with one line,
  * never the Mac (owner rule: a down PC is waited out, not worked around) and never a host, address, user or alias.
  * Only a measured `down` stops the run; busy, broken or an unknown state go on to the normal path.
  */

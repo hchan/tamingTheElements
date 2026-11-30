@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LANES, type Lane, type LaneName } from './pc-job';
 import type { PcView } from './pc-decide';
-import { PID1_MIN_AGE_SEC, type Remote } from './pc-remote';
+import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
 import { formatQueue, readQueue } from './pc-probe-queue';
 import { queueClient } from '../gpu-queue/client';
@@ -34,20 +34,28 @@ export type Probe = PcView & {
   frames?: 'ok' | 'stall' | 'skipped';
   /** ssh attempts this probe used (down: all of them failed). */
   tries?: number;
+  /** Which phase produced the verdict: `reach` (tiny echo, decides up/down) or `detail` (the lane/GPU script). */
+  phase?: 'reach' | 'detail';
+  /** ssh error category of a failed reach (never the text), see errCategory. */
+  err?: 'reset' | 'banner' | 'refused' | 'timed-out' | 'denied' | 'network' | 'other';
+  /** `unavailable`: the PC answered but the detail script did not (lanes and GPU unknown, shown idle). */
+  detail?: 'unavailable';
 };
 export interface ProbeOpts {
   frames?: boolean;
-  /** Overall limit for all tries (default 10 000; 45 000 with frames). */
+  /** Overall limit for all tries (default PROBE_TOTAL_MS 45 000; 60 000 with frames); the detail script has its own detailMs on top. */
   timeoutMs?: number;
   tries?: number;
+  /** Limit of the optional detail script (default PROBE_DETAIL_MS). */
+  detailMs?: number;
 }
 
 /** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
 export const PROBE_TRIES = 3;
 export const PROBE_TRY_MS = 15_000;
-/** ssh ConnectTimeout (was 5, the likely cause: TCP plus kex over 5 s at Mac load 50 exits 255 while gpu:status, with 15, works). */
-export const PROBE_CONNECT_S = 12;
 export const PROBE_TOTAL_MS = 45_000;
+/** Budget of the optional detail script; its failure never makes the verdict down. */
+export const PROBE_DETAIL_MS = 20_000;
 export const PROBE_BACKOFF_MS = 500;
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
 export const DOWN_TTL_SEC = 15;
@@ -177,53 +185,82 @@ export function parseProbe(stdout: string, code: number, now: number): Probe {
 
 export const keyOf = (alias: string): string => createHash('sha256').update(alias).digest('hex').slice(0, 12);
 
-function once(r: Remote, script: string, frames: boolean, ms: number): Promise<{ code: number; stdout: string }> {
-  const args = [
-    '-o', 'BatchMode=yes', '-o', `ConnectTimeout=${String(PROBE_CONNECT_S)}`, '-o', 'ServerAliveInterval=5', '-o', 'ServerAliveCountMax=3',
-    r.alias, 'wsl', '-d', r.distro, '--cd', '~', '--', 'bash', '-s', ...(frames ? ['frames'] : []),
-  ];
+type Ran = { code: number; stdout: string; stderr: string };
+
+/** Short category of an ssh failure from its stderr (never the text itself: it can hold host, user or alias). */
+export function errCategory(stderr: string): Probe['err'] {
+  if (/reset by peer|connection reset/i.test(stderr)) return 'reset';
+  if (/banner/i.test(stderr)) return 'banner';
+  if (/refused/i.test(stderr)) return 'refused';
+  if (/timed out|timeout/i.test(stderr)) return 'timed-out';
+  if (/permission denied|publickey/i.test(stderr)) return 'denied';
+  if (/resolve|no route|unreachable|network/i.test(stderr)) return 'network';
+  return stderr.trim() ? 'other' : undefined;
+}
+
+/** One ssh call with the same arguments gpu:status uses (`sshArgs`); `input` is piped to stdin, undefined = no stdin. */
+function once(r: Remote, cmd: string[], input: string | undefined, ms: number): Promise<Ran> {
   return new Promise((done) => {
     let stdout = '';
+    let stderr = '';
     let finished = false;
     const end = (code: number): void => {
       if (finished) return;
       finished = true;
       clearTimeout(t);
-      done({ code, stdout });
+      done({ code, stdout, stderr });
     };
-    const p = spawn(r.ssh, args, { stdio: ['pipe', 'pipe', 'ignore'] });
+    const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     // On the limit do not wait for `close`: a killed wrapper can leave a child holding the pipe open.
     const t = setTimeout(() => {
       p.kill('SIGKILL');
       end(124);
     }, ms);
-    p.stdout.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
-    p.stdin.on('error', () => undefined);
+    p.stdout?.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
+    p.stderr?.on('data', (d: Buffer) => (stderr = (stderr + d.toString('utf8')).slice(-2000)));
+    p.stdin?.on('error', () => undefined);
     p.on('error', () => end(255));
     p.on('close', (code) => end(code ?? 255));
-    p.stdin.end(script);
+    if (input !== undefined) p.stdin?.end(input);
   });
 }
 
-/** One ssh round trip, retried when ssh itself fails or times out (at most `tries`, all within `timeoutMs`). */
+const failed = (r: Ran): boolean => r.code === 255 || r.code === 124;
+const REACH_OK = 'tte-reach=1';
+
+/**
+ * Phase 1 (decides up/down): a tiny `echo` over the same ssh arguments as gpu:status, no stdin script, retried up to `tries`.
+ * Phase 2 (detail, optional): the lane/GPU script; its failure or timeout leaves the PC reachable but `busy (detail)` (`broken (frames)` with --frames), never up and never down.
+ */
 export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe> {
   const frames = opts.frames === true;
   const total = opts.timeoutMs ?? (frames ? 60_000 : PROBE_TOTAL_MS);
   const tries = opts.tries ?? PROBE_TRIES;
-  const script = probeScript();
+  const key = keyOf(remote.alias);
   const t0 = Date.now();
-  let res = { code: 255, stdout: '' };
+  let res: Ran = { code: 255, stdout: '', stderr: '' };
   let used = 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);
     if (left <= 0) break;
     // A hung try must not eat the whole budget: later tries (new ssh connection, new kex) still get a turn.
     used++;
-    res = await once(remote, script, frames, frames ? left : Math.min(left, PROBE_TRY_MS));
-    if (res.code !== 255 && res.code !== 124) break;
+    res = await once(remote, ['echo', REACH_OK], undefined, Math.min(left, PROBE_TRY_MS));
+    if (!failed(res)) break;
     if (i + 1 < tries) await new Promise((r) => setTimeout(r, PROBE_BACKOFF_MS * (i + 1)));
   }
-  return { ...parseProbe(res.stdout, res.code, Date.now()), key: keyOf(remote.alias), tries: used };
+  if (failed(res) || res.code !== 0 || !res.stdout.includes(REACH_OK)) {
+    const err = errCategory(res.stderr);
+    return { ...parseProbe('', failed(res) ? res.code : 1, Date.now()), key, tries: used, phase: 'reach', ...(err ? { err } : {}) };
+  }
+  const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? 45_000 : PROBE_DETAIL_MS));
+  const parsed = failed(d) || d.code !== 0 ? undefined : parseProbe(d.stdout, d.code, Date.now());
+  if (parsed && parsed.state !== 'down') return { ...parsed, key, tries: used, phase: 'detail' };
+  // Reachable but unmeasured: usually an overloaded PC. Conservative (same view as the router's queue-busy case), so the
+  // router holds or queues, nightly-flake skips, and a frames check that never ran is not reported as up.
+  const base = { at: Date.now(), key, tries: used, phase: 'reach', detail: 'unavailable' } as const;
+  if (frames) return { state: 'broken', why: 'frames', ...base };
+  return { state: 'busy', why: 'detail', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false, ...base };
 }
 
 /** `<git-common-dir>/tte-pc-probe.json` for the checkout at `cwd` (shared by all worktrees). */
@@ -238,7 +275,7 @@ export function readCache(file: string, now: number, ttlSec: number, key?: strin
   try {
     const p = JSON.parse(readFileSync(file, 'utf8')) as Probe;
     if (typeof p.at !== 'number' || typeof p.state !== 'string') return undefined;
-    if (now - p.at > (p.state === 'down' ? Math.min(ttlSec, DOWN_TTL_SEC) : ttlSec) * 1000 || p.at > now + 5000) return undefined;
+    if (now - p.at > (p.state === 'down' || p.detail === 'unavailable' ? Math.min(ttlSec, DOWN_TTL_SEC) : ttlSec) * 1000 || p.at > now + 5000) return undefined;
     if (key !== undefined && p.key !== undefined && p.key !== key) return undefined;
     return p;
   } catch {
@@ -280,7 +317,8 @@ export function formatProbe(p: Probe, cached = false): string {
   if ('gpuJobs' in p) bits.push(`${String(p.gpuJobs)} GPU job${p.gpuJobs === 1 ? '' : 's'}`);
   if ('lanes' in p) bits.push(`lanes ${(Object.entries(p.lanes) as [string, string][]).map(([n, s]) => `${n} ${s}`).join(', ')}`);
   if (p.frames) bits.push(`frames ${p.frames}`);
-  const head = p.state === 'up' || p.state === 'busy' ? `PC ${p.state}${p.why ? ` (${p.why})` : ''}` : `PC ${p.state} (${p.why}${p.state === 'down' && p.tries ? ` after ${String(p.tries)} tries` : ''})`;
+  const head = p.state === 'up' || p.state === 'busy' ? `PC ${p.state}${p.why ? ` (${p.why})` : ''}` : `PC ${p.state} (${p.why}${p.state === 'down' && p.tries ? ` after ${String(p.tries)} tries${p.err ? `, ssh ${p.err}` : ''}` : ''})`;
+  if (p.detail === 'unavailable') return `${head}: detail unavailable (lanes and GPU unknown)${cached ? ' [cached]' : ''}`;
   return `${head}${bits.length ? `: ${bits.join(', ')}` : ''}${cached ? ' [cached]' : ''}`;
 }
 
