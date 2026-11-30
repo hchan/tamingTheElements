@@ -20,7 +20,7 @@ Line counts are measurements on main 8fbb5b9f2 (opening `{` of the function line
 - DONE slice: idleLines, src/game/fx/idle-aura.ts (file 328), 75 lines; wt-long-fx15. Slice: split per-element line generation out of idleLines (idle-aura tests call it directly, keep its signature). Done 2026-11-29: now 29 lines, under 120.
 - DONE slice: mountOnlineChat, src/game/app/online-chat.ts (file 234), 122 lines; wt-long-app17. Slice: extract view wiring and send/receive handlers. Done 2026-11-29: now 87 lines, under 120.
 - DONE slice: firstRunHint, src/game/app/first-run-hint.ts (file 352), 112 lines; wt-long-app16. Slice: extract card build and dismiss logic (css test and dom tests pin the markup). Done 2026-11-29: buildCard, isNonMoveKey, removeAfterFade, watchBusy; touch copy stays removed.
-- OPEN slice: mountTutorial, src/game/app/tutorial.ts (file 185), 131 lines; wt-long-app5. Slice: extract step rendering and navigation.
+- DONE 2026-11-29 slice: mountTutorial, src/game/app/tutorial.ts (file 185), 131 lines; wt-long-app5. Slice: extract step rendering and navigation. (now 109 lines: ringForTarget + newGameHost helpers; branch long-fn-mountTutorial)
 - OPEN slice: renderSmooth, tools/assets/bake-rig-smooth.ts (file not counted), 133 lines; wt-long-misc12. Slice: split sampling, part placement and compositing; bake output must stay byte-identical.
 
 Evidence 2026-11-29: the grandfather list in tools/ci/size-grandfather.json now has 21 longFunctionFiles (measured), so MAX_LONG_FUNCTION_FILES in tests/repo/file-size.test.ts is pinned at 21 (was 32).
