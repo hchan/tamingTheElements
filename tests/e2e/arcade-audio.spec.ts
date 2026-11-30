@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors, fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { START, collectErrors, fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): an Arcade Versus battle with sound unlocked plays
 // its synthesised cues (round, fight, hits, the KO) with no page errors, and leaving disconnects every synth node and
@@ -27,11 +28,11 @@ test('Arcade Versus: the synth cues play with sound on, through a KO, and leavin
   await page.getByLabel('Your race').selectOption('sindarosa');
   await page.getByLabel('AI race').selectOption('cyclonius');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   // The first key press in the battle unlocks audio (browsers start a context suspended).
   await page.keyboard.press('Shift');
-  await page.waitForFunction(`window.__TTE__.arena.audio().unlocked === true`);
-  await expect.poll(async () => (await state(page)).mounted).toBe(true);
+  await waitFor(page, 'audio to unlock after the first key press', `window.__TTE__.arena.audio().unlocked === true`);
+  await expect.poll(async () => (await state(page)).mounted, { message: 'arcade audio layer mounts' }).toBe(true);
 
   await step(page, INTRO);
   const intro = await state(page);
@@ -69,7 +70,7 @@ test('Classic battle: never loads the Arcade audio chunk, so the layers never mo
   await page.goto(START);
   await startBattle(page, 'enterPracticeContainer');
   await page.keyboard.press('Shift');
-  await page.waitForFunction(`window.__TTE__.arena.audio().unlocked === true`);
+  await waitFor(page, 'audio to unlock after the first key press', `window.__TTE__.arena.audio().unlocked === true`);
   await page.evaluate(`window.__TTE__.arena.stepLive(300)`);
   expect(requested.filter((u) => u.includes('arcade-audio'))).toEqual([]);
   expect(await state(page)).toMatchObject({ mounted: false, played: 0 });

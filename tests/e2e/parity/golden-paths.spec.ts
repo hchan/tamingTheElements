@@ -17,6 +17,7 @@ import {
   storedSave,
   waitForRoute,
 } from './helpers';
+import { waitFor } from '../support/wait';
 
 const BATTLE = 'enterBattlegroundContainer';
 const PRACTICE = 'enterPracticeContainer';
@@ -42,7 +43,7 @@ test.describe('parity golden paths', () => {
     const errors = collectErrors(page);
     await page.goto(START);
     await page.evaluate(`window.location.hash = '#newGame'`);
-    await page.waitForFunction(CINEMATIC_READY);
+    await waitFor(page, 'the intro cinematic to be ready', CINEMATIC_READY);
     expect(await page.evaluate<string>(`window.__TTE__.state().route`)).toBe('#newGame');
     // Legacy writes the save when the story ends, so nothing is stored while it plays.
     expect(await page.evaluate<string | null>(`window.localStorage.getItem('Taming the Elements')`)).toBeNull();
@@ -154,7 +155,7 @@ test.describe('parity golden paths', () => {
     await expect(page.locator('#captureNotice')).toContainText('Snag unlocked!');
     await page.locator('#continueToGarrison').click();
     await waitForRoute(page, '#garrison');
-    await expect.poll(async () => (await storedSave(page)).chapter).toBe(2);
+    await expect.poll(async () => (await storedSave(page)).chapter, { message: 'stored save reaches chapter 2' }).toBe(2);
 
     await startBattle(page, BATTLE);
     expect(await page.evaluate<boolean>(`window.__TTE__.arena.captureGranted()`)).toBe(true);
@@ -262,10 +263,10 @@ test.describe('parity golden paths', () => {
     await expect(page.locator('#garrisonTable .garrisonRow')).toHaveCount(1);
     await page.locator('#garrisonTable .garrisonRow').first().click();
     await page.locator(`#${PRACTICE}`).click();
-    await page.waitForFunction(`window.__TTE__.scene === 'Arena' && window.__TTE__.state().tick > 0`);
+    await waitFor(page, 'the practice arena to be running (tick > 0)', `window.__TTE__.scene === 'Arena' && window.__TTE__.state().tick > 0`);
 
     await page.keyboard.press('Shift+P');
-    await page.waitForFunction(`window.__TTE__.state().paused === true`);
+    await waitFor(page, 'the battle to pause', `window.__TTE__.state().paused === true`);
     // Ten rendered frames pass with the tick unchanged.
     const frozen = await page.evaluate<boolean>(`(async () => {
       const t = window.__TTE__.state().tick;
@@ -276,7 +277,7 @@ test.describe('parity golden paths', () => {
 
     const t = await page.evaluate<number>(`window.__TTE__.state().tick`);
     await page.keyboard.press('Shift+P');
-    await page.waitForFunction(`window.__TTE__.state().paused === false && window.__TTE__.state().tick > ${String(t)}`);
+    await waitFor(page, 'the battle to resume and the tick to advance', `window.__TTE__.state().paused === false && window.__TTE__.state().tick > ${String(t)}`);
     expect(errors).toEqual([]);
   });
 
