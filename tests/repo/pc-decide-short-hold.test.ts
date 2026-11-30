@@ -10,6 +10,11 @@ const probe = (o: { load1?: number | null; full?: 'idle' | 'busy'; mem_kb?: numb
   return parseProbe(lines.join('\n'), 0, 1);
 };
 const none: History = { pcAttempts: 0, macAttempts: 0 };
+const hotSpill = (): PcView => {
+  const v = probe({ load1: 40 });
+  if (v.state === 'up' || v.state === 'busy') return { ...v, lanes: { ...v.lanes, short: 'busy', full: 'idle' }, gpuJobs: 0 };
+  return v;
+};
 const exit93: History = { pcAttempts: 1, macAttempts: 0, last: { where: 'pc', exit: 93 } };
 
 describe('short-lane hold at high PC load', () => {
@@ -41,6 +46,9 @@ describe('short-lane hold at high PC load', () => {
     const v = probe({ load1: 40 });
     expect(decide(ask(), v, exit93, 0, 0).do).toBe('wait');
     expect(decide(ask(), v, exit93, 0, PC_SHORT_HOLD_MAX_SEC)).toMatchObject({ do: 'pc', lane: 'short' });
+  });
+  it('hot PC with a busy short lane and an idle full lane holds instead of spilling to the full lane', () => {
+    expect(decide(ask(), hotSpill(), none, 0, 0).do).toBe('wait');
   });
   it('does not hold an explicit --pc request', () => {
     expect(decide(ask({ pc: true }), probe({ load1: 40 }), none, 0, 0).do).toBe('pc');

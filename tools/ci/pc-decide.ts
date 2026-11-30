@@ -112,7 +112,7 @@ const viewCode = (v: PcView): number => (v.state === 'broken' ? (v.why === 'fram
 
 /** Hold a short-lane PC submit while the PC is overloaded or a full run holds it (bounded; the Mac is never used for this). */
 export function shortHold(ask: Ask, view: PcView, waitedSec: number): Step | undefined {
-  if (ask.pc || ask.detach || !isLive(view) || pcLane(ask, view) !== 'short' || waitedSec >= PC_SHORT_HOLD_MAX_SEC) return undefined;
+  if (ask.pc || ask.detach || !isLive(view) || ask.lane !== 'short' || waitedSec >= PC_SHORT_HOLD_MAX_SEC) return undefined;
   const hot = view.load1 !== undefined && view.load1 > PC_SHORT_MAX_LOAD;
   if (!hot && view.lanes.full !== 'busy') return undefined;
   const why = hot ? `PC load ${String(view.load1)}/${String(PC_SHORT_MAX_LOAD)}, holding short job` : 'full run holds the PC, holding short job';
