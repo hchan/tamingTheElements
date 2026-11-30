@@ -31,7 +31,7 @@ describe('markdown links', () => {
 const pathRe =
   /`((?:src|tests|tools|docs|ideas|public|\.claude|\.github)\/[A-Za-z0-9_./-]*\.[A-Za-z0-9]+)`/g;
 // Known dead path, on one allowlist entry. docs/REPO-MAP.md is a shared file, fix it there then drop this entry.
-const deadAllowlist = new Set(['docs/REPO-MAP.md tools/sim/low-races/fit-roster-b3.py']);
+const deadAllowlist = new Set<string>();
 
 function ideaExists(name: string): boolean {
   return ['brainstorm', 'in-progress', 'done', 'epics'].some((d) =>
