@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 added: 2026-11-30
 ---
@@ -14,7 +14,7 @@ Acceptance: e2e unchanged this slice; follow-up trims it.
 
 === training-late-session-handover.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -26,7 +26,7 @@ Test: record and stop a clip with no session, then the session appears: setClip 
 
 === tag-out-stinger.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -38,7 +38,7 @@ Test: pure pose curve, end tick and reduced-motion branch. Real-game 2v2 tag scr
 
 === tour-clear-counter-title.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -50,7 +50,7 @@ Test: round-trip with and without the field; title for 0, 1 and 3 clears.
 
 === cc-dr-client-chip.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -62,7 +62,7 @@ Test: half, immune, reset after the ward expires; chip word in status-icons.test
 
 === qa-r110-intro-remeasure.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -73,7 +73,7 @@ Files: the parent idea file only. Size S. Sim: no.
 
 === portrait-atlas-frames-node-test.md
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
