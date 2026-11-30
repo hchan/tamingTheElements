@@ -1,12 +1,13 @@
 import { cleanRoomCode } from '../relay';
-import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, hello, ok } from './online-handshake';
+import { NET, PROTOCOL_VERSION, RESTING_CODE, RelayHttp, SESSION_SKEW_MS, SocketHub, fail, ok } from './online-handshake';
 import { linkQuality, medianRtt, type LinkQuality } from '../link-quality';
 import { ABNORMAL_CLOSE, closeFailure, reconnectDelayMs } from './close-failure';
 import { ResultPoll } from './result-poll';
 import { WebSocketTransport } from './transport';
 import { DEFAULT_RESTING_SEC, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
 import { decodeLobby, type Lobby } from './lobby-codec';
-import { BINARY_TYPE, gatewayEvent, inboundBytes } from './inbound';
+import { gatewayEvent, inboundBytes } from './inbound';
+import { HELLO_TIMEOUT_MS, handshake, type Dialled } from './online-client-handshake';
 import { encodeText } from './text-codec';
 import { decodeFrame } from './wire';
 import { REMATCH_NO_REMATCH } from './rematch-protocol';
@@ -16,8 +17,7 @@ import { chatErrorSeq, decodeChat, encodeChat } from './chat-wire';
 /** Client of the relay service (docs/ONLINE-PROTOCOL.md section 3, 5, 7; docs/ONLINE-CLIENT.md). Network and clock are injected; nothing here throws. */
 export { PROTOCOL_VERSION, RESTING_CODE, SESSION_SKEW_MS };
 export const PING_MS = 2000;
-/** [choice] Wait for WELCOME this long. */
-export const HELLO_TIMEOUT_MS = 10_000;
+export { HELLO_TIMEOUT_MS };
 /** [choice, spec section 7] Reconnect window in a match (the server's grace) and while only queued or idle. */
 export const MATCH_GRACE_MS = 10_000;
 export const IDLE_GRACE_MS = 60_000;
@@ -30,8 +30,6 @@ export type { FetchLike, FetchResponseLike, OnlineDeps, OnlineEvent, OnlineFailu
 export { friendlyMessage, restingSec } from './failure-text';
 export { decodeLobby };
 
-
-type Dialled = { ws: WsLike; sessionId: number; resumed: boolean; caps: number };
 
 /** A peer line (validated text) and a refused own line (docs/ONLINE-PROTOCOL.md 4a: tagged ERROR, `seq` = the line's chatSeq, the socket stays open). */
 export interface ChatIn { readonly seq: number; readonly text: string }
@@ -165,50 +163,17 @@ export class OnlineClient {
 
   private handshake(url: string, resume: number): Promise<OnlineResult<Dialled>> {
     this.lastError = undefined;
-    return new Promise((resolve) => {
-      let ws: WsLike;
-      try {
-        ws = new this.d.WebSocket(url);
-      } catch {
-        resolve(fail(NET));
-        return;
-      }
-      ws.binaryType = BINARY_TYPE;
-      let done = false;
-      const cancel = this.d.after(HELLO_TIMEOUT_MS, () => { finish(fail(NET)); });
-      const finish = (r: OnlineResult<Dialled>): void => {
-        if (done) return;
-        done = true;
-        cancel();
-        if (r.ok) {
-          this.hub.cur = ws;
-          this.resumePending = r.value.resumed;
-          this.caps = r.value.caps;
-        } else {
-          try { ws.close(); } catch { /* already closed */ }
-        }
-        resolve(r);
-      };
-      ws.addEventListener('open', () => {
-        try { ws.send(hello(this.d.simVersion, resume)); } catch { finish(fail(NET)); }
-      });
-      ws.addEventListener('error', () => { finish(fail(NET)); });
-      ws.addEventListener('close', (ev) => {
-        if (this.reconnecting && ev.code === ABNORMAL_CLOSE && ws !== this.hub.cur) this.redialAbnormal++;
-        if (done) this.onClose(ws, ev.code);
-        else finish(fail(closeFailure(ev.code))); // No ERROR frame arrived: the close code is only a hint.
-      });
-      ws.addEventListener('message', (ev) => {
-        if (done) { this.onMessage(ws, ev.data); return; }
-        const gw = gatewayEvent(ev.data); if (gw) { this.onEvent(gw); finish(fail(NET)); return; } // A gateway notice instead of WELCOME: this attempt fails fast.
-        const b = inboundBytes(ev.data);
-        const w = b && decodeLobby(b);
-        const e = b && decodeFrame(b);
-        if (w?.t === 'welcome' && w.ver === PROTOCOL_VERSION) this.welcome = b;
-        if (w?.t === 'welcome') finish(w.ver === PROTOCOL_VERSION ? ok({ ws, sessionId: w.sessionId, resumed: w.resumed, caps: w.caps }) : fail({ kind: 'update-needed' }));
-        else if (e?.t === 'error') finish(fail(this.errorFailure(e.code, e.retryAfterSec)));
-      });
-    });
+    return handshake(this.d, {
+      current: () => this.hub.cur,
+      reconnecting: () => this.reconnecting,
+      countRedialAbnormal: () => { this.redialAbnormal++; },
+      event: (e) => { this.onEvent(e); },
+      welcomeBytes: (b) => { this.welcome = b; },
+      errorFailure: (code, sec) => this.errorFailure(code, sec),
+      accepted: (ws, v) => { this.hub.cur = ws; this.resumePending = v.resumed; this.caps = v.caps; },
+      closed: (ws, code) => { this.onClose(ws, code); },
+      message: (ws, data) => { this.onMessage(ws, data); },
+    }, url, resume);
   }
 
   private errorFailure(code: number, retryAfterSec: number): OnlineFailure {
