@@ -1,6 +1,5 @@
 import type { MatchSetup } from '@core/index';
 import { navigateHash } from '@ui/dom';
-import { installTabWrap } from '@ui/tab-wrap';
 import type { Screen } from '@ui/screens/screen';
 import { buildDesyncReport } from '../net/desync-report';
 import { linkLine } from '../net/link-quality';
@@ -22,10 +21,9 @@ import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
 import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
-import { mountLobbyChatDock, type LobbyChatDock } from './lobby-chat-dock';
-import { createDisplayNameControl } from './display-name-control';
-import { createChatSetting } from './online-chat-setting';
-import { mountLobby, type MountedLobby } from './online-lobby';
+import type { LobbyChatDock } from './lobby-chat-dock';
+import type { MountedLobby } from './online-lobby';
+import { mountQuickExtras } from './online-quick-mount';
 import { heroElementByte, showListButton, startQuickLobby, type QuickLobby } from './online-lobby-link';
 import { createQuickView, type QuickView } from './online-quick-view';
 
@@ -455,18 +453,12 @@ class QuickScreen implements Screen {
     this.liveWanted = false;
     this.view = createQuickView({ find: this.find, cancel: this.cancel, ready: this.ready, retry: this.retry, reload: () => { window.location.reload(); }, again: this.again, leave: this.leave, report: this.saveReport });
     container.append(this.view.root);
-    this.offTab = installTabWrap(() => this.view?.root ?? null);
-    this.dock = mountLobbyChatDock(this.view.root, this.deps.now);
-    this.chat = this.dock.chat;
-    this.view.root.querySelector('#quickPick')?.after(createChatSetting(this.chat));
-    if (this.deps.nameStorage && (this.deps.lobby || this.deps.liveLobby)) {
-      this.view.root.querySelector('#quickBack')?.before(createDisplayNameControl(this.deps.nameStorage, this.nameNow(), (n) => { this.myName = n; }).root);
-    }
-    if (this.deps.lobby) {
-      const holder = document.createElement('div');
-      this.lobby = mountLobby(holder, { ...this.deps.lobby, name: this.nameNow, onState: (s) => { this.dock?.sync(s); } });
-      this.view.root.querySelector('#quickBack')?.before(this.lobby.view.root);
-    } else this.startLive();
+    const x = mountQuickExtras({ view: this.view, deps: this.deps, nameNow: this.nameNow, setName: (n) => { this.myName = n; } });
+    this.offTab = x.offTab;
+    this.dock = x.dock;
+    this.chat = x.chat;
+    this.lobby = x.lobby;
+    if (!x.lobby) this.startLive();
     this.set('idle', IDLE_TEXT);
     if (this.store.remainingMs(this.deps.wallNow()) > 0) this.showRest();
     this.onPageHide = () => {
