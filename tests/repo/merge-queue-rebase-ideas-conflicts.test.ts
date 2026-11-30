@@ -36,9 +36,33 @@ describe('resolveIdeasRebase (ideas-only rebase conflicts)', () => {
     expect(resolveIdeasRebase(d)).toBe(false);
     expect(written).toEqual({});
   });
-  it('refuses when one side deleted the idea file', () => {
+  it('refuses a true delete (no moved copy found)', () => {
     const f = 'ideas/brainstorm/a.md';
     const { d } = deps([[f]], { [f]: [undefined, idea('x')] });
     expect(resolveIdeasRebase(d)).toBe(false);
+  });
+  it('follows main moving the idea while the branch edited it', () => {
+    const f = 'ideas/brainstorm/a.md';
+    const n = 'ideas/done/a.md';
+    const { d, written } = deps([[f]], { [f]: [undefined, idea('branch edit')] });
+    const removed: string[] = [];
+    expect(resolveIdeasRebase({ ...d, moved: (side) => (side === 2 ? { path: n, text: idea('main done') } : undefined), remove: (x) => void removed.push(x) })).toBe(true);
+    expect(removed).toEqual([f]);
+    expect(written[n]).toContain('branch edit');
+    expect(written[n]).toContain('main done');
+    expect(written[f]).toBeUndefined();
+  });
+  it('follows the branch moving the idea while main edited it', () => {
+    const f = 'ideas/brainstorm/a.md';
+    const n = 'ideas/done/a.md';
+    const { d, written } = deps([[f]], { [f]: [idea('main edit'), undefined] });
+    expect(resolveIdeasRebase({ ...d, moved: (side) => (side === 3 ? { path: n, text: idea('branch done') } : undefined), remove: () => undefined })).toBe(true);
+    expect(written[n]).toContain('main edit');
+    expect(written[n]).toContain('branch done');
+  });
+  it('refuses a move whose target is outside ideas/', () => {
+    const f = 'ideas/brainstorm/a.md';
+    const { d } = deps([[f]], { [f]: [undefined, idea('x')] });
+    expect(resolveIdeasRebase({ ...d, moved: () => ({ path: 'src/a.md', text: 'x' }) })).toBe(false);
   });
 });

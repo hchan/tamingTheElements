@@ -366,6 +366,10 @@ export interface RebaseIdeasDeps {
   write: (file: string, text: string) => void;
   /** `git rebase --continue`; true when the rebase is finished, false when it stopped again (more conflicts). */
   next: () => boolean;
+  /** Where the side that deleted `file` (2 = main, 3 = branch) now has the same idea (same basename elsewhere under ideas/); undefined for a true delete. */
+  moved?: (side: 2 | 3, file: string) => { path: string; text: string } | undefined;
+  /** Removes the old path from the index and worktree. */
+  remove?: (file: string) => void;
 }
 
 /**
@@ -377,10 +381,25 @@ export function resolveIdeasRebase(deps: RebaseIdeasDeps, maxSteps = 50): boolea
     const files = deps.unmerged();
     if (!isIdeasOnly(files)) return false;
     const sides = files.map((f) => ({ f, main: deps.stage(2, f), branch: deps.stage(3, f) }));
-    if (sides.some((s) => s.main === undefined || s.branch === undefined)) return false;
-    const unions = sides.map((s) => ({ f: s.f, text: mergeIdeaSides(s.f, s.branch as string, s.main as string) }));
+    // One-sided delete/move: follow the move and apply the other side's edit at the new path.
+    const unions: { f: string; old?: string; text: string }[] = [];
+    for (const s of sides) {
+      if (s.main !== undefined && s.branch !== undefined) {
+        unions.push({ f: s.f, text: mergeIdeaSides(s.f, s.branch, s.main) });
+        continue;
+      }
+      if (s.main === undefined && s.branch === undefined) return false;
+      const deletedBy = s.main === undefined ? 2 : 3;
+      const mv = deps.moved?.(deletedBy, s.f);
+      if (!mv || !isIdeasOnly([mv.path])) return false;
+      const edited = (deletedBy === 2 ? s.branch : s.main) as string;
+      unions.push({ f: mv.path, old: s.f, text: deletedBy === 2 ? mergeIdeaSides(mv.path, edited, mv.text) : mergeIdeaSides(mv.path, mv.text, edited) });
+    }
     if (unions.some((u) => hasConflictMarkers(u.text))) return false;
-    for (const u of unions) deps.write(u.f, u.text);
+    for (const u of unions) {
+      if (u.old !== undefined) deps.remove?.(u.old);
+      deps.write(u.f, u.text);
+    }
     if (deps.next()) return true;
   }
   return false;
