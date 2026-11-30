@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { guardRemote, runScenario, schedule, setup } from '../../tools/ci/nightly-sim';
+import { guardRemote, runScenario, schedule, setup, simRoot, SIM_MARKER } from '../../tools/ci/nightly-sim';
 
 const g = (cwd: string, ...a: string[]): string => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -37,6 +38,26 @@ describe('nightly-sim', () => {
     expect(() => { guardRemote('/x/real.git', '/x/real.git', { TTE_NIGHTLY_SIM_REMOTE: '/x/real.git' }); }).toThrow(/equals the real origin/);
     expect(() => { guardRemote(bare(), undefined, {}); }).toThrow(/TTE_NIGHTLY_SIM_REMOTE/);
     expect(() => { guardRemote(bare(), '/x/real.git', { TTE_NIGHTLY_SIM_REMOTE: bare() }); }).not.toThrow();
+  });
+
+  it('default scratch root is under the repo .scratch, and TTE_NIGHTLY_SIM_ROOT overrides', () => {
+    expect(simRoot({}, '/r/repo')).toBe('/r/repo/.scratch/nightly-sim');
+    expect(simRoot({ TTE_NIGHTLY_SIM_ROOT: '/x/y' }, '/r/repo')).toBe('/x/y');
+  });
+
+  it('setup writes the marker and refuses to wipe an unmarked non-empty dir, /, home, the repo root or its ancestors', () => {
+    expect(existsSync(join(root, SIM_MARKER))).toBe(true);
+    setup(root, src); // marked: re-setup is fine
+    const foreign = join(dir, 'foreign');
+    mkdirSync(foreign);
+    writeFileSync(join(foreign, 'precious.txt'), 'keep');
+    expect(() => { setup(foreign, src); }).toThrow(/without/);
+    expect(existsSync(join(foreign, 'precious.txt'))).toBe(true);
+    const empty = join(dir, 'empty');
+    mkdirSync(empty);
+    expect(() => { setup(empty, src); }).not.toThrow();
+    for (const bad of ['/', homedir(), src, dir]) expect(() => { setup(bad, src, src); }).toThrow(/refusing/);
+    expect(existsSync(join(src, 'a.txt'))).toBe(true);
   });
 
   it('setup leaves the scratch remote one commit behind the clone', () => {

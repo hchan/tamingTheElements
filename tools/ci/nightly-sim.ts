@@ -1,7 +1,7 @@
 /**
  * Nightly chain rehearsal (`corepack pnpm exec tsx tools/ci/nightly-sim.ts <setup|run|schedule>`), never touching origin:
- *   setup [--src <repo>]        a scratch bare repo plus a scratch clone of local main under ~/claudetmp/nightly-sim/ (TTE_NIGHTLY_SIM_ROOT
- *                               overrides); the clone's origin is the scratch bare repo, whose main starts one commit behind.
+ *   setup [--src <repo>]        a scratch bare repo plus a scratch clone of local main under <repo>/.scratch/nightly-sim/ (TTE_NIGHTLY_SIM_ROOT
+ *                               overrides; setup only deletes an absent, empty or marker-bearing root); the clone's origin is the scratch bare repo, whose main starts one commit behind.
  *   run <clean|red> [--stage s] the real stages against the clone: precheck (23:00), push (02:00, `pushCleanNight`), diagnose (05:00
  *                               `diagnose`), fix (the fix loop in dry-run form). `red` commits one failing test in the CLONE and records a
  *                               new red. Prints a stage table, writes report-<scenario>.json next to the clone.
@@ -14,7 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { claudeCheckStep, fixDryRunStep } from './nightly-collect-precheck';
 import { diagnose, type StatusLite } from './nightly-diagnose';
 import { fix } from './nightly-fix';
@@ -34,7 +34,18 @@ export interface SimReport {
   readonly stages: readonly StageResult[];
 }
 
-export const simRoot = (env: Readonly<Record<string, string | undefined>> = process.env): string => env['TTE_NIGHTLY_SIM_ROOT'] || join(homedir(), 'claudetmp', 'nightly-sim');
+const REPO_ROOT = resolve(import.meta.dirname, '../..');
+export const SIM_MARKER = '.nightly-sim-root';
+export const simRoot = (env: Readonly<Record<string, string | undefined>> = process.env, repoRoot: string = REPO_ROOT): string => env['TTE_NIGHTLY_SIM_ROOT'] || join(repoRoot, '.scratch', 'nightly-sim');
+
+/** Throws unless `root` may be wiped: absent, empty or carrying the setup marker; never `/`, the home dir, the repo root or an ancestor of it. */
+export function assertWipeable(root: string, repoRoot: string = REPO_ROOT): void {
+  const r = resolve(root);
+  const repo = resolve(repoRoot);
+  const isAncestor = (a: string, b: string): boolean => b === a || b.startsWith(a.endsWith(sep) ? a : a + sep);
+  if (r === resolve('/') || r === resolve(homedir()) || isAncestor(r, repo)) throw new Error('nightly-sim: refusing to use this scratch root (filesystem root, home, or the repo or one of its ancestors)');
+  if (existsSync(r) && readdirSync(r).length > 0 && !existsSync(join(r, SIM_MARKER))) throw new Error(`nightly-sim: refusing to delete a non-empty directory without ${SIM_MARKER}`);
+}
 const STAGES = ['precheck', 'push', 'diagnose', 'fix'] as const;
 const PC_GATE = /pc[-:]gate/i;
 
@@ -54,9 +65,11 @@ export function guardRemote(cloneOrigin: string, realOrigin: string | undefined,
 }
 
 /** Scratch bare repo (main one commit behind) and a clone of `src` main whose origin is that bare repo. */
-export function setup(root: string, src: string): void {
+export function setup(root: string, src: string, repoRoot: string = REPO_ROOT): void {
+  assertWipeable(root, repoRoot);
   rmSync(root, { recursive: true, force: true });
   mkdirSync(root, { recursive: true });
+  writeFileSync(join(root, SIM_MARKER), 'written by tools/ci/nightly-sim.ts setup; safe to wipe\n');
   const bare = join(root, 'origin.git');
   const clone = join(root, 'clone');
   const must = (r: { code: number; out: string }, what: string): void => { if (r.code !== 0) throw new Error(`nightly-sim: setup step failed: ${what}`); };

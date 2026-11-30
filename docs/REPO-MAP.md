@@ -182,4 +182,4 @@ Remaining `tools/ci/` files, each with its test in `tests/repo/` where one exist
 - Gate fallbacks with logging: `tools/ci/fallback-log.ts` (`pnpm fallbacks:report`; jsonl log and per-id counts), `tools/ci/pc-gate-fallbacks.ts` (red-classify, status timeout helpers), `tools/ci/pc-gate-real.ts` (real queue and job prep split out of `pc-gate.ts`) and `tools/ci/fallbacks-selftest.ts` (`pnpm fallbacks:selftest`), pinned by `tests/repo/gate-fallbacks.test.ts`.
 - Wait loops: `tools/ci/wait-until.sh` (bounded wait, exit 124 on timeout; rule in `.claude/rules/wait-loops.md`), guarded by `tests/repo/wait-until.test.ts`.
 
-`tools/ci/nightly-sim.ts` (rehearses the nightly chain against a scratch bare repo and clone under claudetmp/nightly-sim, never origin: `setup`, `run <clean|red>`, `schedule`; `guardRemote` refuses a remote equal to the real origin; pinned by `tests/repo/nightly-sim.test.ts`).
+`tools/ci/nightly-sim.ts` (rehearses the nightly chain against a scratch bare repo and clone under .scratch/nightly-sim, never origin: `setup`, `run <clean|red>`, `schedule`; `guardRemote` refuses a remote equal to the real origin; pinned by `tests/repo/nightly-sim.test.ts`).
