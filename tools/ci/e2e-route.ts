@@ -11,8 +11,7 @@
  * a remote is configured unless TTE_ALLOW_MAC_E2E=1. Env: TTE_MAC_LOAD_MAX (14), TTE_MAC_LOAD_WAIT_SEC (900), TTE_PC_BUSY_WAIT_SEC
  * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_SEC (0: a down PC is exit 94 at once; N waits up to N s), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
- * --pc-status --pc-fallback <p> --pc-only. `--pc-only` or TTE_E2E_PC_ONLY=1 never falls back to the Mac (a down PC is waited for, then exit
- * 94; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
+ * --pc-status --pc-fallback <p> --pc-only. `--pc-only` or TTE_E2E_PC_ONLY=1 never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane) -> exit N` or `e2e ran on: Mac (fallback: <reason>) -> exit N`.
@@ -99,7 +98,6 @@ export function limitsOf(env: Env): Limits {
     macLoadMax: num(env['TTE_MAC_LOAD_MAX'], d.macLoadMax),
     macLoadWaitSec: num(env['TTE_MAC_LOAD_WAIT_SEC'], d.macLoadWaitSec),
     pcBusyWaitSec: num(env['TTE_PC_BUSY_WAIT_SEC'], d.pcBusyWaitSec),
-    pcWaitMaxSec: num(env['TTE_PC_WAIT_MAX_SEC'], d.pcWaitMaxSec),
   };
 }
 export function policyOf(p: Parsed, env: Env): Policy {

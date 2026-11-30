@@ -27,6 +27,12 @@ describe('router with the PC down (e2e-router-pc-down-exit-94)', () => {
     expect(ranOn(err)).toBe('nowhere -> exit 94');
   });
 
+  it('policy mac with a down PC: exit 94, never the Mac', async () => {
+    const io = fakeIo([DOWN]);
+    expect(await runRouted(P('run'), { TTE_E2E_FALLBACK: 'mac' }, root, makeDeps(remote, okBody, sink(), sink()), io)).toBe(94);
+    expect(io.macRuns).toEqual([]);
+  });
+
   it('TTE_PC_WAIT_SEC opts back into waiting for a down PC', async () => {
     const io = fakeIo([DOWN, UP]);
     const code = await runRouted(P('run'), { TTE_PC_WAIT_SEC: '300' }, root, makeDeps(remote, okBody, sink(), sink()), io);
