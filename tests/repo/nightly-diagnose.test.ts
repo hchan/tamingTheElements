@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
-import { MAX_RUN_MS } from '../../tools/ci/nightly-fix-logic-schedule';
+import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
 
 const at = (h: number, m = 0, day = 30): Date => new Date(2026, 10, day, h, m, 0);
@@ -67,11 +67,12 @@ describe('nightly:diagnose', () => {
     expect(diagnose({ ...base, lockHeld: true, fix: red() }).needsFix).toBe(false);
   });
 
-  it('the fix lock counts as held only while younger than MAX_RUN_MS (5 h held, 6 h stale)', () => {
+  it('the fix lock counts as held until LOCK_STALE_MS, the same limit acquireLock uses (7 h held, 12 h stale)', () => {
     const now = at(6).getTime();
-    expect(LOCK_MAX_AGE_MS).toBe(MAX_RUN_MS);
+    expect(LOCK_MAX_AGE_MS).toBe(LOCK_STALE_MS);
     expect(lockHeld(now - 5 * 3600_000, now)).toBe(true);
-    expect(lockHeld(now - 6 * 3600_000, now)).toBe(false);
+    expect(lockHeld(now - 7 * 3600_000, now)).toBe(true);
+    expect(lockHeld(now - 12 * 3600_000, now)).toBe(false);
     expect(lockHeld(now - 30 * 3600_000, now)).toBe(false);
     expect(lockHeld(undefined, now)).toBe(false);
   });

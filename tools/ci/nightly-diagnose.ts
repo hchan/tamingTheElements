@@ -12,7 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MAX_RUN_MS } from './nightly-fix-logic-schedule';
+import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
 import { redact } from './redact';
 
 export const EXIT_NEEDS_FIX = 20;
@@ -20,8 +20,8 @@ export const EXIT_MARKED = 21;
 /** Local hour from which "origin/main unchanged since the 02:00 slot while main is ahead" counts as a missed push (owner 2026-11-30). */
 export const MISSED_PUSH_CHECK_HOUR = 5;
 export const PUSH_SLOT_HOUR = 2;
-/** A fix-loop lock older than the longest possible run (MAX_RUN_MS, 6 h) is stale and no longer suppresses the alarm. */
-export const LOCK_MAX_AGE_MS = MAX_RUN_MS;
+/** A fix-loop lock older than the fix loop's own stale limit (LOCK_STALE_MS, 12 h, as acquireLock) is stale and no longer suppresses the alarm. */
+export const LOCK_MAX_AGE_MS = LOCK_STALE_MS;
 export const lockHeld = (mtimeMs: number | undefined, nowMs: number): boolean => mtimeMs !== undefined && nowMs - mtimeMs < LOCK_MAX_AGE_MS;
 
 export interface ResultLite {

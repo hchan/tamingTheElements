@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { fix, main, readSpent, report } from '../../tools/ci/nightly-fix';
 import { localDay, NIGHT_SPEND_CAP_USD, PER_FAILURE_SPEND_CAP_USD, ROUND_BUDGET_USD } from '../../tools/ci/nightly-fix-logic';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
-import { calls, classifies, claudeCalls, clock, deps, dir, envs, fullRunCalls, go, kept, lockSeen, out, pushes, setClock, sleeps, status, timeoutEnds, writeRed, useHarness, SHA, NOON } from './nightly-fix-harness';
+import { calls, classifies, claudeCalls, clock, deps, dir, envs, fullRunCalls, go, kept, lockSeen, out, pushes, resetCalls, setClock, sleeps, status, timeoutEnds, writeRed, useHarness, SHA, NOON } from './nightly-fix-harness';
 
 describe('nightly-fix command (fake runner)', () => {
   useHarness();
@@ -247,6 +247,16 @@ describe('nightly-fix command (fake runner)', () => {
     expect(fix(deps(), false)).toBe(0);
     expect(out).toContain('already handled');
     expect(calls).toEqual([]);
+  });
+  it('run --resume-night takes up tonight\'s unpushed sha instead of calling it handled (05:00 slot)', () => {
+    writeRed();
+    writeFileSync(join(dir, 'gate', 'nightly-fix-status.json'), JSON.stringify({ schema: 1, state: 'red-unfixed', sha: SHA, finishedAt: new Date(2026, 10, 20, 11, 0, 0).toISOString(), pushed: false, results: [{ file: 'tests/e2e/menu.spec.ts', title: 't', outcome: 'unfixed', rounds: 1, reason: 'r' }], blockers: ['hard stop'] }));
+    main(['run', '--resume-night'], deps());
+    expect(out).not.toContain('already handled');
+    expect(calls.some((c) => c.startsWith('git worktree add'))).toBe(true);
+    resetCalls();
+    main(['run'], deps());
+    expect(out).toContain('already handled');
   });
   it('retries a sha whose earlier run only failed to prepare the worktree', () => {
     writeRed();

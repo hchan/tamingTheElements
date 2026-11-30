@@ -46,8 +46,8 @@ export interface SlotDeps {
 }
 
 /** The red lines of a fix status: test file and title (file:line when the title carries it) plus the first blockers, for the notify line. */
-export function stopSummary(s: FixStatus | undefined, fixLog: string): string {
-  if (!s) return `fix loop left no status; log ${fixLog}`;
+export function stopSummary(s: FixStatus | undefined, fixLog: string, fixExit: number | null = null): string {
+  if (!s) return `fix loop did not start (already handled / lock held); fix exit ${String(fixExit)}; log ${fixLog}`;
   const bad = s.results.filter((r) => r.outcome !== 'fixed').map((r) => `${r.file} "${r.title}" (${r.outcome}: ${r.reason.slice(0, 120)})`);
   const why = s.blockers.slice(0, 2).join('; ');
   return `state ${s.state}; ${bad.length ? `unfixed: ${bad.join(', ')}; ` : ''}${why ? `blockers: ${why}; ` : ''}log ${fixLog}`;
@@ -66,7 +66,7 @@ export function runSlot(d: SlotDeps): number {
   const fresh = fx !== undefined && fx.finishedAt >= startedAt;
   const done = fresh && (fx.pushed || (fx.pushedSha !== undefined && fx.pushedSha !== ''));
   d.mark({ schema: 1, startedAt, finishedAt, diagnoseExit: code, fixExit: rc, resolved: done, state: fresh ? fx.state : 'no-status', blockers: fresh ? fx.blockers : [] });
-  if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog)}`);
+  if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog, rc)}`);
   else d.notify(`${finishedAt} nightly:diagnose 05:00 fix loop GREEN and pushed (${fx.pushedSha ?? fx.sha})`);
   return done ? 0 : (rc ?? 1) || 1;
 }
@@ -81,7 +81,7 @@ export function main(): number {
   return runSlot({
     now: () => new Date(),
     diagnose: () => spawnSync('corepack', ['pnpm', 'nightly:diagnose'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
-    fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
+    fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run', '--resume-night'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
     readFix: () => readFixStatus(statusDir),
     notify: (line) => {
       mkdirSync(dirname(file), { recursive: true });

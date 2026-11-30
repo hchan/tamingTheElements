@@ -18,6 +18,8 @@ export interface FixOpts {
   readonly startMs?: number;
   /** The caller (collect-and-fix) already holds the lock; fix releases it. */
   readonly lockHeld?: boolean;
+  /** 05:00 slot: take up a sha an earlier run of tonight (02:00) left unpushed instead of calling it already handled. Spend cap and no-progress rules still apply. */
+  readonly resumeNight?: boolean;
 }
 export interface Life {
   prepared: boolean;
