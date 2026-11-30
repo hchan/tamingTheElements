@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
-import { carriedOverRed, lastCleanRun, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
+import { carriedOverRed, lastCleanRun, pushLastGreen, recordEarlyExit, type PushDeps } from '../../tools/ci/nightly-push';
 import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
 import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
@@ -235,6 +235,22 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
     expect(pushes()).toEqual([]);
     expect(pushStatus().gateTail).toEqual(['FAIL tests/repo/pin.test.ts']);
     expect(pushStatus().blockers.join(' ')).toMatch(/precheck/);
+  });
+  it('PC gate note: clean night + PC red on T pushes and is labelled pc-only-red, with no host or URL', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'red', failed: ['tests/e2e/a.spec.ts'], firstRedSha: SHA, freeze: { on: false, reason: '' }, updatedAt: new Date(2026, 10, 20, 1, 0, 0).toISOString(), failure: { stage: 'e2e' } }));
+    main(['collect-and-fix'], deps({}));
+    expect([pushes(), pushStatus().pcGate]).toMatchObject([[`git push origin ${SHA}:main`], { label: 'pc-only-red', shaMatch: 'exact', stage: 'e2e', failing: ['tests/e2e/a.spec.ts'] }]);
+    expect(JSON.stringify([out, pushStatus().pcGate])).not.toMatch(/https?:|@|\b\d+\.\d+\.\d+\.\d+\b/);
+  });
+  it('PC gate note: gate red + PC green does not push and is labelled mac-only-red', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'pass', failed: [], freeze: { on: false, reason: '' } }));
+    main(['collect-and-fix'], deps({ gate: 1 }));
+    expect([pushes(), pushStatus().pcGate?.label]).toEqual([[], 'mac-only-red']);
+  });
+  it('PC gate note: an early exit status carries pcGate', () => {
+    writeFileSync(join(dir, 'gate', 'pc-gate-status.json'), JSON.stringify({ sha: SHA, state: 'pass', failed: [] }));
+    recordEarlyExit({ statusDir: join(dir, 'gate'), now: () => new Date(2026, 10, 20, 2), out: () => undefined }, SHA, 'no run', '2000-01-01');
+    expect(pushStatus().pcGate).toMatchObject({ view: 'pc-green', shaMatch: 'exact', label: 'no-mac-verdict' });
   });
   it('a precheck failure for another sha is ignored', () => {
     main(['collect-and-fix'], deps({ precheck: { sha: OTHER, pass: false } }));
