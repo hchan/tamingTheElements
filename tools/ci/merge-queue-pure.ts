@@ -9,7 +9,7 @@ import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions }
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
 export { EXIT_MERGE_LOCKED };
@@ -74,6 +74,22 @@ export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolea
   const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
   const lane = v.risk === 'risky' ? `risk lane (info only): ${v.reason}` : v.reason;
   return { mode: 'optimistic', reason: [...extra, lane].join('; ') };
+}
+
+/** Under a PC gate freeze only `--fix` merges land (coordinator-loop rule 5); returns the refusal text for any other merge, undefined when allowed. */
+export function freezeRefusal(i: { frozen: boolean; fix: boolean }): string | undefined {
+  if (!i.frozen || i.fix) return undefined;
+  return `merge:queue: refusing to merge: the PC gate is frozen and only --fix merges land under a freeze (rc ${String(EXIT_PC_FROZEN)}). Re-run with --fix for a fix, or wait for the freeze to lift; the branch is untouched.`;
+}
+
+/** Decision for a failed `git merge`: how to resolve the conflicted `files` (ideas-only union, additive ledgers) or abort with rc. `resolvable(f)` says whether additive file `f` has only additive hunks. */
+export type ConflictPlan = { action: 'ideas-union' } | { action: 'ledger' } | { action: 'additive'; files: string[] } | { action: 'abort'; rc: number };
+export function conflictPlan(i: { files: readonly string[]; additive: readonly string[]; resolvable: (f: string) => boolean }): ConflictPlan {
+  if (isIdeasOnly(i.files)) return { action: 'ideas-union' };
+  if (i.files.length === 1 && i.files[0] === OWED_LEDGER) return { action: 'ledger' };
+  const hard = i.files.filter((f) => !i.additive.includes(f));
+  if (hard.length > 0 || i.files.length === 0 || !i.files.every(i.resolvable)) return { action: 'abort', rc: EXIT_CONFLICT };
+  return { action: 'additive', files: [...i.files] };
 }
 
 export const noLaptopGatesOn = (repoRoot: string): boolean => existsSync(join(repoRoot, NO_LAPTOP_GATES_FLAG));
