@@ -46,6 +46,11 @@ function readResultsJson(d: FixDeps): unknown {
   }
 }
 
+/** True when the earlier status for this sha only records that prep never got going (worktree, install or disk): no round ran, so a later run retries instead of calling the sha handled. */
+export function prepOnlyFailure(s: Pick<FixStatus, 'results' | 'blockers' | 'pushed'>): boolean {
+  return !s.pushed && s.results.length === 0 && s.blockers.length > 0 && s.blockers.every((b) => b.startsWith('could not prepare the fix worktree') || b.startsWith('blocked: disk'));
+}
+
 /** The dry run's plan printout: nothing is launched or pushed. */
 function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: string, fixWt: string, mergeWt: string): void {
     d.out(`nightly:fix dry run for ${sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
@@ -69,7 +74,8 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
     d.out('nightly:fix: the status is stale or was not collected by this run; nothing to do\n');
     return 0;
   }
-  if (!dry && readFixStatus(d.statusDir)?.sha === st.sha) {
+  const prior = readFixStatus(d.statusDir);
+  if (!dry && prior?.sha === st.sha && !prepOnlyFailure(prior)) {
     d.out(`nightly:fix: ${st.sha.slice(0, 7)} was already handled (see nightly:status)\n`);
     return 0;
   }

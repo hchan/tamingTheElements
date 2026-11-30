@@ -23,5 +23,7 @@ Line counts are measurements on main 8fbb5b9f2 (opening `{` of the function line
 - OPEN slice: mountTutorial, src/game/app/tutorial.ts (file 185), 131 lines; wt-long-app5. Slice: extract step rendering and navigation.
 - OPEN slice: renderSmooth, tools/assets/bake-rig-smooth.ts (file not counted), 133 lines; wt-long-misc12. Slice: split sampling, part placement and compositing; bake output must stay byte-identical.
 
+Evidence 2026-11-29: the grandfather list in tools/ci/size-grandfather.json now has 21 longFunctionFiles (measured), so MAX_LONG_FUNCTION_FILES in tests/repo/file-size.test.ts is pinned at 21 (was 32).
+
 ## Acceptance per slice
 Same behaviour: the function's existing tests pass unchanged, `pnpm gate:fast` green, no function over about 100 lines after the split where practical.
