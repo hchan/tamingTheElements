@@ -6,13 +6,17 @@ source: qa-r123-findings.md (open items)
 
 # QA r123 leftovers
 
-Split from qa-r123-findings (closed 2026-11-27, idea-b28) after checking main at 313113977. Item 3 (Key Bindings opens scrolled down) is fixed in code: `src/ui/router.ts` scrolls to the top on every route change. r124 saw it on an older build, so confirm with one real-game screenshot. The items below are still open.
+Split from qa-r123-findings (closed 2026-11-27, idea-b28) after checking main at 313113977. Item 3 (Key Bindings opens scrolled down) is fixed in code: `src/ui/router.ts` scrolls to the top on every route change. r124 saw it on an older build, so confirm with one real-game screenshot. Update (2026-11-29, qa-r123-leftovers): the key-bindings-scroll-top spec is covered by another builder, so no spec is written here. Items 1, 2 and 7 are done; items 4, 5, 6 and 8 stay open (the key-label item 3 below also stays open).
 
 ## 1. Help "Jump to" chips ragged
+
+DONE (2026-11-29).
 
 Chips wrap 2 / 3 / 5 per row with the label inline (`src/ui/screens/help.ts:101`). Layout is in shared `main.css`, so it needs a non-shared style or an owner-approved CSS change. Severity low.
 
 ## 2. Picker "More below" chip overlaps the list
+
+DONE (2026-11-29, qa-r127 pill in `src/ui/styles/main/10-picker-layout.css:85`).
 
 The `data-more` cue is set in `src/ui/dom.ts:28`; the chip sits on the sticky bar edge and cuts the intro line (r124 `02-versus.png`, `04-picker-2v2.png`). Placement is CSS. Severity low.
 
@@ -35,6 +39,8 @@ The Titan Slam band (r123 `62-super-1.png`, r124 `52-super-a.png`) sits over the
 The foe holds at 232 px, then rushes with no flash or growl. A short telegraph would mark the fight start. r124 found the opening lively, so priority is low.
 
 ## 7. Heavy hits have no hit-stop
+
+DONE (2026-11-29, hit-stop already exists, see the check below).
 
 Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `src/game` has no hit-stop code. A presentation-only freeze is possible in the game layer. A sim-side freeze would change src/core and goldens, so it needs a design call first. Severity low.
 
