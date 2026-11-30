@@ -18,3 +18,7 @@ Scope, in order:
 Related: [pc-gate-status-empty-log-tail.md](../done/pc-gate-status-empty-log-tail.md), [e2e-failure-detail-report.md](../done/e2e-failure-detail-report.md). Files: tools/ci/pc-gate.ts, tools/ci/pc-gate-logic.ts, tools/ci/gate.ts, tools/ci/e2e-failure-detail.ts, tests. No src/core. No laptop gates.
 
 Done 2026-11-30 (items 1, 2, 3, 5): the log was header-only because gate:commit buffered lint+test output and printed it only after both finished, so a killed or timed-out run left nothing. Now output streams live to the job log and gate-logs/<step>.log, gate-summary.json is written before every stage (complete:false, running, free RAM/disk), and pc:gate status prints stage timing, the died-before-summary cause, and the last 20 log lines when no failing lines parse. Remaining: none for item 4 (see [e2e-stage-died-before-report.md](../done/e2e-stage-died-before-report.md), done 2026-11-29); wider idea can move to done once the owner confirms a real red shows the detail.
+
+## Progress
+
+- 2026-11-30 slice items 1-2 (gate-commit-e2e-debug-info-high-priority): logic was already on main (analyzeFailure/failureLines in tools/ci/pc-gate-logic.ts). Added header-only and incomplete-summary fixtures to tests/repo/pc-gate-stage-tail.test.ts; they passed without a code change, so the header-only case is pinned, not newly fixed. Items 3 and 5 are covered by the earlier Done note; item 4 done earlier. Remaining: owner confirmation that a real red shows the detail.
