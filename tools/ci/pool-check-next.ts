@@ -243,10 +243,13 @@ export function finishedReason(
   return filesOnMain && since && files.length && filesOnMain(files, since) ? `all Files touched on main since ${since}` : undefined;
 }
 
-/** True when a Progress line `- OPEN slice:` exists. */
+/**
+ * True when a bullet line `- OPEN slice...` exists anywhere in the idea (`- OPEN slice:`, `- OPEN slice A (sim yes):`). Builders write the slice list under
+ * `### Follow-up slices` or a `## Follow-up slices` section as often as under `## Progress`, and the colon is optional, so the old Progress-only
+ * `OPEN slice:` match missed most ideas and `--next` kept listing audit-merged ideas as "merged but not moved".
+ */
 export function hasOpenSlice(text: string): boolean {
-  const lines = PROGRESS_RE.exec(text)?.[1]?.split('\n') ?? [];
-  return lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
+  return text.split('\n').some((l) => /^\s*[-*]\s*OPEN slice\b/.test(l));
 }
 
 /** Paths on an idea's `Files:` line: backticked tokens, else comma-separated; only tokens that look like paths (contain `/` or `.`). */
@@ -273,7 +276,7 @@ export function progressStop(text: string): string | undefined {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
   if (!m) return undefined;
   const lines = (m[1] as string).split('\n');
-  const open = lines.some((l) => /^\s*[-*]\s*OPEN slice\b/i.test(l));
+  const open = lines.some((l) => /^\s*[-*]\s*OPEN slice\b/.test(l));
   const hit = lines.find((l) => (STOP_NOTE.test(l) && !SLICE_LINE.test(l) && !open) || (LEAD_NOTE.test(l) && !SLICE_LINE.test(l)));
   return hit?.trim().slice(0, 100);
 }
@@ -300,7 +303,7 @@ export function gatedReason(text: string): string | undefined {
 export function slicesFinished(text: string): boolean {
   const m = /^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/m.exec(text);
   const lines = m ? (m[1] as string).split('\n') : [];
-  return lines.some((l) => /^\s*[-*]\s*DONE slice:/i.test(l)) && !lines.some((l) => /^\s*[-*]\s*OPEN slice:/i.test(l));
+  return lines.some((l) => /^\s*[-*]\s*DONE slice:/i.test(l)) && !hasOpenSlice(text);
 }
 
 /** `--next` lines for live claims: `in-flight <slug>: <keys> (<worktree>)`, one per slug, so a blocked candidate shows who holds what. */
