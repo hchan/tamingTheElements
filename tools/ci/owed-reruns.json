@@ -13,13 +13,6 @@
       "addedBy": "coordinator",
       "added": "2026-11-30",
       "status": "owed"
-    },
-    {
-      "spec": "ring-plates water-slow",
-      "reason": "committed unverified while the PC was down",
-      "addedBy": "coordinator",
-      "added": "2026-11-30",
-      "status": "owed"
     }
   ]
 }

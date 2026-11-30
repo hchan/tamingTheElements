@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -17,3 +17,5 @@ The dark-water shot needs a stage override (pick the dark water arena in the spe
 
 ## Acceptance
 - Both screenshots exist under .scratch/ring-plates and are sent to the art-director; the verdict is recorded in the idea; the `e2e ran on:` line is copied.
+
+Closed 2026-11-30: rim ticks, brass 0xa89c70, shots in .scratch/ring-plates, e2e green on PC.
