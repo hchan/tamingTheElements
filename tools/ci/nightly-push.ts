@@ -173,21 +173,23 @@ export interface PushTipInput {
   tip: string;
   /** `tested` is an ancestor of origin/main (already pushed). */
   testedInOrigin: boolean;
-  /** `tested` is an ancestor of main. */
-  testedInMain: boolean;
   /** origin/main is an ancestor of main (plain fast-forward to the tip). */
   originInMain: boolean;
   /** `rev-list --count origin/main..tip`. */
   tipAhead: number;
-  /** The push second chance: it must gate and push the tip, never an older green sha. */
+  /** The push second chance: only e2e-evidenced shas are pushed, never main's tip. */
   secondChance: boolean;
 }
 
-/** The sha to gate and push: main's tip when the tested run is already in origin/main, or (second chance) older than the tip; else the tested sha. Pure. */
+/**
+ * The sha to gate and push: main's tip when the tested run is already in origin/main (first-chance clean night only); else the tested sha.
+ * The second chance never pushes the tip: commits after the tested run have no e2e evidence and may contain a newer red. Pure.
+ */
 export function pickPushSha(i: PushTipInput): string {
+  if (i.secondChance) return i.tested;
   const tipOk = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(i.tip) && i.tipAhead > 0 && i.originInMain;
   if (i.tested === '' || !tipOk) return i.tested;
-  return i.testedInOrigin || (i.secondChance && i.testedInMain) ? i.tip : i.tested;
+  return i.testedInOrigin ? i.tip : i.tested;
 }
 
 export type PushRoute = 'clean' | 'second-chance' | 'none';
@@ -243,7 +245,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
   const ancestor = (x: string, y: string): boolean => git('merge-base', '--is-ancestor', x, y).code === 0;
   const tipSha = git('rev-parse', 'main').stdout.trim();
-  tested = pickPushSha({ tested, tip: tipSha, secondChance, testedInOrigin: tested !== '' && ancestor(tested, 'origin/main'), testedInMain: tested !== '' && ancestor(tested, 'main'),
+  tested = pickPushSha({ tested, tip: tipSha, secondChance, testedInOrigin: tested !== '' && ancestor(tested, 'origin/main'),
     originInMain: ancestor('origin/main', 'main'), tipAhead: num(git('rev-list', '--count', `origin/main..${tipSha}`)) });
   const tipFallback = tested !== st.sha;
   const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
@@ -281,7 +283,13 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     const co = here.code === 0 ? d.run('git', ['checkout', '--detach', '--force', tested], wt, d.env) : d.run('git', ['worktree', 'add', '--detach', '--force', wt, tested], d.repo, d.env);
     ready = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
   }
-  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, gateEnv, capped()) : ready;
+  // The worktree may hold tracked edits or untracked files from the 23:00 run even at the right sha: make it exactly the tested tree
+  // (no -x: ignored node_modules stays). Then the FULL gate, ignoring any stamp (lint would otherwise check no changed file).
+  if (ready.code === 0) {
+    const rs = d.run('git', ['reset', '--hard', tested], wt, d.env);
+    ready = rs.code === 0 ? d.run('git', ['clean', '-fd'], wt, d.env) : rs;
+  }
+  const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
   const gateOk = g.code === 0;
   if (!gateOk) {
     gateTail = tailOf(g);
@@ -377,6 +385,20 @@ export function unrelatedRed(d: PushDeps, lines: readonly string[], tonightSha: 
   return redsAreUnrelated(changed, specs, readImportsFrom(d.repo)) ? tonight : undefined;
 }
 
+/** True when tonight's newest recorded run at `sha` is not-run or pending (no results). */
+export function tonightNotRun(lines: readonly string[], sha: string): boolean {
+  let state: string | undefined;
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v && v.sha === sha) state = v.state;
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  return state === 'not-run' || state === 'pending';
+}
+
 /**
  * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
  * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. With no such run, tonight's own sha is
@@ -392,6 +414,12 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   }
   const lines = text.split('\n').filter(Boolean);
   d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
+  // Tonight did not run (PC down, timeout): no e2e evidence for anything newer than the last green run, so push nothing.
+  // The caller records the reason (recordEarlyExit) from the fix status, so only say it here.
+  if (tonightNotRun(lines, tonightSha)) {
+    d.out(`push second chance: tonight's full run at ${tonightSha.slice(0, 7)} did not run (no e2e evidence); nothing pushed\n`);
+    return false;
+  }
   const newest = lastCleanRun(lines, tonightSha);
   // Prefer the newest clean run that origin/main can fast-forward to: a green sha on a side branch (forked before origin/main) is skipped.
   let last = lastPushableRun(d, lines, tonightSha) ?? newest;

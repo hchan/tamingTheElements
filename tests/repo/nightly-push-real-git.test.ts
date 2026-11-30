@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DISPATCH_PAGES_ARGS, NIGHTLY_WT_REL, pushArgsFor, pushCleanNight, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
+import { DISPATCH_PAGES_ARGS, NIGHTLY_WT_REL, pushArgsFor, pushCleanNight, pushLastGreen, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
 const IDENT = ['-c', 'user.name=Rehearsal', '-c', 'user.email=rehearsal@example.invalid', '-c', 'commit.gpgsign=false'];
@@ -173,17 +173,50 @@ describe('pushCleanNight with real git (bare origin, clone, detached nightly wor
     expect(pushes()).toHaveLength(0);
   });
 
-  it('3b. dirty nightly worktree (gate:commit red on the tree): refused, origin unchanged', () => {
+  it('3b. dirty nightly worktree at the tested sha is reset and cleaned before the full forced gate (same-sha and moved paths)', () => {
     const t = commit(clone, 'tested.txt');
-    git(clone, 'worktree', 'remove', '--force', join(clone, NIGHTLY_WT_REL));
-    git(clone, 'worktree', 'add', '-q', '--detach', join(clone, NIGHTLY_WT_REL), t);
-    writeFileSync(join(clone, NIGHTLY_WT_REL, 'tested.txt'), 'dirty\n');
-    const before = originMain();
+    const wt = join(clone, NIGHTLY_WT_REL);
+    git(clone, 'worktree', 'remove', '--force', wt);
+    git(clone, 'worktree', 'add', '-q', '--detach', wt, t); // same-sha path: HEAD already is t
+    writeFileSync(join(wt, 'tested.txt'), 'dirty\n');
+    writeFileSync(join(wt, 'stray.txt'), 'untracked\n');
     pushCleanNight(deps(), night(t), START.getTime());
+    expect(git(wt, 'status', '--porcelain')).toBe('');
+    expect(originMain()).toBe(t);
+    const gate = calls.find((c) => c.args.includes('gate:commit'));
+    expect(gate?.args).toEqual(['pnpm', 'gate:commit', '--full', '--force']);
+    // moved path: the worktree sits elsewhere and is dirty
+    const t2 = commit(clone, 'tested2.txt');
+    writeFileSync(join(wt, 'stray2.txt'), 'untracked\n');
+    pushCleanNight(deps(), night(t2), START.getTime());
+    expect(git(wt, 'status', '--porcelain')).toBe('');
+    expect(git(wt, 'rev-parse', 'HEAD')).toBe(t2);
+    expect(originMain()).toBe(t2);
+  });
+
+  it('second chance, tonight new red at T, last green L, tip after T: pushes L, never the tip or a descendant of T', () => {
+    const l = commit(clone, 'l.txt');
+    const tRed = commit(clone, 'a.spec.ts');
+    commit(clone, 'tip.txt');
+    const tip = git(clone, 'rev-parse', 'main');
+    const red = finishStatus(pendingStatus(tRed, 'raw-2', START.toISOString()), 1, { passed: 1, failed: [{ file: 'a.spec.ts', title: 'x' }], flaky: [] }, [], START.toISOString(), 'PC');
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(red)}\n`);
+    expect(pushLastGreen(deps(), tRed, START.getTime())).toBe(true);
+    expect(originMain()).toBe(l);
+    for (const c of pushes()) expect(c.args.join(' ')).not.toMatch(new RegExp(`${tip}|${tRed}`));
+    expect(git(clone, 'rev-list', '--count', `${tRed}..${originMain()}`)).toBe('0');
+  });
+
+  it('second chance, tonight not-run: nothing pushed (no e2e evidence), even with a green older run', () => {
+    const l = commit(clone, 'l.txt');
+    const tNo = commit(clone, 'n.txt');
+    const notRun = { ...night(tNo), state: 'not-run' as const };
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'nightly-history.jsonl'), `${JSON.stringify(night(l))}\n${JSON.stringify(notRun)}\n`);
+    const before = originMain();
+    expect(pushLastGreen(deps(), tNo, START.getTime())).toBe(false);
     expect(originMain()).toBe(before);
-    const st = readPushStatus(statusDir);
-    expect(st?.pushed).toBe(false);
-    expect(st?.blockers.join(' ')).toMatch(/gate:commit failed/);
     expect(pushes()).toHaveLength(0);
   });
 
