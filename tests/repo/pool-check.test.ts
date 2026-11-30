@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -119,6 +119,13 @@ describe('pool-check', () => {
     const g = (a: string[]) => (a.includes('-S') && a.includes('camZoom') ? 'abc x' : '');
     expect(doneReason('s', ['camZoom'], g, () => false)).toMatch(/probe/);
     expect(EXIT_DONE).toBe(10);
+  });
+
+  it('ownBranchDone: a done file only on the caller branch still lets --claim record the claim', () => {
+    const own = (r: string) => (r === 'ideas/done/s.md' ? 'x' : undefined);
+    expect(ownBranchDone('s', () => undefined, own)).toBe(true);
+    expect(ownBranchDone('s', (r) => (r === 'ideas/done/s.md' ? 'x' : undefined), own)).toBe(false);
+    expect(ownBranchDone('s', () => undefined, () => undefined)).toBe(false);
   });
 
   it('--next with empty ready.md lists launchable brainstorm ideas, skipping claimed; none when nothing', () => {

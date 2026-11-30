@@ -216,6 +216,16 @@ export { isSimBlocked };
 /** Listed files that make a brief a sim brief; with an explicit `--sim no` they are a contradiction (exit 16). */
 export const simNoViolations = (b: { files: readonly string[] }): string[] => b.files.filter((f) => SIM_RE.some((r) => r.test(f.replace(/^\.\//, ''))));
 
+/**
+ * `--claim` by a builder that already finished its idea on its own branch/worktree (idea moved to ideas/done there, no done file on main yet):
+ * that "done" is the caller's own work, so the claim is still recorded. A done state on main always wins.
+ */
+export function ownBranchDone(slug: string, onMain: (rel: string) => string | undefined, own: (rel: string) => string | undefined): boolean {
+  const done = `ideas/done/${slug}.md`;
+  if (onMain(done) !== undefined) return false;
+  return own(done) !== undefined;
+}
+
 /** `--claim`: a gated shippedReason is not done; it gets EXIT_GATED instead of EXIT_DONE. */
 export const splitShipped = (r: string | undefined): { done?: string; gated?: string } => (isGatedFinish(r) ? { gated: r } : r ? { done: r } : {});
 
@@ -397,7 +407,9 @@ function main(): number {
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
-  const done = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain) ?? split.done;
+  const doneRaw = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain) ?? split.done;
+  const own = firstReader(readOnHead, readInTree);
+  const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
   const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
