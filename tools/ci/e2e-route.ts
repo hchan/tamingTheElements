@@ -104,7 +104,7 @@ export function limitsOf(env: Env): Limits {
 export function policyOf(p: Parsed, env: Env): Policy {
   if (p.fallback) return p.fallback;
   const v = env['TTE_E2E_FALLBACK']?.trim();
-  if (!v) return 'mac';
+  if (!v) return 'wait'; // owner 2026-11-29/30: a busy PC is waited for; the Mac only runs e2e when asked (TTE_E2E_FALLBACK=mac)
   if (v !== 'mac' && v !== 'wait' && v !== 'fail') throw new UsageError('TTE_E2E_FALLBACK is mac, wait or fail');
   return v;
 }

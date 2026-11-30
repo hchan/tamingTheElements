@@ -41,7 +41,7 @@ describe('fallback policy and limits', () => {
   it('parses --pc-fallback; the flag beats TTE_E2E_FALLBACK; bad values throw', () => {
     expect(P('run', '--pc-fallback', 'wait').fallback).toBe('wait');
     expect(() => P('run', '--pc-fallback', 'x')).toThrow(UsageError);
-    expect(policyOf(P('run'), {})).toBe('mac');
+    expect(policyOf(P('run'), {})).toBe('wait');
     expect(policyOf(P('run'), { TTE_E2E_FALLBACK: 'fail' })).toBe('fail');
     expect(policyOf(P('run', '--pc-fallback', 'wait'), { TTE_E2E_FALLBACK: 'fail' })).toBe('wait');
     expect(() => policyOf(P('run'), { TTE_E2E_FALLBACK: 'bogus' })).toThrow(UsageError);
