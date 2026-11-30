@@ -28,3 +28,8 @@ Done: focus handoff when Host and Cancel swap (a focused button that is hidden d
 ## Progress (2026-11-29, branch lobby-11-lobby-demo)
 
 Done: `?lobbyDemo=1` flag (flags.ts, dev and test builds only, like `?cheats=1`); main.ts routes `#online` to `online-lobby-demo.ts` (canned rows, no network) when set; spec `tests/e2e/online-lobby-demo.spec.ts` (P1 in test-tiers.json) with screenshots under `.scratch/lobby-11-lobby-demo/`; flag test and dom test. Still open: private-game share code, lobby-06 stale styling, focus order / Tab wrap.
+
+## Verification attempt 2026-11-30 (scout-1130ab)
+
+Router run blocked, not verified: PC unreachable (ssh closed by host), exit 94, no Mac fallback by rule.
+`e2e ran on: PC (job ?, short lane) -> exit 94`. No screenshots produced. Rerun when `pnpm pc:probe` is healthy.
