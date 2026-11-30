@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -26,6 +26,14 @@ describe('pool-check', () => {
     expect(g?.reason).toContain('"zz-nope"');
     expect(g?.reason).toContain('ideas/brainstorm/zz-nope.md');
     expect(g?.reason).toContain('ideas/in-progress/zz-nope.md');
+  });
+
+  it('ideaFiles reads exactly the paths of the Files: sentence; none gives []', () => {
+    const t = '# x\n\nFiles: tools/ci/pool-check.ts and its test, `docs/a.md`. Test: a claim. No src/core.\n';
+    expect(ideaFiles(t)).toEqual(['tools/ci/pool-check.ts', 'docs/a.md']);
+    expect(ideaFiles('no such line')).toEqual([]);
+    expect(parseArgs(['zz', '--claim', '--files', 'none'])).toMatchObject({ filesGiven: true });
+    expect(parseArgs(['zz', '--claim'])).toMatchObject({ filesGiven: false });
   });
 
   it('a src/core file makes a sim:no brief a sim brief', () => {
