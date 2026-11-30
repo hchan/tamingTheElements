@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Slow ring (status 6) on the water floor: slow.png drawn amber with a dark outline (plateStyle in src/game/fx/status-ring-art.ts).
+// Slow ring (status 6) on the water floor: slow.png drawn desaturated amber/brass with a wider dark outline (plateStyle in src/game/fx/status-ring-art.ts).
 // The stage is forced the way arcade-stage-floors.spec.ts does (Curomo calls its weather). SHOT_DIR=<dir> saves the crops (never needed to pass).
 const WEATHER = 1 << 14;
 const INTRO = 91;
