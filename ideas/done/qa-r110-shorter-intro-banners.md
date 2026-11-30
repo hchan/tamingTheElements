@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 source: qa-r110-findings.md #11
 ---
@@ -30,3 +30,7 @@ Spec: `tests/e2e/arcade-rounds.spec.ts` "Arcade intro banner: screenshot at tick
 - Wall time, free-running (measurement, one run, rAF polling): banner first visible 105 ms after the Fight! click, FIGHT! shown at 1124 ms, banner hidden at 1906 ms. So ROUND 1 plus FIGHT! is about 1.8 s on screen (about 1.4 s intro plus FIGHT! hold), not 3 s.
 
 Verdict: the r110 "large, about 3 s" finding no longer holds on main; the banner is 1.4 s in the sim and about 1.8 s in the real game, and the first move is not dropped. Close this idea. No "ready" cue needed. Optional tiny follow-up: the "Press to join in (J)" label overlapping the timer during the intro.
+
+## Closed (intro-banner-ready, 2026-11-29)
+
+Main already behaves as wanted: sim intro 70 ticks (1.4 s), the ROUND 1 banner is one medium strip, ROUND 1 plus the FIGHT! banner is about 1.8 s on screen (the FIGHT! banner at tick 70 is the visible "ready" cue), and the first move after FIGHT! is taken. No view change made; ROUND_INTRO_TICKS and src/core untouched. The join-in label vs timer overlap was fixed separately (join-in-timer-overlap).
