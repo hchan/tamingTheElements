@@ -21,6 +21,7 @@ export function briefSkeleton(p: Parsed, worktree: string): string {
   return [
     `# Brief: ${slug}`,
     `Worktree: ${worktree} (branch ${slug}, cut from main). Work ONLY there; temp files under its .scratch/.`,
+    'First step: run `git merge --ff-only main` (or `corepack pnpm wt:sync`); agent worktrees can start from the last pushed commit.',
     `Goal: <fill in; read ideas/brainstorm/${slug}.md first>`,
     `Files: ${files.join(', ') || '<fill in>'}${shared.length ? ` (shared: ${shared.join(', ')})` : ''}`,
     `Sim: ${sim ? 'yes' : p.simNo ? 'no' : 'unspecified'}`,
