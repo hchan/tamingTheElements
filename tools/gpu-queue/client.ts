@@ -14,6 +14,14 @@ export const CTL = 'tte-jobs/bin/ctl.py';
 export const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
 export const FINAL = new Set(['done', 'failed', 'cancelled', 'lost']);
 
+/** Exit code for a finished raw job. A failed job with no numeric rc died without reporting (infra fault): 93 (lost), never 1 (red). */
+export function finalExit(state: string, rc: unknown): number {
+  if (state === 'lost') return EXIT.lost;
+  if (state === 'cancelled') return 130;
+  if (typeof rc === 'number') return rc;
+  return state === 'done' ? 0 : EXIT.lost;
+}
+
 export type Env = Record<string, string | undefined>;
 export type Reply = Record<string, unknown> & { proto?: number };
 export type Ctx = { remote: Remote; owner: string; token: string; admin?: string; env: Env; cwd: string; out: NodeJS.WritableStream; err: NodeJS.WritableStream };
@@ -43,11 +51,12 @@ export function userToken(env: Env): string | undefined {
 
 export type Raw = { code: number; stdout: Buffer };
 /** One remote call: stdin line 1 is the token(s) (never argv), then an optional byte stream. */
-export const call = (c: Ctx, args: string[], tokenLine: string, body?: Buffer | Readable, stdoutTo?: NodeJS.WritableStream): Promise<Raw> =>
-  callRemote(c, ['python3', CTL, ...args], tokenLine, body, stdoutTo);
-export function callRemote(c: Ctx, cmd: string[], tokenLine: string | undefined, body?: Buffer | Readable, stdoutTo?: NodeJS.WritableStream): Promise<Raw> {
+export const call = (c: Ctx, args: string[], tokenLine: string, body?: Buffer | Readable, stdoutTo?: NodeJS.WritableStream, signal?: AbortSignal): Promise<Raw> =>
+  callRemote(c, ['python3', CTL, ...args], tokenLine, body, stdoutTo, signal);
+/** `signal` aborts the call: the ssh child is killed and the result is EXIT.ssh. */
+export function callRemote(c: Ctx, cmd: string[], tokenLine: string | undefined, body?: Buffer | Readable, stdoutTo?: NodeJS.WritableStream, signal?: AbortSignal): Promise<Raw> {
   return new Promise((resolveRun) => {
-    const p = spawn(c.remote.ssh, sshArgs(c.remote, cmd), { stdio: ['pipe', 'pipe', 'pipe'] });
+    const p = spawn(c.remote.ssh, sshArgs(c.remote, cmd), { stdio: ['pipe', 'pipe', 'pipe'], ...(signal ? { signal, killSignal: 'SIGKILL' as const } : {}) });
     const chunks: Buffer[] = [];
     if (stdoutTo) p.stdout.pipe(stdoutTo);
     else p.stdout.on('data', (d: Buffer) => chunks.push(d));
@@ -77,8 +86,8 @@ export function parseReply(raw: Raw): Reply {
   return r;
 }
 
-export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?: Buffer } = {}): Promise<Reply> {
-  const raw = await call(c, args, tokenLine(c, opts.admin), opts.body);
+export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?: Buffer; signal?: AbortSignal } = {}): Promise<Reply> {
+  const raw = await call(c, args, tokenLine(c, opts.admin), opts.body, undefined, opts.signal);
   if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
   if (raw.code !== 0) throw new CtlError(`ctl exited ${String(raw.code)}`, raw.code);
   return parseReply(raw);
@@ -98,7 +107,7 @@ export type AheadClient = QueueClient & {
   /** Jobs queued before ours in its lane (0 = ours is next, running or finished), from the live `list` place. */
   ahead(rawId: string): Promise<number>;
   /** Per-lane running and queued jobs from the server's `status` (all owners). */
-  laneStatus(): Promise<Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] } | undefined>>;
+  laneStatus(signal?: AbortSignal): Promise<Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] } | undefined>>;
 };
 
 /** Raw (cpu-lane) jobs: submit a job dir, follow it to its own exit code, fetch out/, cancel. Everything printed goes through redact(). */
@@ -166,10 +175,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           offset = Number(r['offset'] ?? offset);
           const state = String(r['state']);
           if (FINAL.has(state)) {
-            const rc = r['rc'];
-            if (state === 'lost') return EXIT.lost;
-            if (state === 'cancelled') return 130;
-            return typeof rc === 'number' ? rc : state === 'done' ? 0 : 1;
+            return finalExit(state, r['rc']);
           }
           await new Promise((res) => setTimeout(res, poll));
         }
@@ -193,9 +199,9 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         const place = row?.['state'] === 'queued' ? Number(row['place']) : 0;
         return Number.isFinite(place) && place > 1 ? place - 1 : 0;
       }),
-    laneStatus: () =>
+    laneStatus: (signal) =>
       guarded(async () => {
-        const r = await ask(c, ['status']);
+        const r = await ask(c, ['status'], signal ? { signal } : {});
         const l = r['lanes'];
         return l && typeof l === 'object' ? (l as Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] }>) : {};
       }),

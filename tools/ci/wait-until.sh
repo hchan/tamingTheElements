@@ -37,12 +37,13 @@ interval=$(strip "$interval")
 
 probe_pid=""
 sleep_pid=""
-# TERM then KILL the whole probe process group (pid == pgid, see setpgrp below)
+# TERM then KILL the whole probe process group (pid == pgid, see setpgrp below). No "--" before the
+# negative pid: dash (Debian/Ubuntu sh, the PC) does not accept it, so only the leader died and its children leaked.
 killgroup() {
-  kill -TERM -- "-$1" 2>/dev/null
+  kill -TERM "-$1" 2>/dev/null
   kill -TERM "$1" 2>/dev/null
   sleep 1
-  kill -KILL -- "-$1" 2>/dev/null
+  kill -KILL "-$1" 2>/dev/null
   kill -KILL "$1" 2>/dev/null
 }
 cleanup() {

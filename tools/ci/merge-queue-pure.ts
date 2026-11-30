@@ -1,6 +1,6 @@
 /**
  * Pure-ish helpers for the merge lock and the risk-lane shadow line (plan S12). The lock is the shared `merge` lock from
- * gate-locks.ts (stale after 30 min or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
+ * gate-locks.ts (stale after 4 h or a dead pid), kept in `<git-common-dir>/tte-locks` so every worktree sees it.
  */
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
@@ -12,6 +12,9 @@ import { isTestFile } from './redmain-fix-logic';
 import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
+/** A live merge can wait up to 30 min for a gate and then run checks: the merge lock only counts as stale after 4 h (estimate; gate-locks DEFAULT_MAX_AGE_MS stays 30 min for cpu-slot). A dead pid is still reclaimed at once. */
+export const MERGE_LOCK_MAX_AGE_MS = 4 * 60 * 60_000;
+const mergeLockOpts = (o: GateLockOptions): GateLockOptions => ({ ...o, maxAgeMs: o.maxAgeMs ?? MERGE_LOCK_MAX_AGE_MS });
 export { EXIT_MERGE_LOCKED };
 
 export function lockRootFor(gitCommonDir: string): string {
@@ -26,11 +29,12 @@ export function riskLaneLine(changed: readonly string[]): string {
 
 export function lockedMessage(holder: { pid: number; cwd: string; cmd: string } | undefined): string {
   const who = holder ? `pid ${String(holder.pid)} (${holder.cmd})` : 'another process';
-  return `merge lock held by ${who}; a second concurrent merge is refused. Retry when it finishes (stale after 30 min or a dead pid).`;
+  return `merge lock held by ${who}; a second concurrent merge is refused. Retry when it finishes (stale after 4 h or a dead pid).`;
 }
 
 /** Runs `fn` holding the merge lock; releases it on every exit path. Returns `{ locked: true, message }` without running `fn` when held. */
-export function withMergeLock<T>(opts: GateLockOptions, cmd: string, fn: () => T): { locked: false; value: T } | { locked: true; message: string } {
+export function withMergeLock<T>(o: GateLockOptions, cmd: string, fn: () => T): { locked: false; value: T } | { locked: true; message: string } {
+  const opts = mergeLockOpts(o);
   mkdirSync(opts.root, { recursive: true });
   if (!acquireLock(opts, MERGE_LOCK, makeOwner(cmd))) return { locked: true, message: lockedMessage(lockHolder(opts, MERGE_LOCK)) };
   try {
@@ -40,7 +44,8 @@ export function withMergeLock<T>(opts: GateLockOptions, cmd: string, fn: () => T
   }
 }
 
-export async function withMergeLockAsync<T>(opts: GateLockOptions, cmd: string, fn: () => Promise<T>): Promise<{ locked: false; value: T } | { locked: true; message: string }> {
+export async function withMergeLockAsync<T>(o: GateLockOptions, cmd: string, fn: () => Promise<T>): Promise<{ locked: false; value: T } | { locked: true; message: string }> {
+  const opts = mergeLockOpts(o);
   mkdirSync(opts.root, { recursive: true });
   if (!acquireLock(opts, MERGE_LOCK, makeOwner(cmd))) return { locked: true, message: lockedMessage(lockHolder(opts, MERGE_LOCK)) };
   try {
@@ -203,6 +208,19 @@ export function redVerdict(failed: readonly string[], parentPassed: Readonly<Rec
 /** Undo is safe only when HEAD is still the merge commit we made and its first parent is the sha recorded before the merge. */
 export function canRevert(i: { pre: string; head: string; merge: string; firstParent: string }): boolean {
   return i.pre !== i.merge && i.head === i.merge && i.firstParent === i.pre;
+}
+
+/** Why a reset was refused (HEAD is no longer our merge on the recorded parent); undefined when the reset is safe. */
+export function resetRefusal(i: { pre: string; head: string; merge: string; firstParent: string }): string | undefined {
+  if (canRevert(i)) return undefined;
+  return `HEAD is ${i.head.slice(0, 12)}, not our merge ${i.merge.slice(0, 12)} on ${i.pre.slice(0, 12)} (another merge or commit landed); not resetting`;
+}
+
+/** Refusal text for tracked changes in the main checkout (`git status --porcelain --untracked-files=no` output); undefined when clean. */
+export function dirtyMainMessage(porcelain: string): string | undefined {
+  const lines = porcelain.split('\n').filter(Boolean);
+  if (!lines.length) return undefined;
+  return `merge:queue: refusing to merge: the main checkout has uncommitted tracked changes (${lines.slice(0, 5).join('; ')}${lines.length > 5 ? '; ...' : ''}); commit or discard them and requeue. Nothing was touched.`;
 }
 
 export const tail = (text: string, n = 40): string => text.split('\n').slice(-n).join('\n');

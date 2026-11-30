@@ -14,26 +14,23 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { queueClient, userToken, CtlError, type AheadClient } from '../gpu-queue/client';
+import { CtlError } from '../gpu-queue/client';
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
-import { defaultRemote, newId } from './e2e-route-remote';
-import { renderJob, type JobSpec } from './pc-job';
+import { newId } from './e2e-route-remote';
+import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMMARY_FETCH, GATE_LOGS_FETCH, type GateQueue } from './pc-gate-real';
+import { logFallback, type FallbackEntry } from './fallback-log';
+import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { priorityFor } from './pc-priority';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
-import { planSource } from './pc-snapshot';
-import { redact, remoteAlias } from './redact';
+import { redact } from './redact';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 
 type Env = Readonly<Record<string, string | undefined>>;
-/** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
-export const NOT_RUN_UNREACHABLE = 94;
-export const SUMMARY_FETCH = '.git/tte-gate/gate-summary.json';
-export const GATE_LOGS_FETCH = '.git/tte-gate/gate-logs';
-export const POLL_TIMEOUT_MS = 20_000;
+export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
 const LOCK = 'pc-gate-tick';
 
 export type StoredStatus = PcGateStatus & {
@@ -44,20 +41,9 @@ export type StoredStatus = PcGateStatus & {
   failure: FailureInfo | null;
   /** Dedupe key of the last line written to the notification queue, and epoch ms of the last heartbeat line. */
   notifiedKey?: string | null; heartbeatAt?: number | null;
+  /** red-classify fallback verdict of the last red (flaky: its unit specs pass alone); null when not classified. */
+  redClass?: RedClass | null;
 };
-
-/** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
-export interface GateQueue {
-  /** False when the PC or its job server is not usable (token missing, unreachable, too old). */
-  ready(): Promise<boolean>;
-  submit(id: string, jobDir: string, priority?: 'normal' | 'high'): Promise<string>;
-  /** Job exit code once final, undefined while still queued or running. Throws when the PC is unreachable. */
-  poll(rawId: string): Promise<number | undefined>;
-  fetch(rawId: string, dest: string): Promise<void>;
-  cancel(rawId: string): Promise<void>;
-  /** True when the job is still waiting behind others in its lane (not executing). Absent or throwing: unknown, treated as not queued. */
-  queued?(rawId: string): Promise<boolean>;
-}
 
 export interface Deps {
   env: Env;
@@ -81,7 +67,15 @@ export interface Deps {
   out: (s: string) => void;
   /** True when commit `a` is an ancestor of (or equal to) `b`. Absent in tests that do not care: no "already passes" line. */
   isAncestor?: (a: string, b: string) => boolean;
+  /** Fallback log sink (fallback-log.ts); absent in tests that do not care. Must never throw. */
+  fallback?: (e: Omit<FallbackEntry, 'ts'>) => void;
+  /** red-classify: re-run failing unit specs alone for sha; absent: no classification. */
+  rerun?: (sha: string | null) => Rerun;
+  /** status-fallback: probe timeout in ms (default STATUS_PROBE_TIMEOUT_MS). */
+  probeTimeoutMs?: number;
 }
+
+const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
 
 export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.json');
 export const historyFile = (dir: string): string => join(dir, 'pc-gate-history.jsonl');
@@ -189,11 +183,19 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     if (rc !== 0) failure = { ...analyzeFailure(log, rc, failed[0] ?? null, rawId, redact, summary), sha: s.sha };
   }
   const next = finish({ ...s, state: s.state }, { now: d.now(), sha: s.sha ?? '', rc, failed });
+  let redClass: RedClass | null = null;
+  if (next.state === 'red') {
+    redClass = await classifyRed(next.failed, d.rerun?.(s.sha));
+    if (redClass) {
+      logFb(d, { id: 'red-classify', trigger: `red ${(s.sha ?? '').slice(0, 7)}: ${redClass.specs.join(',')}`, outcome: redClass.verdict });
+      d.out(`pc-gate: red-classify: ${redClass.specs.join(', ')} -> ${redClass.verdict}\n`);
+    }
+  }
   if (next.state === 'red' && s.state !== 'red') {
     try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, ...(failure ? { detail: failureLines(failure) } : {}), redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), updatedAt: d.now().toISOString() };
+  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
@@ -407,8 +409,19 @@ export async function status(d: Deps): Promise<number> {
   if (down) d.out(`pc-gate: PC down (same verdict as pc:probe): ${down}\n`);
   if (!down && (st.state === 'pending' || st.state === 'unreachable' || stale0)) {
     let probe: boolean | undefined;
-    try { probe = await d.queue.ready(); } catch { probe = false; }
+    let why: string | null = null;
+    try {
+      probe = await withTimeout(d.queue.ready(), d.probeTimeoutMs ?? STATUS_PROBE_TIMEOUT_MS);
+      if (probe === undefined) why = 'timed out';
+    } catch { probe = false; why = 'failed'; }
     d.out(`${probeLine(st, stale0, probe) ?? ''}\n`);
+    if (why !== null) {
+      // status-fallback: the pending job could not be read; show the last cached state with its age instead.
+      const at = Date.parse(st.updatedAt);
+      const age = Number.isNaN(at) ? 'unknown age' : `${String(Math.round((d.now().getTime() - at) / 60_000))} min old`;
+      d.out(`pc-gate: status fallback: PC probe ${why}; last cached state (${age}): ${describe(st, head)}\n`);
+      logFb(d, { id: 'status-fallback', trigger: `probe ${why}`, outcome: `printed cached state (${age})` });
+    }
   }
   const unr = unreachableLine(st);
   if (unr) d.out(`${unr}\n`);
@@ -433,67 +446,6 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
   return 2;
 }
 
-/** The real queue: the cpu-short lane through the job server client. poll() never blocks longer than POLL_TIMEOUT_MS. */
-export function realQueue(env: Env, repo: string): GateQueue {
-  const alias = remoteAlias(env, repo);
-  const sink = { write: (): boolean => true } as unknown as NodeJS.WritableStream;
-  let client: AheadClient | undefined;
-  const q = (): AheadClient => {
-    if (!alias) throw new CtlError('no PC remote configured (git config tte.remote)', NOT_RUN_UNREACHABLE);
-    client ??= queueClient(defaultRemote(alias, env), { ...env }, repo, sink);
-    return client;
-  };
-  return {
-    ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await q().caps()),
-    submit: (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
-    poll: async (rawId) => {
-      let timer: NodeJS.Timeout | undefined;
-      const wait = q().waitRaw(rawId);
-      wait.catch(() => undefined);
-      const timeout = new Promise<undefined>((res) => {
-        timer = setTimeout(() => res(undefined), POLL_TIMEOUT_MS);
-      });
-      try {
-        return await Promise.race([wait, timeout]);
-      } finally {
-        clearTimeout(timer);
-      }
-    },
-    fetch: (rawId, dest) => q().fetchRaw(rawId, dest),
-    cancel: (rawId) => q().cancelRaw(rawId),
-    queued: async (rawId) => (await q().ahead(rawId)) > 0,
-  };
-}
-
-const git = (cwd: string, args: string[]): string => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) throw new Error(`git ${args[0] ?? ''} failed`);
-  return r.stdout.trim();
-};
-
-/** Real job prep: a clean detached worktree of `sha` (so the snapshot is committed state only), bundle, unit-lane job scripts. */
-export function realPrepare(repo: string): Deps['prepare'] {
-  return (sha, id, jobDir, fast, fastBase) => {
-    const wt = join(repo, '.scratch', 'pc-gate-wt');
-    spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
-    rmSync(wt, { recursive: true, force: true });
-    git(repo, ['worktree', 'prune']);
-    git(repo, ['worktree', 'add', '--detach', wt, sha]);
-    try {
-      const source = planSource(wt, id, { outDir: jobDir });
-      const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
-        source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
-      };
-      const { jobSh, startSh } = renderJob(spec);
-      writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
-      writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
-      writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate', ...(fast ? { fast: true } : {}) })}\n`);
-    } finally {
-      spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
-    }
-  };
-}
 
 function realDeps(): Deps {
   const repo = resolve(import.meta.dirname, '../..');
@@ -518,6 +470,8 @@ function realDeps(): Deps {
       return dd ? (await checkPcDown(dd))?.line : undefined;
     },
     newId: () => newId('unit'),
+    fallback: (e) => { logFallback(process.env, e); },
+    rerun: (sha) => realRerun(repo, sha),
     out: (s) => {
       const t = redact(s);
       process.stdout.write(t);
