@@ -5,7 +5,7 @@ const TITLES: readonly string[] = [
   'Tide Caller', // 2
   'Gale Rider', // 3
   'Stone Warden', // 4
-  'Elemental Master', // 5+ (campaign finished)
+  'Elemental Master', // chapter 6+ (5+ cleared, campaign finished)
 ];
 
 /** Title for a save's chapter; null before the first chapter has started. */
