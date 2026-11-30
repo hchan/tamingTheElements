@@ -9,7 +9,7 @@ size: XS
 
 Index of follow-ups filed 2026-11-30 (slug followups-1130q):
 
-- [idea-move-rewrites-inbound-links](../brainstorm/idea-move-rewrites-inbound-links.md)
+- [idea-move-rewrites-inbound-links](idea-move-rewrites-inbound-links.md)
 - [pool-next-flags-merged-but-unmoved](../brainstorm/pool-next-flags-merged-but-unmoved.md)
 - [pc-flag-router-wiring-test](../brainstorm/pc-flag-router-wiring-test.md)
 - [builder-report-fails-without-change-line](../brainstorm/builder-report-fails-without-change-line.md)
