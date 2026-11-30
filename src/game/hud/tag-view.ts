@@ -5,6 +5,7 @@ import {
   CALL_KO_PX, CALL_TICKS, FLASH_TICKS, GLINT_ALPHA, RED_COLOR, RED_COLOR_HC, RED_DASH, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose,
   callText, dashes, pillFrame, flashPose, mainBarOf, placeCall, redSpan, tagLayout, tagLine, tagReadout, teamX, type Bar, type TagHero,
 } from './tag-fx';
+import { TAG_OUT_TICKS, tagOutPose } from './tag-out-fx';
 import { PILL_BAR_H, PILL_W, pillFontPx, pillWord, tagPill } from './slim-hud';
 import { coreDisplayWidth, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { BANNER_WAIT_TICKS, LaneWait, centreBusy, cutUp } from './banner-lanes';
@@ -98,7 +99,24 @@ function publishCallPop(r: HudBox, c: Phaser.GameObjects.Text, ko: boolean, redu
   r.y = c.y - r.h / 2;
 }
 
-type Flash = { x: number; y: number; h: number; team: number; from: number; ko: boolean };
+/** The Arena's character view pool, as far as the stinger needs it: the outgoing hero's drawn Image. */
+export interface TagFighters {
+  peek(id: number): { readonly image: Phaser.GameObjects.Image } | undefined;
+}
+
+/** Outgoing-hero ghost: a FILL-tinted clone of its drawn sprite (`img`), from `x`, `y`, `h` tall. */
+type Out = { img: Phaser.GameObjects.Image; x: number; y: number; h: number };
+type Flash = { x: number; y: number; h: number; team: number; from: number; ko: boolean; out?: Out };
+
+const TINT_FILL = 1; // Phaser.TintModes.FILL (type-only Phaser import keeps this loadable in Node tests)
+const GHOST_TINT = 0xcfe3ff;
+
+/** Pose the clone like the hero's drawn sprite `src` (texture, frame, facing, scale, spot), tinted and just behind it. */
+function cloneOf(scene: Phaser.Scene, src: Phaser.GameObjects.Image, h: number): Out {
+  const img = scene.add.image(src.x, src.y, src.texture.key, src.frame.name).setOrigin(src.originX, src.originY).setFlipX(src.flipX)
+    .setScale(src.scaleX, src.scaleY).setRotation(src.rotation).setDepth(src.depth - 0.1).setTint(GHOST_TINT).setTintMode(TINT_FILL).setAlpha(0);
+  return { img, x: src.x, y: src.y, h };
+}
 
 /** Draws the live entrance flashes (rings, washes, rim light) and drops the expired ones. */
 function drawFlashes(fx: Phaser.GameObjects.Graphics, flashes: Flash[], now: number, reduced: boolean): void {
@@ -106,10 +124,17 @@ function drawFlashes(fx: Phaser.GameObjects.Graphics, flashes: Flash[], now: num
     const f = flashes[i];
     if (!f) continue;
     const t = now - f.from;
-    if (t >= FLASH_TICKS) {
+    if (t >= FLASH_TICKS && t >= TAG_OUT_TICKS) {
+      f.out?.img.destroy();
       flashes.splice(i, 1);
       continue;
     }
+    if (f.out) {
+      // Tag-out stinger: the outgoing hero's tinted clone slides towards the arena centre and fades.
+      const g = tagOutPose(t, f.out.h, f.team === 1 ? -1 : 1, reduced);
+      f.out.img.setPosition(f.out.x + g.dx, f.out.y).setAlpha(g.alpha);
+    }
+    if (t >= FLASH_TICKS) continue;
     const p = flashPose(t, f.h, reduced);
     // One clean burst: a faint wash that never hides the fighter (it enters under it), and a single ring in pale light
     // (ochre after a KO). No speed lines: the fighter's own tag-in pose already carries the motion.
@@ -141,6 +166,7 @@ export function mountTagView(
   say: (line: Announcement) => void,
   prefs: () => TagPrefs,
   then?: (events: readonly SimEvent[]) => void,
+  fighters?: TagFighters,
 ): ((events: readonly SimEvent[]) => void) | undefined {
   const teams: [Hero[], Hero[]] = [[], []];
   const read = (): void => {
@@ -357,12 +383,14 @@ export function mountTagView(
       let from = '';
       let to = '';
       let ko = false as boolean;
-      const flash = { x: 0, y: 0, h: 0, team, from: view.tick, ko };
+      const flash: Flash = { x: 0, y: 0, h: 0, team, from: view.tick, ko };
       view.forEachCharacter((c) => {
         if (c.id === e['from']) {
           from = c.sprite;
           // The outgoing hero is down: the death auto-swap's KO entrance.
           ko = (c.flags & EntityFlag.dead) !== 0;
+          const src = fighters?.peek(c.id)?.image;
+          if (src) flash.out = cloneOf(arena, src, c.h);
         }
         if (c.id === e['to']) {
           to = c.sprite;
@@ -372,7 +400,7 @@ export function mountTagView(
       });
       flash.ko = ko;
       flashes.push(flash);
-      flashes.splice(0, flashes.length - 4);
+      for (const old of flashes.splice(0, flashes.length - 4)) old.out?.img.destroy();
       callFrom = view.tick;
       // QA r41: the first-run card leaves the action bar clear while a tag call plays.
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('tte:tag-call'));
@@ -396,6 +424,7 @@ export function mountTagView(
     states.delete(arena);
     (arena.registry as Phaser.Data.DataManager | undefined)?.remove(TAG_CALL_KEY);
     for (const o of [fx, parts?.g, parts?.call, ...(parts?.texts.flat() ?? [])]) o?.destroy();
+    for (const f of flashes) f.out?.img.destroy();
     parts = undefined;
   };
   if (hud.sys.isActive()) build();

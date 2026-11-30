@@ -99,7 +99,7 @@ export function mountRoundView(
 ): (events: readonly SimEvent[]) => void {
   // The defence and weather views (WP-arcade-defence-view, WP-arcade-weather-view) come with the round HUD, each in its
   // own chunk (vite.config.ts), so the Arena pays only for one more argument.
-  const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters));
+  const views = mountWeatherView(arena, hud, view, say, prefs, fighters && mountDefenceView(arena, view, say, prefs, fighters), fighters);
   const results = mountResultView(hud, view, prefs);
   const banner = { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false };
   const announcer = new RoundAnnouncer({
