@@ -155,11 +155,12 @@ describe('cpu-slot', () => {
     try {
       expect(await main(node('process.exit(9)'), env)).toBe(0);
       expect(out.join('')).toContain(FALLBACK_PASS_LINE);
+      expect(out.join('').split('\n').filter((l) => l.trim()).pop()).toMatch(/^NOT a full gate:commit/);
       out.length = 0;
       expect(await main(node('process.exit(9)'), { ...env, TTE_CPU_FALLBACK_CMD: process.execPath + ' -e process.exit(7)' })).toBe(7);
       expect(out.join('')).not.toContain(FALLBACK_PASS_LINE);
     } finally { spy.mockRestore(); }
-    expect(FALLBACK_PASS_LINE).toBe('cpu-fallback pass (manual fallback, not gate:commit)');
+    expect(FALLBACK_PASS_LINE).toBe('NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)');
   });
 
   it('main exits 75 when every slot is held and no fallback is configured', async () => {
