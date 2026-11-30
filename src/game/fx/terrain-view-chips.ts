@@ -1,10 +1,20 @@
-import { CHIP_MARGIN, SLOT_HOLD, chipCentreX } from './terrain-fx';
+import { CHIP_MARGIN, MAX_PATCHES, SLOT_HOLD, chipCentreX } from './terrain-fx';
 import type { TerrainParts } from './terrain-view-draw';
 
 /** The per-chip typed arrays the view owns and `placeChipsIn` updates in place (move-only split of terrain-view.ts). */
 export interface ChipArrays {
   chipBox: Float64Array; chipCx: Float64Array; chipPatchL: Float64Array; chipPatchR: Float64Array; chipYBase: Float64Array; chipYAlt: Float64Array;
   chipX: Float64Array; chipY: Float64Array; chipSlot: Uint8Array; chipClear: Uint8Array; chipFade: Float64Array;
+}
+
+/** Fresh preallocated chip arrays (nothing allocates per frame): x/y/w/h boxes, slot candidates, fade levels. */
+export function createChipArrays(): ChipArrays {
+  const n = MAX_PATCHES;
+  return {
+    chipBox: new Float64Array(n * 4), chipCx: new Float64Array(n), chipPatchL: new Float64Array(n), chipPatchR: new Float64Array(n),
+    chipYBase: new Float64Array(n), chipYAlt: new Float64Array(n), chipX: new Float64Array(n).fill(Number.NaN), chipY: new Float64Array(n).fill(Number.NaN),
+    chipSlot: new Uint8Array(n), chipClear: new Uint8Array(n), chipFade: new Float64Array(n).fill(1),
+  };
 }
 
 /** Per frame: the chip's slot (escape a head now, return after SLOT_HOLD clear frames), its x inside the view, and its plate box. */

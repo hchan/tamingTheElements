@@ -1,27 +1,22 @@
 import type Phaser from 'phaser';
-import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { cameraSpan, publishAvoid } from './terrain-view-util';
-import { EntityFlag, RoundPhase, SimEventKind, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { coreDisplayWidth } from '../boot/viewport';
-import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
-import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
-import { placeChipsIn, type ChipArrays } from './terrain-view-chips';
-import { backdropImage, drawBadgeArt, drawFloorArt, makeText, paintChip, type TerrainParts } from './terrain-view-draw';
-import { paintParticles, paintSparks } from './terrain-particle-paint';
 import {
-  AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BG_DEPTH, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y, FLOOR_DEPTH, FX_DEPTH,
-  GLOW_DEPTH, HUD_DEPTH, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
+  addSpark, chipProbe, createHeroFinder, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
+} from './terrain-view-frame';
+import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
+import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
+import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
+import { paintParticles } from './terrain-particle-paint';
+import {
+  ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
+  LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
-import { mountAmbient } from './terrain-ambient';
-import { mountTileFloor, type TileFloor } from './terrain-floor';
-import { mountVoidFloor, type VoidFloor } from './void-floor';
-import { mountEarthLight, type EarthLight } from './earth-light';
-import { mountStageShade, type StageShade } from './stage-shade';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import {
-  MAX_PATCHES, MAX_SPARKS, PATCH_COLORS, PATCH_WORDS, STAGE_ELEMENTS, TICK_MS,
-  TerrainFx, badgeText, chipLayout, chipOwner, glowAlpha, nextBackdropAlpha, patchAlpha, progress, type Particle,
+  MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
+  TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
 /**
@@ -138,6 +133,18 @@ function layoutChipLabels(
   return owner;
 }
 
+/** Per frame: collects the drawn fighters' boxes, lays the chips out clear of them and marks the chips a fighter stands over. */
+function refreshChips(
+  view: RenderView, p: TerrainParts, count: number, a: ChipArrays, chipNear: Uint8Array, bodies: ReturnType<typeof createBodyTracker>, viewRect: { x: number; w: number },
+): void {
+  bodies.reset();
+  view.forEachCharacter(bodies.collect);
+  placeChipsIn(a, p, count, viewRect, bodies.meets);
+  chipNear.fill(0);
+  view.forEachCharacter((c) => { markNear(c, a.chipBox, chipNear); });
+  for (let i = 0; i < count; i++) if (bodies.meets(a.chipBox[i * 4] ?? 0, a.chipBox[i * 4 + 1] ?? 0, a.chipBox[i * 4 + 2] ?? 0, a.chipBox[i * 4 + 3] ?? 0)) chipNear[i] = 1;
+}
+
 interface ChipFadeIn {
   p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; owner: number; alpha: number;
   near: Uint8Array; shown: Uint8Array; fade: Float64Array; out: Float64Array;
@@ -177,11 +184,7 @@ export function mountTerrainView(
 ): (events: readonly SimEvent[]) => void {
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
-  const tiles: TileFloor = mountTileFloor(arena, base, seed, TILES_DEPTH);
-  const voidFloor: VoidFloor = mountVoidFloor(arena, ARENA_W, ARENA_H, TILES_DEPTH);
-  const stageArt: StageBackdrop = mountStageBackdrop(arena, base);
-  const earthLight: EarthLight = mountEarthLight(arena);
-  const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H, TILES_DEPTH + 0.05);
+  const layers = mountLayers(arena, base, seed);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
@@ -189,16 +192,11 @@ export function mountTerrainView(
 
   // View time: the view tick plus the frame time since it changed (capped below one tick, so it holds while paused).
   let tick = view.tick;
-  /** The FIGHT! banner's last tick (the floor words stay hidden until then). */
-  let fightBannerUntil = 0;
-  /** The tag call's last tick (the floor chips hide under "TAG!" / "<NAME> IN!" so the words never overlap). */
-  let tagCallUntil = 0;
   let drawnTick = tick;
   let sub = 0;
   const now = (): number => tick + sub / TICK_MS;
 
-  let crowdTick = -1;
-  let crowdSeq = -1;
+  const clocks: EventClocks = { fightBannerUntil: 0, tagCallUntil: 0, crowdTick: -1, crowdSeq: -1 };
   let landedAt = Number.NEGATIVE_INFINITY;
   let healAt = Number.NEGATIVE_INFINITY;
   /** The view time each stage's floor words first showed (stage index, 1 to 4). */
@@ -207,102 +205,33 @@ export function mountTerrainView(
   const drawn = { stage: -1, count: -1, rects: new Array<number>(MAX_PATCHES * 4).fill(-1), alpha: 1, glow: 0, particles: 0, badge: '', backdrop: '', nextBackdrop: 0 };
   const labels: string[] = [];
   const pt: Particle = { x: 0, y: 0, len: 0, r: 0, a: 0 };
-  // Pooled sparks: a ring of MAX_SPARKS slots, the oldest overwritten.
-  const sparkX = new Float64Array(MAX_SPARKS);
-  const sparkY = new Float64Array(MAX_SPARKS);
-  const sparkAt = new Float64Array(MAX_SPARKS).fill(Number.NEGATIVE_INFINITY);
-  let sparkNext = 0;
-  let sparks = 0;
-  const hero = { stage: 0, x: 0, y: 0, found: false };
-  /** Each floor chip's box (x, y, w, h) and how many fighters stand over it now (the chip fades out of their way). */
-  const chipBox = new Float64Array(MAX_PATCHES * 4);
+  const sparks = createSparkPool();
+  const hero = createHeroFinder();
+  // FLOOR-TAGS-1: each chip has a base slot and an alternate on the patch's other side (see createChipArrays).
+  const chipArrays = createChipArrays();
+  const { chipBox, chipSlot, chipFade } = chipArrays;
+  /** How many fighters stand over each chip now (the chip fades out of their way). */
   const chipNear = new Uint8Array(MAX_PATCHES);
-  // FLOOR-TAGS-1: each chip has a base slot (today's rule) and an alternate on the patch's other side; per frame it is kept inside the
-  // camera's view and out from under the drawn (2x) fighters. Preallocated, nothing per frame.
-  const chipCx = new Float64Array(MAX_PATCHES);
-  const chipPatchL = new Float64Array(MAX_PATCHES);
-  const chipPatchR = new Float64Array(MAX_PATCHES);
-  const chipYBase = new Float64Array(MAX_PATCHES);
-  const chipYAlt = new Float64Array(MAX_PATCHES);
-  const chipX = new Float64Array(MAX_PATCHES).fill(Number.NaN);
-  const chipY = new Float64Array(MAX_PATCHES).fill(Number.NaN);
-  const chipSlot = new Uint8Array(MAX_PATCHES);
-  const chipClear = new Uint8Array(MAX_PATCHES);
   const viewRect = { x: 0, y: 0, w: ARENA_W, h: ARENA_H };
   const bodyTrack = createBodyTracker();
   const bodyBox = bodyTrack.box;
-  const chipFade = new Float64Array(MAX_PATCHES).fill(1);
-  const chipArrays: ChipArrays = { chipBox, chipCx, chipPatchL, chipPatchR, chipYBase, chipYAlt, chipX, chipY, chipSlot, chipClear, chipFade };
-  const meetsBody = bodyTrack.meets;
-  const placeChips = (p: TerrainParts, count: number): void => { placeChipsIn(chipArrays, p, count, viewRect, meetsBody); };
   /** The one patch whose chip shows (the others' chips stay laid out but hidden; see chipOwner). */
   let chipOwnerIdx = -1;
   const chipAlpha = new Float64Array(MAX_PATCHES);
   const chipShown = new Uint8Array(MAX_PATCHES);
 
-  const visit = (c: RenderCharacter): void => {
-    if (hero.found || c.team !== 0 || (c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) return;
-    hero.found = true;
-    hero.stage = STAGE_ELEMENTS.indexOf(c.element as (typeof STAGE_ELEMENTS)[number]) + 1;
-    hero.x = c.x + c.w / 2;
-    hero.y = c.y + c.h / 2;
-  };
-
-  /** The objects, made on the first frame the Hud runs. */
-  const made = (): TerrainParts => {
-    // Up to 1.3x on a phone (the weather badge's boost), so the words stay near 8 CSS px.
-    const boost = Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
-    parts ??= {
-      bg: undefined,
-      next: undefined,
-      glow: arena.add.graphics().setDepth(GLOW_DEPTH),
-      floor: arena.add.graphics().setDepth(FLOOR_DEPTH),
-      fx: arena.add.graphics().setDepth(FX_DEPTH),
-      labels: Array.from({ length: MAX_PATCHES }, () => makeText(arena, Math.round(LABEL_PX * boost), 5).setOrigin(0.5, 1).setPadding(8, 2, 8, 3).setDepth(LABEL_DEPTH)),
-      chips: Array.from({ length: MAX_PATCHES }, () => arena.add.graphics().setDepth(CHIP_DEPTH).setVisible(false)),
-      plate: hud.add.graphics().setDepth(HUD_DEPTH),
-      badge: makeText(hud, Math.round(BADGE_PX * boost), 5).setOrigin(0, 0).setDepth(HUD_DEPTH),
-      ambient: mountAmbient(arena, hud, AMBIENT_DEPTH),
-    };
-    return parts;
-  };
+  const made = (): TerrainParts => (parts ??= makeTerrainParts(arena, hud));
 
   const fx = new TerrainFx({
-    swap(): void {
-      made();
-    },
-    changed(stage, _count, from): void {
-      made();
-      if (from !== 0 && stage !== from) landedAt = now();
-    },
-    blocked(x, y): void {
-      sparkX[sparkNext] = x + 20;
-      sparkY[sparkNext] = y + 20;
-      sparkAt[sparkNext] = now();
-      sparkNext = (sparkNext + 1) % MAX_SPARKS;
-    },
-    stood(): void {
-      // The badge follows the hero's position each frame (the sim's rule); the event only wakes the view.
-      made();
-    },
-    healed(): void {
-      healAt = now();
-    },
+    swap: () => { made(); },
+    changed: (stage, _count, from) => { made(); if (from !== 0 && stage !== from) landedAt = now(); },
+    blocked: (x, y) => { addSpark(sparks, x, y, now()); },
+    // The badge follows the hero's position each frame (the sim's rule); the event only wakes the view.
+    stood: () => { made(); },
+    healed: () => { healAt = now(); },
     say,
   });
   fx.start(view.arcade()?.stage ?? 0);
-
-  const backdrop = (cur: Phaser.GameObjects.Image | undefined, stage: number, depth: number): Phaser.GameObjects.Image | undefined => backdropImage(arena, voidFight, cur, stage, depth);
-
-  const drawFloor = (p: TerrainParts, stage: number, count: number, rects: readonly number[]): void => { drawFloorArt(p, stage, count, rects, highContrast); };
-
-  const drawLabels = (p: TerrainParts, stage: number, count: number, rects: readonly number[]): void => {
-    chipOwnerIdx = layoutChipLabels(p, stage, count, rects, highContrast, chipArrays, labels);
-  };
-
-  const drawBadge = (p: TerrainParts, stage: number, label: string): void => { drawBadgeArt(hud, p, stage, label, highContrast); };
-
-  const found = (): boolean => hero.found;
 
   function draw(_time: number, delta: number): void {
     if (drawnTick !== tick) sub = 0;
@@ -315,64 +244,44 @@ export function mountTerrainView(
     const stage = ar.stage;
     if (!voidChecked) {
       voidChecked = true;
-      view.forEachCharacter((c) => { if (c.element === 'void') voidFight = true; });
+      voidFight = hasVoidFighter(view);
     }
     /** The element scenery's stage: 0 (none) in the Void's arena. */
     const scenery = voidFight ? 0 : stage;
     const count = Math.min(MAX_PATCHES, ar.patchCount);
     // The static art, only when the layout changed.
-    let changed = stage !== drawn.stage || count !== drawn.count;
-    for (let i = 0; i < count * 4 && !changed; i++) changed = ar.patches[i] !== drawn.rects[i];
-    if (changed) {
-      drawn.stage = stage;
-      drawn.count = count;
-      for (let i = 0; i < MAX_PATCHES * 4; i++) drawn.rects[i] = ar.patches[i] ?? 0;
-      drawFloor(p, stage, count, ar.patches);
-      drawLabels(p, stage, count, ar.patches);
+    if (layoutChanged(drawn, stage, count, ar.patches)) {
+      drawFloorArt(p, stage, count, ar.patches, highContrast);
+      chipOwnerIdx = layoutChipLabels(p, stage, count, ar.patches, highContrast, chipArrays, labels);
     }
-    // Backdrop of the stage, the next one fading in over a swap's telegraph.
-    p.bg = stage > 0 ? backdrop(p.bg, stage, BG_DEPTH) : p.bg;
-    drawn.backdrop = p.bg && stage > 0 ? (voidFight ? 'void' : (STAGE_ELEMENTS[stage - 1] ?? '')) : '';
-    drawn.nextBackdrop = voidFight ? 0 : nextBackdropAlpha(ar.swapLeft, reduced);
-    if (drawn.nextBackdrop > 0) p.next = backdrop(p.next, ar.swapTo, BG_DEPTH + 0.01)?.setAlpha(drawn.nextBackdrop).setVisible(true);
-    else p.next?.setVisible(false);
+    drawBackdrops(arena, p, ar, stage, voidFight, reduced, drawn);
     // Fades are object alpha; the glow pulses on its own.
     drawn.alpha = patchAlpha(ar.swapLeft, clock - landedAt, reduced);
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
-    tiles.update(scenery, drawn.alpha, ar.patches, count);
-    voidFloor.update(voidFight && stage > 0, drawn.alpha, clock * TICK_MS, reduced);
-    earthLight.update(scenery, drawn.alpha, clock * TICK_MS, reduced, highContrast);
-    stageArt.update(scenery, arena.cameras.main.midPoint.x, clock * TICK_MS, reduced);
+    layers.update({ scenery, stage, voidFight, alpha: drawn.alpha, ms: clock * TICK_MS, reduced, highContrast, midX: arena.cameras.main.midPoint.x, patches: ar.patches, count });
     p.ambient.update(scenery, (clock * TICK_MS) / 1000, reduced, drawn.alpha);
     p.glow.setAlpha(drawn.glow);
     // The words on the floor are a first-encounter hint (the badge and Help keep naming the buff): shown for a few seconds the first
     // time each stage appears, then the glow ring and the pad art carry it alone.
     // The hint clock starts when the words first show, not under the intro banners (CHIP-FADE-1).
-    const bannerUp = ar.phase === RoundPhase.intro || tick < fightBannerUntil || tick < tagCallUntil;
+    const bannerUp = ar.phase === RoundPhase.intro || tick < clocks.fightBannerUntil || tick < clocks.tagCallUntil;
     if (stage > 0 && !bannerUp && firstSeen[stage] === undefined) firstSeen[stage] = clock;
     const hint = stage > 0 ? labelHintAlpha(clock - (firstSeen[stage] ?? clock)) : 0;
     const ease = Math.min(Math.max(delta, 0), 50);
     cameraSpan(arena, viewRect);
-    bodyTrack.reset();
-    view.forEachCharacter(bodyTrack.collect);
-    shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count());
-    placeChips(p, count);
-    chipNear.fill(0);
-    view.forEachCharacter((c) => { markNear(c, chipBox, chipNear); });
-    for (let i = 0; i < count; i++) if (meetsBody(chipBox[i * 4] ?? 0, chipBox[i * 4 + 1] ?? 0, chipBox[i * 4 + 2] ?? 0, chipBox[i * 4 + 3] ?? 0)) chipNear[i] = 1;
+    refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
+    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count());
     fadeChips({ p, count, stage, hint, ease, bannerUp, cut: hud.registry.get('tte.cut') === true, owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
-    sparks = paintSparks(f, sparkX, sparkY, sparkAt, clock, reduced);
+    drawSparks(sparks, f, clock, reduced);
     // The buff badge: the player's hero standing in a patch of its own element.
-    hero.found = false;
-    view.forEachCharacter(visit);
-    const label = found() ? badgeText(stage, hero.stage, ar.patches, count, hero.x, hero.y) : '';
+    const label = heroBadge(hero, view, stage, ar.patches, count);
     if (label !== drawn.badge) {
       drawn.badge = label;
-      drawBadge(p, stage, label);
+      drawBadgeArt(hud, p, stage, label, highContrast);
     }
     if (label !== '') p.badge.setScale(reduced ? 1 : 1 + 0.15 * (1 - progress(clock, healAt, 12)));
   }
@@ -382,45 +291,24 @@ export function mountTerrainView(
     hud.events.off('shutdown', off).off('destroy', off);
     states.delete(arena);
     publishAvoid(hud, undefined);
-    tiles.destroy();
-    voidFloor.destroy();
-    stageArt.destroy();
-    earthLight.destroy();
-    shade.destroy();
-    if (parts) {
-      parts.ambient.destroy();
-      for (const o of [parts.bg, parts.next, parts.glow, parts.floor, parts.fx, parts.plate, parts.badge, ...parts.labels, ...parts.chips]) o?.destroy();
-    }
+    layers.destroy();
+    if (parts) destroyParts(parts);
     parts = undefined;
   };
   arena.events.on('postupdate', draw);
   for (const s of [arena, hud]) s.events.once('shutdown', off).once('destroy', off);
   states.set(arena, () => ({
     stage: Math.max(0, drawn.stage), patches: Math.max(0, drawn.count), rects: drawn.rects.slice(0, Math.max(0, drawn.count) * 4),
-    labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks, backdrop: drawn.backdrop,
+    labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks: sparks.count, backdrop: drawn.backdrop,
     nextBackdrop: drawn.nextBackdrop, badge: drawn.badge, chipDepth: CHIP_DEPTH, labelDepth: LABEL_DEPTH,
-    chips: Array.from({ length: Math.max(0, drawn.count) }, (_, i) => ({ x: chipBox[i * 4] ?? 0, y: chipBox[i * 4 + 1] ?? 0, w: chipBox[i * 4 + 2] ?? 0, h: chipBox[i * 4 + 3] ?? 0, alpha: chipAlpha[i] ?? 0, slot: chipSlot[i] ?? 0 })),
+    ...chipProbe(chipBox, chipAlpha, chipSlot, drawn.count, bodyBox, bodyTrack.count()),
     view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H },
-    bodies: Array.from({ length: bodyTrack.count() }, (_, b) => ({ x: bodyBox[b * 4] ?? 0, y: bodyBox[b * 4 + 1] ?? 0, w: bodyBox[b * 4 + 2] ?? 0, h: bodyBox[b * 4 + 3] ?? 0 })),
   }));
   return (events) => {
     tick = view.tick;
     sub = 0;
-    if (tick % 50 === 0) {
-      const pr = prefs();
-      reduced = pr.reduceMotion;
-      highContrast = pr.highContrast;
-    }
+    if (tick % 50 === 0) ({ reduceMotion: reduced, highContrast } = prefs());
     fx.consume(events);
-    for (const e of events) if (e.kind === SimEventKind.fight) fightBannerUntil = view.tick + FIGHT_BANNER_TICKS;
-    for (const e of events) if (e.kind === SimEventKind.tagIn) tagCallUntil = view.tick + TAG_CALL_TICKS;
-    for (const e of events) {
-      if (e.tick < crowdTick || (e.tick === crowdTick && e.seq <= crowdSeq)) continue;
-      const kind = e.kind === SimEventKind.hitConfirmed ? 'hit' : e.kind === SimEventKind.superStarted ? 'super' : e.kind === SimEventKind.ko ? 'ko' : undefined;
-      if (kind === undefined) continue;
-      crowdTick = e.tick;
-      crowdSeq = e.seq;
-      stageArt.rouse(kind, now() * TICK_MS);
-    }
+    scanEvents(clocks, events, view.tick, layers.stageArt, now() * TICK_MS);
   };
 }
