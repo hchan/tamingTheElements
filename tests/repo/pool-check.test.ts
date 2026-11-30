@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -318,5 +318,17 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(simHoldFor(false, NP, true)).toBe(false);
     expect(simHoldFor(true, NP, true)).toBe(true);
     expect(simHoldFor(false, 'pushed', false)).toBe(false);
+  });
+
+  it('pacingVerdict: refuses within 5 min of another claim and a third claim inside 10 min; own slug exempt', () => {
+    const min = 60_000;
+    const claimsAt = (...ts: number[]): Map<string, import('../../tools/ci/pool-check').Claim> => new Map(ts.map((t, i) => [`slug:s${String(i)}`, { key: `slug:s${String(i)}`, slug: `s${String(i)}`, worktree: 'w', since: T0 + t }]));
+    expect(pacingVerdict('n', new Map(), T0).code).toBe(0);
+    expect(pacingVerdict('n', claimsAt(0), T0 + min).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('n', claimsAt(0), T0 + 6 * min).code).toBe(0);
+    expect(pacingVerdict('n', claimsAt(0, 5 * min), T0 + 9 * min).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('n', claimsAt(0, 5 * min), T0 + 11 * min).code).toBe(0);
+    expect(pacingVerdict('s0', claimsAt(0), T0 + min).code).toBe(0);
+    expect(pacingVerdict('n', new Map([['sim', { key: 'sim', slug: 'x', worktree: 'w', since: T0 }]]), T0 + min).code).toBe(0);
   });
 });
