@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 
 const root = resolve(__dirname, '../..');
 const src = readFileSync(resolve(root, 'src/ui/screens/hero-lesson.ts'), 'utf8');
-const css = readFileSync(resolve(root, 'src/ui/styles/main/07-hero-grid.css'), 'utf8');
+const css = ['07-hero-grid.css', '08-hero-panel.css']
+  .map((f) => readFileSync(resolve(root, 'src/ui/styles/main', f), 'utf8'))
+  .join('\n');
 
 describe('hero lesson styling', () => {
   const classes = [...new Set([...src.matchAll(/el\('[a-z0-9]+', '(hero[A-Za-z]+)'/g)].map((m) => m[1] as string))];

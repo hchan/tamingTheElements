@@ -7,8 +7,8 @@ const BASE = readFileSync('src/ui/styles/main/01-base.css', 'utf8');
 const VERSUS = readFileSync('src/ui/styles/main/06-versus-picker.css', 'utf8');
 const HELP = [
   'src/ui/styles/help.css',
-  'src/ui/styles/main/09-help-first-run.css',
-  'src/ui/styles/main/12-short-window-help.css',
+  'src/ui/styles/main/10-help-first-run.css',
+  'src/ui/styles/main/13-short-window-help.css',
 ].map((f) => readFileSync(f, 'utf8')).join('\n');
 
 type Rgb = [number, number, number];
