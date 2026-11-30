@@ -10,7 +10,7 @@ Follow-ups filed 2026-11-30, all non-sim, size S:
 - [e2e-router-retry-fetch-on-ssh-255](e2e-router-retry-fetch-on-ssh-255.md)
 - [stop-hook-skip-launch-demand-at-high-load](stop-hook-skip-launch-demand-at-high-load.md)
 - [scout-dedupe-against-done-and-merged](scout-dedupe-against-done-and-merged.md)
-- [tools-ci-not-covered-by-tsc-eslint-in-check-pc](tools-ci-not-covered-by-tsc-eslint-in-check-pc.md)
+- [tools-ci-not-covered-by-tsc-eslint-in-check-pc](../done/tools-ci-not-covered-by-tsc-eslint-in-check-pc.md)
 - [ideas-template-status-idea](ideas-template-status-idea.md)
 - [coord-show-print-queue-runner-branch](coord-show-print-queue-runner-branch.md)
 - [mq-add-run-ideas-queue-check-for-idea-only-branches](mq-add-run-ideas-queue-check-for-idea-only-branches.md)
