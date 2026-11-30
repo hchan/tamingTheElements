@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-13
 size: S
 ---
@@ -17,3 +17,7 @@ is on screen in the failure snapshot) or the specs read `__TTE__.arena.camera()`
 Needs a bisect over the recent UI merges; the specs are the guard, so do not loosen them before finding the cause.
 
 Also flaky once: `arcade-stage-floors.spec.ts:12` (expected 1, received 0) failed in the full run and passed on isolated rerun.
+
+## Resolution (2026-11-29)
+
+Verified green on main dc42570f0: `pnpm e2e -- tests/e2e/arcade-pan.spec.ts tests/e2e/arcade-stage-floors.spec.ts` = 11 passed, 0 failed (arcade-pan :74, :106, :126 and arcade-stage-floors all pass). Fixed by d94801990 (2026-11-15). e2e ran on: PC (job 20261130-063200-full-8dce1a, full lane) -> exit 0.
