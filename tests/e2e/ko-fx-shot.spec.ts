@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // The KO punch frame: the final blow desaturates the picture; reduced motion shows no wash. The sim stays paused (manual
 // stepping), so the wash is jumped to its peak with the shockSeek probe and screenshotted there.
@@ -17,7 +18,7 @@ const shock = (page: Page): Promise<Shock | undefined> => page.evaluate<Shock | 
 async function ko(page: Page): Promise<void> {
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO + 20)})`);
   const [foe] = await characters(page, 1);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foe?.id)}, 0); a.step(1); })()`);
@@ -26,7 +27,7 @@ async function ko(page: Page): Promise<void> {
 test('Arcade: the KO drains the colour; the peak frame is captured', async ({ page }, info) => {
   const errors = collectErrors(page);
   await ko(page);
-  await expect.poll(async () => (await shock(page))?.washAge).toBe(0);
+  await expect.poll(async () => (await shock(page))?.washAge, { message: 'shockwave wash age starts at 0' }).toBe(0);
   await page.evaluate(`window.__TTE__.arena.shockSeek(200)`);
   expect((await shock(page))?.wash).toBeGreaterThan(0.3);
   await page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
@@ -38,10 +39,10 @@ test('Arcade: the KO drains the colour; the peak frame is captured', async ({ pa
 test('Arcade: the KO splits red and blue for a beat (before/after frames captured)', async ({ page }, info) => {
   const errors = collectErrors(page);
   await ko(page);
-  await expect.poll(async () => (await shock(page))?.washAge).toBe(0);
+  await expect.poll(async () => (await shock(page))?.washAge, { message: 'shockwave wash age starts at 0' }).toBe(0);
   const frame = (): Promise<unknown> => page.evaluate('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
   // The filter module loads lazily: wait until it exists (the split is not driven while the sim is paused), then jump to the peak.
-  await expect.poll(async () => { await page.evaluate(`window.__TTE__.arena.shockSeek(40)`); return (await shock(page))?.split; }).toBeGreaterThan(0.002);
+  await expect.poll(async () => { await page.evaluate(`window.__TTE__.arena.shockSeek(40)`); return (await shock(page))?.split; }, { message: 'shockwave split grows after seeking' }).toBeGreaterThan(0.002);
   expect((await shock(page))?.split).toBeGreaterThan(0.002);
   await frame();
   await page.locator('#game canvas').screenshot({ path: info.outputPath('ko-split-on.png') });
@@ -98,7 +99,7 @@ const SUPER = 1 << 13;
 async function heavyHit(page: Page): Promise<void> {
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`(() => {
     const a = window.__TTE__.arena;
     a.step(${String(INTRO)});
