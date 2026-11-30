@@ -5,6 +5,7 @@
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
 import { registerBgjob } from './e2e-bgjob';
+import { withGateResult } from './gate-result';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -326,7 +327,7 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     }
     throw e;
   }
-  return a.kind === 'commit' ? await runCommit(a, cwd) : runPush(a, cwd, env);
+  return a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : runPush(a, cwd, env);
 }
 
 if (process.argv[1]?.endsWith('gate.ts')) {

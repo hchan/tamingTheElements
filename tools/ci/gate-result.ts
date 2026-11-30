@@ -22,6 +22,18 @@ export function isStale(result: Pick<GateResult, 'sha'>, headSha: string): boole
   return result.sha !== headSha;
 }
 
+/** Runs `run` and writes the result on every exit path (return or throw; a throw records exit 1 and rethrows). */
+export async function withGateResult(cwd: string, gate: string, run: () => Promise<number>): Promise<number> {
+  const startedMs = Date.now();
+  let code = 1;
+  try {
+    code = await run();
+    return code;
+  } finally {
+    writeGateResult(cwd, gate, code, startedMs);
+  }
+}
+
 /** Writes `.scratch/gate-result.json` under `cwd`; never throws (evidence only). */
 export function writeGateResult(cwd: string, gate: string, exit: number, startedMs: number): void {
   try {
