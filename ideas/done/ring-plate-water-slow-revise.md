@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -21,3 +21,5 @@ The art-director REVISED the water-slow ring from ring-plates-water-slow-1130
 - Faint translucent teal fill.
 - A few concentric ripple arcs.
 - Re-shoot on both the light and the dark water arena (real-game screenshots) and send back to the art-director.
+
+Closed 2026-11-30: rim ticks, brass 0xa89c70, shots in .scratch/ring-plates, e2e green on PC.

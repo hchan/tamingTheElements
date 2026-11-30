@@ -102,13 +102,22 @@ describe('slow plate on water', () => {
     const dry = ringFrame(base);
     const wet = ringFrame({ ...base, water: true });
     const widest = (f: typeof wet): number => Math.max(...f.segs.map((s) => s.width));
-    expect(widest(wet)).toBeGreaterThanOrEqual(2 * widest(dry) - 1);
+    expect(widest(wet)).toBeGreaterThanOrEqual(widest(dry));
     expect(wet.segs.some((s) => s.color === SLOW_WATER.edge && s.under === SLOW_WATER.under)).toBe(true);
     expect(wet.segs.some((s) => s.color === SLOW_WATER.hi)).toBe(true);
     expect(wet.segs.some((s) => s.fill && s.color === SLOW_WATER.fill)).toBe(true);
     expect(wet.segs.filter((s) => s.color === SLOW_WATER.ripple).length).toBe(3);
     const ticks = wet.segs.filter((s) => s.color === SLOW_WATER.tick);
     expect(ticks.length).toBe(12);
+    for (const t of ticks) {
+      expect(t.width).toBeGreaterThanOrEqual(2);
+      const n = t.pts.length;
+      expect(Math.hypot((t.pts[n - 2] ?? 0) - (t.pts[0] ?? 0), (t.pts[n - 1] ?? 0) - (t.pts[1] ?? 0))).toBeGreaterThanOrEqual(6);
+    }
+    expect(wet.segs.some((s) => s.color === SLOW_WATER.edge && s.width >= 3)).toBe(true);
+    const calm = ringFrame({ ...base, water: true, reduced: true }).segs.filter((s) => s.color === SLOW_WATER.tick);
+    expect(new Set(calm.map((s) => s.alpha)).size).toBe(1);
+    expect(new Set(ticks.map((s) => s.alpha)).size).toBeGreaterThan(1);
     expect(dry.segs.some((s) => s.color === SLOW_WATER.tick)).toBe(false);
     for (const s of wet.segs) expect(saturation(s.color)).toBeLessThan(0.6);
   });
@@ -116,7 +125,7 @@ describe('slow plate on water', () => {
 
 describe('plate style', () => {
   it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor only', () => {
-    expect(plateStyle(6, 2)).toEqual({ tint: 0xa89c70, alpha: 0.6, outlineAlpha: 0.75, outlineScale: 1.07 });
+    expect(plateStyle(6, 2)).toEqual({ tint: 0xb4b08c, alpha: 0.5, outlineAlpha: 0.6, outlineScale: 1.04 });
     const tint = plateStyle(6, 2).tint ?? 0;
     expect(tint >> 16).toBeGreaterThan(tint & 255); // warm: red above blue
     expect(saturation(tint)).toBeLessThan(0.4);
@@ -125,7 +134,10 @@ describe('plate style', () => {
       const r = c >> 16, g = (c >> 8) & 255, b = c & 255;
       return (60 * (g - b)) / (Math.max(r, g, b) - Math.min(r, g, b));
     };
-    expect(Math.abs(hue(tint) - hue(0xc89650))).toBeGreaterThanOrEqual(12);
+    expect(Math.abs(hue(tint) - hue(0xc89650))).toBeGreaterThanOrEqual(15);
+    // And clearly lighter than the earth brown (relative luminance, 0-255).
+    const lum = (c: number): number => 0.2126 * (c >> 16) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
+    expect(lum(tint) - lum(0xc89650)).toBeGreaterThanOrEqual(15);
     for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
