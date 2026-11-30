@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, mergedUnmoved, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, mergedUnmoved, slugDoneReason, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -107,6 +107,16 @@ describe('pool-check', () => {
     expect(releaseClaims(root, 'one')).toBe(2);
     expect(lockVerdict(brief('two', { shared: ['package.json'] }), readClaims(root, T0)).code).toBe(0);
     expect(releaseClaims(root, 'nope')).toBe(0);
+  });
+
+  it('slugDoneReason: plain pool:check returns done for a doubled-Merge subject with a DONE-only Progress and the idea still in brainstorm', () => {
+    const slug = 'ko-fx-shot-zoom-flake-baseline';
+    const text = `# t\n\n## Progress\n- DONE slice: baseline run and sample-robust spec fix\n`;
+    const git = (() => `928a8f653 Merge Merge ${slug} (${slug})\n28070ca22 Make spec robust (${slug})\n`) as (a: string[]) => string;
+    const exists = (p: string) => p === `ideas/brainstorm/${slug}.md`;
+    expect(doneReason(slug, [], git, exists, () => text)).toBeUndefined();
+    expect(slugDoneReason(slug, [], git, exists, () => text)).toMatch(/Merge Merge ko-fx/);
+    expect(slugDoneReason(slug, [], git, exists, () => `${text}- OPEN slice: more\n`)).toBeUndefined();
   });
 
   it('mergedUnmoved: flags an implementing merge for a slug whose idea is still in brainstorm', () => {

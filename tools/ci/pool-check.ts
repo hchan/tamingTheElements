@@ -219,6 +219,14 @@ export function readyDoneReason(slug: string, probes: readonly string[], git: Gi
   return doneReason(slug, probes, git, exists, read) ?? mergedUnmoved(slug, read?.(`ideas/brainstorm/${slug}.md`) ?? '', git);
 }
 
+/**
+ * Plain `pool:check <slug>` (no --claim) done check: readyDoneReason (so an implementing merge `(<slug>)` with the idea still in brainstorm and no
+ * OPEN slice counts, doubled `Merge Merge` subjects included) or the shippedReason result. Used to return 0 for merged-but-unmoved ideas.
+ */
+export function slugDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined, shippedDone?: string): string | undefined {
+  return readyDoneReason(slug, probes, git, exists, read) ?? shippedDone;
+}
+
 const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
 
 /**
@@ -473,7 +481,7 @@ function main(): number {
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
-  const doneRaw = p.force ? undefined : doneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain) ?? split.done;
+  const doneRaw = p.force ? undefined : slugDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done);
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
