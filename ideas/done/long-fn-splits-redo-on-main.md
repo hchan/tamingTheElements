@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -27,3 +27,5 @@ Evidence 2026-11-29: the grandfather list in tools/ci/size-grandfather.json now 
 
 ## Acceptance per slice
 Same behaviour: the function's existing tests pass unchanged, `pnpm gate:fast` green, no function over about 100 lines after the split where practical.
+
+Closed 2026-11-30: obsolete, work already on main (tools/ci/size-grandfather.json longFunctionFiles is empty, MAX_LONG_FUNCTION_FILES = 0, eslint max-lines-per-function 120 enforced on src/game and src/ui; renderSmooth measured 90 lines; old wt-long-* branches thousands of commits behind main)

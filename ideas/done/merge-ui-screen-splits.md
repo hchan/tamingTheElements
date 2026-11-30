@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -25,3 +25,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 - ui9: enqueue, then merge via merge:queue.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-long-ui13(1) wt-long-ui14(1) wt-long-ui15(1) wt-long-ui16(1) wt-long-ui17(1) wt-long-ui9(1).
+
+Closed 2026-11-30: obsolete, work already on main (tools/ci/size-grandfather.json longFunctionFiles is empty, MAX_LONG_FUNCTION_FILES = 0, eslint max-lines-per-function 120 enforced on src/game and src/ui; renderSmooth measured 90 lines; old wt-long-* branches thousands of commits behind main)
