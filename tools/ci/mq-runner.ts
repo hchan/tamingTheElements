@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { coordDir, readCoord } from './coord-state';
 import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleBaseArgs, queueBranch, resolveBrief } from './mq-runner-pure';
 
@@ -37,12 +38,16 @@ async function main(): Promise<void> {
     }
     const stale = isStaleBase(spawnSync('git', staleBaseArgs(branch)).status);
     if (stale) console.log(`mq: refuse ${branch}: stale base`);
-    const rc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', ['pnpm', 'merge:queue', branch, subject], { stdio: 'inherit' }).status ?? 1);
-    if (rc === 6) {
+    const mergeRc = stale ? EXIT_STALE_BASE : (spawnSync('corepack', ['pnpm', 'merge:queue', branch, subject], { stdio: 'inherit' }).status ?? 1);
+    if (mergeRc === 6) {
       await sleep(30000);
       continue;
     }
-    console.log(`mq: ${branch} rc=${String(rc)}`);
+    const scan = scanMarkers();
+    const rc = rcWithMarkers(mergeRc, scan);
+    const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}`;
+    console.log(done);
+    appendFileSync(join(homedir(), 'claudetmp', RUNNER_LOG), `${done}\n`);
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'));
     if (brief) {
