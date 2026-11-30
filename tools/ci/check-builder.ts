@@ -9,6 +9,8 @@ import { existsSync } from 'node:fs';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
+import { decidePlacement } from './check-builder-route';
+import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
 const TESTABLE = /\.(ts|tsx|mts|js|mjs)$/;
@@ -44,7 +46,7 @@ function changedFiles(base: string): string[] {
   return [...new Set([...git(['diff', '--no-renames', '--name-only', base]), ...git(['ls-files', '--others', '--exclude-standard'])])];
 }
 
-function main(): number {
+async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const base = parseBase(argv);
   const plan = planBuilder(changedFiles(base));
@@ -56,6 +58,18 @@ function main(): number {
     console.log(hitLine('check:builder', hit));
     return 0;
   }
+  // Route (offload-routes.json check:builder): PC first when a remote is set and the tree is committed; runOnPc falls back
+  // (returns undefined) when the PC is unreachable or busy, and a red PC result is final.
+  const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '';
+  const where = decidePlacement({ remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac' });
+  console.log(`check:builder placement: ${where.placement} (${where.reason})`);
+  if (where.placement === 'pc') {
+    const rc = await runOnPc(realPcDeps(repoRoot()));
+    if (rc !== undefined) {
+      if (rc === 0 && ctx) record(ctx, 'builder');
+      return rc;
+    }
+  }
   const env = loadEnv();
   for (const args of plan.steps) {
     const r = spawnSync('corepack', ['pnpm', ...(plan.risky ? [...args, '--base', base, ...argv.filter((a) => a === '--force')] : args)], { stdio: 'inherit', env });
@@ -66,4 +80,4 @@ function main(): number {
   return 0;
 }
 
-if (process.argv[1]?.endsWith('check-builder.ts')) process.exit(main());
+if (process.argv[1]?.endsWith('check-builder.ts')) void main().then((c) => process.exit(c));

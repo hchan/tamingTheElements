@@ -17,10 +17,19 @@ type Env = Readonly<Record<string, string | undefined>>;
 export const PC_WAIT_MS = 60 * 60_000;
 
 /** Pure switch: `--pc` or env `1` always; env `auto` only above the core count. Default off. */
-export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number): boolean {
+export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number, remoteConfigured = false): boolean {
+  if (argv.includes('--mac')) return false;
   if (argv.includes('--pc')) return true;
   const v = env['TTE_GATE_FAST_PC'];
-  return v === '1' || (v === 'auto' && load1 > cores);
+  if (v === '0') return false;
+  // PC first (owner, 2026-11-29): with a remote configured and no explicit setting, the PC is the default placement.
+  return v === '1' || (v === 'auto' && load1 > cores) || (v === undefined && remoteConfigured);
+}
+
+/** `git config tte.remote` (or TTE_REMOTE) is set; worktrees share the main checkout's .git/config, so they inherit it. The value is never read out. */
+export function remoteConfigured(repo: string, env: Env = process.env): boolean {
+  if (env['TTE_REMOTE']?.trim()) return true;
+  return spawnSync('git', ['config', '--get', 'tte.remote'], { cwd: repo, encoding: 'utf8' }).stdout.trim() !== '';
 }
 
 export interface PcDeps {
