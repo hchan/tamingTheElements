@@ -5,7 +5,6 @@
     "src/game/fx/ability-aura-view.ts",
     "src/game/fx/defence-view.ts",
     "src/game/fx/weather-view.ts",
-    "src/game/hud/tag-view.ts",
     "src/ui/tester/panel.ts"
   ]
 }
