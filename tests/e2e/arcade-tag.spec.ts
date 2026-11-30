@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, characters, collectErrors } from './parity/helpers';
+import { START, characters, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Arcade 2v2 tag team view and UI (WP-arcade-tag-view, FUN-DESIGN 2.6 and section 3): the picker's team size and partner
 // (keyboard order, the partner disabled in 1v1), a 2v2 Arcade Versus match with the team HUD (who is in, the bench with
@@ -41,7 +42,7 @@ async function fight2v2(page: Page): Promise<void> {
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
 }
 
@@ -73,7 +74,7 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   await page.getByLabel('Your race').selectOption('pax');
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   expect(await characters(page)).toHaveLength(2); // the benched heroes are not listed
   const t = await tag(page);
   expect(t?.lines[0]?.[0]).toBe('IN Pax');
@@ -108,7 +109,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(tagged?.lines[0]?.[0]).toBe('IN Pax');
   expect(tagged?.lines[0]?.[1]).toMatch(/^BENCH Sindarosa [▲≈■●◆] 4\d% \+\d+% red$/);
   expect(tagged?.lines[0]?.[2]).toMatch(/^TAG \d\.\ds$/);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('Tag! Pax is in, Sindarosa rests.');
+  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the tag-in' }).toContain('Tag! Pax is in, Sindarosa rests.');
   // Past the short banner wait the call is still up (its 60 ticks start when it is released).
   await step(page, 20);
   expect(await tag(page)).toMatchObject({ call: 'TAG!' });
@@ -132,7 +133,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
-  await expect.poll(() => live(page), { timeout: 5000 }).toContain('Sindarosa is down. Pax steps in.');
+  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {
@@ -181,7 +182,7 @@ test('3v3: the third hero only in 3v3, a BENCH line each, Tag 2 on the 4 key, th
   await third.selectOption('curomo');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await expect(page.locator('#arcadeTag')).toBeVisible();
   await expect(page.locator('#arcadeTag2')).toBeVisible();
@@ -234,7 +235,7 @@ test('reduced motion keeps the call at full size; 1v1 builds no tag view and no 
   await page.goto(`${START}&ff=arcade#arcade`);
   await page.getByLabel('Team').selectOption('1');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await step(page, INTRO);
   await expect(page.locator('#arcadeWeather')).toBeVisible();
   await expect(page.locator('#arcadeTag')).toHaveCount(0);
@@ -289,7 +290,7 @@ for (const [w, h] of [[1280, 720]] as const) {
     await page.getByLabel('Your partner (2v2)').selectOption('sindarosa');
     await page.getByLabel('AI race').selectOption('fiara');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await step(page, INTRO);
     const [active] = await characters(page, 0);
     await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);

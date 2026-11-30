@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors, fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { collectErrors, fixture, seedViaGameMaster, startBattle } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 const setHidden = (page: Page, hidden: boolean): Promise<unknown> =>
   page.evaluate(
@@ -12,7 +13,7 @@ test('hiding and showing the tab does not resume a battle the user paused', asyn
   await seedViaGameMaster(page, fixture('v0-ch3'));
   await page.goto('/?seed=7');
   await startBattle(page, 'enterPracticeContainer');
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.waitForFunction(`window.__TTE__.state().tick > 0`);
 
   await page.keyboard.press('Shift+P');
