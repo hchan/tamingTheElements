@@ -1,6 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
- * `--claim` without `--files` defaults the file list to the idea's `Files:` sentence (warns when there is none).
+ * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
@@ -8,7 +8,7 @@
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
- * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
+ * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
  * (or a sim brief) while the sim hold is on, 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
@@ -78,9 +78,9 @@ export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: 
     if (k === 'sim') {
       const age = now === undefined ? undefined : now - c.since;
       const tail = age === undefined ? '' : ` for ${claimAgeText(age)}${age > SIM_CLAIM_MAX_MS ? ` (over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit)` : ''}`;
-      return { code: EXIT_SIM_BUSY, busy: `sim held by ${c.slug}${tail}` };
+      return { code: EXIT_SIM_BUSY, busy: `sim slot held by ${c.slug}${tail}` };
     }
-    busy ??= `${k} held by ${c.slug}`;
+    busy ??= `shared file ${k} held by ${c.slug}`;
   }
   return busy ? { code: EXIT_SHARED_BUSY, busy } : { code: 0 };
 }
@@ -117,7 +117,8 @@ export function writeClaims(root: string, b: Brief, worktree: string, now: numbe
     mkdirSync(briefsDir(root), { recursive: true });
     writeFileSync(join(briefsDir(root), `${claimName(b.slug)}.json`), JSON.stringify({ slug: b.slug, files: b.files, since: now }));
   }
-  for (const k of neededKeys(b)) {
+  // Every claim records the slug itself (key `slug:<slug>`): it never blocks anyone, but --next and coord:show see the builder.
+  for (const k of [`slug:${b.slug}`, ...neededKeys(b)]) {
     writeFileSync(join(claimsDir(root), `${claimName(k)}.json`), JSON.stringify({ key: k, slug: b.slug, worktree, since: now }));
   }
 }
@@ -187,10 +188,16 @@ export const simNoViolations = (b: { files: readonly string[] }): string[] => b.
 /** `--claim`: a gated shippedReason is not done; it gets EXIT_GATED instead of EXIT_DONE. */
 export const splitShipped = (r: string | undefined): { done?: string; gated?: string } => (isGatedFinish(r) ? { gated: r } : r ? { done: r } : {});
 
-/** Pure claim gate: `read` returns the idea text on main (undefined when absent). Undefined result = allowed. */
+/** First defined result of several idea readers (main, then the claiming worktree's branch, then its tree). */
+export const firstReader = (...readers: ((rel: string) => string | undefined)[]) => (rel: string): string | undefined => {
+  for (const f of readers) { const t = f(rel); if (t !== undefined) return t; }
+  return undefined;
+};
+
+/** Pure claim gate: `read` returns the idea text on main or in the claiming worktree (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
   const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
-  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for slug "${slug}" on main (searched ideas/in-progress/${slug}.md and ideas/brainstorm/${slug}.md)` };
+  if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for slug "${slug}" on main or in this worktree (searched ideas/in-progress/${slug}.md and ideas/brainstorm/${slug}.md)` };
   if (!sim && isSimBlocked(text)) return { code: EXIT_SIM_BLOCKED, reason: 'idea is Sim-blocked: it is a sim brief, rerun with --sim yes' };
   if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
   return undefined;
@@ -234,6 +241,12 @@ export function ideaFiles(text: string): string[] {
 const readOnMain =(rel: string): string | undefined => {
   try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
 };
+const readOnHead = (rel: string): string | undefined => {
+  try { return execFileSync('git', ['show', `HEAD:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
+};
+const readInTree = (rel: string): string | undefined => (existsSync(rel) ? readFileSync(rel, 'utf8') : undefined);
+/** Idea text from main, else the claiming worktree's own branch, else its working tree (a new idea filed on the builder's branch counts). */
+const readIdea = firstReader(readOnMain, readOnHead, readInTree);
 
 export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean; filesGiven?: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
@@ -345,12 +358,7 @@ function main(): number {
     return EXIT_BATTERY_LOW;
   }
   const root = lockRootFor(common);
-  if (p.claim && !p.filesGiven) {
-    const text = readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`);
-    p.brief.files = text === undefined ? [] : ideaFiles(text);
-    if (!p.brief.files.length) console.error(`warning: no --files and no "Files:" sentence in the idea for "${p.brief.slug}"; claiming no files`);
-  }
-  const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
+  const claimText = p.claim && !p.force ? readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
@@ -358,9 +366,9 @@ function main(): number {
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
   const gate = !done && gatedWhy ? { code: EXIT_GATED, reason: gatedWhy }
     : lie.length ? { code: EXIT_SIM_NO_LIE, reason: `--sim no but files touch sim paths: ${lie.join(', ')}` }
-    : !done && !p.force && !p.claim && readOnMain(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
+    : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
-    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readOnMain) : undefined;
+    : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const v = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
   if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
   if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());

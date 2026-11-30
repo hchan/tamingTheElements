@@ -271,7 +271,7 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
     e.keys.push(key);
     by.set(c.slug, e);
   }
-  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${e.keys.sort().join(',')} (${e.worktree})`);
+  return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
 export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim' | 'backend';
