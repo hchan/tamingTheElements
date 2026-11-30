@@ -69,7 +69,9 @@ export type Step =
 
 /** Short-lane hold (owner 2026-11-30): above this PC load1, or while a full run holds the PC, a short job is not submitted (exit 93 job lost at load 26-45). */
 export const PC_SHORT_MAX_LOAD = 25;
-/** Longest total wait spent holding a short job for that guard; afterwards it is submitted anyway. The hold itself never picks the Mac (policy mac still can, elsewhere). */
+/** Longest total wait spent holding a short job for that guard; afterwards it is submitted anyway. The hold itself never picks the Mac (policy mac still can, elsewhere).
+ * Scope: per router call, not per retry. `waitedSec` is the single counter e2e-route keeps for the whole call and never resets on a PC retry, so
+ * the cap is shared by the first submit and every retry; a new `pnpm e2e` call starts at 0. A Mac-eligible policy-mac job is not held here (busy branch uses pcBusyWaitSec). */
 export const PC_SHORT_HOLD_MAX_SEC = 600;
 const PC_ATTEMPTS_MAX = 2;
 const BUSY_POLL_SEC = 30;

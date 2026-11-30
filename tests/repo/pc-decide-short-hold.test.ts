@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PC_SHORT_HOLD_MAX_SEC, PC_SHORT_MAX_LOAD, decide, type Ask, type History, type PcView } from '../../tools/ci/pc-decide';
+import { DEFAULT_LIMITS, PC_SHORT_HOLD_MAX_SEC, PC_SHORT_MAX_LOAD, decide, type Ask, type History, type PcView } from '../../tools/ci/pc-decide';
 import { parseProbe } from '../../tools/ci/pc-probe';
 
 const ask = (o: Partial<Ask> = {}): Ask => ({ kind: 'smoke', tests: 20, lane: 'short', laneForced: false, pc: false, detach: false, policy: 'wait', allowMac: false, ...o });
@@ -47,5 +47,18 @@ describe('short-lane hold at high PC load', () => {
   });
   it('does not hold a forced full-lane run', () => {
     expect(decide(ask({ kind: 'run', lane: 'full', laneForced: true, tests: 300 }), probe({ load1: 40 }), none, 0, 0).do).toBe('pc');
+  });
+  it('policy mac at PC load 40 is not held by the short-hold rule (Mac-eligible job takes the busy wait, then the Mac)', () => {
+    const v = probe({ load1: 40 });
+    const w = decide(ask({ policy: 'mac' }), v, none, 0, 0);
+    expect(w).toMatchObject({ do: 'wait' });
+    expect(w.do === 'wait' && w.why).not.toContain('holding short job');
+    expect(decide(ask({ policy: 'mac' }), v, none, 0, DEFAULT_LIMITS.pcBusyWaitSec)).toMatchObject({ do: 'mac' });
+  });
+  it('the cap is one budget per router call: waitedSec accumulates across retries, it is not reset per retry', () => {
+    const v = probe({ load1: 40 });
+    // e2e-route keeps one `waited` counter for the whole call; a retry after exit 93 sees what the first attempt already waited.
+    expect(decide(ask(), v, exit93, 0, PC_SHORT_HOLD_MAX_SEC - 10)).toMatchObject({ do: 'wait', sec: 10 });
+    expect(decide(ask(), v, exit93, 0, PC_SHORT_HOLD_MAX_SEC)).toMatchObject({ do: 'pc' });
   });
 });
