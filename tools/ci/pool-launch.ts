@@ -28,7 +28,7 @@ export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false
     `Sim: ${sim ? 'yes' : p.simNo ? 'no' : 'unspecified'}`,
     'Tests: <a test that fails without the change>',
     noLaptopGates
-      ? 'Acceptance (no-laptop-gates switch on): run only your touched unit tests (`corepack pnpm exec vitest run <file>`), eslint and tsc on touched files. Do NOT run gate:fast, gate:commit or check:builder; the PC runs the checks. Move the idea file to ideas/done/ with status: done.'
+      ? 'Acceptance (no-laptop-gates switch on): run `corepack pnpm check:pc` (tsc, eslint of changed files and vitest related, on the PC; prints `FIRST FAILURE: file:line`; exit 94 means the PC did not run it, report it and do not fall back to local tsc/eslint/vitest). Do NOT run gate:fast, gate:commit or check:builder. Move the idea file to ideas/done/ with status: done.'
       : 'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
