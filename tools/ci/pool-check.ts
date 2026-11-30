@@ -22,7 +22,7 @@ import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
-import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { simFlag, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -245,9 +245,9 @@ export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (re
 }
 
 /** `--next` output: the ready.md slug, else one `candidate <slug>` line per launchable brainstorm idea, else `none`. */
-export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind })[]): string {
+export function nextOutput(ready: string | undefined, candidates: readonly (string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag })[]): string {
   if (ready) return ready;
-  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}`);
+  const line = (c: string | { slug: string; cls: IdeaClass; kind?: BlockerKind; sim?: SimFlag }): string => (typeof c === 'string' ? `candidate ${c}` : `candidate ${c.slug} [${c.cls}]${c.kind ? ` kind=${c.kind}` : ''}${c.sim ? ` sim=${c.sim}` : ''}`);
   return candidates.length ? candidates.map(line).join('\n') : 'none';
 }
 
@@ -259,7 +259,7 @@ export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Cl
 /** Like brainstormCandidates, minus slugs `skip` rejects (done / ghost / sim-blocked), each with its class tag. */
 export function classedCandidates(
   top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean, skip: (slug: string) => boolean = () => false,
-): { slug: string; cls: IdeaClass; kind: BlockerKind }[] {
+): { slug: string; cls: IdeaClass; kind: BlockerKind; sim: SimFlag }[] {
   const names = (d: string): string[] => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.md')).map((f) => f.slice(0, -3)) : []);
   // An idea file can move mid-run (brainstorm -> in-progress): skip it instead of crashing with ENOENT.
   const bs = names(join(top, 'ideas/brainstorm')).flatMap((slug) => {
@@ -269,7 +269,7 @@ export function classedCandidates(
   const claimed = new Set([...claims.values()].map((c) => c.slug));
   const text = new Map(bs.map((i) => [i.slug, i.text]));
   const doneSlugs = new Set(names(join(top, 'ideas/done')));
-  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
+  return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s) && !hasDoneTwin(s, doneSlugs)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug), sim: simFlag(text.get(slug) ?? '') }));
 }
 
 /** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */
