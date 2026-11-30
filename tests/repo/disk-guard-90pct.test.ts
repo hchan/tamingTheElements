@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const GUARD = join(process.cwd(), 'tools/ci/disk-guard-90pct.sh');
 const RM = join(process.cwd(), 'tools/ci/rm-merged-worktrees.sh');
@@ -40,7 +41,7 @@ describe('rm-merged-worktrees.sh', () => {
       writeFileSync(join(wt('agent-unmerged'), 'u.txt'), 'u');
       git(wt('agent-unmerged'), 'add', 'u.txt');
       git(wt('agent-unmerged'), 'commit', '-q', '-m', 'u');
-      const out = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8' });
+      const out = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8', env: hermetic(process.env) });
       expect(out).toContain('removed ' + wt('agent-merged'));
       expect(existsSync(wt('agent-merged'))).toBe(false);
       for (const n of ['agent-locked', 'agent-dirty', 'agent-unmerged', 'other-merged']) {
@@ -57,7 +58,7 @@ describe('rm-merged-worktrees.sh dry run', () => {
     const { dir, repo, wt, git } = fixture();
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
-      const out = execFileSync('sh', [RM, repo], { encoding: 'utf8' });
+      const out = execFileSync('sh', [RM, repo], { encoding: 'utf8', env: hermetic(process.env) });
       expect(out).toContain('would remove ' + wt('agent-m'));
       expect(existsSync(wt('agent-m'))).toBe(true);
     } finally {
@@ -72,7 +73,7 @@ describe('disk-guard-90pct.sh', () => {
     return execFileSync('sh', [GUARD], {
       encoding: 'utf8',
       env: {
-        ...process.env,
+        ...hermetic(process.env),
         DISK_GUARD_DF: join(dir, 'df.txt'),
         DISK_GUARD_REPO: repo,
         DISK_GUARD_STATE: join(dir, 'state'),
@@ -113,7 +114,7 @@ describe('disk-guard-90pct.sh', () => {
       return execFileSync('sh', [GUARD], {
         encoding: 'utf8',
         env: {
-          ...process.env, DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: state,
+          ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: state,
           DISK_GUARD_TICK_CMD: `echo tick-ran >> '${join(dir, 'tick.txt')}'`,
         },
       });
@@ -142,7 +143,7 @@ describe('disk-guard-tick.sh tier 1 threshold', () => {
       `Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/d 0 ${String(kb(totalGiB - freeGiB))} ${String(kb(freeGiB))} 0% /\n`);
     writeFileSync(join(dir, 'free.txt'), `${String(freeGiB)}\n`);
     try {
-      const env = { ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+      const env = { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
         DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_STUB_TIERS: '1', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0' } as Record<string, string | undefined>;
       delete env.T1_GB;
       return execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env });

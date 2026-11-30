@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const ROOT = process.cwd();
 const SCRIPT = join(ROOT, 'tools/ci/disk-guard.sh');
@@ -57,7 +58,7 @@ describe('disk-guard tier 1 runs the REAL worktree:prune against a throwaway rep
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const out = execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
-        env: { ...process.env, PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'),
+        env: { ...hermetic(process.env), PATH: `${bin}:${process.env.PATH ?? ''}`, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'),
           DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'), T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '0', PRUNE_ROUNDS: '1' },
       });
       expect(out, 'the real prune path must run, not the fallback loop').toContain('done: worktree:prune');

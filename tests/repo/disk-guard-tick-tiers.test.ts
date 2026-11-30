@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, w
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LAUNCH_FLOOR_GB } from '../../tools/ci/pool-disk';
+import { hermetic } from './disk-guard-hermetic';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -17,7 +18,7 @@ function run(seq: number[], extra: Record<string, string> = {}): { out: string; 
     const out = execFileSync('bash', [SCRIPT, 'go'], {
       encoding: 'utf8',
       env: {
-        ...process.env, HOME: dir, DISK_GUARD_LOG: log, DISK_GUARD_FREE_SEQ: freeSeq, DISK_GUARD_STUB_TIERS: '1',
+        ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: log, DISK_GUARD_FREE_SEQ: freeSeq, DISK_GUARD_STUB_TIERS: '1',
         T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25', ...extra,
       },
     });
@@ -57,7 +58,7 @@ describe('disk-guard tier loop', () => {
     const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgl-'));
     writeFileSync(join(dir, 'free.txt'), '10\n');
     const env = {
-      ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+      ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
       DISK_GUARD_STUB_TIERS: '1', T1_GB: '50', T2_GB: '50', T3_GB: '40', T4_GB: '25',
       DISK_GUARD_STALL_TIER: '1', DISK_GUARD_TIER_SEC: '20',
     };
@@ -109,7 +110,7 @@ describe('disk-guard tier loop', () => {
       execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
         env: {
-          ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: freeSeq,
+          ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: freeSeq,
           T1_GB: '50', T2_GB: '50', T3_GB: '0', T4_GB: '0', T5_GB: '50', IDLE_MIN: '100000', FINISHED_MIN: '0',
         },
       });
@@ -168,7 +169,7 @@ describe('disk-guard tier 1 under the launch floor', () => {
       execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
         env: {
-          ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+          ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', IDLE_MIN: '100000',
         },
       });

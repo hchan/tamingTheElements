@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
 
@@ -24,7 +25,7 @@ describe('disk-guard tier 7 (harder reclaim)', () => {
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const out = execFileSync('bash', [SCRIPT, 'go'], {
         encoding: 'utf8',
-        env: { ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        env: { ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
           T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '50', IDLE_MIN: '0' },
       });
       expect(out, 'tier 7 should run').toContain('== tier 7');

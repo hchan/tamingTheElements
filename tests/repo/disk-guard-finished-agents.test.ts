@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { hermetic } from './disk-guard-hermetic';
 
 const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
 const RM = join(process.cwd(), 'tools/ci/rm-merged-worktrees.sh');
@@ -52,7 +53,7 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
         age(join(repo, '.git', 'worktrees', n));
       }
       const env = {
-        ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), T1_GB: '999', DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        ...hermetic(process.env), HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), T1_GB: '999', DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
       };
       writeFileSync(join(dir, 'free.txt'), '10\n');
       const out = execFileSync('sh', [TICK, 'go'], { encoding: 'utf8', env });
@@ -64,7 +65,7 @@ describe('disk guard reclaims finished agents locked by the live coordinator pid
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m2', join(wt, 'agent-m2'), 'main');
       git(repo, 'worktree', 'lock', '--reason', `x (pid ${String(process.pid)})`, join(wt, 'agent-m2'));
       age(join(wt, 'agent-m2'));
-      const rm = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8' });
+      const rm = execFileSync('sh', [RM, '--apply', repo], { encoding: 'utf8', env: hermetic(process.env) });
       expect(rm).toContain('removed');
       expect(existsSync(join(wt, 'agent-m2'))).toBe(false);
       for (const n of ['agent-dirty', 'agent-ahead', 'agent-fresh']) expect(existsSync(join(wt, n)), n).toBe(true);
