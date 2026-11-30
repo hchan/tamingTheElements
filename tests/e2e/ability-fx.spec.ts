@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Presentation of the weak ability visuals the audit found (ideas/done/ability-graphics-audit-defects.md): Rock Armour,
 // Adrenaline and Fire Dance get an aura, Fire Heal a pop even at full HP; Rock Pellet, Strangling Branches and Crimson Fire a
@@ -24,7 +25,7 @@ async function start(page: Page, me: string, foe: string, gap: number): Promise<
   await page.getByLabel('Your race').selectOption(me);
   await page.getByLabel('AI race').selectOption(foe);
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, ${String(700 + gap)}, 360, 4); })()`);
   // The aura view detects a cast by comparing the cooldown it saw on the previous render with this one. Make sure a render has
@@ -182,7 +183,7 @@ for (const e of ELEMENT_SHAPES) {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); a.step(10); })()`);
     const read = (): Promise<{ element: string; shape: string; age: number; paths: number } | undefined> =>
       page.evaluate(`window.__TTE__.arena.superBurst()`);
-    await expect.poll(async () => (await read())?.shape).toBe(e.shape);
+    await expect.poll(async () => (await read())?.shape, { message: 'ability fx shape' }).toBe(e.shape);
     expect((await read())?.element).toBe(e.element);
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
