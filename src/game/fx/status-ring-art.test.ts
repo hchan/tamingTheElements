@@ -124,7 +124,7 @@ describe('slow plate on water', () => {
 });
 
 describe('plate style', () => {
-  it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor only', () => {
+  it('draws slow desaturated amber (warm, not teal) with a dark outline on a water floor, pale teal on fire and earth', () => {
     expect(plateStyle(6, 2)).toEqual({ tint: 0xb4b08c, alpha: 0.5, outlineAlpha: 0.6, outlineScale: 1.04 });
     const tint = plateStyle(6, 2).tint ?? 0;
     expect(tint >> 16).toBeGreaterThan(tint & 255); // warm: red above blue
@@ -138,7 +138,13 @@ describe('plate style', () => {
     // And clearly lighter than the earth brown (relative luminance, 0-255).
     const lum = (c: number): number => 0.2126 * (c >> 16) + 0.7152 * ((c >> 8) & 255) + 0.0722 * (c & 255);
     expect(lum(tint) - lum(0xc89650)).toBeGreaterThanOrEqual(15);
-    for (const stage of [0, 1, 3, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+    for (const stage of [0, 4]) expect(plateStyle(6, stage).tint).toBeUndefined();
+    // Fire and earth floors: pale frosted teal with a dark outline copy (the blue-grey plate sank into them).
+    for (const stage of [1, 3]) {
+      const st = plateStyle(6, stage);
+      expect(st).toEqual({ tint: 0xc4d6da, alpha: 0.6, outlineAlpha: 0.55, outlineScale: 1.04 });
+      expect(saturation(st.tint ?? 0)).toBeLessThan(0.6);
+    }
     for (const st of [5, 7, 9, 10]) expect(plateStyle(st, 2)).toEqual({ tint: undefined, alpha: 0.85, outlineAlpha: undefined, outlineScale: 1 });
   });
 });
