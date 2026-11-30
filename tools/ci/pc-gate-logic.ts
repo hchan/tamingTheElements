@@ -12,7 +12,7 @@ export const HISTORY_CAP = 200;
 export const WINDOW_START_MIN = 22 * 60 + 30;
 export const WINDOW_END_MIN = 7 * 60;
 
-export type GateState = 'pending' | 'pass' | 'red' | 'not-run';
+export type GateState = 'pending' | 'pass' | 'red' | 'not-run' | 'unreachable';
 export type PcGateStatus = {
   sha: string | null; // last submitted / tested sha
   state: GateState | null;
@@ -22,6 +22,10 @@ export type PcGateStatus = {
   firstRedSha: string | null;
   redSince: number | null; // epoch ms of the first red in the current red streak
   notRunStreak: number;
+  /** Epoch ms the PC first failed a cancel as unreachable (state 'unreachable'); the job may still exist on the PC. */
+  unreachableSince?: number | null;
+  /** Id of the job whose cancel failed; its fate is unknown. */
+  unreachableJob?: string | null;
   freeze: { on: boolean; reason: string };
 };
 export type NightlyState = 'pending' | 'idle';
@@ -77,9 +81,9 @@ export function decide(i: DecideInput): Decision {
   }
   if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
   if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
-  if (status.sha === i.mainSha && status.state !== 'not-run') return { action: 'skip', reason: 'main sha already tested' };
+  if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
   const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
-  return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : 'new main sha', ...(risk ? { risk } : {}) };
+  return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : status.state === 'unreachable' ? 'retry after unreachable' : 'new main sha', ...(risk ? { risk } : {}) };
 }
 
 export type FinishInput = {
@@ -101,7 +105,7 @@ function freezeFor(s: { state: GateState; redSince: number | null; failed: strin
 /** Fold a finished job into the status. Red -> green sets lastGreenSha; not-run keeps the verdict and bumps the streak. */
 export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
   const nowMs = f.now.getTime();
-  const base = { ...prev, sha: f.sha, pendingSince: null };
+  const base = { ...prev, sha: f.sha, pendingSince: null, unreachableSince: null, unreachableJob: null };
   if (f.rc !== 0 && f.rc !== 1) {
     const kept = prev.state === 'red' ? 'red' : prev.state === 'pass' ? 'pass' : null;
     const next: PcGateStatus = { ...base, state: 'not-run', notRunStreak: prev.notRunStreak + 1, failed: prev.failed };
@@ -132,6 +136,33 @@ export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateSta
 /** A stale pending job was cancelled: record not-run (no verdict). */
 export function expireStale(prev: PcGateStatus, now: Date): PcGateStatus {
   return finish({ ...prev, state: prev.redSince !== null ? 'red' : prev.lastGreenSha ? 'pass' : null }, { now, sha: prev.sha ?? '', rc: 94 });
+}
+
+/**
+ * A stale pending job could not be cancelled because the PC is unreachable: its fate is unknown, so this is NOT a not-run.
+ * The verdict, freeze and notRunStreak stay as they were; the pending marker is cleared so the next tick retries.
+ */
+export function markUnreachable(prev: PcGateStatus, now: Date, jobId: string | null): PcGateStatus {
+  return { ...prev, state: 'unreachable', pendingSince: null, unreachableSince: prev.unreachableSince ?? now.getTime(), unreachableJob: jobId };
+}
+
+/** True when a cancel failure means the PC could not be reached (ssh failed, exit 94), so the job may still exist. */
+export function isUnreachableError(msg: string): boolean {
+  return /unreachable|ssh failed/i.test(msg);
+}
+
+/** `status` line for an unreachable record, or null. */
+export function unreachableLine(s: PcGateStatus): string | null {
+  if (s.state !== 'unreachable' || s.unreachableSince == null) return null;
+  const t = new Date(s.unreachableSince);
+  const hh = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
+  return `pc-gate: PC unreachable since ${hh}, last job ${s.unreachableJob ?? '?'} unknown`;
+}
+
+/** First line of `status` while pending, stale or unreachable: the last probe result; null otherwise. probe undefined = not probed. */
+export function probeLine(s: PcGateStatus, stale: boolean, probe: boolean | undefined): string | null {
+  if (s.state !== 'pending' && s.state !== 'unreachable' && !stale) return null;
+  return `pc-gate: PC ${probe === undefined ? 'probe unavailable' : probe ? 'up' : 'down'}`;
 }
 
 /** True when the streak should appear in the 09:00 report. */
