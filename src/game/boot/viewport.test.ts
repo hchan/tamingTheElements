@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ACTION_BAR_HEIGHT, BAR_Y, SLOT_SIDE, slotX } from '../hud/action-bar';
 import { HUD_HEIGHT, HUD_WIDTH, benchBar, mainBar, sideOffset } from '../hud/bars';
-import { DEFAULT_RESOLUTION, LOGICAL_HEIGHT, LOGICAL_WIDTH, MAX_RESOLUTION, pickResolution, resolutionOf, viewHeight, wideViewWidth } from './viewport';
+import { coreDisplayWidth, DEFAULT_RESOLUTION, LOGICAL_HEIGHT, LOGICAL_WIDTH, MAX_RESOLUTION, pickResolution, resolutionOf, viewHeight, viewWidth, wideViewWidth } from './viewport';
 import type Phaser from 'phaser';
 
 const sceneOf = (width: number, height: number): Phaser.Scene => ({ scale: { width, height } }) as unknown as Phaser.Scene;
@@ -69,5 +69,19 @@ describe('HUD and action bar stay inside the logical game area', () => {
   it('seven action slots fit in the bottom bar', () => {
     expect(slotX(6) + SLOT_SIDE).toBeLessThanOrEqual(LOGICAL_WIDTH);
     expect(BAR_Y + ACTION_BAR_HEIGHT).toBe(LOGICAL_HEIGHT);
+  });
+});
+
+describe('coreDisplayWidth', () => {
+  const displayScene = (width: number, height: number, displayWidth: number): Phaser.Scene =>
+    ({ scale: { width, height, displaySize: { width: displayWidth } } }) as unknown as Phaser.Scene;
+  it('is the whole display width in a plain 1280x720 view', () => {
+    expect(coreDisplayWidth(displayScene(1920, 1080, 960))).toBe(960);
+  });
+  it('scales the display width by 1280/viewWidth in the wide view', () => {
+    // 2560x1080 at 1.5x = 1706.67 logical wide; the central box is 1280/viewWidth of the display.
+    const scene = displayScene(2560, 1080, 1000);
+    expect(coreDisplayWidth(scene)).toBeCloseTo((1000 * LOGICAL_WIDTH) / viewWidth(scene), 6);
+    expect(coreDisplayWidth(scene)).toBeCloseTo(750, 6);
   });
 });
