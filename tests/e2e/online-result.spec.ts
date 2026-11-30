@@ -153,8 +153,11 @@ async function pickAndReady(pages: Page[]): Promise<void> {
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
     // Layout (user report: too much black margin): in a match the arena fills the viewport as in Play; the controls are folded into the round menu icon.
     const top = await p.evaluate<number>(`document.querySelector('#game')?.getBoundingClientRect().top ?? -1`);
-    expect(top, 'arena starts at the top of the screen').toBeGreaterThanOrEqual(0);
-    expect(top, 'arena starts at the top of the screen').toBeLessThanOrEqual(2);
+    // On failure, name what sits above #game (tag, id, class, rect height, display) so a layout regression points at its cause instead of a bare number.
+    const above = await p.evaluate<string>(`JSON.stringify([...(document.querySelector('#game')?.parentElement?.children ?? [])].filter((e) => e.id !== 'game').map((e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return [e.tagName, e.id, String(e.className), Math.round(r.top), Math.round(r.height), c.display, c.position]; }))`);
+    const why = `arena starts at the top of the screen (top ${String(top)}; siblings tag,id,class,top,height,display,position: ${above})`;
+    expect(top, why).toBeGreaterThanOrEqual(0);
+    expect(top, why).toBeLessThanOrEqual(2);
     await expect(p.locator('#quickLeave')).toBeHidden();
     await p.locator('#quickMenu').click();
     await expect(p.locator('#quickLeave')).toBeVisible();
@@ -358,6 +361,19 @@ test('chat: lines both ways, unread badge, rate note, counts-only events, and ch
   expect(JSON.stringify(rig.events)).not.toContain('gg from');
   await testInfo.attach('result-a', { body: await a.screenshot(), contentType: 'image/png' });
   await testInfo.attach('result-b', { body: await b.screenshot(), contentType: 'image/png' });
+  // The finished arena sits BELOW the controls row and inside the viewport: Play again and Back never cover it, and the final frame is not pushed off screen.
+  for (const p of [a, b]) {
+    const vh = p.viewportSize()?.height ?? 0;
+    await expect(async () => {
+      const again = await p.locator('#quickAgain').boundingBox();
+      const back = await p.locator('#quickBack').boundingBox();
+      const game = await p.locator('#game canvas').boundingBox();
+      expect(again && back && game, 'controls and arena boxes').toBeTruthy();
+      const controlsBottom = Math.max((again?.y ?? 0) + (again?.height ?? 0), (back?.y ?? 0) + (back?.height ?? 0));
+      expect(game?.y ?? 0, 'arena starts below the controls').toBeGreaterThanOrEqual(controlsBottom - 1);
+      expect((game?.y ?? 0) + (game?.height ?? 0), `arena ends inside the viewport ${JSON.stringify({ again, back, game, vh })}`).toBeLessThanOrEqual(vh + 1);
+    }).toPass();
+  }
 });
 
 // Long gate (two pages, about 1 min, estimate; two browsers). With relay chat off (default, like relay 1.0.0) there is no dock at all, and the match still finishes

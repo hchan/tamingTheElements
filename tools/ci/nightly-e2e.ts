@@ -6,17 +6,19 @@
  *   status   print the recorded status (exit 0 always: stale or not-run only warns).
  * Status: `<git common dir>/tte-gate/nightly-status.json` (+ nightly-history.jsonl). The PC is never bypassed: no Mac fallback.
  * After queuing, submit also runs `gate:commit` on that tip (nightly-precheck.ts; result in tte-gate/nightly-precheck.json, shown by status; never affects the exit code).
+ * Submit also starts the detached result watcher (nightly-watch.ts: collect when the PC job ends; 15 min launchd backstop).
  * launchd runs submit at 23:00 and collect at 02:00 (tools/ci/nightly-install.ts). Pure logic: nightly-status.ts.
  */
-import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
+import { redact } from './redact';
 import { readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, describeStatus, finishStatus, notRunStatus, parseRawId, parseResults, pendingStatus, prevTotalFromHistory, validateStatus, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, tailLines, validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -34,6 +36,8 @@ export interface Deps {
   run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => RunResult;
   out: (s: string) => void;
   err: (s: string) => void;
+  /** Start a long-lived child that outlives this process (the result watcher). Optional so older fakes keep working. */
+  spawnDetached?: (cmd: string, args: readonly string[], cwd: string, env: Env) => void;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -52,7 +56,7 @@ export function readStatus(dir: string): NightlyStatus | undefined {
 
 function writeStatus(dir: string, s: NightlyStatus): void {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(statusPath(dir), `${JSON.stringify(s, null, 2)}\n`);
+  writeFileSync(statusPath(dir), redact(`${JSON.stringify(s, null, 2)}\n`));
   const hp = historyPath(dir);
   const old = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
   writeFileSync(hp, `${appendHistory(old, s).join('\n')}\n`);
@@ -89,26 +93,39 @@ export function submit(d: Deps): number {
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
+  if (precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
   const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
-  precheck(d, wt, sha);
+  startWatcher(d);
   return 0;
 }
 
-/** After the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. Never throws, never changes the submit exit code. */
-export function precheck(d: Deps, wt: string, sha: string): void {
+/** Collect when the PC job ends (nightly-watch.ts), not only at 02:00; started before the long precheck. Never throws. */
+function startWatcher(d: Deps): void {
+  try {
+    d.spawnDetached?.('corepack', ['pnpm', 'exec', 'tsx', join(d.repo, 'tools/ci/nightly-watch.ts'), 'watch'], d.repo, d.env);
+  } catch (e) {
+    d.err(`nightly: watcher not started (${e instanceof Error ? e.message : String(e)}); the 02:00 collect still runs\n`);
+  }
+}
+
+/** Before the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. 'fail' means the caller must not submit. Never throws. */
+export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
   try {
     const env = noPushEnv(d.env);
     const inst = d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, env, PRECHECK_TIMEOUT_MS);
     const g = inst.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit'], wt, env, PRECHECK_TIMEOUT_MS) : inst;
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
+    mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
     for (const l of describePrecheck(s).slice(0, 1)) d.out(`nightly: ${l}\n`);
+    return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    return 'error';
   }
 }
 
@@ -130,9 +147,11 @@ export function collect(d: Deps): number {
       results = undefined;
     }
   }
+  const logDir = join(existsSync(wt) ? wt : d.repo, '.scratch', 'remote-e2e', prev.rawId);
+  const logs = existsSync(logDir) ? readdirSync(logDir).filter((f) => /^e2e-server.*\.log$/.test(f)).map((f) => readFileSync(join(logDir, f), 'utf8')) : [];
   const hp = historyPath(d.statusDir);
   const hist = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist));
+  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact));
   writeStatus(d.statusDir, next);
   for (const l of describeStatus(next, d.now().getTime())) d.out(`${l}\n`);
   return 0;
@@ -147,7 +166,9 @@ export function status(d: Deps): number {
     /* no fix report yet */
   }
   // The same one-screen text as nightly-morning-report.md.
-  for (const l of morningReport({ status: readStatus(d.statusDir), fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime() })) d.out(`${l}\n`);
+  const st = readStatus(d.statusDir);
+  const touchedSince = st && SHA_RE.test(st.sha) ? makeTouchedSince((args) => { const r = d.run('git', args, d.repo, d.env); if (r.code !== 0) throw new Error(r.stderr); return r.stdout; }, st.sha) : undefined;
+  for (const l of morningReport({ status: st, fix: fx, push: readPushStatus(d.statusDir), nowMs: d.now().getTime(), touchedSince })) d.out(`${l}\n`);
   for (const l of describePrecheck(readPrecheck(d.statusDir))) d.out(`${l}\n`);
   return 0;
 }
@@ -174,6 +195,10 @@ function realDeps(): Deps {
     statusDir: join(common, 'tte-gate'),
     now: () => new Date(),
     run,
+    spawnDetached: (cmd, args, cwd, env) => {
+      const log = openSync(join(common, 'tte-gate', 'nightly-watch.log'), 'a');
+      spawn(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: ['ignore', log, log] }).unref();
+    },
     out: (s) => process.stdout.write(s),
     err: (s) => process.stderr.write(s),
   };
@@ -185,7 +210,7 @@ if (process.argv[1]?.endsWith('nightly-e2e.ts')) {
   mkdirSync(d.statusDir, { recursive: true });
   const tee = (w: (s: string) => void) => (s: string): void => {
     w(s);
-    appendFileSync(log, s);
+    appendFileSync(log, redact(s));
   };
   process.exit(main(process.argv.slice(2), { ...d, out: tee(d.out), err: tee(d.err) }));
 }

@@ -8,17 +8,18 @@ kept here as the record, they need the private warp workspace and are not rerun 
 Steps: flood-fill the grey background from the four corners (tolerance 14), erode the matte 1 px and feather it 1 px, crop to the
 body plus a 12 px margin, scale to fit the 320x314 map-portrait box (same scale class as map/glimmawLarge.png and the KO frame).
 curomo, ishimi, sindarosa (GPU i2i d0.4 seed 61001) and morblass (i2i d0.5 seed 63031) are the originals' stills (sources copied byte for byte); wispera is the CPU warp w2.py (wispera_a.png, needs the private warp workspace, kept as the record; do not brighten the core). quarrak's source is tools/assets/victory-poses/quarrak/quarrak_victory.png (GPU i2i; copied byte for byte to provenance/quarrak_win.png; minor swirl on the top shell plates accepted). No flip (facings are in approval.json). Drawn only behind ?ff=roster24 (src/game/fx/victory-still.ts).
-Pillow only.
+Pillow; numpy for the wispera unmix.
 """
 import sys
 from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[3]
 PROV = ROOT / "tools/assets/victory-gen/provenance"
 HEROES = {
-    "glimmaw": "r971-glimmaw-vic_60160_d0.35.png",
+    "glimmaw": "glimmaw_win.png",
     "brazgor": "brazgor_win.png",
     "kindrel": "kindrel_win.png",
     "vortigal": "vortigal_win.png",
@@ -66,27 +67,33 @@ def key(src: Image.Image, pocket_tol: int = 3, tol: int = TOL) -> Image.Image:
     return out
 
 
-# wispera only (art-director 2026-11-26): key out the flat grey disc (S < 0.15, mid luminance 90-150) so only the bright core, the blue/white
-# lightning and a faint blue cloud stay. Matte threshold 0.35, erode 3 px, feather 1.5 px; the cloud (dark pixels outside 0.8 of the ball radius)
-# is multiplied by 0.25. The core is not brightened.
+# wispera only: the source sits on flat grey (128), so key_wispera unmixes it (smallest alpha that keeps the foreground in gamut, colour un-premultiplied)
+# instead of a hard grey matte: no grey disc and no hard-edged fins, a soft blue-white glow. The dark storm cloud is thinned by k; the core is not brightened.
 WISPERA_BALL = (512, 525, 155)  # centre x, y and radius in the 1024 source
 
 
-def key_wispera(src: Image.Image) -> Image.Image:
-    rgb = src.convert("RGB")
-    sat, lum = rgb.convert("HSV").getchannel("S"), rgb.convert("L")
-    grey = ImageChops.multiply(sat.point(lambda v: 255 if v < 38 else 0), lum.point(lambda v: 255 if 90 <= v <= 150 else 0))
-    matte = grey.point(lambda v: 0 if v else 255).filter(ImageFilter.GaussianBlur(1)).point(lambda v: 255 if v >= 0.35 * 255 else 0)
-    matte = matte.filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(1.5))
+WISPERA_BG = 128.0  # the source sits on flat grey (128,128,128)
+WISPERA_K = 0.3  # art-director APPROVE 2026-11-29 (k 0.5 left a faint dark smudge halo on lighter backgrounds); 0.5 is the alternate
+WISPERA_T0 = 0.06  # soft alpha threshold (about 8 grey levels)
+WISPERA_INNER = 0.8  # opaque ball radius as a fraction of WISPERA_BALL radius
+
+
+def key_wispera(src: Image.Image, k: float = WISPERA_K, t0: float = WISPERA_T0, inner_r: float = WISPERA_INNER) -> Image.Image:
+    """Known-background unmix: smallest alpha keeping the foreground in gamut, then un-premultiplied colour (keys and despills in one step)."""
+    c = np.asarray(src.convert("RGB")).astype(np.float32)
+    bg = WISPERA_BG
+    a_min = np.maximum(np.clip((c - bg) / (255 - bg), 0, None), np.clip((bg - c) / bg, 0, None)).max(axis=2)
+    f = np.clip(bg + (c - bg) / np.maximum(a_min, 1e-6)[..., None], 0, 255)
+    a = np.clip((a_min - t0) / (1 - t0), 0, 1)
+    lum = c @ np.array([0.299, 0.587, 0.114], np.float32)
+    a *= k + (1 - k) * np.clip((lum - 96) / 32, 0, 1)  # thin the dark storm cloud, keep core, bolts and glow
     cx, cy, r = WISPERA_BALL
-    inner = Image.new("L", rgb.size, 0)
-    ImageDraw.Draw(inner).ellipse((cx - 0.8 * r, cy - 0.8 * r, cx + 0.8 * r, cy + 0.8 * r), fill=255)
-    cloud = ImageChops.multiply(ImageChops.invert(inner.filter(ImageFilter.GaussianBlur(4))), lum.point(lambda v: 255 if v < 110 else 0))
-    matte = ImageChops.lighter(matte, inner.filter(ImageFilter.GaussianBlur(1.5)))  # the ball interior stays opaque (no holes at the rust speck)
-    matte = ImageChops.multiply(matte, ImageChops.invert(cloud.point(lambda v: round(v * 0.75))))
-    out = rgb.convert("RGBA")
-    out.putalpha(matte)
-    return out
+    inner = Image.new("L", src.size, 0)
+    ImageDraw.Draw(inner).ellipse((cx - inner_r * r, cy - inner_r * r, cx + inner_r * r, cy + inner_r * r), fill=255)
+    m = np.asarray(inner.filter(ImageFilter.GaussianBlur(1.5))).astype(np.float32) / 255
+    a = np.maximum(a, m)  # ball interior stays opaque with the source pixels (no hole at the rust speck, core not brightened)
+    f = f * (1 - m[..., None]) + c * m[..., None]
+    return Image.fromarray(np.dstack([f, a * 255]).round().astype(np.uint8), "RGBA")
 
 
 def install(hero: str, out_dir: Path) -> None:

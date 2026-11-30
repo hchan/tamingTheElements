@@ -1,0 +1,83 @@
+// @vitest-environment happy-dom
+import { describe, expect, it, vi } from 'vitest';
+import { nameBytes } from '../net/ws/lobby-protocol';
+import { initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
+import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
+import { createLobbyView, LOBBY_ELEMENTS, lobbyElementName, pingWord } from './online-lobby-view';
+
+const FORBIDDEN = /\b(classic|arcade|ruleset|capture)\b/i;
+
+const live = (over: Partial<LobbyState> = {}): LobbyState => ({ ...initialLobbyState(), connected: true, supported: true, ...over });
+const row = (code: string, element: number, pingHint: number, name = 'Ann') => ({ code, element, pingHint, ageSec: 0, name: nameBytes(name) });
+
+describe('pingWord', () => {
+  it('is empty for an unknown ping', () => {
+    expect(pingWord(0)).toBe('');
+  });
+  it('buckets Near, Fair, Far at the band edges', () => {
+    expect(pingWord(1)).toBe('Near');
+    expect(pingWord(PING_NEAR_MAX)).toBe('Near');
+    expect(pingWord(PING_NEAR_MAX + 1)).toBe('Fair');
+    expect(pingWord(PING_FAIR_MAX)).toBe('Fair');
+    expect(pingWord(PING_FAIR_MAX + 1)).toBe('Far');
+    expect(pingWord(255)).toBe('Far');
+  });
+});
+
+describe('lobbyElementName', () => {
+  it('maps wire bytes to element names and falls back to Unknown', () => {
+    expect(LOBBY_ELEMENTS.map((_, i) => lobbyElementName(i))).toEqual(['Fire', 'Air', 'Earth', 'Water', 'Void']);
+    expect(lobbyElementName(5)).toBe('Unknown');
+    expect(lobbyElementName(-1)).toBe('Unknown');
+  });
+});
+
+describe('createLobbyView render', () => {
+  const handlers = () => ({ host: vi.fn(), cancel: vi.fn(), join: vi.fn() });
+
+  it('shows element and ping word per row, and Join calls back with the code', () => {
+    const h = handlers();
+    const v = createLobbyView(h);
+    v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20), row('CCCC', 1, 0)] }));
+    const metas = [...v.root.querySelectorAll('.onlineLobbyMeta')].map((n) => n.textContent);
+    expect(metas).toEqual(['Fire · Near', 'Water · Far', 'Air']);
+    v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]')?.click();
+    expect(h.join).toHaveBeenCalledWith('BBBB');
+  });
+
+  it('shows the empty line when usable with no rows, and Host / Cancel visibility follows hosting', () => {
+    const v = createLobbyView(handlers());
+    v.render(live());
+    expect(v.root.querySelector('.onlineLobbyEmpty')).not.toBeNull();
+    expect(v.root.querySelector<HTMLElement>('#lobbyHost')?.hidden).toBe(false);
+    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(true);
+    v.render(live({ opening: true }));
+    expect(v.root.querySelector<HTMLElement>('#lobbyHost')?.hidden).toBe(true);
+    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(false);
+  });
+
+  it('player-facing text never contains banned words across every state', () => {
+    const issues: LobbyIssue[] = ['name-rejected', 'no-room', 'room-full', 'rate-limited', 'full', 'already-open'];
+    const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false };
+    const states: LobbyState[] = [
+      initialLobbyState(),
+      live({ mismatch: 'protocol' }),
+      { ...initialLobbyState(), connected: true },
+      live({ joining: 'AAAA', rows: [row('AAAA', 0, 3)] }),
+      live({ expired: true }),
+      live({ opening: true }),
+      live({ hosted }),
+      live({ hosted: { ...hosted, peerJoined: true } }),
+      live({ rows: LOBBY_ELEMENTS.map((_, i) => row(`R${String(i)}`, i, 1 + i * 8)) }),
+      ...issues.map((issue) => live({ issue })),
+    ];
+    const v = createLobbyView(handlers());
+    expect(v.root.textContent).not.toMatch(FORBIDDEN);
+    for (const s of states) {
+      v.render(s);
+      expect(v.root.textContent).not.toMatch(FORBIDDEN);
+      for (const b of v.root.querySelectorAll('[aria-label]')) expect(b.getAttribute('aria-label')).not.toMatch(FORBIDDEN);
+    }
+    for (const name of [...LOBBY_ELEMENTS, 'Unknown']) expect(name).not.toMatch(FORBIDDEN);
+  });
+});

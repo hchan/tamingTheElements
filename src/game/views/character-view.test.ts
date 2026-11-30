@@ -1,3 +1,4 @@
+import { FOE_AURA_TINT, FOE_SHADOW_TINT } from './character-view-parts';
 import type Phaser from 'phaser';
 import { DIR_OF_DIR8 } from '../assets/sheet-frames';
 import { legacyFallback, type Dir } from '../assets/sheet-spec';
@@ -193,7 +194,7 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
   const make = (fit: boolean): { view: CharacterView; made: Fake[] } => {
     const made: Fake[] = [];
     const scene = {
-      textures: { exists: (k: string) => /glow/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
+      textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
       add: {
         image: (): Fake => {
           const f: Fake = { x: 0, y: 0, depth: 0, texture: { key: 'glow' } };
@@ -219,6 +220,35 @@ describe('CharacterView attachments follow the drawn body (WALL-3a)', () => {
       for (const a of rest) expect(a.x).toBe(centre);
     });
   }
+  it('a foe (team 1) gets the foe tint on its aura and ground shadow, the player does not', () => {
+    const tints = (team: number): number[] => {
+      const seen: number[] = [];
+      const scene = {
+        textures: { exists: (k: string) => /glow|foe-/i.test(k), get: () => ({ has: () => true, add: () => undefined }) },
+        add: {
+          image: (): Fake => {
+            const f: Fake = { x: 0, y: 0, depth: 0, texture: { key: 'glow' } };
+            for (const m of ['setAlpha', 'setBlendMode', 'setTexture', 'setVisible', 'setDepth', 'setDisplaySize', 'setOrigin', 'setTintMode', 'clearTint', 'setFlipX', 'setFrame', 'setPosition']) f[m] = () => f;
+            f['setTint'] = (c: number): Fake => { seen.push(c); return f; };
+            return f;
+          },
+        },
+      } as unknown as Phaser.Scene;
+      new CharacterView(scene, 1, true).apply({ ...at(800), team }, 0, 1);
+      return seen;
+    };
+    expect(tints(1)).toEqual(expect.arrayContaining([FOE_AURA_TINT, FOE_SHADOW_TINT]));
+    expect(tints(0)).not.toContain(FOE_AURA_TINT);
+    expect(tints(0)).not.toContain(FOE_SHADOW_TINT);
+  });
+  it('a foe also gets a crimson rim glow, a head pip and a floor ring; the player gets neither', () => {
+    const count = (team: number): number => {
+      const { view, made } = make(true);
+      view.apply({ ...at(800), team }, 0, 1);
+      return made.length;
+    };
+    expect(count(1)).toBe(count(0) + 3);
+  });
   it('glow, halo and aura are centred on the drawn body in y (Arcade, 2x sprite spans 300..460)', () => {
     const { view, made } = make(true);
     view.apply(at(800), 0, 1);

@@ -120,7 +120,7 @@ sites through `onArcadeCast`, a no-op in Classic); the Classic lines run
 unchanged behind `!isArcade`. The cast sites and movement ask `canAct` (Classic: not frozen; Arcade: also not
 stunned or block-stunned, not casting a super, in the fight phase, not dashing or in dash recovery and not holding
 `Cmd.guard`), and Arcade movement applies knockback first and holds both axes at the walls. The
-`health` slot is `arcadeSuper` (`arcade/super.ts`): `Cmd.super` spends a meter bar for a super (a 40-tick freeze, then
+`health` slot is `arcadeSuper` (`arcade/super.ts`): `Cmd.super` spends a meter bar for a super (a 16-tick freeze, then
 an `effect` entity whose hits go through `applyArcadeHit` as strength 3). Arcade aims 8 ways (`arcade/aim.ts`): movement
 stores the dir8 of the held input in the entity's `aim` slot next to the 4-way `dir` (the reels), and the projectile and
 melee cast sites read `castDir` (the plain `dir` in Classic); the super band keeps the 4-way `dir`. The Arcade input
@@ -133,7 +133,7 @@ holds every second tick through the same freeze gate (`clockHeld` in `sim/clock.
 clears the buffered presses. Arcade dashes (`arcade/dash.ts`): the `input` slot starts a dash on a pending `Cmd.dash`
 press or a double-tapped direction (recorded by the buffer), movement steps it (12 ticks at 3x speed), `isInvulnerable`
 covers its dash ticks 2..7 (an enemy projectile overlapping then is a perfect dodge in the projectile system), `canAct`
-waits out its recovery, and a dash within 10 ticks of the team's last confirmed hit cancels melee recovery. A melee Charge (`arcade/charge.ts`, FUN-DESIGN 2.17): the `input` slot starts it on a pending `Cmd.charge` (`chargeStarted`), movement steps it (12 ticks at 5x speed, at most 30 px a step, ending `blocked` at a wall or rock), and the `collision` slot ends it on contact (`arrived`, the 8-damage hit with 20 ticks of stun, 40 meter), at the last tick (`expired`) or on a stun (`interrupted`); `chargeEnded` carries the reason. A Run (`arcade/run.ts`, `run-move.ts`, FUN-DESIGN 2.29): the `input` slot starts it on a pending `Cmd.run` (`runStarted {away, until}`; ranged heroes run away, melee towards), `arcadeMove` calls `runTick` and steers by `runDirection` for 250 ticks, and `runEnded` carries the reason (expired, broken by a second press or a direction press, interrupted, tagged); the 350-tick cooldown counts from the end. Guard and
+waits out its recovery, and a dash within 10 ticks of the team's last confirmed hit cancels melee recovery. A melee Charge (`arcade/charge.ts`, FUN-DESIGN 2.17): the `input` slot starts it on a pending `Cmd.charge` (`chargeStarted`), movement steps it (12 ticks at 5x speed, at most 30 px a step, ending `blocked` at a wall or rock), and the `collision` slot ends it on contact (`arrived`, the 12-damage hit with 16 ticks of stun, 40 meter), at the last tick (`expired`) or on a stun (`interrupted`); `chargeEnded` carries the reason. A Run (`arcade/run.ts`, `run-move.ts`, FUN-DESIGN 2.29): the `input` slot starts it on a pending `Cmd.run` (`runStarted {away, until}`; ranged heroes run away, melee towards), `arcadeMove` calls `runTick` and steers by `runDirection` for 250 ticks, and `runEnded` carries the reason (expired, broken by a second press or a direction press, interrupted, tagged); the 350-tick cooldown counts from the end. Guard and
 parry (`arcade/guard.ts`): after the dash the `input` slot regenerates the guard meter and opens a parry window on a
 pending guard press (with a whiff lock); `applyArcadeHit` checks the window first (a parry: no damage, the projectile is
 reflected or the melee attacker stunned) and then `isGuarding` (chip damage, block-stun, guard meter drain and break);
@@ -147,7 +147,7 @@ and a weather swap draw 3 to 5 point-symmetric element patches into the world bl
 swap after its 30-tick telegraph, emits `patchEntered`/`patchLeft` and runs the water heal; `movement.ts` clamps non-earth
 heroes at rocks (`rockStop`) and applies the air speed, `projectile.ts` removes shots at rocks (`shotBlocked`), and
 `applyArcadeHit` applies the fire patch with the capped total (`capDamage`).
-Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/in-progress/stage-selection-hazards.md): one telegraphed
+Stage hazards (`arcade/hazard.ts`, end of the `traps` slot; ideas/done/stage-selection-hazards.md): one telegraphed
 hazard per stage, a 1 s warning (`hazardWarn`) then the strike (`hazardStrike`, `hazardHit` per fighter hit): fire a lava
 lane and earth a rockfall on a fighter (small per-mille damage, never a KO), water a tide and air a gust (a 1 px a tick
 drift, the gust 4 px on dashing or knocked-back fighters). `RenderArcade.hazard` carries it to the lazy `hazard-view` chunk.

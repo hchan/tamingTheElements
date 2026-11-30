@@ -1,0 +1,17 @@
+{
+  "_comment": "Nightly ranged-spacing gate bands (tools/ci/ranged-spacing-gates.ts). Calibrated to range-probe --seeds 4 (Arcade, AI level 3, all 24-hero pairings; deterministic) on SIM_VERSION 122: band = 90% of the measured median ranged-hit distance, floored to 5 px. Today's medians are 80-170 px, i.e. point-blank (ideas/in-progress/ranged-heroes-fight-at-melee-range.md); raise bands as the AI spacing work lands, with range:probe numbers in the commit.",
+  "minRangedHits": 50,
+  "minMedianRangedHitPx": {
+    "cyclonius": 100,
+    "ishimi": 70,
+    "lavax": 125,
+    "morblass": 150,
+    "sindarosa": 125,
+    "wispera": 85,
+    "quarrak": 100,
+    "hyalia": 75,
+    "glimmaw": 85,
+    "zephra": 105,
+    "umbrel": 70
+  }
+}

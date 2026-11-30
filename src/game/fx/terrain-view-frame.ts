@@ -1,10 +1,18 @@
 import type Phaser from 'phaser';
 import { EntityFlag, SimEventKind, type RenderArcade, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
-import type { StageBackdrop } from './terrain-stage';
-import { backdropImage, type TerrainParts } from './terrain-view-draw';
-import { BG_DEPTH, TAG_CALL_TICKS } from './terrain-view-consts';
-import { MAX_SPARKS, STAGE_ELEMENTS, badgeText, nextBackdropAlpha } from './terrain-fx';
+import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
+import { mountTileFloor, type TileFloor } from './terrain-floor';
+import { mountVoidFloor, type VoidFloor } from './void-floor';
+import { mountEarthLight, type EarthLight } from './earth-light';
+import { mountStageShade, type StageShade } from './stage-shade';
+import { coreDisplayWidth } from '../boot/viewport';
+import { mountAmbient } from './terrain-ambient';
+import { backdropImage, makeText, type TerrainParts } from './terrain-view-draw';
+import {
+  AMBIENT_DEPTH, ARENA_H, ARENA_W, BADGE_PX, BG_DEPTH, CHIP_DEPTH, FLOOR_DEPTH, FX_DEPTH, GLOW_DEPTH, HUD_DEPTH, LABEL_DEPTH, LABEL_PX, TAG_CALL_TICKS, TILES_DEPTH, type TerrainState,
+} from './terrain-view-consts';
+import { MAX_PATCHES, MAX_SPARKS, STAGE_ELEMENTS, badgeText, nextBackdropAlpha } from './terrain-fx';
 import { paintSparks } from './terrain-particle-paint';
 
 /** Pooled sparks: a ring of MAX_SPARKS slots, the oldest overwritten. */
@@ -126,4 +134,81 @@ export function hasVoidFighter(view: RenderView): boolean {
   let found = false;
   view.forEachCharacter((c) => { if (c.element === 'void') found = true; });
   return found;
+}
+
+/** The terrain view's Phaser objects, made on the first frame the Hud runs. */
+export function makeTerrainParts(arena: Phaser.Scene, hud: Phaser.Scene): TerrainParts {
+  // Up to 1.3x on a phone (the weather badge's boost), so the words stay near 8 CSS px.
+  const boost = Math.min(1.3, Math.max(1, 900 / (coreDisplayWidth(hud) || 900)));
+  return {
+    bg: undefined,
+    next: undefined,
+    glow: arena.add.graphics().setDepth(GLOW_DEPTH),
+    floor: arena.add.graphics().setDepth(FLOOR_DEPTH),
+    fx: arena.add.graphics().setDepth(FX_DEPTH),
+    labels: Array.from({ length: MAX_PATCHES }, () => makeText(arena, Math.round(LABEL_PX * boost), 5).setOrigin(0.5, 1).setPadding(8, 2, 8, 3).setDepth(LABEL_DEPTH)),
+    chips: Array.from({ length: MAX_PATCHES }, () => arena.add.graphics().setDepth(CHIP_DEPTH).setVisible(false)),
+    plate: hud.add.graphics().setDepth(HUD_DEPTH),
+    badge: makeText(hud, Math.round(BADGE_PX * boost), 5).setOrigin(0, 0).setDepth(HUD_DEPTH),
+    ambient: mountAmbient(arena, hud, AMBIENT_DEPTH),
+  };
+}
+
+/** Destroys every Phaser object the parts hold. */
+export function destroyParts(parts: TerrainParts): void {
+  parts.ambient.destroy();
+  for (const o of [parts.bg, parts.next, parts.glow, parts.floor, parts.fx, parts.plate, parts.badge, ...parts.labels, ...parts.chips]) o?.destroy();
+}
+
+/** The test probe's chip and fighter-box lists (the chip arrays hold x, y, w, h per chip). */
+export function chipProbe(
+  chipBox: Float64Array, chipAlpha: Float64Array, chipSlot: Uint8Array, count: number, bodyBox: Float64Array, bodies: number,
+): Pick<TerrainState, 'chips' | 'bodies'> {
+  return {
+    chips: Array.from({ length: Math.max(0, count) }, (_, i) => ({ x: chipBox[i * 4] ?? 0, y: chipBox[i * 4 + 1] ?? 0, w: chipBox[i * 4 + 2] ?? 0, h: chipBox[i * 4 + 3] ?? 0, alpha: chipAlpha[i] ?? 0, slot: chipSlot[i] ?? 0 })),
+    bodies: Array.from({ length: bodies }, (_, b) => ({ x: bodyBox[b * 4] ?? 0, y: bodyBox[b * 4 + 1] ?? 0, w: bodyBox[b * 4 + 2] ?? 0, h: bodyBox[b * 4 + 3] ?? 0 })),
+  };
+}
+
+/** What the layers' per-frame update needs. */
+export interface LayerFrame {
+  scenery: number;
+  stage: number;
+  voidFight: boolean;
+  alpha: number;
+  /** View time in ms. */
+  ms: number;
+  reduced: boolean;
+  highContrast: boolean;
+  /** The camera's mid x. */
+  midX: number;
+  patches: readonly number[];
+  count: number;
+}
+
+/** The floor and stage layers under the patches: tile floor, void floor, crowd/stage art, earth light and the shade over them. */
+export interface TerrainLayers {
+  readonly stageArt: StageBackdrop;
+  readonly shade: StageShade;
+  update: (f: LayerFrame) => void;
+  destroy: () => void;
+}
+
+export function mountLayers(arena: Phaser.Scene, base: string, seed: number): TerrainLayers {
+  const tiles: TileFloor = mountTileFloor(arena, base, seed, TILES_DEPTH);
+  const voidFloor: VoidFloor = mountVoidFloor(arena, ARENA_W, ARENA_H, TILES_DEPTH);
+  const stageArt: StageBackdrop = mountStageBackdrop(arena, base);
+  const earthLight: EarthLight = mountEarthLight(arena);
+  const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H, TILES_DEPTH + 0.05);
+  return {
+    stageArt,
+    shade,
+    update: (f) => {
+      tiles.update(f.scenery, f.alpha, f.patches, f.count);
+      voidFloor.update(f.voidFight && f.stage > 0, f.alpha, f.ms, f.reduced);
+      earthLight.update(f.scenery, f.alpha, f.ms, f.reduced, f.highContrast);
+      stageArt.update(f.scenery, f.midX, f.ms, f.reduced);
+    },
+    destroy: () => { for (const o of [tiles, voidFloor, stageArt, earthLight, shade]) o.destroy(); },
+  };
 }

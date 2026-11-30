@@ -26,6 +26,18 @@ export const LOCOMOTION: Readonly<Record<string, LocomotionFlags>> = {
   pax: { wings: false, legs: true },
   treenoc: { wings: false, legs: true },
   vortigal: { wings: true, legs: false },
+  // roster24: the baked quadruped rigs walk on legs; hyalia (wyvern) and zephra (winged hoofed) also beat wings.
+  kindrel: { wings: false, legs: true },
+  brazgor: { wings: false, legs: true },
+  nykra: { wings: false, legs: true },
+  glimmaw: { wings: false, legs: true },
+  abyssor: { wings: false, legs: true },
+  quarrak: { wings: false, legs: true },
+  durrok: { wings: false, legs: true },
+  umbrel: { wings: false, legs: true },
+  hyalia: { wings: true, legs: true },
+  zephra: { wings: true, legs: true },
+  // ouroth is a limbless serpent: no entry (neither flag).
 };
 
 export function locomotionOf(sprite: string): LocomotionFlags {
@@ -209,4 +221,33 @@ export function applyBackGait(p: Pose, g: BackGait, amount: number, side: number
       p.alpha *= 1 - g.alphaDip * a;
       p.rot += side * g.lean * a;
   }
+}
+
+/**
+ * Foot-slide check (idea smoother-fighter-movement): the forward walk plays one frame per STRIDE_PX of ground covered, and a
+ * back gait one per `stridePx`. The ratio is how much faster (above 1: feet scrub the ground) or slower (below 1: feet skate)
+ * the backing cycle steps than the forward one for the same distance. 1 is a perfect match.
+ */
+export function gaitSlideRatio(sprite: string): number {
+  return STRIDE_PX / backGaitOf(sprite).stridePx;
+}
+
+/** Widest ratio a hero's back gait may have before its feet visibly slide (a unit test checks every hero against it). */
+export const SLIDE_RATIO_MAX = 1.4;
+export const SLIDE_RATIO_MIN = 0.85;
+
+/** Walked px per ms at which a stopped fighter's walk phase eases to the nearest cycle start (max 60 px, so about 150 ms). */
+export const SETTLE_PX_PER_MS = 0.4;
+
+/**
+ * Stop easing (idea smoother-fighter-movement): a walker that stops mid-stride used to snap its phase to 0 (a frame pop).
+ * Moves `phase` toward the nearest multiple of one full walk cycle (frame 0 of the row) by at most `SETTLE_PX_PER_MS * dt`,
+ * so the last strides finish before the idle pose. Reduced motion (or no time) snaps at once, as before. Pure, view only.
+ */
+export function settlePhase(phase: number, dt: number, reduced: boolean, cyclePx: number = WALK_FRAMES * STRIDE_PX): number {
+  if (reduced || cyclePx <= 0) return 0;
+  const target = Math.round(phase / cyclePx) * cyclePx;
+  const gap = target - phase;
+  const step = SETTLE_PX_PER_MS * Math.max(0, dt);
+  return Math.abs(gap) <= step ? target : phase + Math.sign(gap) * step;
 }

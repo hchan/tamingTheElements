@@ -1,0 +1,61 @@
+/* Training page (#training): the options panel and the held-keys display. Loaded with the lazy training chunk. */
+#menu .trainingPage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+#menu .trainingHint {
+  margin: 0;
+  opacity: 0.8;
+}
+#trainingPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(360px, 90vw);
+}
+#trainingPanel .trainingRow {
+  min-height: 48px;
+  padding: 8px 14px;
+  font: inherit;
+  color: inherit;
+  background: rgb(255 255 255 / 8%);
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 6px;
+  cursor: pointer;
+}
+#trainingPanel .trainingRow[aria-pressed='true'] {
+  border-color: #ffd84a;
+}
+#trainingPanel .trainingRow:focus-visible {
+  outline: 3px solid #ffd84a;
+  outline-offset: 2px;
+}
+#trainingInput {
+  width: min(360px, 90vw);
+  padding: 10px 14px;
+  text-align: center;
+  background: rgb(0 0 0 / 35%);
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 6px;
+}
+#trainingInput .trainingInputTitle {
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+#trainingInputKeys {
+  display: block;
+  min-height: 1.6em;
+  font-size: 1.3em;
+}
+#trainingInputKeys[data-empty='true'] {
+  opacity: 0.5;
+}
+
+/* Recent-commands history (the replay viewer's input display, mounted in the page flow instead of fixed to the screen). */
+#menu .trainingPage #inputDisplay {
+  position: static;
+  width: min(360px, 90vw);
+  padding: 0;
+}

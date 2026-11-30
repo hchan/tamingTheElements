@@ -92,6 +92,17 @@ describe('enhanceStage portrait consistency (idea-b66)', () => {
   });
 });
 
+describe('enhanceStage face backdrop (qa-r47-tour-card-portrait-art)', () => {
+  it('layers the painted portrait over the face element\'s painted tour tile', () => {
+    const c = card();
+    enhanceStage(c, { location: 'air', aiLevel: 'normal', opponents: ['wispera', 'fiara'] as CharacterId[] }, 2, 3, (id) => id, ['fiara'] as CharacterId[]);
+    for (const f of Array.from(c.querySelectorAll<HTMLElement>('.tsFace'))) {
+      const el = f.dataset['element'] ?? '';
+      expect(f.style.backgroundImage).toMatch(new RegExp(`Large\\.png.*assets/img/tour/${el}\\.webp`));
+    }
+  });
+});
+
 describe('enhanceStage for the Void boss (qa-r28)', () => {
   it('shows the painted portrait on the void plate, not the flat pixel strip', () => {
     const c = card();

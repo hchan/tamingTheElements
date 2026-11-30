@@ -1,12 +1,6 @@
 {
  "note": "Procedural in-project art (gen.py), art-director approved 2026-11-23; no third-party licence.",
  "loops": {
-  "cinderSpray": {
-   "strip": "tools/assets/loop-proc/strips/cinderSpray.png",
-   "stripSha256": "66b3f24407cf16a160261f6c96df7938f43bfc303c01acc595976e822f621d49",
-   "output": "public/assets/img/fx/loop/cinderSprayLoop.png",
-   "outputSha256": "3a06dab392eb179906da8cfbac4e753190507658e955cb14835a7fbf9ff9f4a9"
-  },
   "sporeBurst": {
    "strip": "tools/assets/loop-proc/strips/sporeBurst.png",
    "stripSha256": "a59d4229033155caddb25fe05f9ff515a951fcbb8bd015906d201885209b4767",

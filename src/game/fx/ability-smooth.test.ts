@@ -25,6 +25,13 @@ describe('SMOOTH_KIND', () => {
       expect(smoothKindForDef(idx)).toBe(SMOOTH_KIND[key]);
     }
   });
+  it('smooths every roster24 stationary melee ability as a shock (grow-in and fade only)', () => {
+    for (const key of ['emberBite', 'hoofCrash', 'kelpLash', 'forgeGore', 'abyssFlash', 'bristleStomp', 'scorchBreath', 'tentacleLash', 'talonRake']) {
+      const idx = ALL_ABILITIES.findIndex((d) => d.sprite === key);
+      expect(ALL_ABILITIES[idx]?.kind, key).toBe('melee');
+      expect(smoothKindForDef(idx), key).toBe('shock');
+    }
+  });
   it('returns undefined for unmapped or invalid indices', () => {
     expect(smoothKindForDef(-1)).toBeUndefined();
     expect(smoothKindForDef(Number.NaN)).toBeUndefined();

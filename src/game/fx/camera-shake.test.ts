@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { mountShakeScroll } from './camera-shake';
+import { readHitFx } from './fx-probe';
 
 type Fn = () => void;
 
@@ -43,5 +44,18 @@ describe('mountShakeScroll', () => {
     emit('postrender');
     expect(cam.scrollX).toBe(100);
     expect(cam.scrollY).toBe(50);
+  });
+
+  it('reports the applied offset to the test probe, and 0 once the shake ends', () => {
+    const { scene, fx, emit } = fake();
+    mountShakeScroll(scene);
+    expect(readHitFx(scene)).toMatchObject({ shakeX: 0, shakeY: 0 });
+    emit('prerender');
+    emit('postrender');
+    expect(readHitFx(scene)).toMatchObject({ shakeX: 3, shakeY: -2 });
+    fx.isRunning = false;
+    emit('prerender');
+    emit('postrender');
+    expect(readHitFx(scene)).toMatchObject({ shakeX: 0, shakeY: 0 });
   });
 });

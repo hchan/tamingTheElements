@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-11
+sim: no (rig/bake, tools/assets/rig-gen) | size: large | blocked-by: none (standing backlog; roster24 art approval for the 12 new)
 ---
 
 # Remaining hero rigs

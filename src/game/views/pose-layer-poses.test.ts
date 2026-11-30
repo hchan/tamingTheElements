@@ -232,3 +232,47 @@ describe('ability VFX (Arcade only)', () => {
     expect(h.layer.state.fx).toBe(0);
   });
 });
+
+describe('Attacker nudge on a landed hit (qa-r39 item 5)', () => {
+  const hit = { tick: 1, sourceId: 1, kind: SimEventKind.hitConfirmed, seq: 0, target: 2, attacker: 1, strength: 2 } as unknown as SimEvent;
+  const run = (reduced: boolean, landed: boolean): { dx: number; dsx: number } => {
+    const h = harness({ arcade: true, vx: 0, foeX: 600, reduced });
+    for (let i = 0; i < 30; i++) h.step(16);
+    const x0 = h.img.x;
+    const sx0 = h.img.scaleX;
+    if (landed) h.consume([hit]);
+    let dx = 0;
+    let dsx = 0;
+    for (let i = 0; i < 4; i++) {
+      h.step(16);
+      if (Math.abs(h.img.x - x0) > Math.abs(dx)) dx = h.img.x - x0;
+      if (Math.abs(h.img.scaleX - sx0) > Math.abs(dsx)) dsx = h.img.scaleX - sx0;
+    }
+    return { dx, dsx };
+  };
+
+  it('pushes the attacker toward the foe by up to 4 px with a 6 % stretch, and settles after 120 ms', () => {
+    const base = run(false, false);
+    const hit1 = run(false, true);
+    expect(hit1.dx - base.dx).toBeGreaterThan(1);
+    expect(hit1.dx - base.dx).toBeLessThanOrEqual(4.01);
+    expect(hit1.dsx - base.dsx).toBeGreaterThan(0.02);
+    expect(hit1.dsx - base.dsx).toBeLessThanOrEqual(0.0601);
+    const settled = (landed: boolean): number => {
+      const h = harness({ arcade: true, vx: 0, foeX: 600 });
+      for (let i = 0; i < 30; i++) h.step(16);
+      if (landed) h.consume([hit]);
+      for (let i = 0; i < 12; i++) h.step(16);
+      return h.img.x;
+    };
+    // The hit-stop shifts the idle bob phase a hair; the 4 px push itself is gone.
+    expect(Math.abs(settled(true) - settled(false))).toBeLessThan(0.5);
+  });
+
+  it('is off under reduced motion', () => {
+    const base = run(true, false);
+    const r = run(true, true);
+    expect(r.dx).toBeCloseTo(base.dx, 5);
+    expect(r.dsx).toBeCloseTo(base.dsx, 5);
+  });
+});

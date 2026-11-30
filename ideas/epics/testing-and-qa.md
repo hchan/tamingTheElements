@@ -14,10 +14,10 @@ QA evaluator rounds (scorecards and findings), recheck notes and verification to
 
 Member ideas, in suggested priority order (work them as separate small work packages):
 
-- [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md): Firefox cross-browser golden replay cannot launch on this Mac. pnpm test:browser (docs/DETERMINISM.md, cross-browser goldens):
+- [verify-firefox-playwright-launch-macos](../done/verify-firefox-playwright-launch-macos.md): Firefox cross-browser golden replay cannot launch on this Mac. pnpm test:browser (docs/DETERMINISM.md, cross-browser goldens):
 - [verify-itch-size-budget](../done/verify-itch-size-budget.md): build:itch fails the total size budget, so e2e:itch cannot run. At main 8c969b3f pnpm build:itch ends with FAIL 74379796 bytes exceeds total budget 41943040 (itch site 70.93 MiB), so no zip is made and pnpm e2e:itc
 - [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md): QA r36: r35 fix re-check. - PAX/TAG call no longer covers fighters or damage numbers:
-- [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md), [terrain-chip-placement](../brainstorm/terrain-chip-placement.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
+- [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md), [terrain-chip-placement](../done/terrain-chip-placement.md): QA r38 smaller desktop findings (1280x720). - Terrain chips: the r37 collision with TAG! / SINDAROSA IN! is fixed (chips hid under the call in tag-0..2 frames).
 
 QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the open items):
 
@@ -31,7 +31,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r82-scorecard](../done/qa-r82-scorecard.md)
 - [qa-r82-findings](../done/qa-r82-findings.md)
 - [qa-r81-scorecard](../done/qa-r81-scorecard.md)
-- [qa-r81-findings](../brainstorm/qa-r81-findings.md)
+- [qa-r81-findings](../done/qa-r81-findings.md)
 - [qa-r80-scorecard](../done/qa-r80-scorecard.md)
 - [qa-r80-findings](../done/qa-r80-findings.md)
 - [qa-r79-scorecard](../done/qa-r79-scorecard.md)
@@ -48,7 +48,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r73-scorecard](../done/qa-r73-scorecard.md)
 - [qa-r73-findings](../done/qa-r73-findings.md)
 - [qa-r73-super-name-fade-air-contrast](../done/qa-r73-super-name-fade-air-contrast.md)
-- [qa-r73-treenoc-earth-intro-ghosted](../brainstorm/qa-r73-treenoc-earth-intro-ghosted.md)
+- [qa-r73-treenoc-earth-intro-ghosted](../done/qa-r73-treenoc-earth-intro-ghosted.md)
 - [qa-r72-scorecard](../done/qa-r72-scorecard.md)
 - [qa-r72-findings](../done/qa-r72-findings.md)
 - [qa-r71-scorecard](../done/qa-r71-scorecard.md)
@@ -103,7 +103,7 @@ QA evaluator rounds (kept unchanged; newest first, the latest rounds hold the op
 - [qa-r47-findings](../done/qa-r47-findings.md)
 - [qa-r46-scorecard](../done/qa-r46-scorecard.md)
 - [qa-r46-findings](../done/qa-r46-findings.md)
-- [qa-r46-leftover-halo-1920-reduced-motion](../in-progress/qa-r46-leftover-halo-1920-reduced-motion.md): QA r46 leftovers: Wispera/Rokcore halo (art), 1920x1080 picker screenshot, reduced-motion hit check.
+- [qa-r46-leftover-halo-1920-reduced-motion](../done/qa-r46-leftover-halo-1920-reduced-motion.md): QA r46 leftovers: Wispera/Rokcore halo (art), 1920x1080 picker screenshot, reduced-motion hit check.
 - [qa-r45-scorecard](../done/qa-r45-scorecard.md)
 - [qa-r45-findings](../done/qa-r45-findings.md)
 - [qa-r44-scorecard](../done/qa-r44-scorecard.md)
@@ -207,7 +207,7 @@ Rounds r86 to r99 are history: their open items were fixed or repeated in r100 t
 
 ### TQ-1 Verification gaps
 
-- Members: [verify-firefox-playwright-launch-macos](../brainstorm/verify-firefox-playwright-launch-macos.md), [verify-itch-size-budget](../done/verify-itch-size-budget.md), [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md), [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md)
+- Members: [verify-firefox-playwright-launch-macos](../done/verify-firefox-playwright-launch-macos.md), [verify-itch-size-budget](../done/verify-itch-size-budget.md), [qa-r36-r35-recheck](../done/qa-r36-r35-recheck.md), [qa-r38-desktop-notes](../done/qa-r38-desktop-notes.md)
 - Size: S
 - Shared files: tools/ci/size-budget.json, playwright.config.ts, tools/itch/*
 - Flags: PC-offloadable (Firefox and WebKit run on the PC), needs browser

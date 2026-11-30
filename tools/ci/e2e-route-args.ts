@@ -17,12 +17,17 @@ export interface Parsed {
   jobs: boolean;
   status: boolean;
   fallback?: Policy;
+  pcOnly?: boolean;
   rest: string[];
 }
 export type Env = Readonly<Record<string, string | undefined>>;
 
 const KINDS: readonly Kind[] = ['run', 'smoke', 'pages', 'itch', 'flake'];
 export class UsageError extends Error {}
+/** A `file.spec.ts:LINE` filter: the router cannot count it, so it is refused up front (exit LINE_FILTER_EXIT). */
+export class LineFilterError extends UsageError {}
+export const LINE_FILTER_EXIT = 98;
+const LINE_FILTER = /\.(spec|test)\.[cm]?[jt]sx?:\d+(:\d+)?$/;
 
 /** Parse router flags (exact tokens); everything else, minus bare `--`, belongs to Playwright. */
 export function parseArgs(argv: readonly string[]): Parsed {
@@ -43,6 +48,7 @@ export function parseArgs(argv: readonly string[]): Parsed {
       p.mode = mode;
     } else if (a === '--smoke') p.kind = 'smoke';
     else if (a === '--full') p.full = true;
+    else if (a === '--pc-only') p.pcOnly = true;
     else if (a === '--pc-detach') p.detach = true;
     else if (a === '--pc-jobs') p.jobs = true;
     else if (a === '--pc-status') p.status = true;
@@ -62,7 +68,10 @@ export function parseArgs(argv: readonly string[]): Parsed {
       const n = Number.parseInt(val(i++, a), 10);
       if (!Number.isInteger(n) || n < 1) throw new UsageError('--workers needs a positive integer');
       p.workers = n;
-    } else p.rest.push(a);
+    } else {
+      if (LINE_FILTER.test(a)) throw new LineFilterError(`spec path ${a} has a :LINE suffix, which the router cannot count; pass the whole spec file or use -g <title> (exit ${String(LINE_FILTER_EXIT)})`);
+      p.rest.push(a);
+    }
   }
   return p;
 }

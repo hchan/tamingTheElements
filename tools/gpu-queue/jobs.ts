@@ -91,14 +91,17 @@ async function wait(c: Ctx, f: Flags): Promise<number> {
   const id = needId(f.pos[0]);
   const poll = Number(c.env['TTE_JOBS_POLL_MS'] ?? 5000);
   let offset = 0;
-  let fails = 0;
+  const budget = Number(c.env['TTE_JOBS_UNREACHABLE_MS'] ?? 15 * 60_000); // outage budget: covers a Mac wake and a PC reboot
+  let downSince = 0;
   for (;;) {
     let r: Reply;
     try {
       r = await ask(c, ['log', id, '--offset', String(offset)]);
-      fails = 0;
+      downSince = 0;
     } catch (e) {
-      if (!(e instanceof CtlError) || e.code !== EXIT.unreachable || ++fails > 10) throw e;
+      if (!(e instanceof CtlError) || e.code !== EXIT.unreachable) throw e;
+      downSince ||= Date.now();
+      if (Date.now() - downSince > budget) throw e;
       await new Promise((res) => setTimeout(res, poll));
       continue;
     }

@@ -46,6 +46,15 @@ describe('quick match screen', () => {
     r.unmounts.forEach((u) => { u(); });
   });
 
+  it('the screen shows a Chat setting that saves the choice', () => {
+    const r = rig();
+    const n = r.mount();
+    const sel = n.querySelector<HTMLSelectElement>('#quickChatMode');
+    expect(sel).not.toBeNull();
+    expect(sel?.value).toBe('everyone');
+    r.unmounts.forEach((u) => { u(); });
+  });
+
   it('Find connects and queues; Cancel leaves the queue and closes', async () => {
     const r = rig();
     const n = r.mount();
@@ -117,6 +126,7 @@ describe('quick match screen', () => {
     const page = a.matches('.onlineQuick') ? a : (a.querySelector('.onlineQuick') as HTMLElement);
     const icon = q(a, 'quickMenu') as HTMLButtonElement;
     expect(icon.hidden).toBe(false);
+    expect(page.querySelector('.onlineIntro')?.hasAttribute('hidden')).toBe(true); // nothing above the arena
     expect(page.classList.contains('panelOpen')).toBe(false);
     icon.click();
     expect(page.classList.contains('panelOpen')).toBe(true);

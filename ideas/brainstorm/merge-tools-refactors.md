@@ -20,3 +20,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 ## Next step
 - tools14, tools4: merge via merge:queue (already queued; gate.ts is a risk-adjacent CI file, run gate:commit first).
 - tools7: enqueue, then merge via merge:queue.
+
+Progress (2026-11-28): not yet merged, still ahead of main: wt-long-tools4(1) wt-long-tools7(1).

@@ -12,7 +12,7 @@ import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
 import { integrateMain, type LandDeps } from './nightly-fix-land';
 import {
-  canStartRound, capTimeout, childFailed, claudeEnv, LOCK_STALE_MS, localDay, noPushEnv, parseNulList, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
+  canStartRound, capTimeout, childFailed, claudeEnv, LOCK_STALE_MS, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
 } from './nightly-fix-logic';
 import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
@@ -128,6 +128,10 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     const stop = spendStop(readSpent(d.statusDir, localDay(now)), rm.rounds);
     if (stop) return save(rm.rounds >= MAX_ROUNDS ? 'needs-human' : 'stopped', stop);
     if (!canStartRound(startMs, now)) return save('stopped', 'too close to 22:00 to start a round');
+    // Same auth preflight as the nightly fix job: fail once with a clear blocker before a round is counted or a worktree made.
+    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), 120_000);
+    const blocker = preflightBlocker(pf);
+    if (blocker) return save('stopped', blocker);
     return fixRound(d, { rm, T, fixable, startMs, wt, git, save, step: step.reason });
   } finally {
     release();

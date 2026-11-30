@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { buildReport, formatReport, parseSamples, percentile } from '../../tools/ci/always5-metrics';
+import { buildReport, formatReport, parseLaunchRows, parseSamples, percentile, summarizeLaunchDeltas } from '../../tools/ci/always5-metrics';
+
+describe('launch load delta', () => {
+  const row = (b: number, a: number): string => JSON.stringify({ launchAt: '2026-11-28T10:00:00.000Z', load1Before: b, load1After2min: a });
+  it('summarizes per-launch deltas and refuses a cap change below MIN_LAUNCH_ROWS', () => {
+    expect(summarizeLaunchDeltas(parseLaunchRows(`${row(2, 5)}\nbad\n${row(3, 4)}\n`))).toMatchObject({ n: 2, maxDelta: 3, enough: false });
+    const rows = [1, 2, 3, 4, 5].map((i) => row(i, i + 2)).join('\n');
+    expect(summarizeLaunchDeltas(parseLaunchRows(rows))).toEqual({ n: 5, medianDelta: 2, maxDelta: 2, enough: true });
+  });
+});
 
 const line = (load1: number, mainRed = false): string => JSON.stringify({ t: '2026-11-27T10:00:00.000Z', load1, worktrees: 3, mainRed });
 

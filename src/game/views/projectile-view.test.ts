@@ -31,6 +31,23 @@ describe('ProjectileView melee placement', () => {
   });
 });
 
+describe('ProjectileView procedural melee', () => {
+  it('keeps the sprite hidden for talonRake and hoofCrash melee boxes, but not for other sprites', () => {
+    const imgs: FakeImage[] = [];
+    const vis: boolean[] = [];
+    const scene = { add: { image: () => { const i = fakeImage(); i.setVisible = (v: boolean) => { vis.push(v); return i; }; imgs.push(i); return i; } } } as unknown as Phaser.Scene;
+    const view = new ProjectileView(scene);
+    for (const sprite of ['talonRake', 'hoofCrash']) {
+      vis.length = 0;
+      view.apply({ id: 1, team: 0, sprite, dir: 0, x: 10, y: 10, px: 0, py: 0, w: 60, h: 40 }, 1, true);
+      expect(vis.includes(true)).toBe(false);
+    }
+    vis.length = 0;
+    view.apply({ id: 2, team: 0, sprite: 'no-such-sprite', dir: 0, x: 10, y: 10, px: 0, py: 0, w: 60, h: 40 }, 1, true);
+    expect(vis.includes(true)).toBe(true);
+  });
+});
+
 describe('ProjectileView alpha', () => {
   it('resets image and glow alpha every frame, so a pose-layer ease-in cannot dim a pooled bolt for good', () => {
     const imgs: FakeImage[] = [];

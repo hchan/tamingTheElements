@@ -82,6 +82,23 @@ test('a stun of 40 or more ticks gives a look (Tornado: gust bands)', async ({ p
   await page.evaluate(`window.__TTE__.settled()`);
 });
 
+test('a Tornado hit with the cc flag gives the dazed body look (motes, not the generic reel)', async ({ page }) => {
+  const errors = collectErrors(page);
+  await arcade(page, 'cyclonius', 'pax');
+  await place(page, 300, 520);
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
+  let dazed = 0;
+  for (let i = 0; i < 90 && dazed === 0; i++) {
+    await page.evaluate(`window.__TTE__.arena.step(1)`);
+    const p = await probe(page);
+    dazed = p.heroes.filter((h) => h.kind === 'dazed' && h.parts > 0).length;
+  }
+  expect(dazed).toBeGreaterThan(0);
+  await shot(page, 'dazed');
+  expect(errors).toEqual([]);
+  await page.evaluate(`window.__TTE__.settled()`);
+});
+
 test('a Classic Tornado hit cracks when the freeze lets go', async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto('/?ff=arenaDemo&manual=1&seed=7&p1=cyclonius');

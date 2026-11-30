@@ -1,22 +1,22 @@
 import type Phaser from 'phaser';
 import { cameraSpan, publishAvoid } from './terrain-view-util';
-import { RoundPhase, type RenderView, type SimEvent } from '@core/index';
+import { EntityFlag, RoundPhase, type RenderCharacter, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
-import { mountStageBackdrop, type StageBackdrop } from './terrain-stage';
-import { createChipSet, destroyParts, chipProbe, fadeChips, layoutLabels, makeTerrainParts, refreshChips } from './terrain-view-chipset';
-import { drawBadgeArt, drawFloorArt, type TerrainParts } from './terrain-view-draw';
-import { addSpark, createHeroFinder, createSparkPool, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, scanEvents, type EventClocks } from './terrain-view-frame';
+import {
+  addSpark, chipProbe, createHeroFinder, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
+} from './terrain-view-frame';
+import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
+import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
+import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
 import { paintParticles } from './terrain-particle-paint';
 import {
-  ARENA_H, ARENA_W, CHIP_DEPTH, LABEL_DEPTH, TILES_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
+  ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
+  LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
-import { mountTileFloor, type TileFloor } from './terrain-floor';
-import { mountVoidFloor, type VoidFloor } from './void-floor';
-import { mountEarthLight, type EarthLight } from './earth-light';
-import { mountStageShade, type StageShade } from './stage-shade';
+import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
 import {
-  MAX_PATCHES, TICK_MS,
-  TerrainFx, glowAlpha, patchAlpha, progress, type Particle,
+  MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
+  TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
 } from './terrain-fx';
 
 /**
@@ -44,6 +44,129 @@ export function terrainState(arena: Phaser.Scene): TerrainState | undefined {
   return states.get(arena)?.();
 }
 
+/** The drawn fighters' padded boxes (16 at most), rebuilt each frame; the chips keep clear of them. Preallocated. */
+function createBodyTracker(): { box: Float64Array; reset: () => void; count: () => number; collect: (c: RenderCharacter) => void; meets: (l: number, t: number, w: number, h: number) => boolean } {
+  const BODY_PAD = 8;
+  const MAX_BODIES = 16;
+  const box = new Float64Array(MAX_BODIES * 4);
+  let bodies = 0;
+  const scratch: Box = { x: 0, y: 0, w: 0, h: 0 };
+  return {
+    box,
+    reset: (): void => { bodies = 0; },
+    count: (): number => bodies,
+    collect: (c: RenderCharacter): void => {
+      if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0 || bodies >= MAX_BODIES) return;
+      const b = visualBox(c.x, c.y, c.w, c.h, arcadeHeroScale(c.h), scratch, ARENA_W);
+      box[bodies * 4] = b.x - BODY_PAD;
+      box[bodies * 4 + 1] = b.y - BODY_PAD;
+      box[bodies * 4 + 2] = b.w + BODY_PAD * 2;
+      box[bodies * 4 + 3] = b.h + BODY_PAD * 2;
+      bodies++;
+    },
+    /** True when the chip rect (left, top, w, h) meets any drawn fighter box. */
+    meets: (l: number, t: number, w: number, h: number): boolean => {
+      for (let b = 0; b < bodies; b++) {
+        const bx = box[b * 4] ?? 0;
+        const by = box[b * 4 + 1] ?? 0;
+        if (l < bx + (box[b * 4 + 2] ?? 0) && l + w > bx && t < by + (box[b * 4 + 3] ?? 0) && t + h > by) return true;
+      }
+      return false;
+    },
+  };
+}
+
+/** Marks every chip a (live) fighter stands over or beside, so it fades out of their way. */
+function markNear(c: RenderCharacter, chipBox: Float64Array, chipNear: Uint8Array): void {
+  if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) !== 0) return;
+  for (let i = 0; i < MAX_PATCHES; i++) {
+    const x = chipBox[i * 4] ?? 0;
+    const y = chipBox[i * 4 + 1] ?? 0;
+    if (c.x < x + (chipBox[i * 4 + 2] ?? 0) + 72 && c.x + c.w > x - 72 && c.y < y + (chipBox[i * 4 + 3] ?? 0) + 24 && c.y + c.h > y - 24) chipNear[i] = 1;
+  }
+}
+
+/** Sets each patch's word and chip (slots, box, art) when the layout changes; returns the index of the one patch whose chip shows. */
+function layoutChipLabels(
+  p: TerrainParts, stage: number, count: number, rects: readonly number[], highContrast: boolean, a: ChipArrays, labels: string[],
+): number {
+  labels.length = 0;
+  const owner = chipOwner(rects, count, ARENA_W / 2);
+  const word = PATCH_WORDS[stage - 1] ?? '';
+  for (let i = 0; i < MAX_PATCHES; i++) {
+    const t = p.labels[i];
+    if (!t) continue;
+    if (i >= count) {
+      t.setVisible(false);
+      continue;
+    }
+    labels.push(word);
+    if (t.text !== word) t.setText(word);
+    const cx = (rects[i * 4] ?? 0) + (rects[i * 4 + 2] ?? 0) / 2;
+    // Chips sit out toward the nearer horizontal edge of the field (above the patch in the top half, below it in the bottom half), clear of the fighters' row.
+    const top = rects[i * 4 + 1] ?? 0;
+    const rh = rects[i * 4 + 3] ?? 0;
+    const lower = top + rh / 2 > FIELD_MID_Y;
+    const above = Math.max(FIELD_TOP_Y, Math.min(FIELD_BOTTOM_Y, top - CHIP_GAP));
+    const below = Math.max(FIELD_TOP_Y, Math.min(FIELD_BOTTOM_Y, top + rh + t.height + CHIP_GAP));
+    const cy = lower ? below : above;
+    a.chipCx[i] = cx;
+    a.chipPatchL[i] = rects[i * 4] ?? 0;
+    a.chipPatchR[i] = (rects[i * 4] ?? 0) + (rects[i * 4 + 2] ?? 0);
+    a.chipYBase[i] = cy;
+    a.chipYAlt[i] = lower ? above : below;
+    a.chipSlot[i] = 0;
+    a.chipClear[i] = 0;
+    a.chipX[i] = Number.NaN;
+    t.setColor(highContrast ? hex(0xffffff) : LABEL_COLOR).setPosition(cx, cy);
+    // The plate grows to hold the element icon at its left; the label's origin shifts it right and up so it still sits at the chip's position.
+    const lay = chipLayout(t.width, t.height);
+    t.setOrigin(0.5 - lay.textDx / t.width, 1 + lay.textLift / t.height);
+    paintChip(p.chips[i], stage, lay.w, lay.h, PATCH_COLORS[stage - 1] ?? 0xffffff, i, highContrast, cx, cy);
+    const g = p.chips[i];
+    if (g) icon(g, stage, lay.iconDx, -lay.h / 2);
+    a.chipBox[i * 4] = cx - lay.w / 2;
+    a.chipBox[i * 4 + 1] = cy - lay.h;
+    a.chipBox[i * 4 + 2] = lay.w;
+    a.chipBox[i * 4 + 3] = lay.h;
+  }
+  return owner;
+}
+
+/** Per frame: collects the drawn fighters' boxes, lays the chips out clear of them and marks the chips a fighter stands over. */
+function refreshChips(
+  view: RenderView, p: TerrainParts, count: number, a: ChipArrays, chipNear: Uint8Array, bodies: ReturnType<typeof createBodyTracker>, viewRect: { x: number; w: number },
+): void {
+  bodies.reset();
+  view.forEachCharacter(bodies.collect);
+  placeChipsIn(a, p, count, viewRect, bodies.meets);
+  chipNear.fill(0);
+  view.forEachCharacter((c) => { markNear(c, a.chipBox, chipNear); });
+  for (let i = 0; i < count; i++) if (bodies.meets(a.chipBox[i * 4] ?? 0, a.chipBox[i * 4 + 1] ?? 0, a.chipBox[i * 4 + 2] ?? 0, a.chipBox[i * 4 + 3] ?? 0)) chipNear[i] = 1;
+}
+
+interface ChipFadeIn {
+  p: TerrainParts; count: number; stage: number; hint: number; ease: number; bannerUp: boolean; cut: boolean; owner: number; alpha: number;
+  near: Uint8Array; shown: Uint8Array; fade: Float64Array; out: Float64Array;
+}
+
+/** Per frame: shows the owner patch's word and chip, easing them toward faint while a fighter stands on or beside the chip. */
+function fadeChips(f: ChipFadeIn): void {
+  f.p.labels.forEach((t, i) => {
+    // Ease toward faint while a fighter stands on or beside the chip, back up when it leaves.
+    // Hidden under the ROUND / FIGHT! banners so the chip words never bleed through their letters.
+    const on = f.hint > 0 && f.stage !== 3 && i < f.count && i === f.owner && !f.bannerUp && !f.cut; // not under the super cut-in band (qa-r98)
+    // A chip that appears (round start, after a banner) with a fighter already on it starts faint instead of fading down in plain view.
+    if (on && !f.shown[i] && f.near[i]) f.fade[i] = 0.15;
+    f.shown[i] = on ? 1 : 0;
+    f.fade[i] = Math.max(0.15, Math.min(1, (f.fade[i] ?? 1) + (f.near[i] ? -f.ease / 64 : f.ease / 100)));
+    const a = f.alpha * f.hint * (f.fade[i] ?? 1);
+    f.out[i] = on ? a : 0;
+    t.setVisible(on).setAlpha(a);
+    f.p.chips[i]?.setVisible(on).setAlpha(a);
+  });
+}
+
 /**
  * Mounts the terrain view (Arena `arena`, HUD `hud`) for `view` and returns the event consumer the Arena feeds every
  * tick. `say` is the Arena's throttled live region; `prefs` the accessibility prefs (read on events and once a second).
@@ -61,11 +184,7 @@ export function mountTerrainView(
 ): (events: readonly SimEvent[]) => void {
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
-  const tiles: TileFloor = mountTileFloor(arena, base, seed, TILES_DEPTH);
-  const voidFloor: VoidFloor = mountVoidFloor(arena, ARENA_W, ARENA_H, TILES_DEPTH);
-  const stageArt: StageBackdrop = mountStageBackdrop(arena, base);
-  const earthLight: EarthLight = mountEarthLight(arena);
-  const shade: StageShade = mountStageShade(arena, ARENA_W, ARENA_H, TILES_DEPTH + 0.05);
+  const layers = mountLayers(arena, base, seed);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
@@ -76,6 +195,7 @@ export function mountTerrainView(
   let drawnTick = tick;
   let sub = 0;
   const now = (): number => tick + sub / TICK_MS;
+
   const clocks: EventClocks = { fightBannerUntil: 0, tagCallUntil: 0, crowdTick: -1, crowdSeq: -1 };
   let landedAt = Number.NEGATIVE_INFINITY;
   let healAt = Number.NEGATIVE_INFINITY;
@@ -87,7 +207,19 @@ export function mountTerrainView(
   const pt: Particle = { x: 0, y: 0, len: 0, r: 0, a: 0 };
   const sparks = createSparkPool();
   const hero = createHeroFinder();
-  const chips = createChipSet();
+  // FLOOR-TAGS-1: each chip has a base slot and an alternate on the patch's other side (see createChipArrays).
+  const chipArrays = createChipArrays();
+  const { chipBox, chipSlot, chipFade } = chipArrays;
+  /** How many fighters stand over each chip now (the chip fades out of their way). */
+  const chipNear = new Uint8Array(MAX_PATCHES);
+  const viewRect = { x: 0, y: 0, w: ARENA_W, h: ARENA_H };
+  const bodyTrack = createBodyTracker();
+  const bodyBox = bodyTrack.box;
+  /** The one patch whose chip shows (the others' chips stay laid out but hidden; see chipOwner). */
+  let chipOwnerIdx = -1;
+  const chipAlpha = new Float64Array(MAX_PATCHES);
+  const chipShown = new Uint8Array(MAX_PATCHES);
+
   const made = (): TerrainParts => (parts ??= makeTerrainParts(arena, hud));
 
   const fx = new TerrainFx({
@@ -120,17 +252,14 @@ export function mountTerrainView(
     // The static art, only when the layout changed.
     if (layoutChanged(drawn, stage, count, ar.patches)) {
       drawFloorArt(p, stage, count, ar.patches, highContrast);
-      layoutLabels(chips, p, stage, count, ar.patches, highContrast, labels);
+      chipOwnerIdx = layoutChipLabels(p, stage, count, ar.patches, highContrast, chipArrays, labels);
     }
     drawBackdrops(arena, p, ar, stage, voidFight, reduced, drawn);
     // Fades are object alpha; the glow pulses on its own.
     drawn.alpha = patchAlpha(ar.swapLeft, clock - landedAt, reduced);
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
-    tiles.update(scenery, drawn.alpha);
-    voidFloor.update(voidFight && stage > 0, drawn.alpha, clock * TICK_MS, reduced);
-    earthLight.update(scenery, drawn.alpha, clock * TICK_MS, reduced, highContrast);
-    stageArt.update(scenery, arena.cameras.main.midPoint.x, clock * TICK_MS, reduced);
+    layers.update({ scenery, stage, voidFight, alpha: drawn.alpha, ms: clock * TICK_MS, reduced, highContrast, midX: arena.cameras.main.midPoint.x, patches: ar.patches, count });
     p.ambient.update(scenery, (clock * TICK_MS) / 1000, reduced, drawn.alpha);
     p.glow.setAlpha(drawn.glow);
     // The words on the floor are a first-encounter hint (the badge and Help keep naming the buff): shown for a few seconds the first
@@ -139,10 +268,11 @@ export function mountTerrainView(
     const bannerUp = ar.phase === RoundPhase.intro || tick < clocks.fightBannerUntil || tick < clocks.tagCallUntil;
     if (stage > 0 && !bannerUp && firstSeen[stage] === undefined) firstSeen[stage] = clock;
     const hint = stage > 0 ? labelHintAlpha(clock - (firstSeen[stage] ?? clock)) : 0;
-    cameraSpan(arena, chips.viewRect);
-    refreshChips(chips, view, p, count);
-    shade.update(scenery, drawn.alpha, highContrast, chips.bodyBox, chips.bodies);
-    fadeChips(chips, p, count, hint, bannerUp, hud.registry.get('tte.cut') === true, stage, drawn.alpha, Math.min(Math.max(delta, 0), 50));
+    const ease = Math.min(Math.max(delta, 0), 50);
+    cameraSpan(arena, viewRect);
+    refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
+    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count());
+    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: hud.registry.get('tte.cut') === true, owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
@@ -161,7 +291,7 @@ export function mountTerrainView(
     hud.events.off('shutdown', off).off('destroy', off);
     states.delete(arena);
     publishAvoid(hud, undefined);
-    for (const o of [tiles, voidFloor, stageArt, earthLight, shade]) o.destroy();
+    layers.destroy();
     if (parts) destroyParts(parts);
     parts = undefined;
   };
@@ -171,18 +301,14 @@ export function mountTerrainView(
     stage: Math.max(0, drawn.stage), patches: Math.max(0, drawn.count), rects: drawn.rects.slice(0, Math.max(0, drawn.count) * 4),
     labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks: sparks.count, backdrop: drawn.backdrop,
     nextBackdrop: drawn.nextBackdrop, badge: drawn.badge, chipDepth: CHIP_DEPTH, labelDepth: LABEL_DEPTH,
-    ...chipProbe(chips, drawn.count),
-    view: { x: chips.viewRect.x, y: 0, w: chips.viewRect.w, h: ARENA_H },
+    ...chipProbe(chipBox, chipAlpha, chipSlot, drawn.count, bodyBox, bodyTrack.count()),
+    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H },
   }));
   return (events) => {
     tick = view.tick;
     sub = 0;
-    if (tick % 50 === 0) {
-      const pr = prefs();
-      reduced = pr.reduceMotion;
-      highContrast = pr.highContrast;
-    }
+    if (tick % 50 === 0) ({ reduceMotion: reduced, highContrast } = prefs());
     fx.consume(events);
-    scanEvents(clocks, events, view.tick, stageArt, now() * TICK_MS);
+    scanEvents(clocks, events, view.tick, layers.stageArt, now() * TICK_MS);
   };
 }

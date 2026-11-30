@@ -38,7 +38,7 @@ export interface TutorialOverlay {
   setLesson(lesson: OverlayLesson | null, index: number, total: number): void;
   setRing(box: Box | null): void;
   /** Lessons finished: shows the closing card. */
-  showDone(message: string): void;
+  showDone(message: string, backLabel?: string): void;
 }
 
 export interface OverlayOptions {
@@ -106,12 +106,12 @@ export function tutorialOverlay(o: OverlayOptions): TutorialOverlay {
       ring.style.width = px(box.width);
       ring.style.height = px(box.height);
     },
-    showDone(message) {
+    showDone(message, backLabel = 'Back to Help') {
       card.hidden = false;
       step.textContent = 'Done';
       title.textContent = 'Practice complete';
       prompt.textContent = message;
-      skip.textContent = 'Back to Help';
+      skip.textContent = backLabel;
       ring.style.display = 'none';
     },
   };

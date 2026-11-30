@@ -1,9 +1,11 @@
-import { CHARACTER_TEXT, DEFAULT_SIM_FLAGS, SIM_VERSION, createMatch, getCharacter, type CharacterId } from '@core/index';
+import { getCharacter, type CharacterId } from '@core/index';
 import { el } from '../dom';
 import { abilitiesSpeech, abilityChips } from './hero-abilities';
 import { heroGrid, heroPanel, type HeroPanel } from './hero-panel';
 import * as model from './pick-model';
 import { create as createInput, type PickInputHandlers } from './pick-input';
+import { heroLife, raceLabel, shortName } from './roster-hero-info';
+import { nextCursor } from './roster-cursor';
 import { teamStack, type StackRow, type TeamStack, type TeamStackProps } from './team-stack';
 
 /**
@@ -12,40 +14,7 @@ import { teamStack, type StackRow, type TeamStack, type TeamStackProps } from '.
  * `pick-model.ts`, the keys and pads in `pick-input.ts`, the stack DOM in `team-stack.ts`.
  */
 
-const lifeCache = new Map<string, number>();
-
-/**
- * The life `id` starts an Arcade match with on a team of `size` (1 to 3): the sim's own max HP, read from a tick-0 world built
- * like `arcadeSetup` (Arcade on, difficulty 1, 0 XP), so the picker can never drift from the HUD. It depends only on the hero and
- * the roster length, so the team is `size` copies of the hero; cached per (hero, size).
- */
-export function heroLife(id: CharacterId, size: number): number {
-  const n = Math.min(3, Math.max(1, size));
-  const key = `${id}:${String(n)}`;
-  const hit = lifeCache.get(key);
-  if (hit !== undefined) return hit;
-  const hero = { character: id, xp: 0 };
-  const w = createMatch({
-    simVersion: SIM_VERSION,
-    seed: 1,
-    flags: { ...DEFAULT_SIM_FLAGS, rulesetArcade: true },
-    chapter: 1,
-    difficulty: 1,
-    p1: Array.from({ length: n }, () => hero),
-    p2: [hero],
-  });
-  const life = w.state.maxHp[0] ?? getCharacter(id).maxHealth;
-  lifeCache.set(key, life);
-  return life;
-}
-
-/** "Sindarosa (fire)": the element word, so the choice never depends on colour or art. */
-export function raceLabel(id: CharacterId): string {
-  return `${CHARACTER_TEXT.get(id)?.name ?? id} (${getCharacter(id).element})`;
-}
-
-/** Visible name of a hero ("Sindarosa"). */
-export const shortName = (id: string): string => CHARACTER_TEXT.get(id as CharacterId)?.name ?? id;
+export { heroLife, raceLabel, shortName };
 
 export type SideIx = 0 | 1;
 
@@ -59,6 +28,8 @@ export interface RosterOptions {
   readonly changed: () => void;
   /** Starts the match (the Fight! button or key). */
   readonly fight: () => void;
+  /** Versus: keep the hero panel hidden until the player's first own pick. */
+  panelAfterPick?: boolean;
   /** Random source for the Random key (tests inject a seeded one). */
   readonly rng?: () => number;
   /** DOM id of a stack row by select name (default `roster-<name>`; the tour keeps `tourSlotN`). */
@@ -204,6 +175,9 @@ function renderTiles(c: Ctx): void {
     }
     t.setAttribute('aria-pressed', String(any));
     t.classList.toggle('selectedGarrisonRow', any);
+    // The card whose hero the details panel shows is the one "current" card for assistive tech (hover and the cursor both move it).
+    if (c.focus === i) t.setAttribute('aria-current', 'true');
+    else t.removeAttribute('aria-current');
     t.classList.toggle('vsCursor1', c.cursor[0] === i);
     t.classList.toggle('vsCursor2', local && c.cursor[1] === i);
     const cur = t.querySelector<HTMLElement>('.vsCursors');
@@ -221,6 +195,8 @@ function refresh(c: Ctx): void {
   if (!isLocal(c) && c.aim === 1 && model.allMine(c.teams[1])) c.aim = 0;
   for (const s of SIDES) c.stacks[s].update(stackProps(c, s));
   renderTiles(c);
+  // The hero panel waits for the player's first own pick (suggested heroes do not count), so the screen has one primary action.
+  if (c.o.panelAfterPick === true) c.panel.node.hidden = !c.teams.some((t) => t.slots.some((x) => x?.mine === true));
   const shown = c.order[c.focus];
   const size = String(openOf(c, 0).length);
   // A Team-size change shows another life for the same hero, so it redraws too.
@@ -279,9 +255,7 @@ function rowClick(c: Ctx, s: SideIx, i: number): void {
 function moveCursor(c: Ctx, s: SideIx, dx: number, dy: number): void {
   const n = c.order.length;
   const cur = c.cursor[s];
-  let next = cur + dx + dy * c.columns();
-  if (dx !== 0) next = Math.max(0, Math.min(n - 1, next));
-  else if (next < 0 || next >= n) next = cur;
+  const next = nextCursor(cur, n, c.columns(), dx, dy);
   c.cursor[s] = next;
   c.focus = next;
   refresh(c);

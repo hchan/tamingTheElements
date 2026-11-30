@@ -21,6 +21,7 @@ import type { ArcadeHero, ArcadeResult } from './arcade-setup';
 import { downloadReplay } from './download';
 import { destroyGame, type GameHandle } from './game-handle';
 import { seedForStage } from './tour-match';
+import { canJoinIn, joinedPick, mountJoinIn } from './join-in-screen';
 
 /**
  * The `#arcade` route (FUN-DESIGN WP 11), loaded as its own chunk: picker -> battle -> results, all inside this one screen,
@@ -130,11 +131,14 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   /** Bumped on every view change, so a late Phaser import or match end from an old battle is ignored. */
   let epoch = 0;
   let offKeys: (() => void) | undefined;
+  let offJoin: (() => void) | undefined;
 
   const show = (next: HTMLElement): void => {
     epoch++;
     offKeys?.();
     offKeys = undefined;
+    offJoin?.();
+    offJoin = undefined;
     // Phaser removes its canvas a frame later; destroyGame drops the old battle node once it has.
     if (game) destroyGame(game, view);
     else view?.remove();
@@ -196,6 +200,15 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
       }),
     );
     if (view) loadResultFx(view, r);
+    // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
+    if (view && canJoinIn(r.pick)) {
+      const mine = epoch;
+      offJoin = mountJoinIn(view, ARCADE_RACES, raceLabel, (hero) => {
+        if (epoch !== mine) return;
+        lastPick = joinedPick(r.pick, hero);
+        startBattle();
+      });
+    }
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
     listenEscape((e) => {
@@ -203,7 +216,8 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     });
   };
 
-  function startBattle(): void {
+  /** `seed` is set only by join-in: the match restarts on the same seed with the human on the AI's side. */
+  function startBattle(seed?: number): void {
     const battle = el('div');
     battle.id = 'battle';
     show(battle);
@@ -219,8 +233,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     import('./arcade-setup')
       .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
         if (epoch !== mine) return;
+        // Inside the chain so a throwing clock reaches the error screen below.
+        const matchSeed = seed ?? (pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0);
         const buttons = touchButtons(pick.partner2 ? 3 : pick.partner ? 2 : 1, [pick.player, pick.partner, pick.partner2].filter((x) => x !== undefined).map(isMeleeRace));
-        const base: ArenaLaunch = arcadeLaunch(pick, pick.stage ? seedForStage(deps.flags.seed ?? deps.now() >>> 0, pick.stage) : deps.flags.seed ?? deps.now() >>> 0, {
+        const base: ArenaLaunch = arcadeLaunch(pick, matchSeed, {
           onView: (v) => { watchTouch(buttons, v); },
           cheats: tester.enabled,
           cc: deps.flags.cc,
@@ -238,6 +254,13 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
         battle.replaceChildren(host);
         game = createGame(host, launch);
         if (pick.local) host.append(keysHint());
+        if (canJoinIn(pick) && seed === undefined) {
+          offJoin = mountJoinIn(host, ARCADE_RACES, raceLabel, (hero) => {
+            if (epoch !== mine) return;
+            lastPick = joinedPick(pick, hero);
+            startBattle(matchSeed);
+          });
+        }
         const hint = firstRunPickArgs(pick.player, pick.partner, pick.partner2);
         const firstRun = firstRunHint(undefined, undefined, afterArenaCreate(game), hint.snag, hint.snagSlot, hint.hasPartner, hint.names);
         if (firstRun) host.append(firstRun);

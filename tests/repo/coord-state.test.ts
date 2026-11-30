@@ -1,9 +1,11 @@
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
+import { abandonedClaims, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -32,6 +34,27 @@ describe('coord-state', () => {
     expect(orphanRows(l, now)).toEqual([]);
     expect(orphanRows(l, now + 20 * 60_000)).toEqual(l);
   });
+  it('flags old claims with no live agent or a quiet one', () => {
+    const now = Date.parse('2026-11-27T10:30:00Z');
+    const c = (slug: string, since: number) => ({ slug, worktree: '/w', since });
+    const old = now - 20 * 60_000;
+    const live: LiveRow[] = [{ ...l[0] as LiveRow, idea: 'quiet.md', lastOutput: '2026-11-27T10:00:00Z' }, { ...l[0] as LiveRow, idea: 'busy.md', lastOutput: '2026-11-27T10:29:00Z' }];
+    const got = abandonedClaims([c('quiet', old), c('busy', old), c('ghost', old), c('fresh', now - 60_000)], live, now);
+    expect(got.map((g) => g.slug)).toEqual(['quiet', 'ghost']);
+  });
+  it('flags a sim claim past SIM_CLAIM_MAX_MS and exit 12 shows holder and age', () => {
+    const now = 10 * 3600_000;
+    const sim = (age: number) => ({ key: 'sim', slug: 'slowpoke', worktree: '/w', since: now - age });
+    expect(overtimeSimClaims([sim(SIM_CLAIM_MAX_MS - 1)], now)).toEqual([]);
+    const over = overtimeSimClaims([sim(SIM_CLAIM_MAX_MS + 60_000), { key: 'x.ts', slug: 'o', worktree: '/w', since: 0 }], now);
+    expect(over.map((o) => o.slug)).toEqual(['slowpoke']);
+    expect(over[0]?.reason).toContain('limit');
+    const v = lockVerdict({ slug: 'other', files: [], shared: [], sim: true }, new Map([['sim', sim(SIM_CLAIM_MAX_MS + 60_000)]]), now);
+    expect(v.code).toBe(EXIT_SIM_BUSY);
+    expect(v.busy).toContain('slowpoke');
+    expect(v.busy).toContain(claimAgeText(SIM_CLAIM_MAX_MS + 60_000));
+    expect(v.busy).toContain('over the');
+  });
   it('writes atomically (no tmp left) and shows all files plus the gate status', () => {
     const common = tmp();
     const dir = coordDir(common);
@@ -45,6 +68,7 @@ describe('coord-state', () => {
     expect(out).toContain('wt-a');
     expect(out).toContain('== ready.md ==\n(empty)');
     expect(out).toContain('== pc-gate-status ==\n(none)');
+    expect(out).toContain('== abandoned claims ==\n(none)');
   });
 });
 
@@ -64,5 +88,42 @@ describe('coord:show nightly line', () => {
     write(common, 'nightly-push-status.json', { schema: 1, sha, pushed: true, blockers: [] });
     expect(showCoord(common)).toContain(`pushed ${sha.slice(0, 7)} to origin/main`);
     expect(showCoord(tmp())).toContain('== nightly ==\n(no nightly status)');
+  });
+});
+
+describe('coord:show nightly line after a push', () => {
+  const wt = (): string => mkdtempSync(join(process.cwd(), '.scratch/stale-push-alarm-'));
+  it('says pushed since (status stale) when origin/main descends from the status sha', () => {
+    const repo = wt();
+    try {
+      const g = (...a: string[]): string => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' }).trim();
+      g('init', '-q', '-b', 'main');
+      g('commit', '-q', '--allow-empty', '-m', 'one');
+      const first = g('rev-parse', 'HEAD');
+      g('commit', '-q', '--allow-empty', '-m', 'two');
+      g('update-ref', 'refs/remotes/origin/main', 'HEAD');
+      const common = join(repo, '.git');
+      mkdirSync(join(common, 'tte-gate'), { recursive: true });
+      writeFileSync(join(common, 'tte-gate/nightly-status.json'), JSON.stringify({ ...pendingStatus(first, 'raw-1', '2020-01-01T00:00:00Z'), state: 'red', finishedAt: '2099-01-01T00:00:00Z', reason: '' }));
+      writeFileSync(join(common, 'tte-gate/nightly-fix-status.json'), JSON.stringify({ schema: 1, sha: first, state: 'unfixed', pushed: false, blockers: ['claude failed (exit 1)'] }));
+      const out = showCoord(common);
+      expect(out).toContain('pushed since');
+      expect(out).toContain('status stale');
+      expect(out).toContain('was red');
+      expect(out).not.toMatch(/== nightly ==\nNOT PUSHED/);
+    } finally { rmSync(repo, { recursive: true, force: true }); }
+  });
+});
+
+describe('flake block', () => {
+  const e = (runs: number, passes: number, lastRun: string) => ({ runs, passes, lastRun, p90Ms: 1 });
+  it('prints the three lowest pass rates in order', () => {
+    const out = flakeBlock({ 'a.spec.ts: x': e(10, 9, '2026-11-01T00:00:00Z'), 'b.spec.ts: x': e(10, 5, '2026-11-02T00:00:00Z'), 'c.spec.ts: x': e(4, 1, '2026-11-03T00:00:00Z'), 'd.spec.ts: x': e(10, 1, '2026-11-04T00:00:00Z') });
+    expect(out.split('\n')).toEqual(['d.spec.ts  1/10  2026-11-04', 'c.spec.ts  1/4  2026-11-03', 'b.spec.ts  5/10  2026-11-02']);
+  });
+  it('says no flake data for an empty or missing ledger', () => {
+    expect(flakeBlock({})).toBe('no flake data');
+    const d = tmp();
+    expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== flake ==\nno flake data');
   });
 });

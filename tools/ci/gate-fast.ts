@@ -6,8 +6,10 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { cpus } from 'node:os';
+import { cpus, loadavg } from 'node:os';
+import { realPcDeps, repoRoot, runOnPc, wantPc } from './gate-pc';
 import { execFileSync } from 'node:child_process';
+import { redBlock } from './gate-red';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -20,6 +22,12 @@ export function fastLintFiles(changed: readonly string[], exists: (p: string) =>
 /** The repo project holds pin tests that read files by path (docs, tools, assets, fixtures), which `--changed` cannot trace, so any change outside src/ runs it in full (owner, 2026-11-24). */
 export function repoNeedsFull(changed: readonly string[]): boolean {
   return changed.some((p) => !p.startsWith('src/'));
+}
+
+/** Pin tests of the ideas/ tree; run first (and by name) whenever a file under ideas/ changed, so a dangling link or a bad status line fails fast. */
+export const IDEAS_TESTS = ['tests/repo/ideas-links.test.ts', 'tests/repo/ideas-queue.test.ts'] as const;
+export function ideasChanged(changed: readonly string[]): boolean {
+  return changed.some((p) => p.startsWith('ideas/'));
 }
 
 /** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
@@ -50,6 +58,7 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
   else if (lint.length) parallel.push({ name: 'lint', args: ['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint] });
   parallel.push({ name: 'typecheck', args: ['typecheck'] }, { name: 'depcruise', args: ['depcruise'] });
   const chain: FastStep[] = [{ name: 'test:dom', args: ['exec', 'vitest', 'run', '--project', 'dom'] }];
+  if (ideasChanged(changed)) chain.push({ name: 'test:ideas', args: ['exec', 'vitest', 'run', '--project', 'repo', ...IDEAS_TESTS] });
   if (repoNeedsFull(changed)) {
     chain.push(
       { name: 'test:core', args: ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests'] },
@@ -78,6 +87,10 @@ async function main(): Promise<number> {
     console.log(hitLine('gate:fast', hit));
     return 0;
   }
+  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length)) {
+    const rc = await runOnPc(realPcDeps(repoRoot()));
+    if (rc !== undefined) return rc;
+  }
   const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
   const plan = planSteps(changed, base);
   const nocap = process.env['TTE_GATE_FAST_NOCAP'] === '1';
@@ -93,6 +106,7 @@ async function main(): Promise<number> {
   ]);
   const results = [...par, ...chain];
   let bad = 0;
+  process.stdout.write(redBlock(results.filter((r) => r.code !== 0)));
   for (const r of results) {
     if (r.code !== 0) {
       bad++;

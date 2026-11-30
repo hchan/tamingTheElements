@@ -1,5 +1,13 @@
 import type Phaser from 'phaser';
+import type { SheetsManifest } from '../assets/sheet-spec';
 import { MAX_DT_MS, type Pose } from './pose-math';
+
+declare global {
+  interface Window {
+    /** Dev and test builds: a sheets manifest that replaces the shipped one for the next match (e2e fixture). */
+    __TTE_SHEETS__?: SheetsManifest;
+  }
+}
 
 /** Character and projectile slots (entity ids are masked into them). */
 export const SLOTS = 64;

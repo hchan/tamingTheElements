@@ -140,7 +140,7 @@
 #arcadePick .vsAbility {
   /* Wraps inside the card (a long name like "Translucent Flame (Buff)" must not cross the border). */
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 #arcadePick .vsUnpicked .vsSlotName {
   font-weight: normal;
@@ -186,4 +186,10 @@
     linear-gradient(rgb(8 8 14 / 0.78), rgb(8 8 14 / 0.88)),
     var(--splash-bg) center / cover no-repeat;
   border-radius: 0.6em;
+}
+
+/* Density (menu audit 1280x720): the narrow side panels wrap the stats line instead of cutting it ("HP 270 · S..."). */
+#menu #arcadePick .teamStack .tsStats {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }

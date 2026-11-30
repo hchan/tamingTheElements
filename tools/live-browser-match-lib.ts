@@ -66,3 +66,17 @@ export function jumpStats(frames: readonly (readonly FrameSample[])[], overPx: n
   }
   return { frames: frames.length, rawMax, drawnMax, rawOver, drawnOver };
 }
+
+/** One once-a-second look at a page: the session status and sim tick from `__TTE__.net()` (null when there is no online session yet). */
+export type NetSample = { readonly status: string; readonly simTick: number } | null;
+
+/**
+ * One progress line per page per second: session status, the tick, and ticks stepped since the last sample, so a page that is slow to render
+ * (few ticks stepped while frames arrive) reads differently from a relay that sends nothing (status waiting, zero ticks). Never contains an address.
+ */
+export function tickLine(name: string, now: NetSample, prev: NetSample, dtMs: number): string {
+  if (now === null) return `${name} session: none (measurement)`;
+  const stepped = prev === null ? now.simTick : now.simTick - prev.simTick;
+  const perSec = dtMs > 0 ? Math.round((stepped * 1000) / dtMs) : 0;
+  return `${name} session ${now.status}: tick ${String(now.simTick)}, stepped ${String(stepped)} in ${String(Math.round(dtMs))} ms (${String(perSec)}/s) (measurement)`;
+}

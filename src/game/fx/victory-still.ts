@@ -1,3 +1,4 @@
+import { getPrefs } from '../platform/a11y/prefs';
 import { CHARACTERS, characterId, type Element } from '@core/index';
 import { cutinFlagOn, heroReleased } from './cutin-gate';
 import { ELEMENT_COLORS } from './element-colors';
@@ -114,5 +115,5 @@ export function applyVictoryFlash(root: HTMLElement, hero: string): void {
 export function showVictoryStill(root: HTMLElement, hero: string, won: boolean, search: string, devBuild: boolean, base: string): void {
   const url = victoryStillFor(hero, won, search, devBuild, base);
   if (url) applyVictoryStill(root, hero, url);
-  else if (victoryFlashFor(hero, won, search, devBuild, window.matchMedia('(prefers-reduced-motion: reduce)').matches)) applyVictoryFlash(root, hero);
+  else if (victoryFlashFor(hero, won, search, devBuild, getPrefs().reduceMotion)) applyVictoryFlash(root, hero);
 }

@@ -24,6 +24,13 @@ function loadCss(): void {
 export const portraitUrl = (id: CharacterId): string =>
   `url("${base()}assets/img/map/${encodeURIComponent(getCharacter(id).sprite)}Large.png")`;
 
+/**
+ * A Tour face: the painted portrait over the element's painted stage tile (assets/img/tour), instead of a flat tinted pool (QA r47 #10).
+ * Two background layers, portrait first, so the tile shows through the portrait's transparent edges (sizes in tour-select.css).
+ */
+export const faceBackground = (id: CharacterId): string =>
+  `${portraitUrl(id)}, url("${base()}assets/img/tour/${getCharacter(id).element}.webp")`;
+
 const pips = (kind: string, on: number, total: number): HTMLElement => {
   const s = el('span', `tsPips ${kind}`);
   s.setAttribute('aria-hidden', 'true');
@@ -55,7 +62,7 @@ export function enhanceStage(
     // One style for every face: the painted portrait (Large), never the 80 px baked strip scaled up (it looked blurry beside the painted ones).
     const img = el('span', 'tsFace heroFace tsPainted');
     img.dataset.element = getCharacter(id).element;
-    img.style.backgroundImage = portraitUrl(id);
+    img.style.backgroundImage = faceBackground(id);
     // The Void keeps its own violet swirl plate (tour-select.css `.tsVoid`).
     if (getCharacter(id).element === 'void') img.classList.add('tsVoid');
     fig.append(img, el('figcaption', undefined, label(id)));
@@ -69,7 +76,7 @@ export function enhanceStage(
       const fig = el('figure', i === 0 ? 'tsFoe tsMine tsLead' : 'tsFoe tsMine');
       const face = el('span', 'tsFace heroFace tsPainted');
       face.dataset.element = getCharacter(id).element;
-      face.style.backgroundImage = portraitUrl(id);
+      face.style.backgroundImage = faceBackground(id);
       fig.append(face, el('figcaption', undefined, label(id)));
       mine.append(fig);
     });

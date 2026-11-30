@@ -1,0 +1,15 @@
+{
+  "cinderSpray_loop_body": {
+    "approved": "loop_cinder_i2i_r1012_101021_d0.55_512x512.png",
+    "reviewer": "art-director",
+    "date": "2026-11-29",
+    "beats_shipped": true,
+    "conditions": "Approved for keying only: crop to bbox about x40-500,y140-370, luminance key, gamma/gain boost and 1px dilate/bloom so embers survive at 40-60px; tint cream/white specks toward ember orange. Crop and scale-up in the keying step is acceptable. Keep forward (right) direction; flicker by CPU jitter.",
+    "files": {
+      "loop_cinder_i2i_r1012_101021_d0.55_512x512.png": {"verdict": "APPROVE", "scores": {"gamer_appeal": 4, "element_identity": 4, "readability": 4, "painterly": 4, "artifacts": 4}, "overall": 4, "notes": "Best: dull orange flame-flake embers, trailing streaks at left imply rightward motion, no ring/face/person, clean black. Sparse and small, so crop and boost in keying."},
+      "loop_cinder_i2i_r1012_101021_d0.5_512x512.png": {"verdict": "REVISE", "scores": {"gamer_appeal": 3, "element_identity": 3, "readability": 3, "painterly": 4, "artifacts": 4}, "overall": 3, "notes": "Good ash flakes but too cream/white and dim; reads as paper shards, fewer embers. Usable only as a second ash layer after orange tint; not approved alone."},
+      "loop_cinder_i2i_r1012_101020_d0.55_512x512.png": {"verdict": "REVISE", "scores": {"gamer_appeal": 3, "element_identity": 3, "readability": 3, "painterly": 3, "artifacts": 2}, "overall": 3, "notes": "Grey smoke smear and bluish-white glints (glass-like) break the ember read. Would key as a grey streak."},
+      "loop_cinder_i2i_r1012_101020_d0.5_512x512.png": {"verdict": "REJECT", "scores": {"gamer_appeal": 2, "element_identity": 3, "readability": 2, "painterly": 3, "artifacts": 2}, "overall": 2, "notes": "Grey blob mass and cool-white shard highlights; reads as debris, not cinders."}
+    }
+  }
+}

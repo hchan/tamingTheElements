@@ -56,7 +56,7 @@ describe('tag view rules: geometry and motion', () => {
     for (const team of [0, 1]) {
       expect(teamX(team)).toBe(sideOffset(team));
       const m = slimBar(team);
-      expect(mainBarOf(team)).toEqual({ minX: m.minX, maxX: m.maxX, y: m.y, line: m.line });
+      expect(mainBarOf(team)).toEqual({ minX: m.minX, maxX: m.maxX, y: m.y, line: m.line, ...(m.mirror ? { mirror: true } : {}) });
       for (const i of [0, 1]) {
         const b = chipBar(team, i);
         expect(benchBarOf(team, i)).toEqual({ minX: b.minX, maxX: b.maxX, y: b.y, line: b.line });
@@ -206,6 +206,15 @@ describe('the TAG! call placement (WP-HF1)', () => {
   });
   it('leaves a combo that is not in its way alone', () => {
     expect(placeCall(600, 500, 90, 46, [{ x: 24, y: 110, w: 200, h: 60 }], out).x).toBe(600);
+  });
+});
+
+describe('redSpan on the mirrored P2 main bar', () => {
+  it('lies left of the anchor, lower x first', () => {
+    const b = { minX: 700, maxX: 1160, y: 20, line: 16, mirror: true };
+    const [x0, x1] = redSpan(b, hero({ hp: 100, maxHp: 400, restCap: 300 }));
+    expect(x0).toBe(1160 - 345);
+    expect(x1).toBe(1160 - 115);
   });
 });
 

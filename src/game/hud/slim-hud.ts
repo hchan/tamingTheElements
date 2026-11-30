@@ -47,15 +47,17 @@ export interface SlimBar {
   readonly y: number;
   readonly line: number;
   readonly lineMax: number;
+  /** Team 1 fills from its right (outer) edge. */
+  readonly mirror?: boolean;
 }
 
 /** Mirror a left-side x range for team 1 (the right side of the 1280 frame). */
 export const mirrorX = (team: number, x: number, w: number): number => (team === 0 ? x : 1280 - x - w);
 
-/** Team 0's bar spans 120..580, team 1's 700..1160 (both fill left to right), 120 px apart round the timer. */
+/** Team 0's bar spans 120..580, team 1's 700..1160 (team 0 fills from the left edge, team 1 from the right edge: both drain toward the outer edge), 120 px apart round the timer. */
 export function slimBar(team: number): SlimBar {
   const minX = team === 0 ? 120 : 700;
-  return { minX, maxX: minX + 460, y: SLIM_BAR_Y, line: SLIM_LINE, lineMax: SLIM_LINE_MAX };
+  return { minX, maxX: minX + 460, y: SLIM_BAR_Y, line: SLIM_LINE, lineMax: SLIM_LINE_MAX, mirror: team !== 0 };
 }
 
 /** The active hero's portrait square at the outer end of the bar (the right one clears the fullscreen button). */

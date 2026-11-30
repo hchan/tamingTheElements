@@ -1,16 +1,18 @@
 import type Phaser from 'phaser';
-import { arcadeHeroScale, drawnBox, fitToBox, visualBox } from '../views/hero-scale';
+import { arcadeHeroScale, bodyAnchor, drawnBox, fitToBox, visualBox } from '../views/hero-scale';
 import { EntityFlag, arcadePlayfield, GUARD_MAX, SimEventKind, type RenderArcade, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { createPopBoard } from './defence-pops';
+import { TRAIL_SLOTS, createDefenceTrail } from './defence-trail';
 import { mountEchoAfterimage } from './echo-afterimage';
 import { mountClashView } from './clash-view';
 import { ELEMENT_COLORS } from './element-colors';
-import { halfPoint, revealSegs, ropeGrow } from './rope-arcs';
+import { drawRope } from './defence-rope';
+import { ropeGrow } from './rope-arcs';
 import { hidesSporeSprite } from './spore-specks';
 import {
   AFTERIMAGE_ALPHA, AFTERIMAGE_GAP, BREAK_COLOR, DefenceFx, FLASH_TICKS, GUARD_COLOR, GUARD_LOW_PM,
-  RING_TICKS, ROPE_COLOR, SPARK_TICKS, TICK_MS, ghostAlpha, guardFill, progress, ringRadius, type DefenceSink,
+  RING_TICKS, SPARK_TICKS, TICK_MS, ghostAlpha, guardFill, progress, ringRadius, type DefenceSink,
 } from './defence-fx';
 
 /**
@@ -39,15 +41,9 @@ const BAR_H = 7;
 export const SPARK_POOL = 64;
 const RING_POOL = 8;
 const DASH_POOL = 2;
-/**
- * Projectile entity slots (MAX_ENTITIES) and trail positions kept per projectile, one per tick (the newest is under the
- * sprite); the dots are drawn AFTERIMAGE_GAP ticks apart, so they clear the sprite and each other.
- */
-const SLOTS = 64;
-const TRAIL = AFTERIMAGE_ALPHA.length * AFTERIMAGE_GAP + 1;
+/** Entity slots (MAX_ENTITIES); the projectile trail data lives in defence-trail. */
+const SLOTS = TRAIL_SLOTS;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
-/** Snag root loops: [lift, colour, line width], dark under-rims first. */
-const ROPE_LOOPS: readonly (readonly [number, number, number])[] = [[0, 0x2a1a08, 6], [1, 0x2a1a08, 6], [0, ROPE_COLOR, 3], [1, ROPE_COLOR, 3]];
 const HIDDEN = Number.NEGATIVE_INFINITY;
 
 /** The Arena's character views by entity id (its `EntityViewPool`): each has the sprite drawn this frame. */
@@ -123,10 +119,7 @@ export function mountDefenceView(
   const DS = 4;
   const dashes = new Float64Array(DASH_POOL * DS).fill(-1);
   for (let i = 0; i < DASH_POOL; i++) dashes[i * DS + 2] = HIDDEN;
-  // Trails: TRAIL centres per projectile slot (newest first), how many are valid and the tick of the newest.
-  const trail = new Float32Array(SLOTS * TRAIL * 2);
-  const trailN = new Uint8Array(SLOTS);
-  const trailTick = new Int32Array(SLOTS).fill(-2);
+  const trails = createDefenceTrail();
   const teamColor = [GUARD_COLOR, GUARD_COLOR];
   const drawn = { ghosts: 0, trails: 0, shields: 0, roots: 0, bars: [0, 0], nBars: 0, projectiles: 0, rootBack: 0, rootFront: 0 };
   const pt = { x: 0, y: 0, size: 0, top: 0 };
@@ -140,11 +133,15 @@ export function mountDefenceView(
   const findBox = (e: RenderCharacter | RenderProjectile): void => {
     if (e.id !== seek || ('flags' in e && (e.flags & BENCHED_OR_DEAD) !== 0)) return;
     found++;
+    // Fighters: the drawn body (Arcade draws heroes bigger than their sim box, scaled about the feet; the same as event-fx headTop).
+    if ('flags' in e) {
+      bodyAnchor(e.x, e.y, e.w, e.h, view.arcade() ? arcadeHeroScale(e.h) : 1, pt, view.arcade() ? arcadePlayfield().w : undefined);
+      return;
+    }
     pt.x = e.x + e.w / 2;
     pt.y = e.y + e.h / 2;
     pt.size = Math.max(e.w, e.h) / 2;
-    // The drawn head top: Arcade draws heroes bigger than their sim box, scaled about the feet (the same as event-fx headTop).
-    pt.top = 'flags' in e ? Math.min(pt.y - pt.size, e.y - e.h * ((view.arcade() ? arcadeHeroScale(e.h) : 1) - 1)) : pt.y - pt.size;
+    pt.top = pt.y - pt.size;
   };
   const at = (id: number): boolean => {
     seek = id;
@@ -275,39 +272,25 @@ export function mountDefenceView(
   };
 
   const sampleProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS) return;
-    const o = id * TRAIL * 2;
-    let n = trailN[id] ?? 0;
-    if (trailTick[id] !== tick - 1) n = 0;
-    trail.copyWithin(o + 2, o, o + (TRAIL - 1) * 2);
-    trail[o] = p.x + p.w / 2;
-    trail[o + 1] = p.y + p.h / 2;
-    trailN[id] = Math.min(TRAIL, n + 1);
-    trailTick[id] = tick;
+    if (p.id >= SLOTS) return;
+    trails.sample(p.id, p.x + p.w / 2, p.y + p.h / 2, tick);
     drawn.projectiles++;
   };
 
   const drawProjectile = (p: RenderProjectile): void => {
-    const id = p.id;
-    if (id >= SLOTS || trailTick[id] !== tick || hidesSporeSprite(p.sprite, false)) return;
-    const n = trailN[id] ?? 0, o = id * TRAIL * 2;
+    if (!trails.live(p.id, tick) || hidesSporeSprite(p.sprite, false)) return;
     const r = Math.max(6, (p.w + p.h) / 4 + 2);
     const color = teamColor[p.team] ?? GUARD_COLOR;
-    for (let j = 1; j * AFTERIMAGE_GAP < n; j++) {
-      const k = j * AFTERIMAGE_GAP;
-      const x = trail[o + k * 2] ?? 0;
-      const y = trail[o + k * 2 + 1] ?? 0;
+    trails.forEachDot(p.id, (x, y, j) => {
       const a = AFTERIMAGE_ALPHA[j - 1] ?? 0;
       // The team's element colour with a white core, so the dots read on light and dark arenas alike.
       under.fillStyle(color, a).fillCircle(x, y, r * (1 - 0.15 * j));
       under.fillStyle(0xffffff, a).fillCircle(x, y, r * (1 - 0.15 * j) * 0.45);
       drawn.trails++;
-    }
+    });
   };
 
   const rootSince = new Float64Array(SLOTS).fill(-1);
-  const ropePt: [number, number] = [0, 0];
   let ar: RenderArcade | undefined;
   const fighterBox = { x: 0, y: 0, w: 0, h: 0 };
   const drawFighter = (c: RenderCharacter): void => {
@@ -322,34 +305,10 @@ export function mountDefenceView(
     const cx = bx + w / 2;
     const slot = c.id & (SLOTS - 1);
     if (ar.rooted(c.id)) {
-      // Snag (FUN-DESIGN 2.20): two rope loops round the feet, a dark rim under the rope colour (a shape cue). Pseudo-3D (P3D-3):
-      // the far half of each loop is behind the body, the near half over it, and the loops close in over a few view ticks.
       if ((rootSince[slot] ?? -1) < 0) rootSince[slot] = tick;
-      const grow = ropeGrow(tick - (rootSince[slot] ?? tick), reduced);
-      const fy = by + h * 0.88;
-      for (const [k, color, lw] of ROPE_LOOPS) {
-        const n = revealSegs(grow, k);
-        if (n <= 0) continue;
-        const rx = (w * (0.9 - k * 0.15)) / 2;
-        const ry = (h * 0.22) / 2;
-        const ey = fy - k * h * 0.12;
-        const lineW = highContrast ? lw + 2 : lw;
-        for (let f = 0; f < 2; f++) {
-          const far = f === 0;
-          const g = far ? ropeBack : over;
-          g.lineStyle(lineW, color, 1).beginPath();
-          for (let i = 0; i <= n; i++) {
-            halfPoint(far, i, ropePt);
-            if (i === 0) g.moveTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-            else g.lineTo(cx + rx * ropePt[0], ey + ry * ropePt[1]);
-          }
-          g.strokePath();
-        }
-        if (color === ROPE_COLOR) {
-          drawn.rootBack += n;
-          drawn.rootFront += n;
-        }
-      }
+      const segs = drawRope(ropeBack, over, cx, by, w, h, ropeGrow(tick - (rootSince[slot] ?? tick), reduced), highContrast);
+      drawn.rootBack += segs;
+      drawn.rootFront += segs;
       drawn.roots++;
     } else rootSince[slot] = -1;
     const guarding = ar.guarding(c.id);

@@ -8,6 +8,7 @@ import { decodeLobby, type Lobby } from './lobby-codec';
 import { BINARY_TYPE, gatewayEvent, inboundBytes } from './inbound';
 import { encodeText } from './text-codec';
 import { decodeFrame } from './wire';
+import { REMATCH_NO_REMATCH } from './rematch-protocol';
 import { CHAT_CAP_BIT, CHAT_MAX_BYTES, CHAT_TYPE, validateChatText } from './chat-rules';
 import { chatErrorSeq, decodeChat, encodeChat } from './chat-wire';
 
@@ -99,6 +100,8 @@ export class OnlineClient {
   private over(): boolean { return this.stopped; }
   private cancelPing: (() => void) | undefined;
   private readonly result: ResultPoll; // RESULT timers owned by the client, not the arena
+  private readonly rawListeners = new Set<(b: Uint8Array) => void>();
+  private welcome: Uint8Array | undefined;
 
   constructor(private readonly d: OnlineDeps) {
     this.transport = new WebSocketTransport(this.hub, d.now);
@@ -115,6 +118,16 @@ export class OnlineClient {
     return ok(this.transport);
   }
 
+  /** Every inbound frame (not chat) as raw bytes, for the open-games list; returns the unsubscribe. */
+  onFrame(fn: (b: Uint8Array) => void): () => void {
+    this.rawListeners.add(fn);
+    return () => { this.rawListeners.delete(fn); };
+  }
+  /** The WELCOME of the live connection (the handshake consumes it before any listener can exist). */
+  welcomeFrame(): Uint8Array | undefined { return this.welcome; }
+  /** Sends a ready-made lobby frame (0x24-0x27); false when the socket is down. */
+  sendFrame(b: Uint8Array): boolean { return this.sendLobby(Array.from(b)); }
+
   joinQueue(): boolean { return this.lobbyAction([0x10, 0]); }
   leaveQueue(): boolean { return this.sendLobby([0x11]); }
   createRoom(): boolean { return this.lobbyAction([0x20]); }
@@ -124,6 +137,8 @@ export class OnlineClient {
     return code !== undefined && this.lobbyAction([0x22, ...Array.from({ length: code.length }, (_, i) => code.charCodeAt(i))]);
   }
 
+  /** WELCOME caps of the live connection (bit2 = rematch). */
+  relayCaps(): number { return this.caps; }
   /** The relay offers chat (WELCOME caps bit0); read again after 'reconnected'. */
   chatSupported(): boolean { return (this.caps & CHAT_CAP_BIT) !== 0; }
 
@@ -204,16 +219,17 @@ export class OnlineClient {
   }
 
   /** `{ticket, url}` of /ticket (wire v3): `url` is the full address to open, the ticket already in it. Anything else is a server fault. */
-  private async ticket(again = false): Promise<OnlineResult<string>> {
+  private async ticket(again = false, remint = true): Promise<OnlineResult<string>> {
     const s = await this.session({ kind: 'guest' }, false);
     if (!s.ok) return s;
     const r = await this.post('/ticket', undefined, s.value);
     if (!r.ok) {
       const f = r.failure;
-      if (f.kind !== 'server' || f.status !== 401 || again) return r;
+      // A resume keeps its subject: a fresh guest session would be another player, so the resume could never match (never re-mint mid-match).
+      if (f.kind !== 'server' || f.status !== 401 || again || !remint) return r;
       this.token = undefined;
       this.d.guestStore?.clear(); // The session ran out early: one fresh guest session.
-      return this.ticket(true);
+      return this.ticket(true, remint);
     }
     const t = r.value['ticket'];
     const url = r.value['url'];
@@ -231,7 +247,7 @@ export class OnlineClient {
    */
   private async dial(resume: number): Promise<OnlineResult<Dialled>> {
     for (let attempt = 0; ; attempt++) {
-      const t = await this.ticket();
+      const t = await this.ticket(false, resume === 0);
       if (!t.ok) return t;
       const r = await this.handshake(t.value, resume);
       if (r.ok || r.failure.kind === 'update-needed' || r.failure.kind === 'resting' || attempt >= 1) return r;
@@ -279,6 +295,7 @@ export class OnlineClient {
         const b = inboundBytes(ev.data);
         const w = b && decodeLobby(b);
         const e = b && decodeFrame(b);
+        if (w?.t === 'welcome' && w.ver === PROTOCOL_VERSION) this.welcome = b;
         if (w?.t === 'welcome') finish(w.ver === PROTOCOL_VERSION ? ok({ ws, sessionId: w.sessionId, resumed: w.resumed, caps: w.caps }) : fail({ kind: 'update-needed' }));
         else if (e?.t === 'error') finish(fail(this.errorFailure(e.code, e.retryAfterSec)));
       });
@@ -330,6 +347,7 @@ export class OnlineClient {
     const gw = gatewayEvent(data); if (gw) { this.onEvent(gw); return; } // Not a frame: the transport never sees it, so it is not malformed.
     const b = inboundBytes(data);
     if (b?.[0] === CHAT_TYPE) { this.chatIn(b); return; }
+    if (b) for (const l of this.rawListeners) l(b);
     const w = b && decodeLobby(b);
     if (w) {
       this.lobby(w);
@@ -338,6 +356,7 @@ export class OnlineClient {
     const e = b && decodeFrame(b);
     const tagged = e?.t === 'error' ? chatErrorSeq(e.detail) : undefined;
     if (e?.t === 'error' && tagged !== undefined) { this.onChatError({ seq: tagged, code: e.code, retryAfterSec: e.retryAfterSec }); return; } // One refused line: not a server error, no close.
+    if (e?.t === 'error' && e.code === REMATCH_NO_REMATCH && e.detail === 0) return; // The raw tap above told the rematch wire; not a server error.
     if (e?.t === 'error') {
       this.lastError = { code: e.code, retryAfterSec: e.retryAfterSec };
       this.serverError(e.code, e.retryAfterSec);
@@ -425,6 +444,11 @@ export class OnlineClient {
         return;
       }
       hintSec = r.failure.kind === 'server' ? r.failure.retryAfterSec : 0;
+      if (r.failure.kind === 'server' && r.failure.status === 401) { // The session is gone: more tries cannot resume.
+        this.reconnecting = false;
+        this.end(r.failure);
+        return;
+      }
       if (r.failure.kind !== 'network' && r.failure.kind !== 'server' && r.failure.kind !== 'bad-response') {
         this.reconnecting = false;
         this.end(r.failure);

@@ -97,6 +97,15 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(runTick(deps(), { dryRun: false }).state).toBe('stopped');
     expect(calls.some((c) => c[0] === 'claude')).toBe(false);
   });
+  it('stops with the auth blocker before any worktree, spend or round when the claude preflight fails', () => {
+    triage = 'Not logged in - run /login';
+    const r = runTick(deps(), { dryRun: false });
+    expect(r.state).toBe('stopped');
+    expect(r.reason).toMatch(/^claude not authenticated/);
+    expect(calls.filter((c) => c[0] === 'claude').length).toBe(1);
+    expect(ran('worktree add')).toBe(false);
+    expect(existsSync(spendFile())).toBe(false);
+  });
   it('happy path: fix, re-probe green, gate:fast green, integrateMain, spend +1, never pushes', () => {
     writeSpend(3);
     const r = runTick(deps(), { dryRun: false });

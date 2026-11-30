@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (roll-cross and super jump, SIM_VERSION bump; goldens) | size: medium | blocked-by: none (dash cancel shipped in SIM_VERSION 66)
 ---
 
 # Dash and roll cancels

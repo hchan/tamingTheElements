@@ -1,0 +1,58 @@
+import type { OnlineClient } from '../net/ws/online-client';
+import { decodeFrame } from '../net/ws/wire';
+import { RematchWire, rematchLine, type RematchState } from './online-rematch';
+
+export interface QuickRematchOptions {
+  readonly now: () => number;
+  readonly after: (ms: number, fn: () => void) => () => void;
+  /** The line for the ended state ("Waiting for your opponent..."). */
+  readonly say: (text: string) => void;
+  /** The same-opponent path is over (or was never there): run the normal queue. */
+  readonly requeue: () => void;
+}
+
+export interface QuickRematch {
+  /** The match ended on `c`: listen for 0x29 and the no-rematch ERROR, tick once a second. */
+  arm(c: OnlineClient): void;
+  /** Play again pressed: true when the rematch wire took it, false when the caller re-queues as before (no cap, not armed). */
+  again(): boolean;
+  /** MATCH_START arrived: the same-opponent match began. */
+  matchStart(): void;
+  disarm(): void;
+}
+
+/** Routes the ended state's "Play again" through RematchWire (docs/ONLINE-PROTOCOL.md 4c) when the relay offers it (WELCOME caps bit 2). */
+export function createQuickRematch(o: QuickRematchOptions): QuickRematch {
+  let wire: RematchWire | undefined;
+  let offFrame: (() => void) | undefined;
+  let stopTick: (() => void) | undefined;
+  const disarm = (): void => {
+    offFrame?.();
+    stopTick?.();
+    offFrame = stopTick = wire = undefined;
+  };
+  return {
+    arm(c) {
+      disarm();
+      const onChange = (s: RematchState): void => {
+        if (s.phase === 'requeue') { disarm(); o.requeue(); } else o.say(rematchLine(s));
+      };
+      const w = new RematchWire({ send: (f) => c.sendFrame(f) }, c.relayCaps(), onChange, o.now);
+      wire = w;
+      offFrame = c.onFrame((b) => {
+        if (w.onFrame(b)) return;
+        const e = decodeFrame(b);
+        if (e?.t === 'error') w.onError(e.code);
+      });
+      const tick = (): void => { w.tick(); if (wire === w) stopTick = o.after(1000, tick); };
+      stopTick = o.after(1000, tick);
+    },
+    again() {
+      if (wire === undefined || !wire.available) return false;
+      wire.again();
+      return true;
+    },
+    matchStart() { wire?.onMatchStart(); },
+    disarm,
+  };
+}

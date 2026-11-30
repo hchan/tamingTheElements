@@ -23,6 +23,8 @@ from datetime import datetime, timedelta
 
 PROTO = 1
 LANES = {"gpu": 1, "cpu-short": 1, "cpu-full": 1}
+CPU_GROUPS = ("cpu-short", "cpu-full")
+TEMP_HOLD_CPU = 80  # C: above this no new cpu-lane job starts
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 MIN_FREE_GB = 10
 RETENTION_DAYS = 14
@@ -374,6 +376,16 @@ def watchdog_tick(ts=None):
     elif avail is not None and avail > RAM_OK_KB:
         p.pop("ram_low_since", None)
         p["ram"] = False
+    p["hot"] = temp is not None and temp > TEMP_HOLD_CPU  # start gate for the cpu lanes only, never a kill
+    cpu_hold = bool(p.get("thermal") or p.get("ram") or p["hot"])  # admin pause stays gpu-only
+    if cpu_hold and not p.get("cpu_paused"):
+        for g in CPU_GROUPS:
+            pq("pause", "--group", g, "--wait", check=False)  # running e2e finishes, nothing new starts
+        p["cpu_paused"] = True
+    elif not cpu_hold and p.get("cpu_paused"):
+        for g in CPU_GROUPS:
+            pq("start", "--group", g, check=False)
+        p["cpu_paused"] = False
     was = p.get("paused_by_us", False)
     blocked = bool(p.get("thermal") or p.get("ram") or p.get("admin"))
     if blocked:

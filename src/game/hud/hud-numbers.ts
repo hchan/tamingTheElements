@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { CALLOUT_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
+import { CALLOUT_RECTS_KEY, NUMBER_SLOTS, POP_RECTS_KEY, TAG_CALL_KEY, clampNumber, clearOfPops, numberAlpha, numberHeld, numberLabel, numberRise, projectToHud, type ArcadeHudModel, type HudRect } from './arcade-hud';
 import { bottomCentreRect, originRect } from './avoid-rects';
 import { styleCombatText } from './combat-text';
 import { NUMBER_H_MIN } from './combo-anchor';
@@ -70,14 +70,16 @@ export class HudNumbers {
     avoid.length = 0;
     for (const c of comboTexts) if (c?.visible) avoid.push(originRect({ x: 0, y: 0, w: 0, h: 0 }, c.x, c.y, c.originX, c.originY, c.displayWidth, c.displayHeight));
     const call = this.scene.registry.get(TAG_CALL_KEY) as HudRect | undefined;
-    if (call && call.w > 0) avoid.push(call);
+    const callUp = !!call && call.w > 0;
+    if (call && callUp) avoid.push(call);
+    model.callUp = callUp;
     const total = model.numbers.length;
     // Oldest first, so a newer number moves clear of an older one and an older number never jumps.
     for (let k = 0; k < total; k++) {
       const i = (model.nextSlot + k) % total;
       const n = model.numbers[i];
       let t = this.texts[i];
-      if (!n?.live) {
+      if (!n?.live || numberHeld(n, callUp)) {
         t?.setVisible(false);
         continue;
       }

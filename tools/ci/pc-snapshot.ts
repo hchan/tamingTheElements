@@ -34,10 +34,22 @@ export interface SourcePlan {
   sha256?: string;
 }
 
+/** Repo-selecting variables a git hook or wrapper exports; they would point every call at the wrong repo or index. */
+export const AMBIENT_GIT_VARS = [
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_PREFIX', 'GIT_COMMON_DIR',
+  'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_NAMESPACE',
+] as const;
+
+export function cleanGitEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const k of AMBIENT_GIT_VARS) delete env[k];
+  return { ...env, ...extra };
+}
+
 function git(cwd: string, args: readonly string[], env: NodeJS.ProcessEnv = {}): string {
   return execFileSync('git', [...args], {
     cwd,
-    env: { ...process.env, ...env },
+    env: cleanGitEnv(env),
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
     maxBuffer: 64 * 1024 * 1024,
@@ -66,10 +78,14 @@ export function biggestUntracked(cwd: string, n = 5): { path: string; bytes: num
   return sized.sort((a, b) => b.bytes - a.bytes).slice(0, n);
 }
 
+/** Stale shot sets (.scratch/pc-shots) must never ride along in a snapshot or come back in a fetch: they mix old shots into new jobs and eat disk. */
+export const isStaleShots = (p: string): boolean => /^(\.\/)?\.scratch\/pc-shots(\/|$)/.test(p);
+export const dropStaleShots = (paths: readonly string[]): string[] => paths.filter((p) => !isStaleShots(p));
+
 export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): SourcePlan {
   if (!JOB_ID_RE.test(id)) throw new Error(`bad job id: ${id}`);
   const cwd = resolve(cwdIn);
-  const include = opts.include ?? [];
+  const include = dropStaleShots(opts.include ?? []);
   const maxBytes = opts.maxBytes ?? DEFAULT_MAX_BYTES;
   const head = git(cwd, ['rev-parse', 'HEAD']).trim();
   const hasOrigin = gitOk(cwd, ['rev-parse', '--verify', '-q', 'origin/main']);

@@ -1,0 +1,38 @@
+/* Open games list under Online: a dark card like the hero picker, one row per game. */
+#menu .onlineLobby {
+  margin: 0.8em 0;
+  padding: 0.6em 1em;
+  border-radius: 8px;
+  background: rgba(10, 10, 30, 0.82);
+  color: #fff;
+}
+#menu .onlineLobby .onlineLobbyHeading {
+  margin: 0 0 0.4em;
+  font-size: 1.1em;
+}
+#menu .onlineLobby .onlineLobbyList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+#menu .onlineLobby .onlineLobbyRow {
+  display: flex;
+  align-items: center;
+  gap: 0.8em;
+  min-height: 44px;
+}
+#menu .onlineLobby .onlineLobbyName {
+  flex: 1;
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+#menu .onlineLobby .onlineLobbyMeta,
+#menu .onlineLobby .onlineLobbyEmpty {
+  color: #ccc;
+}
+#menu .onlineLobby .onlineLobbyNote {
+  margin: 0 0 0.4em;
+}
+#menu .onlineLobby [hidden] {
+  display: none;
+}

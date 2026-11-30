@@ -81,7 +81,9 @@ const PAIRS = [
   { race: 'cyclonius', foe: 'rokcore' },
 ] as const;
 
-for (const size of [{ w: 1280, h: 720, dpr: 1 }, { w: 1920, h: 1080, dpr: 2 }]) {
+// The 1920x1080@2 copy exists for screenshots (SHOT_DIR); the assertions are viewport independent, so it only runs then.
+const SIZES = [{ w: 1280, h: 720, dpr: 1 }, ...(SHOT_DIR ? [{ w: 1920, h: 1080, dpr: 2 }] : [])];
+for (const size of SIZES) {
   test.describe(`${String(size.w)}x${String(size.h)}@${String(size.dpr)}`, () => {
     test.use({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr });
     const tag = String(size.w);

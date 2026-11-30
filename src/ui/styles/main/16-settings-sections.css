@@ -25,6 +25,7 @@
 #menu .settingsBar {
   position: sticky;
   top: 0;
+  bottom: 0; /* the bar ends the form (idea-b72): pin it to the viewport bottom until the page end reaches it */
   z-index: 5;
   display: flex;
   gap: 0.75em;
@@ -100,5 +101,12 @@ body:has(.settingsBar) {
 /* WCAG 2.4.11: the sticky bar (about 75px tall) must not cover a control focused by Shift+Tab; keep scrolled-to controls just below it. */
 html:has(.settingsBar) {
   scroll-padding-top: 88px;
+  scroll-padding-bottom: 88px; /* the bar pins to the bottom while the form is longer than the viewport */
 }
 
+
+/* Density (menu audit 1280x720): the group legends inherited the page-title size, so five sections ran 1500px tall. */
+#menu .settingsSection .settingsGroup > legend.heading {
+  font-size: 1.4em;
+  margin: 0;
+}

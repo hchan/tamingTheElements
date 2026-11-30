@@ -87,6 +87,13 @@ export class Hud extends Phaser.Scene {
     this.portraitView.create();
     this.lifeRow.createLabels(!!this.arcade);
     this.refreshPrefs();
+    if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
+      const hook = window.__TTE__;
+      if (hook) {
+        hook.benchSupport = (raw) => { this.portraitView.setSupportEvents(raw); };
+        hook.benchSupportLabels = () => this.portraitView.labelTexts();
+      }
+    }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.events.removeAllListeners(Phaser.Scenes.Events.SHUTDOWN);
       this.gfx?.destroy();
@@ -98,6 +105,7 @@ export class Hud extends Phaser.Scene {
       this.lastActive = [];
       this.chrome.destroy();
       this.portraitView.destroy();
+      if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; }
       this.lifeRow.destroy();
       this.classicRow.destroy();
       this.statusChips.destroy();
@@ -146,6 +154,7 @@ export class Hud extends Phaser.Scene {
     if (!view || !gfx) return;
     gfx.clear();
     this.back?.clear();
+    this.portraitView.refreshMarkers(view.tick);
     if (++this.flags.frame % PREFS_REFRESH_FRAMES === 0) this.refreshPrefs();
     if (this.arcade) this.lifeRow.dropChips();
     for (const team of TEAMS) {

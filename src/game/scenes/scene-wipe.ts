@@ -19,3 +19,8 @@ export function playSceneWipe(cam: FadeCam, reducedMotion: boolean): boolean {
   cam.fadeIn(ms, 0, 0, 0);
   return true;
 }
+
+/** True when the Settings toggle or the OS asks for reduced motion; shared by every scene that wipes in. */
+export function wipeReduced(prefReduce: boolean, osMatches: () => boolean): boolean {
+  return prefReduce || osMatches();
+}

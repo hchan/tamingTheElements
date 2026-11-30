@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -21,7 +21,7 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
@@ -56,6 +56,13 @@ describe('stop-agent-pool hook', () => {
     writeFileSync(join(root, '.claude/agent-pool.on'), '');
     expect(run(root, '{"session_id":"s1"}', {})).toBe(2);
   });
+  it('finds the session under a later root candidate when the first does not exist (macOS TMPDIR differs from /private/tmp)', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const missing = join(root, 'no-such-root');
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: `${missing}:${root}` });
+    expect(r.status).toBe(2);
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: missing }).status).toBe(0);
+  });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
@@ -67,10 +74,10 @@ describe('stop-agent-pool hook', () => {
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
     expect(run(makeRoot(names), '{"session_id":"s1"}')).toBe(0);
   });
-  it('never blocks when load1 > 20 or battery < 10%', () => {
+  it('never blocks when load1 >= 28 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '21.5' })).toBe(0);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '20' })).toBe(2);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '28.5' })).toBe(0);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27' })).toBe(2);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '9' })).toBe(0);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '10' })).toBe(2);
   });
@@ -82,10 +89,35 @@ describe('stop-agent-pool hook', () => {
     ]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
+  it('counts a finished builder with a held claim and a live background job as running', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    mkdirSync(join(locks, 'claims'), { recursive: true });
+    mkdirSync(join(locks, 'bgjobs'), { recursive: true });
+    const env = { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '2', TTE_LOCK_ROOT: locks };
+    const input = '{"session_id":"s1"}';
+    const claim = (since: number): void => {
+      writeFileSync(join(locks, 'claims', 'x.json'), JSON.stringify({ key: 'x', slug: 'wt-x', worktree: '/wt/x', since }));
+    };
+    const job = (pid: number): void => {
+      writeFileSync(join(locks, 'bgjobs', 'x.json'), JSON.stringify({ worktree: '/wt/x', pid }));
+    };
+    expect(run(root, input, env)).toBe(2);
+    claim(Date.now());
+    expect(run(root, input, env)).toBe(2); // claim alone is not enough
+    job(process.pid);
+    expect(run(root, input, env)).toBe(0);
+    job(2147483646);
+    expect(run(root, input, env)).toBe(2); // dead job
+    job(process.pid);
+    claim(Date.now() - 7 * 3600_000);
+    expect(run(root, input, env)).toBe(2); // stale claim
+  });
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);
-    expect(run(root, '{"session_id":"s1","stop_hook_active":true}')).toBe(0);
-    expect(run(makeRoot([]), '{"session_id":"s1","stop_hook_active": true}')).toBe(0);
+    const active = '{"session_id":"s1","stop_hook_active":true}';
+    for (let i = 0; i < 4; i++) expect(run(root, active)).toBe(2);
+    expect(run(root, active)).toBe(0);
     expect(run(root, '{}')).toBe(0);
     expect(run(join(root, 'nope'), '{"session_id":"s1"}')).toBe(0);
   });
@@ -109,6 +141,25 @@ describe('stop-agent-pool hook', () => {
     rmSync(p);
     expect(runFull(root, input).stderr).not.toContain('ESCALATE');
   });
+  it('ESCALATE appends the stuck state to the newest handoff file', () => {
+    const root = makeRoot([]);
+    mkdirSync(join(root, 'proj', 's1', 'tasks'), { recursive: true });
+    const hdir = join(root, 'handoff');
+    mkdirSync(hdir);
+    const old = join(hdir, 'a.md');
+    const newest = join(hdir, 'b.md');
+    writeFileSync(old, 'old\n');
+    writeFileSync(newest, 'new\n');
+    utimesSync(old, new Date(Date.now() - 5000), new Date(Date.now() - 5000));
+    const input = '{"session_id":"s1"}';
+    const env = { TTE_HANDOFF_DIR: hdir };
+    runFull(root, input, env);
+    runFull(root, input, env);
+    expect(readFileSync(newest, 'utf8')).toBe('new\n');
+    runFull(root, input, env);
+    expect(readFileSync(newest, 'utf8')).toContain('STUCK (ESCALATE');
+    expect(readFileSync(old, 'utf8')).toBe('old\n');
+  });
   it('appends the NOT PUSHED line at 0 builders only', () => {
     const outRoot = makeRoot([fresh('s1', 'agent-a.output')]);
     mkdirSync(join(outRoot, 'proj', 's1', 'tasks'), { recursive: true });
@@ -127,5 +178,24 @@ describe('stop-agent-pool hook', () => {
     expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).not.toContain('ahead of origin/main');
     rmSync(join(outRoot, 'proj', 's1', 'tasks', 'agent-a.output'));
     expect(runFull(outRoot, '{"session_id":"s1"}', extra).stderr).toContain('ahead of origin/main');
+  });
+  it('caps the ordered launches at pool:check --disk maxLaunch when disk is low', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const input = '{"session_id":"s1"}';
+    const low = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '5' });
+    expect(low.status).toBe(2);
+    expect(low.stderr).toContain('Launch 1 builders');
+    expect(low.stderr).toContain('launch at most 1');
+    expect(low.stderr).toContain('5 GB free');
+    const ok = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '500' });
+    expect(ok.stderr).toContain('Launch 9 builders');
+    expect(ok.stderr).not.toContain('launch at most');
+  });
+  it('does not block under the disk emergency floor and says so', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '1' });
+    expect(r.status).toBe(0);
+    expect(r.stderr).toContain('disk emergency: free space first');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5' }).status).toBe(2);
   });
 });

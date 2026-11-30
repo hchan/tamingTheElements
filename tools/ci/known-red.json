@@ -2,52 +2,40 @@
   "schema": 1,
   "entries": [
     {
-      "file": "tests/e2e/perf.spec.ts",
-      "titleIncludes": "stepped battle frame time under SwiftShader",
-      "tier": "P2",
-      "firstSeen": "2026-11-20",
-      "idea": "ideas/done/perf-spec-frame-time-flaky-under-load.md",
-      "status": "open"
-    },
-    {
-      "file": "tests/e2e/status-ring.spec.ts",
-      "titleIncludes": "status rings draw, stack and clear",
-      "tier": "P2",
-      "firstSeen": "2026-11-24",
-      "idea": "ideas/done/status-ring-reduced-motion-tide-flaky.md",
-      "status": "open"
-    },
-    {
       "file": "tests/e2e/responsive.spec.ts",
-      "titleIncludes": "responsive",
+      "titleIncludes": "menu, help, garrison and battle fit the viewport",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/responsive-spec-flaky-under-load.md",
-      "status": "open"
+      "idea": "ideas/done/responsive-spec-red-again-2026-11-29.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats, 18 tests): 180/180 pass, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/roster24-shot.spec.ts",
-      "titleIncludes": "ouroth",
+      "titleIncludes": "ouroth wyrm-coil: cast shots, no page errors",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/roster24-shot-ouroth-flaky.md",
-      "status": "open"
+      "idea": "ideas/done/roster24-shot-ouroth-flaky.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats): 10/10 pass, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/tour-tile-name-size.spec.ts",
-      "titleIncludes": "tour tile names are 16 px",
+      "titleIncludes": "tour tile names are 16 px and not clipped at 1280x720",
       "tier": "P2",
       "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/tour-tile-name-size-flaky.md",
-      "status": "open"
+      "idea": "ideas/done/tour-tile-name-size-flaky.md",
+      "status": "open",
+      "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats): 20/20 pass, load-dependent flake, watch the nightly"
     },
     {
-      "file": "tests/e2e/combo-anchor.spec.ts",
-      "titleIncludes": "in 2v2 a victim",
+      "file": "tests/e2e/weather-d5-help.spec.ts",
+      "titleIncludes": "Help lists the Sky lesson without banned words",
       "tier": "P2",
-      "firstSeen": "2026-11-28",
-      "idea": "ideas/brainstorm/combo-anchor-2v2-flaky.md",
-      "status": "open"
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/done/weather-d5-help-sky-lesson-red-2026-11-29.md",
+      "status": "open",
+      "note": "red in nightly 2026-11-29 full run; stress 2026-11-29 (PC, 10 repeats): 10/10 pass, load-dependent flake, watch the nightly"
     },
     {
       "file": "tests/e2e/pseudo3d-orbit.spec.ts",
@@ -55,6 +43,38 @@
       "tier": "P2",
       "firstSeen": "2026-11-28",
       "idea": "ideas/brainstorm/pseudo3d-orbit-three-flaky.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/help-controls.spec.ts",
+      "titleIncludes": "Help at 1280x720: the Jump to label has its own line, then six chips in one row",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/hero-unselect.spec.ts",
+      "titleIncludes": "World Tour picker 1280x720: tile names are not clipped and the rows sit inside the stack",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/keyboard.spec.ts",
+      "titleIncludes": "no keyboard trap on #help: Tab reaches Back and Enter leaves",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
+      "status": "open"
+    },
+    {
+      "file": "tests/e2e/picker-bar.spec.ts",
+      "titleIncludes": "Play: the three slots and the first tile row are above the bar at scroll 0",
+      "tier": "P2",
+      "firstSeen": "2026-11-29",
+      "idea": "ideas/brainstorm/p1-specs-flake-check.md",
       "status": "open"
     }
   ]

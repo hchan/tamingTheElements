@@ -9,6 +9,9 @@ import type { HudCharacter } from './bars';
 import { chipBar, chipRect, slimPortrait } from './slim-hud';
 import type { HudFlags } from './hud-ctx';
 import type { HudBarPainter } from './hud-bar-painter';
+import { layoutMarkerGlyphs } from './bench-marker-shapes';
+import { benchMarkers, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
+import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
 import { PORTRAIT, PORTRAIT_Y, benchPortraitRect, fitPortrait, portraitX } from './hud-math';
 
 const PORTRAIT_FRAME = 'portrait';
@@ -26,6 +29,32 @@ export class HudPortraits {
     private readonly back: () => Phaser.GameObjects.Graphics | undefined,
   ) {}
 
+  /** Support markers per bench slot of each team (set by the scene from `benchMarkers`; empty until the sim emits support events). */
+  readonly benchMarkers: SupportMarker[][][] = [[[], [], [], []], [[], [], [], []]];
+
+  private supportEvents: BenchSupportEvent[] = [];
+  /** Pooled number texts, one per marker row of each bench slot (key `team.slot.row`). */
+  private readonly labels = new Map<string, Phaser.GameObjects.Text>();
+
+  /** Replaces the support events the chips show (the `__TTE__.benchSupport` test hook; the sim emits none yet). */
+  setSupportEvents(raw: readonly RawBenchSupport[]): void {
+    this.supportEvents = toBenchSupportEvents(raw);
+  }
+
+  /** Once per frame before drawing: rebuilds `benchMarkers` for `tick` and hides last frame's numbers. */
+  refreshMarkers(tick: number): void {
+    for (const t of this.labels.values()) t.setVisible(false);
+    for (const team of TEAMS) for (let slot = 0; slot < 4; slot++) {
+      const row = this.benchMarkers[team];
+      if (row) row[slot] = this.supportEvents.length ? benchMarkers(this.supportEvents, team, slot, tick, this.flags.reduceMotion) : [];
+    }
+  }
+
+  /** The text of the visible number labels (test probe). */
+  labelTexts(): string[] {
+    return [...this.labels.values()].filter((t) => t.visible).map((t) => t.text);
+  }
+
   create(): void {
     this.images = [...TEAMS, ...TEAMS.flatMap((t) => [t, t, t, t])].map(() => this.scene.add.image(0, 0, '__DEFAULT').setOrigin(0, 0).setDepth(99).setVisible(false));
   }
@@ -33,6 +62,9 @@ export class HudPortraits {
   destroy(): void {
     for (const im of this.images) im.destroy();
     this.images = [];
+    for (const t of this.labels.values()) t.destroy();
+    this.labels.clear();
+    this.supportEvents = [];
   }
 
   /** A side with no active hero: its portrait and bench pictures go. */
@@ -58,10 +90,33 @@ export class HudPortraits {
       gfx.lineBetween(r.x + 4, r.y + 4, r.x + r.size - 4, r.y + r.size - 4);
       gfx.lineBetween(r.x + 4, r.y + r.size - 4, r.x + r.size - 4, r.y + 4);
     }
+    this.drawMarkers(gfx, team, i, r);
     const cb = chipBar(team, i);
     this.bars.drawBar(gfx, cb, c, false);
     // The same lost-life ghost as the main bar (a hero hit just before it tagged out keeps its trail on the bench chip).
     this.bars.drawTrail(gfx, cb, c);
+  }
+
+  /** Heart, arrow or drop glyphs on a bench chip (shape-coded; the reduced-motion variant is already static in the markers). */
+  private drawMarkers(gfx: Phaser.GameObjects.Graphics, team: number, slot: number, chip: { x: number; y: number; size: number }): void {
+    const markers = this.benchMarkers[team]?.[slot];
+    if (!markers?.length) return;
+    for (const g of layoutMarkerGlyphs(markers, chip, 6)) {
+      const pts: Phaser.Math.Vector2[] = [];
+      for (let k = 0; k + 1 < g.points.length; k += 2) pts.push(new Phaser.Math.Vector2(g.points[k], g.points[k + 1]));
+      gfx.fillStyle(0x070a12, g.alpha * 0.85).fillCircle(pts.reduce((a, p) => a + p.x, 0) / pts.length, pts.reduce((a, p) => a + p.y, 0) / pts.length, 8);
+      gfx.fillStyle(0xffffff, g.alpha).fillPoints(pts, true);
+    }
+    // The number is the second half of the cue (shape plus number): a right-hand column on the chip, one row per marker.
+    markers.forEach((m, i) => {
+      const key = `${String(team)}.${String(slot)}.${String(i)}`;
+      let t = this.labels.get(key);
+      if (!t) {
+        t = this.scene.add.text(0, 0, '', { fontFamily: 'sans-serif', fontSize: '10px', color: '#ffffff', stroke: '#070a12', strokeThickness: 3 }).setOrigin(1, 0).setDepth(101);
+        this.labels.set(key, t);
+      }
+      t.setText(m.label).setPosition(chip.x + chip.size - 2, chip.y + 2 + i * 11).setAlpha(m.alpha).setVisible(true);
+    });
   }
 
   /** Arcade: the active hero's picture at the end of its health bar (`arcadeAvatar`), in an element-coloured frame. */
@@ -118,6 +173,7 @@ export class HudPortraits {
       gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : mute(ELEMENT_COLORS[b.element], 0.55, 0.72), 0.9);
       gfx.strokeRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.drawMark(gfx, b.element, bx + 6, by + s - 6, 5);
+      this.drawMarkers(gfx, team, i, { x: bx, y: by, size: s });
       if (b.dead) {
         gfx.lineStyle(2, 0xff5a4a, 1);
         gfx.lineBetween(bx + 3, by + 3, bx + s - 3, by + s - 3);

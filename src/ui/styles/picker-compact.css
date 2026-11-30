@@ -1,9 +1,6 @@
 /* Versus picker (MvC-style): one options strip on top (Who plays, Team, AI level, Arena: each a radio group over its real select),
    then the two numbered team stacks around the hero grid and panel (06-versus-picker.css), the hints and the folded key sheet below.
-   `.vsOptions` dissolves into the fieldset so the four choices wrap as one strip, in the order a player reads them. */
-#menu #arcadePick .vsFieldset > .vsOptions {
-  display: contents;
-}
+   `.vsOptGrid` lays the four choices out as two aligned columns, in the order a player reads them. */
 #menu #arcadePick .vsFieldset {
   gap: 4px 1.2em;
   align-items: center;
@@ -11,27 +8,38 @@
 #menu #arcadePick .vsFieldset > * {
   order: 5;
 }
-#menu #arcadePick .vsFieldset > .vsControl:has(#arcadeMode) {
+#menu #arcadePick .vsFieldset > .vsOptGrid {
   order: 1;
-  flex: 0 0 auto;
+  flex: 1 0 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px 1em;
 }
-#menu #arcadePick .vsOptions > .vsControl:has(#arcadeSize) {
-  order: 2;
+#menu #arcadePick .vsOptGrid > .vsOptions {
+  display: contents;
 }
-#menu #arcadePick .vsOptions > .vsControl:has(#arcadeLevel) {
-  order: 3;
-}
-#menu #arcadePick .vsOptions > .vsControl:has(#arcadeStage) {
-  order: 4;
-}
-#menu #arcadePick .vsOptions > .vsControl {
-  flex: 0 1 auto;
-  max-width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25em 0.5em;
+/* Each row is a fixed label column plus its buttons, so the two columns line up (Who plays | Team, AI level | Arena). */
+#menu #arcadePick .vsOptGrid .vsControl {
+  display: grid;
+  grid-template-columns: 4.4em minmax(0, 1fr);
+  gap: 0 0.4em;
   align-items: center;
   min-width: 0;
+  max-width: 100%;
+}
+#menu #arcadePick .vsOptGrid .vsControl > label {
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+#menu #arcadePick .vsOptGrid .vsSegment {
+  min-height: 36px;
+  padding: 2px 7px;
+  font-size: 0.78em;
+  white-space: nowrap;
+}
+#menu #arcadePick .vsOptGrid .vsSegmented {
+  flex-wrap: nowrap;
+  gap: 3px;
 }
 #menu #arcadePick .vsFieldset > .vsStage {
   order: 6;
@@ -118,4 +126,32 @@
 #menu :is(#arcadePick, #tourPick) .vsJumpFight:focus-visible {
   align-self: flex-start;
   margin: 4px 8px 0;
+}
+
+/* Narrow windows: one column, buttons may wrap again. */
+@media (max-width: 1000px) {
+  #menu #arcadePick .vsFieldset > .vsOptGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #menu #arcadePick .vsOptGrid .vsSegmented {
+    flex-wrap: wrap;
+  }
+}
+
+/* Versus at 800x600: the Computer stack is about 130 px wide, so the number and role column left the detail 0 px wide and the name and
+   SUGGESTED tag spilled out to the right of an empty row box. The detail wraps below the number and role instead (menu-density-followups). */
+@media (max-width: 1000px) {
+  #arcadePick .teamStack .tsRow {
+    flex-wrap: wrap;
+  }
+  #arcadePick .teamStack .tsDetail {
+    flex: 1 1 100%;
+  }
+  #arcadePick .heroPanel .heroTop {
+    flex-wrap: wrap;
+  }
+  #arcadePick .heroPanel .heroTop > :not(.heroPortrait) {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
 }

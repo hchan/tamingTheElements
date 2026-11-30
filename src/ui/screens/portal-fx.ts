@@ -83,6 +83,28 @@ export function spawnEmber(width: number, height: number, rng: () => number): Em
   };
 }
 
+function drawEmbers(ctx: FxContext, canvas: FxCanvas, embers: readonly Ember[]): void {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  for (const e of embers) {
+    const t = e.life / e.maxLife;
+    ctx.globalAlpha = 1 - t;
+    ctx.fillStyle = t < 0.4 ? '#ffd24a' : t < 0.7 ? '#ff7a18' : '#c0200a';
+    ctx.beginPath();
+    ctx.arc(e.x, e.y, e.size * (1 - t * 0.5), 0, TWO_PI);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function seedStaticGlow(embers: Ember[], canvas: FxCanvas, rng: () => number): void {
+  for (let i = 0; i < 12; i++) {
+    const e = spawnEmber(canvas.width, canvas.height, rng);
+    e.y = canvas.height * (0.4 + rng() * 0.6);
+    e.life = Math.floor(e.maxLife / 3);
+    embers.push(e);
+  }
+}
+
 export function createPortalFx(opts: PortalFxOptions): PortalFx {
   const { canvas, target } = opts;
   const rng = opts.rng ?? Math.random;
@@ -101,17 +123,7 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
   let disposed = false;
 
   const draw = (): void => {
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    for (const e of embers) {
-      const t = e.life / e.maxLife;
-      ctx.globalAlpha = 1 - t;
-      ctx.fillStyle = t < 0.4 ? '#ffd24a' : t < 0.7 ? '#ff7a18' : '#c0200a';
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.size * (1 - t * 0.5), 0, TWO_PI);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
+    if (ctx) drawEmbers(ctx, canvas, embers);
   };
 
   const tick = (): void => {
@@ -133,12 +145,7 @@ export function createPortalFx(opts: PortalFxOptions): PortalFx {
     active = true;
     if (reduced()) {
       // Reduced motion: one static glow frame, no animation loop.
-      for (let i = 0; i < 12; i++) {
-        const e = spawnEmber(canvas.width, canvas.height, rng);
-        e.y = canvas.height * (0.4 + rng() * 0.6);
-        e.life = Math.floor(e.maxLife / 3);
-        embers.push(e);
-      }
+      seedStaticGlow(embers, canvas, rng);
       draw();
       return;
     }

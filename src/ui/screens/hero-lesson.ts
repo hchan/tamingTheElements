@@ -2,7 +2,7 @@ import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone, markHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { getBindings } from '../../game/platform/input/bindings';
 import { getPadOverrides } from '../../game/platform/input/pad-bindings';
-import { el } from '../dom';
+import { el, navigateHash } from '../dom';
 import { lessonsFor, promptFor } from './ability-lessons';
 import { heroProfile } from './hero-info';
 
@@ -41,11 +41,21 @@ export function heroLessonBlock(id: CharacterId): HTMLElement | undefined {
     li.append(head, el('p', 'heroLessonLine', r.lesson.line), el('p', 'heroLessonTip', `Try: ${r.lesson.tip}`));
     list.append(li);
   }
-  box.append(list);
+  box.append(list, practiseButton(id));
   return box;
 }
 
 /** Small "Done" chip on a hero grid tile (visible text, so it never relies on colour alone). */
 export function tileDoneChip(): HTMLElement {
   return el('span', 'heroTileDone', 'Done');
+}
+
+/** "Practise": opens the hero's drill (`#tutorial?hero=<slug>`, app/tutorial.ts) against a practice foe. */
+export function practiseButton(id: CharacterId): HTMLButtonElement {
+  const b = el('button', 'heroPractise', 'Practise');
+  b.type = 'button';
+  b.addEventListener('click', () => {
+    navigateHash(`tutorial?hero=${id}`);
+  });
+  return b;
 }

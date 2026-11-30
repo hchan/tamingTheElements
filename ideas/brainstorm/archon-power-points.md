@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: no (World Tour overworld layer) | size: big | blocked-by: archon-board-layer design
 ---
 
 # Power points on the board

@@ -1,6 +1,6 @@
 # Optimistic CI and the always-5 agent pool
 
-Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running, let the PC gate every
+Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate every
 30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
 is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
 
@@ -14,7 +14,7 @@ and the pre-push hook stays. A buggy local main costs at most one day without a 
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
 | 2 | `.claude/pc-gate.on` | The ~30 min `gate:commit` on local main, run on the PC |
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
-| 4 | `.claude/agent-pool.on` | Stop hook keeps 5 builders alive; `pool:check` claims |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps 10 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
 
 Enable one step per day and compare the metrics before the next. Rollback rule: if nights pushed drops below 5 of 7, or Mac load median
@@ -26,7 +26,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   `<git common dir>/tte-gate/always5-metrics.jsonl`; `report` prints median and p95 load and red minutes. Writes only under `tte-gate/`.
 - **Mac load caps** (`tools/ci/cpu-slot.ts`, `gate-cache.ts`, `check-builder.ts`): heavy checks take one of `TTE_CPU_SLOTS` (default 2) locks
   and wait while load is above the cap (wait timeout exit 75); `pnpm check:builder` is the builder-only targeted check (vitest related,
-  `tsc -b`, eslint of changed files); risky paths fall through to the full `gate:fast`. `gate:fast` and `check:builder` skip on a stamp for an
+  `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
 - **PC gate** (`tools/ci/pc-gate.ts`, `pc-gate-logic.ts`, `pnpm pc:gate [tick|status|submit --force]`): `tick` collects a finished job,
   expires a stale one, and submits `gate:commit` on local main when the sha is new. It is the unit lane on `cpu-short` via the job
@@ -35,7 +35,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   3 or more files fail; a pass clears it. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than 5 (`TTE_POOL_TARGET`) of this session's agents are active, unless load is above 20 or the battery is under 10 %.
+  when fewer than 10 (`TTE_POOL_TARGET`, default 10) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
   10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
@@ -50,21 +50,26 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 
 ## Optimistic merge
 
+`merge:queue` safety (2026-11-28): when the post-merge check fails, the failing step is re-run on the pre-merge parent (throwaway worktree
+in `.scratch/merge-queue-parent`). Passes there: the merge introduced the red, so it is undone with `git reset --hard <pre>` (only if HEAD is
+still that merge; local, unpushed), `merge:queue: reverted; new red: <step>` is printed with the output tail, and the exit code is **7**.
+Fails there too: the merge stays and the message says pre-existing. If every conflicted path is under `ideas/`, the bodies are unioned
+(one front matter, `status:` matching the folder) and the merge continues; any other conflict still aborts (exit 4).
+
 `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"` always takes the merge lock (a second merge is refused),
 merges `--no-ff`, greps for conflict markers, and never pushes. With `.claude/optimistic-merge.on` the post-merge check is `typecheck`, `depcruise` and eslint
-of the changed files instead of `gate:fast`, when all hold: no freeze in `pc-gate-status.json`, not a `--fix` merge, and no changed path
-is a risk path. Otherwise (and always without the switch) it runs the full `gate:fast`; it prints which and why. The PC gate is the proof
+of the changed files instead of `gate:fast`, for every merge: risky paths, `--fix` and PC-freeze merges included (owner 2026-11-28: gate:fast under load held the merge lock for minutes and starved branches). Without the switch it runs the full `gate:fast`. The PC gate and the nightly `gate:commit` on main are the proof
 for what the cheap check skipped.
 
 **Chain of finished branches** (`tools/ci/auto-queue-chain.ts`, `pnpm queue:chain [--out <file>] [--skip <chain-or-queue-file>]...`): writes a
 chain script for the `wt-*` branches with commits not on main, dropping merged branches and names already in the given files. The chain's `m`
 retries `merge:queue` only on exit 6 (merge lock held) and stops on any other failure. The script never merges; run the written file yourself.
 
-## Risk paths still get the full gate
+## Risk paths: gate:commit in the worktree, cheap check on merge
 
 `tools/ci/risk-paths.ts` classifies the diff. `src/core`, goldens and fixtures, balance baselines, sim data, vitest, eslint, tsconfig and
 depcruise config, net and replay code, SIM_VERSION, `tools/ci`, `.github`, `.claude`, `package.json` and the lockfile are risky: run `gate:commit` in the worktree before `merge:queue`, and the merge
-runs the full `gate:fast`. Core determinism, golden replays and the REPO-MAP pin keep running per risky merge and every 30 minutes on the PC.
+runs only the cheap check (the risk lane is information in the merge output; owner 2026-11-28). Core determinism, golden replays and the REPO-MAP pin keep running per risky merge and every 30 minutes on the PC.
 
 ## Commands
 

@@ -144,4 +144,37 @@ describe('HudCombo.placeComboText (anchored mode)', () => {
     expect(t?.x).toBeLessThanOrEqual(1280);
     expect(t?.y).toBeLessThan(400);
   });
+
+  it('stays clear of a tutorial prompt rect published to the hudAvoid slot', () => {
+    const run = (avoid: { x: number; y: number; w: number; h: number }[][] | undefined): { x: number; y: number; w: number; h: number } => {
+      const { scene } = fakeScene();
+      const hud = new HudCombo(scene, flags, deps());
+      const from = { x: 0, y: 0, w: 1280, h: 720 };
+      hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, avoid, 1, false);
+      const t = hud.texts[0];
+      const w = t?.displayWidth ?? 0;
+      const h = t?.displayHeight ?? 0;
+      return { x: (t?.x ?? 0) - w / 2, y: (t?.y ?? 0) - h, w, h };
+    };
+    const free = run(undefined);
+    // Tutorial card (slot 2) sitting exactly on the free spot.
+    const card = { x: free.x - 10, y: free.y - 10, w: free.w + 20, h: free.h + 20 };
+    const hit = run([[], [], [card]]);
+    const overlaps = (a: typeof card, b: typeof card): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    expect(overlaps(free, card)).toBe(true);
+    expect(overlaps(hit, card)).toBe(false);
+  });
+
+  it('falls back to the band slot at full alpha when stuck under a tutorial card', () => {
+    const { scene } = fakeScene();
+    const hud = new HudCombo(scene, flags, deps());
+    const from = { x: 0, y: 0, w: 1280, h: 720 };
+    const wall = { x: -500, y: -500, w: 2400, h: 2400 };
+    hud.placeAll(model(combo({ anchored: true, ax: 640, ay: 400 }), combo({ hits: 0, damage: 0 })), from, FRAME, [[], [], [wall]], 1, false);
+    const t = hud.texts[0];
+    expect(t?.visible).toBe(true);
+    expect(t?.originX).toBe(0);
+    expect(t?.x).toBe(MARGIN);
+    expect(t?.alpha).toBeGreaterThan(0.9);
+  });
 });

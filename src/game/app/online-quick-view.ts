@@ -3,6 +3,7 @@ import { el } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { withSub } from '@ui/subline';
 import '@ui/styles/online-screen.css';
+import '@ui/styles/online-ended.css';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { controlsFor, ONLINE_INTRO, type ControlId, type QuickState } from './online-quick-model';
@@ -47,20 +48,9 @@ function button(id: string, label: string, onClick: () => void, weight: Weight =
   return b;
 }
 
-export function createQuickView(h: QuickHandlers): QuickView {
-  const root = el('div', 'menuPage onlineScreen onlineQuick');
-  const heading = el('h1', 'heading', 'Online');
-  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
-  const status = el('p');
-  status.id = 'quickStatus';
-  status.setAttribute('role', 'status');
-  const failBox = el('p', 'onlineFail');
-  failBox.id = 'quickFailure';
-  failBox.setAttribute('role', 'alert');
-  failBox.hidden = true;
-  const link = el('p', 'onlineChip');
-  link.id = 'quickLink';
+type ButtonId = Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>;
 
+function buildPicker(): { picker: HTMLElement; sels: HTMLSelectElement[] } {
   const picker = el('div');
   picker.id = 'quickPick';
   const sels = ['Your hero 1', 'Your hero 2', 'Your hero 3'].map((text, i) => {
@@ -79,8 +69,11 @@ export function createQuickView(h: QuickHandlers): QuickView {
     picker.append(row);
     return sel;
   });
+  return { picker, sels };
+}
 
-  const buttons: Record<Exclude<ControlId, 'quickPick' | 'quickLink' | 'quickBack'>, HTMLButtonElement> = {
+function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
+  return {
     quickFind: button('quickFind', 'Find an opponent', h.find, 'onlinePrimary'),
     quickCancel: button('quickCancel', 'Cancel', h.cancel, 'onlineQuiet'),
     quickReady: button('quickReady', 'Ready', h.ready, 'onlinePrimary'),
@@ -89,6 +82,24 @@ export function createQuickView(h: QuickHandlers): QuickView {
     quickAgain: button('quickAgain', 'Play again', h.again, 'onlinePrimary'),
     quickLeave: button('quickLeave', 'Leave', h.leave, 'onlineQuiet'),
   };
+}
+
+export function createQuickView(h: QuickHandlers): QuickView {
+  const root = el('div', 'menuPage onlineScreen onlineQuick');
+  const heading = el('h1', 'heading', 'Online');
+  const intro = el('p', 'onlineIntro', ONLINE_INTRO);
+  const status = el('p');
+  status.id = 'quickStatus';
+  status.setAttribute('role', 'status');
+  const failBox = el('p', 'onlineFail');
+  failBox.id = 'quickFailure';
+  failBox.setAttribute('role', 'alert');
+  failBox.hidden = true;
+  const link = el('p', 'onlineChip');
+  link.id = 'quickLink';
+
+  const { picker, sels } = buildPicker();
+  const buttons = buildButtons(h);
   const report = button('quickReport', 'Save report', h.report);
   report.hidden = true;
   const back = el('a', 'menuLink', 'Back');
@@ -134,7 +145,9 @@ export function createQuickView(h: QuickHandlers): QuickView {
       const live = state === 'playing';
       if (live !== root.classList.contains('onlineLive')) setPanel(false);
       root.classList.toggle('onlineLive', live);
+      root.classList.toggle('onlineEnded', state === 'ended');
       menu.hidden = !live;
+      intro.hidden = live; // the intro line would push the arena down in a match
       if (state === 'matched') for (const s of sels) s.disabled = false;
       buttons.quickReady.disabled = false;
       const lead = on[0];
@@ -148,12 +161,13 @@ export function createQuickView(h: QuickHandlers): QuickView {
     },
     say(text) {
       status.textContent = text;
+      status.hidden = text === '' || !failBox.hidden; // an empty status line is a blank box; the alert already says its own text
       if (text !== '' && root.classList.contains('onlineLive')) setPanel(true); // a message in a match (opponent gone, link lost) must not hide in the folded panel
     },
     fail(text) {
       failBox.textContent = text;
       failBox.hidden = text === '';
-      status.hidden = text !== ''; // the alert already says it; the status line would print the same text twice
+      status.hidden = text !== '' || status.textContent === ''; // the alert already says it; the status line would print the same text twice
     },
     link(text) {
       link.textContent = text;

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+sim: yes (team meter in SimState.teams; SIM_VERSION bump) | size: large | blocked-by: owner design call on METER_BAR and super archetypes
 ---
 
 # Shared team meter and hyper combos

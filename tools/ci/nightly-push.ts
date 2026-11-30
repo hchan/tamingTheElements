@@ -8,6 +8,8 @@
  * recorded for that sha blocks without a re-run; a failed gate's full output goes to tte-gate/nightly-push-gate.log), no Mac-lane env override, before the hard stop. What is pushed is exactly the tested commit,
  * `git push origin <tested-sha>:main` (plain fast-forward, never forced); commits merged after it (untested) stay local and are
  * counted in the status file (`untestedLocal`). A tested sha that is not an ancestor of main (history rewritten) still blocks.
+ * When the tested commit is already contained in origin/main (a stale green run: nothing newer was e2e-tested), the tip of main is
+ * pushed instead if it fast-forwards origin/main and passes `gate:commit` (gate-tested, not e2e-tested).
  * A new (unrecorded) red never pushes here: that night goes to the fix loop. After a push, the Pages build is dispatched (best effort; the daily cron is the fallback). Report: tte-gate/nightly-push-status.json.
  * Tests: tests/repo/nightly-push.test.ts.
  */
@@ -15,6 +17,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv } from './nightly-fix-logic';
 import { readPrecheck } from './nightly-precheck';
+import { redsAreUnrelated } from './nightly-red-unrelated';
+import { redact } from './redact';
 import { validateStatus, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -47,6 +51,8 @@ export interface CleanPushInput {
   readonly originIsAncestor: boolean;
   /** The commit the full run tested is `main` or an ancestor of it (main may have moved on; the tested commit is what is pushed). */
   readonly testedIsAncestor: boolean;
+  /** The tested commit is itself an ancestor of origin/main (the run is older than what is already pushed, not a divergence). */
+  readonly testedBehindOrigin?: boolean;
   readonly hasCommits: boolean;
   readonly gateCommitOk: boolean;
 }
@@ -57,7 +63,11 @@ export function cleanPushBlockers(i: CleanPushInput): string[] {
   if (i.verdict === 'new-red') out.push('the full run has new (unrecorded) reds; no plain push');
   if (i.verdict === 'not-run') out.push('no completed full run (not-run, pending or stale); no push');
   if (!i.noEnvOverride) out.push(`one of ${BLOCKING_ENV.join(', ')} is set; no push`);
-  if (!i.originIsAncestor) out.push('origin/main is not an ancestor of the tested commit (diverged); no push, never forced');
+  if (!i.originIsAncestor) {
+    out.push(i.testedBehindOrigin
+      ? 'the tested commit is older than origin/main (already contained in it); a fresh green full run of current main is needed, nothing pushed'
+      : 'origin/main is not an ancestor of the tested commit (diverged); no push, never forced');
+  }
   if (!i.testedIsAncestor) out.push('the tested commit is not an ancestor of main (history changed since the full run); not pushed');
   if (!i.hasCommits) out.push('the tested commit has nothing to push');
   if (!i.gateCommitOk) out.push('gate:commit failed on the tested commit');
@@ -136,17 +146,28 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     return 0;
   };
   git('fetch', 'origin', 'main');
-  const tested = st.sha;
-  const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
   const num = (r: { stdout: string }): number => Number.parseInt(r.stdout.trim(), 10);
+  let tested = st.sha;
+  // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
+  // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
+  let tipFallback = false;
+  if (tested !== '' && git('merge-base', '--is-ancestor', tested, 'origin/main').code === 0 && git('merge-base', '--is-ancestor', 'origin/main', 'main').code === 0) {
+    const tip = git('rev-parse', 'main').stdout.trim();
+    if (/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(tip) && num(git('rev-list', '--count', `origin/main..${tip}`)) > 0) {
+      tested = tip;
+      tipFallback = true;
+    }
+  }
+  const testedOk = (): boolean => tested !== '' && git('merge-base', '--is-ancestor', tested, 'main').code === 0;
   const count = num(git('rev-list', '--count', `origin/main..${tested}`));
-  const moved = num(git('rev-list', '--count', `${tested}..main`));
+  const moved = tipFallback ? 0 : num(git('rev-list', '--count', `${tested}..main`));
   untested = Number.isFinite(moved) && moved > 0 ? moved : 0;
   const cheap: CleanPushInput = {
     verdict,
     noEnvOverride: !BLOCKING_ENV.some((k) => d.env[k]),
     originIsAncestor: git('merge-base', '--is-ancestor', 'origin/main', tested).code === 0,
     testedIsAncestor: testedOk(),
+    testedBehindOrigin: tested !== '' && git('merge-base', '--is-ancestor', tested, 'origin/main').code === 0,
     hasCommits: Number.isFinite(count) && count > 0,
     gateCommitOk: true,
   };
@@ -176,7 +197,7 @@ export function pushCleanNight(d: PushDeps, st: NightlyStatus, startMs: number):
     gateTail = tailOf(g);
     try {
       mkdirSync(d.statusDir, { recursive: true });
-      writeFileSync(gateLogPath(d.statusDir), `gate:commit at ${tested} (exit ${String(g.code)})\n${g.stdout}\n${g.stderr}\n`);
+      writeFileSync(gateLogPath(d.statusDir), redact(`gate:commit at ${tested} (exit ${String(g.code)})\n${g.stdout}\n${g.stderr}\n`));
     } catch {
       /* best effort; the tail is in the status */
     }
@@ -208,9 +229,63 @@ export function lastCleanRun(lines: readonly string[], exceptSha: string): Night
   return undefined;
 }
 
+/** Tonight's red run when every unrecorded red was already failing in the previous run (another sha): nothing new broke since. Compared by file and title. */
+export function carriedOverRed(lines: readonly string[], tonightSha: string): NightlyStatus | undefined {
+  const all: NightlyStatus[] = [];
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v) all.push(v);
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  const ti = all.map((s) => s.sha === tonightSha && s.state === 'red').lastIndexOf(true);
+  const tonight = all[ti];
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha)) return undefined;
+  const prev = all.slice(0, ti).reverse().find((s) => s.sha !== tonightSha && (s.state === 'red' || s.state === 'pass'));
+  if (!prev) return undefined;
+  const key = (t: { file: string; title: string }): string => `${t.file}\u0000${t.title}`;
+  const had = new Set(prev.failed.map(key));
+  return tonight.unrecorded.every((t) => had.has(key(t))) ? tonight : undefined;
+}
+
+/** Import specifiers (`from '..'`, `import('..')`, `import '..'`) of a repo file; undefined when unreadable. One level only. */
+export function readImportsFrom(repo: string): (file: string) => string[] | undefined {
+  return (file) => {
+    try {
+      const src = readFileSync(join(repo, file), 'utf8');
+      return [...src.matchAll(/(?:from\s+|import\s*\(\s*|import\s+)['"]([^'"]+)['"]/g)].map((m) => m[1] ?? '');
+    } catch {
+      return undefined;
+    }
+  };
+}
+
+/** Tonight's newest red run, when every unrecorded red spec is unrelated to the files changed since `baseSha` (`redsAreUnrelated`; unknown is related). */
+export function unrelatedRed(d: PushDeps, lines: readonly string[], tonightSha: string, baseSha: string): NightlyStatus | undefined {
+  let tonight: NightlyStatus | undefined;
+  for (const l of lines) {
+    try {
+      const v = validateStatus(JSON.parse(l) as unknown);
+      if (v && v.sha === tonightSha && v.state === 'red') tonight = v;
+    } catch {
+      /* skip corrupt line */
+    }
+  }
+  if (!tonight || !/^[0-9a-f]{40}$/.test(tonight.sha) || tonight.unrecorded.length === 0) return undefined;
+  const diff = d.run('git', ['diff', '--name-only', `${baseSha}..${tonight.sha}`], d.repo, d.env);
+  if (diff.code !== 0) return undefined;
+  const changed = diff.stdout.split('\n').map((f) => f.trim()).filter(Boolean);
+  const specs = [...new Set(tonight.unrecorded.map((t) => t.file))];
+  return redsAreUnrelated(changed, specs, readImportsFrom(d.repo)) ? tonight : undefined;
+}
+
 /**
  * Second chance when the fix loop could not push (for example claude failed): push the last sha whose full run had no new reds,
- * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. Returns false when there is no such run.
+ * never HEAD, through the same preconditions and plain fast-forward as `pushCleanNight`. With no such run, tonight's own sha is
+ * pushed when all its reds were already red in the previous run (`carriedOverRed`, treated as known-red for this push only; the
+ * status reason says so). Returns false when there is neither.
  */
 export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number): boolean {
   let text = '';
@@ -219,9 +294,48 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   } catch {
     return false;
   }
-  const last = lastCleanRun(text.split('\n').filter(Boolean), tonightSha);
-  if (!last) return false;
-  d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
-  pushCleanNight(d, last, startMs);
+  const lines = text.split('\n').filter(Boolean);
+  let last = lastCleanRun(lines, tonightSha);
+  let stale: NightlyStatus | undefined;
+  let staleBehind = false;
+  // Tonight's reds share nothing with the diff since the last green run: tonight's own sha is pushed (tested; reds unrelated).
+  const unrelated = last ? unrelatedRed(d, lines, tonightSha, last.sha) : undefined;
+  if (unrelated) {
+    d.out(`push second chance: reds at ${unrelated.sha.slice(0, 7)} are unrelated to the changes since the last green run\n`);
+    pushCleanNight(d, { ...unrelated, unrecorded: [], reason: `${unrelated.reason}; every red unrelated to the diff since the last green run` }, startMs);
+    return true;
+  }
+  if (last) {
+    d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
+    // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
+    // A run already contained in origin/main goes on: pushCleanNight pushes the gated tip of main instead (or says why not).
+    if (d.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], d.repo, d.env).code !== 0) {
+      staleBehind = d.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], d.repo, d.env).code === 0;
+      if (!staleBehind) {
+        stale = last;
+        last = undefined;
+      }
+    }
+  }
+  if (last) {
+    d.out(`push second chance: last green full run ${last.sha.slice(0, 7)}\n`);
+    pushCleanNight(d, last, startMs);
+    return true;
+  }
+  const carried = carriedOverRed(lines, tonightSha);
+  if (!carried) {
+    if (stale) {
+      const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(),
+        blockers: [staleBehind
+          ? `last green full run ${stale.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
+          : `last green full run ${stale.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`] };
+      mkdirSync(d.statusDir, { recursive: true });
+      writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+      for (const l of describePush(s)) d.out(`${l}\n`);
+    }
+    return false;
+  }
+  d.out(`push second chance: no clean run; reds at ${carried.sha.slice(0, 7)} were all red in the previous run too\n`);
+  pushCleanNight(d, { ...carried, unrecorded: [], reason: `${carried.reason}; every red carried over from the previous run` }, startMs);
   return true;
 }

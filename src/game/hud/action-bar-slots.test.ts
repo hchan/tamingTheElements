@@ -126,6 +126,11 @@ describe('labelsFromBindings', () => {
       '1', '2', 'C', '3', '4', '5',
     ]);
   });
+  it('Arcade Charge wears 5 by default, and its own key once rebound away from Digit5', () => {
+    expect(labelsFromBindings(DEFAULT_BINDINGS)[Cmd.charge]).toBe('H');
+    expect(labelsFromBindings(DEFAULT_BINDINGS, true)[Cmd.charge]).toBe('5');
+    expect(labelsFromBindings(bindSteal(DEFAULT_BINDINGS, 'charge', 0, 'KeyJ'), true)[Cmd.charge]).toBe('J');
+  });
   it('follows a rebinding', () => {
     const b = bindSteal(DEFAULT_BINDINGS, 'capture', 0, 'KeyV');
     expect(labelsFromBindings(b)[Cmd.capture]).toBe('V');

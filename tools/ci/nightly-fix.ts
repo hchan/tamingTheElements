@@ -57,7 +57,7 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
       d.run('git', ['worktree', 'remove', '--force', resolve(d.repo, MERGE_WT)], d.repo, d.env);
     }
     if (life.prepared) {
-      d.run('git', ['worktree', 'remove', '--force', resolve(d.repo, FIX_WT)], d.repo, d.env);
+      d.run('git', ['checkout', '-f', '--detach'], resolve(d.repo, FIX_WT), d.env); // keep the worktree for reuse; detached so the branch below can go
       const br = life.branch;
       const g = (...a: string[]): FixRun => d.run('git', a, d.repo, d.env);
       const tip = g('rev-parse', '--verify', '-q', `refs/heads/${br}`);

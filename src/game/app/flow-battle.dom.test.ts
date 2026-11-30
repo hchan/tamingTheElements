@@ -105,6 +105,30 @@ describe('battle screen', () => {
     expect(m.download).toHaveBeenCalledTimes(1);
   });
 
+  it('Watch replay on the results screen opens the viewer on the match just played, once', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({ record: true });
+    r.screens.loading(null).mount(r.host);
+    await started();
+    const launch = launchOf();
+    if (launch.recorder) vi.spyOn(launch.recorder, 'finish').mockReturnValue(FAKE_REPLAY);
+    launch.onEnd?.(WIN);
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    page.querySelector<HTMLButtonElement>('#watchReplay')?.click();
+    expect(r.navigate).toHaveBeenLastCalledWith('replay');
+    const viewer = document.createElement('div');
+    r.screens.replay(null).mount(viewer);
+    await flush();
+    // The fake replay fails validation, which proves the viewer was handed it.
+    expect(viewer.querySelector('#replayStatus')?.textContent).not.toBe('Choose a .replay.json file.');
+    const again = document.createElement('div');
+    r.screens.replay(null).mount(again);
+    await flush();
+    expect(again.querySelector('#replayStatus')?.textContent).toBe('Choose a .replay.json file.');
+  });
+
   it('a failing replay store does not break the flow', async () => {
     m.createGame.mockReturnValue(fakeGame());
     const r = await pendingRig({ record: true });

@@ -19,6 +19,9 @@ describe('guide screen (DOM)', () => {
     expect(root.querySelectorAll('.guideCommon')).toHaveLength(9);
     expect(root.querySelectorAll('.guideElemental')).toHaveLength(4);
     expect(root.querySelectorAll('.guideWeather')).toHaveLength(5);
+    // Moved from tests/e2e/guide.spec.ts (pyramid slice 2): section heading and the damage multiplier text.
+    expect([...root.querySelectorAll('h2')].map((h) => h.textContent)).toContain('Element wheel');
+    expect(root.querySelector('g.guideArrow')?.textContent).toContain('x1.25');
     expect(root.querySelector('a.guideBack')?.getAttribute('href')).toBe('#help');
     expect(root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
     s.unmount();

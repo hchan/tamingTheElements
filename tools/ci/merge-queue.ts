@@ -1,14 +1,15 @@
 /**
- * `pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
+ * `pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs `pnpm gate:fast`.
+ * sides appended: keep both), aborts on any other conflict, greps for conflict markers, then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; removes the worktree/branch only with `--cleanup`. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
-import { cheapCheckSteps, EXIT_MERGE_LOCKED, flagExists, isFrozen, lockRootFor, postMergeMode, riskLaneLine, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, canRevert, cheapCheckSteps, deletedTestsMessage, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, isFrozen, isIdeasOnly, lockRootFor, mergeIdeaSides, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
 export const ADDITIVE_FILES = ['docs/REPO-MAP.md', 'src/core/index.ts'];
@@ -74,21 +75,32 @@ export interface Args {
   cleanup: boolean;
   timeoutSec: number;
   fix: boolean;
+  allowStale: boolean;
 }
 export function parseArgs(argv: readonly string[]): Args | undefined {
   const pos: string[] = [];
   let cleanup = false;
   let fix = false;
+  let allowStale = false;
   let timeoutSec = 1800;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--cleanup') cleanup = true;
     else if (a === '--fix') fix = true;
+    else if (a === '--allow-stale') allowStale = true;
     else if (a === '--timeout') timeoutSec = Number(argv[++i]);
     else pos.push(a);
   }
   if (pos.length !== 2 || !Number.isFinite(timeoutSec)) return undefined;
-  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix };
+  return { branch: pos[0] as string, subject: pos[1] as string, cleanup, timeoutSec, fix, allowStale };
+}
+
+export const EXIT_HEAD_NOT_MAIN = 7;
+
+/** Refusal text when the checkout the queue merges into is not on `main` (undefined when fine; `head` is empty when detached). */
+export function headNotMainMessage(head: string): string | undefined {
+  if (head === 'main') return undefined;
+  return `merge:queue: refusing to merge: HEAD is ${head === '' ? 'detached' : `'${head}'`}, not 'main' (the queue merges into the checked-out branch). Check out main in the main checkout; the branch is untouched.`;
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8' });
@@ -98,8 +110,13 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--timeout <sec>] <branch> "<subject>"');
+    console.error('usage: pnpm merge:queue [--cleanup] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"');
     return 2;
+  }
+  const headMsg = headNotMainMessage(spawnSync('git', ['symbolic-ref', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim());
+  if (headMsg) {
+    console.error(headMsg);
+    return EXIT_HEAD_NOT_MAIN;
   }
   const root = lockRootFor(resolve(git(['rev-parse', '--git-common-dir']).trim()));
   const r = await withMergeLockAsync({ root }, `merge:queue ${args.branch}`, () => mergeLocked(args));
@@ -110,8 +127,37 @@ async function main(): Promise<number> {
   return r.value;
 }
 
+/** `git rebase <main HEAD>` inside the branch's worktree; aborts and returns false on conflict or when the branch has no worktree. */
+function rebaseInWorktree(branch: string): boolean {
+  const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${branch}`));
+  const path = wt?.match(/^worktree (.+)$/m)?.[1];
+  if (!path) return false;
+  const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
+  if (r.status !== 0) spawnSync('git', ['rebase', '--abort'], { cwd: path });
+  return r.status === 0;
+}
+
 async function mergeLocked(args: Args): Promise<number> {
+  if (alreadyMerged(args.branch, process.cwd())) {
+    console.log(`mq: skip ${args.branch} (already on main)`);
+    return 0;
+  }
+  if (!args.allowStale) {
+    const fresh = ensureForkFresh(args.branch, { behind: () => forkBehind(args.branch, process.cwd()), rebase: () => rebaseInWorktree(args.branch) });
+    if (!fresh.ok) {
+      console.error(`merge:queue: ${fresh.message}`);
+      return EXIT_STALE_FORK;
+    }
+    if (fresh.rebased) console.log(`merge:queue: ${args.branch} was a stale fork; auto-rebased onto main once`);
+  }
   const changed = spawnSync('git', ['diff', '--name-only', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const deleted = spawnSync('git', ['diff', '--name-only', '--diff-filter=D', `HEAD...${args.branch}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean);
+  const tipSubject = spawnSync('git', ['log', '-1', '--format=%s', args.branch], { encoding: 'utf8' }).stdout.trim();
+  const delMsg = deletedTestsMessage(args.branch, deleted, tipSubject);
+  if (delMsg) {
+    console.error(`merge:queue: ${delMsg}`);
+    return EXIT_DELETED_TESTS;
+  }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const t0 = Date.now();
   while (gateOnMain(pgrep())) {
@@ -121,9 +167,26 @@ async function mergeLocked(args: Args): Promise<number> {
     }
     await sleep(15000);
   }
+  const pre = git(['rev-parse', 'HEAD']).trim();
   const m = spawnSync('git', ['-c', 'merge.conflictstyle=diff3', 'merge', '--no-ff', args.branch, '-m', mergeMessage(args.subject)], { encoding: 'utf8' });
   if (m.status !== 0) {
     const files = git(['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean);
+    if (isIdeasOnly(files)) {
+      const stage = (n: number, f: string): string | undefined => {
+        const r = spawnSync('git', ['show', `:${String(n)}:${f}`], { encoding: 'utf8' });
+        return r.status === 0 ? r.stdout : undefined;
+      };
+      const sides = files.map((f) => ({ f, o: stage(2, f), t: stage(3, f) }));
+      if (sides.every((x) => x.o !== undefined && x.t !== undefined)) {
+        for (const x of sides) {
+          writeFileSync(x.f, mergeIdeaSides(x.f, x.o as string, x.t as string));
+          git(['add', x.f]);
+        }
+        git(['commit', '--no-edit']);
+        console.log(`merge:queue: auto-resolved ideas-only conflicts (bodies unioned) in ${files.join(', ')}`);
+        return afterMerge(args, changed, pre);
+      }
+    }
     const { auto, hard } = classifyConflicts(files);
     const resolved = hard.length === 0 ? auto.map((f) => ({ f, t: resolveAdditive(readFileSync(f, 'utf8')) })) : [];
     if (hard.length || files.length === 0 || resolved.some((r) => r.t === undefined)) {
@@ -138,6 +201,25 @@ async function mergeLocked(args: Args): Promise<number> {
     git(['commit', '--no-edit']);
     console.log(`merge:queue: auto-resolved additive conflicts in ${auto.join(', ')}`);
   }
+  return afterMerge(args, changed, pre);
+}
+
+/** Re-runs one failing step on a throwaway worktree of the pre-merge parent; `passed` is true when it passes there, `out` is its output. */
+function runOnParent(parent: string, step: string[]): { passed: boolean; out: string } {
+  const dir = resolve('.scratch', 'merge-queue-parent');
+  spawnSync('git', ['worktree', 'remove', '--force', dir]);
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  try {
+    git(['worktree', 'add', '--detach', dir, parent]);
+    if (!existsSync(resolve(dir, 'node_modules'))) symlinkSync(resolve('node_modules'), resolve(dir, 'node_modules'));
+    const r = spawnSync('corepack', step, { cwd: dir, encoding: 'utf8', maxBuffer: 1 << 28 });
+    return { passed: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}`.split(dir).join(process.cwd()) };
+  } finally {
+    spawnSync('git', ['worktree', 'remove', '--force', dir]);
+  }
+}
+
+async function afterMerge(args: Args, changed: string[], pre: string): Promise<number> {
   const markers = spawnSync('git', ['grep', '-nE', '^(<<<<<<<|>>>>>>>) '], { encoding: 'utf8' });
   if (markers.status === 0) {
     console.error(`merge:queue: conflict markers found:\n${markers.stdout}`);
@@ -147,15 +229,51 @@ async function mergeLocked(args: Args): Promise<number> {
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed });
   const label = plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
-  else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode skipped (${plan.reason}); full gate:fast`);
+  else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
+  if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), log: (l) => console.error(l) });
   const cmds = plan.mode === 'optimistic' ? cheapCheckSteps(changed, existsSync) : [['pnpm', 'gate:fast']];
   let status = 0;
+  let failedCmd: string[] | undefined;
+  let out = '';
   for (const c of cmds) {
-    status = spawnSync('corepack', c, { stdio: 'inherit' }).status ?? 1;
-    if (status !== 0) break;
+    const tStep = Date.now();
+    const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
+    const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
+    if (slow) console.error(slow);
+    process.stdout.write(r.stdout ?? '');
+    process.stderr.write(r.stderr ?? '');
+    status = r.status ?? 1;
+    if (status !== 0) {
+      failedCmd = c;
+      out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
+      break;
+    }
+  }
+  let note = '';
+  if (failedCmd) {
+    const head = git(['rev-parse', 'HEAD']).trim();
+    const name = failedCmd.join(' ');
+    if (head !== pre) {
+      const parentRun = runOnParent(pre, failedCmd);
+      const v = redVerdict([name], { [name]: parentRun.passed });
+      if (v.action === 'keep') {
+        const pv = preexistingVerdict({ merged: failureSignatures(out, process.cwd()), parent: failureSignatures(parentRun.out, process.cwd()), changed, parentStepFailed: !parentRun.passed });
+        if (!pv.preexisting) {
+          v.action = 'revert';
+          console.error(`merge:queue: failures not on the parent or in changed files: ${pv.newSignatures.join('; ')}`);
+        }
+      }
+      const firstParent = git(['rev-parse', `${head}^1`]).trim();
+      if (v.action === 'revert' && canRevert({ pre, head, merge: head, firstParent })) {
+        git(['reset', '--hard', pre]);
+        console.error(`merge:queue: reverted; new red: ${name}\n${tail(out)}`);
+        return EXIT_NEW_RED;
+      }
+      note = v.action === 'keep' ? ' (pre-existing: also fails on the parent)' : '';
+    }
   }
   const g = { status };
-  console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? 'pass' : 'FAIL'}; not pushed`);
+  console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? 'pass' : 'FAIL'}${note}; not pushed`);
   if (g.status === 0) releaseClaims(lockRootFor(common), args.branch); // S15: free this branch's shared-file/sim claims
   if (g.status === 0 && args.cleanup) {
     const wt = git(['worktree', 'list', '--porcelain']).split('\n\n').find((b) => b.includes(`branch refs/heads/${args.branch}`));

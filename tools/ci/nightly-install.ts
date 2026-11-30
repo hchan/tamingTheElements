@@ -1,5 +1,5 @@
 /**
- * Install or remove the three launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
+ * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
  * `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample';
+  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'watch';
   readonly hour: number;
   readonly minute: number;
 }
@@ -25,6 +25,10 @@ export const JOBS: readonly Job[] = [
 export const FLAKE_JOB: Job = { label: 'dev.tte.nightly-flake', script: 'tools/ci/nightly-flake.ts', subcommand: 'run', hour: 0, minute: 30 };
 
 /** Opt-in 5-minute load/red-time sampler (`--with-metrics`); interval job, no Hour key. Never installed by a plain install. */
+/** Backstop for the result watcher (nightly-watch.ts): every 15 min, a no-op unless a run is pending and no watcher is alive. Installed by default; interval job, no Hour key. */
+export const WATCH_JOB: Job = { label: 'dev.tte.nightly-e2e-watch', script: 'tools/ci/nightly-watch.ts', subcommand: 'watch', hour: 0, minute: 0 };
+export const WATCH_INTERVAL_SEC = 900;
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
@@ -45,7 +49,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     SCRIPT: job.script,
     SUBCOMMAND: job.subcommand,
     HOUR: String(job.hour),
-    INTERVAL: String(METRICS_INTERVAL_SEC),
+    INTERVAL: String(job === WATCH_JOB ? WATCH_INTERVAL_SEC : METRICS_INTERVAL_SEC),
     MINUTE: String(job.minute),
     REPO: o.repo,
     COREPACK: o.corepack,
@@ -74,7 +78,7 @@ export function main(argv: readonly string[]): number {
     return 2;
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), WATCH_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
@@ -86,7 +90,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === METRICS_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
@@ -100,7 +104,7 @@ export function main(argv: readonly string[]): number {
       process.stderr.write(`launchctl bootstrap failed for ${job.label}: ${r.stderr}\n`);
       return 1;
     }
-    process.stdout.write(`installed ${job.label} (${job.subcommand} ${job === METRICS_JOB ? `every ${String(METRICS_INTERVAL_SEC)}s` : `${String(job.hour)}:${String(job.minute).padStart(2, '0')}`})\n`);
+    process.stdout.write(`installed ${job.label} (${job.subcommand} ${job === METRICS_JOB || job === WATCH_JOB ? `every ${String(job === WATCH_JOB ? WATCH_INTERVAL_SEC : METRICS_INTERVAL_SEC)}s` : `${String(job.hour)}:${String(job.minute).padStart(2, '0')}`})\n`);
   }
   return 0;
 }

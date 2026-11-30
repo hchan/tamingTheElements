@@ -110,6 +110,14 @@
   #menu details {
     animation: menuFade 0.5s ease-out 0.12s backwards;
   }
+  /* Picker wipe: the hero grid brightens from dark in 200 ms (same length as the Arena fade-in, scene-wipe.ts WIPE_MS), so menu -> picker is not a hard cut. Filter only, like the entrance above. */
+  @keyframes pickerWipe {
+    from { filter: brightness(0.35); }
+    to { filter: none; }
+  }
+  #arcadePick .heroGrid {
+    animation: pickerWipe 0.2s ease-out backwards;
+  }
   .heroPortrait {
     animation: menuBreathe 5.5s ease-in-out infinite alternate;
     transform-origin: 50% 60%;

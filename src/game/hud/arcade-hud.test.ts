@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
+  ArcadeHudModel, CHARGE_DASH, NUMBER_BANNER_ALPHA, NUMBER_FAN, COMBO_HOLD_MS, COMBO_POP_MS, COMBO_POP_SCALE, METER_INSET, METER_PULSE_MS, METER_W, METER_Y, NUMBER_MS, NUMBER_RISE_PX, NUMBER_SLOTS, NUMBER_MERGE_MS, NUMBERS_PER_FIGHTER,
   SEGMENT_GAP, SEGMENT_H, SEGMENT_W, comboAlpha, comboLabel, comboScale, meterLabel, meterCaption, meterLabelY, meterFlashAlpha, meterSegments, meterX,
-  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_POP_GAP, hudFrame, viewOfCamera,
+  numberAlpha, numberLabel, numberRise, readyGlow, superRimLayers, gapLabel, lifeTicks, projectToHud, clampNumber, clearOfPops, NUMBER_TOP, NUMBER_POP_GAP, NUMBER_CALL_HOLD_MS, numberHeld, hudFrame, viewOfCamera,
 } from './arcade-hud';
 import { dashSegments } from './bars';
 import { CHIP_Y, SLIM_BAR_Y, SLIM_LINE_MAX, SLIM_H, chipRect, slimBar } from './slim-hud';
@@ -143,6 +143,19 @@ describe('combo counter', () => {
     expect(comboAlpha(c)).toBeCloseTo(0.5);
     m.update(150, [0, 0], [0, 0]);
     expect(c.hits).toBe(0);
+  });
+  it('pop peaks at COMBO_POP_SCALE and settles on a 1 - t^2 curve with the same scale-time integral as the old linear 0.4 pop', () => {
+    const c = new ArcadeHudModel().combos[0];
+    c.pop = 0;
+    expect(comboScale(c, false)).toBeCloseTo(1 + COMBO_POP_SCALE);
+    c.pop = COMBO_POP_MS / 2;
+    expect(comboScale(c, false)).toBeCloseTo(1 + COMBO_POP_SCALE * 0.75);
+    let area = 0;
+    for (let ms = 0; ms < COMBO_POP_MS; ms++) {
+      c.pop = ms + 0.5;
+      area += comboScale(c, false) - 1;
+    }
+    expect(area / COMBO_POP_MS).toBeCloseTo(0.2, 2);
   });
   it('labels hits and rounded damage', () => {
     expect(comboLabel(4, 41.6)).toBe('4 HITS\n42 DMG');
@@ -286,6 +299,11 @@ describe('projectToHud', () => {
 describe('clearOfPops', () => {
   const frame = { x: 0, y: 0, w: 1280, h: 720 };
   const out = { x: 0, y: 0 };
+  it('never lifts above the HUD band when a full-height wall of pops stands in the way', () => {
+    const wall = { x: 0, y: 0, w: 1280, h: 700 };
+    const r = clearOfPops(600, 400, 30, 30, frame, [wall], 1, out);
+    expect(r.y).toBe(NUMBER_TOP + 30);
+  });
   const hits = (x: number, y: number, hw: number, h: number, r: { x: number; y: number; w: number; h: number }): boolean =>
     x + hw > r.x && x - hw < r.x + r.w && y > r.y && y - h < r.y + r.h;
   it('leaves a number alone when nothing touches it', () => {
@@ -373,5 +391,31 @@ describe('hudFrame', () => {
     const q = projectToHud(p.x, p.y, b, a, { x: 0, y: 0 });
     expect(q.x).toBeCloseTo(321, 9);
     expect(q.y).toBeCloseTo(77, 9);
+  });
+});
+
+describe('damage numbers during the TAG! call', () => {
+  it('waits up to NUMBER_CALL_HOLD_MS while the call shows, then plays its full life', () => {
+    const m = new ArcadeHudModel();
+    m.callUp = true;
+    m.spawn(100, 200, 122, false, false);
+    const n = m.numbers.find((x) => x.live);
+    if (!n) throw new Error('no number');
+    expect(numberHeld(n, m.callUp)).toBe(true);
+    m.update(NUMBER_CALL_HOLD_MS - 20, [0, 0], [0, 0]);
+    expect(n.age).toBe(0);
+    expect(numberHeld(n, true)).toBe(true);
+    m.update(40, [0, 0], [0, 0]);
+    expect(numberHeld(n, true)).toBe(false);
+    m.update(NUMBER_MS, [0, 0], [0, 0]);
+    expect(n.live).toBe(false);
+  });
+  it('is unchanged with no call up', () => {
+    const m = new ArcadeHudModel();
+    m.spawn(100, 200, 5, false, false);
+    const n = m.numbers.find((x) => x.live);
+    m.update(100, [0, 0], [0, 0]);
+    expect(n?.age).toBe(100);
+    expect(numberHeld({ age: 0, held: 0 }, false)).toBe(false);
   });
 });

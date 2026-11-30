@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  countPreviewExited,
   appendHistory,
+  briefLine,
   describeStatus,
   exitReason,
   finishStatus,
@@ -16,7 +18,11 @@ import {
   formatDuration,
   prevTotalFromHistory,
   HISTORY_MAX,
+  prepReasonLines,
+  makeTouchedSince,
 } from '../../tools/ci/nightly-status';
+
+import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
 
 const SHA = 'a'.repeat(40);
 const spec = (file: string, title: string, ...statuses: string[]) => ({ title, file, tests: statuses.map((status) => ({ status })) });
@@ -26,8 +32,19 @@ describe('parseResults', () => {
   it('reads green, red and flaky specs (nested suites)', () => {
     const r = parseResults(json([spec('a.spec.ts', 'ok', 'expected'), spec('b.spec.ts', 'bad', 'unexpected'), spec('c.spec.ts', 'wobbly', 'flaky'), spec('d.spec.ts', 'skip', 'skipped')]));
     expect(r.passed).toBe(1);
-    expect(r.failed).toEqual([{ file: 'b.spec.ts', title: 'bad' }]);
-    expect(r.flaky).toEqual([{ file: 'c.spec.ts', title: 'wobbly' }]);
+    expect(r.failed).toEqual([{ file: 'b.spec.ts', title: 'inner > bad' }]);
+    expect(r.flaky).toEqual([{ file: 'c.spec.ts', title: 'inner > wobbly' }]);
+  });
+  it('lists every failed test: one entry per test of a spec, and the status list adds up to the failed count (c4cabb0)', () => {
+    const viewports = ['800x600', '1024x768', '1280x720'].map((v) => ({ title: `viewport ${v}`, specs: [spec('r.spec.ts', 'fits', 'unexpected')] }));
+    const root = { suites: [{ title: 'r.spec.ts', file: 'r.spec.ts', suites: viewports }, { title: 'w.spec.ts', file: 'w.spec.ts', specs: [spec('w.spec.ts', 'help', 'unexpected', 'unexpected', 'expected')] }] };
+    const r = parseResults(root);
+    expect(r.failed).toHaveLength(5);
+    expect(r.passed).toBe(1);
+    const s = finishStatus(pendingStatus(SHA, 'raw-1', '2026-11-29T06:00:00Z'), 1, r, [], '2026-11-29T08:00:00Z', 'pc');
+    expect(s.counts?.failed).toBe(5);
+    expect(s.failed.reduce((n, t) => n + (t.times ?? 1), 0)).toBe(5);
+    expect(describeStatus(s, Date.parse('2026-11-29T09:00:00Z')).join('\n')).not.toContain('list is incomplete');
   });
   it('tolerates garbage', () => {
     expect(parseResults(null)).toEqual({ passed: 0, failed: [], flaky: [], skipped: 0 });
@@ -106,6 +123,34 @@ describe('misc', () => {
   });
 });
 
+describe('failed list covers every failed test', () => {
+  const t = (title: string): unknown => ({ title, file: 'w.spec.ts', tests: [{ status: 'unexpected' }] });
+  const report = { suites: [{ title: 'w.spec.ts', file: 'w.spec.ts', suites: [{ title: 'rain', specs: [t('shows help')] }, { title: 'snow', specs: [t('shows help')] }] }] };
+  it('keeps the same spec title under two describes as two entries', () => {
+    const r = parseResults(report);
+    expect(r.failed.map((f) => f.title)).toEqual(['rain > shows help', 'snow > shows help']);
+    const s = finishStatus(pendingStatus(SHA, 'r', '2026-11-19T22:00:00Z'), 1, r, [], '2026-11-19T23:00:00Z', 'PC', undefined);
+    expect(s.failed).toHaveLength(s.counts?.failed ?? -1);
+  });
+});
+
+describe('nightly report lists every failure (counts agree with the list)', () => {
+  it('collapsed repeats keep their multiplicity and each line carries its known-red status', () => {
+    const rep = { file: 'responsive.spec.ts', title: 'fits' };
+    const failed = [...Array.from({ length: 8 }, () => rep), { file: 'w.spec.ts', title: 'sky' }];
+    const st = finishStatus(pendingStatus(SHA, 'raw-1', '2026-11-29T06:00:00Z'), 1, { passed: 1, failed, flaky: [] }, [{ file: 'tests/e2e/w.spec.ts', titleIncludes: 'sky' }], '2026-11-29T07:00:00Z', 'PC');
+    const out = describeStatus(st, Date.parse('2026-11-29T08:00:00Z'));
+    expect(out[0]).toContain('9 failed in 2 listed specs, 8 not recorded as known-red');
+    expect(out.join('\n')).toContain('[NEW] responsive.spec.ts: fits (x8)');
+    expect(out.join('\n')).toContain('[known-red] w.spec.ts: sky');
+    expect(out.join('\n')).not.toContain('WARNING: 9 failures counted');
+  });
+  it('warns when the list is shorter than the counts', () => {
+    const st = { ...finishStatus(pendingStatus(SHA, 'raw-1', 's'), 1, { passed: 0, failed: [{ file: 'a', title: 'x' }], flaky: [] }, [], 'f', 'PC'), counts: { total: 9, passed: 0, failed: 9, flaky: 0, skipped: 0, knownRed: 0 } };
+    expect(describeStatus(st, 0).join('\n')).toContain('WARNING: 9 failures counted but 1 listed');
+  });
+});
+
 describe('duration and counts', () => {
   const prev = pendingStatus(SHA, 'raw-1', '2026-11-19T22:00:00Z');
   const res = { passed: 1465, failed: [{ file: 'a', title: 'x' }, { file: 'b', title: 'y' }, { file: 'c', title: 'z' }], flaky: Array.from({ length: 9 }, (_, i) => ({ file: 'f', title: String(i) })), skipped: 3 };
@@ -136,5 +181,73 @@ describe('duration and counts', () => {
     expect(validateStatus({ ...prev, durationMs: 'x' })).toBeUndefined();
     expect(validateStatus({ ...prev, counts: { total: 1 } })).toBeUndefined();
     expect(summaryLine(prev)).toBeUndefined();
+  });
+});
+
+describe('countPreviewExited', () => {
+  it('counts preview EXITED and gave up lines across logs', () => {
+    const a = 'x\npreview EXITED unexpectedly after 1 s: code 1\npreview EXITED unexpectedly after 2 s: code 1\n';
+    expect(countPreviewExited([a, 'gave up: too many (3 restarts)\n'])).toBe(3);
+    expect(countPreviewExited([])).toBe(0);
+  });
+});
+
+describe('touched since (stale unrecorded reds)', () => {
+  const red = {
+    ...pendingStatus(SHA, 'raw-1', '2026-11-19T00:00:00Z'),
+    state: 'red' as const,
+    finishedAt: '2026-11-19T07:00:00Z',
+    failed: [{ file: 'weather-d5-help.spec.ts', title: 'a' }, { file: 'other.spec.ts', title: 'b' }],
+    unrecorded: [{ file: 'weather-d5-help.spec.ts', title: 'a' }, { file: 'other.spec.ts', title: 'b' }],
+  };
+  const now = Date.parse('2026-11-19T09:00:00Z');
+  it('makeTouchedSince asks git log <sha>..main for the spec path and returns the newest short sha', () => {
+    const calls: string[][] = [];
+    const f = makeTouchedSince((args) => {
+      calls.push([...args]);
+      return args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa\n' : '';
+    }, SHA);
+    expect(f('weather-d5-help.spec.ts')).toBe('ceed448');
+    expect(f('other.spec.ts')).toBeUndefined();
+    expect(calls[0]).toEqual(['log', '-1', '--format=%H', `${SHA}..main`, '--', 'tests/e2e/weather-d5-help.spec.ts']);
+  });
+  it('prints "touched since: <sha>" only for reds whose spec changed', () => {
+    const f = makeTouchedSince((args) => (args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa' : ''), SHA);
+    const text = describeStatus(red, now, f).join('\n');
+    expect(text).toContain('weather-d5-help.spec.ts: a (touched since: ceed448)');
+    expect(text).toContain('other.spec.ts: b');
+    expect(text).not.toContain('b (touched');
+    expect(describeStatus(red, now).join('\n')).not.toContain('touched since');
+  });
+  it('only unrecorded reds are annotated, and a throwing git is ignored', () => {
+    const known = { ...red, unrecorded: [] };
+    expect(describeStatus(known, now, () => 'abc1234').join('\n')).not.toContain('touched since');
+    expect(makeTouchedSince(() => { throw new Error('no git'); }, SHA)('x.spec.ts')).toBeUndefined();
+  });
+  it('prints a ready brief line per unrecorded red only', () => {
+    const f = makeTouchedSince((args) => (args.includes('tests/e2e/weather-d5-help.spec.ts') ? 'ceed448d5aaaa' : ''), SHA);
+    const text = describeStatus({ ...red, failed: [...red.failed, { file: 'k.spec.ts', title: 'known' }] }, now, f).join('\n');
+    expect(text).toContain('brief: spec tests/e2e/weather-d5-help.spec.ts | title "a" | rerun `pnpm e2e -- tests/e2e/weather-d5-help.spec.ts` | commit since nightly: ceed448');
+    expect(text).toContain('brief: spec tests/e2e/other.spec.ts | title "b" | rerun `pnpm e2e -- tests/e2e/other.spec.ts`');
+    expect(text).not.toContain('k.spec.ts | title');
+    expect(briefLine({ file: 'tests/e2e/x.spec.ts', title: 't' })).not.toContain('commit since');
+  });
+  it('morningReport passes the lookup through', () => {
+    const out = morningReport({ status: red, fix: undefined, push: undefined, nowMs: now, touchedSince: () => 'abc1234' });
+    expect(out.join('\n')).toContain('(touched since: abc1234)');
+  });
+});
+
+describe('fix-prep failure reason', () => {
+  const why = 'pnpm install: exit 1: ENOSPC';
+  it('prepReasonLines labels the reason on its own line', () => {
+    expect(prepReasonLines(['other', `could not prepare the fix worktree: ${why}`])).toEqual([`fix worktree prep failed: ${why}`]);
+    expect(prepReasonLines(['blocked: disk 3 GB free'])).toEqual([]);
+  });
+  it('nightly:status text (morningReport) carries the labelled line', () => {
+    const status = { ...pendingStatus(SHA, 'raw-1', '2026-11-19T00:00:00Z'), state: 'red' as const, finishedAt: '2026-11-19T07:00:00Z' };
+    const fix = { schema: 1, state: 'blocked', sha: SHA, pushed: false, finishedAt: '2026-11-19T08:00:00Z', results: [], blockers: [`could not prepare the fix worktree: ${why}`] } as unknown as FixStatus;
+    const out = morningReport({ status, fix, push: undefined, nowMs: Date.parse('2026-11-19T09:00:00Z') });
+    expect(out).toContain(`fix worktree prep failed: ${why}`);
   });
 });

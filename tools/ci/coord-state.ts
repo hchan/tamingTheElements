@@ -9,7 +9,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { describeStatus, validateStatus } from './nightly-status';
+import { unfinishedText } from './coord-worktrees';
+import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
+import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
+import { lockRootFor } from './merge-queue-pure';
+import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
+import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
 export type CoordFile = (typeof COORD_FILES)[number];
@@ -56,6 +61,31 @@ export function parseLive(text: string): LiveRow[] {
 /** Rows whose last-output time (ISO) is older than 15 min are orphans. Unparseable times count as orphans. */
 export const orphanRows = (rows: readonly LiveRow[], now: number): LiveRow[] => rows.filter((r) => !(now - Date.parse(r.lastOutput) <= LIVE_STALE_MS));
 
+export interface AbandonedClaim { slug: string; reason: string }
+/** Claims older than 15 min whose slug has no live.md row (idea contains the slug) or only rows quiet for 15 min. */
+export function abandonedClaims(claims: readonly Claim[], live: readonly LiveRow[], now: number): AbandonedClaim[] {
+  const out: AbandonedClaim[] = [];
+  for (const c of claims) {
+    if (now - c.since <= LIVE_STALE_MS) continue;
+    const rows = live.filter((r) => r.idea.includes(c.slug) || r.agent === c.slug);
+    if (rows.length === 0) out.push({ slug: c.slug, reason: 'no running agent in live.md' });
+    else if (orphanRows(rows, now).length === rows.length) out.push({ slug: c.slug, reason: 'agent output quiet for 15+ min' });
+  }
+  return out;
+}
+/** The sim claim held longer than SIM_CLAIM_MAX_MS, whatever its agent is doing. */
+export function overtimeSimClaims(claims: readonly Claim[], now: number): AbandonedClaim[] {
+  return claims.filter((c) => c.key === 'sim' && now - c.since > SIM_CLAIM_MAX_MS).map((c) => ({ slug: c.slug, reason: `sim claim held ${claimAgeText(now - c.since)}, over the ${claimAgeText(SIM_CLAIM_MAX_MS)} limit` }));
+}
+export const formatAbandoned = (rows: readonly AbandonedClaim[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.slug}  ${r.reason}  (release: pnpm pool:check --release ${r.slug})`).join('\n');
+
+function abandonedText(common: string, nowMs: number): string {
+  try {
+    const claims = [...readClaims(lockRootFor(common), nowMs).values()];
+    return formatAbandoned([...overtimeSimClaims(claims, nowMs), ...abandonedClaims(claims, parseLive(readCoord(coordDir(common), 'live.md')), nowMs)]);
+  } catch { return '(unavailable)'; }
+}
+
 export function formatReady(rows: readonly ReadyRow[]): string {
   return rows.map((r) => `- ${[r.slug, `size:${r.size}`, `files:${r.files.join(',')}`, `shared:${r.shared.join(',')}`, `sim:${r.sim ? 'yes' : 'no'}`, `probe:${r.probe.join(',')}`].join(' | ')}`).join('\n') + (rows.length ? '\n' : '');
 }
@@ -86,6 +116,34 @@ export function writeCoord(dir: string, name: CoordFile, content: string): void 
 
 /** `NOT PUSHED: <reason>` when the latest nightly ended without a push (same reasons as the morning report); one line, never throws. */
 export function nightlyLine(common: string, nowMs: number): string {
+  const line = rawNightlyLine(common, nowMs);
+  if (!line.startsWith('NOT PUSHED')) return line;
+  const o = originInfo(common);
+  const st = validateStatus(readJson(common, 'nightly-status.json'));
+  if (!o || !st) return line;
+  const fin = Date.parse(st.finishedAt || st.startedAt);
+  if (!(o.movedMs > fin) && !o.contains(st.sha)) return line;
+  const night = st.state === 'pass' ? 'the nightly itself passed' : st.state === 'red' ? 'the nightly itself was red' : `the nightly was ${st.state}`;
+  return `pushed since (${o.sha.slice(0, 7)}, ${new Date(o.movedMs).toISOString()}); status stale (${ageText(st, nowMs)}, ${night}); was: ${line}`;
+}
+function readJson(common: string, f: string): unknown {
+  try { return JSON.parse(readFileSync(join(common, 'tte-gate', f), 'utf8')) as unknown; } catch { return undefined; }
+}
+/** Local origin/main only (never fetches): tip sha, last move time (reflog, else commit time), ancestry test. */
+function originInfo(common: string): { sha: string; movedMs: number; contains: (sha: string) => boolean } | undefined {
+  const git = (...a: string[]): string => execFileSync('git', ['--git-dir', common, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000 }).trim();
+  try {
+    const sha = git('rev-parse', 'refs/remotes/origin/main');
+    let movedMs = Number(git('log', '-1', '--format=%ct', sha)) * 1000;
+    try {
+      const m = / (\d{9,}) [+-]\d{4}\t/.exec(readFileSync(join(common, 'logs/refs/remotes/origin/main'), 'utf8').trimEnd().split('\n').pop() ?? '');
+      if (m) movedMs = Number(m[1]) * 1000;
+    } catch { /* no reflog */ }
+    const contains = (c: string): boolean => { try { git('merge-base', '--is-ancestor', c, sha); return true; } catch { return false; } };
+    return { sha, movedMs, contains };
+  } catch { return undefined; }
+}
+function rawNightlyLine(common: string, nowMs: number): string {
   const gate = join(common, 'tte-gate');
   const read = (f: string): unknown => { try { return JSON.parse(readFileSync(join(gate, f), 'utf8')) as unknown; } catch { return undefined; } };
   const st = validateStatus(read('nightly-status.json'));
@@ -101,7 +159,23 @@ export function nightlyLine(common: string, nowMs: number): string {
   return `NOT PUSHED: ${why} (${short})`;
 }
 
-export function showCoord(common: string, nowMs = Date.now()): string {
+/** `== flake ==` body: the 3 specs with the lowest pass rate (ties: more runs first), `spec  pass/runs  last-run date`. */
+export function flakeBlock(ledger: Ledger): string {
+  const last = new Map<string, string>();
+  for (const [k, e] of Object.entries(ledger)) {
+    const s = specOf(k);
+    if (e.lastRun > (last.get(s) ?? '')) last.set(s, e.lastRun);
+  }
+  const rows = rollUp(ledger).filter((r) => r.runs > 0).sort((a, b) => a.passes / a.runs - b.passes / b.runs || b.runs - a.runs || (a.spec < b.spec ? -1 : 1));
+  if (rows.length === 0) return 'no flake data';
+  return rows.slice(0, 3).map((r) => `${r.spec}  ${String(r.passes)}/${String(r.runs)}  ${(last.get(r.spec) ?? '').slice(0, 10)}`).join('\n');
+}
+
+function flakeText(ledgerPath: string): string {
+  try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch { return 'no flake data'; }
+}
+
+export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH): string {
   const dir = coordDir(common);
   const parts = COORD_FILES.map((n) => `== ${n} ==\n${readCoord(dir, n).trimEnd() || '(empty)'}`);
   const pc = join(common, 'tte-gate', 'pc-gate-status.json');
@@ -109,12 +183,23 @@ export function showCoord(common: string, nowMs = Date.now()): string {
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n`;
+  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+}
+
+const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
+const realGit: WtGit = {
+  dirtyCount: (p) => git(p, 'status', '--porcelain').split('\n').filter(Boolean).length,
+  aheadOfMain: (p) => Number(git(p, 'rev-list', '--count', 'main..HEAD').trim()),
+};
+
+function stalledText(): string {
+  try { return formatStalled(stalledBuilders(parseBuilderWorktrees(git('.', 'worktree', 'list', '--porcelain')), realGit)); } catch { return '(unavailable)'; }
 }
 
 if (process.argv[1]?.endsWith('coord-state.ts')) {
   try {
     const common = resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim());
     process.stdout.write(showCoord(common));
+    process.stdout.write(`\n== stalled builders ==\n${stalledText()}\n`);
   } catch { /* never fail a session start */ }
 }

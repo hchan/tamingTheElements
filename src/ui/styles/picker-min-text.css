@@ -52,7 +52,10 @@
   overflow: visible;
   white-space: normal;
   text-overflow: clip;
-  overflow-wrap: anywhere;
+  /* Break only at spaces; the row's 0.05em letter-spacing and 0.3em side padding left "Translucent" 10 px short of the 81 px chip. */
+  overflow-wrap: break-word;
+  padding-inline: 0.15em;
+  letter-spacing: 0;
 }
 /* qa-menu-fold-and-tiles: with six tiles per row at 1280x720 a 14-16 px name ("Sindarosa", "Cyclonius") overran its 58-73 px tile (the 5 px element
    stripe and 2 px padding ate the room). Slimmer stripe and side padding, tighter gap, so names never clip while the 14 px floor stays. */

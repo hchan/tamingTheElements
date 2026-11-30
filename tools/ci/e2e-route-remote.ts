@@ -1,17 +1,36 @@
 /** The PC (remote) path of the e2e router: job spec, upload, follow, report, queue path, admin commands; split out of e2e-route.ts. */
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { statfsSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { redact } from './redact';
-import type { SourcePlan } from './pc-snapshot';
+import { writeNamedShots } from './e2e-shot-names';
+import { dropStaleShots, type SourcePlan } from './pc-snapshot';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
 
+const GIB = 1073741824;
+/** Free-disk floors for the result fetch: under TRIM traces (*.zip) stay on the PC; under SKIP nothing is fetched. */
+export const FETCH_TRIM_BELOW = 3 * GIB;
+export const FETCH_SKIP_BELOW = 300 * 1048576;
+export type FetchPlan = { skip: true } | { skip: false; capMb: number | undefined };
+export const fetchPlan = (freeBytes: number | undefined): FetchPlan =>
+  freeBytes === undefined || freeBytes >= FETCH_TRIM_BELOW ? { skip: false, capMb: undefined } : freeBytes < FETCH_SKIP_BELOW ? { skip: true } : { skip: false, capMb: 0 };
+const freeBytesOf = (dir: string): number | undefined => {
+  try {
+    const s = statfsSync(dir);
+    return s.bavail * s.bsize;
+  } catch {
+    return undefined;
+  }
+};
+
 const FLAKE_SUMMARY = '.scratch/pc-flake-summary.json';
+/** Where specs write screenshots on the PC when the caller set SHOT_DIR; fetched into out/fetch and copied to the local SHOT_DIR. */
+export const PC_SHOT_DIR = '.scratch/pc-shots';
 
 const TROUBLE = /EXITED|unresponsive|gave up|port in use|parent gone/;
 /** The preview-server log lines (tools/ci/e2e-server.ts) from this run that say the server itself had trouble: at most 10. */
@@ -73,8 +92,11 @@ export interface Deps {
   out: { write(c: string | Buffer): unknown };
   err: { write(c: string | Buffer): unknown };
   follow?: pc.FollowOpts;
-  /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily. */
-  queue?: QueueClient;
+  /** Queue client for the opt-in full-lane queue path (TTE_E2E_VIA_QUEUE=1); main builds it lazily (the real queueClient provides `ahead`). */
+  queue?: QueueClient & {
+    /** Optional: jobs queued before ours in its lane (0 = ours is next or running). Without it the short lane never falls back. */
+    ahead?(rawId: string): Promise<number>;
+  };
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }
@@ -83,7 +105,7 @@ export const newId = (lane: LaneName, now = new Date()): string =>
   `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
 /** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan): JobSpec {
+export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
   const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
@@ -93,13 +115,29 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {},
-    fetch: flake ? [...p.fetch, FLAKE_SUMMARY] : p.fetch,
+    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}) },
+    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
     preflight: true,
     direct: !flake,
   };
   if (p.workers !== undefined) spec.workers = p.workers;
   return spec;
+}
+
+/** Copy screenshots the job saved (fetched under fetch/<PC_SHOT_DIR>) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
+export function copyShots(dir: string, env: Env): number {
+  const want = env['SHOT_DIR']?.trim();
+  const src = join(dir, 'fetch', PC_SHOT_DIR);
+  if (!want || !existsSync(src)) return 0;
+  const dest = resolve(resolve(dir, '..', '..', '..'), want);
+  mkdirSync(dest, { recursive: true });
+  let n = 0;
+  for (const f of readdirSync(src)) {
+    if (!statSync(join(src, f)).isFile()) continue;
+    copyFileSync(join(src, f), join(dest, f));
+    n++;
+  }
+  return n;
 }
 
 function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env): void {
@@ -116,6 +154,10 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
       copyFileSync(jsonPath, to);
     }
   } else w(`PC e2e ${id} ${sha.slice(0, 7)} ${lane} x${String(workers)}: no results.json (state ${st.state}, rc ${String(st.rc)})\n`);
+  const shots = copyShots(dir, env);
+  if (shots > 0) w(`screenshots: ${String(shots)} copied to ${env['SHOT_DIR'] ?? ''}\n`);
+  const named = writeNamedShots(dir);
+  if (named.length > 0) w(`named screenshots: ${String(named.length)} in .scratch/remote-e2e/${id}/shots-named/\n`);
   const rp = join(dir, 'report.md');
   if (existsSync(rp)) w(`${readFileSync(rp, 'utf8').split('\n')[0] ?? ''}\nreport: .scratch/remote-e2e/${id}/report.md\n`);
   const hp = join(dir, 'health.csv');
@@ -144,7 +186,7 @@ const refuseInteractive = (p: Parsed): void => {
 };
 
 /** Build the job dir (snapshot, spec, scripts, meta.json) shared by the direct and the queue path. */
-function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
+function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number, shots = false): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
   const dir = resolve(cwd, '.scratch', 'remote-e2e', id);
   const jobDir = join(dir, 'job');
   mkdirSync(jobDir, { recursive: true });
@@ -154,7 +196,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec(p, id, lane, source);
+  const spec = buildSpec(p, id, lane, source, shots);
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);
@@ -172,7 +214,7 @@ export async function runRemote(p: Parsed, env: Env, cwd: string, d: Deps, signa
   const note = o.note ?? {};
   note.id = id;
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec);
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec, !!env['SHOT_DIR']?.trim());
   note.stage = 'upload';
   const sub = await pc.submit(d.remote, id, jobDir);
   delete note.stage;
@@ -198,8 +240,13 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
   if (st.state !== 'lost' && code === 93) note.stage = 'memory';
   if (st.state !== 'unreachable') {
     mkdirSync(dir, { recursive: true });
+    const fp = fetchPlan(freeBytesOf(dir));
     try {
-      await pc.fetchResults(d.remote, id, dir);
+      if (fp.skip) d.err.write(`Mac disk under 300 MB free: results left on the PC (job ${id}); free space, then pnpm e2e:remote -- --pc-attach ${id}\n`);
+      else {
+        if (fp.capMb === 0) d.err.write('Mac disk under 3 GB free: fetching without traces (*.zip)\n');
+        await (fp.capMb === undefined ? pc.fetchResults(d.remote, id, dir) : pc.fetchResults(d.remote, id, dir, fp.capMb));
+      }
     } catch (e) {
       d.err.write(`${redact((e as Error).message)}\n`);
       if (code === 0) {
@@ -212,8 +259,22 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
   return code;
 }
 
-/** Opt-in queue path: only for the full lane and only with TTE_E2E_VIA_QUEUE=1. */
-export const viaQueue = (env: Env, lane: LaneName): boolean => env['TTE_E2E_VIA_QUEUE'] === '1' && lane === 'full';
+/** Opt-in queue path: the full lane with TTE_E2E_VIA_QUEUE=1, the short lane with TTE_E2E_VIA_QUEUE=short. */
+export const viaQueue = (env: Env, lane: LaneName): boolean => (env['TTE_E2E_VIA_QUEUE'] === '1' && lane === 'full') || (env['TTE_E2E_VIA_QUEUE'] === 'short' && lane === 'short');
+
+/** The short lane's queue was still busy after the wait limit; our own job was cancelled and the caller may fall back. */
+export class QueueBusy extends Error {
+  constructor(readonly rawId: string, readonly waitedSec: number) {
+    super(`queue busy: cancelled ${rawId} after ${String(waitedSec)} s`);
+  }
+}
+export interface QueuedOpts {
+  lane?: 'short' | 'full';
+  /** Short lane only: give up (cancel our job, throw QueueBusy) when jobs are still ahead after this many seconds. */
+  maxWaitSec?: number;
+  pollSec?: number;
+  sleep?: (sec: number) => Promise<void>;
+}
 
 const dirBytes = (dir: string): number =>
   readdirSync(dir, { withFileTypes: true }).reduce((n, e) => n + (e.isDirectory() ? dirBytes(join(dir, e.name)) : statSync(join(dir, e.name)).size), 0);
@@ -222,31 +283,53 @@ const dirBytes = (dir: string): number =>
  * Full run through the PC job server's cpu-full queue (WP-Q3a). Every non-zero code is final: no Mac run, no resubmit.
  * `note.id` is set once a job was submitted.
  */
-export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note: Note = {}, signal?: AbortSignal): Promise<number> {
+export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note: Note = {}, signal?: AbortSignal, o: QueuedOpts = {}): Promise<number> {
   const q = d.queue;
   if (!q) throw new UsageError('queue client missing');
   refuseInteractive(p);
   if (!userToken(env)) throw new PcError('no job-server token: run pnpm gpu:setup or set TTE_JOBS_TOKEN', 97);
   if (!(await q.caps())) throw new PcError('PC unreachable or job server too old (no raw-e2e): run pnpm gpu:setup', pc.EXIT.unreachable);
-  const lane: LaneName = 'full';
+  const lane: LaneName = o.lane ?? 'full';
+  const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
   const id = newId(lane);
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id);
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim());
   const mb = dirBytes(jobDir) / 1048576;
   const cap = d.rawCapMb ?? 1024;
   if (mb > cap) throw new UsageError(`job dir is ${mb.toFixed(0)} MB, over the ${String(cap)} MB cap`);
-  d.err.write(`PC queue job ${id} (cpu-full, sha ${source.sha.slice(0, 7)}, ${mb.toFixed(1)} MB)\n`);
+  d.err.write(`PC queue job ${id} (${rawLane}, sha ${source.sha.slice(0, 7)}, ${mb.toFixed(1)} MB)\n`);
   note.stage = 'upload';
-  const rawId = await q.submitRaw('cpu-full', id, jobDir);
+  const rawId = await q.submitRaw(rawLane, id, jobDir);
   delete note.stage;
   note.id = rawId;
   rmSync(jobDir, { recursive: true, force: true });
-  d.err.write(`queued ${rawId} in cpu-full\n`);
+  d.err.write(`queued ${rawId} in ${rawLane}\n`);
   if (p.detach) {
     d.out.write(`detached: pnpm e2e:remote -- --pc-attach ${rawId} | --pc-cancel ${rawId}\n`);
     return 0;
   }
+  if (o.maxWaitSec !== undefined && q.ahead) await waitTurn(d, q.ahead.bind(q), rawId, o, signal);
   return await followQueued(d, q, rawId, id, source.sha, lane, workers, dir, env, note, signal);
+}
+
+/** Poll until nothing is ahead of our job; past maxWaitSec cancel only our own job and throw QueueBusy. */
+async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawId: string, o: QueuedOpts, signal?: AbortSignal): Promise<void> {
+  const q = d.queue as QueueClient;
+  const poll = o.pollSec ?? 30;
+  const sleep = o.sleep ?? ((s: number) => new Promise<void>((r) => setTimeout(r, s * 1000)));
+  let waited = 0;
+  for (;;) {
+    const n = await ahead(rawId).catch(() => 0);
+    if (n <= 0 || signal?.aborted) return;
+    if (waited >= (o.maxWaitSec ?? 0)) {
+      await q.cancelRaw(rawId).catch((e: unknown) => d.err.write(`${redact((e as Error).message)}\ncancel failed: pnpm e2e:remote -- --pc-cancel ${rawId}\n`));
+      d.err.write(`cancelled queued PC job ${rawId} (${String(n)} ahead after ${String(waited)} s)\n`);
+      throw new QueueBusy(rawId, waited);
+    }
+    const step = Math.min(poll, (o.maxWaitSec ?? 0) - waited);
+    await sleep(step);
+    waited += step;
+  }
 }
 
 /** Wait for a raw job, fetch its out/ and print the report. An abort cancels the job once and gives 130. */
