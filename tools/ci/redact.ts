@@ -1,3 +1,4 @@
+// Redacts the remote alias (TTE_REMOTE or git config tte.remote) from text before it is printed.
 import { spawnSync } from 'node:child_process';
 
 type Env = Readonly<Record<string, string | undefined>>;

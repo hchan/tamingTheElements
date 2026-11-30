@@ -1,3 +1,4 @@
+// Tracks specs committed unverified (PC down) that must be rerun when the PC returns.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
