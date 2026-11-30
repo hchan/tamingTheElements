@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_STAGE_OUTPUT, STAGE_TAIL_LINES, analyzeFailure, failureLines, stageOutputTail } from '../../tools/ci/pc-gate-logic';
+import { NEVER_STARTED_STAGE, NO_STAGE_OUTPUT, STAGE_TAIL_LINES, analyzeFailure, failureLines, stageOutputTail } from '../../tools/ci/pc-gate-logic';
 
 const esc = String.fromCharCode(27);
 const numbered = Array.from({ length: 30 }, (_, i) => `[test:dom] ${esc}[31mline ${String(i + 1)}${esc}[0m`);
@@ -46,5 +46,16 @@ describe('stageOutputTail', () => {
     expect(info.noSummary).toBe('log ended without summary after [test:core]  tests/core/b.test.ts (3; exit 143, elapsed 412 s');
     expect(failureLines(info)).toContain(`  ${info.noSummary ?? ''}`);
     expect(analyzeFailure(LOG.replace('gate:commit: FAIL', 'Test Files  1 failed'), 1, 'test:dom', null, (s) => s).noSummary).toBeUndefined();
+  });
+  it('exit 95 from the PC load guard is named, not "died before summary"', () => {
+    const log = ['== job raw-9 gate:commit on 19bd640 ==', 'PC busy: load 57, MemAvailable 21616312 kB', 'job end rc=95 after 1201s MemAvailable=21108MB disk_free=621GB'].join('\n');
+    const info = analyzeFailure(log, 95, null, 'raw-9', (s) => s);
+    expect(info.cause).toBe('never started: PC busy (load 57, MemAvailable 21616312 kB), gave up after 1201 s; no stage ran');
+    expect(info.stage).toBe(NEVER_STARTED_STAGE);
+    const out = failureLines(info);
+    expect(out[0]).toBe(`stage ${NEVER_STARTED_STAGE} exit 95: ${info.cause ?? ''}`);
+    expect(out.join('\n')).not.toContain('died before summary');
+    expect(out).toContain('  | job end rc=95 after 1201s MemAvailable=21108MB disk_free=621GB');
+    expect(out).toContain('  full log: pnpm gpu:log raw-9');
   });
 });

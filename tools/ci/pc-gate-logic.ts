@@ -336,6 +336,21 @@ export type FailureInfo = {
   noSummary?: string;
 };
 
+export const NEVER_STARTED_STAGE = 'none (never started)';
+
+/**
+ * Pure: when rc is 95 and the log holds the job guard's `PC busy: ...` line, a cause naming the guard, its load/RAM reading and
+ * how long it waited (from the `job end rc=95 after Ns` line). Null for any other log.
+ */
+export function busyGuardCause(log: string, rc: number): string | null {
+  if (rc !== 95) return null;
+  const text = log.replace(ANSI, '');
+  const m = /^PC busy: (load \d+, MemAvailable \d+ kB|lock wait timed out)/m.exec(text);
+  if (!m) return null;
+  const after = /job end rc=95 after (\d+)s/.exec(text);
+  return `never started: PC busy (${m[1] ?? ''}), gave up${after ? ` after ${after[1] ?? ''} s` : ''}; no stage ran`;
+}
+
 export const STAGE_TAIL_LINES = 20;
 export const NO_STAGE_OUTPUT = 'log has no stage output';
 
@@ -378,6 +393,15 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
     }
   } else if (rc !== 0 && detail.length === 0 && !/^\s*Test Files\s/m.test(log)) {
     info.cause = info.cause ?? `${CAUSE_DIED_BEFORE_SUMMARY} (no gate-summary.json fetched)`;
+  }
+  const busy = busyGuardCause(log, rc);
+  if (busy) {
+    // The PC job's own guard (pc-job.ts) gave up before any stage ran: not a crash, so no "died" cause and no stage.
+    info.cause = busy;
+    info.stage = NEVER_STARTED_STAGE;
+    info.noSummary = undefined;
+    info.stageTail = undefined;
+    info.died = null;
   }
   if (info.cause?.startsWith(CAUSE_DIED_BEFORE_SUMMARY)) {
     const bits = [EXIT_HINT[rc] ?? `exit ${String(rc)}`];
