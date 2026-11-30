@@ -3,9 +3,11 @@ import { EXIT_PACING, parseArgs } from '../../tools/ci/pool-check';
 import { claimWithWait, HEARTBEAT_MS, retryDelayMs, WAIT_CAP_MS } from '../../tools/ci/pool-claim-wait';
 
 describe('pool-claim-wait', () => {
-  it('parses --wait', () => {
+  it('waits by default; --no-wait opts out; --wait still accepted', () => {
     expect(parseArgs(['x', '--claim', '--wait'])?.wait).toBe(true);
-    expect(parseArgs(['x', '--claim'])?.wait).toBe(false);
+    expect(parseArgs(['x', '--claim'])?.wait).toBe(true);
+    expect(parseArgs(['x', '--claim', '--no-wait'])?.wait).toBe(false);
+    expect(parseArgs(['x', '--no-wait', '--claim'])?.wait).toBe(false);
   });
   it('parses the retry minutes', () => {
     expect(retryDelayMs('launch pacing: another claim is only 1 min old, retry in 4 min')).toBe(240_000);
