@@ -8,7 +8,7 @@ import type { Element } from '@core/index';
  */
 
 /** What is being voiced: a UI click or confirm, an ability cast, a hit landing, a cleanse (purge of a status). */
-export const SFX_KINDS = ['click', 'confirm', 'cast', 'hit', 'cleanse'] as const;
+export const SFX_KINDS = ['click', 'confirm', 'cast', 'hit', 'cleanse', 'fade', 'reveal'] as const;
 export type SfxKind = (typeof SFX_KINDS)[number];
 
 /** Oscillator types by layer wave 0..3; wave 4 is band-passed noise. */
@@ -26,6 +26,8 @@ export const VOICES: Readonly<Record<Element, Voice>> = {
     cast: [[N, 900, 300, 260, 0.3], [0, 1000, 400, 160, 0.2, 40]],
     hit: [[N, 1600, 500, 140, 0.4], [0, 300, 120, 100, 0.3]],
     cleanse: [[0, 600, 1400, 200, 0.25], [0, 900, 2100, 240, 0.2, 90], [N, 2500, 1200, 220, 0.12, 60]],
+    fade: [[N, 2200, 500, 320, 0.18], [0, 900, 300, 300, 0.1]],
+    reveal: [[N, 500, 2200, 220, 0.2], [0, 300, 900, 200, 0.12]],
   },
   fire: {
     click: [[N, 3000, 1800, 40, 0.35], [N, 2400, 1200, 30, 0.25, 50]],
@@ -33,6 +35,8 @@ export const VOICES: Readonly<Record<Element, Voice>> = {
     cast: [[N, 400, 2400, 300, 0.35], [3, 160, 380, 240, 0.12]],
     hit: [[N, 2800, 600, 130, 0.45], [2, 120, 50, 110, 0.25]],
     cleanse: [[N, 3200, 900, 260, 0.25], [1, 660, 990, 200, 0.12, 40]],
+    fade: [[N, 2400, 400, 320, 0.18], [1, 500, 200, 300, 0.1]],
+    reveal: [[N, 400, 2400, 200, 0.2], [1, 200, 520, 200, 0.12]],
   },
   air: {
     click: [[N, 2200, 3200, 60, 0.25]],
@@ -40,6 +44,8 @@ export const VOICES: Readonly<Record<Element, Voice>> = {
     cast: [[N, 600, 3000, 340, 0.3], [N, 3000, 800, 260, 0.2, 200]],
     hit: [[N, 3200, 900, 110, 0.4], [1, 400, 200, 80, 0.2]],
     cleanse: [[N, 1000, 4000, 300, 0.25], [1, 1046, 1568, 220, 0.1, 80]],
+    fade: [[N, 3000, 600, 340, 0.18], [0, 1200, 400, 300, 0.08]],
+    reveal: [[N, 600, 3000, 220, 0.2], [0, 400, 1200, 200, 0.1]],
   },
   earth: {
     click: [[0, 160, 90, 70, 0.5]],
@@ -47,6 +53,8 @@ export const VOICES: Readonly<Record<Element, Voice>> = {
     cast: [[0, 90, 40, 300, 0.55], [N, 400, 120, 240, 0.25, 20]],
     hit: [[N, 1800, 300, 100, 0.4], [0, 80, 35, 150, 0.55]],
     cleanse: [[0, 196, 392, 240, 0.3], [1, 294, 588, 200, 0.12, 70], [N, 700, 300, 120, 0.12]],
+    fade: [[N, 900, 200, 320, 0.2], [0, 220, 110, 300, 0.12]],
+    reveal: [[N, 200, 900, 220, 0.2], [0, 110, 240, 200, 0.14]],
   },
   void: {
     click: [[1, 220, 180, 80, 0.25]],
@@ -54,6 +62,8 @@ export const VOICES: Readonly<Record<Element, Voice>> = {
     cast: [[3, 98, 196, 360, 0.15], [N, 300, 900, 300, 0.15]],
     hit: [[3, 130, 60, 160, 0.3], [N, 1000, 200, 100, 0.25]],
     cleanse: [[0, 330, 660, 260, 0.22], [3, 110, 220, 260, 0.1]],
+    fade: [[0, 440, 110, 360, 0.16], [3, 220, 80, 300, 0.06]],
+    reveal: [[0, 110, 440, 240, 0.16], [3, 80, 240, 200, 0.08]],
   },
 };
 
