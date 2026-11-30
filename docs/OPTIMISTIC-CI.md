@@ -118,3 +118,4 @@ runs only the cheap check (the risk lane is information in the merge output; own
 - The launchd plists for metrics and the PC gate are NOT installed (removed at the owner's request because of macOS background-activity banners). The PC gate runs from the coordinator's cron tick. The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
+- Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" result never counts (coordinator-loop rule 9).
