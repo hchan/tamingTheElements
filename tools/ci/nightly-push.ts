@@ -17,6 +17,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv, originUrl } from './nightly-fix-logic';
+import { describePcGate, pcGateNote, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { readPrecheck } from './nightly-precheck';
 import { redsAreUnrelated } from './nightly-red-unrelated';
 import { redact } from './redact';
@@ -90,6 +91,8 @@ export interface PushStatus {
   readonly finishedAt: string;
   /** One line saying why the night ended as it did ('pushed' or the first blocker); written on every exit path, early ones included. */
   readonly reason?: string;
+  /** What the PC gate says about the pushed sha (note only: never changes a push decision). */
+  readonly pcGate?: PcGateNote;
 }
 
 /** The one-line reason for a push status: `pushed`, else the blockers joined, newlines flattened, capped; never empty. Pure. */
@@ -105,16 +108,18 @@ export function needsEarlyReason(prev: PushStatus | undefined, notBeforeIso: str
 }
 
 /** Status for a job that ended before (or without) reaching the push logic: pushed:false with the reason as its only blocker. Pure. */
-export function earlyExitStatus(sha: string, reason: string, finishedAt: string): PushStatus {
+export function earlyExitStatus(sha: string, reason: string, finishedAt: string, pcGate?: PcGateNote): PushStatus {
   const r = pushReason(false, [reason]);
-  return { schema: 1, verdict: 'not-run', sha, pushed: false, blockers: [r], untestedLocal: 0, finishedAt, reason: r };
+  return { schema: 1, verdict: 'not-run', sha, pushed: false, blockers: [r], untestedLocal: 0, finishedAt, reason: r, ...(pcGate ? { pcGate } : {}) };
 }
 
 /** Write the early-exit status unless this run already wrote one (see `needsEarlyReason`). Best effort: never throws. */
 export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, sha: string, reason: string, notBeforeIso: string): void {
   try {
     if (!needsEarlyReason(readPushStatus(d.statusDir), notBeforeIso)) return;
-    const s = earlyExitStatus(sha, reason, d.now().toISOString());
+    const pre = readPrecheck(d.statusDir);
+    const mac: MacVerdict = pre && pre.sha === sha ? (pre.pass ? 'green' : 'red') : 'unknown';
+    const s = earlyExitStatus(sha, reason, d.now().toISOString(), pcGateNote(d.statusDir, sha, mac, undefined, d.now()));
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     d.out(`nightly push: not pushed: ${s.blockers[0] ?? ''}\n`);
@@ -134,7 +139,8 @@ export function describePush(s: PushStatus | undefined): string[] {
   const kept = s.untestedLocal ? [`  - ${s.untestedLocal} untested commit(s) on main stayed local`] : [];
   const gt = s.gateTail ?? [];
   const tail = gt.length ? [`  gate:commit failed on the tested commit; last ${String(gt.length)} output lines:`, ...gt.map((l) => `    | ${l}`)] : [];
-  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept];
+  const pc = describePcGate(s.pcGate);
+  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc];
 }
 
 export function readPushStatus(dir: string): PushStatus | undefined {
@@ -233,9 +239,13 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let verdict = nightVerdict(st);
   let untested = 0;
   let gateTail: string[] = [];
+  let mac: MacVerdict = 'unknown';
+  let pcGate: PcGateNote | undefined;
+  // Computed once (before the push, never after it); pcGateNote never throws, so the status write after a real push is safe.
+  const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     for (const l of describePush(s)) d.out(`${l}\n`);
@@ -288,6 +298,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const pre = readPrecheck(d.statusDir);
   if (pre && pre.sha === tested && !pre.pass) {
     gateTail = [...(pre.tail ?? [])];
+    mac = 'red';
     return finish(false, ['the 23:00 precheck gate:commit failed on the tested commit; not re-run']);
   }
   const origin = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
@@ -314,6 +325,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   }
   const g = ready.code === 0 ? d.run('corepack', ['pnpm', 'gate:commit', '--full', '--force'], wt, gateEnv, capped()) : ready;
   const gateOk = g.code === 0;
+  mac = gateOk ? 'green' : 'red';
   if (!gateOk) {
     gateTail = tailOf(g);
     try {
@@ -326,6 +338,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   // Re-check ancestry so nothing that changed meanwhile is pushed.
   const after = cleanPushBlockers({ ...cheap, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
   if (after.length) return finish(false, after);
+  pcNote();
   if (d.run('git', pushArgsFor(tested), d.repo, d.env).code !== 0) return finish(false, ['git push failed (not forced)']);
   // Pages is built only by the cron or a dispatch (not on push): start the build for what was just pushed. Best effort; the
   // 14:00 UTC cron is the fallback. GITHUB_TOKEN is stripped because a stale one breaks gh.

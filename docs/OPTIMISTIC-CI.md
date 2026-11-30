@@ -121,3 +121,4 @@ runs only the cheap check (the risk lane is information in the merge output; own
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
 - Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" result never counts (coordinator-loop rule 9).
+- The 02:00 push status carries a `pcGate` note (`tools/ci/nightly-pc-gate.ts`: PC gate verdict for the pushed sha next to the Mac `gate:commit` result, labelled e.g. `pc-only-red` or `mac-only-red`); it is a note only and changes no push or block decision.
