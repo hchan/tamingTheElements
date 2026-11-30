@@ -45,6 +45,30 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
+export const GIVE_UP_LABEL = 'Give up';
+export const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+
+/** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
+function giveUpButton(onConcede: () => void): HTMLButtonElement {
+  const b = menuButton('pauseGiveUp', GIVE_UP_LABEL);
+  b.addEventListener('click', () => {
+    if (b.dataset.armed === '1') {
+      onConcede();
+      return;
+    }
+    b.dataset.armed = '1';
+    b.textContent = GIVE_UP_CONFIRM_LABEL;
+  });
+  return b;
+}
+
+function disarmGiveUp(box: HTMLElement): void {
+  const b = box.querySelector<HTMLButtonElement>('#pauseGiveUp');
+  if (!b) return;
+  delete b.dataset.armed;
+  b.textContent = GIVE_UP_LABEL;
+}
+
 function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box: HTMLElement; resume: HTMLButtonElement } {
   const backdrop = document.createElement('div');
   backdrop.id = 'pauseOverlay';
@@ -72,7 +96,7 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
   exit.textContent = 'Quit to menu';
   box.append(title, hint, resume);
   if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
-  if (opts.onConcede) box.append(menuButton('pauseGiveUp', 'Give up', opts.onConcede));
+  if (opts.onConcede) box.append(giveUpButton(opts.onConcede));
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);
@@ -142,6 +166,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       if (open) return;
       open = true;
       returnTo = document.activeElement;
+      disarmGiveUp(box);
       backdrop.hidden = false;
       resume.focus();
     },
@@ -149,6 +174,7 @@ export function createPauseDialog(opts: PauseDialogOptions): PauseDialog {
       if (!open) return;
       open = false;
       backdrop.hidden = true;
+      disarmGiveUp(box);
       if (returnTo instanceof HTMLElement && returnTo.isConnected) returnTo.focus();
       returnTo = null;
     },

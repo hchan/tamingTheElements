@@ -136,7 +136,23 @@ describe('createPauseDialog (DOM)', () => {
     dialog.open();
     expect(active()).toBe('pauseResume');
     btn?.click();
+    expect(onConcede).not.toHaveBeenCalled();
+    expect(btn?.textContent).toBe('Really give up?');
+    btn?.click();
     expect(onConcede).toHaveBeenCalledTimes(1);
+  });
+
+  it('Give up disarms when the dialog closes and reopens', () => {
+    const onConcede = vi.fn();
+    dialog = createPauseDialog({ onResume: vi.fn(), onConcede });
+    const btn = document.getElementById('pauseGiveUp');
+    dialog.open();
+    btn?.click();
+    dialog.close();
+    dialog.open();
+    expect(btn?.textContent).toBe('Give up');
+    btn?.click();
+    expect(onConcede).not.toHaveBeenCalled();
   });
 
   it('has no Give up button without onConcede (tour, tester, Online)', () => {
