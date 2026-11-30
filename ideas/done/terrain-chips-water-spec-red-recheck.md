@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 added: 2026-11-30
 sim: no
@@ -28,3 +28,9 @@ No spec result on main, so the branch run was not started. Retry when the PC que
 - The other test in the spec passed in all repeats.
 - Same-job rerun on main skipped: the worktree is main (no spec diff), so it would be the same code. The earlier branch `e2e-raw-waits-stage-tour-misc` red is therefore not caused by the raw-wait migration (same symptom, 1 in 3 on plain main).
 - No spec-side fix made: the stall is `page.screenshot` waiting on fonts/frames at load 15-20, an environment cause. Suggested follow-up: record as flaky in `tools/ci/known-red.json` if it repeats on a quiet PC.
+
+## Attempt 2026-11-30 (closed green)
+
+Main (3b2e156c9), `pnpm e2e -- tests/e2e/terrain-chips-water.spec.ts`: 2 passed, 0 failed (spec lines 23 and 99; 58.8 s and 28.8 s, queue 1059 s, PC load1 avg 7.4).
+`e2e ran on: PC (job 20261130-062151-short-5a2775, short lane) -> exit 0`
+Green on main, so no known-red.json entry is needed (none was recorded). The earlier 60 s timeout was PC load 19-21; the 23 test took 58.8 s here, close to the 60 s limit, so watch it under load.
