@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_LIMITS, decide, macEligible, type Ask, type History, type LastRun, type PcView, type Step } from '../../tools/ci/pc-decide';
+import { DEFAULT_LIMITS, PC_SHORT_HOLD_MAX_SEC, decide, macEligible, type Ask, type History, type LastRun, type PcView, type Step } from '../../tools/ci/pc-decide';
 
 const L = DEFAULT_LIMITS;
 const ask = (o: Partial<Ask> = {}): Ask => ({ kind: 'smoke', tests: 20, lane: 'short', laneForced: false, pc: false, detach: false, policy: 'mac', allowMac: false, ...o });
@@ -53,7 +53,7 @@ describe('probe-state table', () => {
     expect(kind(decide(ask(), live({ lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 1 }), none, 1, 0))).toBe('pc short');
     const both = live({ lanes: { short: 'busy', full: 'busy', unit: 'idle' } });
     expect(kind(decide(ask(), both, none, 1, 0))).toBe('wait'); // router-hold-short-lane-at-high-load: a full run holds the PC
-    expect(kind(decide(ask(), both, none, 1, 600))).toBe('pc short');
+    expect(kind(decide(ask(), both, none, 1, PC_SHORT_HOLD_MAX_SEC))).toBe('pc short');
     expect(kind(decide(ask({ laneForced: true }), spill, none, 1, 0))).toBe('pc short');
   });
 

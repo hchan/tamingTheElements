@@ -69,7 +69,7 @@ export type Step =
 
 /** Short-lane hold (owner 2026-11-30): above this PC load1, or while a full run holds the PC, a short job is not submitted (exit 93 job lost at load 26-45). */
 export const PC_SHORT_MAX_LOAD = 25;
-/** Longest total wait spent holding a short job for that guard; afterwards it is submitted anyway (never the Mac). */
+/** Longest total wait spent holding a short job for that guard; afterwards it is submitted anyway. The hold itself never picks the Mac (policy mac still can, elsewhere). */
 export const PC_SHORT_HOLD_MAX_SEC = 600;
 const PC_ATTEMPTS_MAX = 2;
 const BUSY_POLL_SEC = 30;
@@ -144,7 +144,7 @@ function afterPc(ask: Ask, view: PcView, h: History, last: LastRun, macLoad: num
     if (h.macAttempts >= 1 || policyOf(ask) !== 'mac' || !macEligible(ask, limits)) return failStep(x, `${reason}; no Mac fallback`);
     return macStep(reason, macLoad, waitedSec, limits);
   };
-  const again = (): Step => (h.pcAttempts < PC_ATTEMPTS_MAX && isLive(view) ? { do: 'pc', lane: pcLane(ask, view) } : toMac(`PC exit ${String(x)}`));
+  const again = (): Step => (h.pcAttempts < PC_ATTEMPTS_MAX && isLive(view) ? (shortHold(ask, view, waitedSec) ?? { do: 'pc', lane: pcLane(ask, view) }) : toMac(`PC exit ${String(x)}`));
   if (x === 0 || x === 1 || x === 2 || x === 124 || x === 130) return failStep(x, 'final');
   switch (x) {
     case 93:
