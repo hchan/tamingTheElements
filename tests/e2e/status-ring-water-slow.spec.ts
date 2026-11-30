@@ -56,5 +56,33 @@ test('slow ring draws on the water floor', async ({ page }) => {
   await expect.poll(async () => page.evaluate<boolean>(`window.__TTE__.arena.statusFx().then((s) => !!s && s.rings.some((r) => r.id === ${String(me)} && r.status === 6))`), { message: 'slow ring on water' }).toBe(true);
   const slow = await crop(page, 'water-slow', me);
   expect(slow.equals(none), 'slow crop differs from the no-status crop on water').toBe(false);
+  // Dark-water case: the same ring over another stretch of the water floor (shots only).
+  await page.evaluate(`window.__TTE__.arena.place(${String(me)}, 1000, 360, 0)`);
+  await page.evaluate('window.__TTE__.arena.step(2)');
+  await frames(page);
+  await crop(page, 'water-slow-far', me);
   expect(errors).toEqual([]);
 });
+
+// Shots owed (ring-plate-water-slow-shots-owed): the slow plate on a fire hero and an earth hero, next to the water crop above.
+for (const [race, name] of [['fiara', 'fire'], ['rokcore', 'earth']] as const) {
+  test(`slow ring next to the ${name} ring plate`, async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`${START}&ff=arcade#arcade`);
+    await page.getByLabel('Your race').selectOption(race);
+    await page.getByLabel('AI race').selectOption('pax');
+    await page.getByRole('button', { name: 'Fight!' }).click();
+    await waitForArena(page);
+    await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
+    const me = await page.evaluate<number>(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 600, 360, 0); a.place(f.id, 1500, 360, 4); return m.id; })()`);
+    await frames(page);
+    await page.evaluate(`window.__TTE__.arena.grantStatus(${String(me)}, 6, 100)`);
+    await frames(page);
+    await page.evaluate('window.__TTE__.arena.step(14)');
+    await frames(page);
+    await expect.poll(async () => page.evaluate<boolean>(`window.__TTE__.arena.statusFx().then((s) => !!s && s.rings.some((r) => r.id === ${String(me)} && r.status === 6))`), { message: 'slow ring' }).toBe(true);
+    await crop(page, `${name}-slow`, me);
+    expect(errors).toEqual([]);
+  });
+}
