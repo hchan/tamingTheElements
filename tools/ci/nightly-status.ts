@@ -280,6 +280,24 @@ export function staleRedNote(sha: string, finishedAt: string, ahead: number | un
   return `  ${short} is ${age}, main is ${n} commit${ahead === 1 ? '' : 's'} ahead; ${short} is not main HEAD: rerun the failing files before treating this as live`;
 }
 
+/** Unique vitest test files named by the failing entries of a red precheck (tsc and e2e entries are skipped). */
+export function precheckTestFiles(failing: readonly string[] | undefined): string[] {
+  const out = new Set<string>();
+  for (const f of failing ?? []) {
+    const m = /^(\S+\.test\.ts)\b/.exec(f.trim());
+    if (m?.[1]) out.add(m[1]);
+  }
+  return [...out];
+}
+
+/** Both shas and, after `rerun` (the named files on main; true = pass), a STALE or RED marker. undefined when no rerun applies. */
+export function precheckRerunLine(preSha: string, mainSha: string, files: readonly string[], rerun: (files: readonly string[]) => boolean): string | undefined {
+  if (preSha === mainSha || files.length === 0) return undefined;
+  const ok = rerun(files);
+  const head = `  precheck ${preSha.slice(0, 7)} vs main ${mainSha.slice(0, 7)}: rerun of ${String(files.length)} file${files.length === 1 ? '' : 's'} on main`;
+  return ok ? `${head} PASSED: precheck is STALE (no longer applies)` : `${head} FAILED: precheck is still RED`;
+}
+
 /** Short sha of the newest commit that touched a spec file since the nightly sha, or undefined. */
 export type TouchedSince = (file: string) => string | undefined;
 

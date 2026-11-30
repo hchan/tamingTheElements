@@ -24,6 +24,8 @@ import {
   makeTouchedSince,
   verdictLine,
   staleRedNote,
+  precheckTestFiles,
+  precheckRerunLine,
 } from '../../tools/ci/nightly-status';
 
 import { morningReport, type FixStatus } from '../../tools/ci/nightly-fix-logic';
@@ -323,5 +325,31 @@ describe('staleRedNote', () => {
     expect(staleRedNote(SHA, at, undefined, now)).toContain('main is ? commits ahead');
     expect(staleRedNote(SHA, 'junk', 1, now)).toContain('age unknown');
     expect(staleRedNote(SHA, at, 1, now)).toContain('1 commit ahead');
+  });
+});
+
+describe('precheck rerun on main (stale vs red)', () => {
+  const failing = ['tests/repo/a.test.ts > suite > case', 'tests/repo/a.test.ts > other', 'tests/core/b.test.ts', 'src/x.ts TS2322', 'tests/e2e/c.spec.ts > e2e'];
+  it('extracts unique vitest files from failing names, ignoring tsc and e2e entries', () => {
+    expect(precheckTestFiles(failing)).toEqual(['tests/repo/a.test.ts', 'tests/core/b.test.ts']);
+    expect(precheckTestFiles(undefined)).toEqual([]);
+  });
+  it('a passing rerun marks the precheck STALE and shows both shas; a failing rerun keeps RED', () => {
+    const pre = 'a'.repeat(40);
+    const head = 'c'.repeat(40);
+    const seen: string[][] = [];
+    const stale = precheckRerunLine(pre, head, ['tests/repo/a.test.ts'], (f) => { seen.push([...f]); return true; });
+    expect(seen).toEqual([['tests/repo/a.test.ts']]);
+    expect(stale).toContain('aaaaaaa');
+    expect(stale).toContain('ccccccc');
+    expect(stale).toContain('STALE');
+    const red = precheckRerunLine(pre, head, ['tests/repo/a.test.ts'], () => false);
+    expect(red).toContain('RED');
+    expect(red).not.toContain('STALE');
+  });
+  it('does not rerun when shas match or no files are named', () => {
+    const run = (): boolean => { throw new Error('must not run'); };
+    expect(precheckRerunLine('a'.repeat(40), 'a'.repeat(40), ['t.test.ts'], run)).toBeUndefined();
+    expect(precheckRerunLine('a'.repeat(40), 'c'.repeat(40), [], run)).toBeUndefined();
   });
 });
