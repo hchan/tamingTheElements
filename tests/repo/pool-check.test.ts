@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
 import {
-  brainstormCandidates, mergedUnmoved, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
+  brainstormCandidates, mergedUnmoved, readyDoneReason, classedCandidates, CLAIM_STALE_MS, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, firstReader, ideaFiles, isSimBlocked, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, simNoViolations, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapWarnings, releaseClaims, writeClaims,
   type Brief,
 } from '../../tools/ci/pool-check';
 
@@ -116,6 +116,16 @@ describe('pool-check', () => {
     expect(mergedUnmoved('s', '# t', git('abc Merge x about s (other)\n'))).toBeUndefined();
     expect(mergedUnmoved('s', '## Progress\n- OPEN slice: a\n', git('abc Merge audit (s)\n'))).toBeUndefined();
     expect(mergedUnmoved('s', '# t', git(''))).toBeUndefined();
+  });
+
+  it('readyDoneReason: a merged slug whose idea is still in brainstorm is done for the ready.md path (leak cause)', () => {
+    const git = (a: string[]) => (a.includes('--grep=s') ? 'abc Merge Merge thing (s)\n' : '');
+    const inBrainstorm = (p: string) => p === 'ideas/brainstorm/s.md';
+    const read = (rel: string) => (rel === 'ideas/brainstorm/s.md' ? '# t' : undefined);
+    // doneReason alone (the pre-fix ready.md check) says launchable: the idea file still sits in brainstorm.
+    expect(doneReason('s', [], git, inBrainstorm, read)).toBeUndefined();
+    expect(readyDoneReason('s', [], git, inBrainstorm, read)).toMatch(/Merge Merge thing/);
+    expect(readyDoneReason('s', [], () => '', inBrainstorm, read)).toBeUndefined();
   });
 
   it('doneReason: done file, Merge subject, probe symbol, else undefined', () => {
