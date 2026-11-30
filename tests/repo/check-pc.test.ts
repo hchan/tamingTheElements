@@ -10,12 +10,12 @@ let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'check-pc-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
-function mk(o: { ready?: boolean; rc?: number; log?: string } = {}): { d: CheckDeps; lines: string[]; cmds: string[] } {
+function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string } = {}): { d: CheckDeps; lines: string[]; cmds: string[] } {
   const lines: string[] = [];
   const cmds: string[] = [];
   const queue: GateQueue = {
     ready: () => Promise.resolve(o.ready ?? true),
-    submit: (id) => Promise.resolve(`raw-${id}`),
+    submit: (id) => (o.submitErr ? Promise.reject(new Error(o.submitErr)) : Promise.resolve(`raw-${id}`)),
     poll: () => Promise.resolve(o.rc ?? 0),
     fetch: (_raw, dest) => {
       if (o.log !== undefined) { // stub PC result: the job's output.log
@@ -68,5 +68,18 @@ describe('check:pc', () => {
   it('parses --base', () => {
     expect(parseBase(['--base', 'abc'])).toBe('abc');
     expect(parseBase([])).toBe('main');
+  });
+  it('names an infrastructure cause on a red job and keeps exit 1', async () => {
+    const r = mk({ rc: 1, log: 'src/q.ts(3,1): error TS1005: x\ntar: Write error\n' });
+    expect(await runCheckPc(r.d)).toBe(1);
+    expect(r.lines.join('')).toContain('gate infra failure: tar: Write error (not a test red)');
+    const t = mk({ rc: 1, log: 'src/q.ts(3,1): error TS1005: x\n' });
+    expect(await runCheckPc(t.d)).toBe(1);
+    expect(t.lines.join('')).not.toContain('gate infra failure');
+  });
+  it('names a Mac-side tar write error during submit and keeps exit 94', async () => {
+    const r = mk({ submitErr: 'tar: Write error' });
+    expect(await runCheckPc(r.d)).toBe(94);
+    expect(r.lines.join('')).toContain('gate infra failure: tar: Write error (not a test red)');
   });
 });

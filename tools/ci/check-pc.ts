@@ -9,6 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { newId } from './e2e-route-remote';
+import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
 import { renderJob, shellQuote, type JobSpec } from './pc-job';
@@ -77,7 +78,10 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
     d.prepare(id, jobDir, command);
     rawId = await d.queue.submit(id, jobDir);
   } catch (e) {
-    out(`check:pc: submit failed: ${redact(e instanceof Error ? e.message : String(e))}`);
+    const msg = e instanceof Error ? e.message : String(e);
+    out(`check:pc: submit failed: ${redact(msg)}`);
+    const sigSubmit = classifyInfraFailure(msg);
+    if (sigSubmit) out(infraFailureLine(sigSubmit));
     return 94;
   } finally {
     rmSync(jobDir, { recursive: true, force: true });
@@ -99,6 +103,8 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
       } catch (e) { out(`check:pc: could not fetch the log: ${redact(e instanceof Error ? e.message : String(e))}`); }
       out(`check:pc ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}`);
       if (rc === 0) return 0;
+      const sig = classifyInfraFailure(log);
+      if (sig) out(infraFailureLine(sig));
       const first = firstFailure(log);
       out(first ? `check:pc FIRST FAILURE: ${first}` : 'check:pc FAIL: no file:line found; see the log tail below');
       if (!first) out(redact(log.split('\n').slice(-40).join('\n')));
