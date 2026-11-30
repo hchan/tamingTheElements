@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { MatchReport } from '@core/menu-index';
 import { defeatScreen, setPendingResult, victoryScreen } from './results';
-import { resultsTitleRow } from './results-title';
+import { resultsRankRow, resultsTitleRow } from './results-title';
 import type { Screen } from './screen';
 
 const report = { victory: true, xp: null, captured: [] } as unknown as MatchReport;
@@ -15,10 +15,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-function mountWith(chapter: number, make: () => Screen): HTMLElement {
+function mountWith(chapter: number, make: () => Screen, ladder?: { season: string; rating: number }): HTMLElement {
   const root = document.createElement('div');
   document.body.append(root);
-  setPendingResult({ report, chapter, objectivesMet: false });
+  setPendingResult({ report, chapter, objectivesMet: false, ladder });
   screen = make();
   screen.mount(root);
   return root;
@@ -47,5 +47,21 @@ describe('World Tour results title', () => {
     screen = victoryScreen();
     screen.mount(root);
     expect(root.querySelector('#resultsPlayerTitle')).toBeNull();
+  });
+});
+
+describe('results rank title', () => {
+  it('maps a seasoned rating and hides it while the season is empty', () => {
+    expect(resultsRankRow({ season: '2026-S4', rating: 1720 })?.textContent).toBe('Rank: Gale Rider');
+    expect(resultsRankRow({ season: '', rating: 1720 })).toBeNull();
+    expect(resultsRankRow({ season: '2026-S4', rating: 1950 })?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+  it('shows on victory and defeat screens only with a season', () => {
+    const seasoned = { season: '2026-S4', rating: 1720 };
+    expect(mountWith(3, victoryScreen, seasoned).querySelector('#resultsRankTitle')?.textContent).toBe('Rank: Gale Rider');
+    screen?.unmount();
+    expect(mountWith(3, defeatScreen, seasoned).querySelector('#resultsRankTitle')?.textContent).toBe('Rank: Gale Rider');
+    screen?.unmount();
+    expect(mountWith(3, victoryScreen, { season: '', rating: 1720 }).querySelector('#resultsRankTitle')).toBeNull();
   });
 });

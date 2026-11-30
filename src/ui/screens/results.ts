@@ -2,7 +2,7 @@ import { levelFromXp } from '@core/menu-index';
 import type { MatchReport } from '@core/menu-index';
 import { el } from '../dom';
 import { installTabWrap } from '../tab-wrap';
-import { resultsTitleRow } from './results-title';
+import { resultsRankRow, resultsTitleRow } from './results-title';
 import type { Screen } from './screen';
 import { lossQuote, winQuote } from './win-quotes';
 import '../styles/win-quotes.css';
@@ -15,6 +15,8 @@ export interface ResultsContext {
   readonly objectivesMet: boolean;
   /** Display name of the losing side's lead hero (e.g. `Curomo`); selects an opponent-keyed win quote when one exists. */
   readonly opponent?: string | null;
+  /** Ladder record after the match; the rank title is hidden while `season` is "". */
+  readonly ladder?: { readonly season: string; readonly rating: number };
 }
 
 export interface ResultsView {
@@ -82,12 +84,14 @@ export function setPendingResult(ctx: ResultsContext | null): void {
   pending = ctx;
 }
 
-function renderView(page: HTMLElement, view: ResultsView, victory: boolean, chapter: number | null): void {
+function renderView(page: HTMLElement, view: ResultsView, victory: boolean, chapter: number | null, ladder?: ResultsContext['ladder']): void {
   page.setAttribute('role', 'region');
   page.setAttribute('aria-label', view.heading);
   page.append(el('h1', victory ? 'heading victory' : 'heading defeat', view.heading));
   const titleRow = chapter === null ? null : resultsTitleRow(chapter);
   if (titleRow) page.append(titleRow);
+  const rankRow = ladder === undefined ? null : resultsRankRow(ladder);
+  if (rankRow) page.append(rankRow);
   if (view.avatarName !== null) {
     const avatar = el('div', 'resultAvatar', view.avatarName);
     avatar.dataset['character'] = view.avatarName;
@@ -119,7 +123,7 @@ function resultsScreen(victory: boolean): Screen {
       const ctx = pending;
       pending = null;
       const view = !victory ? DEFEAT : ctx !== null ? resultsView(ctx) : { ...DEFEAT, heading: 'Victory!', quote: winQuote(null, 0) };
-      renderView(page, view, victory, ctx?.chapter ?? null);
+      renderView(page, view, victory, ctx?.chapter ?? null, ctx?.ladder);
       container.append(page);
       offTab = installTabWrap(() => node);
     },
