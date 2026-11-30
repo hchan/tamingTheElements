@@ -60,6 +60,8 @@ export const CUES = {
   ccSilence: [[2, 300, 100, 180, 0.18], [NOISE, 900, 200, 150, 0.15]],
   ccShatter: [[NOISE, 5000, 1200, 160, 0.4], [2, 1568, 900, 120, 0.12]],
   ccResist: [[0, 1200, 1200, 50, 0.15], [0, 900, 900, 60, 0.12, 60]],
+  /** Heal (view-detected hp gain, see fx/heal-fx.ts): a soft rising two-note chime, quieter than `ready`. */
+  heal: [[0, 784, 784, 140, 0.14], [0, 1175, 1175, 200, 0.1, 80]],
   /** Low-life heartbeat: a soft double thud (lub-dub) while the player's hero is in the red. */
   heartbeat: [[0, 70, 45, 110, 0.55], [0, 62, 40, 130, 0.4, 150]],
   /** Reload chime (ideas/done/archon-turn-sound-chimes): the player's elemental ability is ready again; two soft high notes. */

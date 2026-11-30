@@ -47,7 +47,7 @@ const QUIET = 0.0001;
 let liveNodes = 0;
 
 /** The refusal cue the layers hang on the manager while mounted (the Arena reads it without importing this chunk). */
-export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void };
+export type RefusalAudio = AudioManager & { refuse?: () => void; /** Ability ready chime for `team` (pitch by team). */ abilityReady?: (team: number) => void; /** Heal chime (the view saw a heal); `mine` is the player's side (full gain), else quieter. */ healed?: (mine: boolean) => void };
 
 export interface ArcadeAudioState {
   readonly mounted: boolean;
@@ -119,6 +119,11 @@ function installRefusals(audio: AudioManager, synth: SynthContext, stamp: () => 
   (audio as RefusalAudio).abilityReady = (team: number): void => {
     stamp();
     if (!audio.muted && audio.isUnlocked && !hidden()) play('readyAbility', READY_PITCH[team] ?? 1, 1);
+  };
+
+  (audio as RefusalAudio).healed = (mine: boolean): void => {
+    stamp();
+    if (!audio.muted && audio.isUnlocked && !hidden()) play('heal', mine ? 1 : 0.8, mine ? 1 : 0.5);
   };
 }
 
@@ -200,6 +205,7 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     audio.consume = base;
     delete (audio as RefusalAudio).refuse;
     delete (audio as RefusalAudio).abilityReady;
+    delete (audio as RefusalAudio).healed;
     states.delete(audio);
     voices.clear();
     out.disconnect();

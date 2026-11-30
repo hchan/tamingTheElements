@@ -1,4 +1,4 @@
-import { getCharacter, type CharacterId } from '@core/menu-index';
+import type { CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
@@ -37,17 +37,6 @@ export function styleBadge(style: HeroStyle, withWord: boolean): HTMLElement {
 export const ALIGNMENT_HINT = 'Alignment is story only: it does not change Life or Speed.';
 
 const RUN_WORDS:Readonly<Record<HeroStyle, string>> = { melee: '(Run Towards)', ranged: '(Run Away)' };
-
-/** Short per-ability quirks (a chip each), keyed by ability id; shown so players learn them. Kept to data the menu barrel exports. */
-const ABILITY_QUIRKS: Readonly<Record<string, string>> = {
-  'fire-blast': 'Shots fade with distance',
-  'steal-health': 'Drains health on hit',
-};
-
-/** The quirk chips of a hero, in ability order; empty when its kit has none. */
-export function heroQuirks(id: CharacterId): string[] {
-  return getCharacter(id).abilities.flatMap((a) => ABILITY_QUIRKS[a] ?? []);
-}
 
 export interface HeroPanel {
   readonly node: HTMLElement;
@@ -111,13 +100,6 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       stats.append(row);
     }
     const statHint = p.stats.some(([label]) => label === 'Alignment') ? [el('p', 'heroStatHint', ALIGNMENT_HINT)] : []; // outside the <dl>: a <p> inside it fails the axe definition-list rule
-    const quirks = heroQuirks(id);
-    const quirkRow = quirks.length > 0 ? [el('ul', 'heroQuirks')] : [];
-    const quirkList = quirkRow[0];
-    if (quirkList) {
-      quirkList.setAttribute('aria-label', 'Quirks');
-      for (const q of quirks) quirkList.append(el('li', 'heroQuirk', q));
-    }
     const abil = el('ul', 'heroAbilities');
     for (const a of p.abilities) {
       const li = el('li', 'heroAbility');
@@ -140,7 +122,7 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
       detailsOpen = details.open;
     });
     details.append(el('summary', 'heroDetailsTitle', 'Details'), el('h4', 'heroAbilitiesTitle', 'Abilities'), abil, ...(lesson ? [lesson] : []));
-    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, ...quirkRow, details);
+    node.append(top, ...(onAdd ? [add] : []), stats, ...statHint, details);
   };
   const setAction = (label: string): void => {
     add.textContent = label;

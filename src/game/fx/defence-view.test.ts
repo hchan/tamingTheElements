@@ -103,7 +103,7 @@ function world(): {
   const guarding = [false, false];
   const rooted = [false, false];
   const arcade = {
-    guard: (id: number) => guard[id] ?? 0, guarding: (id: number) => guarding[id] ?? false, rooted: (id: number) => rooted[id] ?? false,
+    guard: (id: number) => guard[id] ?? 0, guarding: (id: number) => guarding[id] ?? false, rooted: (id: number) => rooted[id] ?? false, stunned: () => false,
   } as unknown as RenderArcade;
   const view = {
     get tick() { return tick; },
@@ -398,6 +398,31 @@ describe('defence view: call-out easing, reduced motion and dimming', () => {
     rooted(m, 200);
     m.frame();
     expect(word(m, ROOTED_WORD).y).toBeCloseTo(150, 0);
+  });
+});
+
+describe('defence view: heal pulse and frozen rim', () => {
+  it('a hp rise draws a pulse with motes (none with reduced motion), says Healed once, and a root draws the ice rim', () => {
+    for (const reduceMotion of [false, true]) {
+      const m = mount(reduceMotion);
+      m.feed(100);
+      m.frame();
+      const hero = m.chars[0] as RenderCharacter;
+      hero.hp -= 20;
+      m.feed(101);
+      m.frame();
+      hero.hp += 10;
+      m.feed(102);
+      m.frame();
+      const st = state(m.scene);
+      expect(st.heals).toBe(1);
+      expect(st.healMotes > 0).toBe(!reduceMotion);
+      expect(m.lines.filter((l) => l.key === 'healed')).toHaveLength(1);
+      expect(st.frozenRims).toBe(0);
+      m.rooted[0] = true;
+      m.frame();
+      expect(state(m.scene).frozenRims).toBe(1);
+    }
   });
 });
 

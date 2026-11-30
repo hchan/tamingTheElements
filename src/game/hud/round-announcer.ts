@@ -1,4 +1,4 @@
-import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
+import { ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 
 /**
@@ -48,7 +48,6 @@ export class RoundAnnouncer {
   private main = '';
   private from = 0;
   private fightUntil = 0;
-  private finalKey = '';
 
   /** `sudden` reads the sim's sudden-death slot (RenderArcade.sudden); it is set before `roundStarted` is emitted. */
   constructor(
@@ -66,18 +65,6 @@ export class RoundAnnouncer {
     if (a.phase !== RoundPhase.intro) return;
     this.won = [a.roundsWon[0], a.roundsWon[1]];
     this.intro(Math.max(1, a.round), tick, false, a.sudden === true);
-  }
-
-  /**
-   * Once per round, the first frame the fight timer is in its final seconds: a live-region line, with "Super ready" when
-   * the player's team (0) holds a full bar. View-only; the sim has no event for it.
-   */
-  finalSeconds(a: Pick<RenderArcade, 'round' | 'phase' | 'timer' | 'meter'>): void {
-    if (!finalSecondsActive(a.timer, a.phase, a.round)) return;
-    const key = `final${String(a.round)}`;
-    if (this.finalKey === key) return;
-    this.finalKey = key;
-    this.sink.say({ key, text: finalSecondsLine(a.meter[0] >= METER_BAR), important: false });
   }
 
   consume(events: readonly SimEvent[]): void {
@@ -218,28 +205,4 @@ export function pips(won: readonly [number, number]): Pip[] {
     }
   }
   return out;
-}
-
-/** The cue shown next to the timer in the final seconds. */
-export const FINAL_SECONDS_CUE = 'FINAL SECONDS';
-/** One pulse of the timer lasts this many view ticks (1 s); it grows by up to FINAL_PULSE_SCALE. */
-export const FINAL_PULSE_TICKS = 50;
-export const FINAL_PULSE_SCALE = 0.15;
-
-/** True while a fight (normal or sudden-death round) has TIMER_LOW_TICKS or fewer game ticks left. */
-export function finalSecondsActive(ticks: number, phase: number, round: number): boolean {
-  return round > 0 && phase === RoundPhase.fight && ticks <= TIMER_LOW_TICKS;
-}
-
-/** Timer scale at view tick `tick`: a 1 s triangle pulse in the final seconds; 1 when not active or with reduced motion. */
-export function timerPulse(tick: number, active: boolean, reduced: boolean): number {
-  if (!active || reduced) return 1;
-  const phase = ((tick % FINAL_PULSE_TICKS) + FINAL_PULSE_TICKS) % FINAL_PULSE_TICKS;
-  const half = FINAL_PULSE_TICKS / 2;
-  return 1 + FINAL_PULSE_SCALE * (1 - Math.abs(phase - half) / half);
-}
-
-/** The screen-reader line for the final seconds. */
-export function finalSecondsLine(superReady: boolean): string {
-  return superReady ? 'Final seconds. Super ready.' : 'Final seconds.';
 }
