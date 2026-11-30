@@ -140,6 +140,7 @@
     "status-dot-hot.spec.ts": "P2",
     "status-fx.spec.ts": "P2",
     "status-ring.spec.ts": "P2",
+    "status-ring-water-slow.spec.ts": "P2",
     "storage-guards.spec.ts": "P0",
     "super-band.spec.ts": "P2",
     "super-impact-shot.spec.ts": "P2",

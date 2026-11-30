@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Slow ring (status 6) on the water floor: slow.png drawn amber with a dark outline (plateStyle in src/game/fx/status-ring-art.ts).
 // The stage is forced the way arcade-stage-floors.spec.ts does (Curomo calls its weather). SHOT_DIR=<dir> saves the crops (never needed to pass).
@@ -37,7 +38,7 @@ test('slow ring draws on the water floor', async ({ page }) => {
   await page.getByLabel('Your race').selectOption('curomo');
   await page.getByLabel('AI race').selectOption('pax');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)}, [0, 0])`);
   await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
   await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
