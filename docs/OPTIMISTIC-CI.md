@@ -46,7 +46,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   | 10 | already done (ideas/done file, Merge commit, probe symbol, or a done idea) |
   | 11 | a shared file is claimed by another slug |
   | 12 | the single sim claim is held |
-  | 13 | `--claim` with no idea file on main or in the worktree (ghost claim) |
+  | 13 | `--claim` with no idea file on main or in the worktree (ghost claim); `--scaffold-idea "<title>"` writes `ideas/brainstorm/<slug>.md` instead and claims on |
   | 14 | `--claim` of a sim-blocked idea (or sim brief) while the sim hold is on |
   | 15 | `--disk`: under 20 GB free, launch at most one builder |
   | 16 | `--sim no --claim` whose `--files` are sim paths |
