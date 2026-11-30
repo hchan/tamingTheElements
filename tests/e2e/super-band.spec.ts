@@ -1,5 +1,6 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // SUPER-BAND-1: the super name band picks a row clear of every fighter's swept span and keeps its portrait and title off the
 // touch controls. Casts run back to back in one page at 1280x720; on every tick of each cut the live
@@ -51,7 +52,7 @@ async function shot(page: Page, testInfo: TestInfo, file: string): Promise<void>
 async function openDesktop(page: Page): Promise<void> {
   await page.goto('/?ff=arenaDemo,arcade&manual=1&seed=7');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
 }
 
 /** Places both fighters, fills the bar and presses the super; returns once the cut shows. */
@@ -72,7 +73,7 @@ async function cast(page: Page, p: Place, first: boolean): Promise<void> {
     a.setMeter(0, 1000);
     a.step(1, [${String(SUPER)}, 0]);
   })()`);
-  await expect.poll(async () => (await superFx(page)) !== undefined).toBe(true);
+  await expect.poll(async () => (await superFx(page)) !== undefined, { message: 'the super fx is drawn' }).toBe(true);
 }
 
 /**
@@ -179,7 +180,7 @@ test.describe('desktop 1280x720', () => {
     await page.getByLabel('Your race').selectOption('cyclonius');
     await page.getByLabel('AI race').selectOption('lavax');
     await page.getByRole('button', { name: /^Fight/ }).click();
-    await page.waitForFunction(ARENA_READY, undefined, { timeout: 90_000 });
+    await waitForArena(page, { timeout: 90_000 });
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO + 20)})`);
     const done = page.locator('.firstRunDone');
     if (await done.isVisible()) await done.click();

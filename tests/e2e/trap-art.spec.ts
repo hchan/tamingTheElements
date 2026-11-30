@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Distinct per-kind trap art (view only): each of the four trap kinds is laid by a hero of its element, drawn arming and armed,
 // and screenshotted headless to the test output dir for a visual check. No page errors, kind and label as expected.
@@ -18,7 +19,7 @@ test('trap art: World Tour fight shows the lead hero traps as ground decals', as
   await page.getByLabel('Hero 3').selectOption('curomo');
   await page.getByRole('button', { name: 'Start tour' }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
   await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
   for (const x of [520, 760]) {
@@ -42,7 +43,7 @@ for (const [race, kind] of HEROES) {
     await page.getByLabel('Your race').selectOption(race);
     await page.getByLabel('AI race').selectOption(race === 'pax' ? 'sindarosa' : 'pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 700, 360, 0); a.place(foe.id, 1700, 360, 4); })()`);
     await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
@@ -74,7 +75,7 @@ for (const side of ['left', 'right'] as const) {
     await page.getByLabel('Your race').selectOption('sindarosa');
     await page.getByLabel('AI race').selectOption('pax');
     await page.getByRole('button', { name: 'Fight!' }).click();
-    await page.waitForFunction(ARENA_READY);
+    await waitForArena(page);
     await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);
     await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
     const meX = side === 'left' ? 40 : 1800;

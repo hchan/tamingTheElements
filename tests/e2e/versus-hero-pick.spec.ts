@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
 // Versus hero pick (QA r21): ONE click on a roster tile picks that hero (selected state, "You" card, Fight uses it), and the
@@ -17,7 +17,7 @@ test('Versus: a single click picks the hero, shows it selected, and Fight starts
   await expect(tile).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.vsSide1 .tsRow').first()).toContainText('Fiara');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(1)');
   const l = await lives(page);
   expect(l[0], l.join()).toBeGreaterThan(l[1] ?? 0);
@@ -37,9 +37,9 @@ test('?hero= and ?foe= start a fight with the chosen heroes (dev/test builds)', 
   const errors = collectErrors(page);
   await page.goto('/?manual=1&seed=7&hero=fiara&foe=treenoc');
   await page.locator('#game canvas').waitFor();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(1)');
-  await expect.poll(async () => (await lives(page)).length).toBe(2);
+  await expect.poll(async () => (await lives(page)).length, { message: 'both fighters are alive' }).toBe(2);
   // The real Versus arena scales life up per race (SIM_VERSION 86 retune: Fiara 547, Treenoc 559), so the two chosen heroes differ and neither is the plain 100.
   const l = await lives(page);
   expect(l[0], l.join()).not.toBe(l[1]);

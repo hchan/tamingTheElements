@@ -528,8 +528,8 @@
     "expects": 6
   },
   "super-band.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 22
   },
@@ -565,19 +565,19 @@
   },
   "trap-art.spec.ts": {
     "poll": 0,
-    "waitForFunction": 3,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "versus-hero-pick.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 14
   },
   "versus-stage-pick.spec.ts": {
-    "poll": 1,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 7
   },
