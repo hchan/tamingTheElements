@@ -25,6 +25,7 @@ import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
 import { pendingStatus } from './nightly-status';
 import { redact } from './redact';
 
@@ -113,6 +114,20 @@ export function report(d: FixDeps): number {
   return 0;
 }
 
+/** Shadow record of the night's stages as typed Results (best effort, never throws, changes no exit code). */
+function recordStages(d: FixDeps, pre: readonly string[]): void {
+  try {
+    const at = d.now().toISOString();
+    appendStages(d.statusDir, [
+      stageLine('precheck', precheckResult(pre.length === 0 ? 'pass' : 'fail'), at),
+      stageLine('collect', collectResult(readStatus(d.statusDir)), at),
+      stageLine('push', pushResult(readPushStatus(d.statusDir)), at),
+    ]);
+  } catch {
+    /* shadow record only */
+  }
+}
+
 export function main(argv: readonly string[], d: FixDeps): number {
   const args = argv.filter((a) => a !== '--');
   const dry = args.includes('--dry-run');
@@ -149,6 +164,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
       writeFixStatus(d, st?.sha ?? '', [], false, [`error: ${msg.slice(0, 300)}`], 'needs-human');
       return 1;
     } finally {
+      recordStages(d, pre);
       rmSync(lockPath(d.statusDir), { force: true });
     }
   }
