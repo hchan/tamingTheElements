@@ -80,6 +80,17 @@ describe('sim: yes and done-progress hiding', () => {
   });
 });
 
+describe('merged-subject with open slices', () => {
+  const subj = ['Merge Archon apocalypse audit (archon-apocalypse)'];
+  it('ignores an audit merge while a slice is OPEN', () => {
+    const t = '---\nstatus: idea\n---\n# a\n## Progress\n- DONE slice: audit\n- OPEN slice: view\n';
+    expect(finishedReason('archon-apocalypse', t, subj)).toBeUndefined();
+  });
+  it('still reports merged when no slice is OPEN', () => {
+    expect(finishedReason('archon-apocalypse', '# a\n', subj)).toContain('merged:');
+  });
+});
+
 describe('blocked-by hiding', () => {
   it('hasBlockedBy reads front matter only', () => {
     expect(hasBlockedBy('---\nsim: no | size: S | blocked-by: none\n---\n# x')).toBe(false);
