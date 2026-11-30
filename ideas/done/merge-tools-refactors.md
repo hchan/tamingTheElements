@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 ---
 
@@ -22,3 +22,5 @@ None touch src/core, goldens or shared files (main.css, Hud.ts, action-bar.ts, a
 - tools7: enqueue, then merge via merge:queue.
 
 Progress (2026-11-28): not yet merged, still ahead of main: wt-long-tools4(1) wt-long-tools7(1).
+
+Done (2026-11-30): both refactors were already on main (2b8ed644a long-tools2; 826f8c991 collectSources/decodeRows). Added tests/repo/pack-sheets-helpers.test.ts and exported the helpers. wt-long-tools4/7 are obsolete.
