@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # mountTerrainView is still 223 lines (limit 120)
 
 The redo split (commit 352c3cc4d) took `mountTerrainView` in src/game/fx/terrain-view.ts from 338 to 223 lines; eslint still flags it, so its

@@ -1,3 +1,8 @@
+---
+status: idea
+added: 2026-11-29
+---
+
 # Builder vitest and gate:fast still run on the Mac
 
 Owner 2026-11-29: delegate heavy work to the 4060 PC. `check:builder` is routed pc-first in tools/ci/offload-routes.json, yet builder worktrees
