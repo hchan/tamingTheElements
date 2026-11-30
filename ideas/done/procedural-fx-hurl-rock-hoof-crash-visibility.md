@@ -7,7 +7,7 @@ added: 2026-11-29
 
 sim: no | size: small | blocked-by: none
 
-Follow-up to [procedural-fx-screenshots-owed](../brainstorm/procedural-fx-screenshots-owed.md). Real-game screenshots from branch `procedural-fx-shots` (spec `tests/e2e/procedural-fx-shots.spec.ts`, shots in `.scratch/procedural-fx/*.png` of the `procedural-fx-shots` worktree) show:
+Follow-up to [procedural-fx-screenshots-owed](procedural-fx-screenshots-owed.md). Real-game screenshots from branch `procedural-fx-shots` (spec `tests/e2e/procedural-fx-shots.spec.ts`, shots in `.scratch/procedural-fx/*.png` of the `procedural-fx-shots` worktree) show:
 
 1. **Quarrak hurl rock draws nothing.** At tick 8 with the foe 500 px away, no rock, debris or trail is visible although the ability fired (the bar shows Hurl Rock on a 2 s cooldown; the foe took no damage that frame).
 2. **Nykra hoof crash reads as blue-white spokes** at tick 5, not the flat ellipse ring the code describes.

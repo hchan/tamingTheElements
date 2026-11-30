@@ -1,5 +1,6 @@
 ---
-status: idea
+status: done
+merge: 6d7ae397c
 added: 2026-11-29
 ---
 
