@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ELEMENT_COLORS } from './element-colors';
-import { FLASH_HEROES, POP_SCALE, flashElementOf, VICTORY_HEROES, victoryFlashFor, victoryFlashFrames, victoryStillFor, victoryStillUrl } from './victory-still';
+import { CHIP_COUNT, FLASH_HEROES, POP_SCALE, chipVectors, flashElementOf, VICTORY_HEROES, victoryFlashFor, victoryFlashFrames, victoryStillFor, victoryStillUrl } from './victory-still';
 
 describe('victory still gate', () => {
   it('covers the twelve approved roster24 heroes', () => {
@@ -54,5 +54,32 @@ describe('victory flash fallback (no still)', () => {
       expect(String(k?.['filter'])).not.toContain('#ffe600');
     }
     expect(String(victoryFlashFrames('water')[0]?.['filter'])).not.toContain(earth);
+  });
+});
+
+describe('chipVectors', () => {
+  const PALETTE = ['#8a6a3a', '#b08a50', '#5e4a2c', '#cdb27a'];
+  it('returns CHIP_COUNT chips by default and honours an explicit count', () => {
+    expect(chipVectors()).toHaveLength(CHIP_COUNT);
+    expect(chipVectors(5)).toHaveLength(5);
+    expect(chipVectors(0)).toEqual([]);
+  });
+  it('fans every chip into the upper half (dy < 0, screen coords)', () => {
+    for (const v of chipVectors()) expect(v.dy).toBeLessThan(0);
+  });
+  it('keeps each chip radius within 60..104 px (rounding slack 1)', () => {
+    for (const v of chipVectors()) {
+      const r = Math.hypot(v.dx, v.dy);
+      expect(r).toBeGreaterThanOrEqual(59);
+      expect(r).toBeLessThanOrEqual(105);
+    }
+  });
+  it('uses only palette colours and sizes 5..11, and is deterministic', () => {
+    for (const v of chipVectors()) {
+      expect(PALETTE).toContain(v.color);
+      expect(v.size).toBeGreaterThanOrEqual(5);
+      expect(v.size).toBeLessThanOrEqual(11);
+    }
+    expect(chipVectors()).toEqual(chipVectors());
   });
 });

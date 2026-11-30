@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   FLAP_LIFT_PX, FLAP_MS, KNEE_DIP_PX, STEP_PX, WALK_FRAMES, applyBackGait, applyLocomotion, backGaitOf, backingAway, facesToward, flapPhase,
-  SETTLE_PX_PER_MS, kneeBend, locomotionOf, settlePhase, walkFrameBack, walkTimeBack,
+  SETTLE_PX_PER_MS, kneeBend, locomotionOf, settlePhase, walkFrameBack, walkTimeBack, walkTimeFor,
 } from './locomotion';
 import { ACTIONS } from '../assets/sheet-spec';
 import { frameIndex } from '../assets/sheet-frames';
-import { resetPose, type Pose } from './pose-math';
+import { STRIDE_PX, resetPose, type Pose } from './pose-math';
 
 const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const WINGS = { wings: true, legs: false };
@@ -156,6 +156,34 @@ describe('reversed walk cycle', () => {
   it('walkFrameBack reverses a legacy strip of any length', () => {
     expect([0, 1, 2, 3].map((k) => walkFrameBack(k * 30, 4, 30))).toEqual([3, 2, 1, 0]);
     expect([0, 1].map((k) => walkFrameBack(k * 30, 2, 30))).toEqual([1, 0]);
+  });
+});
+
+describe('walkTimeFor', () => {
+  it('walking forward is distance-driven at STRIDE_PX for every hero', () => {
+    for (const name of ['pax', 'fiara', 'wispera', 'eternalVoid', 'dummyTarget', 'nope']) {
+      expect(walkTimeFor(name, 0, false)).toBe(0);
+      expect(walkTimeFor(name, STRIDE_PX, false)).toBeCloseTo(125, 9);
+      expect(walkTimeFor(name, 3 * STRIDE_PX, false)).toBeCloseTo(375, 9);
+    }
+  });
+  it('backing away plays the reversed row at the hero gait stride (every shipped gait reverses)', () => {
+    for (const name of ['pax', 'sindarosa', 'morblass', 'wispera', 'zephra', 'eternalVoid']) {
+      const g = backGaitOf(name);
+      expect(g.reverse).toBe(true);
+      for (const phase of [0, 10, g.stridePx, 2.5 * g.stridePx, 7 * g.stridePx]) {
+        expect(walkTimeFor(name, phase, true)).toBe(walkTimeBack(phase, g.stridePx));
+      }
+      expect(frameIndex('walk', walkTimeFor(name, 0, true))).toBe(WALK_FRAMES - 1);
+      expect(frameIndex('walk', walkTimeFor(name, g.stridePx, true))).toBe(WALK_FRAMES - 2);
+    }
+  });
+  it('a hero without a gait entry (and the dummy) still reverses at the default stride', () => {
+    for (const name of ['dummyTarget', 'nope']) {
+      expect(walkTimeFor(name, 0, true)).toBe(walkTimeBack(0, STRIDE_PX));
+      expect(walkTimeFor(name, STRIDE_PX, true)).toBe(walkTimeBack(STRIDE_PX, STRIDE_PX));
+      expect(walkTimeFor(name, STRIDE_PX, true)).not.toBe(walkTimeFor(name, STRIDE_PX, false));
+    }
   });
 });
 
