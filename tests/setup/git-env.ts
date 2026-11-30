@@ -10,6 +10,9 @@ export function stripAmbientGitEnv(env: NodeJS.ProcessEnv, realOriginUrl: string
   for (const k of AMBIENT_GIT_VARS) Reflect.deleteProperty(env, k);
   // Config injected by a parent git (hooks, `-c`) or the runner could re-point hooks or remotes; start from an empty block.
   for (const k of Object.keys(env)) if (/^GIT_CONFIG_(KEY|VALUE)_\d+$/.test(k) || k === 'GIT_CONFIG_COUNT') Reflect.deleteProperty(env, k);
+  // No user/system git config (a global pushurl or insteadOf could re-point a fixture remote); fixtures set their own identity.
+  env['GIT_CONFIG_GLOBAL'] = '/dev/null';
+  env['GIT_CONFIG_NOSYSTEM'] = '1';
   if (!realOriginUrl) return;
   const n = 0;
   env[`GIT_CONFIG_KEY_${String(n)}`] = 'url.file:///tte-test-push-blocked/.pushInsteadOf';
