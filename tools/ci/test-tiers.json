@@ -168,6 +168,7 @@
     "crimson-fire-cue-shot.spec.ts": "P2",
     "fx-hurl-hoof-visibility.spec.ts": "P2",
     "procedural-fx-shots.spec.ts": "P2",
+    "bench-chip-markers.spec.ts": "P2",
     "idle-aura-shots.spec.ts": "P2"
   },
   "overrides": [

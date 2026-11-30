@@ -36,6 +36,7 @@
     "audio-mute.spec.ts": { "sec": 3, "tests": 1 },
     "battle-failures.spec.ts": { "sec": 8, "tests": 4 },
     "battle-teardown.spec.ts": { "sec": 10, "tests": 1 },
+    "bench-chip-markers.spec.ts": { "sec": 12, "tests": 1 },
     "callout-pop-lanes.spec.ts": { "sec": 147, "tests": 5 },
     "cast-tint.spec.ts": { "sec": 8, "tests": 1 },
     "cc-fx-shot.spec.ts": { "sec": 10, "tests": 1 },
