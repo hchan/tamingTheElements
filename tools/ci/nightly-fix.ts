@@ -19,6 +19,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { collect, readStatus, statusPath } from './nightly-e2e';
+import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
@@ -125,16 +126,20 @@ export function main(argv: readonly string[], d: FixDeps): number {
       d.out('nightly:fix: another run holds the lock; nothing to do\n');
       return 0;
     }
+    const pre: string[] = []; // failed pre-steps: logged, and recorded in the status blockers when the fix loop runs; they never stop the job
     try {
+      pre.push(...claudeCheckStep(d));
       collectWithRetry(d, start);
       // No new reds (green or known-red only, collected by this run): no fix loop, push local main if its preconditions hold.
       const st = readStatus(d.statusDir);
       const v = nightVerdict(st);
       if (st && (v === 'green' || v === 'known-red') && statusUsable(st, d.now().getTime(), notBefore)) return pushCleanNight(d, st, start.getTime());
+      pre.push(...fixDryRunStep(d));
       const rc = fix(d, false, { notBefore, startMs: start.getTime(), lockHeld: true });
       // The fix loop pushed nothing (for example claude failed): second chance for the last sha whose full run had no new reds.
       const fx = readFixStatus(d.statusDir);
       if (st && !(fx?.sha === st.sha && (fx.pushed || fx.pushedSha))) pushLastGreen(d, st.sha, start.getTime());
+      recordPrecheckBlockers(d, st?.sha ?? '', pre, notBefore);
       return rc;
     } catch (e) {
       const st = readStatus(d.statusDir);
