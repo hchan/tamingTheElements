@@ -39,7 +39,8 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check: exit 0 go,
   10 already done, 11 a shared file is claimed, 12 the single sim claim is held. Claims live in `<git common dir>/tte-locks/claims/`, expire
-  after 6 h and are released by `merge:queue`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
+  after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` BEFORE moving the idea to `ideas/done`
+  (after that it exits 10 and records no claim); ideas in `ideas/brainstorm` use `status: idea`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
   each) and the PC gate status; the SessionStart hook prints it.
 - **Red-main fixer** (`tools/ci/redmain-state.ts`, `redmain-bisect.ts`, `redmain-fix.ts`, `redmain-fix-logic.ts`,
   `pnpm redmain:fix [tick|status] [--dry-run]`): reads the PC verdict, decides none, bisect, fix, revert or needs-human (known red and

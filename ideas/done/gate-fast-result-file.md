@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: no | size: S | blocked-by: none
 ---
@@ -11,3 +11,5 @@ merge:queue can read it (sha, exit code, time) and warn when the sha is stale.
 Test: file written by the gate, stale sha detected.
 
 Sim: no
+
+Done (writer side): tools/ci/gate-result.ts, called from gate-fast.ts. Follow-up: merge:queue reading it (isStale) is a separate slice.

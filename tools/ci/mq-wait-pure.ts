@@ -24,9 +24,6 @@ export function findResult(log: string, branch: string): WaitResult | undefined 
   return undefined;
 }
 
-/** Default bounded wait (seconds) for the runner's rc line after queuing; env TTE_MQ_RC_WAIT_S overrides, 0 disables. */
-export const DEFAULT_RC_WAIT_S = 60;
-
 /** Plain meaning of a runner rc. */
 export function rcMeaning(rc: number): string {
   if (rc === 0) return 'merged';

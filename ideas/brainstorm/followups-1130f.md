@@ -13,4 +13,4 @@ Index of follow-ups filed 2026-11-30 (slug followups-1130f):
 - [gate-commit-write-result-json](gate-commit-write-result-json.md)
 - [pool-check-claim-exit10-after-idea-done](pool-check-claim-exit10-after-idea-done.md)
 - [cpu-slot-exit-76-doc](cpu-slot-exit-76-doc.md)
-- [builder-prompt-claim-before-done](builder-prompt-claim-before-done.md)
+- [builder-prompt-claim-before-done](../done/builder-prompt-claim-before-done.md)

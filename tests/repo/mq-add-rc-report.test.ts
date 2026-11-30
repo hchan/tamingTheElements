@@ -1,35 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { mqAdd, parseMqArgs, type MqAddArgs, type MqDeps } from '../../tools/ci/mq-add';
-import { findResult, rcMeaning, rcReport, waitForResult } from '../../tools/ci/mq-wait-pure';
+import { findResult, rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
 
 const args = (argv: string[]): MqAddArgs => parseMqArgs(argv) as MqAddArgs;
-const mk = (briefRc?: MqDeps['briefRc']): { d: MqDeps; out: string[] } => {
+const mk = (rc: number, extra: Partial<MqDeps> = {}): { d: MqDeps; out: string[]; reads: { n: number } } => {
   const out: string[] = [];
-  return { out, d: { lint: () => 0, pnpm: () => 8, diff: () => [], ahead: () => 1, log: (l) => out.push(l), briefRc } };
+  const reads = { n: 0 };
+  return { out, reads, d: { lint: () => 0, pnpm: () => rc, diff: () => [], ahead: () => 1, log: (l) => out.push(l), ...extra } };
 };
 
-describe('mq-add runner rc report', () => {
+describe('mq-add rc report', () => {
   it('maps rc to plain meaning', () => {
     expect(rcMeaning(0)).toBe('merged');
     expect(rcMeaning(4)).toBe('conflict');
     expect(rcMeaning(8)).toBe('behind main');
   });
-  it('prints the runner line with meaning from an injected log', () => {
-    const log = 'mq: other rc=4\nmq: b rc=8\n';
-    const { d, out } = mk((b) => ({ enabled: true, result: findResult(log, b) }));
-    mqAdd(args(['b', 's']), d);
-    expect(out).toContain('mq: b rc=8 (behind main)');
+  it('direct merge prints its own exit code with meaning and never waits on the runner log', () => {
+    const { d, out } = mk(8, {
+      enqueueAndWait: () => { throw new Error('runner wait must be skipped'); },
+    });
+    expect(mqAdd(args(['b', 's']), d)).toBe(8);
+    expect(out).toEqual(['queued b', 'rc 8', 'merge:queue rc=8 (behind main)']);
   });
-  it('prints queued, runner not done on timeout', () => {
-    let t = 0;
-    const { d, out } = mk((b) => ({ enabled: true, result: waitForResult(b, 10, { readLog: () => '', now: () => (t += 10), sleep: () => undefined }, 1) }));
-    mqAdd(args(['b', 's']), d);
-    expect(out).toContain('queued b, runner not done');
+  it('--wait (background runner) prints the runner line with meaning', () => {
+    const log = 'mq: other rc=0\nmq: b rc=4\n';
+    const { d, out } = mk(0, { enqueueAndWait: (b) => findResult(log, b) });
+    expect(mqAdd(args(['b', 's', '--wait']), d)).toBe(4);
+    expect(out).toContain('mq: b rc=4 (conflict)');
+  });
+  it('timeout note when the runner is not done', () => {
     expect(rcReport('b', undefined)).toBe('queued b, runner not done');
-  });
-  it('prints nothing extra when disabled', () => {
-    const { d, out } = mk(() => ({ enabled: false, result: undefined }));
-    mqAdd(args(['b', 's']), d);
-    expect(out).toEqual(['queued b', 'rc 8']);
   });
 });
