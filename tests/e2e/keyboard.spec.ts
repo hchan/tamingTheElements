@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors, fixture, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { collectErrors, fixture, seedViaGameMaster, waitForRoute } from './parity/helpers';
+import { waitFor, waitForArena } from './support/wait';
 
 // Page-side code is passed as strings because tsconfig.node has no DOM lib.
 const ACTIVE_TEXT = `(() => {
@@ -187,8 +188,8 @@ test.describe('keyboard-only menu navigation', () => {
 
     await tabTo(page, 'Practice');
     await page.keyboard.press('Enter');
-    await page.waitForFunction(ARENA_READY);
-    await page.waitForFunction(`window.__TTE__.state().tick > 0`);
+    await waitForArena(page);
+    await waitFor(page, 'the sim has ticked', `window.__TTE__.state().tick > 0`);
 
     // Match start is announced in the (assertive) live region.
     await expect(page.locator('#liveRegionAssertive')).toContainText('Match started');
@@ -208,7 +209,7 @@ test.describe('keyboard-only menu navigation', () => {
     // Escape resumes and the sim runs again.
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
-    await page.waitForFunction(`window.__TTE__.state().paused === false`);
+    await waitFor(page, 'the sim is running again after Escape', `window.__TTE__.state().paused === false`);
 
     // Pause again and leave through the dialog's link.
     await page.keyboard.press('Shift+P');
