@@ -20,3 +20,5 @@ Cause not clear (looks like CPU load/timing on the PC rather than waitUp itself)
 ## Progress
 - DONE slice: repeat-each x5 run, results recorded above
 - OPEN slice: diagnose the online-result.spec.ts flakes (trace.zip in the job out dir; rerun each alone with --repeat-each under normal load first)
+- 2026-11-30 OPEN slice attempt (router, `--repeat-each 5` of online-result.spec.ts): PC job 20261130-122654-short-fb2561 queued behind short-d2dcfd, ran 1738 s, died with exit 95 and no Playwright JSON report (output.log only queue lines); PC load 36. No trace.zip, no result, so no diagnosis; not rerun on the other machine (rules). `e2e ran on: PC (job 20261130-122654-short-fb2561, short lane) -> exit 95`.
+- Code read: the three reds wait on fixed-budget polls with no fixed sleeps (startMatch `#quickMenu` 30 s, `runTicks` 30 s, stall-timeout line 60 s); the sim advances only while the page renders, so at PC load 24-60 SwiftShader frames starve. Consistent with load, not a spec race. No spec change made. Next: rerun when PC load is normal, and use `--repeat-each 2` per test so the job stays short.
