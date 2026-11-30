@@ -28,6 +28,7 @@ async function shot(page: Page, info: TestInfo, name: string): Promise<Buffer> {
 
 for (const [element, hero] of FLOORS) {
   test(`fixed-tick shots on the ${element} floor: banner and super`, async ({ page }, info) => {
+    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await open(page, hero, 'fiara');

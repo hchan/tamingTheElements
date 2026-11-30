@@ -185,6 +185,7 @@ for (const v of VIEWS) {
     });
 
     test('S5a: a call-out over a back-row fighter stays under the scrim and the chips', async ({ page }, info) => {
+      test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
       const errors = collectErrors(page);
       const foe = await openDemo(page, [200, 200]);
       await hit(page, foe, CHARGE);

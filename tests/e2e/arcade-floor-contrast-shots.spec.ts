@@ -15,6 +15,7 @@ const FRAMES = 'new Promise((r) => requestAnimationFrame(() => requestAnimationF
 
 for (const [element, hero, stage] of CASES) {
   test(`floor contrast shots on the arcade ${element} stage`, async ({ page }, info) => {
+    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     await page.goto(`${START}&ff=arcade#arcade`);
     await page.getByLabel('Your race').selectOption(hero);

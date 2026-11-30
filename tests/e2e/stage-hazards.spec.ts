@@ -53,6 +53,7 @@ async function warnAlphas(page: Page): Promise<number[]> {
 
 for (const [element, hero, stage] of CASES) {
   test(`the ${element} stage telegraphs its hazard, then strikes`, async ({ page }, info) => {
+    test.setTimeout(180_000); // SwiftShader shots pass in 20-60 s alone, over 60 s under full-suite load
     const errors = collectErrors(page);
     const out = process.env.HAZARD_OUT;
     const snap = async (name: string): Promise<void> => {
