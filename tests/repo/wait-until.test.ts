@@ -47,6 +47,17 @@ describe('tools/ci/wait-until.sh', () => {
     expect(r.status).toBe(124);
   });
 
+  // True when a live (non-zombie) process whose executable is `sleep` has the argv `sleep <secs>`.
+  // pgrep -f also matched the shells whose command line merely contains the text, and zombies
+  // (a Z entry is reaped by init, not a leak), which can linger on a runner without a reaping init.
+  const liveSleeps = (secs: string): boolean => {
+    const out = spawnSync('ps', ['-eo', 'stat=,comm=,args='], { encoding: 'utf8' }).stdout;
+    return out.split('\n').some((line) => {
+      const [, stat = 'Z', comm = '', args = ''] = /^\s*(\S+)\s+(\S+)\s+(.*)$/.exec(line) ?? [];
+      return !stat.startsWith('Z') && comm === 'sleep' && args.trim() === `sleep ${secs}`;
+    });
+  };
+
   it('kills a probe that spawned its own child: 124 and no leftover sleep', () => {
     // Unique duration per test process: a fixed "sleep 65" also matched sleeps of concurrent runs
     // (other worktrees, the PC gate), which made pgrep report a leak that was not ours.
@@ -58,7 +69,7 @@ describe('tools/ci/wait-until.sh', () => {
     // A real leak lives ~100000 s, so polling up to 5 s still fails on one.
     let gone = false;
     for (let i = 0; i < 50 && !gone; i++) {
-      gone = spawnSync('pgrep', ['-f', `sleep ${secs}`]).status === 1;
+      gone = !liveSleeps(secs);
       if (!gone) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
     }
     expect(gone).toBe(true);
