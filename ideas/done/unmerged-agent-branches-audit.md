@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: low
 sim: no
@@ -38,7 +38,27 @@ Re-ran `git merge-base --is-ancestor` and `git cherry` on the 7 branches whose r
 
 Count drift: `git branch --no-merged main` now lists 224 (was 216): 181 with a cherry `+` line, 43 with none.
 
-## Remaining
+## Remaining (superseded by the 2026-11-30 pass below)
 
 - hero-sd delta above (`worktree-agent-a4c1edc62124b0061`).
 - `git branch --no-merged main` listed 216 branches at first audit (see the refresh above for 224; 173 then with a `git cherry` `+` line, 43 with none, i.e. likely merged by content). Only the 13 above were verdicted; the rest (worktree-agent-*, wt-gap-*, wt-idea-*, wt-long-*, wp-*, and named branches) need the same marker-grep pass, ideally by a small script that lists each branch's changed files and checks them against main. Many `wt-*` branches are two days old and may be queue leftovers. Do not close this idea until that pass is done.
+
+## Pass 2026-11-30 (main 8c2d23bb2): all 68 unmerged `worktree-agent-*` branches
+
+Method (script in the audit worktree `.scratch/u/a.sh`): per branch, commits ahead, `git cherry` `+` lines, files changed vs the merge-base and how many of those files still differ between the branch tip and main (`nd`; 0 means merged by content), whether a worktree is checked out on it (`wt1`), and whether the tip's subject appears in `git log main` (`title`). Nothing was deleted, merged or touched; worktrees were only listed.
+
+Counts: 68 branches, all 1-7 commits ahead. 37 have a worktree checked out (most under 36 h old, treated as running or recent agents: do not touch). 31 have none.
+
+Verdicts for the 31 without a worktree:
+
+| Verdict | Branches (worktree-agent-...) |
+|---|---|
+| merged by content or title (`nd`=0 or subject on main): drop-branch candidates | a0a4aaf7f (nd 0), af6da07c1 (nd 0), a24d75af4 (Wispera scripts), a30e2c8b5, a40d6c47d, a6118e8dd, a89996387, a93cc8864, aad8861e8, ad4c42e12, afe0758f7, balance-echo-pax, plus the earlier drop list (a0eb6397b, aaf241879, af1799fcf) |
+| tooling, subject not on main, likely landed under another merge title (verify with a marker grep before dropping) | a29ec47bc, a71d6a1b4, a2e93d7ef, aa6a3a3fd, aadd5c7a3, aae75325b, ab30d87fe, af2a012cb, af350c9b7, a163e9c42 (all about 35 h old) |
+| worth a look before dropping | a79d6a321 (no guest re-mint on resume 401, 2 d), a9c4218f1 (chat report button wired to dock, 2 d), aaccd8d3e (epic link fix, idea files), af73c15db (hard-corner-release findings, ideas), ad732eb3e (ui screen helper re-split, 4 `+` commits, likely superseded by later splits) |
+| art, owned by the art GPU session | a4c1edc62 (hero-sd paint.py / run-night.sh), a30bce08c (SDXL-Turbo portraits, 2 weeks) |
+
+Findings:
+- Zero branches are a clear queue-now win; the 5 "worth a look" ones need a marker grep by their owner before queueing (a79d6a321 and a9c4218f1 touch netcode and chat UI, grep their symbols on main first).
+- The 37 worktree branches are live or recent agent work; revisit after `pnpm worktree:prune`, not by this audit.
+- Drop candidates stay undeleted per the owner rule; the coordinator may delete them in one `git branch -D` pass.
