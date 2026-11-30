@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -19,3 +19,5 @@ added: 2026-11-29
 - A test with a brainstorm file and a done file of the same slug shows the idea is absent from `--next` output (or marked).
 - `--next` output for real main no longer contains the three slugs above.
 - `pool:check <slug>` still exits 10 for them.
+
+Done: merged on main as e580ded90 Merge Merge pool:check --next hides done twins (pool-check-next-hide-done-twins).

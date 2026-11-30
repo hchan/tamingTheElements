@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -19,3 +19,5 @@ After a merge whose subject or idea file marks a PC-gate red fix, auto-submit th
 
 - A pure test: a red-fix subject/marker yields a "submit PC run" decision; an ordinary merge does not.
 - The trigger is fire-and-forget (no wait), skipped under a PC gate freeze or when a run for that sha already exists, and its failure never fails the merge.
+
+Done: merged on main as bea740092 Merge Merge merge queue triggers PC run after red-fix (merge-queue-trigger-pc-run-after-red-fix).

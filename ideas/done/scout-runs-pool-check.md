@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -18,3 +18,5 @@ Scouts and planners must run `pnpm pool:check <slug>` on every proposed brief sl
 
 - The prompt states the rule and the exit-10 drop.
 - A repo test pins the sentence in each prompt file it applies to.
+
+Done: merged on main as 29c8018e7 Merge Merge scouts run pool:check per slug (scout-runs-pool-check).

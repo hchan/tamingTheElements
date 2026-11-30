@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 # Nightly push said "diverged" for a green sha already inside origin/main
@@ -10,3 +10,5 @@ Findings: the ancestry test direction was fine (`is-ancestor origin/main tested`
 
 ## Progress
 - DONE slice: real-git test, tested sha already in origin/main, tip of main pushed
+
+Done: merged on main as d6e1cdc82 Merge Merge Real-git test for nightly push tip fallback (nightly-push-diverged-origin-1130).
