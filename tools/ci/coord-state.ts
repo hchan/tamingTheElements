@@ -14,6 +14,7 @@ import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
 import { lockRootFor } from './merge-queue-pure';
 import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
+import { noticesText } from './red-notices';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -183,7 +184,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${noticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
