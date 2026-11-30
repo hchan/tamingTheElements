@@ -36,3 +36,9 @@
 #menu .onlineLobby [hidden] {
   display: none;
 }
+/* A long list on a short window: drop the Find an opponent subline so the list and both buttons stay in view. */
+@media (max-height: 800px) {
+  #menu .onlineScreen:has(.onlineLobbyLong) button#quickFind::after {
+    content: none;
+  }
+}

@@ -39,6 +39,9 @@ const ISSUES: Record<LobbyIssue, string> = {
   'room-full': 'That game is already full. Pick another.',
 };
 
+/** From this many rows the panel is "long": on short windows CSS drops the Find an opponent subline (online-lobby.css). */
+export const LOBBY_LONG_ROWS = 3;
+
 export function lobbyElementName(e: number): string {
   return LOBBY_ELEMENTS[e] ?? 'Unknown';
 }
@@ -101,6 +104,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
         li.append(join);
         list.append(li);
       }
+      root.classList.toggle('onlineLobbyLong', rows.length >= LOBBY_LONG_ROWS);
       if (usable && rows.length === 0) list.append(el('li', 'onlineLobbyEmpty', 'No open games yet. Host one and wait here.'));
       const hosting = s.hosted !== undefined || s.opening;
       mine.hidden = !hosting;

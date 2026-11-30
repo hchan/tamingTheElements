@@ -11,3 +11,12 @@ parent: online-lobby
 # Lobby panel polish
 
 lobby-04 panel is functional only. Open: a Playwright spec for `?lobbyDemo=1#online` (list, host, join), keyboard focus order and Tab wrap including the panel, showing the share code only for private games (a public host also shows its code today), hiding the "Find an opponent" subline when the panel is long on short windows, and the lobby-06 stale-row styling once lobby-06 merges.
+
+## Progress (2026-11-29, branch lobby-panel-polish)
+
+Done: hide the Find an opponent subline when the list has 3 or more rows (`LOBBY_LONG_ROWS`, class `onlineLobbyLong`) and the window is 800 px or less tall (online-lobby.css); dom test in online-lobby-view.dom.test.ts.
+
+Not done:
+- Share code only for private games: the lobby panel (online-lobby-view.ts) shows no code at all today and `LobbyState.hosted` has no public/private flag; the private-room code UI (lobby-07) is not wired into a view yet. Blocked on that.
+- No `?lobbyDemo=1` flag exists on main, so no screenshot or Playwright spec was possible; add the flag first.
+- Stale-row styling (lobby-06) and focus order / Tab wrap.
