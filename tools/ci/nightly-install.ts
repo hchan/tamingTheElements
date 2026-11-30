@@ -11,13 +11,14 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch';
+  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
   readonly hour: number;
   readonly minute: number;
 }
 export const JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0 },
   { label: 'dev.tte.nightly-e2e-collect', script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix', hour: 2, minute: 0 },
+  { label: 'dev.tte.nightly-diagnose', script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', hour: 5, minute: 0 },
   { label: 'dev.tte.nightly-e2e-report', script: 'tools/ci/nightly-fix.ts', subcommand: 'report', hour: 9, minute: 0 },
 ];
 

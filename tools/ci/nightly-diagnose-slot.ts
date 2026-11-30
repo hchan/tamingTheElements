@@ -1,0 +1,98 @@
+/**
+ * 05:00 launchd slot for the missed-push check (MISSED_PUSH_CHECK_HOUR = 5): runs `pnpm nightly:diagnose`. Exit codes of nightly:diagnose:
+ * 0 nothing to do, 20 a builder brief is needed (a red), 21 the night is already marked. On 20 the slot does not stop at a brief: it starts
+ * the fix loop itself (`nightly-fix.ts run`: fix, merge, re-run the same specs and gate on the merged tree, PC only via the router, until
+ * green, the 07:00 hard stop, no progress or the spend cap; those stops live in nightly-fix-*.ts). When the loop ends without a push, one notify
+ * line (file:line and test names from the fix status, log path) is appended and tte-gate/nightly-diagnose-status.json is written for the
+ * morning tick. The log is `$TTE_GATE_NOTIFY_FILE` when set, else `$HOME/claudetmp/nightly-diagnose.log`. No host, URL or key is written.
+ */
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { readFixStatus } from './nightly-fix-state';
+import type { FixStatus } from './nightly-fix-logic-types';
+
+export const DIAGNOSE_BRIEF_NEEDED = 20;
+export const DIAGNOSE_ALREADY_MARKED = 21;
+export const DIAGNOSE_STATUS_FILE = 'nightly-diagnose-status.json';
+
+export function notifyFile(env: Readonly<Record<string, string | undefined>>, home: string): string {
+  const f = env['TTE_GATE_NOTIFY_FILE'];
+  return f !== undefined && f !== '' ? f : join(home, 'claudetmp', 'nightly-diagnose.log');
+}
+
+export function diagnoseLine(code: number | null, at: string): string {
+  const what =
+    code === 0
+      ? 'ok: pushed or nothing to diagnose'
+      : code === DIAGNOSE_BRIEF_NEEDED
+        ? 'NEEDS BUILDER BRIEF: night not pushed'
+        : code === DIAGNOSE_ALREADY_MARKED
+          ? 'night already marked, no new brief'
+          : `diagnose failed or unavailable (exit ${String(code)})`;
+  return `${at} nightly:diagnose 05:00 ${what}`;
+}
+
+export interface SlotDeps {
+  readonly now: () => Date;
+  readonly diagnose: () => number | null;
+  /** Runs the fix loop (nightly-fix.ts run) and returns its exit code. */
+  readonly fix: () => number | null;
+  readonly readFix: () => FixStatus | undefined;
+  readonly notify: (line: string) => void;
+  readonly mark: (status: Readonly<Record<string, unknown>>) => void;
+  readonly fixLog: string;
+}
+
+/** The red lines of a fix status: test file and title (file:line when the title carries it) plus the first blockers, for the notify line. */
+export function stopSummary(s: FixStatus | undefined, fixLog: string): string {
+  if (!s) return `fix loop left no status; log ${fixLog}`;
+  const bad = s.results.filter((r) => r.outcome !== 'fixed').map((r) => `${r.file} "${r.title}" (${r.outcome}: ${r.reason.slice(0, 120)})`);
+  const why = s.blockers.slice(0, 2).join('; ');
+  return `state ${s.state}; ${bad.length ? `unfixed: ${bad.join(', ')}; ` : ''}${why ? `blockers: ${why}; ` : ''}log ${fixLog}`;
+}
+
+/** Returns the slot's exit code. Exit 20 starts the fix loop; every other diagnose code only logs. */
+export function runSlot(d: SlotDeps): number {
+  const code = d.diagnose();
+  const at = d.now().toISOString();
+  d.notify(diagnoseLine(code, at));
+  if (code !== DIAGNOSE_BRIEF_NEEDED) return code ?? 1;
+  const startedAt = at;
+  const rc = d.fix();
+  const fx = d.readFix();
+  const finishedAt = d.now().toISOString();
+  const fresh = fx !== undefined && fx.finishedAt >= startedAt;
+  const done = fresh && (fx.pushed || (fx.pushedSha !== undefined && fx.pushedSha !== ''));
+  d.mark({ schema: 1, startedAt, finishedAt, diagnoseExit: code, fixExit: rc, resolved: done, state: fresh ? fx.state : 'no-status', blockers: fresh ? fx.blockers : [] });
+  if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog)}`);
+  else d.notify(`${finishedAt} nightly:diagnose 05:00 fix loop GREEN and pushed (${fx.pushedSha ?? fx.sha})`);
+  return done ? 0 : (rc ?? 1) || 1;
+}
+
+export function main(): number {
+  const repo = resolve(import.meta.dirname, '../..');
+  const home = homedir();
+  const file = notifyFile(process.env, home);
+  const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const statusDir = join(common, 'tte-gate');
+  const fixLog = join(home, 'Library', 'Logs', 'dev.tte.nightly-diagnose.log');
+  return runSlot({
+    now: () => new Date(),
+    diagnose: () => spawnSync('corepack', ['pnpm', 'nightly:diagnose'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
+    fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
+    readFix: () => readFixStatus(statusDir),
+    notify: (line) => {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${line}\n`);
+    },
+    mark: (s) => {
+      mkdirSync(statusDir, { recursive: true });
+      writeFileSync(join(statusDir, DIAGNOSE_STATUS_FILE), `${JSON.stringify(s, null, 2)}\n`);
+    },
+    fixLog,
+  });
+}
+
+if (process.argv[1]?.endsWith('nightly-diagnose-slot.ts')) process.exit(main());
