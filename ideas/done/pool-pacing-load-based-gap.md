@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 ---
 # Pacing guard: skip the 5-minute gap when Mac load1 is low
@@ -9,3 +9,5 @@ size: S
 Do: in `pacingVerdict` take the current load1; below a limit (about 15, a constant in one module, tests import it) the gap shrinks to about 1 minute; at or above it the 5 minutes stay. Keep the window rule. Test: verdict with load 8 vs 18 for a 2-minute-old claim. Also let `--claim` wait out a window of 5 minutes or less itself instead of needing a Monitor per claim.
 
 Owner decision pending: the owner asked about the guard on 2026-11-30; confirm the load limit before building.
+
+Closed 2026-11-30: PACING_GAP_LOW_LOAD_MS / PACING_LOW_LOAD at tools/ci/pool-check.ts:48-49,114 (gap 30 s below load1 20); claim waits by default (pool-check.ts:3, commit 846c4a6ba).

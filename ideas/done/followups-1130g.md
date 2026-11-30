@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -23,3 +23,5 @@ Follow-ups filed 2026-11-30, all non-sim, size S:
 - [coord-show-print-queue-runner-branch](../done/coord-show-print-queue-runner-branch.md)
 - [merge-queue-rc8-reason-in-mq-add](../done/merge-queue-rc8-reason-in-mq-add.md)
 - [gate-run-pollution-of-repo-tests](../done/gate-run-pollution-of-repo-tests.md)
+
+Closed 2026-11-30: every linked follow-up exists in ideas/done/ (verified by listing).
