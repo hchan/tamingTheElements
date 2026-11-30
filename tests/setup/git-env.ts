@@ -1,0 +1,16 @@
+import { AMBIENT_GIT_VARS } from '../../tools/ci/pc-snapshot';
+
+/**
+ * Vitest setup for the repo project. A git hook or wrapper that runs the gate exports GIT_DIR / GIT_WORK_TREE /
+ * GIT_INDEX_FILE; every fixture `git init|commit|push` in tests/repo then hits the REAL repository instead of its temp
+ * dir (nightly precheck 2026-11-29: ~15 worktree-prune tests red and a fixture ran `git push origin main`).
+ * Strip those variables, and rewrite pushes to the real origin URL so no test can ever reach it.
+ */
+export function stripAmbientGitEnv(env: NodeJS.ProcessEnv, realOriginUrl: string | undefined): void {
+  for (const k of AMBIENT_GIT_VARS) Reflect.deleteProperty(env, k);
+  if (!realOriginUrl) return;
+  const n = Number(env['GIT_CONFIG_COUNT'] ?? '0') || 0;
+  env[`GIT_CONFIG_KEY_${String(n)}`] = 'url.file:///tte-test-push-blocked/.pushInsteadOf';
+  env[`GIT_CONFIG_VALUE_${String(n)}`] = realOriginUrl;
+  env['GIT_CONFIG_COUNT'] = String(n + 1);
+}
