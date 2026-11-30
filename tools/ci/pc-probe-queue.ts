@@ -26,14 +26,18 @@ export function formatQueue(lanes: QueueStatus | undefined): string {
 export const QUEUE_READ_MS = 10_000;
 
 /** Best effort: undefined when the queue cannot be read or does not answer within `ms` (the probe line then stays as it was). */
-export async function readQueue(client: { laneStatus(): Promise<QueueStatus> } | undefined, ms: number = QUEUE_READ_MS): Promise<QueueStatus | undefined> {
+export async function readQueue(client: { laneStatus(signal?: AbortSignal): Promise<QueueStatus> } | undefined, ms: number = QUEUE_READ_MS): Promise<QueueStatus | undefined> {
   if (!client) return undefined;
   let timer: NodeJS.Timeout | undefined;
+  const ac = new AbortController();
   try {
     const limit = new Promise<undefined>((res) => {
-      timer = setTimeout(() => res(undefined), ms);
+      timer = setTimeout(() => {
+        ac.abort();
+        res(undefined);
+      }, ms);
     });
-    return await Promise.race([client.laneStatus(), limit]);
+    return await Promise.race([client.laneStatus(ac.signal), limit]);
   } catch {
     return undefined;
   } finally {
