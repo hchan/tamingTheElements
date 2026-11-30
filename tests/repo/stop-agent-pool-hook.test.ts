@@ -10,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -21,7 +21,7 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
@@ -74,12 +74,21 @@ describe('stop-agent-pool hook', () => {
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
     expect(run(makeRoot(names), '{"session_id":"s1"}')).toBe(0);
   });
-  it('never blocks when load1 >= 28 or battery < 10%', () => {
+  it('never blocks when load1 >= 27 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '28.5' })).toBe(0);
-    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27' })).toBe(2);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27.5' })).toBe(0);
+    expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '26.9' })).toBe(2);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '9' })).toBe(0);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_BATTERY: '21' })).toBe(2);
+  });
+  it('TTE_POOL_LOAD1 skips the launch demand from load1 27 up (cap 28 minus one), demand unchanged below', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const input = '{"session_id":"s1"}';
+    const high = runFull(root, input, { TTE_AGENT_POOL: '1', TTE_POOL_LOAD1: '30' });
+    expect(high.status).toBe(0);
+    expect(high.stderr).toBe('');
+    expect(run(root, input, { TTE_AGENT_POOL: '1', TTE_POOL_LOAD1: '27' })).toBe(0);
+    expect(run(root, input, { TTE_AGENT_POOL: '1', TTE_POOL_LOAD1: '5' })).toBe(2);
   });
   it('battery floor: at or below 20% (even on AC) it does not block, and says so once per low spell', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
