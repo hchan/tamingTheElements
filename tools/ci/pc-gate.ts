@@ -17,7 +17,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
-import { EMPTY_HOURLY, EMPTY_STATUS, decide, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLines, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
@@ -34,6 +34,8 @@ export type StoredStatus = PcGateStatus & {
   rawId: string | null; jobId: string | null; updatedAt: string;
   /** Hourly gate:fast (own job id; never mixed into the gate:commit verdict or freeze). */
   hourly: HourlyStatus; hourlyRawId: string | null; hourlyJobId: string | null;
+  /** Parsed failure of the last red job (detail max 10 lines, last 40 log lines, cause, stage, exit code; redacted). */
+  failure: FailureInfo | null;
 };
 
 /** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
@@ -69,10 +71,10 @@ export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.jso
 export const historyFile = (dir: string): string => join(dir, 'pc-gate-history.jsonl');
 
 export function readStored(dir: string): StoredStatus {
-  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', hourly: EMPTY_HOURLY, hourlyRawId: null, hourlyJobId: null };
+  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', hourly: EMPTY_HOURLY, hourlyRawId: null, hourlyJobId: null, failure: null };
   try {
     const j = JSON.parse(readFileSync(statusFile(dir), 'utf8')) as Partial<StoredStatus>;
-    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, hourly: { ...EMPTY_HOURLY, ...(j.hourly ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [] };
+    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, hourly: { ...EMPTY_HOURLY, ...(j.hourly ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [], failure: j.failure ?? null };
   } catch {
     return blank;
   }
@@ -113,12 +115,17 @@ const describe = (s: StoredStatus): string =>
   `${s.failed.length > 0 ? ` failed ${s.failed.slice(0, 5).join(', ')}` : ''}${s.freeze.on ? ` FREEZE (${s.freeze.reason})` : ''}` +
   `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}`;
 
+/** Detail block for `status`: only while red; stage, exit code, cause, parsed lines, then the gpu:log command. */
+export function detailLines(s: StoredStatus): string[] {
+  return s.state === 'red' ? failureLines(s.failure) : [];
+}
+
 const errText = (e: unknown): string => redact(e instanceof Error ? e.message : String(e));
 const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN_UNREACHABLE);
 
 async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const rawId = s.rawId;
-  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
   let rc: number | undefined;
   try {
     rc = await d.queue.poll(rawId);
@@ -131,27 +138,32 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     return s;
   }
   let failed: string[] = [];
+  let failure: FailureInfo | null = null;
+  let log = '';
   if (rc === 0 || rc === 1) {
     const dest = join(d.dir, 'pc-gate', s.jobId ?? rawId, 'out');
     try {
       await d.queue.fetch(rawId, dest);
       const f = join(dest, 'fetch', SUMMARY_FETCH);
       if (existsSync(f)) failed = failedFromSummary(readFileSync(f, 'utf8'));
+      const lg = join(dest, 'output.log');
+      if (existsSync(lg)) log = readFileSync(lg, 'utf8');
     } catch (e) {
       d.out(`pc-gate: could not fetch results (${errText(e)})\n`);
     }
     if (rc === 1 && failed.length === 0) failed = ['gate:commit'];
+    if (rc === 1) failure = analyzeFailure(log, rc, failed[0] ?? null, rawId, redact);
   }
   const next = finish({ ...s, state: s.state }, { now: d.now(), sha: s.sha ?? '', rc, failed });
   if (next.state === 'red' && s.state !== 'red') {
-    try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
+    try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, ...(failure ? { detail: failureLines(failure) } : {}), redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, updatedAt: d.now().toISOString() };
+  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 1 ? failure : rc === 0 ? null : s.failure, updatedAt: d.now().toISOString() };
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
-  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
+  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
     return stamp(finish(s, { now: d.now(), sha, rc }));
@@ -255,7 +267,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         } catch (e) {
           d.out(`pc-gate: cancel failed (${errText(e)})\n`);
         }
-        s = { ...expireStale(s, d.now()), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        s = { ...expireStale(s, d.now()), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
@@ -278,6 +290,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
 export function status(d: Deps): number {
   const st = readStored(d.dir);
   d.out(`${describe(st)}\n`);
+  for (const l of detailLines(st)) d.out(`${l}\n`);
   const stale = tickStale(d.now(), st);
   if (stale) d.out(`${stale}\n`);
   return 0;

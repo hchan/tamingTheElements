@@ -190,3 +190,66 @@ export function hourlyFinished(prev: HourlyStatus, now: Date, rc: number, failed
   const state: GateState = rc === 0 ? 'pass' : rc === 1 ? 'red' : 'not-run';
   return { ...prev, state, failed: rc === 1 ? [...failed] : [], finishedAt: now.getTime() };
 }
+
+/** Max lines of failure detail and of raw log tail kept in the status (idea pc-gate-status-failure-detail). */
+export const FAILURE_DETAIL_MAX = 10;
+export const LOG_TAIL_LINES = 40;
+const DETAIL_LINE_MAX = 200;
+// eslint-disable-next-line no-control-regex -- matches the ESC byte of ANSI colour codes
+const ANSI = /\u001b\[[0-9;]*m/g;
+const DETAIL_PATTERNS: readonly RegExp[] = [
+  /^\s*\/?[\w@./-]+\.\w+:\d+:\d+\s+(?:error|warning)\b/, // eslint (unix formatter)
+  /^\s*\d+:\d+\s+error\s+/, // eslint (stylish, line under a file header)
+  /\berror TS\d+:/, // tsc
+  /^\s*(?:FAIL|×|✗)\s+\S/, // vitest
+  /^\s*(?:AssertionError|Error):\s*\S/, // vitest/playwright assertion line
+  /^\s*\d+\)\s+\[[\w-]+\]\s+›\s+\S/, // playwright failure heading
+];
+const clean = (raw: string): string => raw.replace(ANSI, '').trimEnd();
+
+/**
+ * Pure: the first failing lines (lint file:line, tsc errors, vitest FAIL names, playwright failure headings) from a job
+ * log, ANSI stripped, trimmed, redacted, de-duplicated, at most `max` lines. Empty when nothing matches.
+ */
+export function parseFailureDetail(log: string, redactFn: (s: string) => string, max = FAILURE_DETAIL_MAX): string[] {
+  const out: string[] = [];
+  let header = '';
+  for (const raw of log.split('\n')) {
+    const line = clean(raw);
+    if (/^\/?[\w@./-]+\.\w+$/.test(line)) { header = line; continue; }
+    if (!DETAIL_PATTERNS.some((p) => p.test(line))) continue;
+    const shown = /^\s*\d+:\d+\s+error/.test(line) && header ? `${header}:${line.trim()}` : line.trim();
+    const t = redactFn(shown).slice(0, DETAIL_LINE_MAX);
+    if (!out.includes(t)) out.push(t);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** The last `n` non-empty log lines, ANSI stripped and redacted. */
+export function logTail(log: string, redactFn: (s: string) => string, n = LOG_TAIL_LINES): string[] {
+  return log.split('\n').map(clean).filter((l) => l.trim() !== '').slice(-n).map((l) => redactFn(l).slice(0, DETAIL_LINE_MAX));
+}
+
+export const CAUSE_NO_VITEST_SUMMARY = 'log ended without a vitest summary';
+
+/** A vitest run started (RUN header or test-file progress) but no `Test Files` summary line followed: the job died or was cut off mid-run. */
+export function logCause(log: string): string | null {
+  const text = log.replace(ANSI, '');
+  const started = /^\s*RUN\s+v\d/m.test(text) || /^\s*(?:✓|×|❯)\s+\S+\.test\.ts/m.test(text);
+  return started && !/^\s*Test Files\s/m.test(text) ? CAUSE_NO_VITEST_SUMMARY : null;
+}
+
+export type FailureInfo = { detail: string[]; tail: string[]; cause: string | null; stage: string | null; exitCode: number; rawId: string | null };
+
+/** Everything the status stores about a red job: parsed detail, last 40 log lines, a named cause, the stage, exit code and raw job id. */
+export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string): FailureInfo {
+  return { detail: parseFailureDetail(log, redactFn), tail: logTail(log, redactFn), cause: logCause(log), stage, exitCode: rc, rawId };
+}
+
+/** Lines `pc:gate status`/coord:show print for a red: stage, exit code, cause, parsed detail, then the log command. */
+export function failureLines(info: FailureInfo | null): string[] {
+  if (!info) return [];
+  const head = `stage ${info.stage ?? '?'} exit ${String(info.exitCode)}${info.cause ? `: ${info.cause}` : ''}`;
+  return [head, ...info.detail.map((l) => `  ${l}`), ...(info.rawId ? [`  full log: pnpm gpu:log ${info.rawId}`] : [])];
+}

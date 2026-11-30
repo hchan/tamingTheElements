@@ -7,7 +7,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join, resolve } from 'node:path';
 import { redact } from './redact';
 
-export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean }
+export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
 
 export const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
 const key = (failed: readonly string[]): string => [...failed].sort().join('|');
@@ -23,12 +23,12 @@ export function readNotices(dir: string): RedNotice[] {
 }
 
 /** Append a notice unless the newest notice has the same failure set (no repeats). Returns it, or null. */
-export function addNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; redmain: boolean }): RedNotice | null {
+export function addNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; redmain: boolean; detail?: readonly string[] }): RedNotice | null {
   const all = readNotices(dir);
   const failed = n.failed.slice(0, 10).map(redact);
   const last = all[all.length - 1];
   if (last && key(last.failed) === key(failed)) return null;
-  const notice: RedNotice = { id: `rn${String(all.length + 1)}`, at: n.at.toISOString(), sha: n.sha.slice(0, 7), failed, acked: false, redmain: n.redmain };
+  const notice: RedNotice = { id: `rn${String(all.length + 1)}`, at: n.at.toISOString(), sha: n.sha.slice(0, 7), failed, acked: false, redmain: n.redmain, ...(n.detail && n.detail.length > 0 ? { detail: n.detail.slice(0, 11).map(redact) } : {}) };
   mkdirSync(dir, { recursive: true });
   appendFileSync(noticeFile(dir), `${JSON.stringify(notice)}\n`);
   return notice;
@@ -44,7 +44,8 @@ export function ackNotice(dir: string, id: string): boolean {
 
 export function briefLine(n: RedNotice): string {
   const own = n.redmain ? ' (redmain:fix owns it)' : '';
-  return `${n.id} ${n.at} PC gate red at ${n.sha}: ${n.failed.join(', ')}${own}`;
+  const detail = (n.detail ?? []).map((l) => `\n  ${l}`).join('');
+  return `${n.id} ${n.at} PC gate red at ${n.sha}: ${n.failed.join(', ')}${own}${detail}`;
 }
 
 export function noticesText(dir: string): string {
