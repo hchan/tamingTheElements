@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,25 @@ describe('stop-agent-pool hook', () => {
     const r = runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: `${missing}:${root}` });
     expect(r.status).toBe(2);
     expect(runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: missing }).status).toBe(0);
+  });
+  it('counts only wp-implementer builders, not small-planner or reviewer agents', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const add = (id: string, type: string) => {
+      const jsonl = join(root, `agent-${id}.jsonl`);
+      writeFileSync(jsonl, 'x');
+      writeFileSync(join(root, `agent-${id}.meta.json`), JSON.stringify({ agentType: type }));
+      symlinkSync(jsonl, join(tasks, `a${id}.output`));
+    };
+    add('b1', 'wp-implementer');
+    add('p1', 'small-planner');
+    add('p2', 'small-planner');
+    add('r1', 'code-reviewer');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' }).status).toBe(0);
+    const two = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' });
+    expect(two.status).toBe(2);
+    expect(two.stderr).toContain('~1 of 2');
   });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);

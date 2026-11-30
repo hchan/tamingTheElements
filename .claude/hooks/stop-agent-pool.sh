@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
-# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's agent-*.output files
+# Target = $TTE_POOL_TARGET (default 15). "Running" = wp-implementer (not small-planner or reviewer, see the sibling .meta.json) this session's agent-*.output files
 # (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
@@ -58,7 +58,12 @@ for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
   for f in $(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -3 2>/dev/null); do
-    tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' || n=$((n+1))
+    tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' && continue
+    # Only wp-implementer builders count: the output file is a symlink to <agent>.jsonl with a sibling <agent>.meta.json
+    # holding "agentType"; planners and reviewers are skipped. No readable meta (or no symlink) counts as a builder.
+    lt=$(readlink "$f" 2>/dev/null); mf="${lt%.jsonl}.meta.json"
+    if [ -n "$lt" ] && [ -f "$mf" ] && ! grep -q '"agentType" *: *"wp-implementer"' "$mf" 2>/dev/null; then continue; fi
+    n=$((n+1))
   done
 done
 # Waiting builders: distinct worktrees with a fresh claim and a live registered background job.
