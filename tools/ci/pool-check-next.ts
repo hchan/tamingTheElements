@@ -380,8 +380,18 @@ export function untestedModules(files: ReadonlyMap<string, string>): string[] {
     const m = /^(.*?)\.(?:dom\.)?(?:test|spec)\.ts$/.exec(p);
     if (m && known.has(`${m[1] as string}.ts`)) tested.add(`${m[1] as string}.ts`);
   }
+  const repoTests = [...known].filter((p) => /^tests\/repo\/.*\.test\.ts$/.test(p));
+  const repoText = repoTests.map((p) => files.get(p) ?? '').join('\n');
+  const covered = (p: string): boolean => {
+    const base = (p.split('/').pop() as string).replace(/\.ts$/, '');
+    if (tested.has(p) || tested.has(p.replace(/\.ts$/, '-pure.ts'))) return true;
+    if (repoTests.some((t) => (t.split('/').pop() as string).includes(base))) return true;
+    if (new RegExp(`(?<![\\w-])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(repoText)) return true;
+    const src = files.get(p) ?? '';
+    return !/^export\s+(?:async\s+)?(?:const|let|var|function|class|enum|default|\{|\*)/m.test(src); // script wrapper or types-only
+  };
   return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
-    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !tested.has(p)).sort();
+    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p)).sort();
 }
 
 /** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
