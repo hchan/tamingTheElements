@@ -109,8 +109,13 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const hosting = s.hosted !== undefined || s.opening;
       mine.hidden = !hosting;
       mine.textContent = s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...';
+      // Host and Cancel swap places: a focused button that gets hidden would drop focus to the page, so hand it to its partner.
+      const hadHost = root.contains(document.activeElement) && document.activeElement === hostBtn;
+      const hadCancel = root.contains(document.activeElement) && document.activeElement === cancelBtn;
       cancelBtn.hidden = !hosting;
       hostBtn.hidden = !usable || hosting;
+      if (hadHost && hostBtn.hidden && !cancelBtn.hidden) cancelBtn.focus();
+      else if (hadCancel && cancelBtn.hidden && !hostBtn.hidden) hostBtn.focus();
     },
   };
 }
