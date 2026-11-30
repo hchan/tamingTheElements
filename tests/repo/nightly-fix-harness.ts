@@ -122,7 +122,7 @@ export const writeRed = (n = 1): void => {
 export const status = (): { state: string; pushed: boolean; blockers: string[]; results: { outcome: string; reason: string }[]; integrated?: boolean; mergeSha?: string; pushedSha?: string; mergedBranch?: string; keptBranch?: string } =>
   JSON.parse(readFileSync(join(dir, 'gate', 'nightly-fix-status.json'), 'utf8')) as ReturnType<typeof status>;
 export const pushes = (): string[] => calls.filter((c) => /^git (?:-C \S+ )?push( |$)/.test(c));
-export const claudeCalls = (): string[] => calls.filter((c) => c.startsWith('claude ') && !c.includes('reply ok'));
+export const claudeCalls = (): string[] => calls.filter((c) => c.startsWith('claude ') && !c.includes('reply ok') && !c.includes('--version'));
 
 export const deps = (sc: Scenario = {}): FixDeps => {
   let originCalls = 0;
@@ -143,6 +143,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
     run: (cmd, args, cwd, env, timeout) => {
       const line = [cmd, ...args].join(' ');
       calls.push(line);
+      if (cmd === 'claude' && args.includes('--version')) return { code: 0, stdout: '2.1.0 (Claude Code)', stderr: '' };
       if (cmd === 'claude' && args.includes('reply ok')) return { code: 0, stdout: 'ok', stderr: '', ...sc.preflight };
       if (timeout !== undefined && (cmd === 'claude' || line.includes('e2e-route.ts'))) timeoutEnds.push(clock.getTime() + timeout);
       const ok = (stdout = '', code = 0): FixRun => ({ code, stdout, stderr: '' });

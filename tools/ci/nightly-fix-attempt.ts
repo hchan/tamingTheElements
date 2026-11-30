@@ -148,7 +148,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           // The full stderr/stdout of each failed call goes next to the status json (redacted), so an empty reason is still traceable.
           writeFileSync(join(d.statusDir, `nightly-fix-claude-fail-${String(rounds)}.txt`), dumps.join('\n'));
           const why = claudeFailureWhy(c, cArgs, whichClaude());
-          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)))}; stopping, nothing is recorded${gateNote ? `; needs-human: ${gateNote}` : ''}`;
+          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)), { version: () => sh(d.repo, 'claude', ['--version'], 30_000, claudeEnv(d.env)).stdout.trim(), path: whichClaude, vars: claudeEnv(d.env) })}; stopping, nothing is recorded${gateNote ? `; needs-human: ${gateNote}` : ''}`;
           // A red precheck gives the human the failing names even though claude never answered (2026-11-28/29: nothing was recorded).
           put(gateNote ? 'needs-human' : 'unfixed', rounds, stopped);
           reset(head0);
