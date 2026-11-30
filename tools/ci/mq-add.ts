@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mqDir } from './mq-dir';
 import { join } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
@@ -203,14 +203,14 @@ const real: MqDeps = {
   behind: (b) => forkBehind(b, process.cwd(), 'main'),
   slugMerged: (slug) => spawnSync('git', ['cat-file', '-e', `main:ideas/done/${slug}.md`], { stdio: 'ignore' }).status === 0,
   queuedOthers: (branch) => {
-    const q = join(homedir(), 'claudetmp', 'mq.queue');
+    const q = join(mqDir(), 'mq.queue');
     if (!existsSync(q)) return [];
     return readFileSync(q, 'utf8').split('\n').map((l) => l.split('\t')[0] ?? '').filter((b) => b && b !== branch)
       .map((b) => ({ branch: b, files: real.diff(b) }));
   },
   stat: (b) => spawnSync('git', ['diff', '--stat', `main...${b}`], { encoding: 'utf8' }).stdout,
   queueLength: () => {
-    const f = join(homedir(), 'claudetmp', 'mq.queue');
+    const f = join(mqDir(), 'mq.queue');
     return existsSync(f) ? readFileSync(f, 'utf8').split('\n').filter(Boolean).length : 0;
   },
   identicalOnMain: (b, files) => spawnSync('git', ['diff', '--quiet', 'main', b, '--', ...files]).status === 0,
@@ -228,13 +228,13 @@ const real: MqDeps = {
     return { branchSha, mainSha: rev('main'), mergedIntoMain: branchSha !== '' && parents.some((l) => l.split(' ').slice(2).includes(branchSha)) };
   },
   writeStatus: (b, text) => {
-    const dir = process.env.MQ_STATUS_DIR ?? join(homedir(), 'claudetmp', 'mq-status');
+    const dir = process.env.MQ_STATUS_DIR ?? join(mqDir(), 'mq-status');
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, statusFileName(b)), text);
   },
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs, fix) => {
-    const dir = join(homedir(), 'claudetmp');
+    const dir = mqDir();
     const queue = join(dir, 'mq.queue');
     const logFile = join(dir, RUNNER_LOG);
     const read = (f: string): string => (existsSync(f) ? readFileSync(f, 'utf8') : '');

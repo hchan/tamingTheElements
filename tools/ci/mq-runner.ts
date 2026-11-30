@@ -5,7 +5,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { mqDir } from './mq-dir';
 import { join, resolve } from 'node:path';
 import { markersSuffix, rcWithMarkers, scanMarkers } from './mq-markers';
 import { isFrozen } from './merge-queue-pure';
@@ -15,7 +15,7 @@ import { EXIT_STALE_BASE, RUNNER_LOG, dedupeQueue, skipLine, isStaleBase, staleB
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 async function main(): Promise<void> {
-  const q = process.argv[2] ?? join(homedir(), 'claudetmp', 'mq.queue');
+  const q = process.argv[2] ?? join(mqDir(), 'mq.queue');
   if (!existsSync(q)) writeFileSync(q, '');
   const common = resolve(spawnSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).stdout.trim());
   for (;;) {
@@ -34,7 +34,7 @@ async function main(): Promise<void> {
     const ahead = spawnSync('git', ['rev-list', '--count', `main..${branch}`], { encoding: 'utf8' });
     if (ahead.status !== 0 || ahead.stdout.trim() === '0') {
       console.log(skipLine(branch));
-      appendFileSync(join(homedir(), 'claudetmp', RUNNER_LOG), `${skipLine(branch)}\n`);
+      appendFileSync(join(mqDir(), RUNNER_LOG), `${skipLine(branch)}\n`);
       drop();
       continue;
     }
@@ -49,7 +49,7 @@ async function main(): Promise<void> {
     const rc = rcWithMarkers(mergeRc, scan);
     const done = `mq: ${branch} rc=${String(rc)} ${markersSuffix(scan)}`;
     console.log(done);
-    appendFileSync(join(homedir(), 'claudetmp', RUNNER_LOG), `${done}\n`);
+    appendFileSync(join(mqDir(), RUNNER_LOG), `${done}\n`);
     const dir = coordDir(common);
     const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
     if (brief) {
