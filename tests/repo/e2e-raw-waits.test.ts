@@ -101,13 +101,7 @@ export function countSleeps(source: string): number {
 }
 
 /** Grandfathered `new Promise(... setTimeout ...)` sleeps per spec (relative to tests/e2e). Lower after a migration, never raise. */
-const SLEEP_ALLOW: Record<string, number> = {
-  'chat-screenshot.spec.ts': 1,
-  'online-lobby-live.spec.ts': 1,
-  'online-p2-action-bar.spec.ts': 1,
-  'online-quick.spec.ts': 1,
-  'online-result.spec.ts': 5,
-};
+const SLEEP_ALLOW: Record<string, number> = {};
 
 function listTs(dir: string): string[] {
   const out: string[] = [];

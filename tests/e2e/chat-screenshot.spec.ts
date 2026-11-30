@@ -4,6 +4,7 @@ import { createServer } from 'node:net';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
+import { waitUp } from './support/wait-up';
 
 // CHAT-SCREENSHOT-VERIFY (ideas/done/chat-screenshot-verify.md): a real-game screenshot of the chat dock and the emote row during an
 // online match. Same harness as tests/e2e/online-result.spec.ts: the in-repo RelayCore behind a Playwright interception of a
@@ -31,18 +32,6 @@ function freePort(): Promise<number> {
       s.close(() => { resolve(port); });
     });
   });
-}
-
-async function waitUp(url: string): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`preview did not come up at ${url}`);
 }
 
 test.beforeAll(async () => {

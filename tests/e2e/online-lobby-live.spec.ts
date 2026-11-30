@@ -3,6 +3,7 @@ import { createServer } from 'node:net';
 import { type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { FakeLobbyRelay, type FakeLobbyConnection } from '../../src/game/net/ws/fake-lobby-relay';
 import { decodeText, encodeText } from '../../src/game/net/ws/text-codec';
+import { waitUp } from './support/wait-up';
 
 // LOBBY-10B (ideas/brainstorm/lobby-10b-live-screenshot-and-join-accept.md): the real build on the Online screen with the live open-games
 // list against FakeLobbyRelay behind a Playwright WebSocket interception (placeholder host, nothing leaves the machine). Host on page a,
@@ -31,18 +32,6 @@ function freePort(): Promise<number> {
       s.close(() => { resolve(port); });
     });
   });
-}
-
-async function waitUp(url: string): Promise<void> {
-  for (let i = 0; i < 100; i++) {
-    try {
-      if ((await fetch(url)).ok) return;
-    } catch {
-      /* not yet */
-    }
-    await new Promise((r) => setTimeout(r, 300));
-  }
-  throw new Error(`preview did not come up at ${url}`);
 }
 
 test.beforeAll(async () => {
