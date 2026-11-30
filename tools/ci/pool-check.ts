@@ -1,5 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
+ * `--claim` without `--files` defaults the file list to the idea's `Files:` sentence (warns when there is none).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
@@ -222,20 +223,28 @@ export function classedCandidates(
   return launchableIdeas(bs, taken, claimed, simHold).filter((s) => !skip(s)).map((slug) => ({ slug, cls: classifyIdea(text.get(slug) ?? ''), kind: blockerKind(text.get(slug) ?? '', slug) }));
 }
 
+/** Pure: paths from the `Files:` sentence of an idea (text up to the first `. ` or end of line; prose such as "and its test" is dropped). */
+export function ideaFiles(text: string): string[] {
+  const m = /\bFiles:\s*([^\n]*)/i.exec(text);
+  if (!m) return [];
+  const sentence = (m[1] as string).split(/\.(?:\s|$)/)[0] as string;
+  return sentence.split(/,|\s+and\s+/).map((t) => t.replace(/[`*]/g, '').trim()).filter((t) => /^[\w.@/-]+$/.test(t) && (t.includes('/') || /\.\w+$/.test(t)));
+}
+
 const readOnMain =(rel: string): string | undefined => {
   try { return execFileSync('git', ['show', `main:${rel}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return undefined; }
 };
 
-export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean; filesGiven?: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false, filesGiven: false };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
     if (eq > 0) { argv = [...argv.slice(0, i), a.slice(0, eq), a.slice(eq + 1), ...argv.slice(i + 1)]; a = argv[i] as string; }
-    if (a === '--files') o.files = list(argv[++i]);
+    if (a === '--files') { o.files = list(argv[++i]); o.filesGiven = true; }
     else if (a === '--shared') o.shared = list(argv[++i]);
     else if (a === '--probe') o.probes = list(argv[++i]);
     else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
@@ -245,7 +254,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else return undefined;
   }
   if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
-  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force };
+  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force, filesGiven: o.filesGiven };
 }
 
 const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -334,6 +343,11 @@ function main(): number {
     return EXIT_BATTERY_LOW;
   }
   const root = lockRootFor(common);
+  if (p.claim && !p.filesGiven) {
+    const text = readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`);
+    p.brief.files = text === undefined ? [] : ideaFiles(text);
+    if (!p.brief.files.length) console.error(`warning: no --files and no "Files:" sentence in the idea for "${p.brief.slug}"; claiming no files`);
+  }
   const claimText = p.claim && !p.force ? readOnMain(`ideas/in-progress/${p.brief.slug}.md`) ?? readOnMain(`ideas/brainstorm/${p.brief.slug}.md`) : undefined;
   const shippedOrGated = p.force || claimText === undefined ? undefined : shippedReason(p.brief.slug, claimText, git(['log', '-400', '--format=%s', 'main']).split('\n'));
   const split = splitShipped(shippedOrGated);
