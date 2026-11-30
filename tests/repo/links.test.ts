@@ -26,3 +26,43 @@ describe('markdown links', () => {
     expect(broken).toEqual([]);
   });
 });
+
+// Backticked repo paths in docs must exist (ideas move between folders, so they match by file name).
+const pathRe =
+  /`((?:src|tests|tools|docs|ideas|public|\.claude|\.github)\/[A-Za-z0-9_./-]*\.[A-Za-z0-9]+)`/g;
+// Known dead path, on one allowlist entry. docs/REPO-MAP.md is a shared file, fix it there then drop this entry.
+const deadAllowlist = new Set(['docs/REPO-MAP.md tools/sim/low-races/fit-roster-b3.py']);
+
+function ideaExists(name: string): boolean {
+  return ['brainstorm', 'in-progress', 'done', 'epics'].some((d) =>
+    existsSync(resolve(root, 'ideas', d, name)),
+  );
+}
+
+function deadBacktickPaths(file: string, raw: string): string[] {
+  // A retired doc is history: it names files that no longer exist on purpose.
+  if (/^>\s*\*\*Retired/m.test(raw.split('\n').slice(0, 6).join('\n'))) return [];
+  const text = raw.replace(/```[\s\S]*?```/g, '');
+  const dead: string[] = [];
+  for (const m of text.matchAll(pathRe)) {
+    const p = m[1] ?? '';
+    if (/^\.claude\/[^/]*\.on$/.test(p) || deadAllowlist.has(`${file} ${p}`)) continue; // .on flags are gitignored
+    const ok = p.startsWith('ideas/')
+      ? ideaExists(p.split('/').pop() ?? '') || existsSync(resolve(root, p))
+      : existsSync(resolve(root, p));
+    if (!ok) dead.push(p);
+  }
+  return dead;
+}
+
+describe('backticked repo paths', () => {
+  it.each(files)('%s: backticked file paths exist', (file) => {
+    expect(deadBacktickPaths(file, readFileSync(resolve(root, file), 'utf8'))).toEqual([]);
+  });
+
+  it('flags a dead path', () => {
+    expect(
+      deadBacktickPaths('docs/X.md', 'see `src/game/nope-xyz.ts` and `src/core/index.ts`'),
+    ).toEqual(['src/game/nope-xyz.ts']);
+  });
+});
