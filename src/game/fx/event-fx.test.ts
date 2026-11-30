@@ -6,7 +6,7 @@ import {
 } from '@core/index';
 import { cueFor } from '../audio/sound-map';
 import {
-  CLASSIC_HIT_TINT, CosmeticRng, ELEMENT_COLORS, EventDeduper, EventFx, HIT_PARTICLES, KO_SHAKE, SHAKE_BY_STRENGTH,
+  CLASSIC_HIT_TINT, CosmeticRng, ELEMENT_COLORS, EventDeduper, eventKey, EventFx, HIT_PARTICLES, KO_SHAKE, SHAKE_BY_STRENGTH,
   SPARKS_BY_STRENGTH, SPIN_REPEAT_WINDOW_TICKS, type FxSink,
 } from './event-fx';
 import { shakeBoost } from './hit-feel';
@@ -157,6 +157,16 @@ describe('EventFx hit sound cue', () => {
     const calls: string[] = [];
     new EventFx(recorder().sink, { reducedMotion: () => false, sfx: (k, e) => calls.push(`${k}:${e}`) }).consume([dmg(1, 0)]);
     expect(calls).toEqual(['hit:void']);
+  });
+});
+
+describe('eventKey', () => {
+  it('formats as tick:source:kind:seq', () => {
+    expect(eventKey(dmg(7, 4))).toBe(`7:9:${String(SimEventKind.damage)}:4`);
+  });
+  it('differs when seq differs and matches for equal events', () => {
+    expect(eventKey(dmg(7, 4))).not.toBe(eventKey(dmg(7, 5)));
+    expect(eventKey(dmg(7, 4))).toBe(eventKey({ ...dmg(7, 4) }));
   });
 });
 
