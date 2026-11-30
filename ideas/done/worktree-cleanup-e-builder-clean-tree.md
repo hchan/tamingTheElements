@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 priority: HIGH
 size: S
 ---
