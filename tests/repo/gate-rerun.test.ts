@@ -22,4 +22,11 @@ describe('gate lone-red rerun decision', () => {
     expect(rerunCandidates('test', 1, 'boom', {})).toEqual([]);
     expect(rerunCandidates('test', 1, one, { TTE_GATE_NO_RERUN: '1' })).toEqual([]);
   });
+  it('never reruns an incomplete or crashed result', () => {
+    for (const bad of ['Unhandled Error', 'Errors occurred while running tests', 'Worker exited unexpectedly', 'Error: worker crashed']) {
+      expect(rerunCandidates('test', 1, `${one}\n${bad}`, {}), bad).toEqual([]);
+    }
+    expect(rerunCandidates('test', 1, `${one}\n Tests  5 failed | 10 passed (15)`, {})).toEqual([]);
+    expect(rerunCandidates('test', 1, `${one}\n Tests  2 failed | 10 passed (12)`, {})).toEqual(['tests/repo/a.test.ts']);
+  });
 });
