@@ -18,7 +18,7 @@ import { addNotice } from './red-notices';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
-import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
+import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
@@ -139,12 +139,19 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     const s = makePrecheck(sha, g.code === 0, d.now().toISOString(), g);
     mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
+    recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: s.pass ? 'ok' : 'red', coverage: 'full', ranOn: 'mac-nightly', at: s.finishedAt, logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
     for (const l of describePrecheck(s).slice(0, 1)) d.out(`nightly: ${l}\n`);
     return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
     return 'error';
   }
+}
+
+/** `git rev-parse <sha>^{tree}`; '' on any failure (the evidence writer then skips the row). */
+function treeOf(d: Deps, sha: string): string {
+  const r = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env);
+  return r.code === 0 ? r.stdout.trim() : '';
 }
 
 /** Free RAM (MB) and disk (GB) of the repo's volume; the disk field is left out when unreadable. */
@@ -183,6 +190,10 @@ export function collect(d: Deps): number {
   const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...freeResources(d.repo), scrub: redact });
   const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
+  if (next.state !== 'pending') {
+    const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
+    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: 'full', ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+  }
   if (next.state === 'pass') {
     // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
     try {

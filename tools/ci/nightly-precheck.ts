@@ -6,6 +6,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appendEvidence, type EvidenceRow } from './evidence';
 
 /** Lines of a failed gate:commit kept in the precheck status. */
 export const PRECHECK_TAIL_LINES = 30;
@@ -89,4 +90,16 @@ export function describePrecheck(s: PrecheckStatus | undefined): string[] {
   const tail = s.pass ? [] : (s.tail ?? []).map((l) => `  | ${l}`);
   const names = !s.pass && s.failing?.length ? [`  failing: ${s.failing.join('; ')}`] : [];
   return [head, ...names, ...tail];
+}
+
+/**
+ * Shadow evidence (rearch slice 5): append one ledger row to `<dir>/evidence.jsonl` (dir = the shared tte-gate dir).
+ * `tree` is looked up lazily; no tree or any error means no row. Best effort: NEVER throws, never changes a verdict.
+ */
+export function recordEvidence(dir: string, row: Omit<EvidenceRow, 'tree'>, tree: () => string): void {
+  try {
+    const t = tree().trim();
+    if (t === '' || row.sha === '') return;
+    appendEvidence({ ...row, tree: t }, join(dir, 'evidence.jsonl'));
+  } catch { /* the ledger is shadow only */ }
 }
