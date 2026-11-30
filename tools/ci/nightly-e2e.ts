@@ -98,13 +98,19 @@ export function submit(d: Deps): number {
   };
   const f = git('fetch', 'origin', 'main');
   if (f.code !== 0) return fail('', f.code, 'git fetch failed');
-  const sha = git('rev-parse', 'main').stdout.trim();
+  let sha = git('rev-parse', 'main').stdout.trim();
   const wt = resolve(d.repo, WT_REL);
   const prep = existsSync(wt)
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
-  if (precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+  if (precheck(d, wt, sha) === 'fail') {
+    // A red gate on a sha main has since left (a fix merged during the 10+ min gate) is stale: retest the new tip once.
+    const tip = git('rev-parse', 'main').stdout.trim();
+    const moved = tip !== '' && tip !== sha && d.run('git', ['checkout', '--detach', '--force', tip], wt, d.env).code === 0;
+    if (moved) sha = tip;
+    if (!moved || precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+  }
   const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');

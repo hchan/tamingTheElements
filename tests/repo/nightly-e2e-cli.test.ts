@@ -112,6 +112,24 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
     expect(out).toContain('precheck gate:commit at bbbbbbb: FAIL');
     expect(out).toContain('| lint error');
   });
+  it('a red gate on a sha main has since left is retested once on the new tip, and submits when that passes', () => {
+    const NEW = 'c'.repeat(40);
+    let revs = 0;
+    let gates = 0;
+    const run = (cmd: string, args: readonly string[]): RunResult => {
+      if (cmd === 'git' && args[0] === 'rev-parse') return ok(`${revs++ === 0 ? SHA : NEW}\n`);
+      if (cmd === 'corepack' && args.includes('gate:commit')) return { code: gates++ === 0 ? 1 : 0, stdout: '', stderr: 'FAIL x\n' };
+      return submitRun()(cmd, args);
+    };
+    expect(submit(deps(run))).toBe(0);
+    expect(order()).toEqual(['install', 'gate', 'install', 'gate', 'router']);
+    expect(readStatus(join(dir, 'gate'))).toMatchObject({ state: 'pending', sha: NEW });
+    expect(calls.some((c) => c.cmd === 'git' && c.args.join(' ') === `checkout --detach --force ${NEW}`)).toBe(true);
+  });
+  it('a red gate on an unchanged tip is not retested', () => {
+    expect(submit(deps(gateRun(1)))).toBe(0);
+    expect(order()).toEqual(['install', 'gate']);
+  });
   it('a thrown gate run does not fail or block the submit', () => {
     expect(submit(deps(gateRun(0, true)))).toBe(0);
     expect(err).toContain('precheck');
