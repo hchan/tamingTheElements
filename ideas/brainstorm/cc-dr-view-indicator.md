@@ -19,3 +19,5 @@ Coverage notes (from reading tests):
 - Covered by a DR test: daze (cc-daze.test.ts: 70, 35, immune, reset), ice (cc-iced.test.ts: 45, 22, immune, reset), knockdown (cc-downed.test.ts: 40, 20, immune, reset), silence (cc.test.ts).
 - Not bucket DR: Snag root has its own flat immunity (`SNAG_IMMUNE_TICKS` = 75 after release, no halving step; covered in snag.test.ts and shown as the NO SNAG chip). Decide whether Snag should join a bucket (halving) or keep the flat window.
 - Classic-mode freeze (status 5) and Arcade iced are different paths; only iced has DR. No test pins that classic freeze has none.
+
+Progress (2026-11-30, cc-dr-view-indicator): the no-core tracker is built (`src/game/hud/cc-dr-tracker.ts`, unit test, `tests/repo/cc-dr-tracker-drift.test.ts` pinning the copied constants). Remaining: feed it the ccStarted/ccResisted events in the scene and draw a DR or IMMUNE chip in `status-icons.ts` (word plus glyph, not colour alone); the view-field route in src/core is still preferred long term.
