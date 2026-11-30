@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -9,3 +9,9 @@ Goal: the nightly of 2026-11-28 (3131139) failed 8 tests of tests/e2e/online-res
 Files: tests/e2e/online-result.spec.ts, tests/e2e/support (read first), tools/ci/known-red.json only if recorded (shared).
 Tests: the spec itself, 3 repeats on the PC.
 Acceptance: 3 green repeats on merged main or a recorded known-red entry with an idea link. Sim: no.
+
+## Result (2026-11-29, main f98c16332)
+
+`corepack pnpm e2e -- tests/e2e/online-result.spec.ts --repeat-each 3`: 24 passed, 0 failed (8 tests x 3), PC short lane, job 20261130-050820-short-4f3fb4, 16m30s (queue 2447s).
+`e2e ran on: PC (job 20261130-050820-short-4f3fb4, short lane) -> exit 0`
+Green 3/3, so the 2026-11-28 reds in `pickAndReady` did not reproduce; no known-red edit, no code change. Closed.
