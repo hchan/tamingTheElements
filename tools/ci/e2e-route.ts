@@ -27,6 +27,7 @@ import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
 import { renderJob } from './pc-job';
 import { PcError } from './pc-remote';
+import { flagFileFor, flagVerdict } from './pc-flag';
 import { cacheFile, probe as realProbe, keyOf, noteExit, readCache, writeCache } from './pc-probe';
 import { logPathFor } from './e2e-server-policy';
 import { redact, remoteAlias } from './redact';
@@ -263,6 +264,11 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     }
     if (p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status) return await runPc(p, env, cwd, d, ctl.signal);
     const file = cacheFile(cwd);
+    const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
+    if (flag) {
+      process.stderr.write(`${flag.line}\n`);
+      return flag.code;
+    }
     const ttl = num(env['TTE_PC_PROBE_TTL_SEC'], 60);
     const io: Io = {
       probe: async (fresh) => {

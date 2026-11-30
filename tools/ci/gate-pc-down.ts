@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process';
 import type { PcView } from './pc-decide';
 import { cacheFile, keyOf, probe, readCache, writeCache, type Probe } from './pc-probe';
+import { flagFileFor, flagVerdict } from './pc-flag';
 import type { Remote } from './pc-remote';
 
 export const EXIT_PC_DOWN = 94;
@@ -24,10 +25,14 @@ export interface DownDeps {
   cached(): PcView | undefined;
   /** One fresh probe (stored by the caller's implementation). */
   fresh(): Promise<PcView>;
+  /** Fresh unreachable flag written by `pc:probe` (see pc-flag.ts), if any: stops the run without a probe. */
+  flag?(): { code: number; line: string } | undefined;
 }
 
 /** Cached probe first; a fresh probe only on a cache miss; a throwing probe never blocks the gate. */
 export async function checkPcDown(d: DownDeps): Promise<{ code: number; line: string } | undefined> {
+  const flagged = d.flag?.();
+  if (flagged) return flagged;
   let view = d.cached();
   if (!view) {
     try {
@@ -49,6 +54,7 @@ export function realDownDeps(cwd: string, env: Env = process.env): DownDeps | un
   const file = cacheFile(cwd);
   const remote: Remote = { alias, distro: env['TTE_REMOTE_DISTRO'] || 'Ubuntu', ssh: env['TTE_SSH'] || 'ssh' };
   return {
+    flag: () => flagVerdict(flagFileFor(file), Date.now(), keyOf(alias)),
     cached: () => readCache(file, Date.now(), PROBE_TTL_SEC, keyOf(alias)),
     fresh: async () => {
       const p: Probe = await probe(remote, { timeoutMs: PROBE_TIMEOUT_MS });
