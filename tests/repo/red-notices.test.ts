@@ -1,10 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
 import { tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
-import { ackNotice, addNotice, readNotices } from '../../tools/ci/red-notices';
+import { ackNotice, addNotice, briefText, readNotices, writeIdea } from '../../tools/ci/red-notices';
 
 let common: string;
 let dir: string;
@@ -53,5 +53,23 @@ describe('red notices', () => {
     expect(showCoord(common)).toContain('redmain:fix owns it');
     expect(ackNotice(dir, 'rn1')).toBe(true);
     expect(showCoord(common)).toMatch(/== red notices ==\n\(none\)/);
+  });
+
+  it('brief lists failed files redacted; idea writes one valid ideas-queue file', () => {
+    const n = addNotice(dir, { at: NOON, sha: 'abcdef0123', failed: ['tests/a.test.ts', 'ssh://me@10.1.2.3/x'], redmain: false });
+    expect(n).not.toBeNull();
+    if (!n) return;
+    const brief = briefText(n);
+    expect(brief).toContain('- tests/a.test.ts');
+    expect(brief).toContain('pc:gate status');
+    expect(brief).not.toMatch(/10\.1\.2\.3/);
+    const bs = join(common, 'brainstorm');
+    const file = writeIdea(n, bs, NOON);
+    const text = readFileSync(file, 'utf8');
+    expect(text.startsWith('---\n')).toBe(true);
+    expect(text).toMatch(/^status: idea$/m);
+    expect(text).toContain('tests/a.test.ts');
+    expect(text).not.toMatch(/10\.1\.2\.3/);
+    expect(readdirSync(bs)).toHaveLength(1);
   });
 });

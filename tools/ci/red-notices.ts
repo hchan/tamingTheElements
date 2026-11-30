@@ -1,9 +1,10 @@
 /**
  * Red notices: one redacted line per new red PC-gate failure set, in `<tte-gate>/red-notices.jsonl`.
- * `coord:show` lists unacknowledged ones. CLI: `tsx tools/ci/red-notices.ts list <dir>` or `ack <id|all> <dir>`.
+ * `coord:show` lists unacknowledged ones. CLI: `tsx tools/ci/red-notices.ts list <dir>` `ack <id|all> <dir>`,
+ * `brief <id> <dir>` (S-brief text) or `idea <id> <dir> [ideasBrainstormDir]` (writes one ideas/brainstorm file).
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { redact } from './redact';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean }
@@ -51,12 +52,34 @@ export function noticesText(dir: string): string {
   return open.length === 0 ? '(none)' : open.map(briefLine).join('\n');
 }
 
+export const findNotice = (dir: string, id: string): RedNotice | undefined => readNotices(dir).find((n) => n.id === id);
+
+/** An S-brief for one red: failed files and where to read the log (no host, address or user). */
+export function briefText(n: RedNotice): string {
+  const files = n.failed.map((f) => `- ${f}`).join('\n');
+  const own = n.redmain ? '\nredmain:fix already owns this red; check `pnpm pc:gate status` before starting.' : '';
+  return redact(`Brief (S): fix the PC gate red ${n.id} seen at ${n.sha} on ${n.at}.\nFailing files:\n${files}\nLog: run \`pnpm pc:gate status\`, then read the newest gate-summary.json in the tte-gate directory.\nAcceptance: the same failing specs pass on merged main, then gate:commit.${own}\n`);
+}
+
+/** Write ideas/brainstorm/red-<id>-<sha>.md for a notice; returns the path. Frontmatter starts with `---`, status: idea. */
+export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new Date()): string {
+  const file = join(brainstormDir, `red-${n.id}-${n.sha}.md`);
+  const body = `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
+  mkdirSync(brainstormDir, { recursive: true });
+  writeFileSync(file, body);
+  return file;
+}
+
 if (process.argv[1]?.endsWith('red-notices.ts')) {
-  const [cmd, a, b] = process.argv.slice(2);
-  const dir = cmd === 'ack' ? b : a;
+  const [cmd, a, b, c] = process.argv.slice(2);
+  const dir = cmd === 'ack' || cmd === 'brief' || cmd === 'idea' ? b : a;
   if (!dir) {
-    process.stderr.write('usage: red-notices.ts list <dir> | ack <id|all> <dir>\n');
+    process.stderr.write('usage: red-notices.ts list <dir> | ack <id|all> <dir> | brief <id> <dir> | idea <id> <dir> [brainstormDir]\n');
     process.exit(2);
   }
-  process.stdout.write(cmd === 'ack' ? (ackNotice(dir, a ?? '') ? 'acked\n' : 'nothing to ack\n') : `${noticesText(dir)}\n`);
+  if (cmd === 'brief' || cmd === 'idea') {
+    const n = findNotice(dir, a ?? '');
+    if (!n) { process.stderr.write('no such notice\n'); process.exit(1); }
+    process.stdout.write(cmd === 'brief' ? briefText(n) : `${redact(writeIdea(n, c ?? resolve('ideas/brainstorm')))}\n`);
+  } else process.stdout.write(cmd === 'ack' ? (ackNotice(dir, a ?? '') ? 'acked\n' : 'nothing to ack\n') : `${noticesText(dir)}\n`);
 }
