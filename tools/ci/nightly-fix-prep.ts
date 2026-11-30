@@ -8,7 +8,7 @@ import {
   GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
-import { errTails, FIX_WT, MERGE_WT, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
+import { errTails, FIX_WT, MERGE_WT, pcRetryEnv, readFixStatus, rerunArgs, writeFixStatus } from './nightly-fix-state';
 import type { Env, FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, readPushStatus } from './nightly-push';
 import { unrecordedFailures } from './nightly-status';
@@ -174,7 +174,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
   rmSync(retryJson, { force: true });
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
-  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), { ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson });
+  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
   let retry: RetryOutcome;
   if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
   else {

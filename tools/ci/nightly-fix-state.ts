@@ -19,6 +19,9 @@ export const lockPath = (dir: string): string => join(dir, 'nightly-fix.lock');
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <${['noreply', 'anthropic.com'].join('@')}>`;
 export const rerunArgs = (file: string): string[] => ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', specPath(file)];
 
+/** Env for the loop's PC e2e retries of a red: TTE_PC_PRIORITY=high so they jump routine jobs in the PC queue (tools/ci/pc-priority.ts reads it; owner 2026-11-30). */
+export const pcRetryEnv = <T extends Record<string, string | undefined>>(env: T): T & { TTE_PC_PRIORITY: string } => ({ ...env, TTE_PC_PRIORITY: 'high' });
+
 export function readFixStatus(dir: string): FixStatus | undefined {
   try {
     const v = JSON.parse(readFileSync(fixStatusPath(dir), 'utf8')) as FixStatus;

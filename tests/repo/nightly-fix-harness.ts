@@ -80,6 +80,8 @@ export interface Scenario {
 export let dir: string;
 export let out: string;
 export let calls: string[];
+export let routeEnvs: Record<string, string | undefined>[] = [];
+export let routeLog: { line: string; env: Record<string, string | undefined> }[] = [];
 export let envs: Record<string, Record<string, string | undefined>>;
 export let sleeps: number[];
 export let clock: Date;
@@ -107,6 +109,8 @@ export function useHarness(): void {
     calls = [];
     classifies = [];
     envs = {};
+    routeEnvs = [];
+    routeLog = [];
   });
   afterEach(() => {
     rmSync(dir, { recursive: true, force: true });
@@ -143,6 +147,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
     run: (cmd, args, cwd, env, timeout) => {
       const line = [cmd, ...args].join(' ');
       calls.push(line);
+      if (line.includes('e2e-route.ts')) { routeEnvs.push(env); routeLog.push({ line, env }); }
       if (cmd === 'claude' && args.includes('--version')) return { code: 0, stdout: '2.1.0 (Claude Code)', stderr: '' };
       if (cmd === 'claude' && args.includes('reply ok')) return { code: 0, stdout: 'ok', stderr: '', ...sc.preflight };
       if (timeout !== undefined && (cmd === 'claude' || line.includes('e2e-route.ts'))) timeoutEnds.push(clock.getTime() + timeout);
