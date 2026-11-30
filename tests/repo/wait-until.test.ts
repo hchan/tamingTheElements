@@ -54,7 +54,14 @@ describe('tools/ci/wait-until.sh', () => {
     const r = run(['--timeout', '2', '--', 'sh', '-c', `sh -c "sleep ${secs}; :"; :`]);
     expect(r.hung).toBe(false);
     expect(r.status).toBe(124);
-    expect(spawnSync('pgrep', ['-f', `sleep ${secs}`]).status).toBe(1);
+    // SIGKILL is asynchronous: under load (PC gate) the group member can still be listed for a moment.
+    // A real leak lives ~100000 s, so polling up to 5 s still fails on one.
+    let gone = false;
+    for (let i = 0; i < 50 && !gone; i++) {
+      gone = spawnSync('pgrep', ['-f', `sleep ${secs}`]).status === 1;
+      if (!gone) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 100);
+    }
+    expect(gone).toBe(true);
   });
 
   it('accepts leading-zero numbers', () => {

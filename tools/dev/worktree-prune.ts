@@ -208,7 +208,12 @@ export function salvageWorktree(e: WorktreeEntry, small: readonly string[], repo
   const name = basename(e.path);
   const ref = `refs/salvage/${name}`;
   const index = join(gd, 'salvage-index');
-  const env = { ...process.env, GIT_INDEX_FILE: index };
+  // commit-tree needs an identity; hosts without user.name/user.email (the PC gate) failed the salvage and kept the worktree.
+  const env = {
+    ...process.env, GIT_INDEX_FILE: index,
+    GIT_AUTHOR_NAME: process.env.GIT_AUTHOR_NAME ?? 'tte-salvage', GIT_AUTHOR_EMAIL: process.env.GIT_AUTHOR_EMAIL ?? 'tte-salvage@localhost',
+    GIT_COMMITTER_NAME: process.env.GIT_COMMITTER_NAME ?? 'tte-salvage', GIT_COMMITTER_EMAIL: process.env.GIT_COMMITTER_EMAIL ?? 'tte-salvage@localhost',
+  };
   const run = (args: string[], input?: string): string =>
     execFileSync('git', args, { cwd: e.path, env, encoding: 'utf8', input, maxBuffer: 256 * MB, stdio: ['pipe', 'pipe', 'pipe'] });
   try {
