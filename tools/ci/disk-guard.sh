@@ -9,6 +9,7 @@
 # Tier 5: finished-but-unmerged worktrees (clean, committed, locked ones excluded, no process, no commit or
 # checkout in FINISHED_MIN minutes, default 15): only node_modules and build output (test-results,
 # playwright-report, blob-report, dist) go; source, branches and commits stay.
+# Tier 7 (harder reclaim) is described above its body; threshold T7_GB (default T1_GB).
 # Tier 6: fetched e2e output in agent-* worktrees whose branch is an ancestor of main (git merge-base --is-ancestor) and
 # that are not locked by a live pid: .scratch/remote-e2e, .scratch/pc-shots, .scratch/headless-shots, playwright-report,
 # test-results go (each deletion logged with its size); source, branches, other .scratch files and non-agent-* worktrees
@@ -30,7 +31,7 @@
 set -u
 MODE=${1:-dry}; REPO=$HOME/tamingTheElements; WT=$REPO/.claude/worktrees
 LOG=$HOME/claudetmp/disk-log.tsv
-T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
+T1=${T1_GB:-60}; T2=${T2_GB:-$T1}; T3=${T3_GB:-40}; T4=${T4_GB:-25}; T5=${T5_GB:-$T3}; T6=${T6_GB:-$T1}; T7=${T7_GB:-$T1}; FIN=${FINISHED_MIN:-15}; FLOOR=${FLOOR_GB:-20}; RATE=${RATE_GB:-15}; IDLE=${IDLE_MIN:-60}
 DATA_VOL=/System/Volumes/Data; [ -d "$DATA_VOL" ] || DATA_VOL=/  # Linux (the PC gate lane) has no Data volume
 free_gb() {  # DISK_GUARD_FREE_SEQ (test only): file of GB values, one consumed per call, the last one repeats
   if [ -n "${DISK_GUARD_FREE_SEQ:-}" ]; then
@@ -292,6 +293,25 @@ tier6() {
   done <<< "$WTL"
 }
 if tier_due 6 "$T6"; then run_body tier6; fi
+tier_done
+# --- tier 7: harder reclaim (owner 2026-11-30): still under T7_GB (default T1) after tiers 1-6. Everything here is regenerable:
+# npm cache, Homebrew downloads, unused docker images and build cache, Trash, logs older than 7 days, editor caches.
+# Never ms-playwright or any worktree content (tiers 1-6 own those).
+tier7() {
+  echo "== tier 7: harder reclaim (npm, brew, docker, trash, old logs, editor caches)"
+  REAL_HOME=$(eval echo "~$(id -un)")  # tests override HOME: never run the global tools (brew, docker) then
+  [ "$HOME" = "$REAL_HOME" ] && {
+  command -v npm >/dev/null && act "npm cache clean ($(du -sh "$HOME/.npm" 2>/dev/null | cut -f1))" npm cache clean --force
+  command -v brew >/dev/null && act "brew cleanup" brew cleanup --prune=all -s
+  command -v docker >/dev/null && docker info >/dev/null 2>&1 && { act "docker image prune" docker image prune -a -f; act "docker builder prune" docker builder prune -a -f; }
+  }
+  [ -d "$HOME/.Trash" ] && act "empty Trash ($(du -sh "$HOME/.Trash" 2>/dev/null | cut -f1))" sh -c "find '$HOME/.Trash' -mindepth 1 -maxdepth 1 -exec rm -rf {} +"
+  [ -d "$HOME/Library/Logs" ] && act "old logs" find "$HOME/Library/Logs" -type f -mtime +7 ! -name 'dev.tte.*' -delete
+  for d in "$HOME/Library/Application Support/Code/CachedData" "$HOME/Library/Application Support/Code/Cache" "$HOME/Library/Caches/pip" "$HOME/Library/Caches/Homebrew" "$HOME/Library/Caches/node-gyp" "$HOME/Library/Caches/typescript"; do
+    [ -d "$d" ] && rmpath "$d"
+  done
+}
+if tier_due 7 "$T7"; then run_body tier7; fi
 tier_done
 top_worktrees() {  # the five largest worktrees (du), so a human sees where the space is
   echo "five largest worktrees:"
