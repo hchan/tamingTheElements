@@ -217,6 +217,25 @@ describe('pc-gate empty log (job raw-...-unit-f515b2)', () => {
     expect(text).toContain('| queued behind unknown');
     expect(text).toContain('full log: pnpm gpu:log raw-id1');
   });
+  it('fetch throws after a partial extract: the log tail is still shown; with no log, the empty-log fallback', async () => {
+    for (const log of ['start\npartial tail line\n', null]) {
+      const q = fakeQueue();
+      q.fetch = (_r, dest) => {
+        if (log !== null) { mkdirSync(dest, { recursive: true }); writeFileSync(join(dest, 'output.log'), log); }
+        return Promise.reject(new Error('tar: unexpected EOF'));
+      };
+      await tick(deps(q));
+      q.pollRc = 137;
+      await tick(deps(q));
+      const lines: string[] = [];
+      await main(['status'], deps(q, { lines }));
+      const text = lines.join('');
+      expect(text).toContain(log === null ? '(empty log)' : '| partial tail line');
+      expect(text).toContain('full log: pnpm gpu:log raw-id1');
+      rmSync(join(dir, 'pc-gate'), { recursive: true, force: true });
+      rmSync(statusFile(dir), { force: true });
+    }
+  });
   it('a run killed by the hard timeout (rc 124) with an in-progress summary records died before summary', async () => {
     const q = fakeQueue(); headerOnly(q, 'start\n');
     q.summary = JSON.stringify({ complete: false, running: ['test'], freeRamMb: 700, freeDiskGb: 12, steps: [{ name: 'lint', ok: true, exit: 0, sec: 4 }] });
