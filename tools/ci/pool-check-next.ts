@@ -356,6 +356,7 @@ export const UNTESTED_DIRS = ['src/game', 'src/ui', 'tools/ci'] as const;
 const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p);
 /** A helper a test reaches through: imports made by these files count as imports by the tests that use them. */
 const isHelperFile = (p: string): boolean => /(test-?kit|testing|support|helpers?)[^/]*\.ts$/.test(p) || p.startsWith('tests/');
+const REEXPORT_RE = /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"](\.{1,2}\/[^'"]*)['"]/g;
 const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g;
 
 function resolveImport(from: string, spec: string, files: ReadonlySet<string>): string | undefined {
@@ -384,6 +385,15 @@ export function untestedModules(files: ReadonlyMap<string, string>): string[] {
       if (!dep) continue;
       tested.add(dep);
       if (isHelperFile(dep) && !seen.has(dep)) { seen.add(dep); queue.push(dep); }
+    }
+  }
+  // A module re-exported by a tested module (`export ... from`) is covered; follow chains of re-exports.
+  const reexp = [...tested];
+  while (reexp.length) {
+    const cur = reexp.pop() as string;
+    for (const m of (files.get(cur) ?? '').matchAll(REEXPORT_RE)) {
+      const dep = resolveImport(cur, m[1] as string, known);
+      if (dep && !tested.has(dep)) { tested.add(dep); reexp.push(dep); }
     }
   }
   for (const p of known) {
