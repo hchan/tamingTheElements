@@ -38,6 +38,8 @@ The foe holds at 232 px, then rushes with no flash or growl. A short telegraph w
 
 Feel note from r123: no hit-stop or shake is visible on super or heavy hits. `src/game` has no hit-stop code. A presentation-only freeze is possible in the game layer. A sim-side freeze would change src/core and goldens, so it needs a design call first. Severity low.
 
+**Checked 2026-11-29 (qa-r123-hit-stop): already exists, no build.** The premise "`src/game` has no hit-stop code" is wrong. `src/game/fx/event-fx.ts` `hitStop()` reads the sim `hitStop` events (Arcade sim freeze) and drives victim jitter, shake by strength, KO punch/wash and the super cut; `src/game/fx/motion.ts` `holdFramesFor`/`classicWeightFor` hold the flash frames on heavy hits (view-only, reduced-motion aware); `ability-motion-view.ts` delays ramps by `hitStop`. What r123 saw is likely Classic (no sim hit-stop) or a headless run with reduced motion. Remaining option, if the feel is still wanted in Classic: a design call on a Classic view-only freeze (not filed).
+
 ## 8. Obstacle blasts stun with no cue
 
 In r123 a naive attack-only bot dealt no damage: its first shots hit a rock obstacle and stunned the player. Blasts that hit terrain need a clearer cue. Severity low.
