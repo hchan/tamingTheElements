@@ -75,6 +75,25 @@ function newBattleNode(container: HTMLElement): HTMLElement {
   return node;
 }
 
+/** The ring box over the slot a lesson points at, or null when the bar has no such slot. */
+function ringForTarget(bar: BarProbe, target: TutorialTarget, canvas: HTMLCanvasElement, canvasHost: HTMLElement | undefined): ReturnType<typeof ringBox> | null {
+  const slots = bar.screenSlots();
+  const i = slotIndex(bar.currentSlots, target);
+  const slot = slots[i];
+  if (!slot || i < 0) return null;
+  const c = canvas.getBoundingClientRect();
+  const p = canvasHost?.getBoundingClientRect() ?? { left: 0, top: 0 };
+  return ringBox(slot, { left: c.left, top: c.top, width: c.width, height: c.height }, p);
+}
+
+/** A fresh `#game` host replaces the node's content. */
+function newGameHost(node: HTMLElement): HTMLElement {
+  const host = el('div');
+  host.id = 'game';
+  node.replaceChildren(host);
+  return host;
+}
+
 let stop: (() => void) | undefined;
 
 export function mountTutorial(container: HTMLElement): void {
@@ -112,16 +131,8 @@ export function mountTutorial(container: HTMLElement): void {
       feed({ kind: 'guard' });
       return;
     }
-    const slots = bar.screenSlots();
-    const i = slotIndex(bar.currentSlots, step.target);
-    const slot = slots[i];
-    if (!slot || i < 0) {
-      overlay.setRing(null);
-      return;
-    }
-    const c = canvas.getBoundingClientRect();
-    const p = canvasHost?.getBoundingClientRect() ?? { left: 0, top: 0 };
-    overlay.setRing(ringBox(slot, { left: c.left, top: c.top, width: c.width, height: c.height }, p));
+    const box = ringForTarget(bar, step.target, canvas, canvasHost);
+    overlay.setRing(box);
   };
 
   /** One more event for the lessons; a lesson on another scene restarts the fight there (the progress is kept). */
@@ -163,9 +174,7 @@ export function mountTutorial(container: HTMLElement): void {
           onResult: () => { if (epoch === mine && !isFinished(progress)) startBattle(); },
         });
         const withBar = withBarProbe(launch, (b, r) => { bar = b; registry = r; });
-        const host = el('div');
-        host.id = 'game';
-        node.replaceChildren(host);
+        const host = newGameHost(node);
         canvasHost = host;
         game = createGame(host, withBar);
         overlay = tutorialOverlay({ onSkip: leave, reducedMotion: reduced() });
