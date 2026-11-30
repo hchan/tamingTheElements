@@ -1,6 +1,7 @@
 /**
  * PC periodic gate, IO shell (always-5 S11). Pure decisions live in pc-gate-logic.ts.
- *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due
+ *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due;
+ *                   also an hourly `gate:fast` (hourlyDecide: at most one per 55 min), recorded in status.hourly
  *   status          print the recorded status (always exit 0)
  *   submit --force  submit now, ignoring the window and the "sha already tested" rule (a pending job is never doubled)
  * Opt-in: `.claude/pc-gate.on` (gitignored). Without it tick/submit do nothing and say so.
@@ -16,7 +17,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
-import { EMPTY_STATUS, decide, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_HOURLY, EMPTY_STATUS, decide, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
 import { addNotice } from './red-notices';
@@ -28,7 +29,11 @@ export const SUMMARY_FETCH = '.git/tte-gate/gate-summary.json';
 export const POLL_TIMEOUT_MS = 20_000;
 const LOCK = 'pc-gate-tick';
 
-export type StoredStatus = PcGateStatus & { rawId: string | null; jobId: string | null; updatedAt: string };
+export type StoredStatus = PcGateStatus & {
+  rawId: string | null; jobId: string | null; updatedAt: string;
+  /** Hourly gate:fast (own job id; never mixed into the gate:commit verdict or freeze). */
+  hourly: HourlyStatus; hourlyRawId: string | null; hourlyJobId: string | null;
+};
 
 /** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
 export interface GateQueue {
@@ -48,8 +53,10 @@ export interface Deps {
   dir: string;
   now: () => Date;
   mainSha: () => string;
-  /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json). */
-  prepare: (sha: string, id: string, jobDir: string) => void;
+  /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
+  prepare: (sha: string, id: string, jobDir: string, fast?: boolean) => void;
+  /** Also submit the hourly gate:fast from tick (real deps: true). */
+  hourly?: boolean;
   queue: GateQueue;
   /** True when `.claude/pc-gate.on` exists. */
   optIn: () => boolean;
@@ -61,10 +68,10 @@ export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.jso
 export const historyFile = (dir: string): string => join(dir, 'pc-gate-history.jsonl');
 
 export function readStored(dir: string): StoredStatus {
-  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '' };
+  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', hourly: EMPTY_HOURLY, hourlyRawId: null, hourlyJobId: null };
   try {
     const j = JSON.parse(readFileSync(statusFile(dir), 'utf8')) as Partial<StoredStatus>;
-    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [] };
+    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, hourly: { ...EMPTY_HOURLY, ...(j.hourly ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [] };
   } catch {
     return blank;
   }
@@ -164,6 +171,43 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredS
   }
 }
 
+/** Collect, expire or submit the hourly gate:fast. Never throws; the result only touches the hourly fields. */
+async function hourlyStep(d: Deps, s: StoredStatus, mainSha: string, nightly: NightlyState): Promise<StoredStatus> {
+  const dec = hourlyDecide({ now: d.now(), hourly: s.hourly, inFlight: s.hourlyRawId !== null, mainPending: s.state === 'pending', nightly, optIn: true });
+  const stamp = (h: HourlyStatus, rawId: string | null, jobId: string | null): StoredStatus => ({ ...s, hourly: h, hourlyRawId: rawId, hourlyJobId: jobId, updatedAt: d.now().toISOString() });
+  if (dec.action === 'skip') return s;
+  const raw = s.hourlyRawId;
+  if (dec.action === 'cancel-stale') {
+    try { if (raw) await d.queue.cancel(raw); } catch (e) { d.out(`pc-gate: hourly cancel failed (${errText(e)})\n`); }
+    d.out('pc-gate: hourly gate:fast stale: cancelled, recorded not-run\n');
+    return stamp(hourlyFinished(s.hourly, d.now(), NOT_RUN_UNREACHABLE), null, null);
+  }
+  if (dec.action === 'collect' && raw) {
+    let rc: number | undefined;
+    try { rc = await d.queue.poll(raw); } catch (e) { d.out(`pc-gate: hourly: PC not reachable, stays pending (${errText(e)})\n`); return s; }
+    if (rc === undefined) { d.out(`pc-gate: hourly ${raw} still running\n`); return s; }
+    d.out(`pc-gate: hourly gate:fast ${raw} finished rc ${String(rc)}\n`);
+    return stamp(hourlyFinished(s.hourly, d.now(), rc, rc === 1 ? ['gate:fast'] : []), null, null);
+  }
+  try {
+    if (!(await d.queue.ready())) { d.out('pc-gate: hourly not run (PC or job server not usable)\n'); return s; }
+    const id = d.newId();
+    const jobDir = join(d.dir, 'pc-gate', id, 'job');
+    mkdirSync(jobDir, { recursive: true });
+    try {
+      d.prepare(mainSha, id, jobDir, true);
+      const rawId = await d.queue.submit(id, jobDir);
+      d.out(`pc-gate: submitted hourly gate:fast ${rawId} for ${mainSha.slice(0, 7)}\n`);
+      return stamp(hourlySubmitted(s.hourly, mainSha, d.now()), rawId, id);
+    } finally {
+      rmSync(jobDir, { recursive: true, force: true });
+    }
+  } catch (e) {
+    d.out(`pc-gate: hourly not run (${errText(e)})\n`);
+    return s;
+  }
+}
+
 export interface TickOpts {
   force?: boolean;
 }
@@ -209,6 +253,10 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         break;
       }
       o = { force: false };
+    }
+    if (d.hourly === true) {
+      const h = await hourlyStep(d, s, mainSha, nightly);
+      if (h !== s) writeStored(d.dir, h);
     }
     return 0;
   } finally {
@@ -273,7 +321,7 @@ const git = (cwd: string, args: string[]): string => {
 
 /** Real job prep: a clean detached worktree of `sha` (so the snapshot is committed state only), bundle, unit-lane job scripts. */
 export function realPrepare(repo: string): Deps['prepare'] {
-  return (sha, id, jobDir) => {
+  return (sha, id, jobDir, fast) => {
     const wt = join(repo, '.scratch', 'pc-gate-wt');
     spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
     rmSync(wt, { recursive: true, force: true });
@@ -282,13 +330,13 @@ export function realPrepare(repo: string): Deps['prepare'] {
     try {
       const source = planSource(wt, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', command: [], env: {}, fetch: [SUMMARY_FETCH], preflight: false,
+        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec);
       writeFileSync(join(jobDir, 'job.sh'), jobSh, { mode: 0o755 });
       writeFileSync(join(jobDir, 'start.sh'), startSh, { mode: 0o755 });
-      writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate' })}\n`);
+      writeFileSync(join(jobDir, 'meta.json'), `${JSON.stringify({ id, lane: 'unit', sha: source.sha, bytes: source.bytes, kind: 'gate', ...(fast ? { fast: true } : {}) })}\n`);
     } finally {
       spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
     }
@@ -308,6 +356,7 @@ function realDeps(): Deps {
     now: () => new Date(),
     mainSha: () => git(repo, ['rev-parse', 'main']),
     prepare: realPrepare(repo),
+    hourly: true,
     queue: realQueue(process.env, repo),
     optIn: () => existsSync(join(repo, '.claude', 'pc-gate.on')),
     newId: () => newId('unit'),
