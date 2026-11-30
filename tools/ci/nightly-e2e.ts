@@ -21,7 +21,7 @@ import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { noPushEnv } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -218,6 +218,10 @@ export function status(d: Deps): number {
     const n = r.code === 0 ? Number.parseInt(r.stdout.trim(), 10) : Number.NaN;
     const note = staleRedNote(pre.sha, pre.finishedAt, Number.isFinite(n) ? n : undefined, d.now().getTime());
     if (note) d.out(`${note}\n`);
+    const head = d.run('git', ['rev-parse', 'main'], d.repo, d.env);
+    const rerun = (f: readonly string[]): boolean => d.run('corepack', ['pnpm', 'exec', 'vitest', 'run', ...f], d.repo, d.env, 10 * 60_000).code === 0;
+    const line = head.code === 0 ? precheckRerunLine(pre.sha, head.stdout.trim(), precheckTestFiles(pre.failing), rerun) : undefined;
+    if (line) d.out(`${line}\n`);
   }
   return 0;
 }
