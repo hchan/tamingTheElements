@@ -32,6 +32,34 @@ describe('spec :LINE filters', () => {
   });
 });
 
+describe('parseArgs: more branches', () => {
+  it('--pc-lane accepts short and full only', () => {
+    expect(P('run', '--pc-lane', 'full').lane).toBe('full');
+    expect(P('run', '--pc-lane', 'short').lane).toBe('short');
+    expect(() => P('run', '--pc-lane', 'unit')).toThrow(UsageError);
+    expect(() => P('run', '--pc-lane')).toThrow(UsageError);
+  });
+  it('--workers rejects 0, negatives and non-numbers; accepts a positive integer', () => {
+    expect(() => P('run', '--workers', '0')).toThrow(UsageError);
+    expect(() => P('run', '--workers', '-1')).toThrow(UsageError);
+    expect(() => P('run', '--workers', 'abc')).toThrow(UsageError);
+    expect(() => P('run', '--workers')).toThrow(UsageError);
+    expect(P('run', '--workers', '3').workers).toBe(3);
+  });
+  it('--pc-include and --pc-fetch accumulate in order', () => {
+    const p = P('run', '--pc-include', 'a', '--pc-include', 'b', '--pc-fetch', 'x', '--pc-fetch', 'y');
+    expect(p.include).toEqual(['a', 'b']);
+    expect(p.fetch).toEqual(['x', 'y']);
+    expect(() => P('run', '--pc-fetch')).toThrow(UsageError);
+    expect(() => P('run', '--pc-include', '--pc-detach')).toThrow(UsageError);
+  });
+  it('--pc-attach and --pc-cancel take an id and stay out of rest', () => {
+    expect(P('run', '--pc-attach', 'job-1')).toMatchObject({ attach: 'job-1', rest: [] });
+    expect(P('run', '--pc-cancel', 'job-2')).toMatchObject({ cancel: 'job-2', rest: [] });
+    expect(() => P('run', '--pc-cancel')).toThrow(UsageError);
+  });
+});
+
 describe('fallback policy and limits', () => {
   it('parses --pc-only', () => {
     expect(P('run', '--pc-only').pcOnly).toBe(true);
