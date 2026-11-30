@@ -168,7 +168,7 @@ describe('buildOptionBoxes', () => {
     expect(b.options.children[1]).toBe(b.fullBtn);
     expect(b.options.querySelectorAll('.settingsOption')).toHaveLength(OPTION_DEFS.length);
     expect(b.arcadeBox.id).toBe('testerArcadeOptions');
-    expect(b.arcadeBox.firstElementChild?.textContent).toBe('Arcade battle');
+    expect(b.arcadeBox.firstElementChild?.textContent).toBe('This battle');
     expect(b.arcadeBox.querySelectorAll('.settingsOption')).toHaveLength(ARCADE_OPTION_DEFS.length);
     expect([...b.inputs.keys()]).toEqual([...OPTION_DEFS, ...ARCADE_OPTION_DEFS].map((d) => d.key));
   });

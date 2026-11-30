@@ -41,4 +41,14 @@ describe('words a first-time player must not see', () => {
     const labels = block(read('src/game/platform/input/bindings.ts'), 'export const ACTION_LABELS', '};');
     expect(strings(labels).filter((l) => FORBIDDEN.test(l))).toEqual([]);
   });
+
+  it('tester panel option labels and heading', () => {
+    const src = read('src/ui/tester/panel-options.ts');
+    const defs = block(src, 'export const ARCADE_OPTION_DEFS', '];');
+    const labels = [...defs.matchAll(/label: '([^']*)'/g)].map((m) => m[1] as string);
+    expect(labels).toHaveLength(2);
+    expect(labels.filter((l) => FORBIDDEN.test(l))).toEqual([]);
+    const heading = [...src.matchAll(/el\('legend', 'heading', '([^']*)'\)/g)].map((m) => m[1] as string);
+    expect(heading.filter((l) => FORBIDDEN.test(l))).toEqual([]);
+  });
 });

@@ -18,8 +18,8 @@ export const OPTION_DEFS: readonly OptionDef[] = [
 
 /** Shown only while an Arcade battle is running; state edits outside the sim step, like God mode. */
 export const ARCADE_OPTION_DEFS: readonly OptionDef[] = [
-  { key: 'arcadeMeter', label: 'Arcade: full hyper meter', hint: 'Keeps your meter at three bars.' },
-  { key: 'arcadeNoCooldowns', label: 'Arcade: no cooldowns', hint: 'Abilities, dash and weather are always ready.' },
+  { key: 'arcadeMeter', label: 'Full hyper meter', hint: 'Keeps your meter at three bars.' },
+  { key: 'arcadeNoCooldowns', label: 'No cooldowns', hint: 'Abilities, dash and weather are always ready.' },
 ];
 
 /** The slice of the panel's deps the option rows need (the panel's own deps satisfy it). */
@@ -107,7 +107,7 @@ export function buildOptionBoxes(
   for (const def of OPTION_DEFS) addRow(options, def);
   const arcadeBox = el('fieldset', 'settingsGroup');
   arcadeBox.id = 'testerArcadeOptions';
-  arcadeBox.append(el('legend', 'heading', 'Arcade battle'));
+  arcadeBox.append(el('legend', 'heading', 'This battle'));
   for (const def of ARCADE_OPTION_DEFS) addRow(arcadeBox, def);
   return { options, arcadeBox, inputs };
 }
