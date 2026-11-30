@@ -130,7 +130,8 @@ describe('merge:queue HEAD guard, dirty main and throw abort', () => {
     try {
       featureBranch(run, dir);
       const args = { branch: 'feat', subject: 's', cleanup: false, keepWorktree: false, timeoutSec: 1, fix: false, allowStale: true };
-      const rc = await mergeGuarded(args, () => {
+      const rc = await mergeGuarded(args, (_a, starting) => {
+        starting();
         run(['merge', '--no-commit', '--no-ff', 'feat']);
         expect(existsSync(join(dir, '.git', 'MERGE_HEAD'))).toBe(true);
         return Promise.reject(new Error('boom'));
@@ -142,6 +143,38 @@ describe('merge:queue HEAD guard, dirty main and throw abort', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('a throw before our merge started does not abort a half-finished merge that is not ours', async () => {
+    const { dir, run } = mk();
+    try {
+      featureBranch(run, dir);
+      run(['merge', '--no-commit', '--no-ff', 'feat']);
+      const args = { branch: 'feat', subject: 's', cleanup: false, keepWorktree: false, timeoutSec: 1, fix: false, allowStale: true };
+      const rc = await mergeGuarded(args, () => Promise.reject(new Error('early')), dir);
+      expect(rc).toBe(EXIT_THREW);
+      expect(existsSync(join(dir, '.git', 'MERGE_HEAD'))).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('resetIfOurs keeps tracked edits made in main after our merge (no reset)', () => {
+    const { dir, run } = mk();
+    try {
+      const pre = run(['rev-parse', 'HEAD']);
+      featureBranch(run, dir);
+      run(['merge', '-q', '--no-ff', 'feat', '-m', 'ours']);
+      const ours = run(['rev-parse', 'HEAD']);
+      writeFileSync(join(dir, 'f.txt'), 'edited during the check\n');
+      expect(resetIfOurs(pre, ours, dir)).toBe(false);
+      expect(run(['rev-parse', 'HEAD'])).toBe(ours);
+      expect(readFileSync(join(dir, 'f.txt'), 'utf8')).toBe('edited during the check\n');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+  it('the dirty check runs before the gate wait (source order)', () => {
+    const src = readFileSync('tools/ci/merge-queue.ts', 'utf8');
+    expect(src.indexOf('dirtyMainMessage(git(')).toBeLessThan(src.indexOf('while (gateOnMain'));
+  });
   it('the CLI refuses a dirty tracked file on main, keeps it and merges nothing', () => {
     const { dir, run } = mk();
     try {
@@ -149,7 +182,7 @@ describe('merge:queue HEAD guard, dirty main and throw abort', () => {
       writeFileSync(join(dir, 'f.txt'), 'uncommitted work\n');
       const before = run(['rev-parse', 'HEAD']);
       expect(dirtyMainMessage('')).toBeUndefined();
-      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8' });
+      const r = spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/merge-queue.ts'), '--allow-stale', 'feat', 'x'], { cwd: dir, encoding: 'utf8', timeout: 60_000 });
       expect(r.status).toBe(EXIT_DIRTY_MAIN);
       expect(r.stderr).toMatch(/uncommitted tracked changes/);
       expect(readFileSync(join(dir, 'f.txt'), 'utf8')).toBe('uncommitted work\n');

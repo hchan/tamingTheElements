@@ -204,12 +204,15 @@ function ledgerResolution(stage: (n: number) => string | undefined): string | un
 }
 
 /** Runs the merge; a throw after `git merge` started aborts an unfinished merge (a landed merge commit stays) and returns EXIT_THREW with the reason. */
-export async function mergeGuarded(args: Args, run: (a: Args) => Promise<number> = mergeLocked, cwd?: string): Promise<number> {
+export async function mergeGuarded(args: Args, run: (a: Args, mergeStarting: () => void) => Promise<number> = mergeLocked, cwd?: string): Promise<number> {
+  let started = false; // set just before our `git merge`; a throw before that must not abort someone else's half-finished merge
   try {
-    return await run(args);
+    return await run(args, () => {
+      started = true;
+    });
   } catch (e) {
-    const abort = spawnSync('git', ['merge', '--abort'], { encoding: 'utf8', cwd });
-    console.error(`merge:queue: threw: ${e instanceof Error ? e.message : String(e)}; git merge --abort ${abort.status === 0 ? 'done' : 'not needed'}; the branch is untouched`);
+    const abort = started ? spawnSync('git', ['merge', '--abort'], { encoding: 'utf8', cwd }) : undefined;
+    console.error(`merge:queue: threw: ${e instanceof Error ? e.message : String(e)}; ${abort ? `git merge --abort ${abort.status === 0 ? 'done' : 'not needed'}` : 'threw before our merge started, no merge abort'}; the branch is untouched`);
     return EXIT_THREW;
   }
 }
@@ -217,6 +220,11 @@ export async function mergeGuarded(args: Args, run: (a: Args) => Promise<number>
 /** Resets main to `pre` only when HEAD (re-read now) is still our merge commit on `pre`; returns false and says why otherwise. */
 export function resetIfOurs(pre: string, mergeSha: string, cwd?: string): boolean {
   const g = (a: string[]) => spawnSync('git', a, { encoding: 'utf8', cwd });
+  const dirty = dirtyMainMessage(g(['status', '--porcelain', '--untracked-files=no']).stdout);
+  if (dirty) {
+    console.error(`merge:queue: tracked edits appeared in main during the merge; not resetting (they would be lost): ${dirty}`);
+    return false;
+  }
   const head = g(['rev-parse', 'HEAD']).stdout.trim();
   const fp = g(['rev-parse', `${head}^1`]);
   const msg = resetRefusal({ pre, head, merge: mergeSha, firstParent: fp.status === 0 ? fp.stdout.trim() : '' });
@@ -227,7 +235,7 @@ export function resetIfOurs(pre: string, mergeSha: string, cwd?: string): boolea
   return g(['reset', '--hard', pre]).status === 0;
 }
 
-async function mergeLocked(args: Args): Promise<number> {
+async function mergeLocked(args: Args, mergeStarting: () => void = () => undefined): Promise<number> {
   if (alreadyMerged(args.branch, process.cwd())) {
     console.log(`mq: skip ${args.branch} (already on main)`);
     return 0;
@@ -249,6 +257,11 @@ async function mergeLocked(args: Args): Promise<number> {
     return EXIT_DELETED_TESTS;
   }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
+  const dirty0 = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no'])); // before any gate wait: a dirty main never waits
+  if (dirty0) {
+    console.error(dirty0);
+    return EXIT_DIRTY_MAIN;
+  }
   const t0 = Date.now();
   while (gateOnMain(pgrep())) {
     if (Date.now() - t0 > args.timeoutSec * 1000) {
@@ -263,6 +276,7 @@ async function mergeLocked(args: Args): Promise<number> {
     return EXIT_DIRTY_MAIN;
   }
   const pre = git(['rev-parse', 'HEAD']).trim();
+  mergeStarting();
   const m = spawnSync('git', ['-c', 'merge.conflictstyle=diff3', 'merge', '--no-ff', args.branch, '-m', mergeMessage(args.subject)], { encoding: 'utf8' });
   if (m.status !== 0) {
     const files = git(['diff', '--name-only', '--diff-filter=U']).split('\n').filter(Boolean);

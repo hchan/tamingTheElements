@@ -3,7 +3,7 @@
  * branch are dropped (first wins), and a merge that exits 4 (conflict abort), 5 (conflict markers), 7 (reverted new red) or 10 (invalid JSON), or a stale base (8), yields a
  * "resolve and requeue" row for `ready.md` so the coordinator can refill from it.
  */
-import { EXIT_CONFLICT, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_MERGE_LOCKED, EXIT_PC_FROZEN, EXIT_STALE_FORK, RC_TABLE } from './mq-rc';
 
 export { EXIT_CONFLICT };
 /** Pseudo exit code for a branch the runner refused before merging because its base is stale. */
@@ -39,8 +39,8 @@ export function upgradeToFix(lines: readonly string[], branch: string, subject: 
 }
 /** merge:queue argv for a queue row. */
 export const mergeQueueArgs = (r: { branch: string; subject: string; fix: boolean }): string[] => ['pnpm', 'merge:queue', ...(r.fix ? [FIX_FIELD] : []), r.branch, r.subject];
-/** rc 6 (merge lock held) and rc 13 (PC gate frozen, non-fix row) keep the row queued and wait; every other rc drops it. */
-export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN;
+/** rc 6 (merge lock held), rc 13 (PC gate frozen, non-fix row) and rc 17 (main checkout dirty: global, not the branch's fault) keep the row queued and wait; every other rc drops it. */
+export const keepsRow = (rc: number): boolean => rc === EXIT_MERGE_LOCKED || rc === EXIT_PC_FROZEN || rc === EXIT_DIRTY_MAIN;
 
 /** Drops blank lines and later lines for a branch already queued (first wins). */
 export function dedupeQueue(lines: readonly string[]): string[] {

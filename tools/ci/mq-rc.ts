@@ -50,7 +50,7 @@ export const RC_TABLE: readonly RcEntry[] = [
   { code: EXIT_HEAD_MOVED, name: 'EXIT_HEAD_MOVED', meaning: 'HEAD moved (no reset)', why: 'main HEAD moved during the merge, so nothing was reset; check git log and whether the branch landed' },
   { code: EXIT_THREW, name: 'EXIT_THREW', meaning: 'merge threw (aborted)', why: 'merge:queue threw mid-merge and aborted it; read the error in the runner log and requeue' },
   { code: EXIT_MERGED_PREEXISTING_RED, name: 'EXIT_MERGED_PREEXISTING_RED', meaning: 'merged (pre-existing red)' },
-  { code: EXIT_DIRTY_MAIN, name: 'EXIT_DIRTY_MAIN', meaning: 'main checkout dirty (refused)', why: 'merge refused: the main checkout has uncommitted tracked changes; clean main and requeue' },
+  { code: EXIT_DIRTY_MAIN, name: 'EXIT_DIRTY_MAIN', meaning: 'main checkout dirty (refused)' },
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);
