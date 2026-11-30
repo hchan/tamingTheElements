@@ -7,7 +7,7 @@ import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
 import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
 import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
-import { createLadderRecorder } from './online-ladder';
+import { createLadderRecorder, showRankRow } from './online-ladder';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { destroyGame } from './game-handle';
 import { launchOnlineArena, type OnlineArena } from './online-arena';
@@ -66,6 +66,10 @@ class QuickScreen implements Screen {
   /** A resting notice that arrived during a match: shown when it ends. */
   private restAfter = false;
   private readonly ladder = createLadderRecorder(() => createSaveStore(() => this.deps.wallNow()), () => this.deps.wallNow());
+  /** Records the match, then (read back from what was saved) shows the new rank title if this match is still the one on screen. */
+  private rank(g: number, m: MatchEvent, winner: number | null): void {
+    void this.ladder(m.matchId, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
+  }
   private onPageHide: (() => void) | undefined;
   private chat: OnlineChat | undefined;
   private dock: LobbyChatDock | undefined;
@@ -172,6 +176,7 @@ class QuickScreen implements Screen {
     this.reporter = rep;
     this.lastEnd = undefined;
     this.set('playing', '');
+    showRankRow(this.view?.root ?? document.body, null);
     this.view?.fail('');
     const a = await launchOnlineArena(arenaOptions({
       node: this.view?.root ?? document.body,
@@ -184,7 +189,7 @@ class QuickScreen implements Screen {
       onEnd: (end) => {
         if (g !== this.gen || this.current !== m) return;
         if (this.session !== undefined) rep.finish(this.session, end.winner);
-        void this.ladder(m.matchId, this.side, end.winner);
+        this.rank(g, m, end.winner);
         // The finished arena stays up (its session keeps answering the opponent) until the next match or the screen closes.
         if (this.restAfter) {
           this.restAfter = false;
@@ -200,7 +205,7 @@ class QuickScreen implements Screen {
         this.session = sess;
         if (first && this.peerAway) sess.setPeerAway(true);
         rep.update(sess);
-        if (st === 'forfeit') void this.ladder(m.matchId, this.side, sess.winner);
+        if (st === 'forfeit') this.rank(g, m, sess.winner);
         if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: this.view, set: this.set }).stopped) this.stoppedMatch = m.matchId;
       },
     }));
