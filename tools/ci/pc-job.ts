@@ -120,7 +120,7 @@ R=list,json,html; [ -f tools/ci/e2e-reporter.ts ] && R="$R,./tools/ci/e2e-report
 function samplerSection(lane: Lane): string {
   return `# 5. Health sampler: every 30 s; kills the job group when MemAvailable stays under 1 GB twice.
 CORES=$(nproc 2>/dev/null || echo 0)
-echo "nproc=$CORES workers=${lane.workers} lane=${lane.clone}" > "$OUT/run-summary.txt"
+echo "nproc=$CORES workers=${lane.workers} lane=${lane.clone} node=$(node -v 2>/dev/null) arch=$(uname -m)" > "$OUT/run-summary.txt"
 echo "${HEALTH_HEADER}" > "$JOB/health.csv"
 (
   low=0
@@ -241,6 +241,8 @@ ${fetchSource.join('\n')}
 git checkout -q --detach ${shellQuote(source.sha)} || { echo "commit unknown on the PC"; fail 98; }
 ${source.ref ? `git update-ref -d ${shellQuote(source.ref)} 2>/dev/null` : ':'}
 git clean -fdq -e node_modules
+# Pin Node to the checked-out .nvmrc (exit 99 when that version is not installed on the PC).
+if [ -f .nvmrc ]; then nvm use >/dev/null 2>&1 || { echo "node $(cat .nvmrc) from .nvmrc is not installed on the PC (nvm install it)"; fail 99; }; fi
 corepack pnpm install --frozen-lockfile >/dev/null 2>&1 || { echo "pnpm install failed"; fail 99; }
 ${gate ? ':' : 'corepack pnpm exec playwright install chromium >/dev/null 2>&1 || true'}
 TS=$((SECONDS - T1))
