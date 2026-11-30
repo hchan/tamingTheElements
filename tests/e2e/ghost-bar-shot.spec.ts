@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, START } from './parity/helpers';
+import { START } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Life-bar ghost segment (QA r39): a hit drops the bar at once and a pale segment lingers, then drains. Shots to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -14,7 +15,7 @@ async function hitFoe(page: Page, two: boolean, beforeHit: () => Promise<void>):
     await page.getByLabel('AI race').selectOption('fiara');
   }
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(260)');
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   const ids = await page.evaluate<number[]>(`(() => { const c = window.__TTE__.arena.characters(); return [c.find((x) => x.team === 0).id, c.find((x) => x.team === 1).id]; })()`);
@@ -77,7 +78,7 @@ for (const [width, height] of [[1280, 720]] as const) {
         // Just after the hit the pale segment shows...
         expect(await ghostPixels(page)).toBeGreaterThanOrEqual(40);
         // ...and it drains away after the hold.
-        await expect.poll(() => ghostPixels(page), { timeout: 20_000 }).toBe(0);
+        await expect.poll(() => ghostPixels(page), { timeout: 20_000, message: 'ghost bar pixels settle to zero' }).toBe(0);
       });
     }
   });
@@ -91,7 +92,7 @@ test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) 
   await page.getByLabel('Your partner (2v2)').selectOption('pax');
   await page.getByLabel('AI race').selectOption('fiara');
   await page.getByRole('button', { name: /^Fight/ }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitForArena(page);
   await page.evaluate('window.__TTE__.arena.step(260)');
   await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
   const chip = { x: 428, y: 124, w: 80, h: 14 };
@@ -106,5 +107,5 @@ test('bench chip keeps the ghost trail after a tag-out', async ({ page }, info) 
   const name = 'ghost-bench-chip.png';
   await page.screenshot({ path: shotDir ? `${shotDir}/${name}` : info.outputPath(name) });
   expect(await ghostPixels(page, chip)).toBeGreaterThanOrEqual(8);
-  await expect.poll(() => ghostPixels(page, chip), { timeout: 20_000 }).toBe(0);
+  await expect.poll(() => ghostPixels(page, chip), { timeout: 20_000, message: 'chip ghost bar pixels settle to zero' }).toBe(0);
 });

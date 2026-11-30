@@ -168,8 +168,8 @@
     "expects": 7
   },
   "cleanse-fx.spec.ts": {
-    "poll": 3,
-    "waitForFunction": 1,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 5
   },
@@ -240,8 +240,8 @@
     "expects": 6
   },
   "ghost-bar-shot.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 8
   },
@@ -252,8 +252,8 @@
     "expects": 8
   },
   "hero-portrait-shot.spec.ts": {
-    "poll": 2,
-    "waitForFunction": 2,
+    "poll": 0,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 11
   },
