@@ -27,3 +27,15 @@ describe('idea:move planMove', () => {
     expect(suggestRepoint(Object.keys(p.files), 'brainstorm/b.md', 'zzz.md')).toBeNull();
   });
 });
+
+describe('idea:move planMove round trip', () => {
+  it('moving done -> brainstorm -> done leaves every inbound link resolving and restores the text', () => {
+    const start = { 'done/x.md': 'status: done\n', 'brainstorm/y.md': 'a [x](../done/x.md) b [x2](../done/x.md#f) c [x3](../done/x.md "t")\n', 'in-progress/z.md': '[x](../done/x.md)\n' };
+    const back = planMove(start, 'x', 'brainstorm');
+    expect(back.files['brainstorm/y.md']).toBe('a [x](x.md) b [x2](x.md#f) c [x3](x.md "t")\n');
+    expect(back.files['in-progress/z.md']).toBe('[x](../brainstorm/x.md)\n');
+    const again = planMove(back.files, 'x', 'done');
+    expect(again.files['brainstorm/y.md']).toBe(start['brainstorm/y.md']);
+    expect(again.files['in-progress/z.md']).toBe(start['in-progress/z.md']);
+  });
+});
