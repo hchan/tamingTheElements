@@ -1,5 +1,5 @@
 /**
- * Merge-queue add helper: `pnpm exec tsx tools/ci/mq-add.ts <branch> "<subject>" [--slug <slug>] [--files a,b] [--fix] [--cleanup]`.
+ * Merge-queue add helper: `pnpm exec tsx tools/ci/mq-add.ts <branch> "<subject>" [--slug <slug>] [--files a,b] [--fix] [--keep-worktree]`.
  * Prints `queued <branch>`, runs `pnpm merge:queue`, prints `rc <n>`, and on rc 0 releases the pool claim
  * (`pnpm pool:check --release <slug>`; slug defaults to the branch without a `worktree-` prefix). Paths under
  * `.scratch/` (in `--files` or in the branch diff) are refused with rc 2 before anything is queued; a branch with 0 commits ahead of main is refused with rc 3 (after printing the runner's skip line `mq: skip <branch> ...`); a main checkout not on main is refused with rc 65 (distinct from merge:queue rc 7);
@@ -38,7 +38,7 @@ export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
     else if (a === '--allow-note-only') allowNoteOnly = true;
     else if (a === '--wait') wait = true;
     else if (a === '--wait-min') waitMin = Number(argv[++i]) || DEFAULT_WAIT_MIN;
-    else if (a === '--fix' || a === '--cleanup' || a === '--allow-stale') passthrough.push(a);
+    else if (a === '--fix' || a === '--cleanup' || a === '--keep-worktree' || a === '--allow-stale') passthrough.push(a);
     else pos.push(a);
   }
   if (pos.length !== 2) return undefined;
@@ -146,7 +146,7 @@ const real: MqDeps = {
 if (process.argv[1]?.endsWith('mq-add.ts')) {
   const args = parseMqArgs(process.argv.slice(2));
   if (!args) {
-    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--cleanup] [--allow-note-only] [--wait [--wait-min n]]');
+    console.error('usage: mq-add.ts <branch> "<subject>" [--slug s] [--files a,b] [--fix] [--keep-worktree] [--allow-note-only] [--wait [--wait-min n]]');
     process.exit(EXIT_USAGE);
   }
   process.exit(mqAdd(args, real));

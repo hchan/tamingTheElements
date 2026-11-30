@@ -319,3 +319,25 @@ export function triggerPcRun(cwd: string, spawnFn: typeof spawn = spawn): string
     return `failed (${e instanceof Error ? e.message : String(e)})`;
   }
 }
+
+export interface CleanupInput {
+  keepWorktree: boolean;
+  /** Worktree path of the merged branch, undefined when it has none. */
+  path: string | undefined;
+  /** The checkout the queue runs in (never removed). */
+  cwd: string;
+  /** `git status --porcelain` lines of the worktree. */
+  statusLines: readonly string[];
+}
+export type CleanupPlan = { action: 'keep'; reason: string } | { action: 'remove'; archiveUntracked: boolean; reason: string };
+
+/** Safe removal after a green merge (worktree-cleanup plan rules 3-5): tracked edits keep the worktree, untracked files are archived first. Pure. */
+export function cleanupPlan(i: CleanupInput): CleanupPlan {
+  if (i.keepWorktree) return { action: 'keep', reason: '--keep-worktree' };
+  if (!i.path) return { action: 'keep', reason: 'branch has no worktree' };
+  if (i.path === i.cwd) return { action: 'keep', reason: 'it is the current checkout' };
+  const tracked = i.statusLines.filter((l) => l.trim() !== '' && !l.startsWith('??'));
+  if (tracked.length > 0) return { action: 'keep', reason: `${String(tracked.length)} tracked edit(s) in the worktree` };
+  const untracked = i.statusLines.some((l) => l.startsWith('??'));
+  return { action: 'remove', archiveUntracked: untracked, reason: untracked ? 'merged; untracked files archived' : 'merged and clean' };
+}
