@@ -187,6 +187,22 @@ describe('pool:check --next finished ideas', () => {
     expect(finishedReason('x', '# x\nit is blocked on nothing\n## Progress\n- ok\n## Later\n- blocked\n', [])).toBeUndefined();
     expect(progressStop('# x')).toBeUndefined();
   });
+  it('ignores mid-line "blocked" in gap-audit Progress notes with OPEN slices', () => {
+    const t = [
+      '## Progress', '',
+      '2026-11-29 read-only gap audit (sim hold on). every OPEN slice below is blocked on a sim slot except slice B.', '',
+      '| Magic pool | missing | `archon-magic-resource.md` is `sim: yes`, blocked | sim |', '',
+      '### Follow-up slices', '',
+      '- OPEN slice A (sim yes): minion foundation. Shares the slot.',
+      '- OPEN slice B (sim no, READY BRIEF): HUD readout.',
+      '- OPEN slice C (sim yes, blocked on A and owner decision): AI rule.', '',
+    ].join('\n');
+    expect(progressStop(`# x\n${t}`)).toBeUndefined();
+    expect(finishedReason('x', `---\nstatus: idea\n---\n# x\n${t}`, [])).toBeUndefined();
+    expect(progressStop('# x\n## Progress\n- slice A is blocked while the hold is on\n')).toBeUndefined();
+    expect(progressStop('# x\n## Progress\n- OPEN slice A\nBlocked: owner\n')).toContain('Blocked');
+    expect(progressStop('# x\n## Progress\nBLOCKED - claim held\n')).toContain('BLOCKED');
+  });
   it('hides ideas whose Progress has DONE slices and no OPEN slice', () => {
     const t = (p: string) => `---\nstatus: idea\n---\n# x\n## Progress\n${p}`;
     expect(finishedReason('x', t('- DONE slice: a\n- DONE slice: b\n'), [])).toContain('DONE');
