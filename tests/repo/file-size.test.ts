@@ -14,7 +14,7 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '../..');
 const LIMIT = 500;
 const SLACK = 40;
-const MAX_LONG_FUNCTION_FILES = 21;
+const MAX_LONG_FUNCTION_FILES = 14;
 
 interface Grandfather {
   fileLines: Record<string, number>;
