@@ -111,10 +111,12 @@ export function failedFromSummary(text: string): string[] {
   }
 }
 
-const describe = (s: StoredStatus): string =>
+/** One-line status; marks STALE when the status sha is not main HEAD (mainSha), so old reds are told from new ones. */
+export const describe = (s: StoredStatus, mainSha?: string): string =>
   `pc-gate: ${s.state ?? 'never run'} sha ${(s.sha ?? '-').slice(0, 7)} lastGreen ${(s.lastGreenSha ?? '-').slice(0, 7)}` +
   `${s.failed.length > 0 ? ` failed ${s.failed.slice(0, 5).join(', ')}` : ''}${s.freeze.on ? ` FREEZE (${s.freeze.reason})` : ''}` +
-  `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}`;
+  `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}` +
+  `${mainSha && s.sha && s.sha !== mainSha ? ` STALE (main is ${mainSha.slice(0, 7)})` : ''}`;
 
 /** Detail block for `status`: the last non-green failure (red, not-run or a retry pending), never after a pass; stage, exit code, cause, parsed lines, then the gpu:log command. */
 export function detailLines(s: StoredStatus): string[] {
@@ -294,7 +296,13 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
 
 export function status(d: Deps): number {
   const st = readStored(d.dir);
-  d.out(`${describe(st)}\n`);
+  let head: string | undefined;
+  try {
+    head = d.mainSha();
+  } catch {
+    head = undefined;
+  }
+  d.out(`${describe(st, head)}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const stale = tickStale(d.now(), st);
   if (stale) d.out(`${stale}\n`);
