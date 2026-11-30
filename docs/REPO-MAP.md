@@ -153,7 +153,7 @@ ADR index: [docs/adr/README.md](adr/README.md)
 
 `tools/ci/e2e-p0.ts` (`tsx tools/ci/e2e-p0.ts --dry-run`: the P0 plus `@smoke` e2e selection and 60 min budget; `p0Grep` builds one Playwright `--grep` from `test-tiers.json`, never launches a browser; tested by `tests/repo/e2e-p0.test.ts`), `tools/ci/pool-battery.ts` (battery floor for pool launches: no new builder at or below 20% even on AC; read by `pnpm pool:check --claim` (exit 18) and `--battery`), `tools/ci/red-notices.ts` (one redacted line per new red PC-gate failure set in `red-notices.jsonl`, listed by `coord:show`, `list`/`ack` CLI; tested by `tests/repo/red-notices.test.ts`) and `tests/repo/pc-gate-hourly.test.ts` (the pure `hourlyDecide` rule and the pc-gate tick's hourly `gate:fast`).
 
-`tools/ci/idea-relink.ts` (`tsx tools/ci/idea-relink.ts [--check]`: rewrites stale idea links in ideas/ and known-red.json after an idea changes folder; test `tests/repo/idea-relink.test.ts`).
+`tools/ci/idea-relink.ts` (`tsx tools/ci/idea-relink.ts [--check]`: rewrites stale idea links in ideas/ and known-red.json after an idea changes folder; test `tests/repo/idea-relink.test.ts`). `tools/ci/ideas-shipped.ts` (`pnpm ideas:shipped`: read-only list of brainstorm and in-progress ideas whose slug is in a `Merge ... (<slug>)` subject on main; test `tests/repo/ideas-shipped.test.ts`).
 
 Remaining `tools/ci/` files, each with its test in `tests/repo/` where one exists (descriptions read from the file headers):
 
