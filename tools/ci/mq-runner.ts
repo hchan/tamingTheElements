@@ -49,7 +49,7 @@ async function main(): Promise<void> {
     console.log(done);
     appendFileSync(join(homedir(), 'claudetmp', RUNNER_LOG), `${done}\n`);
     const dir = coordDir(common);
-    const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'));
+    const brief = resolveBrief(branch, subject, rc, readCoord(dir, 'ready.md'), scan.first);
     if (brief) {
       mkdirSync(dir, { recursive: true });
       appendFileSync(join(dir, 'ready.md'), brief);
