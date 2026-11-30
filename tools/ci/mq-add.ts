@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { ideasCheck } from './mq-ideas-check-pure';
 import { skipLine } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
 
@@ -85,6 +86,8 @@ export interface MqDeps {
   queueLength?: () => number;
   /** True when every given changed file is byte-identical on main; undefined skips the guard. */
   identicalOnMain?: (branch: string, files: string[]) => boolean;
+  /** Runs the given ideas test files for an idea-only branch, in the branch's worktree; returns the exit code. */
+  ideasCheck?: (tests: string[], branch: string) => number;
   log: (line: string) => void;
   /** Queues the branch for the serial runner and blocks until its result; undefined on timeout (--wait only). */
   enqueueAndWait?: (branch: string, subject: string, timeoutMs: number) => { rc: number; line: string } | undefined;
@@ -111,6 +114,8 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(`refused ${a.branch}: only touches closed ideas (${changed.join(', ')}); pass --allow-note-only to override`);
     return EXIT_NOTE_ONLY;
   }
+  const irc = ideasCheck(a.branch, changed, d.ideasCheck && ((t) => d.ideasCheck?.(t, a.branch) ?? 0), d.log);
+  if (irc !== 0) return irc;
   if (!a.allowDup) {
     if (d.slugMerged?.(a.slug)) {
       d.log(`refused ${a.branch}: slug ${a.slug} is already merged (ideas/done/${a.slug}.md on main); pass --allow-dup to override`);
@@ -186,6 +191,12 @@ const real: MqDeps = {
   },
   identicalOnMain: (b, files) => spawnSync('git', ['diff', '--quiet', 'main', b, '--', ...files]).status === 0,
   head: () => spawnSync('git', ['branch', '--show-current'], { encoding: 'utf8' }).stdout.trim(),
+  ideasCheck: (tests, branch) => {
+    const wt = spawnSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).stdout.split('\n\n')
+      .find((blk) => blk.includes(`branch refs/heads/${branch}`))?.match(/^worktree (.+)$/m)?.[1];
+    if (!wt) return 0; // no checkout of the branch to test; the merge-time gate still covers it
+    return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit' }).status ?? 1;
+  },
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs) => {
     const dir = join(homedir(), 'claudetmp');
