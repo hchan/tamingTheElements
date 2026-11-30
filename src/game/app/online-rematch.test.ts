@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   REMATCH_OFFER_TIMEOUT_MS, REMATCH_PAIR_TIMEOUT_MS, REMATCH_TEXT, RematchFlow, RematchWire, rematchLine,
-  type RematchState, type RematchTransport,
+  stepRematch, REMATCH_START, type RematchInput, type RematchState, type RematchTransport,
 } from './online-rematch';
 
 function setup(sendOk = true) {
@@ -144,5 +144,43 @@ describe('RematchWire (fake socket)', () => {
     expect(w.onFrame(Uint8Array.of(0x70, 0))).toBe(false);
     w.again();
     expect(w.flow.state.reason).toBe('send-failed');
+  });
+});
+
+describe('stepRematch (pure reducer)', () => {
+  const inputs: RematchInput[] = [
+    { kind: 'again' }, { kind: 'peerOffer' }, { kind: 'peerLeft' }, { kind: 'peerDeclined' },
+    { kind: 'paired' }, { kind: 'matchStart' }, { kind: 'tick' }, { kind: 'leave' },
+  ];
+  const at = (phase: RematchState['phase'], extra: Partial<RematchState> = {}): RematchState => ({ ...REMATCH_START, phase, ...extra });
+
+  it.each(['started', 'requeue'] as const)('%s state is unchanged by every input', (phase) => {
+    const s = at(phase);
+    for (const input of inputs) {
+      const r = stepRematch(s, input, 99_999);
+      expect(r.state).toBe(s);
+      expect(r.send).toBeNull();
+    }
+  });
+
+  it('a second again changes nothing', () => {
+    const first = stepRematch(REMATCH_START, { kind: 'again' }, 100);
+    expect(first.send).toBe('offer');
+    const second = stepRematch(first.state, { kind: 'again' }, 200);
+    expect(second.state).toBe(first.state);
+    expect(second.send).toBeNull();
+  });
+
+  it('again after the peer offered goes to pairing and sends an offer', () => {
+    const s = at('peer-offered', { peerOffered: true });
+    const r = stepRematch(s, { kind: 'again' }, 1000);
+    expect(r.state).toMatchObject({ phase: 'pairing', iOffered: true, peerOffered: true, deadlineMs: 1000 + REMATCH_PAIR_TIMEOUT_MS });
+    expect(r.send).toBe('offer');
+  });
+
+  it.each(['idle', 'offered', 'peer-offered', 'pairing'] as const)('peerLeft from %s requeues with reason peer-left', (phase) => {
+    const r = stepRematch(at(phase), { kind: 'peerLeft' }, 0);
+    expect(r.state).toMatchObject({ phase: 'requeue', reason: 'peer-left', iOffered: false, peerOffered: false });
+    expect(r.send).toBeNull();
   });
 });
