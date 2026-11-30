@@ -188,7 +188,7 @@ for (const vp of VIEWPORTS) {
       await page.locator('#game canvas').waitFor();
       await page.waitForFunction(ARENA_READY);
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
-      await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-water', 'Arcade stage water (Curomo calls Rain, 70 ticks on): the water backdrop and blue wave-pattern patches labelled WATER +HP, with their glow, droplets and the Rain weather tint');
+      await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-water', 'Arcade stage water (Curomo calls Rain, 70 ticks on): the water backdrop and blue wave-pattern patches labelled $1 HERO$2, with their glow, droplets and the Rain weather tint');
       await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-earth-telegraph', 'Arcade stage swap telegraph (Pax calls Sandstorm, 15 ticks on): the old water patches half faded, the earth backdrop fading in', 15);
       await page.evaluate(`window.__TTE__.arena.step(60)`);
       await frames();
@@ -200,8 +200,8 @@ for (const vp of VIEWPORTS) {
       await page.getByRole('button', { name: 'Fight!' }).click();
       await page.waitForFunction(ARENA_READY);
       await page.evaluate(`window.__TTE__.arena.step(${String(ARCADE_INTRO + 50)})`);
-      await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-air', 'Arcade stage air (Cyclonius calls Gale): the air backdrop and pale swirl-pattern patches labelled AIR x2, with wind streaks');
-      await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-fire', 'Arcade stage fire (Sindarosa calls Sunshine): the fire backdrop and orange flame-pattern patches labelled FIRE x2, with embers');
+      await stage(STEP(1, 0, CMD.weather), 'arcade-terrain-air', 'Arcade stage air (Cyclonius calls Gale): the air backdrop and pale swirl-pattern patches labelled $1 HERO$2, with wind streaks');
+      await stage(STEP(1, CMD.weather, 0), 'arcade-terrain-fire', 'Arcade stage fire (Sindarosa calls Sunshine): the fire backdrop and orange flame-pattern patches labelled $1 HERO$2, with embers');
       // The player (a fire hero) stands in a fire patch: the buff badge FIRE x2 at the left under the hyper meter.
       await page.evaluate(`(() => {
         const a = window.__TTE__.arena;

@@ -12,7 +12,7 @@ describe('terrain view (fake scenes)', () => {
       const m = mount({ stage, element: 'void' });
       m.frame();
       calls[stage] = [...new Set(m.arena.made.filter((o) => o.kind === 'graphics')[1]?.calls)].sort();
-      expect(m.state().labels[0]).toBe(['FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2'][stage - 1]);
+      expect(m.state().labels[0]).toBe(['FIRE HERO x2', 'WATER HERO +HP', 'ROCK', 'AIR HERO x2'][stage - 1]);
       expect(m.state().badge).toBe(''); // a void hero gets nothing
     }
     expect(calls[1]).toContain('strokePoints'); // scorch cracks
@@ -54,7 +54,7 @@ describe('terrain view (fake scenes)', () => {
     expect(m.arena.made.length + m.hud.made.length).toBe(before); // nothing allocated per frame
     const r = mount({ reduceMotion: true });
     r.frame();
-    expect(r.state()).toMatchObject({ particles: 0, labels: ['FIRE x2', 'FIRE x2'], badge: 'FIRE x2', glow: 1 });
+    expect(r.state()).toMatchObject({ particles: 0, labels: ['FIRE HERO x2', 'FIRE HERO x2'], badge: 'FIRE x2', glow: 1 });
   });
 
   it('a pending swap fades the old patches and fades the next backdrop in; the landing fades the new layout in', () => {

@@ -693,6 +693,12 @@ element gets a bonus while standing on a patch. Stages are Archon-style terrain 
   and the no-trap spacing matter.
 - **Air patch:** an air hero in it moves at double speed (x2, data row 2000 per mille); it does not stack with a dash (the
   larger applies).
+- **Archon rule list (audit 2026-11-29, `ideas/brainstorm/archon-terrain-rules.md`):** what the Archon II terrain rules map to today.
+  Present: earth blocks pieces (rock; an earth hero passes) and earth blocks projectiles (`projectileBlocked`); fire, water and air
+  patches admit projectiles (shots cross them). Partial: fire patches only boost a fire hero (nothing burns an opponent), and every
+  bonus is gated to the stage's own element. Missing: water and air slowing other heroes, and air diverting shots (planned slices B and
+  C, sim changes with a `SIM_VERSION` bump). Until they land the floor words name the hero they help: FIRE HERO x2, WATER HERO +HP,
+  AIR HERO x2 (ROCK is unchanged); the HUD badge only shows for that hero.
 - **Stacking:** all modifiers multiply with the weather and element chart, then are capped (data row, default x2.5 total)
   so Sun plus a fire patch cannot blow up a round.
 - **View:** each patch has a distinct pattern and a text/icon label (not colour alone), a soft element glow, a small
