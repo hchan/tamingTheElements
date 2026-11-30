@@ -127,6 +127,7 @@ describe('(c) runner under a freeze', () => {
   it('rc 13 keeps the row (like rc 6); other rcs drop it', () => {
     expect(keepsRow(EXIT_PC_FROZEN)).toBe(true);
     expect(keepsRow(6)).toBe(true);
+    expect(keepsRow(17)).toBe(true); // dirty main is global: keep the row, retry
     expect([0, 4, 5, 7, 8, 10].some(keepsRow)).toBe(false);
   });
   it('a --fix row is passed --fix; two-field rows (mq-add.sh) still parse as non-fix', () => {

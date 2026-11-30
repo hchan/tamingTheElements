@@ -23,6 +23,12 @@ describe('merge-queue rc table (one meaning per number)', () => {
     expect(resolveBrief('b', 's', 5, '')).toContain('conflict markers');
     expect(resolveBrief('b', 's', 9, '')).toBe('');
   });
+  it('the new codes 14-17 keep every older meaning (0 ok, 4, 5, 7, 10, 11, 13) and are documented', () => {
+    expect([0, 4, 5, 7, 10, 11, 13].map((c) => rc.rcEntry(c)?.name)).toEqual(['EXIT_MERGED', 'EXIT_CONFLICT', 'EXIT_MARKERS', 'EXIT_NEW_RED', 'EXIT_INVALID_JSON', 'EXIT_HEAD_NOT_MAIN', 'EXIT_PC_FROZEN']);
+    expect([rc.EXIT_HEAD_MOVED, rc.EXIT_THREW, rc.EXIT_MERGED_PREEXISTING_RED, rc.EXIT_DIRTY_MAIN]).toEqual([14, 15, 16, 17]);
+    expect(rcMeaning(16)).toBe('merged (pre-existing red)');
+    expect(rcMeaning(15)).toBe('merge threw (aborted)');
+  });
   it('merge-queue.ts returns only table constants (no bare non-zero return codes)', () => {
     expect(readFileSync('tools/ci/merge-queue.ts', 'utf8')).not.toMatch(/\breturn [1-9]\d*;/);
   });
