@@ -11,7 +11,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -355,6 +355,13 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
         if (!pv.preexisting) {
           v.action = 'revert';
           console.error(`merge:queue: failures not on the parent or in changed files: ${pv.newSignatures.join('; ')}`);
+        }
+      }
+      if (v.action === 'revert') {
+        const stray = ratchetUntrackedKeep(failedCmd, git(['ls-files', '--others', '--exclude-standard']).split('\n').filter(Boolean), out);
+        if (stray.length) {
+          v.action = 'keep';
+          console.error(`merge:queue: ratchet failed with untracked inputs the clean parent lacks; keeping the merge (warn): ${stray.join(', ')}`);
         }
       }
       const firstParent = git(['rev-parse', `${head}^1`]).trim();
