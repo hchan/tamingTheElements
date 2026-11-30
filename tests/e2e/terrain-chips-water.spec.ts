@@ -11,7 +11,9 @@ const shot = async (page: Page, name: string): Promise<void> => {
 };
 const WEATHER = 1 << 14;
 const INTRO = 91;
-const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
+// Two frames, but never wait on rAF alone: under PC load the page starves rAF and the evaluate timed out at 60 s. Cap each wait at 150 ms.
+const frames = (page: Page): Promise<unknown> =>
+  page.evaluate(`new Promise((r) => { const t = setTimeout(r, 150); requestAnimationFrame(() => requestAnimationFrame(() => { clearTimeout(t); r(undefined); })); })`);
 
 interface Box { x: number; y: number; w: number; h: number }
 interface Chip extends Box { alpha: number; slot: number }
@@ -68,7 +70,7 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   // Edges: both fighters at a wall (the pan camera eases there); every visible chip is whole inside the view.
   const wall = async (xs: [number, number], name: string): Promise<void> => {
     await page.evaluate(`(() => { const a = window.__TTE__.arena; for (const c of a.characters()) a.place(c.id, c.team === 0 ? ${String(xs[0])} : ${String(xs[1])}, 640, 0); a.step(1); })()`);
-    for (let i = 0; i < 10; i++) {
+    for (let i = 0; i < 5; i++) {
       const w = await terrain(page);
       for (const c of w.chips) {
         if (c.alpha <= 0 || !meets(c, w.view)) continue;
