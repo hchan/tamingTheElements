@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  EMPTY_STATUS, HISTORY_CAP, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted,
+  EMPTY_STATUS, HISTORY_CAP, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
 
@@ -100,5 +100,22 @@ describe('appendHistory', () => {
     expect(h).toHaveLength(HISTORY_CAP);
     expect(h[h.length - 1]).toBe(HISTORY_CAP + 4);
     expect(h[0]).toBe(5);
+  });
+});
+
+describe('tickStale', () => {
+  const iso = (d: Date) => d.toISOString();
+  it('reports a status pending 37 h as stale', () => {
+    const now = at(12);
+    const st = { ...EMPTY_STATUS, state: 'pending' as const, pendingSince: now.getTime() - 37 * 3_600_000, updatedAt: iso(now) };
+    expect(tickStale(now, st)).toMatch(/^STALE: /);
+  });
+  it('reports no tick for N min after 2x30 min outside the window', () => {
+    expect(tickStale(at(12), { ...EMPTY_STATUS, updatedAt: iso(at(10, 50)) })).toBe('STALE: no tick for 70 min');
+    expect(tickStale(at(12), { ...EMPTY_STATUS, updatedAt: iso(at(11, 30)) })).toBeNull();
+  });
+  it('never alarms inside the nightly window', () => {
+    const old = { ...EMPTY_STATUS, state: 'pending' as const, pendingSince: 0, updatedAt: iso(at(1)) };
+    expect(tickStale(at(3), old)).toBeNull();
   });
 });

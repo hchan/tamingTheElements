@@ -16,7 +16,7 @@ import { queueClient, userToken, CtlError, type QueueClient } from '../gpu-queue
 import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
-import { EMPTY_STATUS, decide, expireStale, finish, needsReportLine, submitted, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { EMPTY_STATUS, decide, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
 
@@ -213,7 +213,10 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
 }
 
 export function status(d: Deps): number {
-  d.out(`${describe(readStored(d.dir))}\n`);
+  const st = readStored(d.dir);
+  d.out(`${describe(st)}\n`);
+  const stale = tickStale(d.now(), st);
+  if (stale) d.out(`${stale}\n`);
   return 0;
 }
 

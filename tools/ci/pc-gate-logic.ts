@@ -2,6 +2,8 @@
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
+/** Ticks run every 30 min; two missed ticks outside the night window count as stale. */
+export const TICK_STALE_MS = 2 * 30 * 60_000;
 export const RED_FREEZE_MS = 90 * 60_000;
 export const FREEZE_FAILING_FILES = 3;
 export const NOT_RUN_REPORT_STREAK = 3;
@@ -38,6 +40,18 @@ export const EMPTY_STATUS: PcGateStatus = {
 export function inNightlyWindow(now: Date): boolean {
   const m = now.getHours() * 60 + now.getMinutes();
   return m >= WINDOW_START_MIN || m < WINDOW_END_MIN;
+}
+
+/** STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write. No alarm inside the nightly window. */
+export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string }): string | null {
+  if (inNightlyWindow(now)) return null;
+  const nowMs = now.getTime();
+  if (status.state === 'pending' && status.pendingSince !== null && nowMs - status.pendingSince > STALE_PENDING_MS) {
+    return `STALE: job pending for ${String(Math.round((nowMs - status.pendingSince) / 60_000))} min`;
+  }
+  const last = status.updatedAt ? Date.parse(status.updatedAt) : NaN;
+  if (Number.isNaN(last) || nowMs - last <= TICK_STALE_MS) return null;
+  return `STALE: no tick for ${String(Math.round((nowMs - last) / 60_000))} min`;
 }
 
 export type DecideInput = {
