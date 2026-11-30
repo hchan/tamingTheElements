@@ -2,7 +2,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { HEALTH_HEADER, LANES, formatHealthRow, renderJob, summarizeHealth, shellQuote, type JobSpec } from '../../tools/ci/pc-job';
+import { gateFastCommand, HEALTH_HEADER, LANES, formatHealthRow, renderJob, summarizeHealth, shellQuote, type JobSpec } from '../../tools/ci/pc-job';
 
 let root: string;
 beforeEach(() => {
@@ -159,5 +159,23 @@ describe('health.csv', () => {
     expect(jobSh).toMatch(/\[ -f \.nvmrc \] && \{ nvm use|if \[ -f \.nvmrc \]; then nvm use[^\n]*fail 99/);
     expect(jobSh.indexOf('nvm use')).toBeGreaterThan(jobSh.indexOf('nvm.sh'));
     expect(jobSh.indexOf('nvm use')).toBeLessThan(jobSh.indexOf('pnpm install --frozen-lockfile'));
+  });
+});
+
+describe('gate:fast base on the detached PC checkout', () => {
+  const gate = (over: Partial<JobSpec> = {}): JobSpec => base({ lane: 'unit', kind: 'gate', fast: true, command: [], env: {}, preflight: false, ...over });
+  it('passes the explicit base to gate:fast, with a HEAD~1 fallback when the clone lacks it', () => {
+    const sha = 'c'.repeat(40);
+    const { jobSh } = renderJob(gate({ fastBase: sha }));
+    expect(jobSh).toContain(`gate:fast --base "$(git cat-file -e ${sha}^{commit}`);
+    expect(jobSh).toContain('|| echo HEAD~1)"');
+    bashN(jobSh);
+  });
+  it('renders the plain gate:fast without a base, and gate:commit never takes one', () => {
+    expect(renderJob(gate()).jobSh).not.toContain('--base');
+    expect(renderJob(gate({ fast: false, fastBase: 'c'.repeat(40) })).jobSh).not.toContain('--base');
+  });
+  it('rejects a base that is not a hex sha (no shell injection)', () => {
+    expect(() => gateFastCommand('x; rm -rf /')).toThrow(/hex sha/);
   });
 });

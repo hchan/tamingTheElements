@@ -55,10 +55,19 @@ export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepa
 /** The hourly cheap gate (pc-gate-logic hourlyDecide); same env as GATE_COMMAND. */
 export const GATE_FAST_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:fast';
 
+/** gate:fast with an explicit `--base <sha>` (a 7-40 hex sha); falls back to HEAD~1 when the clone lacks that commit, so the detached checkout never diffs against nothing. */
+export function gateFastCommand(base?: string): string {
+  if (base === undefined) return GATE_FAST_COMMAND;
+  if (!/^[0-9a-f]{7,40}$/.test(base)) throw new Error(`gate:fast base must be a hex sha, got ${JSON.stringify(base)}`);
+  return `${GATE_FAST_COMMAND} --base "$(git cat-file -e ${base}^{commit} 2>/dev/null && echo ${base} || echo HEAD~1)"`;
+}
+
 export interface JobSpec {
   id: string;
   /** For kind 'gate': run gate:fast instead of gate:commit (default false). */
   fast?: boolean;
+  /** With `fast`: the sha gate:fast diffs against (the previous green sha); default HEAD~1. */
+  fastBase?: string;
   lane: LaneName;
   /** Job kind (default 'e2e'). A 'gate' job needs lane 'unit' and renders no browser-slot/Playwright env. */
   kind?: JobKind;
@@ -266,7 +275,7 @@ ${samplerSection(lane)}
 # 6. Run.
 status running 0 pending
 T2=$SECONDS
-timeout -k 30 ${lane.hardSec} ${gate ? (spec.fast ? GATE_FAST_COMMAND : GATE_COMMAND) : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
+timeout -k 30 ${lane.hardSec} ${gate ? (spec.fast ? gateFastCommand(spec.fastBase) : GATE_COMMAND) : `corepack pnpm exec tsx tools/ci/browser-slot.ts -- ${cmdLine}`}
 RC=$?
 TR=$((SECONDS - T2))
 {

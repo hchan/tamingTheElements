@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readStored, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { readStored, SUMMARY_FETCH, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 import { EMPTY_HOURLY, hourlyDecide, hourlyFinished, hourlySubmitted } from '../../tools/ci/pc-gate-logic';
+import { hourlyFastBase } from '../../tools/ci/gate-pure';
 import { GATE_COMMAND, GATE_FAST_COMMAND } from '../../tools/ci/pc-job';
 
 const at = (h: number, m: number): Date => new Date(2026, 10, 27, h, m);
@@ -89,11 +90,50 @@ describe('pc-gate tick hourly gate:fast', () => {
     expect(readStored(dir)).toMatchObject({ state: 'pass', hourly: { state: 'red', failed: ['gate:fast'] } });
   });
 
+  it('hands the previous green sha to prepare as the gate:fast base', async () => {
+    const q = fakeQueue();
+    const bases: (string | undefined)[] = [];
+    const d = (t: Date): Deps => ({ ...hdeps(q, t), prepare: (_s, _i, _d, fast, b) => { if (fast) bases.push(b); } });
+    const green = 'b'.repeat(40);
+    writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ hourly: { ...EMPTY_HOURLY, state: 'pass', sha: green } }));
+    await tick(d(at(12, 0)));
+    q.pollRc = 0;
+    await tick(d(at(12, 5)));
+    expect(bases).toEqual([green]);
+  });
+
+  it('a red hourly lists the failed test files from the fetched summary', async () => {
+    const q = fakeQueue();
+    q.fetch = (_raw, dest) => {
+      const f = join(dest, 'fetch', SUMMARY_FETCH);
+      mkdirSync(dirname(f), { recursive: true });
+      writeFileSync(f, JSON.stringify({ steps: [{ name: 'test:core', ok: false, failingFiles: ['tests/core/a.test.ts'] }, { name: 'lint', ok: true }] }));
+      return Promise.resolve();
+    };
+    await tick(hdeps(q, at(12, 0)));
+    q.pollRc = 0;
+    await tick(hdeps(q, at(12, 5)));
+    q.pollRc = 1;
+    await tick(hdeps(q, at(12, 20)));
+    expect(readStored(dir).hourly).toMatchObject({ state: 'red', failed: ['tests/core/a.test.ts'] });
+  });
+
   it('does nothing hourly when not enabled', async () => {
     const q = fakeQueue();
     await tick(hdeps(q, at(12, 0), false));
     q.pollRc = 0;
     await tick(hdeps(q, at(12, 5), false));
     expect(q.submitted).toHaveLength(1);
+  });
+});
+
+describe('hourlyFastBase', () => {
+  it('uses the first candidate that differs from the sha under test', () => {
+    const a = 'a'.repeat(40);
+    const b = 'b'.repeat(40);
+    expect(hourlyFastBase(a, b)).toBe(b);
+    expect(hourlyFastBase(a, a, b)).toBe(b);
+    expect(hourlyFastBase(a, a)).toBeUndefined();
+    expect(hourlyFastBase(a, null, 'not a sha')).toBeUndefined();
   });
 });

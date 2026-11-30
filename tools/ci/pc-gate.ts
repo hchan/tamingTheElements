@@ -18,6 +18,7 @@ import { acquireLock, makeOwner, releaseLock } from './gate-locks';
 import { defaultRemote, newId } from './e2e-route-remote';
 import { renderJob, type JobSpec } from './pc-job';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { hourlyFastBase } from './gate-pure';
 import { planSource } from './pc-snapshot';
 import { redact, remoteAlias } from './redact';
 import { addNotice } from './red-notices';
@@ -54,7 +55,7 @@ export interface Deps {
   now: () => Date;
   mainSha: () => string;
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
-  prepare: (sha: string, id: string, jobDir: string, fast?: boolean) => void;
+  prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
   /** Also submit the hourly gate:fast from tick (real deps: true). */
   hourly?: boolean;
   queue: GateQueue;
@@ -187,7 +188,17 @@ async function hourlyStep(d: Deps, s: StoredStatus, mainSha: string, nightly: Ni
     try { rc = await d.queue.poll(raw); } catch (e) { d.out(`pc-gate: hourly: PC not reachable, stays pending (${errText(e)})\n`); return s; }
     if (rc === undefined) { d.out(`pc-gate: hourly ${raw} still running\n`); return s; }
     d.out(`pc-gate: hourly gate:fast ${raw} finished rc ${String(rc)}\n`);
-    return stamp(hourlyFinished(s.hourly, d.now(), rc, rc === 1 ? ['gate:fast'] : []), null, null);
+    let failed: string[] = [];
+    if (rc === 1) {
+      try {
+        const dest = join(d.dir, 'pc-gate', s.hourlyJobId ?? raw, 'out');
+        await d.queue.fetch(raw, dest);
+        const f = join(dest, 'fetch', SUMMARY_FETCH);
+        if (existsSync(f)) failed = failedFromSummary(readFileSync(f, 'utf8'));
+      } catch (e) { d.out(`pc-gate: hourly could not fetch results (${errText(e)})\n`); }
+      if (failed.length === 0) failed = ['gate:fast'];
+    }
+    return stamp(hourlyFinished(s.hourly, d.now(), rc, failed), null, null);
   }
   try {
     if (!(await d.queue.ready())) { d.out('pc-gate: hourly not run (PC or job server not usable)\n'); return s; }
@@ -195,7 +206,7 @@ async function hourlyStep(d: Deps, s: StoredStatus, mainSha: string, nightly: Ni
     const jobDir = join(d.dir, 'pc-gate', id, 'job');
     mkdirSync(jobDir, { recursive: true });
     try {
-      d.prepare(mainSha, id, jobDir, true);
+      d.prepare(mainSha, id, jobDir, true, hourlyFastBase(mainSha, s.hourly.state === 'pass' ? s.hourly.sha : null, s.lastGreenSha));
       const rawId = await d.queue.submit(id, jobDir);
       d.out(`pc-gate: submitted hourly gate:fast ${rawId} for ${mainSha.slice(0, 7)}\n`);
       return stamp(hourlySubmitted(s.hourly, mainSha, d.now()), rawId, id);
@@ -321,7 +332,7 @@ const git = (cwd: string, args: string[]): string => {
 
 /** Real job prep: a clean detached worktree of `sha` (so the snapshot is committed state only), bundle, unit-lane job scripts. */
 export function realPrepare(repo: string): Deps['prepare'] {
-  return (sha, id, jobDir, fast) => {
+  return (sha, id, jobDir, fast, fastBase) => {
     const wt = join(repo, '.scratch', 'pc-gate-wt');
     spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
     rmSync(wt, { recursive: true, force: true });
@@ -330,7 +341,7 @@ export function realPrepare(repo: string): Deps['prepare'] {
     try {
       const source = planSource(wt, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH], preflight: false,
+        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec);
