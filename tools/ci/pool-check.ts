@@ -32,7 +32,7 @@ import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from '.
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_PACING, pacingVerdict } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
-import { type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -193,14 +193,17 @@ export function readyDoneReason(slug: string, probes: readonly string[], git: Gi
 }
 
 /**
- * Plain `pool:check <slug>` (no --claim) done check: readyDoneReason (so an implementing merge `(<slug>)` with the idea still in brainstorm and no
- * OPEN slice counts, doubled `Merge Merge` subjects included) or the shippedReason result. Used to return 0 for merged-but-unmoved ideas.
+ * Plain `pool:check <slug>` done check. While an idea file is open on main (brainstorm or in-progress) the verdict comes only from the file side:
+ * ideas/done, doneReason, or a shippedDone of REASON_STATUS_DONE / REASON_SLICES_DONE; a merge subject never decides. With no open idea file
+ * it is readyDoneReason, shippedDone or directCommitDone. readyDoneReason/mergedUnmoved intentionally differ: they still treat a merge subject as
+ * done (for the `--next` ready.md path and its informational "merged but idea not moved" note), reading brainstorm text only.
  */
 export function slugDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read?: (rel: string) => string | undefined, shippedDone?: string): string | undefined {
   // An open idea file (brainstorm/in-progress) on main means open work: only ideas/done, a done status or a probe says done, never a merge SUBJECT
   // (ring-plate-water-slow-revise, wraith-veiled-echo-shot, lobby-11, haze were wrongly exit 10). The --next list keeps mergedUnmoved as a note.
   if (exists(`ideas/brainstorm/${slug}.md`) || exists(`ideas/in-progress/${slug}.md`)) {
-    return doneReason(slug, probes, git, exists, read) ?? (shippedDone && !/^(?:merged:|commit subject matches)/.test(shippedDone) ? shippedDone : undefined);
+    // Allow-list: merged, title-match, "all Files touched" and progress-note reasons are not done while the idea is open.
+    return doneReason(slug, probes, git, exists, read) ?? (shippedDone === REASON_STATUS_DONE || shippedDone === REASON_SLICES_DONE ? shippedDone : undefined);
   }
   return readyDoneReason(slug, probes, git, exists, read) ?? shippedDone ?? directCommitDone(slug, git, exists);
 }
