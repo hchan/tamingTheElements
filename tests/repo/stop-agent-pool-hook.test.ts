@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -62,6 +62,33 @@ describe('stop-agent-pool hook', () => {
     const r = runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: `${missing}:${root}` });
     expect(r.status).toBe(2);
     expect(runFull(root, '{"session_id":"s1"}', { TTE_AGENT_OUTPUT_ROOT: '', TTE_AGENT_OUTPUT_ROOTS: missing }).status).toBe(0);
+  });
+  it('does not count planners, reviewers or other non-builder agents; unknown, missing or malformed meta counts', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const add = (id: string, meta: string | null) => {
+      const jsonl = join(root, `agent-${id}.jsonl`);
+      writeFileSync(jsonl, 'x');
+      if (meta !== null) writeFileSync(join(root, `agent-${id}.meta.json`), meta);
+      symlinkSync(jsonl, join(tasks, `a${id}.output`));
+    };
+    const ty = (x: string) => JSON.stringify({ agentType: x });
+    for (const [i, x] of ['small-planner', 'Plan', 'Explore', 'art-director', 'gameplay-balance-analyst', 'repo-score', 'parity-verifier', 'code-reviewer', 'docs-reviewer', 'test-reviewer', 'determinism-reviewer', 'netcode-reviewer', 'a11y-ux-reviewer', 'perf-budget-reviewer', 'asset-pipeline-reviewer'].entries()) add(`n${String(i)}`, ty(x));
+    const count = (target: number) => runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: String(target) });
+    const none = count(1);
+    expect(none.status).toBe(2);
+    expect(none.stderr).toContain('~0 of 1');
+    add('b1', ty('wp-implementer'));
+    add('b2', ty('general-purpose'));
+    add('b3', null);
+    add('b4', '');
+    add('b5', 'not json');
+    add('b6', '{"other":1}');
+    expect(count(6).status).toBe(0);
+    const seven = count(7);
+    expect(seven.status).toBe(2);
+    expect(seven.stderr).toContain('~6 of 7');
   });
   it('blocks when fewer than the target of this session agents are growing', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
