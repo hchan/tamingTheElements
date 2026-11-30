@@ -162,10 +162,16 @@ rmpath() { protected "$1" && { echo "skip protected: $1"; return; }; act "rm -rf
 # Busy = some process has its cwd or a command-line argument inside the path.
 BUSY=$( { lsof -a -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; ps -axww -o command= 2>/dev/null; } | grep -o "$WT/[^/ ]*" | sort -u)
 busy() { printf '%s\n' "$BUSY" | grep -qxF "$1"; }
-idle() {  # no file (outside node_modules) and no commit/checkout (HEAD, logs/HEAD) in IDLE minutes;
+reflog_age_min() {  # minutes since the last HEAD reflog ENTRY of gitdir $1 (the entry time, never the logs/HEAD mtime:
+  # `git gc` rewrites that file, which made every worktree look active); empty when there is no entry
+  local e; e=$(tail -n 1 "$1/logs/HEAD" 2>/dev/null | cut -f1 | awk '{print $(NF-1)}')
+  case "$e" in ''|*[!0-9]*) return 0;; esac
+  echo $(( ($(date +%s) - e) / 60 ))
+}
+idle() {  # no file (outside node_modules) and no commit/checkout (last reflog entry) in IDLE minutes;
   # the index is ignored on purpose: any `git status` (this script, coord tools) rewrites it.
-  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
-  [ -n "$gd" ] && [ -n "$(find "$gd/HEAD" "$gd/logs/HEAD" -mmin -"$IDLE" 2>/dev/null)" ] && return 1
+  local gd a; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  if [ -n "$gd" ]; then a=$(reflog_age_min "$gd"); [ -n "$a" ] && [ "$a" -lt "$IDLE" ] && return 1; fi
   [ -z "$(find "$1" -name node_modules -prune -o -mmin -"$IDLE" -print -quit 2>/dev/null)" ]
 }
 merged() {  # branch has nothing that main lacks (ancestor, or every commit patch-equivalent)
@@ -254,8 +260,9 @@ tier_done
 # --- tier 5: finished but unmerged worktrees: drop node_modules and build output only ---
 locked() { git -C "$REPO" worktree list --porcelain | grep -A4 -xF "worktree $1" | grep -q '^locked'; }
 finished() {  # no commit/checkout in FIN minutes (file mtimes are ignored: the agent is done once it committed)
-  local gd; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
-  [ -n "$gd" ] && [ -z "$(find "$gd/HEAD" "$gd/logs/HEAD" -mmin -"$FIN" 2>/dev/null)" ]
+  local gd a; gd=$(git -C "$1" rev-parse --absolute-git-dir 2>/dev/null)
+  [ -n "$gd" ] || return 1
+  a=$(reflog_age_min "$gd"); [ -z "$a" ] || [ "$a" -ge "$FIN" ]
 }
 tier5() {
   echo "== tier 5: finished unmerged worktrees (node_modules and build output only)"
@@ -295,14 +302,13 @@ tier6() {
 if tier_due 6 "$T6"; then run_body tier6; fi
 tier_done
 # --- tier 7: harder reclaim (owner 2026-11-30): still under T7_GB (default T1) after tiers 1-6. Everything here is regenerable:
-# npm cache, uv cache, Homebrew downloads, unused docker images and build cache, Trash, logs older than 7 days, editor caches.
-# Never ms-playwright or any worktree content (tiers 1-6 own those).
+# npm cache, Homebrew downloads, unused docker images and build cache, Trash, logs older than 7 days, editor caches.
+# Never uv, ~/.cache/sct-local-ci, ~/claudetmp, ms-playwright or any worktree content (tiers 1-6 own those).
 tier7() {
   echo "== tier 7: harder reclaim (npm, brew, docker, trash, old logs, editor caches)"
   REAL_HOME=$(eval echo "~$(id -un)")  # tests override HOME: never run the global tools (brew, docker) then
   [ "$HOME" = "$REAL_HOME" ] && {
   command -v npm >/dev/null && act "npm cache clean ($(du -sh "$HOME/.npm" 2>/dev/null | cut -f1))" npm cache clean --force
-  command -v uv >/dev/null && act "uv cache clean ($(du -sh "$HOME/.cache/uv" 2>/dev/null | cut -f1))" uv cache clean
   command -v brew >/dev/null && act "brew cleanup" brew cleanup --prune=all -s
   command -v docker >/dev/null && docker info >/dev/null 2>&1 && { act "docker image prune" docker image prune -a -f; act "docker builder prune" docker builder prune -a -f; }
   }
