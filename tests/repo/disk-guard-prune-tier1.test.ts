@@ -1,0 +1,101 @@
+import { execFileSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const SCRIPT = join(process.cwd(), 'tools/ci/disk-guard.sh');
+
+function setup() {
+  mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+  const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dgp-'));
+  const repo = join(dir, 'tamingTheElements');
+  const wt = join(repo, '.claude', 'worktrees');
+  const git = (cwd: string, ...a: string[]): string =>
+    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const run = (mode: string, tiers: Record<string, string>, path?: string): string => {
+    writeFileSync(join(dir, 'free.txt'), '10\n');
+    return execFileSync('bash', [SCRIPT, mode], {
+      encoding: 'utf8',
+      env: {
+        ...process.env, HOME: dir, DISK_GUARD_LOG: join(dir, 'dg.log'), DISK_GUARD_FREE_SEQ: join(dir, 'free.txt'),
+        T1_GB: '50', T2_GB: '0', T3_GB: '0', T4_GB: '0', T5_GB: '0', T6_GB: '0', T7_GB: '0', IDLE_MIN: '0', ...tiers,
+        ...(path ? { PATH: path } : {}),
+      },
+    });
+  };
+  mkdirSync(wt, { recursive: true });
+  git(repo, 'init', '-q', '-b', 'main');
+  git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
+  const mk = (name: string, commit: boolean): string => {
+    const p = join(wt, name);
+    git(repo, 'worktree', 'add', '-q', '-b', name, p, 'main');
+    if (commit) {
+      writeFileSync(join(p, 'f.txt'), name);
+      git(p, 'add', 'f.txt');
+      git(p, 'commit', '-q', '-m', name);
+    }
+    return p;
+  };
+  const gitdir = (p: string): string => git(p, 'rev-parse', '--absolute-git-dir').trim();
+  return { dir, repo, git, run, mk, gitdir };
+}
+
+describe('disk-guard tier 1 prune tool and tte-e2e-build', () => {
+  it('tier 1 calls worktree:prune when the script exists, and falls back to the loop when it fails or is missing', () => {
+    const { dir, repo, run, mk } = setup();
+    try {
+      const merged = mk('wt-merged', false);
+      const bin = join(dir, 'bin');
+      mkdirSync(bin);
+      const marker = join(dir, 'called.txt');
+      writeFileSync(join(bin, 'corepack'), `#!/bin/sh\necho "$@" >> '${marker}'\nexit \${FAKE_RC:-0}\n`);
+      chmodSync(join(bin, 'corepack'), 0o755);
+      const path = `${bin}:${process.env.PATH ?? ''}`;
+      // script missing: old loop removes the merged worktree, corepack never called
+      const out0 = run('go', {}, path);
+      expect(out0).not.toContain('worktree:prune');
+      expect(existsSync(marker)).toBe(false);
+      expect(existsSync(merged)).toBe(false);
+      // script present, dry run: announced
+      mkdirSync(join(repo, 'tools', 'dev'), { recursive: true });
+      writeFileSync(join(repo, 'tools', 'dev', 'worktree-prune.ts'), '');
+      const merged2 = mk('wt-merged2', false);
+      expect(run('dry', {}, path)).toContain('would: corepack pnpm worktree:prune --apply --max 25');
+      // script present, success: the tool is invoked with the flags and the loop is skipped
+      const out1 = run('go', {}, path);
+      expect(out1).toContain('done: worktree:prune --apply --max 25');
+      expect(execFileSync('cat', [marker], { encoding: 'utf8' })).toContain('pnpm worktree:prune --apply --max 25');
+      expect(existsSync(merged2)).toBe(true);
+      // script present, failing: falls back to the loop
+      const out2 = run('go', { FAKE_RC: '3' }, path);
+      expect(out2).toContain('FAILED: worktree:prune');
+      expect(existsSync(merged2)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60000);
+
+  it('tiers 5 and 6 drop <gitdir>/tte-e2e-build of finished and merged worktrees only', () => {
+    const { dir, repo, git, run, mk, gitdir } = setup();
+    try {
+      const fin = mk('wt-finished', true); // unmerged, committed, clean: tier 5
+      const mrg = mk('agent-merged', true);
+      git(repo, 'merge', '-q', '--no-ff', '-m', 'merge', 'agent-merged');
+      writeFileSync(join(mrg, 'untracked.txt'), 'x'); // dirty: tier 1 leaves it, tier 6 still owns it
+      const dirty = mk('wt-dirty', true);
+      writeFileSync(join(dirty, 'untracked.txt'), 'x');
+      const gds = [fin, mrg, dirty].map((p) => join(gitdir(p), 'tte-e2e-build'));
+      for (const g of gds) {
+        mkdirSync(g, { recursive: true });
+        writeFileSync(join(g, 'x'), 'x');
+      }
+      const out = run('go', { T1_GB: '50', T5_GB: '50', T6_GB: '50', FINISHED_MIN: '0' }, undefined);
+      expect(out).toContain('tier 5');
+      expect(existsSync(gds[0] as string)).toBe(false);
+      expect(existsSync(gds[1] as string)).toBe(false);
+      expect(existsSync(gds[2] as string)).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60000);
+});

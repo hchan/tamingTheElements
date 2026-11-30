@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -11,6 +11,11 @@ function age(p: string): void {
   for (const n of readdirSync(p)) {
     const f = join(p, n);
     if (statSync(f).isDirectory()) age(f);
+    // the guard reads the reflog ENTRY time, so aging a worktree rewrites the entries too
+    if (f.endsWith(join('logs', 'HEAD'))) {
+      const t = String(Math.floor(old.getTime() / 1000));
+      writeFileSync(f, readFileSync(f, 'utf8').replace(/> \d+ ([+-]\d{4})\t/g, `> ${t} $1\t`));
+    }
     utimesSync(f, old, old);
   }
   utimesSync(p, old, old);
