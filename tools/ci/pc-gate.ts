@@ -26,6 +26,7 @@ import { priorityFor } from './pc-priority';
 import { EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { redact } from './redact';
+import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 
@@ -73,6 +74,8 @@ export interface Deps {
   rerun?: (sha: string | null) => Rerun;
   /** status-fallback: probe timeout in ms (default STATUS_PROBE_TIMEOUT_MS). */
   probeTimeoutMs?: number;
+  /** Tree sha of a commit (`git rev-parse <sha>^{tree}`) for the evidence ledger; absent: no row. */
+  treeOf?: (sha: string) => string;
 }
 
 const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
@@ -193,6 +196,10 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   }
   if (next.state === 'red' && s.state !== 'red') {
     try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, ...(failure ? { detail: failureLines(failure) } : {}), redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
+  }
+  if (rc !== undefined && s.sha) {
+    const sha = s.sha;
+    recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: rc === 0 ? 'ok' : rc === 1 ? 'red' : 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${s.jobId ?? rawId}` }, () => d.treeOf?.(sha) ?? '');
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
   return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
@@ -459,6 +466,7 @@ function realDeps(): Deps {
     dir,
     now: () => new Date(),
     mainSha: () => git(repo, ['rev-parse', 'main']),
+    treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo),
     hourly: true,
