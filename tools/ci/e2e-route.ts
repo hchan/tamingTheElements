@@ -6,7 +6,7 @@
  * pc-snapshot.ts, job via pc-job.ts, upload and follow via pc-remote.ts, results copied to .scratch/remote-e2e/<id>/), wait, or
  * fall back to the Mac. Only SHORT runs (<= 150 tests incl. repeats; run/smoke/pages/itch; not --pc, --pc-detach, --full or a full
  * lane) may fall back, through the browser slot (tools/ci/browser-slot.ts) with a FALLBACK banner and a Mac load guard. Never the
- * Mac after a PC exit 0 or 1. Policy: `--pc-fallback <mac|wait|fail>` or TTE_E2E_FALLBACK (default mac; --pc/--pc-detach force fail).
+ * Mac after a PC exit 0 or 1. Policy: `--pc-fallback <mac|wait|fail>` or TTE_E2E_FALLBACK (default wait: a busy PC is waited for; mac only when asked; --pc/--pc-detach force fail).
  * Without a remote, or with CI or `--list`, the old local behaviour runs unchanged. `--local` and TTE_E2E_LOCAL=1 are refused while
  * a remote is configured unless TTE_ALLOW_MAC_E2E=1. Env: TTE_MAC_LOAD_MAX (14), TTE_MAC_LOAD_WAIT_SEC (900), TTE_PC_BUSY_WAIT_SEC
  * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_MAX_SEC (1800), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
