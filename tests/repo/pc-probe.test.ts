@@ -235,7 +235,7 @@ describe('pc:probe CLI', () => {
     execFileSync('git', ['init', '-q', repo]);
     mkClones();
   });
-  const env = (): NodeJS.ProcessEnv => ({ ...process.env, TTE_REMOTE: ALIAS, TTE_SSH: FAKE });
+  const env = (): NodeJS.ProcessEnv => ({ ...process.env, TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1' });
   it('prints one redacted line, then answers from the cache', async () => {
     const o1 = sink();
     const c1 = await main([], env(), repo, o1);
