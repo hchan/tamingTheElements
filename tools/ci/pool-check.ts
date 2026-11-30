@@ -26,6 +26,7 @@ import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { claimWithWait, HEARTBEAT_MS } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
+import { cacheFile, readCache } from './pc-probe';
 import { simFlag, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
@@ -273,6 +274,21 @@ export function nextOutput(ready: string | undefined, candidates: readonly (stri
   return candidates.length ? candidates.map(line).join('\n') : 'none';
 }
 
+/** Brief text that needs the PC (e2e specs, Playwright or real-game screenshots). */
+export const needsPc = (text: string): boolean => /\be2e\b|screenshot|playwright/i.test(text);
+
+/**
+ * `--next` with the PC not usable (probe `busy`, `down` or `broken`): drops candidates whose idea text needs the PC and counts them.
+ * `state` undefined (no fresh probe) hides nothing. `ideaText` and the probe are injected so tests never touch ssh.
+ */
+export function hidePcBound<T extends { slug: string }>(
+  cands: readonly T[], state: string | undefined, ideaText: (slug: string) => string,
+): { shown: T[]; hidden: number } {
+  if (state === undefined || state === 'up') return { shown: [...cands], hidden: 0 };
+  const shown = cands.filter((c) => !needsPc(ideaText(c.slug)));
+  return { shown, hidden: cands.length - shown.length };
+}
+
 /** Launchable brainstorm ideas under `top` (not taken, not claimed by a live claim, not held/blocked). */
 export function brainstormCandidates(top: string, claims: ReadonlyMap<string, Claim>, simHold: boolean): string[] {
   return classedCandidates(top, claims, simHold).map((c) => c.slug);
@@ -409,8 +425,11 @@ function main(): number {
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => hasBlockedBy(readTop(`ideas/brainstorm/${slug}.md`) ?? ''), process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
-    console.log(nextOutput(undefined, part.shown));
-    console.log(hiddenLine(part.hidden));
+    let pcState: string | undefined;
+    try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
+    const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
+    console.log(nextOutput(undefined, pcPart.shown));
+    console.log(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) console.log(`${c.slug}: ${st}`); }
     for (const c of all) { const m = unmoved(c.slug); if (m) console.log(`${c.slug}: merged but idea not moved to done (${m})`); }
     for (const l of inflightLines(claims)) console.log(l);
