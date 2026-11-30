@@ -295,13 +295,14 @@ tier6() {
 if tier_due 6 "$T6"; then run_body tier6; fi
 tier_done
 # --- tier 7: harder reclaim (owner 2026-11-30): still under T7_GB (default T1) after tiers 1-6. Everything here is regenerable:
-# npm cache, Homebrew downloads, unused docker images and build cache, Trash, logs older than 7 days, editor caches.
+# npm cache, uv cache, Homebrew downloads, unused docker images and build cache, Trash, logs older than 7 days, editor caches.
 # Never ms-playwright or any worktree content (tiers 1-6 own those).
 tier7() {
   echo "== tier 7: harder reclaim (npm, brew, docker, trash, old logs, editor caches)"
   REAL_HOME=$(eval echo "~$(id -un)")  # tests override HOME: never run the global tools (brew, docker) then
   [ "$HOME" = "$REAL_HOME" ] && {
   command -v npm >/dev/null && act "npm cache clean ($(du -sh "$HOME/.npm" 2>/dev/null | cut -f1))" npm cache clean --force
+  command -v uv >/dev/null && act "uv cache clean ($(du -sh "$HOME/.cache/uv" 2>/dev/null | cut -f1))" uv cache clean
   command -v brew >/dev/null && act "brew cleanup" brew cleanup --prune=all -s
   command -v docker >/dev/null && docker info >/dev/null 2>&1 && { act "docker image prune" docker image prune -a -f; act "docker builder prune" docker builder prune -a -f; }
   }
