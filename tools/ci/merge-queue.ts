@@ -2,7 +2,7 @@
  * `pnpm merge:queue --status <branch>` prints the serial runner's final `mq: <branch> rc=N` line with its meaning (read-only; exit = rc, 125 still queued, 1 unknown; pure `statusReport` in mq-wait-pure.ts).
  * `pnpm merge:queue [--keep-worktree] [--fix] [--allow-stale] [--timeout <sec>] <branch> "<subject>"`: the coordinator's serial merge. Waits while a gate
  * runs on main, `git merge --no-ff`, auto-resolves only additive conflicts in docs/REPO-MAP.md and src/core/index.ts (both
- * sides appended: keep both), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
+ * sides appended: keep both), auto-resolves a conflict limited to tools/ci/owed-reruns.json (main's ledger, entries the branch deleted removed again; also in the stale-fork rebase), aborts on any other conflict, greps for conflict markers, JSON.parses changed tools/ci/*.json and tests/fixtures/**\/*.json (invalid: reset main, exit 10, also in no-laptop-gates mode), then runs the cheap check (typecheck, depcruise, eslint of changed files; never gate:fast when the optimistic flag is on).
  * A `merge` lock (tools/ci/merge-queue-pure.ts) refuses a second concurrent merge (exit 6). Prints a shadow `risk lane:` line. Never pushes; after a green merge removes the branch worktree by default (tracked edits keep it, untracked files go to .scratch/wt-archive/, `branch -d` only; `--keep-worktree` opts out, `--cleanup` is a no-op alias) and prints one `worktree:` line. Pure helpers are tested by tests/repo/merge-queue.test.ts.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -11,7 +11,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, canRevert, cleanupPlan, cheapCheckSteps, deletedTestsMessage, EXIT_INVALID_JSON, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_GATE_TIMEOUT, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -154,6 +154,18 @@ function rebaseInWorktree(branch: string): boolean {
   const r = spawnSync('git', ['rebase', git(['rev-parse', 'HEAD']).trim()], { cwd: path, encoding: 'utf8' });
   if (r.status === 0) return true;
   const run = (a: string[]) => spawnSync('git', a, { cwd: path, encoding: 'utf8', env: { ...process.env, GIT_EDITOR: 'true' } });
+  for (let i = 0; i < 50; i++) {
+    const un = run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean);
+    if (un.length !== 1 || un[0] !== OWED_LEDGER) break;
+    const t = ledgerResolution((n) => {
+      const o = run(['show', `:${String(n)}:${OWED_LEDGER}`]);
+      return o.status === 0 ? o.stdout : undefined;
+    });
+    if (t === undefined) break;
+    writeFileSync(resolve(path, OWED_LEDGER), t);
+    run(['add', OWED_LEDGER]);
+    if (run(['rebase', '--continue']).status === 0) return true;
+  }
   const ok = resolveIdeasRebase({
     unmerged: () => run(['diff', '--name-only', '--diff-filter=U']).stdout.split('\n').filter(Boolean),
     stage: (n, f) => {
@@ -177,6 +189,12 @@ function rebaseInWorktree(branch: string): boolean {
   });
   if (!ok) run(['rebase', '--abort']);
   return ok;
+}
+
+/** Resolved ledger text from index stages 1 (base), 2 (main), 3 (branch); undefined when a stage is missing or unparseable. */
+function ledgerResolution(stage: (n: number) => string | undefined): string | undefined {
+  const [b, o, t] = [stage(1), stage(2), stage(3)];
+  return b === undefined || o === undefined || t === undefined ? undefined : resolveLedgerConflict(b, o, t);
 }
 
 async function mergeLocked(args: Args): Promise<number> {
@@ -233,6 +251,19 @@ async function mergeLocked(args: Args): Promise<number> {
         }
         git(['commit', '--no-edit']);
         console.log(`merge:queue: auto-resolved ideas-only conflicts (bodies unioned) in ${files.join(', ')}`);
+        return afterMerge(args, changed, pre);
+      }
+    }
+    if (files.length === 1 && files[0] === OWED_LEDGER) {
+      const text = ledgerResolution((n) => {
+        const r = spawnSync('git', ['show', `:${String(n)}:${OWED_LEDGER}`], { encoding: 'utf8' });
+        return r.status === 0 ? r.stdout : undefined;
+      });
+      if (text !== undefined) {
+        writeFileSync(OWED_LEDGER, text);
+        git(['add', OWED_LEDGER]);
+        git(['commit', '--no-edit']);
+        console.log(`merge:queue: auto-resolved ${OWED_LEDGER} (main's ledger, branch deletions re-applied)`);
         return afterMerge(args, changed, pre);
       }
     }

@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
+import { parseOwed, type OwedRerun } from './owed-reruns';
 import { isTestFile } from './redmain-fix-logic';
 import { EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_STALE_FORK } from './mq-rc';
 
@@ -426,4 +427,33 @@ export function resolveIdeasRebase(deps: RebaseIdeasDeps, maxSteps = 50): boolea
     if (deps.next()) return true;
   }
   return false;
+}
+
+export const OWED_LEDGER = 'tools/ci/owed-reruns.json';
+
+/**
+ * Resolves a conflict limited to the owed-reruns ledger by a three-way merge per spec (base = stage 1, main = stage 2, branch = stage 3):
+ * a spec only the branch changed (added, edited, marked done, deleted) takes the branch's version, a spec only main changed keeps main's,
+ * order is main's then the branch's new specs. Returns undefined when a side is unparseable or both sides changed the same spec differently.
+ */
+export function resolveLedgerConflict(base: string, main: string, branch: string): string | undefined {
+  try {
+    const load = (t: string): OwedRerun[] => parseOwed(JSON.parse(t) as unknown);
+    const index = (l: OwedRerun[]): Map<string, OwedRerun> => new Map(l.map((e) => [e.spec, e]));
+    const [b, m, r] = [load(base), load(main), load(branch)];
+    const [bi, mi, ri] = [index(b), index(m), index(r)];
+    const same = (x: OwedRerun | undefined, y: OwedRerun | undefined): boolean => JSON.stringify(x) === JSON.stringify(y);
+    const out: OwedRerun[] = [];
+    for (const spec of [...mi.keys(), ...[...ri.keys()].filter((k) => !mi.has(k))]) {
+      const [eb, em, er] = [bi.get(spec), mi.get(spec), ri.get(spec)];
+      let pick: OwedRerun | undefined;
+      if (same(em, er) || same(er, eb)) pick = em;
+      else if (same(em, eb)) pick = er;
+      else return undefined;
+      if (pick) out.push(pick);
+    }
+    return JSON.stringify({ entries: parseOwed({ entries: out }) }, null, 2) + '\n';
+  } catch {
+    return undefined;
+  }
 }
