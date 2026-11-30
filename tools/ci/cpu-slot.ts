@@ -67,7 +67,7 @@ export interface SlotWait { root: string; slots: number; pollMs: number; timeout
 
 export const RESERVED_SLOT = 'cpu-slot-q';
 
-export const WAIT_LOG_MS = 30_000;
+export const WAIT_LOG_MS = 60_000;
 const alive = (pid: number): boolean => { try { process.kill(pid, 0); return true; } catch { return false; } };
 
 /** 1-based queue position of `pid` among live waiters (wait tickets `cpu-wait-<pid>`), ordered by start time then pid. */
@@ -84,9 +84,27 @@ export function queuePosition(root: string, pid: number): { pos: number; total: 
 }
 
 /** One progress line: queue position, wait so far, why (slots held or load). */
-export function waitMessage(pos: number, total: number, waitedMs: number, load: number, cap: number): string {
+export function waitMessage(pos: number, total: number, waitedMs: number, load: number, cap: number, holders: string = ''): string {
   const why = shouldWaitForLoad(load, cap) ? `load1 ${load.toFixed(1)} > cap ${cap.toFixed(1)}` : 'all slots held';
-  return `cpu-slot: waiting, queue position ${String(pos)} of ${String(total)}, waited ${String(Math.round(waitedMs / 1000))}s (${why})`;
+  return `cpu-slot: waiting, queue position ${String(pos)} of ${String(total)}, waited ${String(Math.round(waitedMs / 1000))}s (${why})${holders ? `; holders: ${holders}` : ''}`;
+}
+
+/** Pure: slot holders as `slot-1 pid 123 12m (cmd)`, ages from startedAt; empty list -> ''. */
+export function formatHolders(h: readonly { name: string; pid: number; startedAt: number; cmd: string }[], nowMs: number): string {
+  return h.map((x) => `${x.name} pid ${String(x.pid)} ${String(Math.round(Math.max(0, nowMs - x.startedAt) / 60_000))}m (${x.cmd.slice(0, 40)})`).join(', ');
+}
+
+/** Printed on SIGTERM/SIGHUP (exit 143/129 style) while still queued: the gate did not fail and did not run. */
+export const STILL_QUEUED_LINE = 'cpu-slot: terminated while still queued for a CPU slot; this is NOT a gate failure and the gate did not run (do not read 143/144 as a hang; rerun and keep waiting)';
+
+function currentHolders(w: SlotWait): string {
+  const names = [...Array.from({ length: w.slots }, (_, i) => `cpu-slot-${String(i + 1)}`), RESERVED_SLOT];
+  const hs: { name: string; pid: number; startedAt: number; cmd: string }[] = [];
+  for (const name of names) {
+    const o = lockHolder({ root: w.root }, name);
+    if (o && alive(o.pid)) hs.push({ name, pid: o.pid, startedAt: o.startedAt, cmd: o.cmd });
+  }
+  return formatHolders(hs, w.now());
 }
 
 /** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
@@ -114,7 +132,7 @@ export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | un
         if (w.now() - lastLog >= (w.logEveryMs ?? WAIT_LOG_MS)) {
           lastLog = w.now();
           const q = queuePosition(w.root, process.pid);
-          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap));
+          w.log(waitMessage(q.pos, q.total, w.now() - start, w.load(), w.cap, currentHolders(w)));
         }
       }
       await w.sleep(w.pollMs);
@@ -157,6 +175,9 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
 }
 
 async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
+  let queued = true;
+  const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
+  for (const s of ['SIGTERM', 'SIGHUP'] as const) process.once(s, onTerm);
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
@@ -170,6 +191,8 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
     onCancel: (m) => process.stderr.write(`cpu-slot: cancelled, ${m}; gate not run\n`),
   }, cmd.join(' '));
+  queued = false;
+  for (const s of ['SIGTERM', 'SIGHUP'] as const) process.removeListener(s, onTerm);
   if (name === CANCELLED) return EXIT_CPU_SLOT_CANCELLED;
   if (!name) {
     process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
