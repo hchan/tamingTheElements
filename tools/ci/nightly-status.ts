@@ -56,6 +56,8 @@ export interface NightlyStatus {
   readonly collectTail?: readonly string[];
   /** "Died before report" cause lines (diedBeforeReport in e2e-failure-detail.ts, already redacted); set only when the collect had no results. */
   readonly diedBeforeReport?: readonly string[];
+  /** Set by reconcileStatus on read (never stored): an older status whose entries carry no `times`, so the listed sum is below counts.failed. */
+  readonly collapsedRepeatsUnknown?: true;
 }
 export const COLLECT_TAIL_LINES = 12;
 
@@ -116,6 +118,9 @@ export function parseResults(json: unknown): Results {
   };
   const root = (json ?? {}) as PwSuite & { stats?: { skipped?: unknown } };
   for (const s of Array.isArray(root.suites) ? root.suites : []) walk(s, s.file ?? '', []);
+  // A failure Playwright counted but that is not under any spec's tests (e.g. a beforeAll error): keep the sums equal.
+  const un = (root.stats as { unexpected?: unknown } | undefined)?.unexpected;
+  if (typeof un === 'number' && Number.isFinite(un) && un > failed.length) failed.push({ file: '', title: '<unlisted>', times: un - failed.length });
   const sk = root.stats?.skipped;
   return { passed, failed, flaky, skipped: typeof sk === 'number' && Number.isFinite(sk) && sk >= 0 ? sk : 0 };
 }
@@ -288,6 +293,29 @@ export function briefLine(t: TestRef, since?: string): string {
   return `spec ${path}${t.line ? `:${String(t.line)}` : ''} | title "${t.title}"${t.error ? ` | first error: ${t.error}` : ''} | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
 }
 
+/**
+ * Old statuses (written before dedupeByTitle kept `times`) list fewer entries than counts.failed. With the collected
+ * results (same night) rebuild `failed`/`times` from them; without, mark the status so describeStatus says why the sums differ.
+ * A status whose entries already carry `times` (or whose results do not account for the count) is left alone: a real gap still warns.
+ */
+export function reconcileStatus(s: NightlyStatus, results: Results | undefined): NightlyStatus {
+  const total = s.counts?.failed;
+  if (s.state !== 'red' || total === undefined) return s;
+  const sum = (l: readonly TestRef[]): number => l.reduce((n, t) => n + (t.times ?? 1), 0);
+  if (sum(s.failed) >= total || s.failed.some((t) => t.times !== undefined)) return s;
+  if (results) {
+    const rebuilt = dedupeByTitle(results.failed);
+    const has = (l: readonly TestRef[], t: TestRef): boolean => l.some((r) => r.file === t.file && r.title === t.title);
+    if (sum(rebuilt) === total && s.failed.every((t) => has(rebuilt, t))) {
+      const timesOf = (t: TestRef): number | undefined => rebuilt.find((r) => r.file === t.file && r.title === t.title)?.times;
+      const withTimes = (l: readonly TestRef[]): TestRef[] => l.map((t) => { const n = timesOf(t); return n ? { ...t, times: n } : t; });
+      return { ...s, failed: [...withTimes(s.failed), ...rebuilt.filter((t) => !has(s.failed, t))], unrecorded: withTimes(s.unrecorded) };
+    }
+    return s;
+  }
+  return { ...s, collapsedRepeatsUnknown: true };
+}
+
 /** Human lines for status output and later banners. Stale or not-run only warn (owner decision). */
 export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touchedSince?: TouchedSince): string[] {
   if (!s) return ['nightly e2e: no status recorded (not-run); run `pnpm nightly:submit` or install the schedule (`pnpm nightly:install`)'];
@@ -300,7 +328,8 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
     const total = s.counts?.failed ?? listed;
     const known = s.failed.filter((t) => !s.unrecorded.some((u) => u.file === t.file && u.title === t.title)).reduce((n, t) => n + (t.times ?? 1), 0);
     out.push(`nightly e2e: RED at ${short} (${ageText(s, nowMs)}): ${String(total)} failed in ${String(s.failed.length)} listed specs, ${String(total - known)} not recorded as known-red`);
-    if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
+    if (total !== listed && s.collapsedRepeatsUnknown) out.push(`  counts include collapsed repeats from an older status (${String(total)} counted, ${String(listed)} listed); run nightly:collect`);
+    else if (total !== listed) out.push(`  WARNING: ${String(total)} failures counted but ${String(listed)} listed; the list is incomplete`);
     for (const t of s.failed) {
       const unrec = s.unrecorded.some((u) => u.file === t.file && u.title === t.title);
       const since = unrec ? touchedSince?.(t.file) : undefined;
