@@ -1,5 +1,6 @@
 /**
- * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] [--locks]`
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--wait]] [--force] [--locks]`
+ * `--claim --wait`: on exit 19 (launch pacing) sleeps until the printed retry time (cap 6 min in total, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
@@ -19,6 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { coordDir, nightlyLine, parseReady, readCoord } from './coord-state';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
+import { claimWithWait } from './pool-claim-wait';
 import { lockRootFor } from './merge-queue-pure';
 import { allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasBlockedBy, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog } from './pool-check-next';
 
@@ -277,11 +279,11 @@ const readInTree = (rel: string): string | undefined => (existsSync(rel) ? readF
 /** Idea text from main, else the claiming worktree's own branch, else its working tree (a new idea filed on the builder's branch counts). */
 const readIdea = firstReader(readOnMain, readOnHead, readInTree);
 
-export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; force: boolean; filesGiven?: boolean }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; force: boolean; filesGiven?: boolean }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, force: false, filesGiven: false };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: false, force: false, filesGiven: false };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -291,12 +293,13 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else if (a === '--probe') o.probes = list(argv[++i]);
     else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
+    else if (a === '--wait') o.wait = true;
     else if (a === '--force') o.force = true;
     else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !/^[\w.-]+$/.test(slug)) return undefined;
-  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, force: o.force, filesGiven: o.filesGiven };
+  return { simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, force: o.force, filesGiven: o.filesGiven };
 }
 
 const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
@@ -378,7 +381,7 @@ function main(): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--wait]] [--force] | --locks | --release <slug> | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const bv = p.claim && !p.force ? batteryVerdict(batteryPct()) : undefined;
@@ -398,10 +401,15 @@ function main(): number {
     : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
-  const lock = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
-  const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
-  if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
-  if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
+  const decide = (): { code: number; busy?: string } => {
+    const lock = done ? { code: EXIT_DONE, busy: undefined } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+    const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
+    if (v.code === 0 && p.claim) writeClaims(root, p.brief, process.cwd(), Date.now());
+    return v;
+  };
+  const sleep = (ms: number): void => { console.error(`launch pacing: waiting ${String(Math.round(ms / 1000))} s before retrying the claim`); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+  const v = p.claim && p.wait ? claimWithWait(decide, sleep, EXIT_PACING) : decide();
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
