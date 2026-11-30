@@ -24,6 +24,14 @@ describe('scout:check wiring', () => {
   });
 });
 
+describe('planner prompt', () => {
+  it('tells planners to run pool:check on each slug and drop exit 10', () => {
+    const t = readFileSync('.claude/agents/small-planner.md', 'utf8');
+    expect(t).toContain('run `pnpm pool:check <slug>` on every proposed slug');
+    expect(t).toContain('drop any that exits 10');
+  });
+});
+
 describe('classedCandidates tolerance', () => {
   it('does not throw when an idea file vanishes between listing and reading', () => {
     const top = mkdtempSync(join(tmpdir(), 'pool-enoent-'));
