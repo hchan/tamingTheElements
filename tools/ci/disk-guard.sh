@@ -270,7 +270,8 @@ tier3() {
       while read -r s; do rmpath "$s"; done
   done
   for a in test-results playwright-report blob-report; do [ -e "$REPO/$a" ] && rmpath "$REPO/$a"; done
-  find "$REPO/.scratch" -mindepth 1 -maxdepth 1 -mtime +3 ! -name nightly-wt ! -name '*.md' 2>/dev/null |
+  # nightly-wt and the nightly:fix worktrees (reused for days, so their top-level mtime stays old) are never "stale": removing one leaves a dangling worktree record and breaks the next fix prep
+  find "$REPO/.scratch" -mindepth 1 -maxdepth 1 -mtime +3 ! -name nightly-wt ! -name nightly-fix-wt ! -name nightly-fix-merge ! -name '*.md' 2>/dev/null |
     while read -r s; do rmpath "$s"; done
 }
 if tier_due 3 "$T3"; then run_body tier3; fi
