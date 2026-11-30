@@ -20,6 +20,8 @@ export interface PauseDialogOptions {
   readonly onPause?: () => void;
   /** Local fights: adds a "Restart" button that starts the same fight again. */
   readonly onRestart?: () => void;
+  /** Local fights: adds a "Give up" button that ends the match as a loss (the results screen follows, unlike Quit to menu). */
+  readonly onConcede?: () => void;
   /** Where the dialog is mounted; defaults to `document.body`. */
   readonly host?: HTMLElement;
 }
@@ -70,6 +72,7 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
   exit.textContent = 'Quit to menu';
   box.append(title, hint, resume);
   if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
+  if (opts.onConcede) box.append(menuButton('pauseGiveUp', 'Give up', opts.onConcede));
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);

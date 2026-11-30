@@ -82,6 +82,7 @@ function createPause(ctx: ArenaInputContext): PauseDialog {
     // A shared online match cannot be paused by one side: no Escape pause, no button.
     ...(ctx.online ? {} : { onPause: () => { ctx.togglePause(); } }),
     ...(launch.onRestart ? { onRestart: launch.onRestart } : {}),
+    ...(launch.onConcede ? { onConcede: launch.onConcede } : {}),
     ...(tester ? { onTester: tester.openPanel } : {}),
   });
 }

@@ -66,6 +66,8 @@ export interface ArenaLaunch {
   readonly onEnd?: (end: MatchEnd) => void;
   /** Local fights: the pause menu's Restart starts the same fight again (absent: no Restart button). */
   readonly onRestart?: () => void;
+  /** Local and AI fights: the pause menu's Give up ends the match as a loss for Player 1 (absent: no button). */
+  readonly onConcede?: () => void;
   /** Records the final command pair of every tick (only present when recording is enabled). */
   readonly recorder?: PlaytestRecorder;
   readonly playback?: ArenaPlayback;
