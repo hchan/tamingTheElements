@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { titleForChapter, titleForRating } from './titles';
+import { titleForChapter, titleForRating, titleForTourClears } from './titles';
+
+describe('titleForTourClears', () => {
+  it('has no title without clears', () => {
+    expect([0, -1, NaN, Infinity].map(titleForTourClears)).toEqual([null, null, null, null]);
+  });
+  it('steps up at 1, 3 and 10 clears', () => {
+    expect([1, 2, 3, 9, 10, 50].map(titleForTourClears)).toEqual([
+      'Tour Finisher', 'Tour Finisher', 'Tour Veteran', 'Tour Veteran', 'Tour Legend', 'Tour Legend',
+    ]);
+  });
+});
 
 describe('titleForChapter', () => {
   it.each([0, -1, NaN, Infinity, -Infinity, 0.5])('returns null for %s', (c) => {

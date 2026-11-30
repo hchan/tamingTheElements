@@ -26,6 +26,21 @@ const RATING_STEPS: ReadonlyArray<readonly [number, string]> = [
   [1900, 'Elemental Master'],
 ];
 
+/** Tour clears needed for each tour title, lowest first. */
+const CLEAR_STEPS: ReadonlyArray<readonly [number, string]> = [
+  [1, 'Tour Finisher'],
+  [3, 'Tour Veteran'],
+  [10, 'Tour Legend'],
+];
+
+/** Title for the saved World Tour clear count; null with no clears (or for non-finite input). */
+export function titleForTourClears(clears: number): string | null {
+  if (!Number.isFinite(clears)) return null;
+  let title: string | null = null;
+  for (const [min, name] of CLEAR_STEPS) if (clears >= min) title = name;
+  return title;
+}
+
 /** Title for a ladder rating; null at or below the starting rating (or for non-finite input). */
 export function titleForRating(rating: number): string | null {
   if (!Number.isFinite(rating)) return null;
