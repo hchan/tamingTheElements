@@ -11,7 +11,7 @@ export interface GrabFields {
 export function grabTip(def: GrabFields): string {
   if (def.grab !== true) return '';
   const px = def.grabThrowPx ?? 0;
-  return px > 0 ? `Grab: beats Guard, throws the foe ${String(Math.round(px))} px` : 'Grab: beats Guard';
+  return Number.isFinite(px) && px > 0 ? `Grab: beats Guard, throws the foe ${String(Math.round(px))} px` : 'Grab: beats Guard';
 }
 
 /** The text to show under a slot's description: the description, then the grab line when there is one. */
