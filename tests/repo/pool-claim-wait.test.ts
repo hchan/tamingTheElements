@@ -9,6 +9,15 @@ describe('pool-claim-wait', () => {
     expect(parseArgs(['x', '--claim', '--no-wait'])?.wait).toBe(false);
     expect(parseArgs(['x', '--no-wait', '--claim'])?.wait).toBe(false);
   });
+  it('--files/--shared take a comma list or space-separated values', () => {
+    expect(parseArgs(['x', '--files', 'a,b'])?.brief.files).toEqual(['a', 'b']);
+    const p = parseArgs(['x', '--files', 'a', 'b', '--sim', 'no', '--shared', 'c', 'd', '--claim']);
+    expect(p?.brief.files).toEqual(['a', 'b']);
+    expect(p?.brief.shared).toEqual(['c', 'd']);
+    expect(p?.simNo).toBe(true);
+    expect(p?.claim).toBe(true);
+    expect(parseArgs(['x', '--bogus'])).toBeUndefined();
+  });
   it('parses the retry minutes', () => {
     expect(retryDelayMs('launch pacing: another claim is only 1 min old, retry in 4 min')).toBe(240_000);
     expect(retryDelayMs('retry in 0 min')).toBe(60_000);
