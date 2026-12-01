@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 # Nightly red at e580ded is resolved on current main (full-gate-on-merged-main-sanity)
@@ -25,3 +25,6 @@ Source: `pnpm nightly:status` at 2026-11-30: precheck `gate:commit` at e580ded F
 
 - DONE slice: identify failing tests and confirm green on current main.
 - OPEN slice: audit tests/repo/pc-snapshot.test.ts for any path that can run `git push` against the real origin.
+- DONE slice (2026-11-30 audit): the only `git push` in tests/repo/pc-snapshot.test.ts is line 29, run with `cwd` = a
+  fixture clone of a fixture bare `origin.git` under `.scratch/snap-*`, with `cleanGitEnv` scrubbing inherited GIT_*
+  variables. No path reaches the real origin; no code change needed. The stderr line was the fixture's own push.
