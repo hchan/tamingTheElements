@@ -46,3 +46,7 @@ Kept in e2e on purpose: first-run-hint (all remaining specs need the real arena,
 ## Slice 5 (e2e dupes, 2026-12-01)
 
 Done (test-pyramid-e2e-dupes-1201): deleted four e2e duplicates (idle-aura flash budget, tester-mode never persisted, first-run-hint super cut-in, stage-hazards warning pulse), each covering unit/dom test shown red by a break-and-revert; floors lowered in `e2e-raw-waits.json`. No tools/ci edits were needed: nothing under tools/ names these tests (this also settles the super-cut-in note in slice 4).
+
+## Slice 6b (pyramid-s6b, 2026-12-01, specs n-z)
+
+Done: deleted `weather-d5-help.spec.ts` (Help Sky lesson text; now `help.dom.test.ts` renders the screen and checks the `.helpSteps` Sky item, red when the text said WEATHER badge) and `versus-panel-collapse.spec.ts` (hero panel hidden until a pick; covered by `arcade-versus-panel.dom.test.ts`, red when `roster-view.ts` stopped hiding the panel). Both reverted after the break. Removed their entries from `e2e-durations.json`, `test-tiers.json`, `touched-specs.json`, and the weather-d5-help record from `known-red.json`; neither spec was pinned in `e2e-raw-waits.json`. Kept: pause-menu (`@smoke`), round-end-panel and tag-busy-line (need the real arena).
