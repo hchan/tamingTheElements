@@ -17,3 +17,5 @@ Next: rerun just these specs alone through the router; if they pass alone, raise
 - Fix: `test.setTimeout(180_000)` on those ten tests (8 spec files, no config change, same pattern as callout-pop-lanes). `gate:commit` green (349 s, TTE_CPU_LOAD_WAIT=1).
 - NOT verified in a browser: the PC was down (pc:probe "PC down (timeout)", router exit 94, `e2e ran on: nowhere`). Kept as an idea: rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot, cc-fx via the router when the PC is up, then `idea:move` to done.
 - Not touched: status-ring 7.4 m, ambient-weather 7.1 m, roster24-shot 6.6 m (slow but within their budgets).
+
+- OPEN slice: rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot and cc-fx through the router once the PC is up (not verified in a browser), then idea:move to done.
