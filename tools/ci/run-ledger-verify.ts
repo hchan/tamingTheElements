@@ -8,8 +8,9 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { foldRuns, nightlyHistory, readRuns, type FoldedRun } from './run-ledger';
+import { verifyFiles } from './run-ledger-verify-files';
 
-export interface Mismatch { source: string; runId: string; problem: string }
+export interface Mismatch { source: string; runId: string; problem: string; line?: string }
 
 function jsonl(path: string): Record<string, unknown>[] {
   if (!existsSync(path)) return [];
@@ -27,9 +28,9 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const sha7 = (s: string): string => s.slice(0, 7);
 
 /** Mismatches between the ledger and the old files for old rows at or after `since` (ISO; default: the first ledger row). */
-export function verify(dir: string, since?: string): { status: 'empty' | 'ok'; since: string; mismatches: Mismatch[] } {
+export function verify(dir: string, since?: string): { status: 'empty' | 'ok'; since: string; mismatches: Mismatch[]; skips: string[] } {
   const rows = readRuns(dir, { months: 2 });
-  if (rows.length === 0) return { status: 'empty', since: '', mismatches: [] };
+  if (rows.length === 0) return { status: 'empty', since: '', mismatches: [], skips: [] };
   const from = since ?? rows.map((r) => r.startedAt).sort()[0] ?? '';
   const runs = foldRuns(rows);
   const byId = new Map(runs.map((r) => [r.runId, r]));
@@ -51,7 +52,9 @@ export function verify(dir: string, since?: string): { status: 'empty' | 'ok'; s
     else if (l.state !== str(o.state)) out.push({ source: 'nightly-history', runId: id, problem: `state ${str(o.state)} != ledger ${str(l.state)}` });
     else if (l.sha !== str(o.sha)) out.push({ source: 'nightly-history', runId: id, problem: `sha ${sha7(str(o.sha))} != ledger ${sha7(str(l.sha))}` });
   }
-  return { status: 'ok', since: from, mismatches: out };
+  const files = verifyFiles(dir, runs, from);
+  for (const line of files.mismatches) out.push({ source: 'files', runId: '', problem: '', line });
+  return { status: 'ok', since: from, mismatches: out, skips: files.skips };
 }
 
 const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
@@ -86,7 +89,8 @@ export function main(cmd: string, argv: readonly string[], dir: string, print: (
   if (argv.includes('--json')) print(JSON.stringify(r));
   else if (r.status === 'empty') print('runs:verify: run ledger missing or empty');
   else {
-    for (const m of r.mismatches) print(`MISMATCH ${m.source} ${m.runId}: ${m.problem}`);
+    for (const s of r.skips) print(`SKIP ${s}`);
+    for (const m of r.mismatches) print(m.line ?? `MISMATCH ${m.source} ${m.runId}: ${m.problem}`);
     print(`runs:verify: ${String(r.mismatches.length)} mismatch(es) since ${r.since}`);
   }
   return r.status === 'empty' ? 2 : r.mismatches.length > 0 ? 1 : 0;
