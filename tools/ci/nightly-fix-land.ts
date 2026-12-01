@@ -19,7 +19,7 @@ import { dispatchPages, type PushDeps } from './nightly-push';
 import { pushLeaseDirFor, pushToMainSync, type PusherDeps } from './pusher';
 
 /** `sleepSync` is the lease-wait seam (default: a blocking sleep). */
-export type LandDeps = PushDeps & { sleepSync?: (ms: number) => void; pid?: number; pidAlive?: (pid: number) => boolean };
+export type LandDeps = PushDeps & { localOffsetMin?: () => number; sleepSync?: (ms: number) => void; pid?: number; pidAlive?: (pid: number) => boolean };
 
 /** State files whose presence means another git operation owns the checkout. */
 export const OPERATION_PATHS: readonly string[] = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply', 'sequencer', 'index.lock'];
@@ -159,7 +159,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   const hidden = lsv.stdout.split('\n').filter((l) => /^[a-zS] /.test(l));
   const o = readMain();
   const base = {
-    msLeft: deadlineFor(new Date(startMs)).getTime() - d.now().getTime(),
+    msLeft: deadlineFor(new Date(startMs), d.localOffsetMin?.() ?? 0).getTime() - d.now().getTime(),
     mainCheckedOutHere: blocks.length === 1 && wtPath !== '' && real(wtPath) === real(d.repo),
     headIsMain: headIsMain(),
     trackedClean: tracked() && lsv.code === 0 && hidden.length === 0,
@@ -170,7 +170,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
     forbidden: [] as string[],
     noEnvOverride: true,
   };
-  const early = deadlineReached(startMs, d.now()) ? ['hard stop reached before integrating into main'] : [];
+  const early = deadlineReached(startMs, d.now(), d.localOffsetMin?.() ?? 0) ? ['hard stop reached before integrating into main'] : [];
   const first = [...early, ...integrationRefusals(base)];
   if (first.length || o === '') return refused(first.length ? first : ['main ref unreadable'], o);
   if (isAnc(M, o)) return { how: 'already', refusals: [], main: o, postFailures: [], changed: [] };
@@ -187,7 +187,7 @@ function integrateMainLocked(d: LandDeps, M: string, tested: string, date: strin
   const ff = isAnc(o, M);
   const flags = ['--no-autostash', '--no-overwrite-ignore'];
   const mergeArgs = ff ? ['merge', '--ff-only', ...flags, M] : ['merge', '--no-ff', ...flags, '--no-edit', '-m', mergeSubject(`nightly fixes ${date}`), M];
-  const mg = d.run('git', ['--no-optional-locks', ...mergeArgs], d.repo, d.env, capTimeout(MERGE_TIMEOUT_MS, startMs, d.now()));
+  const mg = d.run('git', ['--no-optional-locks', ...mergeArgs], d.repo, d.env, capTimeout(MERGE_TIMEOUT_MS, startMs, d.now(), d.localOffsetMin?.() ?? 0));
   if (mg.code !== 0) {
     const { clean, extras, now } = mergeFailureDetail(d, g, out, readMain, tracked, mg, M, o);
     return refused([`git merge failed: ${clean.slice(0, 200)}`, ...extras], now);
@@ -215,7 +215,7 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
   const g = (...a: string[]): { code: number; stdout: string } => d.run('git', a, d.repo, d.env);
   const netEnv = { ...d.env, GIT_TERMINAL_PROMPT: '0' };
   const done = (pushed: boolean, already: boolean, blockers: string[], dispatched = false): PushResult => ({ pushed, alreadyOnOrigin: already, blockers, dispatched });
-  const cheap = { ...greens, noEnvOverride: !envBlocked(d.env), beforeDeadline: !deadlineReached(startMs, d.now()) };
+  const cheap = { ...greens, noEnvOverride: !envBlocked(d.env), beforeDeadline: !deadlineReached(startMs, d.now(), d.localOffsetMin?.() ?? 0) };
   if (!HEX.test(M)) return done(false, false, landBlockers({ ...cheap, shaIsHex: false, integrated: false, originIsAncestor: false, hasCommits: false }));
   // Everything that needs no network first, so a refused night never touches it. Origin checks happen inside the pusher, after its fetch.
   const early = landBlockers({ ...cheap, shaIsHex: true, integrated: g('merge-base', '--is-ancestor', M, MAIN_REF).code === 0, originIsAncestor: true, hasCommits: true });
@@ -227,13 +227,13 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
     repo: d.repo,
     leaseDir,
     evidencePath: defaultEvidencePath(common !== '' ? common : join(d.repo, '.git')),
-    run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(NET_TIMEOUT_MS, startMs, d.now())),
+    run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(NET_TIMEOUT_MS, startMs, d.now(), d.localOffsetMin?.() ?? 0)),
     now: () => d.now().getTime(),
     sleep: () => Promise.resolve(),
     sleepSync: d.sleepSync,
     pid: d.pid,
     pidAlive: d.pidAlive,
-    hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()),
+    hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs), d.localOffsetMin?.() ?? 0).getTime()),
     out: d.out,
   };
   const o = pushToMainSync(pd, M, 'nightly fix loop');
@@ -242,7 +242,7 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
   // Same convention as pushCleanNight: M on origin/main counts as pushed (nothing to dispatch).
   if (o.kind === 'already-on-origin') return done(true, true, []);
   if (o.kind === 'push-failed') {
-    d.run('git', ['fetch', 'origin', 'main'], d.repo, netEnv, capTimeout(NET_TIMEOUT_MS, startMs, d.now()));
+    d.run('git', ['fetch', 'origin', 'main'], d.repo, netEnv, capTimeout(NET_TIMEOUT_MS, startMs, d.now(), d.localOffsetMin?.() ?? 0));
     if (g('merge-base', '--is-ancestor', M, ORIGIN_MAIN_REF).code === 0) return done(true, true, []);
   }
   return done(false, false, [o.reason]);

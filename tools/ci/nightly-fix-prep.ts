@@ -86,8 +86,9 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const failures = extractFailures(json, dedupeRefs(st.unrecorded));
   const fixWt = resolve(d.repo, FIX_WT);
   const mergeWt = resolve(d.repo, MERGE_WT);
+  const off = d.localOffsetMin?.() ?? 0;
   const startMs = opts.startMs ?? d.now().getTime();
-  const stamp = localDay(new Date(startMs)); // local date of the night (branch names and spend key)
+  const stamp = localDay(new Date(startMs), off); // local date of the night (branch names and spend key)
   const branch = `nightly-fix/${stamp}`;
   life.branch = branch;
   keptName = `nightly-fix-kept/${stamp}`;
@@ -101,7 +102,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (dry) {
     printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
     // Cheap auth probe (same call as the real preflight, cwd = repo); prints no output of claude, so no credentials can leak.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now()));
+    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
     d.out(preflightBlocker(pf) === '' ? 'auth: ok\n' : 'auth: FAILED (re-authenticate claude)\n');
     return 0;
   }
@@ -150,10 +151,10 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
       add = retry.code === 0 ? retry : { ...add, stderr: `${add.stderr}\n${retry.stderr}`, stdout: `${add.stdout}\n${retry.stdout}` };
     }
     if (add.code !== 0) return stepWhy('git worktree add', add);
-    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
+    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off));
     if (inst.code !== 0 && !inst.timedOut) {
       rmSync(join(wt, 'node_modules'), { recursive: true, force: true }); // a half-written tree (ENOSPC, killed install) of a reused worktree would fail every later night: retry from a clean one
-      inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+      inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off)); // one retry
     }
     return inst.code === 0 ? '' : stepWhy('pnpm install', inst);
   };
@@ -176,7 +177,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
   rmSync(retryJson, { force: true });
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
-  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
+  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
   let retry: RetryOutcome;
   if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
   else {

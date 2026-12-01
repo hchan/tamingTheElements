@@ -23,6 +23,8 @@ import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightl
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin } from './pc-gate-logic';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
@@ -97,7 +99,7 @@ function collectWithRetry(d: FixDeps, start: Date): void {
     collect(d);
     const now = readStatus(d.statusDir);
     // Only a collect that really attached (the status was pending) can be retried; a not-run status from a failed submit has no job to wait for.
-    if (prev?.state !== 'pending' || !prev.rawId || !retryAllowed(now, start, d.now())) return;
+    if (prev?.state !== 'pending' || !prev.rawId || !retryAllowed(now, start, d.now(), d.localOffsetMin?.() ?? 0)) return;
     writeFileSync(statusPath(d.statusDir), `${JSON.stringify(pendingStatus(prev.sha, prev.rawId, prev.startedAt), null, 2)}\n`);
     d.out(`nightly:fix: the full run is not finished (${now?.reason ?? 'pending'}); retrying in ${String(RETRY_WAIT_MS / 60_000)} min (until 04:30)\n`);
     d.sleep(RETRY_WAIT_MS);
@@ -193,7 +195,7 @@ export function realDeps(): FixDeps {
   };
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  return { env: process.env, repo, statusDir: join(common, 'tte-gate'), now: () => new Date(), run, sleep, out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
+  return { env: process.env, repo, statusDir: join(common, 'tte-gate'), now: () => new Date(), localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()), run, sleep, out: (s) => process.stdout.write(s), err: (s) => process.stderr.write(s) };
 }
 
 if (process.argv[1]?.endsWith('nightly-fix.ts')) {
