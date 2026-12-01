@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -44,6 +44,42 @@ describe('runs:verify and runs:tail', () => {
     const r = run('verify', [], fixture('red'));
     expect(r.code).toBe(1);
     expect(r.out.join('\n')).toContain('g1');
+  });
+  describe('old status files', () => {
+    const OTHER = 'b'.repeat(40);
+    const T = '2026-12-01T03:00:00.000Z';
+    /** fixture() plus push and fix ledger rows and (optionally) matching old files. */
+    function withStatus(pushSha = SHA, fix = true): string {
+      const d = fixture();
+      const row = (kind: string, runId: string, verdict: string): object => ({ v: 1, runId, event: 'end', kind, machine: 'mac', sha: SHA, startedAt: T, endedAt: T, verdict, pushed: true });
+      appendFileSync(join(d, 'runs.jsonl'), lines([row('push', 'p1', 'green'), row('fix', 'f1', 'fixed')]));
+      writeFileSync(join(d, 'pc-gate-history.jsonl'), lines([{ state: 'pass', sha: SHA, jobId: 'g1', updatedAt: '2026-12-01T01:05:00.000Z' }]));
+      writeFileSync(join(d, 'nightly-push-status.json'), JSON.stringify({ verdict: 'green', sha: pushSha, pushed: true, finishedAt: T }));
+      if (fix) writeFileSync(join(d, 'nightly-fix-status.json'), JSON.stringify({ state: 'fixed', sha: SHA, pushed: true, finishedAt: T }));
+      return d;
+    }
+    it('exits 0 when the old files match the ledger', () => {
+      const r = run('verify', [], withStatus());
+      expect(r.out.join('\n')).not.toContain('ledger=');
+      expect(r.code).toBe(0);
+    });
+    it('exits 1 with a line when the push status has another sha', () => {
+      const r = run('verify', [], withStatus(OTHER));
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('nightly-push-status.json: sha ledger=aaaaaaa file=bbbbbbb');
+    });
+    it('exits 1 when a gate history row disagrees', () => {
+      const d = withStatus();
+      writeFileSync(join(d, 'pc-gate-history.jsonl'), lines([{ state: 'red', sha: SHA, jobId: 'g1', updatedAt: '2026-12-01T01:05:00.000Z' }]));
+      const r = run('verify', [], d);
+      expect(r.code).toBe(1);
+      expect(r.out).toContain('pc-gate-history.jsonl: g1 state ledger=pass file=red');
+    });
+    it('skips a missing fix status and still exits 0', () => {
+      const r = run('verify', [], withStatus(SHA, false));
+      expect(r.code).toBe(0);
+      expect(r.out).toContain('SKIP nightly-fix-status.json: missing, skipped');
+    });
   });
   it('exits 2 when the ledger is empty or missing', () => {
     const d = join(scratch, 'empty');
