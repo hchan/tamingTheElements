@@ -1,0 +1,24 @@
+---
+status: idea
+added: 2026-11-30
+size: S
+sim: no
+---
+# PC gate: red becomes a ready-to-launch fix brief
+
+Parent: [hourly-pc-gate-and-e2e-comms](hourly-pc-gate-and-e2e-comms.md).
+
+## Goal
+When the PC gate goes red, write a fix brief to a file the coordinator reads (for example `~/claudetmp/pc-gate-red-brief.md`, path from one constant). The brief holds: failing specs/files with file:line, run sha, log path, suspect commit range (last green sha..red sha, `git log --oneline`), and the instruction to re-run the same failing specs plus `gate:commit` on merged main (CLAUDE.md "Fix means verified on main", cap 3 rounds). After a fix merges, force an immediate re-gate: the next tick submits even inside the hourly gap (red state already bypasses the gap; the merged sha must not be swallowed by the unchanged-sha skip while a brief is open). The brief is removed when the gate turns green.
+
+## Files
+tools/ci/pc-gate.ts, tools/ci/pc-gate-red-brief.ts (new, pure builder of the brief text from status plus git range), tests/repo/pc-gate-red-brief.test.ts (new)
+
+## Test that fails without the change
+A red status fixture yields a brief containing the specs with file:line, both shas, the log path and the verify-on-main instruction; a merge after red makes decide() return 'run' even 5 min after the last submit; a green status removes the brief.
+
+## Acceptance
+Tests pass; pc-gate-cadence, pc-gate-behind-main, pc-gate-supersede still green. No package.json, docs/REPO-MAP.md or src/core/index.ts edit; no sim claim.
+
+## Dependency order
+After e2e-result-contract (failure data shape) and pc-gate-freeze-first-red (same pc-gate files, serial).
