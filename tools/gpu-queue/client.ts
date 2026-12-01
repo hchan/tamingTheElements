@@ -109,10 +109,25 @@ export type RawLane = 'cpu-short' | 'cpu-full' | 'cpu-unit';
 export function effectiveLane(lane: RawLane, caps: unknown): RawLane {
   return lane === 'cpu-unit' && !(Array.isArray(caps) && caps.includes('raw-lane-unit')) ? 'cpu-short' : lane;
 }
+export type RawPriority = 'normal' | 'high' | 'top';
+/**
+ * Where and how a raw job is queued for the server's caps. `top` (pc-gate, owner 2026-12-01) is queued ahead of every waiting job whatever
+ * its age (cap `raw-priority-top`); an older server only knows `high` (ahead of young normal jobs); a server with neither would leave it
+ * FIFO behind builder jobs, so it goes to `cpu-full`, which builders never use. Pure.
+ */
+export function submitPlan(lane: RawLane, priority: RawPriority, caps: unknown): { lane: RawLane; flags: string[] } {
+  const has = (c: string): boolean => Array.isArray(caps) && caps.includes(c);
+  if (priority === 'top') {
+    if (has('raw-priority-top')) return { lane: effectiveLane(lane, caps), flags: ['--priority', 'top'] };
+    if (has('raw-priority')) return { lane: effectiveLane(lane, caps), flags: ['--priority', 'high'] };
+    return { lane: 'cpu-full', flags: [] };
+  }
+  return { lane: effectiveLane(lane, caps), flags: priority === 'high' && has('raw-priority') ? ['--priority', 'high'] : [] };
+}
 export type QueueClient = {
   caps(): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
-  submitRaw(lane: RawLane, id: string, dir: string, priority?: 'normal' | 'high'): Promise<string>;
+  submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority): Promise<string>;
   waitRaw(rawId: string): Promise<number>;
   fetchRaw(rawId: string, dest: string): Promise<void>;
   cancelRaw(rawId: string): Promise<void>;
@@ -156,11 +171,11 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       guarded(async () => {
         let more: string[] = [];
         let useLane = lane;
-        if (priority === 'high' || lane === 'cpu-unit') {
+        if (priority !== 'normal' || lane === 'cpu-unit') {
           const v = await call(c, ['version'], tokenLine(c));
-          const caps = v.code === 0 ? parseReply(v)['caps'] : [];
-          if (priority === 'high' && Array.isArray(caps) && caps.includes('raw-priority')) more = ['--priority', 'high'];
-          useLane = effectiveLane(lane, caps);
+          const plan = submitPlan(lane, priority, v.code === 0 ? parseReply(v)['caps'] : []);
+          more = plan.flags;
+          useLane = plan.lane;
         }
         const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
         const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));

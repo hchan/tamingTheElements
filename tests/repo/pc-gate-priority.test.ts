@@ -9,7 +9,7 @@ beforeEach(() => { mkdirSync(join(process.cwd(), '.scratch'), { recursive: true 
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('pc-gate queue priority', () => {
-  it('every pc-gate submit is high, the first and a resubmit after red', async () => {
+  it('every pc-gate submit is top, the first and a resubmit after red', async () => {
     const prios: (string | undefined)[] = [];
     const st: { rc?: number } = {};
     const q: GateQueue = {
@@ -23,13 +23,13 @@ describe('pc-gate queue priority', () => {
     let n = 0;
     const d: Deps = { env: {}, repo: dir, dir, now: () => new Date(2026, 10, 27, 12, 0), mainSha: () => sha, prepare: () => undefined, queue: q, optIn: () => true, newId: () => `id${String(++n)}`, out: () => undefined };
     await tick(d);
-    expect(prios).toEqual(['high']);
+    expect(prios).toEqual(['top']);
     st.rc = 1;
     sha = 'bbb2222';
     await tick(d); // collects the red, then resubmits on the new main sha
     await tick(d);
     expect(prios.length).toBeGreaterThan(1);
-    expect(prios[1]).toBe('high');
+    expect(prios[1]).toBe('top');
   });
 
   it('a builder gate submission (no gateWasRed) stays normal; TTE_PC_PRIORITY=normal opts the gate out', () => {

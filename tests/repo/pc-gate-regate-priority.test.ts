@@ -31,7 +31,7 @@ describe('pc-gate re-gate priority and resolvedBy', () => {
     writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, sha: sha('b'), state: 'red', firstRedSha: sha('a'), redSince: NOON.getTime() - 3_600_000, lastSubmitAt: NOON.getTime() - 10 * 60_000, freeze: { on: true, reason: 'red on main' } }));
     const prios: string[] = [];
     await tick(mk(sha('c'), 0, prios));
-    expect(prios).toEqual(['high']);
+    expect(prios).toEqual(['top']);
   });
   it('a green clears the open red record with resolvedBy', async () => {
     upsert(join(dir, LEDGER_FILE), redRow('r1', sha('a')));

@@ -61,7 +61,7 @@ export function abortAfter<T>(p: Promise<T>, ms: number): Promise<T> {
 export interface GateQueue {
   /** False when the PC or its job server is not usable (token missing, unreachable, too old). */
   ready(): Promise<boolean>;
-  submit(id: string, jobDir: string, priority?: 'normal' | 'high'): Promise<string>;
+  submit(id: string, jobDir: string, priority?: 'normal' | 'high' | 'top'): Promise<string>;
   /** Job exit code once final, undefined while still queued or running. Throws when the PC is unreachable. */
   poll(rawId: string): Promise<number | undefined>;
   fetch(rawId: string, dest: string): Promise<void>;

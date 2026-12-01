@@ -513,6 +513,9 @@ class RawJobs(Base):
         self.assertEqual(ctl.jump_count(q, 1000, 1800), 1)  # behind the high job, ahead of the young normal one
         self.assertEqual(ctl.jump_count(q[:1] + q[2:], 1000, 1800), 2)
         self.assertEqual(ctl.jump_count(q[:1] + q[2:], 3000, 1800), 0)  # both aged out: never starved
+        self.assertEqual(ctl.jump_count(q, 3000, 1800, top=True), 3)  # top (pc-gate) jumps aged and high jobs too
+        self.assertEqual(ctl.jump_count(q[:1] + [{"priority": "top"}] + q[2:], 3000, 1800, top=True), 1)  # but not another top
+        self.assertEqual(ctl.jump_count([{"priority": "top"}, {"priority": "normal", "created": 3000}], 3000, 1800), 1)  # high stays behind top
 
     def test_failed_switch_keeps_place_reached_and_unique_tids(self):
         for j in ("n1", "n2", "n3"):
