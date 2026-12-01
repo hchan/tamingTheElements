@@ -207,10 +207,24 @@ export function perMinute(m: MoveUsage, n: number): number {
   return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
 }
 
+/** Parse `--seeds`: a positive integer, else throw a clear error (NaN used to run zero matches silently). */
+export function parseSeeds(raw: string | undefined): number {
+  if (raw === undefined) return 4;
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  return n;
+}
+
 function main(): void {
   const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
   const ruleset: UsageRuleset = values.ruleset === 'classic' ? 'classic' : 'arcade';
-  const seeds = Number(values.seeds ?? 4);
+  let seeds: number;
+  try {
+    seeds = parseSeeds(values.seeds);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
   const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), races, moves);
