@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -18,3 +18,7 @@ Remaining: World Tour results screen title, ladder-rank titles, and the tour-cle
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: World Tour results screen title, ladder-rank titles, tour-clear persisted counter.
+
+## Progress (2026-12-01, ideas-done-sweep-1201)
+
+All slices verified shipped on main c1a1dbbbb: results title row `resultsTitleRow` and rank row `resultsRankRow` (`src/ui/screens/results-title.ts`, wired in `results.ts` line 91 and `src/game/app/online-ladder.ts`), `titleForTourClears` (`src/ui/screens/titles.ts`), persisted counter `recordTourClear` and `appendTourClearTitle` (`src/game/app/tour-clears.ts`, wired in `src/game/app/tour.ts`; dom test `tour-clears.dom.test.ts`). Moved to done.

@@ -44,7 +44,7 @@ added: 2026-11-30
 
 # World Tour clear counter and title tier
 
-Slice of [titles-on-settings-and-results](../brainstorm/titles-on-settings-and-results.md). Persist a tour-clear count (default 0 for old saves) and add a title tier for clears. Ladder-rank titles are dropped: the rating is hidden (hidden-mmr.ts).
+Slice of [titles-on-settings-and-results](titles-on-settings-and-results.md). Persist a tour-clear count (default 0 for old saves) and add a title tier for clears. Ladder-rank titles are dropped: the rating is hidden (hidden-mmr.ts).
 Files: src/game/app/tour-store.ts, src/ui/screens/titles.ts, tour-store.test.ts. Size S (M if the store needs a schema migration; check first). Sim: no.
 Test: round-trip with and without the field; title for 0, 1 and 3 clears.
 
