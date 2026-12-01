@@ -87,6 +87,14 @@ export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: reado
   };
 }
 
+/** Strict integer flag: digits only, within [min, max]. Throws a message naming the flag. */
+export function parseIntFlag(flag: string, raw: string | undefined, def: number, min: number, max: number): number {
+  if (raw === undefined) return def;
+  const n = /^\d+$/.test(raw) ? Number(raw) : Number.NaN;
+  if (!Number.isSafeInteger(n) || n < min || n > max) throw new Error(`--${flag}: expected an integer in ${String(min)}..${String(max)}, got "${raw}"`);
+  return n;
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const { values } = parseArgs({ options: { seeds: { type: 'string' }, 'team-size': { type: 'string' }, roster: { type: 'string' } } });
   if (values.roster !== undefined && values.roster !== 'released' && values.roster !== 'legacy') {
@@ -94,5 +102,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(2);
   }
   const races = values.roster === 'released' ? RELEASED_RACES : RACES;
-  console.log(JSON.stringify(measureStunLock(Number(values.seeds ?? 2), values['team-size'] === '2' ? 2 : 1, races)));
+  try {
+    const seeds = parseIntFlag('seeds', values.seeds, 2, 1, 10000);
+    console.log(JSON.stringify(measureStunLock(seeds, values['team-size'] === '2' ? 2 : 1, races)));
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
 }
