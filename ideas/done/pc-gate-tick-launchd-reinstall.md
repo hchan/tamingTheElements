@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 size: S
 sim: no
@@ -13,3 +13,6 @@ Either the job is installed and documented, or the decision to stay tick-only is
 
 ## Findings
 Coordinator kept tick-only collection for now (2026-11-30).
+
+## Result
+Decision recorded: stay tick-only (coordinator, 2026-11-30, Findings above); the reason is that tick and coord:show already collect PC-gate state, so no launchd job is reinstalled.
