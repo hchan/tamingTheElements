@@ -14,3 +14,5 @@ Evidence:
 - `tests/e2e/arcade-tag.spec.ts:49`: Tab-order list deep-equality differs in one entry (picker changed).
 
 Next: run each on current main with `pnpm e2e -- <spec>` (one router job), then update the expectation or fix the app; idle-motif needs repeat runs to tell flake from drift.
+
+Update 2026-12-01: training-panel is fixed (main already carries the 7-button expectation and the 1280x800 viewport, commits 73245e9b7 and cf24ec134; e2e-training-panel-button-count verified it). Remaining: golden-paths schemaVersion, idle-motif, arcade-tag.
