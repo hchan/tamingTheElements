@@ -20,7 +20,7 @@ export function readCandidates(): Candidate[] {
   }));
 }
 
-function parseArgs(argv: string[]): { out?: string; skip: string[] } | undefined {
+export function parseArgs(argv: string[]): { out?: string; skip: string[] } | undefined {
   const skip: string[] = [];
   let out: string | undefined;
   for (let i = 0; i < argv.length; i++) {
