@@ -1,0 +1,65 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { STEPS, tick, type Runner } from '../../tools/ci/coord-tick';
+
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
+
+const OK: Record<string, [number, string]> = {
+  [STEPS.disk]: [0, 'disk ok'],
+  [STEPS.probe]: [0, 'pc up (4060)'],
+  [STEPS.gate]: [0, 'pc-gate green abc1234'],
+  [STEPS.show]: [0, '== queue.md ==\n(empty)'],
+  [STEPS.ledger]: [0, ''],
+  [STEPS.diagnose]: [0, 'fine'],
+  [STEPS.next]: [0, '3 launchable'],
+};
+const runner =
+  (over: Record<string, [number, string]> = {}): Runner =>
+  (cmd) => {
+    const [code, out] = over[cmd] ?? OK[cmd] ?? [99, 'unknown step ' + cmd];
+    return { code, out };
+  };
+const deps = (over?: Record<string, [number, string]>) => ({
+  run: runner(over),
+  load1: () => 4.2,
+  mergesSinceLastTick: () => 2,
+});
+
+describe('coord:tick summary', () => {
+  it('prints at most 5 lines naming each field when all green', () => {
+    const lines = tick(deps());
+    expect(lines).toHaveLength(5);
+    const text = lines.join('\n');
+    for (const f of ['load1 4.2', 'pc: pc up', 'pc-gate: pc-gate green', 'merges since last tick: 2', 'nightly:diagnose exit 0', 'launchable']) {
+      expect(text).toContain(f);
+    }
+  });
+  it('adds a detail line for a red step', () => {
+    const lines = tick(deps({ [STEPS.gate]: [1, 'boom\nsubmit failed'] }));
+    expect(lines).toHaveLength(6);
+    expect(lines[5]).toMatch(/RED pc:gate tick \(exit 1\): submit failed/);
+  });
+  it('keeps diagnose exit codes 20/21/22 visible', () => {
+    for (const code of [20, 21, 22]) {
+      const lines = tick(deps({ [STEPS.diagnose]: [code, 'night brief'] }));
+      expect(lines[3]).toContain('exit ' + String(code));
+      expect(lines.length).toBeGreaterThan(5);
+    }
+  });
+});
+
+describe('rules and prompt reference no removed script', () => {
+  for (const f of ['.claude/rules/coordinator-loop.md', '.claude/tick-prompt.md']) {
+    it(f, () => {
+      const t = read(f);
+      expect(t).not.toMatch(/\bchain/i);
+      expect(t).not.toMatch(/triage-7/i);
+    });
+  }
+  it('both point at coord:tick', () => {
+    expect(read('.claude/rules/coordinator-loop.md')).toContain('pnpm coord:tick');
+    expect(read('.claude/tick-prompt.md')).toContain('coord:tick');
+  });
+});

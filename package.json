@@ -89,6 +89,7 @@
     "pool:launch":"tsx tools/ci/pool-launch.ts",
     "pool:log": "tsx tools/ci/pool-log.ts",
     "coord:show": "tsx tools/ci/coord-state.ts",
+    "coord:tick": "tsx tools/ci/coord-tick.ts",
     "redmain:fix": "tsx tools/ci/redmain-fix.ts",
     "load:check": "tsx tools/ci/load-check.ts",
     "nightly:submit": "tsx tools/ci/nightly-e2e.ts submit",

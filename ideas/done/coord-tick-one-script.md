@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no
 size: S
@@ -18,3 +18,7 @@ Replace the prompt with one script or skill (for example `pnpm coord:tick`) that
 ## Test
 
 A tool test that feeds fake step outputs and asserts the summary is at most 5 lines and names each field; a repo test that the rules doc references no removed script (chain scripts, triage-7).
+
+## Result (2026-12-01)
+
+Built `pnpm coord:tick` (tools/ci/coord-tick.ts): runs the rule-1 steps (disk guard, pc:probe, pc:gate tick, coord:show, ledger unseen --ack, nightly:diagnose, pool:check --next) and prints 5 lines (load, PC and PC-gate, merges since last tick, diagnose verdict with exit 20/21/22, launchable). Red steps and diagnose actions add detail lines. Rule 1 and tick-prompt.md point at it; neither contained chain or triage-7 text at build time, a repo test now pins that. "Finished builders" is not in the summary (ListAgents stays a separate step).
