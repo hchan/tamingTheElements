@@ -29,6 +29,8 @@ export const EXIT_THREW = 15;
 export const EXIT_MERGED_PREEXISTING_RED = 16;
 /** Refused before any merge: the main checkout has uncommitted tracked changes (a reset or merge would destroy them). */
 export const EXIT_DIRTY_MAIN = 17;
+/** Refused before any merge: the diff adds ideas/brainstorm|in-progress/<slug>.md while ideas/done/<slug>.md exists (tests/repo/ideas-no-done-twin.test.ts would go red on main). 18 is also pool:check's battery floor, a different tool. */
+export const EXIT_DONE_TWIN = 18;
 
 export interface RcEntry { code: number; name: string; meaning: string; why?: string }
 
@@ -51,12 +53,13 @@ export const RC_TABLE: readonly RcEntry[] = [
   { code: EXIT_THREW, name: 'EXIT_THREW', meaning: 'merge threw (aborted)', why: 'merge:queue threw mid-merge and aborted it; read the error in the runner log and requeue' },
   { code: EXIT_MERGED_PREEXISTING_RED, name: 'EXIT_MERGED_PREEXISTING_RED', meaning: 'merged (pre-existing red)' },
   { code: EXIT_DIRTY_MAIN, name: 'EXIT_DIRTY_MAIN', meaning: 'main checkout dirty (refused)' },
+  { code: EXIT_DONE_TWIN, name: 'EXIT_DONE_TWIN', meaning: 'idea file duplicates an ideas/done slug (refused)', why: 'merge refused: the branch adds an idea file whose slug is already in ideas/done (delete the stub)' },
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);
 
 /**
- * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-17)
+ * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-18)
  * or the wait codes 124/125; before 2026-11-30 they were 2-6 and clashed with the runner's conflict/markers/merge-lock codes.
  */
 export const MQ_ADD_USAGE = 64;
