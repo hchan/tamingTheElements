@@ -20,6 +20,7 @@ import { diagnose, type StatusLite } from './nightly-diagnose';
 import { fix } from './nightly-fix';
 import type { FixDeps } from './nightly-fix-types';
 import { gateLogPath, pushCleanNight, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { steppedClock } from './pusher';
 import type { NightlyStatus } from './nightly-status';
 
 export type Scenario = 'clean' | 'red' | 'gate-red';
@@ -142,7 +143,7 @@ export function pcNoteProblems(ps: { pcGate?: { label?: string; freeze?: { on?: 
 
 interface Ctx { readonly clone: string; readonly statusDir: string; readonly env: Record<string, string>; readonly sim: Date; readonly pushes: string[][]; readonly stubbed: string[] }
 
-function simDeps(c: Ctx, repoRoot: string, out: string[]): FixDeps {
+function simDeps(c: Ctx, repoRoot: string, out: string[]): FixDeps & { sleepSync: (ms: number) => void } {
   const run: FixDeps['run'] = (cmd, args, cwd) => {
     const line = `${cmd} ${args.join(' ')}`;
     if (cmd === 'git' && args.includes('push')) {
@@ -162,7 +163,8 @@ function simDeps(c: Ctx, repoRoot: string, out: string[]): FixDeps {
     c.stubbed.push(line);
     return { code: 0, stdout: 'stubbed by nightly-sim', stderr: '' };
   };
-  return { env: c.env, repo: c.clone, statusDir: c.statusDir, now: () => c.sim, run, sleep: () => undefined, out: (s) => out.push(s), err: (s) => out.push(s) };
+  const clock = steppedClock(c.sim);
+  return { env: c.env, repo: c.clone, statusDir: c.statusDir, now: clock.now, sleepSync: clock.sleepSync, run, sleep: () => undefined, out: (s) => out.push(s), err: (s) => out.push(s) };
 }
 
 /** Runs the chosen stages; returns the report. Assumes `setup` ran. */

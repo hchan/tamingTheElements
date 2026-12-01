@@ -10,6 +10,7 @@
  * `pushReason` here (hook: `reasonLines`). Tests: tests/repo/nightly-push-dry.test.ts.
  */
 import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { steppedClock } from './pusher';
 import { join } from 'node:path';
 import { readStatus } from './nightly-e2e';
 import { readFixStatus, realDeps } from './nightly-fix';
@@ -88,7 +89,9 @@ export function dryPush(real: FixDeps, assumeFresh = false): number {
   sim.setHours(2, 0, 0, 0);
   // Lines from the real decision code ("pushed main", "Pages build dispatched") are indented and tagged so none reads as a real action.
   const outDry = (t: string): void => real.out(t.startsWith('DRY RUN') || t.startsWith('  reason') ? t : t.replace(/^/gm, '[job] ').replace(/\[job\] $/, ''));
-  const dry = dryDeps({ ...real, now: () => sim, out: outDry }, dryDir);
+  const clock = steppedClock(sim);
+  const pinned: FixDeps & { sleepSync: (ms: number) => void } = { ...real, now: clock.now, sleepSync: clock.sleepSync, out: outDry };
+  const dry = dryDeps(pinned, dryDir);
   const d = dry.deps;
   const start = sim.getTime();
   const st = readStatus(dryDir);

@@ -235,6 +235,8 @@ export const PUSH_NET_TIMEOUT_MS = 2 * 60_000;
 
 /** Land `sha` through `pushToMainSync` (tools/ci/pusher.ts). The lease lives in `<git common dir>/tte-locks`; without a git dir it falls back to the status dir. */
 export function pushThroughPusher(d: PushDeps, sha: string, startMs: number, why: string): PushOutcome {
+  // The hard stop also guards the lease wait itself, not only the callers' pre- and post-gate checks.
+  if (deadlineReached(startMs, d.now())) return { kind: 'blocked', reason: 'hard stop reached before taking the push lease; nothing pushed', lease: 'none' };
   const common = d.run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], d.repo, d.env);
   const dir = common.code === 0 && common.stdout.trim() !== '' ? common.stdout.trim() : d.statusDir;
   return pushToMainSync({
