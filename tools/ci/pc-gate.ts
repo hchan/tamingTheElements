@@ -238,7 +238,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   return out;
 }
 
-/** Every hourly pc-gate submission is queued `--priority high` (server: ahead of routine builder gate jobs in cpu-short, behind running jobs and jobs queued 30 min+). Only pc-gate passes this; builder jobs go through priorityFor without it. */
+/** Every pc-gate submission is queued `--priority high` (server: ahead of routine builder gate jobs in cpu-short, behind running jobs and jobs queued 30 min+). Only pc-gate passes this; builder jobs go through priorityFor without it. */
 async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high'): Promise<StoredStatus> {
   const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
