@@ -73,6 +73,27 @@ export function superTiming(caster: string, victim: string, gap: number, level =
   };
 }
 
+/** Thrown for a bad flag value; the CLI prints it and exits 2. */
+export class UsageError extends Error {}
+
+const DIGITS = /^\d+$/;
+
+/** `--level`: a digit-only integer 1..5 (the AI level range, `arcadeLevel` in run-match-agents.ts). */
+export function parseLevel(v: string): number {
+  const n = DIGITS.test(v) ? Number(v) : NaN;
+  if (!Number.isSafeInteger(n) || n < 1 || n > 5) throw new UsageError(`--level must be an integer 1..5, got "${v}"`);
+  return n;
+}
+
+/** `--gaps`: comma list of digit-only non-negative integers, no empty entries. */
+export function parseGaps(v: string): number[] {
+  const parts = v.split(',');
+  if (!parts.every((p) => DIGITS.test(p) && Number.isSafeInteger(Number(p)))) {
+    throw new UsageError(`--gaps must be comma-separated non-negative integers (e.g. 0,150,300), got "${v}"`);
+  }
+  return parts.map(Number);
+}
+
 function main(): void {
   const { values } = parseArgs({
     options: {
@@ -82,8 +103,16 @@ function main(): void {
       json: { type: 'boolean', default: false },
     },
   });
-  const gaps = values.gaps.split(',').map(Number);
-  const level = Number(values.level);
+  let gaps: number[];
+  let level: number;
+  try {
+    gaps = parseGaps(values.gaps);
+    level = parseLevel(values.level);
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    console.error(`usage error: ${e.message}`);
+    process.exit(2);
+  }
   // `--victim all`: every race as the victim, averaged per caster and gap (first = the latest first-damage frame).
   const victims = values.victim === 'all' ? RACES : [values.victim];
   const mean = (xs: readonly number[]): number => Math.round((10 * xs.reduce((a, b) => a + b, 0)) / xs.length) / 10;
