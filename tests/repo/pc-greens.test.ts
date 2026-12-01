@@ -33,7 +33,7 @@ describe('pc:greens', () => {
 
   it('lists a 10:00-14:00 gap as 4 missed daytime hours', () => {
     const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(2, new Date(2026, 11, 1, 9, 30)), row(3, new Date(2026, 11, 1, 14, 5)), row(4, new Date(2026, 11, 1, 15, 5))];
-    const rep = greensFrom(rows, [], new Date(2026, 11, 1, 16, 0));
+    const rep = greensFrom(rows, [], new Date(2026, 11, 1, 16, 0), 24, {}, false, 0); // offset 0 injected: machine-independent
     expect(rep.missedHours).toBe(4);
     expect(rep.missedSlots.map((s) => new Date(s).getHours())).toEqual([10, 11, 12, 13]);
   });

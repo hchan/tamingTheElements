@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { submitPlan } from '../../tools/gpu-queue/client';
-import { decide, EMPTY_STATUS, finish, missedSlots, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
+import { decide, EMPTY_STATUS, missedSlots, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
 import { missedLine } from '../../tools/ci/pc-gate-notify';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 
@@ -77,24 +77,12 @@ describe('tick at the next hourly slot', () => {
 });
 
 describe('missed-slot alarm', () => {
-  const st = (h: number): Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'lastVerdictAt'> => ({ sha: 'old', lastSubmitAt: at(h, 8).getTime(), lastVerdictAt: at(h, 8).getTime() });
+  const st = (h: number): Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'pendingSince'> => ({ sha: 'old', lastSubmitAt: at(h, 8).getTime(), pendingSince: null });
   it('counts consecutive missed daytime slots', () => {
     expect(missedSlots(at(13, 5), st(9), 'main1')).toBe(3); // 10, 11, 12 missed
     expect(missedSlots(at(12, 5), st(9), 'main1')).toBe(2);
     expect(missedSlots(at(11, 5), st(9), 'main1')).toBe(1);
     expect(missedSlots(at(13, 5), st(12), 'main1')).toBe(0);
-  });
-  it('submissions without a verdict still raise MISSED; a verdict clears it', () => {
-    const noVerdict = { sha: 'old', lastVerdictAt: at(9, 8).getTime(), lastSubmitAt: at(12, 8).getTime() }; // submitted every hour, never finished
-    expect(missedSlots(at(13, 5), noVerdict, 'main1')).toBe(3);
-    expect(missedSlots(at(13, 5), { ...noVerdict, lastVerdictAt: at(12, 40).getTime() }, 'main1')).toBe(0);
-  });
-  it('finish stamps lastVerdictAt on pass/red only, not on not-run', () => {
-    const now = at(12, 30);
-    const pend = { ...EMPTY_STATUS, state: 'pending' as const, sha: 's', lastVerdictAt: 5 };
-    expect(finish(pend, { sha: 's', rc: 0, now }).lastVerdictAt).toBe(now.getTime());
-    expect(finish(pend, { sha: 's', rc: 1, now, failed: ['a'] }).lastVerdictAt).toBe(now.getTime());
-    expect(finish(pend, { sha: 's', rc: 93, now }).lastVerdictAt).toBe(5);
   });
   it('nothing owed when main is already tested', () => {
     expect(missedSlots(at(13, 5), { ...st(9), sha: 'main1' }, 'main1')).toBe(0);

@@ -330,8 +330,8 @@ export function emitNotices(d: Deps, s: StoredStatus): void {
 }
 
 /**
- * Alarm (owner 2026-12-01): 2 or more consecutive daytime clock-hour slots without a pass/red verdict while main is untested writes one RED line
- * ("pc-gate MISSED N slots") to the notification queue, once per (count, last verdict). Runs before the PC-down and load early returns of
+ * Alarm (owner 2026-12-01): 2 or more consecutive daytime clock-hour slots without a submission while main is untested writes one RED line
+ * ("pc-gate MISSED N slots") to the notification queue, once per (count, last submit). Runs before the PC-down and load early returns of
  * tick so a dead PC or a loaded Mac cannot hide it. Never throws.
  */
 export function emitMissedAlarm(d: Deps): void {
@@ -342,8 +342,8 @@ export function emitMissedAlarm(d: Deps): void {
     const now = d.now();
     const main = d.mainSha();
     const n = missedSlots(now, s, main, d.localOffsetMin?.() ?? 0);
-    const line = missedLine(now, n, main, s.lastVerdictAt === undefined ? (s.lastSubmitAt ?? null) : s.lastVerdictAt);
-    const key = line ? `missed:${String(n)}:${String(s.lastVerdictAt ?? s.lastSubmitAt ?? 0)}` : null;
+    const line = missedLine(now, n, main, s.lastSubmitAt ?? null);
+    const key = line ? `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}` : null;
     if (key === (s.missedKey ?? null)) return;
     if (line) {
       mkdirSync(dirname(file), { recursive: true });
