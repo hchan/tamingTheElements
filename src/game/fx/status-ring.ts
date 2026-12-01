@@ -265,6 +265,9 @@ function slowPlateExtras(k: { px: Px; arc: Arc; add: Add; mote: Mote; t: number;
     return;
   }
   add(arc(0, TAU, 28, 0.95).slice(0, 58), -1, SLOW_PLATE.fill, 0.28, 0, true, true);
+  // Thin dark outer line so the pale plate reads on warm fire/earth floors.
+  add(arc(Math.PI, TAU, 24, 1.11), -1, SLOW_WATER.outline, 0.6, 1.5);
+  add(arc(0, Math.PI, 24, 1.11), 1, SLOW_WATER.outline, 0.7, 1.5);
   add(arc(Math.PI, TAU, 24, 1.06), -1, SLOW_PLATE.rim, 0.7, 2);
   add(arc(0, Math.PI, 24, 1.06), 1, SLOW_PLATE.rim, 0.85, 2.5);
   for (let i = 0; i < 6; i++) {
