@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { updateLaneState, type QueueStatus } from '../../tools/ci/pc-probe-queue';
 import { applyAcks, evaluate, exitCodeFor, gateMisses, isAcked, type Finding, type SloFacts, type SloTable } from '../../tools/ci/slo-logic';
 
 const table = JSON.parse(readFileSync('tools/ci/slo.json', 'utf8')) as SloTable;
@@ -79,8 +80,26 @@ describe('slo other stages', () => {
     expect(m.level).toBe('breach');
     expect(find(facts(now, { mergeLockHeldMs: 19 * 60_000 }), 'merge').level).toBe('ok');
   });
-  it('lanes stay unknown (ok) for now', () => {
+  it('lanes stay unknown (ok) without a snapshot', () => {
     expect(find(facts(now), 'lanes').cause).toMatch(/unknown/);
+  });
+  describe('lanes from two snapshots', () => {
+    const q = (queued: number, running: number): QueueStatus => ({ 'cpu-unit': { queued: Array<object>(queued).fill({}), running: Array<object>(running).fill({ owner: 'x' }) } });
+    const run = (gapMin: number, second: QueueStatus): Finding => {
+      const t0 = ms(now);
+      const s1 = updateLaneState(undefined, q(3, 0), t0);
+      const s2 = updateLaneState(s1, second, t0 + gapMin * 60_000);
+      const stuck = Object.entries(s2.lanes).map(([lane, v]) => ({ lane, sinceMs: v.sinceMs, reason: v.reason }));
+      return find(facts(now, { nowMs: t0 + gapMin * 60_000, lanes: { stuck, gatePlaceSinceMs: s2.gate?.sinceMs } }), 'lanes');
+    };
+    it('queued 3, running 0 for 25 min is a breach', () => { expect(run(25, q(3, 0)).level).toBe('breach'); });
+    it('the same for 15 min is not', () => { expect(run(15, q(3, 0)).level).toBe('ok'); });
+    it('a running job clears it', () => { expect(run(25, q(3, 1)).level).toBe('ok'); });
+    it('a gate job at place > 1 for over 30 min warns', () => {
+      const t0 = ms(now);
+      const s = updateLaneState(updateLaneState(undefined, q(0, 1), t0, 3), q(0, 1), t0 + 31 * 60_000, 3);
+      expect(find(facts(now, { nowMs: t0 + 31 * 60_000, lanes: { stuck: [], gatePlaceSinceMs: s.gate?.sinceMs } }), 'lanes').level).toBe('warn');
+    });
   });
 });
 

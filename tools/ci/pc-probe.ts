@@ -13,12 +13,12 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { LANES, type Lane, type LaneName } from './pc-job';
 import type { PcView } from './pc-decide';
 import { PID1_MIN_AGE_SEC, sshArgs, type Remote } from './pc-remote';
 import { flagFileFor, writeFlag } from './pc-flag';
-import { formatQueue, readQueue } from './pc-probe-queue';
+import { formatQueue, readQueue, recordLaneState } from './pc-probe-queue';
 import { queueClient } from '../gpu-queue/client';
 
 export type Probe = PcView & {
@@ -386,7 +386,9 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
   }
   const { key: _key, ...shown } = p;
   void _key;
-  const q = p.state === 'down' || json || env['TTE_PC_PROBE_NO_QUEUE'] ? '' : formatQueue(await readQueue(queueClient(remote, { ...env }, cwd, process.stderr)));
+  const lanes = p.state === 'down' || json || env['TTE_PC_PROBE_NO_QUEUE'] ? undefined : await readQueue(queueClient(remote, { ...env }, cwd, process.stderr));
+  recordLaneState(resolve(dirname(file), 'tte-gate'), lanes, Date.now());
+  const q = formatQueue(lanes);
   out.write(`${json ? JSON.stringify(shown) : `${formatProbe(p, hit !== undefined)}${q ? `; ${q}` : ''}`}\n`);
   return probeExit(p);
 }
