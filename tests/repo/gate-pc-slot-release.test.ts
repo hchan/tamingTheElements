@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PC_POLL_MS, runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { PC_DOWN_CHECK_MS, PC_POLL_MS, runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { SLOT_ENV, releaseCpuSlotFromEnv } from '../../tools/ci/cpu-slot-release';
 import { acquireLock, lockHolder, makeOwner } from '../../tools/ci/gate-locks';
 import type { GateQueue } from '../../tools/ci/pc-gate';
@@ -29,6 +29,30 @@ describe('gate:fast PC wait', () => {
     d.beforeWait = () => { events.push('release'); };
     expect(await runOnPc(d)).toBe(0);
     expect(events).toEqual(['submit', 'release', 'poll']);
+  });
+
+  it('releases the cpu-slot as soon as the PC is usable, before prepare and submit (they can hang on a flaky PC)', async () => {
+    const events: string[] = [];
+    const d = mk(events, [0]);
+    d.onPcUsable = () => { events.push('usable-release'); };
+    d.prepare = () => { events.push('prepare'); };
+    expect(await runOnPc(d)).toBe(0);
+    expect(events.slice(0, 3)).toEqual(['usable-release', 'prepare', 'submit']);
+  });
+
+  it('a down verdict mid-wait cancels the job and ends the wait with the not-run code, not after an hour', async () => {
+    const events: string[] = [];
+    const d = mk(events, [undefined]);
+    let t = 0;
+    d.now = () => t;
+    d.sleep = (ms) => { t += ms; events.push('sleep'); return Promise.resolve(); };
+    d.queue.cancel = () => { events.push('cancel'); return Promise.resolve(); };
+    let checks = 0;
+    d.down = () => { checks++; return Promise.resolve(checks >= 2 ? { code: 94, line: 'PC down' } : undefined); };
+    expect(await runOnPc(d)).toBe(94);
+    expect(events).toContain('cancel');
+    expect(t).toBeLessThanOrEqual(PC_DOWN_CHECK_MS * 3);
+    expect(checks).toBe(2);
   });
 
   it('polls one at a time, no poll before the interval elapses, interval is 5-15 s', async () => {
