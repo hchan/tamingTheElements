@@ -446,3 +446,8 @@ export function untestedLines(paths: readonly string[], all = false): string[] {
   if (!all && paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
   return out;
 }
+
+/** `--next` print order: candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[] }): string[] {
+  return [g.candidates, ...g.blocked, ...g.summary, ...g.rest];
+}
