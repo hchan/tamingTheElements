@@ -196,7 +196,7 @@ function paintGrain(g: Ctx2D, w: number, h: number): void {
 }
 
 /** Paints the whole band into `g` (w x h), wall at the bottom row. */
-export function paintVoidBand(g: Ctx2D, w: number, h: number): void {
+function paintVoidBand(g: Ctx2D, w: number, h: number): void {
   // Sky: transparent at the top (it melts into the backdrop under the Hud), a deep violet then a pale afterglow at the horizon.
   const sky = g.createLinearGradient(0, 0, 0, h);
   sky.addColorStop(0, 'rgba(20,12,44,0)');
@@ -279,7 +279,7 @@ function ensureTextures(scene: Phaser.Scene, w: number, h: number): boolean {
   return true;
 }
 
-export interface VoidStageProbe {
+interface VoidStageProbe {
   /** True once a void character was found and the band is mounted. */
   readonly mounted: boolean;
   readonly reduced: boolean;
@@ -289,10 +289,6 @@ export interface VoidStageProbe {
 }
 
 const probes = new WeakMap<Phaser.Scene, () => VoidStageProbe>();
-/** Test probe: undefined before the view mounts. */
-export function voidStageState(scene: Phaser.Scene): VoidStageProbe | undefined {
-  return probes.get(scene)?.();
-}
 
 export function mountVoidStage(arena: Phaser.Scene, view: RenderView, alpha: () => number, reduceMotion: () => boolean, pos: () => number = alpha): void {
   const w = arcadePlayfield().w;

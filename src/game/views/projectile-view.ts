@@ -45,7 +45,7 @@ export const MIN_BOLT_LONG_SIDE = 44;
  * View-only contrast boosts for the sprites the ability audit found weak (docs/ABILITY-AUDIT.md): a larger minimum long side, a
  * brighter and wider halo, and a halo tint that sets the art off from the arena floor. Hit boxes are untouched.
  */
-export interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
+interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
   /** Draw the halo as a dark normal-blend outline instead of an additive glow (pale sprites on bright floors, e.g. the Stick dart on the fire floor). */
   readonly dark?: boolean }
 export const SPRITE_BOOST: Readonly<Record<string, SpriteBoost>> = {
@@ -103,9 +103,9 @@ export function lookup(sprite: string): { key: string; entry: Entry } | undefine
 }
 
 /** Render clock for age-based easing: the sim tick and the interpolation fraction. `remainingMs` (optional) is the melee box's time left, for the fade-out. */
-export interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
+interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
 /** Pixels to add to a melee box's drawn position so it follows the smoothly drawn caster (drawn body minus its sim position). */
-export interface ProjectileShift { readonly dx: number; readonly dy: number }
+interface ProjectileShift { readonly dx: number; readonly dy: number }
 const TICK_MS = 20;
 
 /** One pooled projectile sprite, drawn about its centre so rotation pivots like legacy `origin("center")`. */
