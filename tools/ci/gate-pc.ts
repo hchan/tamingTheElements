@@ -8,6 +8,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { releaseCpuSlotFromEnv } from './cpu-slot-release';
 import { newId } from './e2e-route-remote';
 import { realPrepare, realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
@@ -16,6 +17,8 @@ import { redact, remoteAlias } from './redact';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export const PC_WAIT_MS = 60 * 60_000;
+/** Gap between PC status polls: one ssh at a time, none before this has elapsed (was a tight loop, about 3 ssh/s). */
+export const PC_POLL_MS = 10_000;
 
 /** Pure switch: `--pc` or env `1` always; env `auto` only above the core count. Default off. */
 export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number, remoteConfigured = false): boolean {
@@ -40,6 +43,10 @@ export interface PcDeps {
   newId: () => string;
   out: (s: string) => void;
   now?: () => number;
+  /** Waits between polls (default real timer). */
+  sleep?: (ms: number) => Promise<void>;
+  /** Called once after the job is submitted, before the wait: gate:fast releases its cpu-slot here (local CPU work is done). */
+  beforeWait?: () => void;
 }
 
 /** After a failed PC job: fetch the log and say so when the cause is infrastructure (best effort, never changes the verdict). */
@@ -94,7 +101,9 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
       rmSync(jobDir, { recursive: true, force: true });
     }
     d.out(`gate: submitted ${rawId} for ${d.sha.slice(0, 7)} (gate:commit of committed HEAD; uncommitted edits are not tested)\n`);
+    d.beforeWait?.();
     const now = d.now ?? Date.now;
+    const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const t0 = now();
     for (;;) {
       const rc = await d.queue.poll(rawId);
@@ -108,6 +117,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
         await d.queue.cancel(rawId).catch(() => undefined);
         return stop(`job over ${String(PC_WAIT_MS / 60_000)} min, cancelled`);
       }
+      await sleep(PC_POLL_MS);
     }
   } catch (e) {
     return stop(redact(e instanceof Error ? e.message : String(e)));
@@ -119,6 +129,7 @@ export function realPcDeps(repo: string, env: Env = process.env): PcDeps {
   return {
     queue: realQueue(env, repo), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
+    beforeWait: () => { releaseCpuSlotFromEnv(env); },
   };
 }
 export const repoRoot = (): string => resolve(import.meta.dirname, '../..');

@@ -18,7 +18,7 @@ function mk(o: { ready?: boolean; rc?: number | undefined; polls?: (number | und
     poll: () => Promise.resolve(polls.length > 1 ? polls.shift() : polls[0]),
     fetch: () => Promise.resolve(), cancel: () => Promise.resolve(),
   };
-  return { d: { queue, prepare: () => undefined, sha: 'abc1234def', dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines };
+  return { d: { queue, prepare: () => undefined, sha: 'abc1234def', dir, newId: () => 'u1', out: (s) => { lines.push(s); }, sleep: () => Promise.resolve() }, lines };
 }
 
 describe('gate:fast PC offload', () => {
