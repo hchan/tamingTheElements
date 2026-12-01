@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { lookup, record, type Ctx } from '../../tools/ci/gate-cache';
 import { stampDir, treeKey } from '../../tools/ci/gate-git';
-import { dedupeLoop, isFastCmd, type DedupeDeps } from '../../tools/ci/gate-fast-dedupe';
+import { INFLIGHT_POLL_MS, dedupeLoop, isFastCmd, pollMsFromEnv, type DedupeDeps } from '../../tools/ci/gate-fast-dedupe';
 
 describe('gate:fast dedupe before the cpu-slot', () => {
   let dir = '';
@@ -86,5 +86,11 @@ describe('gate:fast dedupe before the cpu-slot', () => {
     expect(readFileSync('tools/ci/cpu-slot.ts', 'utf8')).toContain('dedupeFast(');
     expect(isFastCmd(['tsx', 'tools/ci/gate-fast.ts', '--base', 'x'])).toBe(true);
     expect(isFastCmd(['tsx', 'tools/ci/gate.ts', 'commit'])).toBe(false);
+  });
+
+  it('TTE_GATE_FAST_POLL_MS falls back to the default unless digits only and > 0', () => {
+    for (const bad of ['', 'abc', '-5', '0', '1.5', ' 7', '1e3']) expect(pollMsFromEnv(bad)).toBe(INFLIGHT_POLL_MS);
+    expect(pollMsFromEnv(undefined)).toBe(INFLIGHT_POLL_MS);
+    expect(pollMsFromEnv('250')).toBe(250);
   });
 });
