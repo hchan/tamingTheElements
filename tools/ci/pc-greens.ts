@@ -130,6 +130,10 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
       try { const s = JSON.parse(l) as { sha?: unknown }; if (typeof s.sha === 'string') nightly.add(s.sha); } catch { /* skip */ }
     }
   }
+  try { // the night in flight or just picked is not in history yet
+    const cur = JSON.parse(readFileSync(join(common, 'tte-gate', 'nightly-status.json'), 'utf8')) as { sha?: unknown };
+    if (typeof cur.sha === 'string') nightly.add(cur.sha);
+  } catch { /* no status */ }
   const rep = greensFrom(rows, nightly, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },

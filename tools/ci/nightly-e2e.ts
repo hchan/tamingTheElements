@@ -17,7 +17,8 @@ import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
 import { fromNightly, fromNightlySkip } from './pc-run';
 import { chooseTarget, TARGET_ENV } from './nightly-target';
-import { LEDGER_FILE, upsert } from './pc-run-ledger';
+import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
+import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
@@ -165,6 +166,19 @@ function targetInput(d: Deps, tip: string): Parameters<typeof chooseTarget>[0] {
   const out: Parameters<typeof chooseTarget>[0] = { tip, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
   const prev = readStatus(d.statusDir);
   if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) out.prevNightSha = prev.sha;
+  try {
+    // The run ledger (the pc:greens table) first: it keeps rows the status history rotates out. Ledger rows are PC runs only (PcRun.machine is always 'pc').
+    const row = newestGreen(d.now(), readLedger(join(d.statusDir, LEDGER_FILE)));
+    if (row && SHA_RE.test(row.sha)) {
+      out.lastGreen = row.sha;
+      out.isAncestor = d.run('git', ['merge-base', '--is-ancestor', row.sha, tip], d.repo, d.env).code === 0;
+      const c = Number.parseInt(d.run('git', ['rev-list', '--count', `${row.sha}..${tip}`], d.repo, d.env).stdout.trim(), 10);
+      if (Number.isFinite(c)) out.commitsBehind = c;
+      const t = Date.parse(row.finishedAt);
+      if (Number.isFinite(t)) out.lastGreenAgeMs = d.now().getTime() - t;
+      return out;
+    }
+  } catch { /* unreadable ledger: old lookup */ }
   try {
     const st = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null; sha?: string | null; state?: string | null; updatedAt?: string };
     const g = st.lastGreenSha;
