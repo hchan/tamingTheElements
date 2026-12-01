@@ -349,3 +349,55 @@ describe('stop-agent-pool hook', () => {
     expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_FAKE_FREE_GB: '5' }).status).toBe(2);
   });
 });
+
+describe('stop-agent-pool hook: SLO gate (T5)', () => {
+  const finding = (missed: number, level: string, acked: boolean): string =>
+    JSON.stringify({ at: new Date().toISOString(), findings: [{ stage: 'push', missed: 0, level: 'ok', cause: 'fine', next: 'n', acked: false }, { stage: 'gate', missed, level, cause: 'gate late', next: 'pnpm gate:commit', acked }] }, null, 2);
+  const setup = (body: string, ageSec = 5): { root: string; env: Record<string, string> } => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const slo = join(root, 'slo');
+    mkdirSync(slo, { recursive: true });
+    const p = join(slo, 'slo-status.json');
+    writeFileSync(p, body);
+    const t = new Date(Date.now() - ageSec * 1000);
+    utimesSync(p, t, t);
+    return { root, env: { TTE_SLO_DIR: slo, TTE_HANDOFF_DIR: join(root, 'handoff'), TTE_POOL_LOAD1: '30', TTE_POOL_TARGET: '1' } };
+  };
+  const stop = '{"session_id":"s1"}';
+
+  it('unacked breach blocks at load 30; the message carries cause, next and the ack syntax', () => {
+    const { root, env } = setup(finding(2, 'breach', false));
+    const r = runFull(root, stop, env);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('gate late');
+    expect(r.stderr).toContain('pnpm gate:commit');
+    expect(r.stderr).toContain('pnpm slo:check --ack gate');
+  });
+  it('ack at missed=2 allows the stop; a status with missed 3 unacked blocks again', () => {
+    const a = setup(finding(2, 'breach', true));
+    expect(runFull(a.root, stop, a.env).status).toBe(0);
+    const b = setup(finding(3, 'escalate', false));
+    expect(runFull(b.root, stop, b.env).status).toBe(2);
+  });
+  it('a fresh ok file adds no block, a stale file (over 15 min) blocks, a missing file does not', () => {
+    const ok = JSON.stringify({ at: 'x', findings: [{ stage: 'gate', missed: 0, level: 'ok', cause: 'c', next: 'n', acked: false }] }, null, 2);
+    const a = setup(ok);
+    expect(runFull(a.root, stop, a.env).status).toBe(0);
+    const b = setup(ok, 16 * 60);
+    const r = runFull(b.root, stop, b.env);
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('older than 15 min');
+    const c = setup(ok);
+    rmSync(join(c.root, 'slo/slo-status.json'));
+    expect(runFull(c.root, stop, c.env).status).toBe(0);
+  });
+  it('an escalate finding appends one line to the handoff file, once', () => {
+    const { root, env } = setup(finding(3, 'escalate', false));
+    mkdirSync(join(root, 'handoff'), { recursive: true });
+    writeFileSync(join(root, 'handoff/h.md'), '# h\n');
+    runFull(root, stop, env);
+    runFull(root, stop, env);
+    const text = readFileSync(join(root, 'handoff/h.md'), 'utf8');
+    expect(text.match(/SLO ESCALATE gate:3/g)?.length).toBe(1);
+  });
+});

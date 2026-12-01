@@ -15,6 +15,46 @@
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
 if [ "${TTE_AGENT_POOL:-}" != 1 ] && [ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/agent-pool.on" ]; then exit 0; fi
+# SLO gate (slo:check, tools/ci/slo-check.ts): an unacked breach/escalate finding in tte-gate/slo-status.json, or a status file older than
+# 15 min while the pool is on, blocks the stop with exit 2, even at high load (owner decision). sed/grep only (10 s hook timeout).
+# Status dir: $TTE_SLO_DIR, else <git common dir>/tte-gate of the project dir. A missing file is not a block (slo:check never ran here).
+sdir="${TTE_SLO_DIR:-}"
+if [ -z "$sdir" ]; then sgc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$sgc" ] && sdir="$sgc/tte-gate"; fi
+sf="$sdir/slo-status.json"
+if [ -n "$sdir" ] && [ -f "$sf" ]; then
+  sflat=$(tr -d '\n' < "$sf" 2>/dev/null | sed 's/  */ /g; s/}, */}\
+/g')
+  smsg=""; sesc=""
+  while IFS= read -r sl; do
+    [ -n "$sl" ] || continue
+    case "$sl" in *'"acked": false'*|*'"acked":false'*) ;; *) continue;; esac
+    slv=$(printf '%s' "$sl" | sed -n 's/.*"level" *: *"\([a-z]*\)".*/\1/p')
+    case "$slv" in breach|escalate) ;; *) continue;; esac
+    sst=$(printf '%s' "$sl" | sed -n 's/.*"stage" *: *"\([^"]*\)".*/\1/p')
+    sms=$(printf '%s' "$sl" | sed -n 's/.*"missed" *: *\([0-9]*\).*/\1/p')
+    sca=$(printf '%s' "$sl" | sed -n 's/.*"cause" *: *"\(.*\)", *"next".*/\1/p')
+    snx=$(printf '%s' "$sl" | sed -n 's/.*"next" *: *"\(.*\)", *"acked".*/\1/p')
+    smsg="$smsg
+SLO $slv $sst (missed $sms): $sca. Next: $snx. Ack once handled: pnpm slo:check --ack $sst \"<what you did>\" (a higher missed count un-acks)."
+    [ "$slv" = escalate ] && sesc="$sesc $sst:$sms"
+  done <<EOF
+$sflat
+EOF
+  if [ -n "$smsg" ]; then
+    for e in $sesc; do
+      shd="${TTE_HANDOFF_DIR:-$HOME/claudetmp/handoff}"
+      shf=$(ls -t "$shd"/*.md 2>/dev/null | head -n 1)
+      [ -n "$shf" ] || { shf="$HOME/claudetmp/coordinator-handoff.md"; mkdir -p "$(dirname "$shf")" 2>/dev/null; }
+      grep -qF "SLO ESCALATE $e " "$shf" 2>/dev/null || printf '\n## SLO ESCALATE %s (%s)\nUnacked SLO escalation; Stop hook blocks until `pnpm slo:check --ack <stage> "<what you did>"`.\n' "$e" "$(date '+%Y-%m-%d %H:%M')" >> "$shf" 2>/dev/null
+    done
+    echo "SLO gate: unacked breach, ending the turn is blocked (applies at any load).$smsg" >&2
+    exit 2
+  fi
+  if [ -n "$(find "$sf" -mmin +15 2>/dev/null)" ]; then
+    echo "SLO gate: slo-status.json is older than 15 min while the pool is on. Run pnpm slo:check (fix whatever stops it from running) before ending the turn." >&2
+    exit 2
+  fi
+fi
 # Re-block while the pool is short, up to $TTE_POOL_MAX_BLOCKS (default 4) times per turn, so launching ONE builder
 # does not satisfy the hook (owner, 2026-11-28: "you made this mistake MANY times"). The counter resets once the pool is full.
 active=0
