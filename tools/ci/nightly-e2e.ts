@@ -15,7 +15,8 @@ import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
-import { fromNightly } from './pc-run';
+import { fromNightly, fromNightlySkip } from './pc-run';
+import { chooseTarget, TARGET_ENV } from './nightly-target';
 import { LEDGER_FILE, upsert } from './pc-run-ledger';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
@@ -100,17 +101,27 @@ export function submit(d: Deps): number {
   };
   const f = git('fetch', 'origin', 'main');
   if (f.code !== 0) return fail('', f.code, 'git fetch failed');
-  let sha = git('rev-parse', 'main').stdout.trim();
+  const tip = git('rev-parse', 'main').stdout.trim();
+  const target = chooseTarget(targetInput(d, tip));
+  let sha = target.sha;
+  if (target.skip) {
+    const prev = readStatus(d.statusDir);
+    d.out(`nightly: skip, ${sha.slice(0, 7)} already tested ${prev?.finishedAt.slice(0, 10) ?? '?'} (${prev?.state ?? '?'})\n`);
+    if (prev) try { upsert(join(d.statusDir, LEDGER_FILE), fromNightlySkip(prev, started)); } catch { /* the ledger is advisory */ }
+    return 0;
+  }
+  d.out(`nightly: target ${sha.slice(0, 7)} (${target.source}: ${target.reason})\n`);
   const wt = resolve(d.repo, WT_REL);
   const prep = existsSync(wt)
     ? d.run('git', ['checkout', '--detach', '--force', sha], wt, d.env)
     : git('worktree', 'add', '--detach', wt, sha);
   if (prep.code !== 0) return fail(sha, prep.code, 'could not prepare the nightly worktree');
-  if (precheck(d, wt, sha) === 'fail') {
+  // The PC gate already ran gate:commit on a last-green target: the Mac precheck is redundant for it.
+  if (target.precheck && precheck(d, wt, sha) === 'fail') {
     // A red gate on a sha main has since left (a fix merged during the 10+ min gate) is stale: retest the new tip once.
-    const tip = git('rev-parse', 'main').stdout.trim();
-    const moved = tip !== '' && tip !== sha && d.run('git', ['checkout', '--detach', '--force', tip], wt, d.env).code === 0;
-    if (moved) sha = tip;
+    const now = git('rev-parse', 'main').stdout.trim();
+    const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
+    if (moved) sha = now;
     if (!moved || precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
   }
   const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
@@ -120,6 +131,32 @@ export function submit(d: Deps): number {
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
   startWatcher(d);
   return 0;
+}
+
+/** Facts for chooseTarget: PC-gate lastGreenSha (pc-gate-status.json, read only), its age, distance and ancestry, and the previous finished night's sha. A failed lookup leaves the field out (falls back to tip). */
+function targetInput(d: Deps, tip: string): Parameters<typeof chooseTarget>[0] {
+  const out: Parameters<typeof chooseTarget>[0] = { tip, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
+  const prev = readStatus(d.statusDir);
+  if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) out.prevNightSha = prev.sha;
+  try {
+    const st = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null; sha?: string | null; state?: string | null; updatedAt?: string };
+    const g = st.lastGreenSha;
+    if (!g || !SHA_RE.test(g)) return out;
+    out.lastGreen = g;
+    out.isAncestor = d.run('git', ['merge-base', '--is-ancestor', g, tip], d.repo, d.env).code === 0;
+    const n = Number.parseInt(d.run('git', ['rev-list', '--count', `${g}..${tip}`], d.repo, d.env).stdout.trim(), 10);
+    if (Number.isFinite(n)) out.commitsBehind = n;
+    // When the gate passed it: the status record if it is that sha, else the newest passing history row for it.
+    let at = st.state === 'pass' && st.sha === g ? st.updatedAt : undefined;
+    if (!at) {
+      for (const l of readFileSync(join(d.statusDir, 'pc-gate-history.jsonl'), 'utf8').split('\n').reverse()) {
+        try { const h = JSON.parse(l) as { sha?: string; state?: string; updatedAt?: string }; if (h.sha === g && h.state === 'pass') { at = h.updatedAt; break; } } catch { /* torn line */ }
+      }
+    }
+    const ms = at ? Date.parse(at) : Number.NaN;
+    if (Number.isFinite(ms)) out.lastGreenAgeMs = d.now().getTime() - ms;
+  } catch { /* no PC-gate status: tip */ }
+  return out;
 }
 
 /** Collect when the PC job ends (nightly-watch.ts), not only at 02:00; started before the long precheck. Never throws. */
