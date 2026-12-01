@@ -2,9 +2,10 @@ import { mkdirSync, readdirSync, readFileSync, mkdtempSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { PcRun } from '../../tools/ci/pc-run';
 import { showCoord } from '../../tools/ci/coord-state';
 import { tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
-import { ackNotice, addNotice, briefText, readNotices, writeIdea } from '../../tools/ci/red-notices';
+import { ackNotice, addNotice, briefText, readNotices, runBriefText, writeIdea, writeRunBrief } from '../../tools/ci/red-notices';
 
 let common: string;
 let dir: string;
@@ -73,5 +74,19 @@ describe('red notices', () => {
     expect(text).not.toMatch(/10\.1\.2\.3/);
     expect(text).not.toMatch(/\bme@/);
     expect(readdirSync(bs)).toHaveLength(1);
+  });
+
+  it('a red PcRun becomes one brief with runId, file:line, log path and suspect range, once per runId', () => {
+    const run: PcRun = { runId: 'job-42', kind: 'gate', sha: 'bbbbbbb1234', lastGreenSha: 'aaaaaaa9876', suspect: { from: 'aaaaaaa9876', to: 'bbbbbbb1234', count: 3 }, machine: 'pc', verdict: 'red', code: 1, failing: ['tests/a.test.ts:12', 'ssh://me@10.1.2.3/x'], logPath: 'runs/job-42/gate.log', stage: 'test', next: 'fix', finishedAt: NOON.toISOString() };
+    const text = runBriefText(run);
+    for (const part of ['job-42', 'tests/a.test.ts:12', 'runs/job-42/gate.log', 'aaaaaaa..bbbbbbb', 'merged main']) expect(text).toContain(part);
+    expect(text).not.toMatch(/10\.1\.2\.3/);
+    const bs = join(common, 'brainstorm');
+    expect(writeRunBrief(run, bs, NOON)).toBe('red-run-job-42');
+    expect(writeRunBrief(run, bs, NOON)).toBeNull();
+    expect(writeRunBrief({ ...run, briefSlug: 'x' }, bs, NOON)).toBeNull();
+    expect(writeRunBrief({ ...run, runId: 'ok1', verdict: 'ok' }, bs, NOON)).toBeNull();
+    expect(readdirSync(bs)).toEqual(['red-run-job-42.md']);
+    expect(readFileSync(join(bs, 'red-run-job-42.md'), 'utf8')).toMatch(/^status: idea$/m);
   });
 });
