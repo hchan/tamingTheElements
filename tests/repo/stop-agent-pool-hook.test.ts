@@ -174,10 +174,21 @@ describe('stop-agent-pool hook', () => {
   it('ignores stale outputs and non-agent task outputs', () => {
     const root = makeRoot([
       fresh('s1', 'agent-a.output'),
-      { session: 's1', name: 'agent-old.output', ageSec: 3600 },
+      { session: 's1', name: 'agent-old.output', ageSec: 7 * 3600 },
       fresh('s1', 'bash-1.output'),
     ]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
+  });
+  it('counts a quiet but unfinished builder (10 min without output) and not a finished one', () => {
+    const root = makeRoot([
+      { session: 's1', name: 'agent-quiet.output', ageSec: 600 },
+      { session: 's1', name: 'agent-done.output', ageSec: 60 },
+    ]);
+    writeFileSync(join(root, 'proj', 's1', 'tasks', 'agent-done.output'), '{"stop_reason":"end_turn"}\n');
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '2' });
+    expect(r.status).toBe(2);
+    expect(r.stderr).toContain('~1 of 2');
+    expect(runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' }).status).toBe(0);
   });
   it('counts a finished builder with a held claim and a live background job as running', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
