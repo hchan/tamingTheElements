@@ -28,7 +28,7 @@ import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 import { fromGate } from './pc-run';
-import { LEDGER_FILE, upsert } from './pc-run-ledger';
+import { LEDGER_FILE, readLedger, upsert, writeLedger } from './pc-run-ledger';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
@@ -156,6 +156,18 @@ function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): voi
     upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) });
   } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
 }
+/** A green clears the open red gate rows: sets resolvedBy (the green runId) on every red gate row that has none; never throws. */
+function resolveReds(d: Deps, greenRunId: string): void {
+  try {
+    const file = join(d.dir, LEDGER_FILE);
+    const rows = readLedger(file);
+    let n = 0;
+    for (const r of rows) {
+      if (r.verdict === 'red' && !r.resolvedBy && r.runId !== greenRunId && (r.kind === 'gate' || r.kind === 'gate-fast')) { r.resolvedBy = greenRunId; n++; }
+    }
+    if (n > 0) writeLedger(file, rows);
+  } catch (e) { d.out(`pc-gate: resolvedBy failed (${errText(e)})\n`); }
+}
 const noJobId = (s: StoredStatus): string => `${s.state ?? 'none'}-${(s.sha ?? '').slice(0, 7)}-${s.updatedAt}`;
 
 const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN_UNREACHABLE);
@@ -217,10 +229,11 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
   const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
   recordRun(d, out, s.jobId ?? rawId, fetchErr ? `fetch failed: ${fetchErr}` : undefined);
+  if (out.state === 'pass') resolveReds(d, s.jobId ?? rawId);
   return out;
 }
 
-async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
+async function submitJob(d: Deps, s: StoredStatus, sha: string, decided?: 'high'): Promise<StoredStatus> {
   const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
@@ -234,7 +247,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredS
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
-    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: isFirstRedResubmit(s), env: d.env }));
+    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: decided === 'high' || isFirstRedResubmit(s), env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
@@ -361,7 +374,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
-        s = await submitJob(d, s, mainSha);
+        s = await submitJob(d, s, mainSha, dec.action === 'run' ? dec.priority : undefined);
         writeStored(d.dir, s);
         break;
       }
