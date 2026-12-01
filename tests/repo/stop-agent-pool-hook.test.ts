@@ -164,8 +164,8 @@ describe('stop-agent-pool hook', () => {
       expect(withFile('0').stderr).toContain('of 7');
       expect(withFile(null).stderr).toContain('of 7');
     });
-    it('clamps the file value to 15', () => {
-      expect(withFile('99').stderr).toContain('of 15');
+    it('clamps the file value to 20', () => {
+      expect(withFile('99').stderr).toContain('of 20');
     });
   });
   it('never blocks when load1 >= 27 or battery < 10%', () => {

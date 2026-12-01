@@ -17,14 +17,14 @@ const waiter = (root: string, n: number): void => {
 };
 
 describe('pool target precedence', () => {
-  it('env beats file beats slots + 5; invalid falls through; clamps to 15', () => {
+  it('env beats file beats slots + 5; invalid falls through; clamps to 20', () => {
     expect(resolvePoolTarget(2, undefined, undefined)).toBe(7);
     expect(resolvePoolTarget(2, undefined, '10\n')).toBe(10);
     expect(resolvePoolTarget(2, '4', '10')).toBe(4);
     expect(resolvePoolTarget(2, 'x', '10')).toBe(10);
     expect(resolvePoolTarget(2, '', 'junk')).toBe(7);
-    expect(resolvePoolTarget(2, undefined, '99')).toBe(15);
-    expect(resolvePoolTarget(2, '99', undefined)).toBe(15);
+    expect(resolvePoolTarget(2, undefined, '99')).toBe(20);
+    expect(resolvePoolTarget(2, '99', undefined)).toBe(20);
   });
 });
 
@@ -60,11 +60,11 @@ describe('cpu-slot queue depth in refill decisions', () => {
 });
 
 describe('pool target follows cpu-slot capacity', () => {
-  it('is slots + 5, capped at 15, and 15 when slots are off', () => {
+  it('is slots + 5, capped at 20, and 20 when slots are off', () => {
     expect(poolTarget(2)).toBe(7);
     expect(poolTarget(4)).toBe(9);
-    expect(poolTarget(20)).toBe(15);
-    expect(poolTarget(0)).toBe(15);
+    expect(poolTarget(20)).toBe(20);
+    expect(poolTarget(0)).toBe(20);
   });
   it('--target prints it from TTE_CPU_SLOTS (default 2 -> 7)', () => {
     const run = (slots?: string): string => spawnSync(resolve(import.meta.dirname, '../../node_modules/.bin/tsx'), ['tools/ci/pool-queue-depth.ts', '--target'], {
