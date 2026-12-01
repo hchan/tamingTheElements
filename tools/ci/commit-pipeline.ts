@@ -1,0 +1,146 @@
+/** `pnpm pipeline:table [--n 24] [--json]`: one row per commit, "why was / wasn't this pushed" (read-only). Joins the PC-run ledger, nightly history and push/fix status. */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseHistory } from './e2e-runs';
+import { ledgerPath, readLedger } from './pc-run-ledger';
+import type { PcRun } from './pc-run';
+
+export const DEFAULT_N = 24;
+const H = 3_600_000;
+
+export interface PipelineRow {
+  sha: string;
+  subject: string;
+  /** PC gate verdict from the ledger ('-' when none); ' (mac)' is appended for a Mac row. */
+  gate: string;
+  /** Nightly e2e state ('-' when the commit was not a nightly sha). */
+  e2e: string;
+  failed: number;
+  flaky: number;
+  pushed: boolean;
+  /** First blocker of the newest push/fix status that names this sha; '' otherwise. */
+  blocker: string;
+  behind: number | null;
+  at: string;
+}
+
+export interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string }
+
+export interface PipelineReport {
+  rows: PipelineRow[];
+  originMain: string;
+  originMainAgeH: number | null;
+  newestPush: string;
+}
+
+export interface PipelineCtx {
+  subject?: (sha: string) => string;
+  behind?: (sha: string) => number | null;
+  isPushed?: (sha: string) => boolean;
+  originMain?: string;
+  originMainAt?: string;
+}
+
+const t = (s: string): number => Date.parse(s);
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
+/** Reduce a nightly-push-status / nightly-fix-status JSON text to one line; undefined when unreadable. Pure. */
+export function pushLine(text: string, source: string): PushLine | undefined {
+  try {
+    const o = JSON.parse(text) as Record<string, unknown> | null;
+    if (o === null || typeof o !== 'object' || Array.isArray(o)) return undefined;
+    const blockers = Array.isArray(o['blockers']) ? o['blockers'].filter((b): b is string => typeof b === 'string') : [];
+    const pushed = o['pushed'] === true;
+    const line = pushed ? 'pushed' : (blockers[0] ?? str(o['reason']));
+    return { sha: str(o['sha']), pushedSha: str(o['pushedSha']), pushed, finishedAt: str(o['finishedAt']), line: line === '' ? 'not pushed (no reason recorded)' : line.replace(/\s+/g, ' ').trim(), source };
+  } catch { return undefined; }
+}
+
+type HistRow = ReturnType<typeof parseHistory>[number];
+
+export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly string[], pushes: readonly PushLine[], now: Date, n: number = DEFAULT_N, ctx: PipelineCtx = {}): PipelineReport {
+  interface Acc { gate?: PcRun; gateAt: number; e2e?: HistRow; e2eAt: number; seen: number }
+  const by = new Map<string, Acc>();
+  const get = (sha: string): Acc => {
+    let a = by.get(sha);
+    if (!a) { a = { gateAt: -Infinity, e2eAt: -Infinity, seen: -Infinity }; by.set(sha, a); }
+    return a;
+  };
+  for (const r of ledger) {
+    if (r.sha === '') continue;
+    const a = get(r.sha);
+    const at = t(r.finishedAt);
+    const when = Number.isFinite(at) ? at : 0;
+    a.seen = Math.max(a.seen, when);
+    if ((r.kind === 'gate' || r.kind === 'gate-fast') && when >= a.gateAt) { a.gate = r; a.gateAt = when; }
+  }
+  for (const h of parseHistory(historyLines)) {
+    if (h.sha === '') continue;
+    const a = get(h.sha);
+    const at = t(h.startedAt);
+    const when = Number.isFinite(at) ? at : 0;
+    a.seen = Math.max(a.seen, when);
+    if (when >= a.e2eAt) { a.e2e = h; a.e2eAt = when; }
+  }
+  const newestFirst = [...pushes].sort((x, y) => t(y.finishedAt) - t(x.finishedAt));
+  const rows: PipelineRow[] = [...by.entries()].sort((x, y) => y[1].seen - x[1].seen).slice(0, Math.max(0, n)).map(([sha, a]) => {
+    const named = newestFirst.find((p) => p.sha === sha || p.pushedSha === sha);
+    return {
+      sha: sha.slice(0, 7),
+      subject: ctx.subject?.(sha) ?? '',
+      gate: a.gate ? `${a.gate.verdict === 'ok' ? 'pass' : a.gate.verdict}${a.gate.machine === 'mac' ? ' (mac)' : ''}` : '-',
+      e2e: a.e2e ? a.e2e.state : '-',
+      failed: a.e2e?.failed ?? 0,
+      flaky: a.e2e?.flaky ?? 0,
+      pushed: ctx.isPushed?.(sha) ?? false,
+      blocker: named && !named.pushed ? `${named.line} [${named.source}]` : '',
+      behind: ctx.behind?.(sha) ?? null,
+      at: Number.isFinite(a.seen) && a.seen > 0 ? new Date(a.seen).toISOString() : '',
+    };
+  });
+  const np = newestFirst[0];
+  const oat = ctx.originMainAt === undefined ? NaN : t(ctx.originMainAt);
+  return {
+    rows,
+    originMain: (ctx.originMain ?? '').slice(0, 7),
+    originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / H) * 10) / 10 : null,
+    newestPush: np ? `${np.source} ${np.finishedAt}: ${np.line}` : 'none',
+  };
+}
+
+export function tableText(rep: PipelineReport): string {
+  const head = ['#', 'commit', 'pc gate', 'nightly e2e', 'failed', 'flaky', 'pushed', 'behind', 'blocker'];
+  const body = rep.rows.map((r, i) => [String(i + 1), `${r.sha} ${r.subject.length > 50 ? `${r.subject.slice(0, 49)}~` : r.subject}`.trimEnd(), r.gate, r.e2e, String(r.failed), String(r.flaky), r.pushed ? 'yes' : 'no', r.behind === null ? '?' : String(r.behind), r.blocker]);
+  const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
+  const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
+  const foot = [`origin/main: ${rep.originMain === '' ? '?' : rep.originMain}, age ${rep.originMainAgeH === null ? '?' : `${String(rep.originMainAgeH)} h`}`, `newest push status: ${rep.newestPush}`];
+  return [line(head), ...body.map(line), ...foot].join('\n');
+}
+
+function git(cwd: string, args: string[]): string | null {
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
+}
+
+export function main(argv: readonly string[], cwd: string = process.cwd()): number {
+  const i = argv.indexOf('--n');
+  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
+  const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
+  const dir = join(common, 'tte-gate');
+  const read = (f: string): string => { try { return readFileSync(join(dir, f), 'utf8'); } catch { return ''; } };
+  const pushes = [pushLine(read('nightly-push-status.json'), 'push'), pushLine(read('nightly-fix-status.json'), 'fix')].filter((p): p is PushLine => p !== undefined);
+  const rep = pipelineFrom(readLedger(ledgerPath(common)), read('nightly-history.jsonl').split('\n'), pushes, new Date(), n, {
+    subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
+    behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
+    isPushed: (sha) => { try { execFileSync('git', ['merge-base', '--is-ancestor', sha, 'origin/main'], { cwd, stdio: 'ignore' }); return true; } catch { return false; } },
+    originMain: git(cwd, ['rev-parse', 'origin/main']) ?? '',
+    originMainAt: git(cwd, ['log', '-1', '--format=%cI', 'origin/main']) ?? '',
+  });
+  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep)}\n`);
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));

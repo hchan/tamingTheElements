@@ -204,8 +204,11 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   return o as unknown as NightlyStatus;
 }
 
+/** The PC is the only e2e host, so a status that records no router line still ran there. */
+export const NIGHTLY_HOST = 'pc';
+
 export function pendingStatus(sha: string, rawId: string, startedAt: string): NightlyStatus {
-  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: '', failed: [], flaky: [], unrecorded: [], reason: 'submitted, not collected yet' };
+  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason: 'submitted, not collected yet' };
 }
 
 export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = ''): NightlyStatus {
@@ -215,7 +218,7 @@ export function notRunStatus(sha: string, startedAt: string, finishedAt: string,
 /** Status after collecting a finished job. */
 export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number, collectTail?: readonly string[], diedBeforeReport?: readonly string[]): NightlyStatus {
   const ms = Date.parse(finishedAt) - Date.parse(prev.startedAt);
-  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
+  const base = { ...prev, finishedAt, exit, ranOn: ranOn.trim() === '' ? NIGHTLY_HOST : ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
   if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit), ...(collectTail?.length ? { collectTail } : {}), ...(diedBeforeReport?.length ? { diedBeforeReport } : {}) };
   const rawUnrecorded = unrecordedFailures(results.failed, known);
   const unrecorded = dedupeByTitle(rawUnrecorded);
