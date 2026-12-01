@@ -78,7 +78,7 @@ test('slow ring draws on the water floor', async ({ page }) => {
   const lit = await crop(page, 'water-slow', me);
   const px = await tickPixels(page, lit);
   test.info().annotations.push({ type: 'tick-pixels', description: String(px) });
-  expect(px, 'light brass tick pixels visible at 1x').toBeGreaterThan(40 * (2 - 1));
+  expect(px, 'light brass tick pixels visible at 1x').toBeGreaterThan(60); // measured 121 on the PC (2026-12-01), about 50%
   // Loop: three frames at different tick phases.
   for (const k of [1, 2, 3]) {
     await page.evaluate('window.__TTE__.arena.step(40)');
@@ -150,7 +150,7 @@ test.describe('2x and reduced motion', () => {
       const shot = await crop(page, reduced ? 'water-slow-reduced-2x' : 'water-slow-2x', me);
       const px = await tickPixels(page, shot);
       test.info().annotations.push({ type: 'tick-pixels-2x', description: String(px) });
-      expect(px, 'light brass tick pixels visible at 2x').toBeGreaterThan(80);
+      expect(px, 'light brass tick pixels visible at 2x').toBeGreaterThan(200); // measured 409 (986 reduced motion) on the PC, about 50%
       expect(errors).toEqual([]);
     });
   }
