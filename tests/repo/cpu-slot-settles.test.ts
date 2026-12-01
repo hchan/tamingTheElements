@@ -31,6 +31,16 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
     expect(r.status, r.stderr).toBe(0);
   });
 
+  it('cancel probe enabled (default): a free slot still runs the child and exits 0, never 13', () => {
+    // KNOWN trigger: the dynamic import of cpu-slot-cancel inside withSlot. Run from a non-git cwd so the probe cannot cancel.
+    const cwd = join(base, 'nogit');
+    mkdirSync(cwd, { recursive: true });
+    const e = env(freshRoot());
+    delete e['TTE_CPU_SLOT_NO_CANCEL'];
+    const r = spawnSync(TSX, [join(ROOT, 'tools/ci/cpu-slot.ts'), '--', 'node', '-e', 'process.exit(0)'], { cwd, env: e, encoding: 'utf8', timeout: 60_000 });
+    expect(r.status, r.stderr).toBe(0);
+  });
+
   it('child exits non-zero: the wrapper passes that code through', () => {
     const r = spawnSync(TSX, wrapperArgs(['node', '-e', 'process.exit(7)']), { cwd: ROOT, env: env(freshRoot()), encoding: 'utf8', timeout: 60_000 });
     expect(r.status, r.stderr).toBe(7);
