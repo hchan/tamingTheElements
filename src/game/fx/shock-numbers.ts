@@ -7,7 +7,7 @@ import { collectRects, mergePop, mergeSuper, popY, startPop, startSuper, stepNum
 import type { Cursor, Num, Pop, Rect } from './shock-parts';
 
 /** The shock layer's gold super numbers and damage pops: pools, HUD rect publishing and the cut-in fade (shock-view.ts owns the rest). */
-export interface NumberPool {
+interface NumberPool {
   readonly nums: readonly Num[];
   readonly pops: readonly Pop[];
   /** Publishes every visible pop and gold number as a WORLD rect (one reused array), so the HUD's grey numbers move clear of them. */

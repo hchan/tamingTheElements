@@ -10,9 +10,9 @@ import type { Element } from '@core/index';
  * dropped), each ends after `SIGNATURE_MS`.
  */
 export const SIGNATURE_MS = 420;
-export const SIGNATURE_POOL = 5;
+const SIGNATURE_POOL = 5;
 /** Size of every mark (qa-r27: they read small at 1280x720 and on a phone); all radii, lengths and line widths below are scaled by it. */
-export const SIGNATURE_SIZE = 1.5;
+const SIGNATURE_SIZE = 1.5;
 const K = SIGNATURE_SIZE;
 const SIGNATURE_ELEMENTS: ReadonlySet<Element> = new Set<Element>(['fire', 'earth', 'air', 'void']);
 
@@ -45,7 +45,7 @@ const COMPASS: readonly (readonly [number, number])[] = [
   [0.7, -0.7],
 ];
 
-export interface SignatureLayer {
+interface SignatureLayer {
   burst(x: number, y: number, footY: number, element: Element): void;
   live(): number;
 }
