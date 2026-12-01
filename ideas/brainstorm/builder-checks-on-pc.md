@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-30
 ---
 
@@ -17,3 +17,5 @@ Not yet done (why this stays in-progress):
 - Builder briefs (pool:launch text, docs/OPTIMISTIC-CI.md) still say `check:builder` / local runs; switch them to `check:pc` once a live run is green.
 - Existing `check:builder` PC path runs the full `gate:commit` on committed trees only; consider routing it to `check:pc`.
 - "No new builder while another launch is under 5 minutes old" is not built (coordinator rule, pool-check).
+
+Note (2026-12-01): moved back from in-progress to brainstorm, no commits for 2 days (followups-1201d).
