@@ -130,6 +130,18 @@ describe('helpScreen (DOM)', () => {
     expect(root.querySelector('nav.helpJump a')).toBeNull();
   });
 
+  it('Back to top from the Controls section moves focus to the help title (moved from help-controls e2e)', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const title = document.getElementById('helpTitle') as HTMLElement;
+    title.scrollIntoView = () => undefined;
+    const top = root.querySelector<HTMLButtonElement>('section.helpControls button.helpTop');
+    expect(top).not.toBeNull();
+    top?.click();
+    expect(document.activeElement).toBe(title);
+  });
+
   it('jump chips scroll instantly when the saved Reduce motion setting is on, smoothly otherwise', () => {
     const behaviours: (ScrollBehavior | undefined)[] = [];
     const jump = (): void => {

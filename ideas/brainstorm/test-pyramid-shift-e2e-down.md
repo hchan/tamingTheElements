@@ -33,3 +33,8 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.
+
+## Slice 4 (text asserts to dom, 2026-12-01)
+
+Done: first-run-hint, a11y-features and help-controls text asserts to dom. Most were already moved (see Progress above); this slice moved the last pure-DOM ones: Settings Reduce motion / High contrast checkbox defaults from the OS and "leaving the box as the OS default stores nothing" (new `src/ui/screens/settings-os-prefs.dom.test.ts`; the e2e `leaving the box...` test was removed), and Help "Back to top focuses the title" (`help.dom.test.ts`; the e2e keeps only the scrolled-into-view check). Each new test was shown red by breaking `help.ts` / `settings.ts` (3 failures), then reverted.
+Kept in e2e on purpose: first-run-hint (all remaining specs need the real arena, layout boxes or computed CSS; the CSS floors are also pinned by `tests/repo/first-run-hint-css.test.ts`), a11y-features (real boot dataset, shake, rebinding through a battle, gamepad, announcements need the game loop), help-controls (layout and route navigation). The 3x2 chip e2e and the super-cut-in first-run e2e duplicate dom tests but deleting them needs tools/ci tier/duration edits (tools/ci slice).
