@@ -11,7 +11,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(tmpdir(), 'tte-no-claim-locks'), ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -22,7 +22,7 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: join(tmpdir(), 'tte-no-cpu-locks'), ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(tmpdir(), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(tmpdir(), 'tte-no-cpu-locks'), ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
@@ -228,6 +228,18 @@ describe('stop-agent-pool hook', () => {
     expect(runFull(root, '{"session_id":"s1"}', env).status).toBe(2);
     waiter(QUEUE_DEPTH_CAP);
     expect(runFull(root, '{"session_id":"s1"}', env)).toEqual({ status: 0, stderr: '' });
+  });
+  it('exits 0 silently while launch pacing holds (pool-check --pacing exits 19), still blocks when it is free', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    mkdirSync(join(locks, 'claims'), { recursive: true });
+    const env = { TTE_POOL_TARGET: '3', TTE_LOCK_ROOT: locks };
+    const input = '{"session_id":"s1"}';
+    expect(runFull(root, input, env).status).toBe(2);
+    writeFileSync(join(locks, 'claims', 'slug_other.json'), JSON.stringify({ key: 'slug:other', slug: 'other', worktree: '/wt/o', since: Date.now() }));
+    expect(runFull(root, input, env)).toEqual({ status: 0, stderr: '' });
+    writeFileSync(join(locks, 'claims', 'slug_other.json'), JSON.stringify({ key: 'slug:other', slug: 'other', worktree: '/wt/o', since: Date.now() - 30 * 60_000 }));
+    expect(runFull(root, input, env).status).toBe(2);
   });
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);
