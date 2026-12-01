@@ -7,7 +7,7 @@
  */
 import { SLOT_ENV } from './cpu-slot-release';
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, readdirSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { parseCommand } from './browser-slot';
@@ -87,6 +87,8 @@ export function isPassthrough(env: Env): boolean {
 export interface SlotWait { root: string; slots: number; pollMs: number; timeoutMs: number; loadTimeoutMs?: number; /** Over the cap on the first check: return at once (manual fallback) instead of waiting. */ skipLoadWait?: boolean; load: () => number; cap: number; sleep: (ms: number) => Promise<void>; now: () => number
   /** Wait-progress sink (stderr in main); omitted in most tests. */
   log?: (msg: string) => void; logEveryMs?: number
+  /** Receives every lease reclaim decision (dead pid, stale heartbeat, past deadline) from gate-locks/lease.ts; main appends to cpu-slot-lease.log. */
+  reclaimLog?: (line: string) => void
   /** Merge-queue caller: may also take the reserved slot after the normal ones are held. */
   queue?: boolean
   /** 'high' (TTE_CPU_SLOT_PRIORITY=high): goes ahead of normal waiters, which defer to it for at most PRIORITY_MAX_DEFER_MS. */
@@ -152,7 +154,7 @@ function currentHolders(w: SlotWait): string {
 
 /** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
-  const opts = { root: w.root, maxAgeMs: 4 * 3600_000 };
+  const opts = { root: w.root, maxAgeMs: 4 * 3600_000, log: w.reclaimLog };
   const start = w.now();
   const ticket = `cpu-wait-${String(process.pid)}`;
   let ticketed = false;
@@ -228,6 +230,13 @@ export async function main(argv: readonly string[], env: Env = process.env): Pro
   }
 }
 
+/** Real cpu-slot reclaim log: `<root>/cpu-slot-lease.log` (timestamped) plus stderr. */
+export const LEASE_LOG = 'cpu-slot-lease.log';
+function reclaimLogger(root: string, line: string): void {
+  process.stderr.write(`cpu-slot: ${line}\n`);
+  try { appendFileSync(join(root, LEASE_LOG), `${new Date().toISOString()} ${line}\n`); } catch { /* log only */ }
+}
+
 async function withSlot(cmd: readonly string[], env: Env, root: string): Promise<number> {
   let queued = true;
   const onTerm = (sig: NodeJS.Signals): void => { if (queued) { process.stderr.write(STILL_QUEUED_LINE + '\n'); process.exit(sig === 'SIGHUP' ? 129 : 143); } };
@@ -242,6 +251,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     loadTimeoutMs: Number(env['TTE_CPU_LOAD_TIMEOUT_MS'] ?? loadWaitMs(cmd, process.cwd(), env)),
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
     log: (m) => process.stderr.write(m + '\n'),
+    reclaimLog: (m) => reclaimLogger(root, m),
     cancel: env['TTE_CPU_SLOT_NO_CANCEL'] === '1' ? undefined : (await import('./cpu-slot-cancel')).makeCancelProbe(process.cwd(), env['TTE_CPU_SLOT_QUEUE'] === '1'),
     onCancel: (m) => process.stderr.write(`cpu-slot: cancelled, ${m}; gate not run\n`),
   }, cmd.join(' '));
