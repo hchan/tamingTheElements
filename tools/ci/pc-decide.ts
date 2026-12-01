@@ -10,7 +10,7 @@ import type { LaneName } from './pc-job';
 export type { LaneName };
 
 export type PcView =
-  | { state: 'up' | 'busy'; why?: 'load' | 'ram' | 'detail'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
+  | { state: 'up' | 'busy'; why?: 'load' | 'ram' | 'detail' | 'ssh-throttled'; lanes: Record<LaneName, 'idle' | 'busy'>; gpuJobs: number; young: boolean; load1?: number }
   | { state: 'down'; why: 'unreachable' | 'timeout' | 'wsl' }
   | { state: 'broken'; why: 'frames' | 'disk' | 'clone' };
 

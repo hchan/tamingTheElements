@@ -37,7 +37,7 @@ export type Probe = PcView & {
   /** Which phase produced the verdict: `reach` (tiny echo, decides up/down) or `detail` (the lane/GPU script). */
   phase?: 'reach' | 'detail';
   /** ssh error category of a failed reach (never the text), see errCategory. */
-  err?: 'reset' | 'banner' | 'refused' | 'timed-out' | 'denied' | 'network' | 'other';
+  err?: 'reset' | 'closed' | 'banner' | 'refused' | 'timed-out' | 'denied' | 'network' | 'other';
   /** `unavailable`: the PC answered but the detail script did not (lanes and GPU unknown, shown idle). */
   detail?: 'unavailable';
 };
@@ -48,6 +48,8 @@ export interface ProbeOpts {
   tries?: number;
   /** Limit of the optional detail script (default PROBE_DETAIL_MS). */
   detailMs?: number;
+  /** Pause between tries (tests inject an instant one); default setTimeout. */
+  sleep?: (ms: number) => Promise<void>;
 }
 
 /** Measured 2026-11-30: at Mac load 50+ a single 10 s try timed out or got a kex reset though the PC was up. Now 3 tries, 15 s each, 45 s overall. */
@@ -56,7 +58,8 @@ export const PROBE_TRY_MS = 15_000;
 export const PROBE_TOTAL_MS = 45_000;
 /** Budget of the optional detail script; its failure never makes the verdict down. */
 export const PROBE_DETAIL_MS = 20_000;
-export const PROBE_BACKOFF_MS = 500;
+/** Start offsets of the tries from the first try. sshd MaxStartups drops connections instantly under load, so retries are spaced (3 s, 8 s), well inside PROBE_TOTAL_MS. */
+export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
 export const DOWN_TTL_SEC = 15;
 export const LOAD_BUSY = 10;
@@ -195,6 +198,7 @@ export function errCategory(stderr: string): Probe['err'] {
   if (/timed out|timeout/i.test(stderr)) return 'timed-out';
   if (/permission denied|publickey/i.test(stderr)) return 'denied';
   if (/resolve|no route|unreachable|network/i.test(stderr)) return 'network';
+  if (/connection closed|kex_exchange_identification/i.test(stderr)) return 'closed';
   return stderr.trim() ? 'other' : undefined;
 }
 
@@ -240,6 +244,9 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
   const t0 = Date.now();
   let res: Ran = { code: 255, stdout: '', stderr: '' };
   let used = 0;
+  let throttled = true; // every failed try so far was an instant close/reset/banner drop (sshd MaxStartups), never refused/timeout
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const offset = (i: number): number => PROBE_BACKOFF_MS[Math.min(i, PROBE_BACKOFF_MS.length - 1)] ?? 0;
   for (let i = 0; i < tries; i++) {
     const left = total - (Date.now() - t0);
     if (left <= 0) break;
@@ -247,10 +254,19 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
     used++;
     res = await once(remote, ['echo', REACH_OK], undefined, Math.min(left, PROBE_TRY_MS));
     if (!failed(res)) break;
-    if (i + 1 < tries) await new Promise((r) => setTimeout(r, PROBE_BACKOFF_MS * (i + 1)));
+    const cat = res.code === 255 ? errCategory(res.stderr) : undefined;
+    if (cat !== 'reset' && cat !== 'closed' && cat !== 'banner') throttled = false;
+    if (i + 1 < tries) {
+      const gap = Math.max(0, offset(i + 1) - offset(i));
+      if (total - (Date.now() - t0) <= gap) break; // no budget left for another spaced try
+      await sleep(gap);
+    }
   }
   if (failed(res) || res.code !== 0 || !res.stdout.includes(REACH_OK)) {
     const err = errCategory(res.stderr);
+    if (failed(res) && throttled && used > 0) {
+      return { state: 'busy', why: 'ssh-throttled', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false, at: Date.now(), key, tries: used, phase: 'reach', detail: 'unavailable', ...(err ? { err } : {}) };
+    }
     return { ...parseProbe('', failed(res) ? res.code : 1, Date.now()), key, tries: used, phase: 'reach', ...(err ? { err } : {}) };
   }
   const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? 45_000 : PROBE_DETAIL_MS));

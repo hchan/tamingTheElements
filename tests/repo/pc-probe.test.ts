@@ -195,9 +195,10 @@ describe('probe (fake ssh)', () => {
   it('a down verdict names the phase and an ssh error category, never the alias', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection reset by peer (${ALIAS})`;
-    const p = await probe(remote);
-    expect(p).toMatchObject({ state: 'down', phase: 'reach', err: 'reset' });
-    expect(formatProbe(p)).toContain('reset');
+    process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection refused (${ALIAS})`;
+    const p = await probe(remote, { sleep: () => Promise.resolve() });
+    expect(p).toMatchObject({ state: 'down', phase: 'reach', err: 'refused' });
+    expect(formatProbe(p)).toContain('refused');
     expect(JSON.stringify(p)).not.toContain(ALIAS);
   });
   it('reach call first, then the detail script, and hashes the alias', async () => {
@@ -210,13 +211,30 @@ describe('probe (fake ssh)', () => {
   });
   it('retries twice more when ssh fails, then reports unreachable with the attempt count', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
-    const p = await probe(remote);
+    const p = await probe(remote, { sleep: () => Promise.resolve() });
     expect(p).toMatchObject({ state: 'down', why: 'unreachable', tries: 3 });
     expect(formatProbe(p)).toContain('after 3 tries');
     expect(calls()).toBe(3);
     rmSync(join(root, 'calls.log'));
     await probe(remote, { tries: 1 });
     expect(calls()).toBe(1);
+  });
+  it('instant closed/kex drops under ssh load are busy (ssh-throttled), not down, and spaced >= 3 s', async () => {
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: Connection closed by remote host (${ALIAS})`;
+    const sleeps: number[] = [];
+    const p = await probe(remote, { sleep: (ms) => Promise.resolve(void sleeps.push(ms)) });
+    expect(p).toMatchObject({ state: 'busy', why: 'ssh-throttled', detail: 'unavailable', err: 'closed', tries: 3 });
+    expect(probeExit(p)).toBe(0);
+    expect(JSON.stringify(p)).not.toContain(ALIAS);
+    expect(sleeps).toHaveLength(2);
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(3000);
+    expect(sleeps.reduce((a, b) => a + b, 0)).toBeLessThan(45_000);
+  });
+  it('a reset by peer on every try is also throttled', async () => {
+    process.env['FAKE_SSH_DOWN'] = '1';
+    process.env['FAKE_SSH_STDERR'] = 'read: Connection reset by peer';
+    expect(await probe(remote, { sleep: () => Promise.resolve() })).toMatchObject({ state: 'busy', why: 'ssh-throttled', err: 'reset' });
   });
   it('a transient ssh reset on the first two tries does not make the PC down', async () => {
     mkClones();
