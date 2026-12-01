@@ -1,12 +1,13 @@
 /**
  * `.scratch/builder-result.txt`: five `key: value` lines a builder writes last, so the coordinator reads the outcome
  * without opening the transcript (idea builder-writes-result-file).
- * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--skip-reason <why>] [--e2e "e2e ran on: PC"] [--followups "a,b"]
+ * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--skip-reason <why>] [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import type { E2eResult } from './e2e-result';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
@@ -72,6 +73,20 @@ export function writeResultAtomic(root: string, text: string, write: (path: stri
   return dest;
 }
 
+/** Pure: one line from the typed router result, e.g. `red 1 tests/e2e/a.spec.ts:12 run abc1234 pc next: ...`; null when it is not one. */
+export function renderE2eResult(text: string): string | null {
+  let r: Partial<E2eResult>;
+  try {
+    r = JSON.parse(text) as Partial<E2eResult>;
+  } catch {
+    return null;
+  }
+  if (typeof r.code !== 'number' || typeof r.verdict !== 'string' || typeof r.runSha !== 'string') return null;
+  const failing = r.failing?.length ? r.failing.join(',') : 'none';
+  const tags = `${r.flaky ? ' flaky' : ''}${r.knownRed ? ' known-red' : ''}`;
+  return `${r.verdict === 'ok' ? 'pass' : r.verdict} ${r.code} ${failing} run ${r.runSha.slice(0, 7)} ${r.machine ?? '?'}${tags} next: ${r.next ?? 'none'}`.replace(/\s+/g, ' ');
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -86,13 +101,19 @@ function main(): number {
     console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--skip-reason <why>] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
   }
+  const e2eResultPath = arg(argv, 'e2e-result');
+  const e2e = e2eResultPath ? renderE2eResult(readFileSync(e2eResultPath, 'utf8')) : (arg(argv, 'e2e') ?? '');
+  if (e2e === null) {
+    console.error(`--e2e-result ${e2eResultPath}: not a typed e2e result JSON`);
+    return 2;
+  }
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const root = git(['rev-parse', '--show-toplevel']).trim();
   const text = formatBuilderResult({
     sha: git(['rev-parse', 'HEAD']).trim(),
     gate,
     exit,
-    e2e: arg(argv, 'e2e') ?? '',
+    e2e,
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     clean: git(['status', '--porcelain']).trim() === '',
   });
