@@ -18,6 +18,15 @@ describe('pool-launch', () => {
     expect(t).toContain('/w/my-slug');
     expect(t).toContain(TRAILER);
   });
+  it('brief acceptance says gate:fast per merge and names the risk-row rule', () => {
+    const p = parseArgs(['my-slug', '--files', 'a.ts', '--sim', 'no']);
+    if (!p) throw new Error('parse');
+    const t = briefSkeleton(p, '/w/my-slug');
+    expect(t).toContain('`pnpm gate:fast` per merge');
+    expect(t).toContain('docs/OPTIMISTIC-CI.md#cadence');
+    expect(t).toContain('Risk rows');
+    expect(t).toContain('full `gate:commit`');
+  });
   it('script file exists', () => {
     expect(existsSync('tools/ci/pool-launch.ts')).toBe(true);
   });
