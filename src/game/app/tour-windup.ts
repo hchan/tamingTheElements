@@ -7,9 +7,9 @@ import { WINDUP_TICKS } from './tour-match';
  * Tour stage 1 wind-up cue (ideas/in-progress/tour-opening-telegraph.md): a warm pulse ring around the foe for the
  * WINDUP_TICKS before its opening rush walks. View only; it reads the rush agent's counter and draws one Graphics.
  */
-export const WINDUP_NAME = 'tour-windup';
+const WINDUP_NAME = 'tour-windup';
 /** Over the characters (0), under the aim arrow (4). */
-export const WINDUP_DEPTH = 3;
+const WINDUP_DEPTH = 3;
 const COLOUR = 0xff7a2e;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
