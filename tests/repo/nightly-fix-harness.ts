@@ -246,6 +246,7 @@ export const deps = (sc: Scenario = {}): FixDeps => {
           const [g2, g3] = [ref(git[2]), ref(git[3])];
           // M is not yet in main or origin; main is in M; origin/main is in M unless it moved.
           if (g2 === MERGED && g3 === BASE) return ok('', 1);
+          if (g2 === SHA && g3 === 'refs/remotes/origin/main') return ok('', 1); // the tested sha is not yet on origin (the pusher checks)
           if (g2 === MERGED && g3 === 'refs/remotes/origin/main') return ok('', 1);
           if (g2 === 'refs/remotes/origin/main' && g3 === MERGED && sc.originMoves) return ok('', 1);
           return ok();
