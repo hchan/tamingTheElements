@@ -37,12 +37,12 @@ describe('red-superseded', () => {
     const green = git('rev-parse', 'HEAD');
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate);
-    addNotice(gate, { at: new Date(0), sha: old, failed: ['f1'], redmain: false });
-    addNotice(gate, { at: new Date(1), sha: green, failed: ['f2'], redmain: false });
+    addNotice(gate, { at: new Date(0), sha: old, failed: ['zz-old'], redmain: false });
+    addNotice(gate, { at: new Date(1), sha: green, failed: ['zz-live'], redmain: false });
     writeFileSync(join(gate, 'pc-gate-status.json'), JSON.stringify({ lastGreenSha: green }));
     const text = liveNoticesText(gate);
-    expect(text).toContain('f2');
-    expect(text).not.toContain('f1');
+    expect(text).toContain('zz-live');
+    expect(text).not.toContain('zz-old');
     expect(text).toContain('superseded by green');
   });
 });
