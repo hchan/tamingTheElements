@@ -71,6 +71,7 @@
     "push:nudge": "tsx tools/ci/push-nudge.ts",
     "ci:local": "tsx tools/ci/local-ci.ts",
     "e2e:durations": "tsx tools/ci/e2e-durations.ts",
+    "builder:result": "tsx tools/ci/builder-result.ts",
     "gate:commit": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate.ts commit",
     "gate:push": "tsx tools/ci/gate.ts push",
     "base:check": "tsx tools/ci/base-check.ts",
