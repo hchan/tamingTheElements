@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
-import { depthLine, launchCap, poolTarget, queueDepth, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
 const dirs: string[] = [];
 const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
@@ -15,6 +15,18 @@ const waiter = (root: string, n: number): void => {
   mkdirSync(join(root, `${name}.lock`), { recursive: true });
   writeFileSync(join(root, `${name}.lock`, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + n, cwd: '/w/x', cmd: 'gate' }));
 };
+
+describe('pool target precedence', () => {
+  it('env beats file beats slots + 5; invalid falls through; clamps to 15', () => {
+    expect(resolvePoolTarget(2, undefined, undefined)).toBe(7);
+    expect(resolvePoolTarget(2, undefined, '10\n')).toBe(10);
+    expect(resolvePoolTarget(2, '4', '10')).toBe(4);
+    expect(resolvePoolTarget(2, 'x', '10')).toBe(10);
+    expect(resolvePoolTarget(2, '', 'junk')).toBe(7);
+    expect(resolvePoolTarget(2, undefined, '99')).toBe(15);
+    expect(resolvePoolTarget(2, '99', undefined)).toBe(15);
+  });
+});
 
 describe('cpu-slot queue depth in refill decisions', () => {
   it('counts live waiters; missing root is 0', () => {

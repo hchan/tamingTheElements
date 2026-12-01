@@ -3,6 +3,7 @@
  * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget; `--at-cap` exits 0 silently at or over QUEUE_DEPTH_CAP, else 1) and `pnpm coord:show` (depthLine).
  */
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { queuePosition, slotCount } from './cpu-slot';
 
@@ -19,6 +20,25 @@ export const POOL_DEFAULT_TARGET = 7;
 /** Pure: builders to keep alive. Slots 0 means cpu-slot passthrough (no slot limit), so the hard max applies. */
 export function poolTarget(slots: number): number {
   return slots <= 0 ? POOL_HARD_MAX : Math.min(POOL_HARD_MAX, slots + POOL_BUFFER);
+}
+
+/** Pure: a positive integer string clamped to POOL_HARD_MAX, else undefined (empty, non-numeric, zero, negative, decimal). */
+export function parseTarget(text: string | undefined): number | undefined {
+  const t = (text ?? '').trim();
+  if (!/^\d+$/.test(t)) return undefined;
+  const n = Number(t);
+  return n < 1 ? undefined : Math.min(POOL_HARD_MAX, n);
+}
+
+/** Pure, owner 2026-12-01: env TTE_POOL_TARGET, else the one-integer file .claude/agent-pool.target (gitignored), else poolTarget(slots). Invalid values fall through. */
+export function resolvePoolTarget(slots: number, envVal: string | undefined, fileText: string | undefined): number {
+  return parseTarget(envVal) ?? parseTarget(fileText) ?? poolTarget(slots);
+}
+
+/** The override file: $TTE_POOL_TARGET_FILE, else <$CLAUDE_PROJECT_DIR or cwd>/.claude/agent-pool.target. Missing file is undefined. */
+export function readTargetFile(env: NodeJS.ProcessEnv = process.env): string | undefined {
+  const f = env['TTE_POOL_TARGET_FILE'] || join(env['CLAUDE_PROJECT_DIR'] || process.cwd(), '.claude', 'agent-pool.target');
+  try { return readFileSync(f, 'utf8'); } catch { return undefined; }
 }
 
 /** Live waiters under <lock root>; a missing dir is 0. Never throws. */
@@ -52,7 +72,7 @@ if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('-
   try { d = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
   process.exitCode = atCap(d) ? 0 : 1; // exit 0 = at cap, 1 = a launchable gap; prints nothing
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
-  process.stdout.write(`${String(poolTarget(slotCount(process.env)))}\n`);
+  process.stdout.write(`${String(resolvePoolTarget(slotCount(process.env), process.env['TTE_POOL_TARGET'], readTargetFile()))}\n`);
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
   const wi = process.argv.indexOf('--want');
   const want = wi > 0 ? Number(process.argv[wi + 1]) : 0;
