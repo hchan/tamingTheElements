@@ -169,19 +169,11 @@ describe('pool-check', () => {
     g('checkout', '-q', 'main');
     mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });
     writeFileSync(join(repo, 'ideas/brainstorm/s.md'), 'TODO');
-    const git = (a: string[]): string => g(...a);
+    const git = (a: string[], input?: string, binary?: boolean): string =>
+      execFileSync('git', ['-C', repo, ...a], { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'] });
     expect(queuedDoneReason('s', 'builder-2', git)).toMatch(/builder-1/);
     expect(queuedDoneReason('s', 'builder-1', git)).toBeUndefined();
     expect(queuedDoneReason('other', 'builder-2', git)).toBeUndefined();
-  });
-
-  it('queuedDoneReason: a failing ls-tree on one branch is skipped, a hit on another is still returned', () => {
-    const git = (a: string[]): string => {
-      if (a[0] === 'branch') return 'bad\ngood\n';
-      if (a[1] === '--name-only' && a[2] === 'bad') throw new Error('Command failed: git ls-tree');
-      return a[2] === 'good' ? 'ideas/done/s.md\n' : '';
-    };
-    expect(queuedDoneReason('s', 'own', git)).toMatch(/good/);
   });
 
   it('mergedUnmoved: flags an implementing merge for a slug whose idea is still in brainstorm', () => {

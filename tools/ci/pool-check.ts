@@ -32,7 +32,8 @@ import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
-import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
+import { withLogGrepCache } from './pool-git-cache';
+import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker, queuedDoneReason } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { EXIT_PACING, pacingVerdict } from './pool-pacing';
@@ -373,7 +374,9 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
   return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, force: o.force, filesGiven: o.filesGiven };
 }
 
-const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
+// stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
+const gitRaw: Git = (args, input, binary) => execFileSync('git', args, { encoding: binary ? 'latin1' : 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+const git: Git = gitRaw;
 
 /** `seams.beforeClaimWrite` runs between the verdict and the claim write (tests widen the race window with it). */
 export interface PoolCheckSeams { beforeClaimWrite?: () => void }
@@ -432,6 +435,7 @@ function main(seams: PoolCheckSeams = {}): number {
     return 0;
   }
   if (process.argv[2] === '--next') {
+    const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)
     const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
@@ -449,9 +453,10 @@ function main(seams: PoolCheckSeams = {}): number {
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const unmoved = (slug: string): string | undefined => mergedUnmoved(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', git);
+    const queuedDone = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
       || unmoved(slug) !== undefined
-      || queuedDoneReason(slug, git(['branch', '--show-current']).trim(), git) !== undefined
+      || queuedDone(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', doneOnMain, isIdeaOnMain) !== undefined, process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
