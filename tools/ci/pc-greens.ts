@@ -1,0 +1,149 @@
+/** `pnpm pc:greens [--n 24] [--json]`: the last N green gate runs from the run ledger (read-only), newest first. */
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { ledgerPath, readLedger } from './pc-run-ledger';
+import type { PcRun } from './pc-run';
+
+export const DEFAULT_N = 24;
+const H = 3_600_000;
+
+export interface Green {
+  sha: string;
+  subject: string;
+  startedAt: string;
+  /** startedAt came from the runId stamp (submit time), not from summed stage seconds. */
+  startedApprox: boolean;
+  finishedAt: string;
+  durationSec: number;
+  machine: 'PC' | 'Mac';
+  behind: number | null;
+  nightly: boolean;
+  runId: string;
+}
+
+export interface GreensReport { greens: Green[]; missedHours: number; missedSlots: string[]; newestAgeH: number | null }
+
+/** Lookups that need IO; the caller supplies them so greensFrom stays pure. */
+export interface GreenCtx {
+  subject?: (sha: string) => string;
+  behind?: (sha: string) => number | null;
+  /** Summed stage seconds of the fetched gate-summary.json for a runId, or null when absent. */
+  summarySec?: (runId: string) => number | null;
+}
+
+/** `20261201-045344-unit-3c70b2` -> `2026-12-01T04:53:44.000Z` (the stamp is UTC); null when it does not parse. */
+export function submittedAtFromRunId(runId: string): string | null {
+  const m = /^(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})(?:-|$)/.exec(runId);
+  return m ? `${m[1] ?? ''}-${m[2] ?? ''}-${m[3] ?? ''}T${m[4] ?? ''}:${m[5] ?? ''}:${m[6] ?? ''}.000Z` : null;
+}
+
+const isGate = (r: PcRun): boolean => r.kind === 'gate' || r.kind === 'gate-fast';
+
+/** Daytime (local hour start 07..21, i.e. before 22:00) hour slots from the oldest row to now holding no verdict of any kind. */
+export function missedSlots(rows: readonly PcRun[], now: Date): string[] {
+  const times = rows.map((r) => Date.parse(r.finishedAt)).filter((t) => Number.isFinite(t));
+  if (times.length === 0) return [];
+  const first = new Date(Math.min(...times));
+  first.setMinutes(0, 0, 0);
+  const have = new Set(times.map((t) => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); }));
+  const out: string[] = [];
+  for (let d = new Date(first); d.getTime() + H <= now.getTime(); d = new Date(d.getTime() + H)) {
+    const h = d.getHours();
+    if (h >= 7 && h < 22 && !have.has(d.getTime())) out.push(d.toISOString());
+  }
+  return out;
+}
+
+export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}): GreensReport {
+  const nightly = nightlyShas instanceof Set ? nightlyShas : new Set(nightlyShas);
+  const nowMs = now.getTime();
+  const fin = (r: PcRun): number => Date.parse(r.finishedAt);
+  const ok = rows.filter((r) => isGate(r) && r.verdict === 'ok' && Number.isFinite(fin(r)) && fin(r) <= nowMs).sort((a, b) => fin(b) - fin(a));
+  const greens: Green[] = ok.slice(0, Math.max(0, n)).map((r) => {
+    const sec = ctx.summarySec?.(r.runId) ?? null;
+    const submitted = submittedAtFromRunId(r.runId);
+    const approx = sec === null || sec <= 0;
+    const startMs = approx ? (submitted !== null ? Date.parse(submitted) : fin(r)) : fin(r) - sec * 1000;
+    return {
+      sha: r.sha.slice(0, 7),
+      subject: ctx.subject?.(r.sha) ?? '',
+      startedAt: new Date(startMs).toISOString(),
+      startedApprox: approx,
+      finishedAt: r.finishedAt,
+      durationSec: Math.max(0, Math.round((fin(r) - startMs) / 1000)),
+      machine: r.machine === 'pc' ? 'PC' : 'Mac',
+      behind: ctx.behind?.(r.sha) ?? null,
+      nightly: nightly.has(r.sha),
+      runId: r.runId,
+    };
+  });
+  const slots = missedSlots(rows, now);
+  const newest = greens[0];
+  return { greens, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
+}
+
+/** The newest green gate run (full sha) at or before now, from the shared ledger; null when none. No output. */
+export function newestGreen(now: Date, rows?: readonly PcRun[]): { sha: string; finishedAt: string } | null {
+  const src = rows ?? readLedger(ledgerPath(commonDir(process.cwd())));
+  let best: PcRun | null = null;
+  for (const r of src) {
+    const t = Date.parse(r.finishedAt);
+    if (!isGate(r) || r.verdict !== 'ok' || !Number.isFinite(t) || t > now.getTime()) continue;
+    if (!best || t > Date.parse(best.finishedAt)) best = r;
+  }
+  return best ? { sha: best.sha, finishedAt: best.finishedAt } : null;
+}
+
+function commonDir(cwd: string): string {
+  return execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+export const localStamp = (iso: string): string => { const d = new Date(iso); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad(s % 60)}s`;
+
+export function tableText(rep: GreensReport): string {
+  const head = ['#', 'commit', 'started', 'completed', 'duration', 'machine', 'behind', 'nightly'];
+  const body = rep.greens.map((g, i) => [String(i + 1), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '']);
+  const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
+  const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
+  const foot = `missed daytime hours: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
+  return [line(head), ...body.map(line), foot].join('\n');
+}
+
+function git(cwd: string, args: string[]): string | null {
+  try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
+}
+
+export function main(argv: readonly string[], cwd: string = process.cwd()): number {
+  const i = argv.indexOf('--n');
+  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json]\n'); return 2; }
+  const common = commonDir(cwd);
+  const rows = readLedger(ledgerPath(common));
+  const nightly = new Set<string>();
+  const hist = join(common, 'tte-gate', 'nightly-history.jsonl');
+  if (existsSync(hist)) {
+    for (const l of readFileSync(hist, 'utf8').split('\n')) {
+      try { const s = JSON.parse(l) as { sha?: unknown }; if (typeof s.sha === 'string') nightly.add(s.sha); } catch { /* skip */ }
+    }
+  }
+  const rep = greensFrom(rows, nightly, new Date(), n, {
+    subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
+    behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
+    summarySec: (id) => {
+      const f = join(common, 'tte-gate', 'pc-gate', id, 'out', 'fetch', '.git', 'tte-gate', 'gate-summary.json');
+      try {
+        const s = JSON.parse(readFileSync(f, 'utf8')) as { steps?: { sec?: number }[] };
+        const t = (s.steps ?? []).reduce((a, x) => a + (typeof x.sec === 'number' ? x.sec : 0), 0);
+        return t > 0 ? t : null;
+      } catch { return null; }
+    },
+  });
+  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep)}\n`);
+  return 0;
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) process.exit(main(process.argv.slice(2)));
