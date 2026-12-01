@@ -32,6 +32,7 @@ export function fighterUnder(banner: Box, fighters: readonly Box[]): boolean {
 /** One eased step of the banner's multiplier toward `BANNER_CLEAR_ALPHA` (a fighter under it) or 1. */
 export function easeClear(current: number, under: boolean): number {
   const target = under ? BANNER_CLEAR_ALPHA : 1;
+  if (!Number.isFinite(current)) return target;
   const next = current + (target - current) * BANNER_CLEAR_EASE;
   return Math.abs(next - target) < 0.01 ? target : next;
 }
