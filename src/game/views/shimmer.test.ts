@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { SHIMMER_FLASH_PEAK, SHIMMER_FLASH_TICKS, SHIMMER_MAX, SHIMMER_MIN, SHIMMER_PERIOD, SHIMMER_STEADY, shimmerAlpha, shimmerEndFlash } from './shimmer';
+import { SHIMMER_FLASH_PEAK, SHIMMER_FLASH_TICKS, SHIMMER_MAX, SHIMMER_MIN, SHIMMER_PERIOD, SHIMMER_STEADY, ghostAlpha, shimmerAlpha, shimmerEndFlash } from './shimmer';
+
+describe('ghostAlpha', () => {
+  it('is steady 0.85 when revealed, else the shimmer', () => {
+    for (let t = 0; t < SHIMMER_PERIOD * 2; t++) {
+      expect(ghostAlpha(t, false, true)).toBe(0.85);
+      expect(ghostAlpha(t, true, true)).toBe(0.85);
+      expect(ghostAlpha(t, false, false)).toBe(shimmerAlpha(t, false));
+    }
+  });
+});
 
 describe('shimmer', () => {
   it('pulses within 0.3-0.6 and varies over a period', () => {

@@ -5,7 +5,7 @@ import { LUNGE_TICKS, RECOIL_TICKS, lungeOffset, recoilPose } from '../fx/hit-fe
 import { HERO_IMAGE_NAME, arcadeHeroScale, boxSpanX, clampSpanX, visualBox, type Box, type SpanX } from './hero-scale';
 import { displayScaleOf } from './display-scale';
 import { getPrefs } from '../platform/a11y/prefs';
-import { shimmerAlpha, shimmerEndFlash } from './shimmer';
+import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import { floorRim } from './floor-rim';
 import {
@@ -185,7 +185,7 @@ export class CharacterView {
       if (this.wasGhost && !ghost) this.ghostEndAt = tick;
       this.wasGhost = ghost;
     }
-    this.image.setAlpha(ghost ? shimmerAlpha(tick, getPrefs().reduceMotion) : 1);
+    this.image.setAlpha(ghost ? ghostAlpha(tick, getPrefs().reduceMotion, (c.flags & EntityFlag.frozen) !== 0) : 1);
     const ax = this.fit ? vb.x : x;
     const ay = this.fit ? vb.y : y; // Arcade: attachments follow the drawn body in x and y
     this.placeGlow(c.sprite, ax, ay, c.w * k, c.h * k);
