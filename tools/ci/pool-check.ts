@@ -344,14 +344,21 @@ const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'd
 export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
+  /** Values of a list flag: one comma list, or several space-separated values up to the next `--flag`. */
+  const multi = (from: number): { vals: string[]; next: number } => {
+    const raw: string[] = [];
+    let j = from;
+    while (j < argv.length && !(argv[j] as string).startsWith('--')) raw.push(argv[j++] as string);
+    return { vals: list(raw.join(',')), next: j - 1 };
+  };
   let slug: string | undefined;
   const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, force: false, filesGiven: false, scaffold: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
     if (eq > 0) { argv = [...argv.slice(0, i), a.slice(0, eq), a.slice(eq + 1), ...argv.slice(i + 1)]; a = argv[i] as string; }
-    if (a === '--files') { o.files = list(argv[++i]); o.filesGiven = true; }
-    else if (a === '--shared') o.shared = list(argv[++i]);
+    if (a === '--files') { const m = multi(i + 1); o.files = m.vals; i = m.next; o.filesGiven = true; }
+    else if (a === '--shared') { const m = multi(i + 1); o.shared = m.vals; i = m.next; }
     else if (a === '--probe') o.probes = list(argv[++i]);
     else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
