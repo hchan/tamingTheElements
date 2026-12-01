@@ -1,10 +1,11 @@
 /** Pure formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). No IO. */
 import type { FailureInfo, PcGateStatus } from './pc-gate-logic';
+import { classify, type E2eResult } from './e2e-result';
 import { classLabel, type RedClass } from './pc-gate-fallbacks';
 
 export type NotifyInput = {
   now: Date;
-  status: PcGateStatus & { failure?: FailureInfo | null; jobId?: string | null; redClass?: RedClass | null };
+  status: PcGateStatus & { failure?: FailureInfo | null; jobId?: string | null; redClass?: RedClass | null; e2e?: Pick<E2eResult, 'code' | 'failing'> | null };
   /** Key of the last line written (from the stored status); null when none yet. */
   lastKey: string | null;
   /** Path of the failing job's output log; shown as `log=`. */
@@ -37,6 +38,26 @@ export function firstFailure(s: NotifyInput['status']): string {
   return t ? `tail: ${t.trim().slice(0, 160)}` : 'no failure detail captured (see log)';
 }
 
+const LOC = /(?:[\w@.-]+\/)*[\w.-]+\.(?:tsx?|m?js|json|css):\d+/g;
+
+/** `file:line (+N)` from the e2e failing list, else from the failure detail lines; null when no file:line is present. */
+export function failingLocations(s: NotifyInput['status']): string | null {
+  const locs = [...new Set([...(s.e2e?.failing ?? []), ...(s.failure?.detail ?? []).flatMap((l) => l.match(LOC) ?? [])])];
+  const first = locs[0];
+  return first === undefined ? null : `${first}${locs.length > 1 ? ` (+${String(locs.length - 1)})` : ''}`;
+}
+
+/** `run=<job id>` (job id, else the raw id) or ''; plus `e2e=<code> <name> <verdict> next: ...` when an e2e result is present. */
+function runAndE2e(s: NotifyInput['status']): string {
+  const id = s.jobId ?? s.failure?.rawId ?? null;
+  const parts = id ? [`run=${id}`] : [];
+  if (s.e2e) {
+    const x = classify(s.e2e.code);
+    parts.push(`e2e=${String(s.e2e.code)} ${x.name} ${x.verdict} next: ${x.coordNext}`);
+  }
+  return parts.length ? ` ${parts.join(' ')}` : '';
+}
+
 /** The queue line for a state change, or null when nothing changed since `lastKey` (dedupe on state + sha + stage) or nothing to say yet. */
 export function notice(i: NotifyInput): Notice | null {
   const s = i.status;
@@ -48,7 +69,7 @@ export function notice(i: NotifyInput): Notice | null {
   if (s.state === 'red') {
     const stage = s.failure?.stage ?? s.failed[0] ?? '?';
     key = `red:${s.failure?.sha ?? s.sha ?? '?'}:${stage}`;
-    line = `${at} pc-gate RED sha=${(s.failure?.sha ?? s.sha ?? '?').slice(0, 7)} stage=${stage} ${firstFailure(s)}${s.redClass ? ` ${classLabel(s.redClass)}` : ''} log=${log}`;
+    line = `${at} pc-gate RED sha=${(s.failure?.sha ?? s.sha ?? '?').slice(0, 7)} stage=${stage} ${failingLocations(s) ?? firstFailure(s)}${runAndE2e(s)}${s.redClass ? ` ${classLabel(s.redClass)}` : ''} log=${log}`;
   } else if (s.state === 'not-run' || s.state === 'unreachable') {
     key = `${s.state}:${s.sha ?? '?'}`;
     line = `${at} pc-gate RED sha=${sha} stage=not-run ${s.state === 'unreachable' ? 'PC unreachable, job fate unknown' : `not run (exit 93/94/97: PC busy, down, low disk, or stale/lost job), streak ${String(s.notRunStreak)}`} log=${log}`;

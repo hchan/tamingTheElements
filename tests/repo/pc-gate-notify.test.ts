@@ -12,7 +12,15 @@ const red: PcGateStatus & { failure: FailureInfo } = { ...EMPTY_STATUS, sha: 'ab
 describe('notice formatter and dedupe', () => {
   it('RED line has sha, stage, first failing file:line and log, no bare red', () => {
     const n = notice({ now, status: red, lastKey: null, logPath: '/x/out/output.log' });
-    expect(n?.line).toBe('2026-11-30T12:00:00.000Z pc-gate RED sha=abcdef1 stage=lint src/game/app/online-ladder.test.ts:17:39 error unnecessary assertion log=/x/out/output.log');
+    expect(n?.line).toBe('2026-11-30T12:00:00.000Z pc-gate RED sha=abcdef1 stage=lint src/game/app/online-ladder.test.ts:17 run=raw-1 log=/x/out/output.log');
+  });
+  it('RED line names file:line (+N more), runId and e2e verdict', () => {
+    const f: FailureInfo = { ...failure, stage: 'test', detail: ['FAIL test 177.3 s', 'FAIL tests/x.test.ts:12:3 > a', 'tests/y.test.ts:7 boom'] };
+    const l = notice({ now, status: { ...red, failure: f, jobId: 'job-9' }, lastKey: null, logPath: null })?.line;
+    expect(l).toContain('stage=test tests/x.test.ts:12 (+1) run=job-9 log=none');
+    const e = notice({ now, status: { ...red, jobId: 'j', e2e: { code: 93, failing: [] } }, lastKey: null, logPath: null })?.line;
+    expect(e).toContain('e2e=93 job-lost infra-lost next: treat the run as lost; resubmit once the PC is idle');
+    expect(notice({ now, status: { ...red, e2e: { code: 1, failing: ['e2e/a.spec.ts:5'] } }, lastKey: null, logPath: null })?.line).toContain('e2e/a.spec.ts:5 (+1) run=raw-1 e2e=1 tests-failed');
   });
   it('same sha+stage is not repeated, a new stage is', () => {
     const first = notice({ now, status: red, lastKey: null, logPath: null });
