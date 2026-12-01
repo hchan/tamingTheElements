@@ -1,0 +1,20 @@
+---
+status: idea
+added: 2026-12-01
+sim: no
+size: S
+---
+
+# pc-ram-reservation-measure
+
+## Problem
+
+tools/gpu-queue/ctl.py lane reservations (full e2e 8 GB, short 5 GB, unit 3 GB) are estimates; the code says no measured peaks are recorded in the repo. Wrong values either waste PC capacity or let lanes grow together past the 4 GB floor (a full e2e job was lost at 189 MB free).
+
+## Proposed fix
+
+Have the watchdog sample available RAM per running job and record each job's peak (kind, lane, peak MB) in the job's meta. Add a small script that summarises the last N jobs per lane and prints p50 and max. Record the measured peaks in docs and set the reservations from them with headroom.
+
+## Test
+
+Python or vitest test with a fake meminfo sequence: the recorded peak equals the largest drop in available RAM; the summary prints per-lane max. Plus one real run per lane with the numbers pasted in the idea's Progress.

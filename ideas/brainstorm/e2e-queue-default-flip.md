@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: idea
 added: 2026-11-28
 ---
 
@@ -31,3 +31,5 @@ Do not remove the direct path. No `src/core`.
 ## Status 2026-11-28
 
 Code and docs/TESTING.md flipped (default queue, opt-out `TTE_E2E_VIA_QUEUE=0`; direct path kept). Still owed, so the idea stays in-progress: the soak evidence (queued vs direct counts, exit 93/97 in nightly status files, same-sha queued-vs-direct comparison) was not gathered by this WP (no browsers, no PC access). Also owed: the `.claude/rules/gpu-pc.md` and `tools/ci/offload-routes.json` notes (claimed elsewhere).
+
+Note (2026-12-01): moved back from in-progress to brainstorm, no commits for 2 days (followups-1201d).
