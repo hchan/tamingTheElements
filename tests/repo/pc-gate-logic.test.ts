@@ -270,3 +270,16 @@ describe('status line marks a stale sha', () => {
     expect(describeStatus(red)).not.toContain('STALE');
   });
 });
+
+describe('daytime nightly retry blocks at most one slot (slo-t3b-gate-side)', () => {
+  const h = 3_600_000;
+  const noon = at(12);
+  it('nightly pending 3 h+ by day does not skip; 1 h still skips', () => {
+    expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: noon.getTime() - 3 * h - 1 }).action).toBe('run');
+    expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: noon.getTime() - h })).toMatchObject({ action: 'skip', reason: 'nightly run pending' });
+    expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: null }).action).toBe('skip');
+  });
+  it('by night the window skip is unchanged however old the nightly is', () => {
+    expect(decide({ ...base, now: at(23), nightly: 'pending', nightlyStartedAt: at(23).getTime() - 5 * h })).toMatchObject({ action: 'skip', reason: (expect.stringContaining('window') as string) });
+  });
+});

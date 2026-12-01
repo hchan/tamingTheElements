@@ -45,6 +45,8 @@ export type PcGateStatus = {
   freeze: { on: boolean; reason: string };
 };
 export type NightlyState = 'pending' | 'idle';
+/** By day a nightly run pending longer than this (slo.json maxRunH) no longer makes the gate skip: a daytime nightly retry blocks at most one slot (owner 2026-12-01). */
+export const NIGHTLY_MAX_RUN_MS = 3 * 3_600_000;
 export type Decision =
   /** `priority: 'high'` marks a re-gate after main moved past an open red (idea pc-gate-regate-after-fix). */
   | { action: 'run'; reason: string; risk?: 'risky' | 'safe'; priority?: 'high' }
@@ -126,6 +128,8 @@ export type DecideInput = {
   mainSha: string;
   status: PcGateStatus;
   nightly: NightlyState;
+  /** Epoch ms the pending nightly run started (nightly-status.json startedAt); unknown means it still blocks. */
+  nightlyStartedAt?: number | null;
   optIn: boolean;
   /** Optional: files changed between the last tested sha and mainSha, only to annotate the run reason. */
   changedPaths?: readonly string[];
@@ -152,7 +156,7 @@ export function decide(i: DecideInput): Decision {
     return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
   }
   if (inNightlyWindow(i.now, i.localOffsetMin ?? 0)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
-  if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
+  if (i.nightly === 'pending' && !(i.nightlyStartedAt != null && nowMs - i.nightlyStartedAt > NIGHTLY_MAX_RUN_MS)) return { action: 'skip', reason: 'nightly run pending' };
   if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
   // Open red and main moved past the last tested sha: re-gate now at high priority, once per new main sha (the unchanged-sha skip above), ignoring the hourly gap.
   if (hasOpenRed(status) && status.sha !== i.mainSha) {

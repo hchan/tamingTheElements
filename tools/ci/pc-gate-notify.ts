@@ -91,3 +91,15 @@ export function missedLine(now: Date, missed: number, mainSha: string | null, la
   const last = lastSubmitAt === null ? 'never' : new Date(lastSubmitAt).toISOString();
   return `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED ${String(missed)} slots (hourly gate:commit not submitted), main=${(mainSha ?? '?').slice(0, 7)} last submit ${last}`;
 }
+
+export type SloFindingLite = { stage: string; missed: number; level: string; cause?: string; acked?: boolean };
+/**
+ * `pc-gate SLO BREACH <stage> missed=N` lines for unacked breach or escalate findings of slo-status.json, deduped on `stage:count`
+ * against the keys already written. Returns the lines and the full current key list (stored so a fixed or acked breach can fire again).
+ */
+export function sloBreachLines(now: Date, findings: readonly SloFindingLite[], seen: readonly string[]): { lines: string[]; keys: string[] } {
+  const live = findings.filter((f) => (f.level === 'breach' || f.level === 'escalate') && f.acked !== true);
+  const keys = live.map((f) => `${f.stage}:${String(f.missed)}`);
+  const lines = live.filter((_, i) => !seen.includes(keys[i] ?? '')).map((f) => `${now.toISOString()} pc-gate SLO BREACH ${f.stage} missed=${String(f.missed)}${f.cause ? ` ${f.cause}` : ''}`.replace(/[\r\n]+/g, ' '));
+  return { lines, keys };
+}
