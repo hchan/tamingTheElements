@@ -21,13 +21,14 @@ import { redact } from './redact';
 /** The fix rounds, the verify loop and the landing; returns the process exit code. */
 export function attemptAndVerify(ctx: PrepCtx): number {
   const { d, st, json, results, life, stamp, branch, startMs, fixWt, mergeWt, sh, git, done, todo } = ctx;
+  const off = d.localOffsetMin?.() ?? 0;
   let seq = 0;
   const gateNote = precheckNote(readPrecheck(d.statusDir), st.sha);
   /** Re-run one spec on the PC (never the Mac) and read its JSON: green = exit 0 and the title ended `passed` (not skipped). */
   const rerun = (cwd: string, f: Ref): { stop: boolean; green: boolean; code: number; tail: string; error: string; timedOut: boolean } => {
     const jsonOut = join(d.statusDir, `nightly-fix-rerun-${String(++seq)}.json`);
     rmSync(jsonOut, { force: true });
-    const r = sh(cwd, 'corepack', rerunArgs(f.file), capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut }));
+    const r = sh(cwd, 'corepack', rerunArgs(f.file), capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut }));
     let passed = false;
     let error = '';
     try {
@@ -51,7 +52,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     if (sub.code !== 0 || !id) return { why: sub.code === 0 ? 'no job id from the router' : `submit exit ${String(sub.code)}` };
     const jsonOut = join(d.statusDir, `nightly-fix-full-${String(++seq)}.json`);
     rmSync(jsonOut, { force: true });
-    const at = route(['run', '--pc-attach', id], capTimeout(FULL_RUN_MS, startMs, d.now()), { PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut });
+    const at = route(['run', '--pc-attach', id], capTimeout(FULL_RUN_MS, startMs, d.now(), off), { PLAYWRIGHT_JSON_OUTPUT_FILE: jsonOut });
     if ((at.code !== 0 && at.code !== 1) || at.signal || at.timedOut) {
       route(['run', '--pc-cancel', id], 5 * 60_000); // best effort: leave nothing running
       return { why: at.timedOut ? 'timed out at the hard stop' : `attach exit ${String(at.code)}` };
@@ -65,14 +66,14 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   };
 
   /** A child that timed out at the deadline is the hard stop (checked before any red/failure reading), else a plain timeout. */
-  const timeoutWhy = (what: string): string => (deadlineReached(startMs, d.now()) ? `hard stop at ${hhmm(deadlineFor(new Date(startMs)))}: ${what} timed out at the deadline; stopping` : `${what} timed out; stopping`);
+  const timeoutWhy = (what: string): string => (deadlineReached(startMs, d.now(), off) ? `hard stop at ${hhmm(deadlineFor(new Date(startMs), off), off)}: ${what} timed out at the deadline; stopping` : `${what} timed out; stopping`);
   const reset = (to: string): void => {
     git(fixWt, 'reset', '--hard', to);
     git(fixWt, 'clean', '-ffdx', '-e', 'node_modules'); // ignored files too (settings.local.json), never node_modules
   };
   // Auth preflight: under launchd the provider settings may be missing; fail once, clearly, before any round is spent.
   if (todo.length > 0) {
-    const pf = sh(fixWt, 'claude', [...PREFLIGHT_ARGS], capTimeout(120_000, startMs, d.now()), claudeEnv(d.env));
+    const pf = sh(fixWt, 'claude', [...PREFLIGHT_ARGS], capTimeout(120_000, startMs, d.now(), off), claudeEnv(d.env));
     const blocker = preflightBlocker(pf);
     if (blocker) return done(false, [blocker], undefined, { preflightTail: scrub(`${pf.stdout}\n${pf.stderr}`).split('\n').map((l) => l.trim()).filter(Boolean).slice(-12) });
   }
@@ -112,7 +113,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           reset(head0);
           break;
         }
-        if (deadlineReached(startMs, d.now()) || !canStartRound(startMs, d.now())) {
+        if (deadlineReached(startMs, d.now(), off) || !canStartRound(startMs, d.now(), off)) {
           stopped = 'too close to the hard stop (07:00 for a night run, 22:00 by day) for another round; stopping';
           put('unfixed', rounds, stopped);
           reset(head0);
@@ -131,7 +132,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         const marker = join(d.statusDir, `nightly-fix-marker-${String(rounds)}`);
         writeFileSync(marker, '');
         const cArgs = claudeArgs(buildPrompt(f, rounds, previous, gateNote));
-        const callClaude = (): FixRun => sh(fixWt, 'claude', cArgs, capTimeout(ROUND_TIMEOUT_MS, startMs, d.now()), claudeEnv(d.env));
+        const callClaude = (): FixRun => sh(fixWt, 'claude', cArgs, capTimeout(ROUND_TIMEOUT_MS, startMs, d.now(), off), claudeEnv(d.env));
         let c = callClaude();
         // One retry for a non-timeout failure (a transient exit 1 stopped a whole night with no push, 2026-11-28).
         const dumps: string[] = [];
@@ -140,7 +141,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           if (childFailed(r)) dumps.push(claudeFailureFile(r, cArgs, whichClaude(), n));
         };
         dump(c, 1);
-        if (childFailed(c) && !c.timedOut && !c.signal && !deadlineReached(startMs, d.now())) {
+        if (childFailed(c) && !c.timedOut && !c.signal && !deadlineReached(startMs, d.now(), off)) {
           c = callClaude();
           dump(c, 2);
         }
@@ -178,7 +179,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         let green = false;
         let sig: RoundSig = { base: head0, diff: normalizeDiff(git(fixWt, 'diff', '--cached', '-U0', head0).stdout), error: '' };
         if (!forbidden.length) {
-          if (deadlineReached(startMs, d.now())) {
+          if (deadlineReached(startMs, d.now(), off)) {
             stopped = 'the hard stop passed before the re-run; stopping';
             put('unfixed', rounds, stopped);
             reset(head0);
@@ -228,8 +229,8 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   let queue: readonly Failure[] = todo;
   let lastStopped = '';
   for (let round = 1; queue.length > 0; round++) {
-    if (deadlineReached(startMs, d.now()) || (round > 1 && !spendAllowed(roundsStarted))) {
-      blockers.push(deadlineReached(startMs, d.now()) ? 'the hard stop passed before the next verify round; fixes kept on a local branch' : 'night spend cap reached before the next verify round; fixes kept on a local branch');
+    if (deadlineReached(startMs, d.now(), off) || (round > 1 && !spendAllowed(roundsStarted))) {
+      blockers.push(deadlineReached(startMs, d.now(), off) ? 'the hard stop passed before the next verify round; fixes kept on a local branch' : 'night spend cap reached before the next verify round; fixes kept on a local branch');
       break;
     }
     const before = ahead();
@@ -239,7 +240,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
       if (stopped) blockers.push(stopped);
       break; // nothing new to verify
     }
-    if (!canStartVerify(startMs, d.now())) {
+    if (!canStartVerify(startMs, d.now(), off)) {
       blockers.push('not enough time before the hard stop to verify the fixed tree; fixes kept on a local branch');
       break;
     }
@@ -248,7 +249,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     rmSync(mergeWt, { recursive: true, force: true });
     git(d.repo, 'worktree', 'prune');
     life.mergePrepared = true;
-    if (git(d.repo, 'worktree', 'add', '--detach', mergeWt, st.sha).code !== 0 || sh(mergeWt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())).code !== 0) {
+    if (git(d.repo, 'worktree', 'add', '--detach', mergeWt, st.sha).code !== 0 || sh(mergeWt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off)).code !== 0) {
       blockers.push('could not prepare the merge worktree');
       break;
     }
@@ -271,7 +272,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     const specList = [...new Set(targets.map((f) => specPath(f.file)))];
     const vJson = join(d.statusDir, `nightly-fix-verify-${String(round)}.json`);
     rmSync(vJson, { force: true });
-    const vr = sh(mergeWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specList], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: vJson }));
+    const vr = sh(mergeWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specList], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: vJson }));
     let vj: unknown;
     try {
       vj = JSON.parse(readFileSync(vJson, 'utf8')) as unknown;
@@ -298,7 +299,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
       continue;
     }
     // gate:commit on M (never gate:push), then a collateral full run if the diff leaves the re-run specs.
-    const g = sh(mergeWt, 'corepack', ['pnpm', 'gate:commit'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()), noPushEnv(d.env, originUrl(git(mergeWt, 'remote', 'get-url', 'origin'))));
+    const g = sh(mergeWt, 'corepack', ['pnpm', 'gate:commit'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off), noPushEnv(d.env, originUrl(git(mergeWt, 'remote', 'get-url', 'origin'))));
     if (g.timedOut) {
       rounds.push(entry('skipped'));
       blockers.push(timeoutWhy('gate:commit'), 'nothing pushed, the fixes stay on a local branch');
@@ -313,7 +314,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     }
     rounds.push(entry('green'));
     if (needsFullRun(changed, specList)) {
-      if (!canStartFullRun(startMs, d.now())) {
+      if (!canStartFullRun(startMs, d.now(), off)) {
         blockers.push('not enough time before the hard stop for the collateral full run on the merged commit; fixes kept on a local branch');
         break;
       }

@@ -1,5 +1,6 @@
 // Nightly fix loop, limits, deadlines, retry and spend. Pure move out of nightly-fix-logic.ts (which re-exports it); no fs, git, clock or claude here.
 import { isStale, type NightlyStatus } from './nightly-status';
+import { shiftLocal } from './pc-gate-logic';
 
 /** Per-round claude budget (USD, passed as --max-budget-usd). There is no round-count cap: the loop runs until green, the 07:00 stop, no progress or this night cap. */
 export const ROUND_BUDGET_USD = 5;
@@ -45,31 +46,34 @@ export function statusUsable(s: NightlyStatus, nowMs: number, notBefore?: string
   return notBefore === undefined || Date.parse(s.finishedAt) >= Date.parse(notBefore);
 }
 /** Hard stop for a run that began at `start`: 07:00 same morning for a night run, 22:00 for a daytime run (keeps the PC free for the 23:00 full run), none left for a run that starts at or after 22:00. */
-export function deadlineFor(start: Date): Date {
-  const d = new Date(start);
-  if (start.getHours() < MORNING_STOP_HOUR) d.setHours(MORNING_STOP_HOUR, 0, 0, 0);
-  else if (start.getHours() < STOP_HOUR) d.setHours(STOP_HOUR, 0, 0, 0);
-  return d;
+export function deadlineFor(start: Date, localOffsetMin = 0): Date {
+  const l = shiftLocal(start, localOffsetMin);
+  const d = new Date(l);
+  if (l.getHours() < MORNING_STOP_HOUR) d.setHours(MORNING_STOP_HOUR, 0, 0, 0);
+  else if (l.getHours() < STOP_HOUR) d.setHours(STOP_HOUR, 0, 0, 0);
+  return new Date(d.getTime() - localOffsetMin * 60_000);
 }
-export const deadlineReached = (startMs: number, now: Date): boolean => now.getTime() - startMs >= MAX_RUN_MS || now.getTime() >= deadlineFor(new Date(startMs)).getTime();
-const left = (now: Date, startMs: number): number => deadlineFor(new Date(startMs)).getTime() - now.getTime();
+export const deadlineReached = (startMs: number, now: Date, localOffsetMin = 0): boolean => now.getTime() - startMs >= MAX_RUN_MS || now.getTime() >= deadlineFor(new Date(startMs), localOffsetMin).getTime();
+const left = (now: Date, startMs: number, localOffsetMin: number): number => deadlineFor(new Date(startMs), localOffsetMin).getTime() - now.getTime();
 /** A round is a claude call plus the spec re-run: both must fit before the deadline. */
-export const canStartRound = (startMs: number, now: Date): boolean => left(now, startMs) >= MIN_ROUND_MS + MIN_RERUN_MS;
+export const canStartRound = (startMs: number, now: Date, localOffsetMin = 0): boolean => left(now, startMs, localOffsetMin) >= MIN_ROUND_MS + MIN_RERUN_MS;
 /** The full run plus the gate that follows it must both fit before the deadline. */
-export const canStartFullRun = (startMs: number, now: Date): boolean => left(now, startMs) >= FULL_RUN_MS + GATE_ESTIMATE_MS;
+export const canStartFullRun = (startMs: number, now: Date, localOffsetMin = 0): boolean => left(now, startMs, localOffsetMin) >= FULL_RUN_MS + GATE_ESTIMATE_MS;
 /** A verify round needs the same-spec run, the gate:commit and the landing margin before the deadline. */
-export const canStartVerify = (startMs: number, now: Date): boolean => left(now, startMs) >= RERUN_TIMEOUT_MS + GATE_ESTIMATE_MS + LAND_MARGIN_MS;
+export const canStartVerify = (startMs: number, now: Date, localOffsetMin = 0): boolean => left(now, startMs, localOffsetMin) >= RERUN_TIMEOUT_MS + GATE_ESTIMATE_MS + LAND_MARGIN_MS;
 /** A child timeout never runs past the deadline (so nothing is left running after 07:00). */
-export const capTimeout = (ms: number, startMs: number, now: Date): number => Math.max(1000, Math.min(ms, left(now, startMs)));
+export const capTimeout = (ms: number, startMs: number, now: Date, localOffsetMin = 0): number => Math.max(1000, Math.min(ms, left(now, startMs, localOffsetMin)));
 
 /** Collect found the 23:00 run unfinished (still pending, or the PC busy/unreachable): wait and retry instead of skipping the night. */
 export const collectUnfinished = (s: NightlyStatus | undefined): boolean => s?.state === 'pending' || (s?.state === 'not-run' && s.exit !== null && RETRY_EXITS.includes(s.exit));
 /** Retry only while the next try still starts by min(04:30 of the night the run began, a round's length before the hard stop). */
-export function retryAllowed(s: NightlyStatus | undefined, start: Date, now: Date): boolean {
-  const cutoff = new Date(start);
-  cutoff.setHours(RETRY_CUTOFF.hour, RETRY_CUTOFF.minute, 0, 0);
-  if (start.getHours() >= MORNING_STOP_HOUR) cutoff.setDate(cutoff.getDate() + 1);
-  const limit = Math.min(cutoff.getTime(), deadlineFor(start).getTime() - MIN_ROUND_MS - MIN_RERUN_MS);
+export function retryAllowed(s: NightlyStatus | undefined, start: Date, now: Date, localOffsetMin = 0): boolean {
+  const l = shiftLocal(start, localOffsetMin);
+  const cutoffL = new Date(l);
+  cutoffL.setHours(RETRY_CUTOFF.hour, RETRY_CUTOFF.minute, 0, 0);
+  if (l.getHours() >= MORNING_STOP_HOUR) cutoffL.setDate(cutoffL.getDate() + 1);
+  const cutoff = cutoffL.getTime() - localOffsetMin * 60_000;
+  const limit = Math.min(cutoff, deadlineFor(start, localOffsetMin).getTime() - MIN_ROUND_MS - MIN_RERUN_MS);
   return collectUnfinished(s) && now.getTime() + RETRY_WAIT_MS <= limit;
 }
 
@@ -79,4 +83,7 @@ export const spendAllowed = (roundsStarted: number): boolean => (roundsStarted +
 export const failureSpendAllowed = (failureRounds: number): boolean => (failureRounds + 1) * ROUND_BUDGET_USD <= PER_FAILURE_SPEND_CAP_USD;
 
 /** Local calendar day (YYYY-MM-DD): the key of a night's branches and spend count (a night run starts after midnight, so this is the morning's date). */
-export const localDay = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const localDay = (d: Date, localOffsetMin = 0): string => {
+  const l = shiftLocal(d, localOffsetMin);
+  return `${String(l.getFullYear())}-${String(l.getMonth() + 1).padStart(2, '0')}-${String(l.getDate()).padStart(2, '0')}`;
+};

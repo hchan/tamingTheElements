@@ -13,6 +13,7 @@ import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
 import { lockBody, lockDead, parseLockPid } from './nightly-lock';
 import { describeStatus } from './nightly-status';
 import { redact } from './redact';
+import { shiftLocal } from './pc-gate-logic';
 import { tierOf } from './test-tiers';
 
 export const FIX_WT = join('.scratch', 'nightly-fix-wt');
@@ -55,7 +56,10 @@ export function writeSpent(dir: string, date: string, rounds: number): void {
   writeFileSync(tmp, `${JSON.stringify({ date, rounds })}\n`);
   renameSync(tmp, spentPath(dir));
 }
-export const hhmm = (d: Date): string => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+export const hhmm = (d: Date, localOffsetMin = 0): string => {
+  const l = shiftLocal(d, localOffsetMin);
+  return `${String(l.getHours()).padStart(2, '0')}:${String(l.getMinutes()).padStart(2, '0')}`;
+};
 
 /** Report context of this process's one fix run: error tails per red and the branch name unpushed fixes are kept under. */
 export const errTails = new Map<string, string[]>();

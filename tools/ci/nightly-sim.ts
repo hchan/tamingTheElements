@@ -20,6 +20,8 @@ import { diagnose, type StatusLite } from './nightly-diagnose';
 import { fix } from './nightly-fix';
 import type { FixDeps } from './nightly-fix-types';
 import { gateLogPath, pushCleanNight, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin, shiftLocal } from './pc-gate-logic';
 import { steppedClock } from './pusher';
 import type { NightlyStatus } from './nightly-status';
 
@@ -240,10 +242,10 @@ export function table(r: SimReport): string {
 }
 
 /** Three one-time cron expressions `gapMin` minutes apart from `now` (+gapMin, +2x, +3x): precheck, push, diagnose/fix. */
-export function schedule(now: Date, gapMin = 4): string[] {
+export function schedule(now: Date, gapMin = 4, localOffsetMin = 0): string[] {
   const cmds = ['setup && run clean --stage precheck', 'run clean --stage push', 'run clean --stage diagnose && run clean --stage fix'];
   return cmds.map((c, i) => {
-    const t = new Date(now.getTime() + (i + 1) * gapMin * 60_000);
+    const t = shiftLocal(new Date(now.getTime() + (i + 1) * gapMin * 60_000), localOffsetMin);
     return `${String(t.getMinutes())} ${String(t.getHours())} ${String(t.getDate())} ${String(t.getMonth() + 1)} *   # corepack pnpm exec tsx tools/ci/nightly-sim.ts ${c}`;
   });
 }
@@ -266,7 +268,7 @@ export function main(argv: readonly string[]): number {
     return rep.stages.some((s) => s.verdict === 'broke') ? 1 : 0;
   }
   if (cmd === 'schedule') {
-    process.stdout.write(`${schedule(new Date()).join('\n')}\n(printed only; nothing installed)\n`);
+    process.stdout.write(`${schedule(new Date(), 4, osOffsetMin(osLocalMinutes(), new Date())).join('\n')}\n(printed only; nothing installed)\n`);
     return 0;
   }
   process.stderr.write('usage: nightly-sim.ts setup [--src repo] | run <clean|red|gate-red> [--stage precheck|push|diagnose|fix] | schedule\n');
