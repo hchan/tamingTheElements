@@ -70,6 +70,18 @@ describe('pool:check blocked-by dependencies (CLI in a temp repo)', () => {
     expect(a.status).toBe(0);
     expect(claims()).toHaveLength(1);
 
+    put('ideas/brainstorm/needs-owner.md', idea('owner'));
+    put('ideas/brainstorm/mixed-open.md', idea('owner approval; dep-b-open'));
+    put('ideas/brainstorm/dep-b-open.md', idea('none'));
+    put('ideas/brainstorm/mixed-done.md', idea('dep-a, waiting on owner note'));
+    g('add', '-A'); g('commit', '-q', '-m', 'free text ideas');
+    const o = run(['needs-owner', '--claim', '--no-wait']);
+    expect(o.status).toBe(20);
+    expect(o.stdout + o.stderr).toContain('blocked-by needs-owner: owner');
+    const m = run(['mixed-open', '--claim', '--no-wait']);
+    expect(m.status).toBe(20);
+    const md = run(['mixed-done', '--claim', '--no-wait']);
+    expect(md.status).not.toBe(20); // 0, or 19 when launch pacing holds it after the claim above
   }, 60_000);
 });
 
