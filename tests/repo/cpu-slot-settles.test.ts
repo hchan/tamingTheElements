@@ -67,13 +67,15 @@ describe('cpu-slot wrapper always settles (never exit 13)', () => {
     let err = '';
     child.stderr.on('data', (d: Buffer) => { err += d.toString(); });
     const done = new Promise<number | null>((res) => { child.on('close', (code) => { res(code); }); });
-    // Wait until the wrapper is demonstrably queued (its wait ticket exists), then terminate it.
-    const deadline = Date.now() + 40_000;
-    while (!/waiting, queue position/.test(err) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
-    expect(err).toContain('waiting, queue position');
-    child.kill('SIGTERM');
-    const code = await done;
-    expect(code, err).toBe(143);
-    expect(err).toContain('terminated while still queued');
+    try {
+      // Wait until the wrapper is demonstrably queued (its wait ticket exists), then terminate it.
+      const deadline = Date.now() + 40_000;
+      while (!/waiting, queue position/.test(err) && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100));
+      expect(err).toContain('waiting, queue position');
+      child.kill('SIGTERM');
+      const code = await done;
+      expect(code, err).toBe(143);
+      expect(err).toContain('terminated while still queued');
+    } finally { child.kill('SIGKILL'); }
   }, 60_000);
 });

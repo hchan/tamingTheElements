@@ -210,6 +210,19 @@ describe('cpu-slot', () => {
     expect(lockHolder({ root }, 'cpu-slot-1')?.pid).toBe(process.pid);
   });
 
+  it('a queue-lane waiter (reserved slot held) is also dropped on cancel, and leaves no wait ticket', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('held1', Date.now()));
+    acquireLock({ root }, 'cpu-slot-q', makeOwner('held', Date.now()));
+    const reasons: (string | undefined)[] = [undefined, 'branch q is already in the merge queue'];
+    const seen: string[] = [];
+    const got = await acquireSlot(wait({ queue: true, timeoutMs: 100_000, cancel: () => reasons.shift(), onCancel: (r) => seen.push(r) }), 'q');
+    expect(got).toBe(CANCELLED);
+    expect(reasons).toEqual([]);
+    expect(seen).toEqual(['branch q is already in the merge queue']);
+    expect(lockHolder({ root }, `cpu-wait-${String(process.pid)}`)).toBeUndefined();
+    expect(lockHolder({ root }, 'cpu-slot-q')?.pid).toBe(process.pid);
+  });
+
   it('main exits 76 without running the command when cancel fires', async () => {
     acquireLock({ root }, 'cpu-slot-1', makeOwner('x'));
     const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '100000' };
