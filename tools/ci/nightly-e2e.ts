@@ -21,6 +21,7 @@ import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
+import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
 import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
@@ -97,7 +98,9 @@ export function submit(d: Deps): number {
   const started = d.now().toISOString();
   const git = (...a: string[]): RunResult => d.run('git', a, d.repo, d.env);
   const fail = (sha: string, exit: number | null, reason: string): number => {
-    writeStatus(d.statusDir, notRunStatus(sha, started, d.now().toISOString(), exit, reason));
+    const ended = d.now().toISOString();
+    writeStatus(d.statusDir, notRunStatus(sha, started, ended, exit, reason));
+    e2eNotRun(d.statusDir, sha, started, ended, exit, reason);
     d.err(`nightly: not-run (${reason})\n`);
     return 0;
   };
@@ -130,6 +133,7 @@ export function submit(d: Deps): number {
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
   writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
+  e2eStart(d.statusDir, sha, rawId, started);
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
   startWatcher(d);
   return 0;
@@ -211,6 +215,8 @@ function startWatcher(d: Deps): void {
 
 /** Before the e2e is queued: gate:commit on the checked-out tip (no credentials, pushes disabled); the result goes to nightly-precheck.json. 'fail' means the caller must not submit. Never throws. */
 export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'error' {
+  const pStart = d.now().toISOString();
+  precheckRow(d.statusDir, 'start', sha, pStart);
   try {
     const o = d.run('git', ['remote', 'get-url', 'origin'], d.repo, d.env);
     const env = noPushEnv(d.env, originUrl(o));
@@ -220,10 +226,12 @@ export function precheck(d: Deps, wt: string, sha: string): 'pass' | 'fail' | 'e
     mkdirSync(d.statusDir, { recursive: true });
     writePrecheck(d.statusDir, s);
     recordEvidence(d.statusDir, { sha, check: 'gate-commit', verdict: s.pass ? 'ok' : 'red', coverage: 'full', ranOn: 'mac-nightly', at: s.finishedAt, logRef: 'nightly-precheck.json' }, () => treeOf(d, sha));
+    precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: s.finishedAt, pass: s.pass, code: g.code, ...(s.pass ? {} : { reason: 'gate:commit failed' }) });
     for (const l of describePrecheck(s).slice(0, 1)) d.out(`nightly: ${l}\n`);
     return s.pass ? 'pass' : 'fail';
   } catch (e) {
     d.err(`nightly: precheck gate:commit not recorded (${e instanceof Error ? e.message : String(e)})\n`);
+    precheckRow(d.statusDir, 'end', sha, pStart, { endedAt: d.now().toISOString(), pass: false, reason: 'precheck error' });
     return 'error';
   }
 }
@@ -274,6 +282,7 @@ export function collect(d: Deps): number {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
     recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: 'full', ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
   }
+  e2eEnd(d.statusDir, next);
   if (next.state !== 'pending') {
     // One ledger row per collected run (upsert by raw job id, so a re-collect is a no-op). Never breaks collect.
     try { upsert(join(d.statusDir, LEDGER_FILE), fromNightly(next)); } catch { /* the ledger is advisory */ }
