@@ -1,7 +1,7 @@
 /**
  * `pnpm check:pc [--base <ref>]`: the builder check burst on the PC unit lane, so ten builders do not load the Mac.
  * Changed files (vs base, default main, plus untracked) -> `tsc -b`, eslint of the changed files, `vitest related --run`,
- * all run on the PC as one job through the existing job server client (pc-gate.ts realQueue, `cpu-short` lane); the
+ * all run on the PC as one job through the existing job server client (pc-gate.ts realQueue, `cpu-unit` lane); the
  * working tree is snapshotted (committed or not) by pc-snapshot.ts. Prints the first failing file:line from the job log.
  * No Mac fallback: a PC that cannot run it exits 94/95 (not a verdict); a red is exit 1. Never reads or prints a host or key.
  */
@@ -14,7 +14,8 @@ import { realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
 import { renderJob, shellQuote, type JobSpec } from './pc-job';
 import { planSource } from './pc-snapshot';
-import { remoteConfigured, repoRoot, PC_WAIT_MS } from './gate-pc';
+import { remoteConfigured, repoRoot, PC_WAIT_MS, UNIT_LANE } from './gate-pc';
+import { isDocsOnly } from './gate-docs-only';
 import { redact } from './redact';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -68,7 +69,9 @@ export interface CheckDeps {
 /** 0 green, 1 red (first failure printed), 94 PC not usable or job not run. */
 export async function runCheckPc(d: CheckDeps): Promise<number> {
   const out = (s: string): void => d.out(`${s}\n`);
-  const command = buildCheckCommand(d.changed());
+  const changed = d.changed();
+  if (isDocsOnly(changed)) { out('check:pc: docs-only diff; nothing to run on the PC'); return 0; }
+  const command = buildCheckCommand(changed);
   if (!(await d.queue.ready())) { out('check:pc: PC or job server not usable (not a verdict; no Mac fallback)'); return 94; }
   const id = d.newId();
   const jobDir = join(d.dir, 'check-pc', id, 'job');
@@ -101,7 +104,7 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
         const lg = join(dest, 'output.log');
         if (existsSync(lg)) log = readFileSync(lg, 'utf8');
       } catch (e) { out(`check:pc: could not fetch the log: ${redact(e instanceof Error ? e.message : String(e))}`); }
-      out(`check:pc ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}`);
+      out(`check:pc ran on: PC (job ${rawId}, cpu-unit lane) -> exit ${String(rc)}`);
       if (rc === 0) return 0;
       const sig = classifyInfraFailure(log);
       if (sig) out(infraFailureLine(sig));
@@ -129,7 +132,7 @@ async function main(): Promise<number> {
   if (!remoteConfigured(repo)) { process.stdout.write('check:pc: no PC remote configured (git config tte.remote); use check:builder\n'); return 94; }
   const base = parseBase(process.argv.slice(2));
   const deps: CheckDeps = {
-    queue: realQueue(process.env, repo),
+    queue: realQueue(process.env, repo, UNIT_LANE),
     changed: () => changedFiles(base),
     dir: join(repo, '.scratch'),
     newId: () => newId('unit'),

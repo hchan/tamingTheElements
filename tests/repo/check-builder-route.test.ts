@@ -38,4 +38,9 @@ describe('check:builder routing', () => {
     expect(fallbackAfterPc(95, true)).toBeNull();
     expect(fallbackAfterPc(94)).toBe('mac');
   });
+  it('sends only risk rows to the PC', () => {
+    expect(decidePlacement({ ...ok, forceMac: false, risky: false }).placement).toBe('mac');
+    expect(decidePlacement({ ...ok, risky: true }).placement).toBe('pc');
+    expect(decidePlacement({ ...ok, risky: false, pcOnly: true }).placement).toBe('mac');
+  });
 });

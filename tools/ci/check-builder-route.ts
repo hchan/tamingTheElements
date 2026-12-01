@@ -17,6 +17,8 @@ export interface RouteFacts {
   forceMac?: boolean;
   /** `--pc-only`: never place on the Mac; a PC that cannot run it yields placement 'none' (caller exits 94). */
   pcOnly?: boolean;
+  /** The diff touches a risk row (risk-paths.ts). Builders send only risk rows to the PC (4060 load plan T1); a non-risk row stays on the Mac. */
+  risky?: boolean;
 }
 
 export interface Decision {
@@ -25,6 +27,7 @@ export interface Decision {
 }
 
 export function decidePlacement(f: RouteFacts): Decision {
+  if (f.risky === false) return { placement: 'mac', reason: 'not a risk row: the Mac runs it under cpu-slot' };
   const d = decideDefault(f);
   if (f.pcOnly && d.placement === 'mac') return { placement: 'none', reason: `${d.reason}; --pc-only never uses the Mac` };
   return d;
