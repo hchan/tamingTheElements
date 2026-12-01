@@ -1,6 +1,7 @@
 /**
  * `pnpm nightly:diagnose`: when the night is NOT PUSHED, print a ready-to-launch builder brief and exit 20 ("needs fix"); exit 0 when fine;
- * exit 21 when the night is NOT PUSHED but its brief was already launched (marker set), so later ticks do not relaunch it.
+ * exit 21 when the night is NOT PUSHED but its brief was already launched (marker set), so later ticks do not relaunch it;
+ * exit 22 (unavailable) when git itself failed: state unknown, treat as not run, report it, never as fine, launch no brief.
  * A night is pushed when ANY of its status files (fix or push) says pushed:true or has a pushedSha. Otherwise it is NOT PUSHED when a status
  * has pushed:false and there is something to push (main ahead of origin/main, or untestedLocal > 0), or when there is no status at all, it is
  * past MISSED_PUSH_CHECK_HOUR (05:00 local) and origin/main (reflog) has not moved since the 02:00 slot while main is ahead.

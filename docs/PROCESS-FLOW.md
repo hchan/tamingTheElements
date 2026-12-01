@@ -88,6 +88,7 @@ flowchart TD
   ND["pnpm nightly:diagnose"] --> X0["exit 0: fine"]
   ND --> X20["exit 20: NOT PUSHED, print brief"]
   ND --> X21["exit 21: NOT PUSHED, brief already launched"]
+  ND --> X22["exit 22: unavailable (git failed), not fine, launch nothing"]
   X20 --> ID["Idea file, pool:check --claim, builder"]
   ID --> MK["nightly:diagnose --mark"]
   X21 --> NOP["Launch nothing again"]
@@ -95,8 +96,8 @@ flowchart TD
 ```
 
 - PC gate lines: `tools/ci/pc-gate-notify.ts` appends one deduped line per state change to `$HOME/claudetmp/pc-gate-notify.log` (override `TTE_GATE_NOTIFY_FILE`): `pc-gate RED sha=.. stage=.. <file:line> log=..`, `GREEN` on recovery, and a `HEARTBEAT` every 4 h (a missing heartbeat means a dead tick). Coordinator-loop rule 6 re-arms the Monitor on expiry.
-- Night check: `tools/ci/nightly-diagnose.ts` exits 20 (`EXIT_NEEDS_FIX`), 21 (`EXIT_MARKED`) or 0. NOT PUSHED means a status says `pushed:false` with something to push, or after 05:00 (`MISSED_PUSH_CHECK_HOUR`) origin/main has not moved since the 02:00 slot while main is ahead.
-- Coordinator reaction (coordinator-loop rule 1): on 20 file the idea, claim, launch the builder, run `--mark`; on 21 launch nothing.
+- Night check: `tools/ci/nightly-diagnose.ts` exits 20 (`EXIT_NEEDS_FIX`), 21 (`EXIT_MARKED`), 22 (`EXIT_UNAVAILABLE`, git itself failed: state unknown, treated as not run, never as fine) or 0. NOT PUSHED means a status says `pushed:false` with something to push, or after 05:00 (`MISSED_PUSH_CHECK_HOUR`) origin/main has not moved since the 02:00 slot while main is ahead.
+- Coordinator reaction (coordinator-loop rule 1): on 20 file the idea, claim, launch the builder, run `--mark`; on 21 launch nothing; on 22 report it and launch nothing (not fine).
 - Slot output: `tools/ci/nightly-diagnose-slot.ts` writes one line to `$TTE_GATE_NOTIFY_FILE` or `$HOME/claudetmp/nightly-diagnose.log` when the loop ends without a push, plus `tte-gate/nightly-diagnose-status.json` for the morning tick.
 
 ## Known gaps

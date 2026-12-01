@@ -3,8 +3,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
+import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
@@ -151,6 +152,17 @@ describe('nightly:diagnose', () => {
     expect(rules).toContain('exit 21');
     expect(rules).toContain('by 05:00 local');
     expect(rules).not.toContain('6 h after');
+  });
+
+  it('every text that lists the exit codes 20/21 also names exit 22 (unavailable, never fine)', () => {
+    expect(EXIT_UNAVAILABLE).toBe(22);
+    for (const f of ['.claude/rules/coordinator-loop.md', 'docs/PROCESS-FLOW.md', 'tools/ci/nightly-diagnose.ts', 'tools/ci/nightly-diagnose-slot.ts']) {
+      const text = readFileSync(f, 'utf8');
+      expect(text, f).toMatch(/\b21\b/);
+      expect(text, f).toMatch(/\b22\b/);
+      expect(text, f).toMatch(/unavailable/i);
+    }
+    expect(diagnoseLine(22, 'T')).toContain('UNAVAILABLE');
   });
 });
 
