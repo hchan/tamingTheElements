@@ -9,18 +9,18 @@ Read-only. Always answer in TABLE form (the owner requires it). Run from the mai
 
 ## Procedure
 
-1. Run `corepack pnpm -s pc:greens --n N --json` (omit `--n` for the default 24). Flags that exist: `--n <count>` and `--json`; there is no `--all`. Without `--json` the command prints its own text table and a footer.
+1. Run `corepack pnpm -s pc:greens --n N --json` (omit `--n` for the default 24). Flags that exist: `--n <count>`, `--json` and `--all` (include Mac rows; by default only PC greens are listed). Without `--json` the command prints its own text table and a footer.
 2. Output one table, newest green first, times in local time:
 
    | # | commit | started (local) | completed (local) | duration | machine | behind main | nightly used |
    | ---: | --- | --- | --- | --- | --- | ---: | --- |
 
    - commit: short sha plus subject.
-   - machine: PC or Mac (from the ledger).
+   - machine: PC or Mac (from the ledger). Without `--all` every row is PC; Mac rows appear only with `--all`.
    - behind main: commits between that sha and main (`?` when unknown).
    - nightly used: `yes` for the sha the nightly e2e used, else blank.
    - A start time marked `~` is approximate (taken from the run id); keep the `~` and say so.
 3. Under the table, two lines from the report: missed daytime hours (`missedHours`) and the newest green age (`newestAgeH`, hours).
-4. Add one line: the nightly e2e targets the newest PC green (see the cadence section in `docs/OPTIMISTIC-CI.md`), so a stale newest green means a stale nightly target.
+4. Add one line: the nightly e2e targets only the newest PC green younger than 6 h (`newestGreen` counts PC rows only, even with `--all`; see the cadence section in `docs/OPTIMISTIC-CI.md` and `tools/ci/nightly-target.ts`), so a stale newest green means a stale nightly target.
 
 Never edit files, commit or push. Do not print URLs or hosts.
