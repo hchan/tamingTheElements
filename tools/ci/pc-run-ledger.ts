@@ -30,7 +30,7 @@ export function withLedgerLease<T>(file: string, fn: () => T, waitMs: number = L
 }
 
 /** Fields the PcRun lacks but the single run ledger carries. */
-export interface MirrorExtra { rawId?: string; redClass?: string; startedAt?: string; note?: RunNote }
+export interface MirrorExtra { rawId?: string; redClass?: string; startedAt?: string; note?: RunNote; /** The caller writes the end row itself (richer fields); upsert must not append a second one. */ noMirror?: boolean }
 const RUN_KIND: Record<PcRun['kind'], Pick<RunRow, 'kind' | 'lane'>> = {
   gate: { kind: 'gate', lane: 'commit' },
   'gate-fast': { kind: 'gate', lane: 'fast' },
@@ -86,7 +86,7 @@ export function writeLedger(file: string, rows: readonly PcRun[]): void {
 /** Insert or replace by runId (keeps an existing seenAt/briefSlug/resolvedBy the new row lacks); keeps the newest LEDGER_MAX. */
 export function upsert(file: string, run: PcRun, waitMs?: number, extra: MirrorExtra = {}): PcRun[] {
   const kept = withLedgerLease(file, () => upsertLocked(file, run), waitMs);
-  mirrorRun(file, run, 'end', extra);
+  if (!extra.noMirror) mirrorRun(file, run, 'end', extra);
   return kept;
 }
 

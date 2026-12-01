@@ -284,8 +284,8 @@ export function collect(d: Deps): number {
   }
   e2eEnd(d.statusDir, next);
   if (next.state !== 'pending') {
-    // One ledger row per collected run (upsert by raw job id, so a re-collect is a no-op). Never breaks collect.
-    try { upsert(join(d.statusDir, LEDGER_FILE), fromNightly(next)); } catch { /* the ledger is advisory */ }
+    // One ledger row per collected run (upsert by raw job id, so a re-collect is a no-op). e2eEnd above owns the runs.jsonl end row, so no mirror. Never breaks collect.
+    try { upsert(join(d.statusDir, LEDGER_FILE), fromNightly(next), undefined, { noMirror: true }); } catch { /* the ledger is advisory */ }
   }
   if (next.state === 'pass') {
     // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
