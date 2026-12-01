@@ -4,7 +4,7 @@
  * dirty tree: it refuses (writing nothing) on any `integrationRefusals` reason, predicts conflicts with `merge-tree`, merges with
  * explicit flags (`--ff-only`, or `--no-ff --no-edit`, both `--no-autostash --no-overwrite-ignore`), aborts only a merge it started
  * (MERGE_HEAD == M) and never resets, forces or stashes. `pushMerged` pushes exactly M through `pushToMainSync` (shared `push-main` lease; plain `git push origin <M>:main`, never forced),
- * then dispatches Pages only after a real push. Lock order: fix lock, merge lock (integrateMain), push lease. `keepMerged` keeps M on a local branch and deletes a source only after verifying the new
+ * then dispatches Pages only after a real push. Lock order: fix lock, then the merge lock for integrateMain alone (released before the push), then the push lease (never nested with the merge lock). `keepMerged` keeps M on a local branch and deletes a source only after verifying the new
  * branch, and only a `nightly-fix/*` branch already contained in M. M and T must be full hex and T an ancestor of M for integrateMain
  * and keepMerged; integrateMain also refuses under BLOCKING_ENV before any git call. Tests: tests/repo/nightly-fix-land.test.ts (fake
  * runner) and tests/repo/nightly-fix-land-real-git.test.ts (real git).
@@ -13,12 +13,12 @@ import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { lockRootFor, withMergeLock } from './merge-queue-pure';
-import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, forbiddenTouched, integrationRefusals, landBlockers, mergedBranchName, mergeSubject, parseNulList } from './nightly-fix-logic';
+import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, forbiddenTouched, integrationRefusals, landBlockers, MAX_RUN_MS, mergedBranchName, mergeSubject, parseNulList } from './nightly-fix-logic';
 import { dispatchPages, type PushDeps } from './nightly-push';
-import { pushToMainSync, type PusherDeps } from './pusher';
+import { pushLeaseDirFor, pushToMainSync, type PusherDeps } from './pusher';
 
 /** `sleepSync` is the lease-wait seam (default: a blocking sleep). */
-export type LandDeps = PushDeps & { sleepSync?: (ms: number) => void };
+export type LandDeps = PushDeps & { sleepSync?: (ms: number) => void; pid?: number; pidAlive?: (pid: number) => boolean };
 
 /** State files whose presence means another git operation owns the checkout. */
 export const OPERATION_PATHS: readonly string[] = ['MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG', 'rebase-merge', 'rebase-apply', 'sequencer', 'index.lock'];
@@ -220,7 +220,7 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
   const early = landBlockers({ ...cheap, shaIsHex: true, integrated: g('merge-base', '--is-ancestor', M, MAIN_REF).code === 0, originIsAncestor: true, hasCommits: true });
   if (early.length) return done(false, false, early);
   const common = g('rev-parse', '--path-format=absolute', '--git-common-dir').stdout.trim();
-  const leaseDir = join(common !== '' ? common : join(d.repo, '.git'), 'tte-locks');
+  const leaseDir = pushLeaseDirFor(common, join(d.repo, '.git'));
   const pd: PusherDeps & { sleepSync?: (ms: number) => void } = {
     env: netEnv,
     repo: d.repo,
@@ -229,7 +229,9 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
     now: () => d.now().getTime(),
     sleep: () => Promise.resolve(),
     sleepSync: d.sleepSync,
-    hardStopMs: deadlineFor(new Date(startMs)).getTime(),
+    pid: d.pid,
+    pidAlive: d.pidAlive,
+    hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()),
     out: d.out,
   };
   const o = pushToMainSync(pd, M, 'nightly fix loop');

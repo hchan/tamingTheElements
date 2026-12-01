@@ -230,12 +230,15 @@ function isLinkedWorktree(d: PushDeps, wt: string, env: Record<string, string | 
   return real(top) === real(wt) && real(gitDir) !== real(common);
 }
 
+/** Ceiling for each fetch or push child of the 02:00 pusher (also capped by the hard stop). */
+export const PUSH_NET_TIMEOUT_MS = 2 * 60_000;
+
 /** Land `sha` through `pushToMainSync` (tools/ci/pusher.ts). The lease lives in `<git common dir>/tte-locks`; without a git dir it falls back to the status dir. */
 export function pushThroughPusher(d: PushDeps, sha: string, startMs: number, why: string): PushOutcome {
   const common = d.run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], d.repo, d.env);
   const dir = common.code === 0 && common.stdout.trim() !== '' ? common.stdout.trim() : d.statusDir;
   return pushToMainSync({
-    env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), run: d.run, now: () => d.now().getTime(), sleep: () => Promise.resolve(),
+    env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(PUSH_NET_TIMEOUT_MS, startMs, d.now())), now: () => d.now().getTime(), sleep: () => Promise.resolve(),
     sleepSync: d.sleepSync, hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()), out: d.out,
   }, sha, why);
 }
@@ -350,6 +353,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const after = cleanPushBlockers({ ...cheap, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
   if (after.length) return finish(false, after);
   pcNote();
+  if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached after gate:commit; nothing pushed']);
   // The push goes through the single pusher (lease `push-main`, fetch + fast-forward re-check, plain push, never forced).
   const out = pushThroughPusher(d, tested, startMs, secondChance ? 'nightly second chance' : 'nightly clean night');
   if (!pushOutcomeOk(out)) return finish(false, [pushOutcomeBlocker(out)]);
