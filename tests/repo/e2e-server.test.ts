@@ -240,6 +240,15 @@ const alive = (pid: number): boolean => {
   }
 };
 
+const groupAlive = (pgid: number): boolean => {
+  try {
+    process.kill(-pgid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
 describe('e2e-server supervisor (fake vite)', () => {
   it('resolves the real vite CLI script', () => {
     expect(existsSync(viteBinPath({}))).toBe(true);
@@ -284,6 +293,9 @@ describe('e2e-server supervisor (fake vite)', () => {
     const vite = pidsStarted(s)[0] as number;
     process.kill(-(s.child.pid as number), 'SIGTERM');
     await waitFor(() => s.exited() !== undefined, 'supervisor exit');
+    // The spawned process is the tsx launcher; it can exit on the signal before its node child (the supervisor) has
+    // written `stop: SIGTERM` (PC gate 20261201-061930 flake). Wait until the whole process group is gone, then read the log.
+    await waitFor(() => !groupAlive(s.child.pid as number), 'process group gone');
     expect(logText(s)).toMatch(/stop: SIGTERM/);
     expect(pidsStarted(s)).toHaveLength(1);
     await waitFor(async () => !(await answers(s.port)), 'port refuses');
