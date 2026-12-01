@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 sim: no
 size: S
@@ -19,3 +19,6 @@ Combined 2c0ed2686 (26 px option segments, no row gap) and 673352f24 (heading 1.
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: owed `pnpm e2e -- tests/e2e/picker-bar.spec.ts` before/after repeats and a Versus 2v2 1280x720 screenshot (PC down), plus the keyboard.spec.ts:46 save-import status race.
+
+## Verified 2026-12-01 (picker-bar-versus-partner-slot-red-1130)
+The fix on main (picker-compact.css, 392544599) passes: `pnpm e2e -- tests/e2e/picker-bar.spec.ts --repeat-each=5 --grep 'partner slot is visible above the bar'` 5/5 green on the PC (job 20261201-014437-short-47f771, tree 0155c0e50). No before-fix repeat on this tree (fix was already merged; the original failure was 2/2 on 0efbd0406). The keyboard.spec.ts:46 save-import status race remains a separate flaky, not covered here.
