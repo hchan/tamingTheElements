@@ -59,7 +59,7 @@ export function matchSeed(run: TourRun, stage: TourStage): number {
 }
 
 /** The one descriptor of a run's current fight: the Tour card, the versus splash and the battle all read it, so they cannot disagree. */
-export interface TourFight {
+interface TourFight {
   readonly stage: TourStage;
   readonly pick: ArcadePick;
   readonly seed: number;
