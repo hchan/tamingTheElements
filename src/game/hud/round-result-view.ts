@@ -52,7 +52,7 @@ export interface ResultState {
   readonly short: boolean;
 }
 
-export interface ResultView {
+interface ResultView {
   /** Feeds the tick's events; call it before the announcer so `detail` is ready when `roundEnded` reaches it. */
   consume(events: readonly SimEvent[]): void;
   /** The summary of the round just ended, for the live region ('' before the first). */

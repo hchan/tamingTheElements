@@ -46,15 +46,15 @@ function chipRank(r: { key: string; hostile: boolean }): number {
   if (r.key === 'weather' || r.key === 'elem') return 3;
   return r.hostile ? 1 : 2;
 }
-export const DEFAULT_CHIP_LAYOUT: ChipLayout = { scale: 1, top: CHIP_Y };
+const DEFAULT_CHIP_LAYOUT: ChipLayout = { scale: 1, top: CHIP_Y };
 /** Font px of the chip word at layout scale 1 (the chip box is sized for it). */
 export const CHIP_FONT = 12;
 /** Chip fill opacity: high enough that the word reads over the crowd band and torch glow (qa-r126). */
 export const CHIP_FILL_ALPHA = 0.9;
 
-export type ChipGlyph = 'plus' | 'cross';
+type ChipGlyph = 'plus' | 'cross';
 
-export interface StatusChip {
+interface StatusChip {
   /** Stable key: `s<StatusId>`, `root`, `stun`, `guard`, `safe`, `weather`, `elem` or `more`. */
   readonly key: string;
   /** The word on the chip (never colour alone), e.g. `ADREN`. */
@@ -77,19 +77,19 @@ export interface StatusChip {
 
 /** Line-segment icons (x0, y0, x1, y1, ... in -1..1) for the crowd-control chips, drawn like `ROOT_ICON` in status-fx.ts. */
 /** Stun: a broken ring (two arcs with a gap, as four chords). */
-export const STUN_ICON: readonly number[] = [-0.9, 0.2, -0.6, -0.6, -0.6, -0.6, 0.1, -0.9, 0.9, -0.2, 0.6, 0.6, 0.6, 0.6, -0.1, 0.9];
+const STUN_ICON: readonly number[] = [-0.9, 0.2, -0.6, -0.6, -0.6, -0.6, 0.1, -0.9, 0.9, -0.2, 0.6, 0.6, 0.6, 0.6, -0.1, 0.9];
 /** Mire: three blobs (short ticks) over a line. */
-export const MIRE_ICON: readonly number[] = [-0.8, 0.5, 0.8, 0.5, -0.7, -0.1, -0.5, -0.1, -0.1, -0.5, 0.1, -0.5, 0.5, -0.1, 0.7, -0.1];
+const MIRE_ICON: readonly number[] = [-0.8, 0.5, 0.8, 0.5, -0.7, -0.1, -0.5, -0.1, -0.1, -0.5, 0.1, -0.5, 0.5, -0.1, 0.7, -0.1];
 /** Snag-safe: an open root cross (the Snag cross with its middle missing). */
-export const SNAG_SAFE_ICON: readonly number[] = [-0.9, -0.5, -0.3, -0.15, 0.3, 0.15, 0.9, 0.5, 0.9, -0.5, 0.3, -0.15, -0.3, 0.15, -0.9, 0.5];
+const SNAG_SAFE_ICON: readonly number[] = [-0.9, -0.5, -0.3, -0.15, 0.3, 0.15, 0.9, 0.5, 0.9, -0.5, 0.3, -0.15, -0.3, 0.15, -0.9, 0.5];
 /** Dazed: a spiral of three turning chords. */
-export const DAZE_ICON: readonly number[] = [0, 0, 0.5, 0, 0.5, 0, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.8, -0.5, 0.8, 0.9, 0.8];
+const DAZE_ICON: readonly number[] = [0, 0, 0.5, 0, 0.5, 0, 0.5, -0.5, 0.5, -0.5, -0.5, -0.5, -0.5, -0.5, -0.5, 0.8, -0.5, 0.8, 0.9, 0.8];
 /** Iced: a snowflake (three crossing lines). */
-export const ICED_ICON: readonly number[] = [0, -0.9, 0, 0.9, -0.8, -0.45, 0.8, 0.45, -0.8, 0.45, 0.8, -0.45];
+const ICED_ICON: readonly number[] = [0, -0.9, 0, 0.9, -0.8, -0.45, 0.8, 0.45, -0.8, 0.45, 0.8, -0.45];
 /** Downed: a figure lying down (a long body line and a head tick) over the ground. */
-export const DOWN_ICON: readonly number[] = [-0.9, 0.3, 0.5, 0.3, 0.5, 0.3, 0.8, -0.2, -0.9, 0.7, 0.9, 0.7];
+const DOWN_ICON: readonly number[] = [-0.9, 0.3, 0.5, 0.3, 0.5, 0.3, 0.8, -0.2, -0.9, 0.7, 0.9, 0.7];
 /** Silenced: a bar struck through a speaker's mouth (a box with a slash). */
-export const SILENCE_ICON: readonly number[] = [-0.7, -0.3, -0.7, 0.3, -0.7, 0.3, -0.2, 0.3, -0.2, 0.3, 0.3, 0.7, 0.3, 0.7, 0.3, -0.7, 0.3, -0.7, -0.2, -0.3, -0.2, -0.3, -0.7, -0.3, -0.9, 0.9, 0.9, -0.9];
+const SILENCE_ICON: readonly number[] = [-0.7, -0.3, -0.7, 0.3, -0.7, 0.3, -0.2, 0.3, -0.2, 0.3, 0.3, 0.7, 0.3, 0.7, 0.3, -0.7, 0.3, -0.7, -0.2, -0.3, -0.2, -0.3, -0.7, -0.3, -0.9, 0.9, 0.9, -0.9];
 /** Icon per chip key for the states above (`s<StatusId>` for the crowd-control statuses). */
 export const CC_ICONS: Readonly<Record<string, readonly number[]>> = {
   stun: STUN_ICON, mire: MIRE_ICON, nosnag: SNAG_SAFE_ICON,

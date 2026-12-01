@@ -52,13 +52,13 @@ const callPos = { x: 0, y: 0 };
 const CALL_PX = 46;
 const LINE_PX = 16;
 
-export interface TagPrefs {
+interface TagPrefs {
   readonly reduceMotion: boolean;
   readonly highContrast: boolean;
 }
 
 /** Read-out for the test probe. */
-export interface TagState {
+interface TagState {
   /** Per team: the active line, a line per bench hero and the tag word (three '' for a one-hero side). */
   readonly lines: readonly (readonly string[])[];
   /** The call while it shows ('' otherwise) and its scale; the live entrance flashes. */

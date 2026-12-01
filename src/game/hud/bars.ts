@@ -37,7 +37,7 @@ export function grimHealthColor(fraction: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-export type HealthState = 'healthy' | 'hurt' | 'critical';
+type HealthState = 'healthy' | 'hurt' | 'critical';
 
 /** At or below this fraction a hero is critical (the same 25% line that makes an opponent capturable). */
 export const CRITICAL_AT = 0.25;
@@ -60,7 +60,7 @@ export function healthState(fraction: number): HealthState {
  * Health is never shown by colour alone: every state also has a label and a stroke pattern
  * (solid, long dashes, short dashes), so it reads without telling red from green.
  */
-export interface HealthCue {
+interface HealthCue {
   readonly state: HealthState;
   readonly label: string;
   /** Dash on/off lengths in px, or null for a solid stroke. */
@@ -117,7 +117,7 @@ export interface BarGeometry {
   readonly mirror?: boolean;
 }
 
-export interface BarFill {
+interface BarFill {
   /** Where the fill starts: minX, or maxX on a mirrored bar (then restX/curX lie left of it). */
   readonly startX: number;
   /** Right end of the rest ceiling stroke and of the health stroke (equal to minX when empty). */
@@ -204,7 +204,7 @@ export interface HudCharacter {
   readonly benched: boolean;
 }
 
-export interface HudSide {
+interface HudSide {
   readonly team: number;
   readonly active: HudCharacter | undefined;
   /** Benched (and dead) teammates in entity id order. */
@@ -250,10 +250,10 @@ export function criticalPulse(timeMs: number, reduced: boolean): number {
 }
 
 /** Rest heal (sim `restSystem`): a benched, living character heals 0.5% of max health every second up to its rest cap. */
-export const REST_HEAL_PER_SEC = 0.005;
+const REST_HEAL_PER_SEC = 0.005;
 
 /** `healing` on the bench below its cap, `capped` on the bench at its cap, `inPlay` for the fighter (no regen), `none` when knocked out. */
-export type RegenState = 'healing' | 'capped' | 'inPlay' | 'none';
+type RegenState = 'healing' | 'capped' | 'inPlay' | 'none';
 
 export function regenState(c: Pick<HudCharacter, 'dead' | 'benched' | 'hp' | 'restCap'>): RegenState {
   if (c.dead) return 'none';

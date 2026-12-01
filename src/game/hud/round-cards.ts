@@ -10,7 +10,7 @@ export function isIntroBanner(main: string): boolean {
 }
 
 export const CARD_IN_TICKS = 6;
-export const CARD_OUT_TICKS = 14;
+const CARD_OUT_TICKS = 14;
 /** The cards clear this many ticks before the intro banner's end, so the stage is clean when FIGHT! lands. */
 export const CARD_CLEAR_TICKS = 6;
 /** Slide distance in logical px (a card starts this far off its resting place, towards the screen centre, never nearer its edge). */

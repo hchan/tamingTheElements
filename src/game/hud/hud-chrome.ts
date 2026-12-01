@@ -4,7 +4,7 @@ import { SLIM_H, SCRIM_BOTTOM } from './slim-hud';
 import { edgeGrainFlecks } from './hud-math';
 
 /** What the chrome needs from the Hud scene: only the Graphics factory (the draw depths are fixed here, below the HUD layers). */
-export interface HudChromeContext {
+interface HudChromeContext {
   readonly add: { graphics(): Phaser.GameObjects.Graphics };
 }
 

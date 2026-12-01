@@ -40,7 +40,7 @@ export function comboKey(hits: number, damage: number): number {
   return hits * 100_000 + Math.round(damage);
 }
 
-export interface Fleck {
+interface Fleck {
   readonly x: number;
   readonly y: number;
   readonly color: number;
@@ -89,7 +89,7 @@ export function comboRightX(hudWidth: number, margin: number, pauseLeft: number 
 }
 
 /** Where the 1280-wide HUD frame sits on the page (CSS px): its left and top and the CSS px per logical px (`k`). */
-export interface HudOnPage {
+interface HudOnPage {
   readonly hudLeft: number;
   readonly hudTop: number;
   readonly k: number;

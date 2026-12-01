@@ -6,8 +6,8 @@
 import { MARKER_TICKS, benchMarkers, type BenchSupportEvent, type SupportMarker } from './bench-support-markers';
 import { toBenchSupportEvents, type RawBenchSupport } from './bench-support-events';
 
-export const BENCH_TEAMS = 2;
-export const BENCH_SLOTS = 4;
+const BENCH_TEAMS = 2;
+const BENCH_SLOTS = 4;
 
 export class BenchSupportFeed {
   private events: BenchSupportEvent[] = [];

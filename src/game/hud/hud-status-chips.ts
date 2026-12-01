@@ -24,7 +24,7 @@ interface ChipLook {
 }
 
 /** What the chips read from the scene (never the scene itself). */
-export interface HudStatusChipsDeps {
+interface HudStatusChipsDeps {
   /** The name/life label of a side (the chips sit under its measured height). */
   readonly label: (team: number) => Phaser.GameObjects.Text | undefined;
   /** The crowd-control DR tracker (Arcade; absent: no DR chips). */

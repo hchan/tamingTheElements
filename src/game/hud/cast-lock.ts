@@ -5,7 +5,7 @@ import { stunWord } from './stun-secs';
  * ability tile shows one short word and a dim fraction. Pure render data (no sim input); the view still has to read the silence time (not yet on
  * `ArcadeView`, see the idea's Progress).
  */
-export interface CastLock {
+interface CastLock {
   /** Tile word, e.g. `SILENCED 0.6s` (never colour alone). */
   readonly label: string;
   /** Screen-reader note for the announcer. */

@@ -21,12 +21,12 @@ export interface BenchSupportEvent {
 export const SUPPORT_SHAPES: Readonly<Record<SupportKind, 'heart' | 'arrow' | 'drop'>> = { heal: 'heart', boost: 'arrow', cleanse: 'drop' };
 
 /** Screen-reader word per kind. */
-export const SUPPORT_WORDS: Readonly<Record<SupportKind, string>> = { heal: 'healing', boost: 'boosted', cleanse: 'cleansed' };
+const SUPPORT_WORDS: Readonly<Record<SupportKind, string>> = { heal: 'healing', boost: 'boosted', cleanse: 'cleansed' };
 
 /** How long a marker stays up, in ticks (50 Hz). */
 export const MARKER_TICKS = 75;
 /** Ticks of the pop-in and fade-out ramps (animated variant only). */
-export const MARKER_RAMP_TICKS = 10;
+const MARKER_RAMP_TICKS = 10;
 
 /** Font px of the number beside a bench marker (was 10, too small for "+15%" at 1280x720) and the row pitch that keeps rows from touching. */
 export const BENCH_LABEL_PX = 12;

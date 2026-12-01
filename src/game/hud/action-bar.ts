@@ -94,7 +94,7 @@ export const TRAP_LABEL = 100;
 /** Where the elemental ability key's label sits in a KeyLabels (its command bit is the fourth swap's). */
 export const ELEMENTAL_LABEL = 101;
 /** Where the common Cleanse key's label sits in a KeyLabels (its command bit is the third swap's). */
-export const CLEANSE_LABEL = 102;
+const CLEANSE_LABEL = 102;
 
 export const DEFAULT_KEY_LABELS: KeyLabels = labelsFromBindings(DEFAULT_BINDINGS);
 
@@ -140,13 +140,13 @@ export const KIND_TINT: Readonly<Record<SlotKind, number>> = {
  * The dressed bar's parts of one box, in logical px, so nothing overlaps: a corner badge for the key (top-left), the icon centred in the
  * area above, and a label strip along the bottom. `keyLen` is the key label's length (a longer key widens the badge).
  */
-export interface SlotParts {
+interface SlotParts {
   readonly badge: { x: number; y: number; w: number; h: number };
   readonly icon: { x: number; y: number; w: number; h: number };
   readonly strip: { x: number; y: number; w: number; h: number };
 }
 /** Label strip height as a share of the box: tall enough for 14 px label text at the legacy 77 px box (was 0.24, about 9 px on screen). */
-export const STRIP_RATIO = 0.3;
+const STRIP_RATIO = 0.3;
 export function slotParts(x: number, y: number, size: number, keyLen: number): SlotParts {
   const stripH = Math.round(size * STRIP_RATIO);
   const pad = Math.max(2, Math.round(size * 0.04));
@@ -261,9 +261,9 @@ export interface ArcadeBar {
 }
 
 /** Why a Run press does nothing besides its cooldown: a Snag root or a stun. */
-export type RunBlock = 'rooted' | 'stunned';
+type RunBlock = 'rooted' | 'stunned';
 /** The short word the Run tile shows while a block holds (never colour alone: the tile is also shaded). */
-export const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run: rooted", stunned: "Can't run: stunned" };
+const RUN_BLOCK_NOTE: Readonly<Record<RunBlock, string>> = { rooted: "Can't run: rooted", stunned: "Can't run: stunned" };
 
 /** Reads one team's `ArcadeBar` off the render view's Arcade read-outs (a team with no active hero reads as full and idle). */
 export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, cleanseIn: (id: number) => number = () => 0): ArcadeBar {

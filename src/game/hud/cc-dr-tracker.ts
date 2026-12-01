@@ -17,7 +17,7 @@ const KIND_BUCKET = [-1, 0, 1, 2, 3] as const;
 export const CC_BUCKETS = 4;
 
 /** The event fields the tracker reads (a `SimEvent` fits). */
-export interface CcEventLike {
+interface CcEventLike {
   readonly kind: number;
   readonly tick: number;
   readonly id?: number;

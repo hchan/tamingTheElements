@@ -179,7 +179,7 @@ export function flashPose(t: number, h: number, reduced: boolean): { readonly co
 }
 
 /** A rectangle in Hud px. */
-export interface FlashRect {
+interface FlashRect {
   x: number;
   y: number;
   w: number;
@@ -206,7 +206,7 @@ export function barFlashRect(team: number, out: FlashRect = { x: 0, y: 0, w: 0, 
  * idle except under the stripe. `glintX` is the stripe's left edge as an offset from the rect's x, already clipped to the rect;
  * `glintW` is 0 when there is none. Reduced motion: no sweep, the rim and a 4-tick faint wash.
  */
-export interface BarFlash {
+interface BarFlash {
   on: boolean;
   rim: number;
   wash: number;

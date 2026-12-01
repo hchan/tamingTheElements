@@ -44,7 +44,7 @@ const PIP_LABEL_PX = 13;
 /** Least gap (logical px) the two WINS captions keep between them (30 is about 13 screen px at 568x320, QA r79); wider captions (phones) hug the timer side so they never run together. */
 const PIP_LABEL_GAP = 30;
 /** The WINS caption goes under its pair of pips; when two centred captions would be closer than PIP_LABEL_GAP, each one's inner edge sits PIP_LABEL_GAP / 2 off the timer's centre line instead. */
-export function placePipLabel(t: Phaser.GameObjects.Text, team: 0 | 1): Phaser.GameObjects.Text {
+function placePipLabel(t: Phaser.GameObjects.Text, team: 0 | 1): Phaser.GameObjects.Text {
   const y = PIP_Y + PIP_R + 3;
   const centre = pipPairCentre(team);
   if (2 * Math.abs(centre - TIMER_X) - t.width >= PIP_LABEL_GAP) return t.setOrigin(0.5, 0).setPosition(centre, y);
@@ -55,13 +55,13 @@ export function placePipLabel(t: Phaser.GameObjects.Text, team: 0 | 1): Phaser.G
 const FADE_IN_TICKS = 4;
 const FADE_OUT_TICKS = 12;
 
-export interface RoundPrefs {
+interface RoundPrefs {
   readonly reduceMotion: boolean;
   readonly highContrast: boolean;
 }
 
 /** Read-out for the test probe. */
-export interface RoundState {
+interface RoundState {
   readonly main: string;
   readonly sub: string;
   readonly visible: boolean;

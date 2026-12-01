@@ -4,7 +4,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
  * The Arcade touch buttons (`#arcade<Name>`, see `touch-controls.ts`) are transparent DOM overlays that sit exactly over their box on the
  * canvas action bar: the bar draws the icon, key, words and cooldown; the overlay only takes the finger (and keeps hold, aria and focus).
  */
-export interface OverlayItem {
+interface OverlayItem {
   readonly touch: string;
   /** Box in logical screen px (1280 wide). */
   readonly x: number;
