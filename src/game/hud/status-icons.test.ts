@@ -4,7 +4,7 @@ import { FRIENDLY_COLOR, HC_FRIENDLY_COLOR, HC_HOSTILE_COLOR, HOSTILE_COLOR } fr
 import { mainBar, sideOffset } from './bars';
 import { hudFrame } from './arcade-hud';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, TRAP_PUDDLE_LINGER_TICKS } from '@core/index';
-import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, collectStatusChips, secsLeft, weatherEffect } from './status-icons';
+import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, secsLeft, weatherEffect } from './status-icons';
 
 interface Opts {
   tick?: number;
@@ -274,5 +274,22 @@ describe('chip rows on wide views', () => {
 describe('chip fill (qa-r126)', () => {
   it('is opaque enough to read over the crowd band', () => {
     expect(CHIP_FILL_ALPHA).toBeGreaterThanOrEqual(0.85);
+  });
+});
+
+describe('diminishing-returns chips (cc-dr-view-indicator)', () => {
+  const dr = [{ level: 1, ticksLeft: 100 }, { level: 0, ticksLeft: 0 }, { level: 2, ticksLeft: 50 }, { level: 0, ticksLeft: 0 }] as const;
+  it('shows HALF and IMMUNE per bucket with a plus glyph, none at level 0', () => {
+    const out = collectStatusChips(viewWith({}), 0, 1, 'fire', 0, false, undefined, 0, dr);
+    expect(out.map((c) => c.key)).toEqual(['dr0', 'dr2']);
+    expect(out[0]?.text).toContain('HALF');
+    expect(out[0]?.secs).toBe(2);
+    expect(out[1]?.text).toContain('IMMUNE');
+    expect(out.every((c) => c.glyph === 'plus')).toBe(true);
+    expect(ccDrRaws(dr).map((r) => r.label)).toEqual(['DAZE HALF', 'DOWN IMMUNE']);
+  });
+  it('leaves the output unchanged without dr', () => {
+    const o = { statuses: [{ id: StatusId.adrenaline }] };
+    expect(collectStatusChips(viewWith(o), 0, 1, 'fire', 0, false, undefined, 0, undefined)).toEqual(chips(o));
   });
 });
