@@ -146,7 +146,7 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
 
 describe('nightly-e2e collect', () => {
   const seedPending = (): void => {
-    submit(deps(submitRun()));
+    submit(deps(submitRun(), { TTE_NIGHTLY_TARGET: 'tip' })); // opt-out: a repeat submit of one sha must not be skipped as an unchanged night
     calls = [];
   };
   const attachRun = (code: number, results?: unknown) => (cmd: string, args: readonly string[]): RunResult => {

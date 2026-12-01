@@ -27,6 +27,8 @@ export interface PcRun {
   seenAt?: string;
   briefSlug?: string;
   resolvedBy?: string;
+  /** The night was skipped: its sha equals the previous night's tested sha; verdict is that earlier result. */
+  skipped?: true;
 }
 
 /** What the caller knows and this module may not look up: commits in lastGreenSha..sha (git is IO). */
@@ -85,4 +87,10 @@ export function fromNightly(s: NightlyStatus, ctx: RunContext = {}): PcRun {
     next: s.state === 'pending' ? 'none' : nextFor(verdict),
     finishedAt: ctx.finishedAt ?? s.finishedAt,
   };
+}
+
+/** A skipped night (same sha as the previous night's finished run): counts as 'nightly ran' for the overdue alarm; nothing to fix or resubmit. */
+export function fromNightlySkip(prev: NightlyStatus, at: string): PcRun {
+  const run = fromNightly(prev, { finishedAt: at });
+  return { ...run, runId: `skip-${at.slice(0, 10)}-${prev.sha.slice(0, 7)}`, next: 'none', skipped: true };
 }
