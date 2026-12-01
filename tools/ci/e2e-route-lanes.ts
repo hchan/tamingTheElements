@@ -45,6 +45,8 @@ export function testsOf(p: Parsed, count: Counter): number | undefined {
   const n = count(p.kind === 'flake' ? dropFlags(base, ['--repeat', '--summary-json']) : dropFlags(base, ['--repeat-each']));
   return n === undefined ? undefined : n * repeatOf(base);
 }
+/** An argv token naming one spec file (not a :LINE filter). */
+export const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 export function pickLane(p: Parsed, count: Counter): LaneName {
   if (p.lane) return p.lane;
   if (p.full) return 'full';

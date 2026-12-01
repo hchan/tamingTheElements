@@ -33,7 +33,7 @@ import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
 import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
-import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
+import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
@@ -175,7 +175,8 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   // A down PC is not waited for unless TTE_PC_WAIT_SEC asks (owner 2026-11-30: two builders burned 10 min on a 360 s wait that ended in 130).
   const limits: Limits = { ...limitsOf(env), pcWaitMaxSec: num(env['TTE_PC_WAIT_SEC'], 0) };
   const policy = policyOf(p, env);
-  const forced = p.lane !== undefined || p.full;
+  // Explicit spec files pin the lane too: a small named run must not spill into the full lane and queue behind full runs (e2e-one-spec-full-lane).
+  const forced = p.lane !== undefined || p.full || p.rest.some((a) => SPEC_FILE.test(a));
   const memo = new Map<string, number | undefined>();
   const count: Counter = (a) => {
     const k = a.join('\u0000');

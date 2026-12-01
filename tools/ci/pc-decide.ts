@@ -22,7 +22,7 @@ export interface Ask {
   tests: number | undefined;
   /** Lane the router would pick without a probe. */
   lane: LaneName;
-  /** --pc-lane or --full was given: no spill, and a full lane is not a short-only run. */
+  /** --pc-lane, --full or explicit spec files were given: no spill to the full lane, and a full lane is not a short-only run. */
   laneForced: boolean;
   /** --pc */
   pc: boolean;
