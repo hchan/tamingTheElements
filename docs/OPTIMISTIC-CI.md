@@ -128,6 +128,10 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
+## Fresh coordinator session daily
+
+Start a fresh coordinator session once a day, suggested at 07:00 after the night. A long-lived session pays for compaction summaries that re-inject big skill bodies on every later turn. State lives in files, not in the session, so the new session runs `pnpm coord:tick` and `pnpm coord:show` and resumes from them. Avoid invoking big skills inside the coordinator; delegate them to builder or planner agents.
+
 ## Known gaps
 
 - `pnpm pool:check --next`, `--report` and `pnpm pool:log` are built.
