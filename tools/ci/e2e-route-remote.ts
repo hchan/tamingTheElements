@@ -14,6 +14,7 @@ import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
 import { ranShaOf, shaLine, shaMismatch } from './e2e-run-sha';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
+import { SSH_RETRIES, SSH_RETRY_DELAY_MS } from './ssh-retry';
 
 const GIB = 1073741824;
 /** Free-disk floors for the result fetch: under TRIM traces (*.zip) stay on the PC; under SKIP nothing is fetched. */
@@ -201,7 +202,7 @@ const isSsh255 = (e: unknown): boolean => /\(ssh 255\b/.test((e as Error).messag
 
 /** Run a result fetch; on ssh 255 retry a few times with a short delay before giving up (other errors throw at once). */
 async function fetchWithRetry(d: Deps, fetch: () => Promise<void>): Promise<void> {
-  const { retries = 3, delayMs = 2000, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = d.fetchRetry ?? {};
+  const { retries = SSH_RETRIES, delayMs = SSH_RETRY_DELAY_MS, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = d.fetchRetry ?? {};
   for (let n = 0; ; n++) {
     try {
       return await fetch();
