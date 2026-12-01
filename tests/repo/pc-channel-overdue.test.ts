@@ -9,7 +9,7 @@ import { ledgerPath, upsert } from '../../tools/ci/pc-run-ledger';
 const at = (h: number, m = 0): number => new Date(2026, 10, 30, h, m).getTime();
 const run = (kind: PcRun['kind'], finished: number): PcRun => ({
   runId: `${kind}-${String(finished)}`, kind, sha: 'abcdef123', lastGreenSha: null, suspect: { from: null, to: 'abcdef123', count: 0 }, machine: 'pc',
-  verdict: 'green', code: 0, failing: [], logPath: null, stage: null, next: 'none', finishedAt: new Date(finished).toISOString(),
+  verdict: 'ok', code: 0, failing: [], logPath: null, stage: null, next: 'none', finishedAt: new Date(finished).toISOString(),
 });
 const nightly = run('e2e-nightly', at(0, 30));
 
