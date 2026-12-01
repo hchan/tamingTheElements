@@ -18,7 +18,7 @@ and the pre-push hook stays. A buggy local main costs at most one day without a 
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
 | 4 | `.claude/agent-pool.on` | Stop hook keeps 15 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
-| - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge cheap check (typecheck, depcruise, eslint) and keeps the conflict-marker scan, the invalid-JSON refusal (exit 10: a changed `tools/ci/*.json` or `tests/fixtures/**/*.json` that does not `JSON.parse` resets main) and the deleted-tests refusal; `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
+| - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge cheap check (typecheck, depcruise, eslint) and keeps the conflict-marker scan, the invalid-JSON refusal (exit 10: a changed `tools/ci/*.json` or `tests/fixtures/**/*.json` that does not `JSON.parse` resets main) and the deleted-tests refusal; `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`; they run `pnpm check:pc` instead. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
 
 Enable one step per day and compare the metrics before the next. Rollback rule: if nights pushed drops below 5 of 7, or Mac load median
 rises, remove the newest switch first. Removing a file takes effect on the next call.
@@ -109,7 +109,8 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm coord:show` | coordinator state and PC gate status |
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
-| `pnpm check:builder` | builder targeted check |
+| `pnpm check:pc [--base <ref>]` | builder targeted check on the PC unit lane (default for builders; PC only, exit 94 when the PC is down; live-verified 2026-11-30, `firstFailure` parsed tsc and vitest reds) |
+| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
 ## Known gaps

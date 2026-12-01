@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -16,3 +16,7 @@ Remaining: the live PC run (steps 1-3) is still owed because the PC is down; mer
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: the live PC run (steps 1-3), owed while the PC is down.
+
+## Done 2026-11-30 (check-pc-live-run-and-brief-switch)
+
+Live runs through the job server: clean tree exit 0; untracked tools/ci file with a type error gave `FIRST FAILURE: tools/ci/zz-broken.ts:1`; a failing vitest test gave `tests/repo/zz-broken.test.ts:3`; `output.log` fetch and log framing worked. Step 2: no-laptop-gates briefs and docs/OPTIMISTIC-CI.md, docs/TESTING.md now name `check:pc`. Step 3 decided: `check:builder` keeps its own PC path (full gate:commit on committed trees); not rerouted.
