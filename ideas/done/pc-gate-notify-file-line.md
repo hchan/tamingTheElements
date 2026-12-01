@@ -6,7 +6,7 @@ sim: no
 ---
 # RED notify line names the failing file:line and runId
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 5 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 5 of the PC-to-Mac plan.
 
 ## Goal
 The RED line in `~/claudetmp/pc-gate-notify.log` names the failing file:line and the runId instead of the step ("FAIL test 177.3 s"). This slice absorbs `pc-gate-notify-e2e-result` (same file); mark that idea merged into this one when done.

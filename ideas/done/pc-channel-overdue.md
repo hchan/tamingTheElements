@@ -6,7 +6,7 @@ sim: no
 ---
 # PC channel overdue alarm
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 7 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 7 of the PC-to-Mac plan.
 
 ## Goal
 A pure function evaluated by `coord:show` AND the tick (so it still works when the tick skipped on load or PC-down): gate due = main moved more than 75 min ago in the day window with no ledger record for a sha at or after it; nightly = no e2e record by 06:30; nothing at all in 26 h. Any hit prints a `pc-run OVERDUE ...` line.

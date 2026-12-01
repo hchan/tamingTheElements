@@ -6,7 +6,7 @@ sim: no
 ---
 # Unseen PC runs: CLI ack and a coord:show section
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 6 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 6 of the PC-to-Mac plan.
 
 ## Goal
 `tsx tools/ci/pc-run-ledger.ts unseen --ack` prints the unseen rows and sets `seenAt` (ack is Mac-side; the Monitor `tail -F` becomes optional, missed lines are no longer lost). `coord:show` gains a "== pc runs ==" section listing unseen rows. The tick runs the unseen command. CLI via tsx, no package.json script.

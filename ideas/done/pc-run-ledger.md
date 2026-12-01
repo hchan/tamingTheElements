@@ -6,7 +6,7 @@ sim: no
 ---
 # PcRun ledger: durable, idempotent store with unseen and ack
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 2 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 2 of the PC-to-Mac plan.
 
 ## Goal
 Store PcRun records in `tte-gate/pc-runs.jsonl` (git common dir, durable, not `~/claudetmp`). `upsert` by runId (re-collect is a no-op), keep the newest 500, `unseen()` lists rows without `seenAt`, `ack(runIds)` sets `seenAt` (Mac-side ack).

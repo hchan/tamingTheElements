@@ -6,7 +6,7 @@ sim: no
 ---
 # Nightly fix prep takes open PC-gate reds
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 10 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 10 of the PC-to-Mac plan.
 
 ## Goal
 `nightly-fix-prep` includes open (unresolved) gate-red ledger rows as fix candidates beside the nightly e2e reds, with the runId, file:line and suspect range, so the 05:00 fix loop repairs a daytime gate red too.
