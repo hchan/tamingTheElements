@@ -250,25 +250,43 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
 
 /** Every pc-gate submission is queued `top` (server cap raw-priority-top: ahead of every waiting job whatever its age, behind running jobs and other top jobs; the client falls back to `high`, then to the cpu-full lane, see submitPlan). Only pc-gate passes this. */
 async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high'): Promise<StoredStatus> {
-  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
+  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId' | 'attemptId' | 'attemptSha'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, attemptId: null, attemptSha: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
     const nr = stamp(finish(s, { now: d.now(), sha, rc }));
     recordRun(d, nr, noJobId(nr), why);
     return nr;
   };
+  // Never stack: a previous submit may have been accepted by the queue before it errored. Adopt that job if it exists.
+  if (s.attemptId && !s.rawId) {
+    for (const cand of [`raw-${s.attemptId}`, s.attemptId]) {
+      try {
+        await d.queue.poll(cand);
+      } catch (e) {
+        if (isUnreachableError(errText(e))) { d.out('pc-gate: PC unreachable while checking the earlier attempt; no new submit\n'); return s; }
+        continue;
+      }
+      d.out(`pc-gate: adopted earlier attempt ${cand}\n`);
+      const adopted = { ...submitted(s, s.attemptSha ?? sha, d.now()), lastSubmitAt: s.lastSubmitAt ?? d.now().getTime() };
+      return stamp(adopted, { rawId: cand, jobId: s.attemptId, attemptId: null, attemptSha: null });
+    }
+    s = { ...s, attemptId: null, attemptSha: null };
+  }
   if (!(await d.queue.ready())) return notRun('PC or job server not usable', NOT_RUN_UNREACHABLE);
   const id = d.newId();
   const jobDir = join(d.dir, 'pc-gate', id, 'job');
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
+    // Status file only (no history line): a crash between here and the submit result must not lose the attempt id.
+    writeFileSync(statusFile(d.dir), `${JSON.stringify({ ...s, attemptId: id, attemptSha: sha }, null, 2)}\n`);
     const rawId = await d.queue.submit(id, jobDir, 'top');
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     appendRunSafe(d.dir, { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
-    return notRun(errText(e), codeOf(e));
+    const nr = notRun(errText(e), codeOf(e));
+    return { ...nr, attemptId: id, attemptSha: sha };
   } finally {
     rmSync(jobDir, { recursive: true, force: true });
   }
@@ -411,7 +429,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           writeStored(d.dir, s);
           break; // the PC is down: do not submit another job this tick
         }
-        s = { ...expireStale(s, d.now()), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
         recordRun(d, s, noJobId(s), dec.reason);
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
