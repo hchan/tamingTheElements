@@ -8,7 +8,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { pushToMain, type PushKind, type PusherDeps } from './pusher';
+import { pushLeaseDirFor, pushToMain, type PushKind, type PusherDeps } from './pusher';
 
 export const EXIT_BY_KIND: Readonly<Record<PushKind, number>> = { pushed: 0, 'already-on-origin': 0, blocked: 4, 'lease-held': 5, 'push-failed': 6 };
 export const EXIT_USAGE = 2;
@@ -59,7 +59,7 @@ function realDeps(): PusherDeps {
   const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], repo, process.env).stdout.trim();
   const now = (): number => Date.now();
   return {
-    env: process.env, repo, leaseDir: join(common, 'tte-locks'), run, now,
+    env: process.env, repo, leaseDir: pushLeaseDirFor(common, join(repo, '.git')), run, now,
     sleep: (ms) => new Promise((r) => setTimeout(r, ms)), hardStopMs: now() + MANUAL_HARD_STOP_MS,
     out: (s) => process.stdout.write(s),
   };

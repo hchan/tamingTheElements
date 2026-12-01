@@ -6,8 +6,10 @@
  * past `hardStopMs`, then `lease-held`. A lease fs error (EACCES, missing dir) fails open: the push proceeds with `lease: 'bypassed'`.
  * `dispatchPages` stays with the callers. Tests: tests/repo/pusher.test.ts.
  */
+import { join } from 'node:path';
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
 import { pushArgsFor } from './push-args';
+import { redact } from './redact';
 
 export const PUSH_LEASE = 'push-main';
 export const PUSH_LEASE_TTL_MS = 10 * 60_000;
@@ -31,6 +33,9 @@ export interface PusherDeps {
   pid?: number;
   pidAlive?: (pid: number) => boolean;
 }
+
+/** The `tte-locks` dir under the git common dir; when `rev-parse` gave nothing, under `fallbackGitDir` (callers pass `<repo>/.git`, so the pushers share one dir). */
+export const pushLeaseDirFor = (commonDirOut: string, fallbackGitDir: string): string => join(commonDirOut.trim() !== '' ? commonDirOut.trim() : fallbackGitDir, 'tte-locks');
 
 export type PushKind = 'pushed' | 'already-on-origin' | 'lease-held' | 'blocked' | 'push-failed';
 export interface PushOutcome {
@@ -115,6 +120,6 @@ function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, 
   if (git('merge-base', '--is-ancestor', 'origin/main', sha).code !== 0) return done('blocked', `origin/main is not an ancestor of ${sha.slice(0, 7)} (would not fast-forward)`, mode);
   if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
   const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
-  if (r.code !== 0) return done('push-failed', `git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`, mode);
+  if (r.code !== 0) return done('push-failed', redact(`git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`), mode);
   return done('pushed', `pushed ${sha.slice(0, 7)} to origin/main (${why})`, mode);
 }

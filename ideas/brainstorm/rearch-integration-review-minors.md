@@ -11,16 +11,13 @@ The Opus integration review of the clean-night and fix-loop pushers (both now la
 
 ## Findings
 
-- `already-on-origin` is recorded as `pushed:true` by `pushCleanNight` (nightly-push.ts, near the push) but as `pushed:false` / `alreadyOnOrigin` by `pushMerged`; one convention is needed.
-- Frozen clocks in `nightly-push-dry` and `nightly-sim` make the pusher wait on a live lease holder (the injected `now` never advances, so the wait never ends until the real sleep budget).
-- No hard-stop check before taking the lease or after `gate:commit`: a push can start at or after 07:00.
-- No timeout on the 02:00 pusher fetch and push (`realDeps` allows 2 h).
-- Three different fallback lease dirs when `rev-parse --git-common-dir` fails (nightly-push: statusDir; nightly-fix-land: `<repo>/.git`; push-main: relative `tte-locks`), so the pushers would not exclude each other.
-- `pushMerged` `hardStopMs` lacks the `MAX_RUN_MS` min that `pushThroughPusher` applies.
-- tests/repo/nightly-fix-land.test.ts:359 passes `pid`/`pidAlive` through an `as LandDeps` cast that `pushMerged` drops; it passes only because pid 1 is alive.
-- `git push` error text is copied unredacted into status and logs (use `redact()`).
-- Dry-run `reasonLines` prints WOULD NOT PUSH with no reason for `already-on-origin`.
-- nightly-fix-land.ts:7 lock-order wording reads as nesting though the merge lock is released first.
+Fixed in the first slice (tests/repo/rearch-review-minors.test.ts): lease dir fallback for push-main and nightly-fix-land (`pushLeaseDirFor`; nightly-push keeps the status dir only so the dry run stays isolated), `MAX_RUN_MS` cap in `pushMerged`, pid/pidAlive forwarding and the cast in the land test, redacted push errors, dry-run reason for no blockers, lock-order wording, a hard-stop check after `gate:commit`, 2 min timeout per fetch/push child of the 02:00 pusher.
+
+Still open:
+
+- `already-on-origin` is recorded as `pushed:true` by `pushCleanNight` (nightly-push.ts) but as `pushed:false` / `alreadyOnOrigin` by `pushMerged`; one convention is needed.
+- Frozen clocks in `nightly-push-dry` and `nightly-sim` make the pusher wait on a live lease holder (the injected `now` never advances).
+- No hard-stop check before taking the lease in `pushThroughPusher` itself (the pre-gate and post-gate checks cover the 02:00 path only).
 
 ## Test
 

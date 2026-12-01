@@ -73,7 +73,7 @@ export function reasonLines(s: PushStatus | undefined, wouldRun: readonly string
   if (!s) return ['DRY RUN verdict: no push status written (nothing to push, or no usable run)'];
   const cmd = wouldRun[0];
   if (s.pushed && cmd) return [`DRY RUN verdict: WOULD PUSH ${(s.pushedSha ?? s.sha).slice(0, 7)} (${s.verdict} run ${s.sha.slice(0, 7)}) (gate:commit not run; assumed to pass)`, `DRY RUN command: ${cmd}`];
-  return [`DRY RUN verdict: WOULD NOT PUSH (${s.verdict} run ${s.sha.slice(0, 7)})`, ...s.blockers.map((b) => `  reason: ${b}`)];
+  return [`DRY RUN verdict: WOULD NOT PUSH (${s.verdict} run ${s.sha.slice(0, 7)})`, ...(s.blockers.length ? s.blockers : [s.reason]).map((b) => `  reason: ${b}`)];
 }
 
 /** `assumeFresh` (flag `--assume-fresh`): treat a stale status as tonight's run, to see the clean path by day. */

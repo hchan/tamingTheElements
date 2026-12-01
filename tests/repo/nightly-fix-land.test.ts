@@ -356,11 +356,25 @@ describe('pushMerged push-main lease', () => {
     let nowMs = new Date(START).getTime() + 6 * 3_600_000 - 40_000;
     const d = { ...deps(w), now: () => new Date(nowMs), sleepSync: (ms: number): void => { nowMs += ms; } };
     acquireLease(join(root, '.git', 'tte-locks'), PUSH_LEASE, { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: () => nowMs, pid: 1, pidAlive: () => true });
-    const r = pushMerged({ ...d, pid: 2, pidAlive: () => true } as LandDeps, M, START, { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true });
+    const r = pushMerged({ ...d, pid: 2, pidAlive: () => true }, M, START, { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true });
     expect(r).toMatchObject({ pushed: false, alreadyOnOrigin: false, dispatched: false });
     expect(r.blockers.join(' ')).toMatch(/another live pusher holds push-main/);
     expect(call(w, 'push')).toHaveLength(0);
     expect(w.calls.filter((c) => c[0] === 'gh')).toHaveLength(0);
+  });
+});
+
+describe('pushMerged hard stop cap', () => {
+  it('stops waiting for the lease at start + MAX_RUN_MS even when the 07:00 deadline is later', () => {
+    const w = world();
+    w.anc.add(`${M}>${N}`).add(`${O}>${M}`).add(`${M}>refs/heads/main`).add(`refs/remotes/origin/main>${M}`);
+    const start = new Date(2026, 10, 25, 0, 0, 0).getTime();
+    let nowMs = start + 6 * 3_600_000 - 40_000;
+    const d = { ...deps(w), now: () => new Date(nowMs), sleepSync: (ms: number): void => { nowMs += ms; } };
+    acquireLease(join(root, '.git', 'tte-locks'), PUSH_LEASE, { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: () => nowMs, pid: 1, pidAlive: () => true });
+    const r = pushMerged({ ...d, pid: 2, pidAlive: () => true }, M, start, { sameSpecsGreen: true, gateCommitOk: true, collateralOk: true, mergeOk: true });
+    expect(r.pushed).toBe(false);
+    expect(nowMs).toBeLessThanOrEqual(start + 6 * 3_600_000 + 5_000);
   });
 });
 
