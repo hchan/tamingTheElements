@@ -95,6 +95,12 @@ export async function pushToMain(d: PusherDeps, sha: string, why: string): Promi
   }
 }
 
+/** A pinned clock for rehearsals that still advances when the pusher waits: `now()` moves only through `sleepSync`, so a live lease holder is given up on at the wait cap instead of forever. */
+export function steppedClock(start: Date): { now: () => Date; sleepSync: (ms: number) => void } {
+  let t = start.getTime();
+  return { now: () => new Date(t), sleepSync: (ms) => { t += Math.max(1, ms); } };
+}
+
 /** Blocks the thread without spinning (no event loop turn: the 02:00 chain is synchronous). */
 export const blockingSleep = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
 

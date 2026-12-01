@@ -203,7 +203,7 @@ export interface PushGreens {
 }
 export interface PushResult {
   readonly pushed: boolean;
-  /** M is on origin/main (before or after the push attempt). */
+  /** M is on origin/main (before or after the push attempt). `pushed` is true then too, as in pushCleanNight; `dispatched` stays false. */
   readonly alreadyOnOrigin: boolean;
   readonly blockers: readonly string[];
   readonly dispatched: boolean;
@@ -237,10 +237,11 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
   const o = pushToMainSync(pd, M, 'nightly fix loop');
   d.out(`push ${o.kind} lease=${o.lease}: ${o.reason}\n`);
   if (o.kind === 'pushed') return done(true, true, [], dispatchPages(d));
-  if (o.kind === 'already-on-origin') return done(false, true, []);
+  // Same convention as pushCleanNight: M on origin/main counts as pushed (nothing to dispatch).
+  if (o.kind === 'already-on-origin') return done(true, true, []);
   if (o.kind === 'push-failed') {
     d.run('git', ['fetch', 'origin', 'main'], d.repo, netEnv, capTimeout(NET_TIMEOUT_MS, startMs, d.now()));
-    if (g('merge-base', '--is-ancestor', M, ORIGIN_MAIN_REF).code === 0) return done(false, true, []);
+    if (g('merge-base', '--is-ancestor', M, ORIGIN_MAIN_REF).code === 0) return done(true, true, []);
   }
   return done(false, false, [o.reason]);
 }

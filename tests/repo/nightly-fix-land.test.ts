@@ -263,7 +263,7 @@ describe('pushMerged', () => {
     const w = base();
     w.anc.add(`${M}>refs/remotes/origin/main`);
     const r = pushMerged(deps(w), M, START, greens);
-    expect(r).toMatchObject({ pushed: false, alreadyOnOrigin: true });
+    expect(r).toMatchObject({ pushed: true, alreadyOnOrigin: true });
     expect(call(w, 'push')).toHaveLength(0);
   });
 
@@ -311,7 +311,7 @@ describe('pushMerged', () => {
       if (a[0] === 'fetch' && ++fetches === 2) w2.anc.add(`${M}>refs/remotes/origin/main`);
       return inner(c, a, cwd, e, t);
     };
-    expect(pushMerged({ ...d2, run }, M, START, greens)).toMatchObject({ pushed: false, alreadyOnOrigin: true });
+    expect(pushMerged({ ...d2, run }, M, START, greens)).toMatchObject({ pushed: true, alreadyOnOrigin: true });
   });
 
   it('env, deadline and green blockers are decided before any fetch; a failed fetch blocks', () => {
