@@ -9,6 +9,7 @@ export function stunLine(bar: ArcadeBar | undefined, hasTag = true): string | un
   if (bar === undefined) return undefined;
   const tagStun = hasTag && bar.swapBlock?.startsWith('STUN') === true;
   if (!tagStun && bar.runBlock !== 'stunned') return bar.runBlock === 'rooted' ? "Rooted: can't run" : undefined;
-  const secs = (bar.stunTicks ?? 0) > 0 ? ` ${stunSecs(bar.stunTicks ?? 0)}` : '';
+  const ticks = bar.stunTicks ?? 0;
+  const secs = Number.isFinite(ticks) && ticks > 0 ? ` ${stunSecs(ticks)}` : '';
   return tagStun ? `Stunned${secs}: tag and actions locked` : `Stunned${secs}: actions locked`;
 }

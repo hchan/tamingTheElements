@@ -16,6 +16,11 @@ describe('stunLine', () => {
     // 1v1 has no Tag slot: the line must not mention it.
     expect(stunLine({ ...base, runBlock: 'stunned', swapBlock: 'STUN 0.6s', stunTicks: 30 }, false)).toBe('Stunned 0.6s: actions locked');
   });
+  it('treats non-finite stun ticks like 0 (no seconds)', () => {
+    for (const stunTicks of [Infinity, NaN, -Infinity]) {
+      expect(stunLine({ ...base, runBlock: 'stunned', stunTicks })).toBe('Stunned: actions locked');
+    }
+  });
   it('names a Snag root', () => {
     expect(stunLine({ ...base, runBlock: 'rooted' })).toBe("Rooted: can't run");
   });
