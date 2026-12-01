@@ -12,6 +12,7 @@ import { pidAlive } from './browser-slot';
 import { lockHolder } from './gate-locks';
 import { lockRootFor, MERGE_LOCK } from './merge-queue-pure';
 import { ledgerPath, readLedger } from './pc-run-ledger';
+import { LANE_STATE_FILE, type LaneState } from './pc-probe-queue';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { foldRuns, readRuns } from './run-ledger';
@@ -52,6 +53,12 @@ function diagnoseExit(repo: string, argv: readonly string[]): number | undefined
   return r.status ?? undefined;
 }
 
+function laneFacts(dir: string): SloFacts['lanes'] {
+  const st = readJson<LaneState>(join(dir, LANE_STATE_FILE));
+  if (!st) return undefined;
+  return { stuck: Object.entries(st.lanes).map(([lane, v]) => ({ lane, sinceMs: v.sinceMs, reason: v.reason })), gatePlaceSinceMs: st.gate?.sinceMs };
+}
+
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date): SloFacts {
   const norm = (v: string): string => (v === 'ok' ? 'pass' : v);
   const fromRuns = foldRuns(readRuns(dir)).flatMap((r) =>
@@ -73,6 +80,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
     diagnoseExit: diagnoseExit(repo, argv),
     mergeLockHeldMs: held,
+    lanes: laneFacts(dir),
   };
 }
 

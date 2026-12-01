@@ -31,6 +31,8 @@ export interface SloFacts {
   diagnoseExit?: number | undefined;
   /** Age in ms of a live merge lock; undefined = free. */
   mergeLockHeldMs?: number | undefined;
+  /** Lane snapshot (tte-gate/lane-state.json, written by pc:probe); undefined = no snapshot yet. */
+  lanes?: { stuck: readonly { lane: string; sinceMs: number; reason: string }[]; gatePlaceSinceMs?: number | undefined } | undefined;
 }
 export interface Ack { missed: number; note: string; at: string }
 export interface Finding { stage: string; missed: number; level: Level; cause: string; next: string; acked: boolean }
@@ -100,7 +102,20 @@ function mergeFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
-/** One finding per table row, acks not yet applied. The lanes row stays unknown until a lane snapshot exists (T4). */
+/** A lane stuck (jobs queued, none running, or a RAM-floor hold) for stuckMin is a breach; a gate job at queue place > 1 for over 30 min warns. */
+export const GATE_PLACE_WARN_MIN = 30;
+function lanesFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
+  const l = f.lanes;
+  if (!l) return { stage: row.stage, missed: 0, level: 'ok', cause: 'unknown (no lane snapshot yet)', next: row.next, acked: false };
+  const stuck = l.stuck.map((x) => ({ ...x, min: (f.nowMs - x.sinceMs) / 60_000 })).filter((x) => x.min >= t.params.stuckMin);
+  const gateMin = l.gatePlaceSinceMs === undefined ? 0 : (f.nowMs - l.gatePlaceSinceMs) / 60_000;
+  const missed = stuck.length > 0 ? row.breach : gateMin > GATE_PLACE_WARN_MIN ? row.warn : 0;
+  const cause = stuck.length > 0 ? stuck.map((x) => `${x.lane} ${x.reason} for ${String(Math.round(x.min))} min (limit ${String(t.params.stuckMin)})`).join('; ')
+    : missed > 0 ? `gate job behind other jobs (queue place > 1) for ${String(Math.round(gateMin))} min` : 'lanes moving';
+  return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
+}
+
+/** One finding per table row, acks not yet applied. */
 export function evaluate(f: SloFacts, t: SloTable): Finding[] {
   return t.rows.map((row): Finding => {
     switch (row.stage) {
@@ -108,7 +123,8 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
       case 'nightly': return nightlyFinding(f, t, row);
       case 'push': return pushFinding(f, row);
       case 'merge': return mergeFinding(f, t, row);
-      default: return { stage: row.stage, missed: 0, level: 'ok', cause: 'unknown (no lane snapshot yet)', next: row.next, acked: false };
+      case 'lanes': return lanesFinding(f, t, row);
+      default: return { stage: row.stage, missed: 0, level: 'ok', cause: 'unknown stage', next: row.next, acked: false };
     }
   });
 }
