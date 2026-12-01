@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planMove, suggestRepoint } from '../../tools/ci/idea-move';
+import { planMove, rewriteDocPaths, suggestRepoint } from '../../tools/ci/idea-move';
 
 const files = {
   'brainstorm/a.md': '---\nstatus: idea\n---\nsee [b](b.md) and [self](a.md#x)\n```\n[k](a.md)\n```\n',
@@ -37,5 +37,13 @@ describe('idea:move planMove round trip', () => {
     const again = planMove(back.files, 'x', 'done');
     expect(again.files['brainstorm/y.md']).toBe(start['brainstorm/y.md']);
     expect(again.files['in-progress/z.md']).toBe(start['in-progress/z.md']);
+  });
+});
+
+describe('idea:move rewriteDocPaths', () => {
+  it('repoints backtick ideas/<folder>/<slug>.md citations in docs, only for the exact moved file', () => {
+    const t = 'see `ideas/brainstorm/a.md` and `ideas/brainstorm/a.md#x` but not `ideas/brainstorm/ab.md` or `ideas/done/a.md`\n';
+    expect(rewriteDocPaths(t, 'brainstorm/a.md', 'done/a.md')).toBe(
+      'see `ideas/done/a.md` and `ideas/done/a.md#x` but not `ideas/brainstorm/ab.md` or `ideas/done/a.md`\n');
   });
 });
