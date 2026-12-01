@@ -1,0 +1,48 @@
+import { describe, expect, it } from 'vitest';
+import { mqQueuePath, formatQueueReady, gateState, queueReady, queueReadyText, type QueueReadyIo } from '../../tools/ci/coord-queue-ready';
+
+const trees = ['a', 'b', 'c', 'd', 'e', 'f'].map((n) => ({ path: `/w/${n}`, branch: n === 'f' ? 'other' : `worktree-agent-${n}` }));
+const subj: Record<string, string> = { a: 'Do a (slug-a)', b: 'Do b (slug-b)', c: 'Do c (slug-c)', d: 'Do d (slug-d)', e: 'Do e (slug-e)', f: 'Do f (slug-f)' };
+const gates: Record<string, string> = {
+  '/w/a/.scratch/gate-result.json': JSON.stringify({ exit: 0, sha: 'sha-a' }),
+  '/w/e/.scratch/gate-result.json': JSON.stringify({ exit: 0, sha: 'old' }),
+};
+const io: QueueReadyIo = {
+  git: (cwd, args) => {
+    const n = cwd.slice(-1);
+    if (args[0] === 'status') return n === 'b' ? ' M x\n' : '';
+    if (args[0] === 'rev-list') return '1\n';
+    if (args[0] === 'rev-parse') return `sha-${n}\n`;
+    if (args[0] === 'log' && args[1] === 'main') return 'Merge Do d (slug-d)\n';
+    return `${subj[n] ?? ''}\n`;
+  },
+  read: (p) => gates[p],
+};
+
+describe('coord-queue-ready', () => {
+  it('excludes dirty, queued, merged-slug and non-agent branches; reports gate states', () => {
+    const rows = queueReady(trees, 'Merge Do d (slug-d)\n', '- [ ] worktree-agent-c | x\n', io);
+    expect(rows.map((r) => [r.branch, r.gate])).toEqual([['worktree-agent-a', 'green'], ['worktree-agent-e', 'stale']]);
+    expect(rows[0]).toMatchObject({ sha: 'sha-a', slug: 'slug-a', subject: 'Do a (slug-a)' });
+  });
+  it('drops 0-ahead branches', () => {
+    expect(queueReady(trees.slice(0, 1), '', '', { ...io, git: (c, a) => (a[0] === 'rev-list' ? '0\n' : io.git(c, a)) })).toEqual([]);
+  });
+  it('gateState', () => {
+    expect(gateState(undefined, 'h')).toBe('unknown');
+    expect(gateState('{"exit":0,"sha":"h"}', 'h')).toBe('green');
+    expect(gateState('{"exit":1,"sha":"h"}', 'h')).toBe('unknown');
+    expect(gateState('{"exit":0,"sha":"x"}', 'h')).toBe('stale');
+    expect(gateState('nope', 'h')).toBe('unknown');
+  });
+  it('text: absent queue file is empty, errors never throw', () => {
+    const t = queueReadyText(trees, io, '/missing');
+    expect(t).toContain('worktree-agent-a  sha-a  slug-a  Do a (slug-a)  gate:green');
+    expect(t).not.toContain('slug-d');
+    expect(queueReadyText(trees, { ...io, git: () => { throw new Error('x'); } })).toBe('(unavailable)');
+    expect(formatQueueReady([])).toBe('(none)');
+  });
+  it('queue path honours TTE_MQ_DIR', () => {
+    expect(mqQueuePath({ TTE_MQ_DIR: '/x/mq' })).toBe('/x/mq/mq.queue');
+  });
+});
