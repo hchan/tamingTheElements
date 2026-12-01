@@ -12,7 +12,20 @@ test('Help links to Training, which shows the panel and live keys', async ({ pag
   await waitForRoute(page, '#help');
   await page.locator('li[data-route="training"] a').click();
   await waitForRoute(page, '#training');
-  await expect(page.locator('#trainingPanel button')).toHaveCount(7); // six option rows plus Record dummy (clip rows d601ceb72, ghost row 360613d73)
+  // Six option rows (trainingPanelRows) plus Record dummy (clip rows d601ceb72, ghost row 360613d73): assert ids and labels so a change fails with a clear diff.
+  const buttons = page.locator('#trainingPanel button');
+  await expect(buttons).toHaveCount(7);
+  const actual: string[] = [];
+  for (const b of await buttons.all()) actual.push(`${(await b.getAttribute('data-row')) ?? ''}|${(await b.textContent()) ?? ''}`);
+  expect(actual).toEqual([
+    'reset|Reset position',
+    'infiniteMeter|Infinite meter: Off',
+    'dummyMode|Dummy: Stand',
+    'showHitboxes|Hitboxes: Off',
+    'showInputs|Input display: On',
+    'ghost|Ghost: Play a match first to save a replay',
+    'clipRecord|Record dummy',
+  ]);
   // Layout: at 1280x800 (the panel grew to 7 buttons; 784 px bottom measured) the panel and keys display sit beside the arena, inside the first screen.
   const arenaBox = await page.locator('#trainingArena').boundingBox();
   const panelBox = await page.locator('#trainingPanel').boundingBox();
