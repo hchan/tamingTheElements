@@ -30,7 +30,7 @@ export interface OptionDeps {
   readonly refresh: () => void;
 }
 
-export interface OptionCtx {
+interface OptionCtx {
   readonly status: HTMLElement;
   readonly showGod: () => void;
   /** The Full cheat button, placed right after the Options legend. */
