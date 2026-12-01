@@ -86,10 +86,10 @@ export function notice(i: NotifyInput): Notice | null {
 /** Consecutive missed daytime slots at which the RED alarm line is written (owner 2026-12-01: missing 2 hours is VERY bad). */
 export const MISSED_ALARM_SLOTS = 2;
 /** RED alarm line for `missed` consecutive missed hourly slots (>= MISSED_ALARM_SLOTS), else null. */
-export function missedLine(now: Date, missed: number, mainSha: string | null, lastVerdictAt: number | null): string | null {
+export function missedLine(now: Date, missed: number, mainSha: string | null, lastSubmitAt: number | null): string | null {
   if (missed < MISSED_ALARM_SLOTS) return null;
-  const last = lastVerdictAt === null ? 'never' : new Date(lastVerdictAt).toISOString();
-  return `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED ${String(missed)} slots (hourly gate:commit gave no verdict), main=${(mainSha ?? '?').slice(0, 7)} last verdict ${last}`;
+  const last = lastSubmitAt === null ? 'never' : new Date(lastSubmitAt).toISOString();
+  return `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED ${String(missed)} slots (hourly gate:commit not submitted), main=${(mainSha ?? '?').slice(0, 7)} last submit ${last}`;
 }
 
 export type SloFindingLite = { stage: string; missed: number; level: string; cause?: string; acked?: boolean };
