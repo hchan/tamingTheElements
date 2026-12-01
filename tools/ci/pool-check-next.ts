@@ -146,7 +146,7 @@ export function dryReport(n: number): string[] {
 
 /** Kinds no coordinator builder can take (backend/relay session, owner, art session); `pool:check --next --all` shows them. */
 export const NON_BUILDER_KINDS: ReadonlySet<string> = new Set(['relay', 'owner', 'art']);
-export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'non-builder';
+export type HideReason = 'done' | 'gated' | 'sim-held' | 'archon' | 'gems' | 'art' | 'blocked' | 'sim-yes' | 'owner' | 'relay';
 const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
@@ -167,7 +167,7 @@ export function partitionNext(
   showAll = false,
   isSimYes: (slug: string) => boolean = () => false,
 ): NextPartition {
-  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, 'non-builder': 0 } };
+  const out: NextPartition = { shown: [], hidden: { done: 0, gated: 0, 'sim-held': 0, archon: 0, gems: 0, art: 0, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 } };
   for (const c of cands) {
     if (isDone(c.slug)) out.hidden.done++;
     else if (isGated(c.slug)) out.hidden.gated++;
@@ -177,13 +177,16 @@ export function partitionNext(
     else if (c.cls === 'art') out.hidden.art++;
     else if (isBlocked(c.slug)) out.hidden.blocked++;
     else if (!showAll && isSimYes(c.slug)) out.hidden['sim-yes']++;
-    else if (!showAll && c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) out.hidden['non-builder']++;
-    else out.shown.push(c);
+    else if (c.kind !== undefined && NON_BUILDER_KINDS.has(c.kind)) {
+      // owner, relay and art kinds are counted per kind (art joins the art-class count); `--all` counts them too but still lists the candidate.
+      out.hidden[c.kind === 'art' ? 'art' : (c.kind as 'owner' | 'relay')]++;
+      if (showAll) out.shown.push(c);
+    } else out.shown.push(c);
   }
   return out;
 }
 
-/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h non-builder` (zero reasons omitted; `hidden 0` when none). */
+/** One line: `hidden N: a done, g gated, b sim-held, c archon, d gems, e art, f blocked, h owner, i relay` (zero reasons omitted; `hidden 0` when none). */
 export function hiddenLine(h: Record<HideReason, number>): string {
   const keys = Object.keys(h) as HideReason[];
   const total = keys.reduce((n, k) => n + h[k], 0);
