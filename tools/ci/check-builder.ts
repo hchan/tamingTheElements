@@ -60,15 +60,18 @@ async function main(): Promise<number> {
   }
   // Route (offload-routes.json check:builder): PC first when a remote is set and the tree is committed; runOnPc falls back
   // (returns undefined) when the PC is unreachable or busy, and a red PC result is final.
+  const pcOnly = argv.includes('--pc-only');
   const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '';
-  const where = decidePlacement({ remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac' });
+  const where = decidePlacement({ remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac', pcOnly });
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
+  if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) {
       if (rc === 0 && ctx) record(ctx, 'builder');
       return rc;
     }
+    if (pcOnly) { console.log('check:builder: PC unusable and --pc-only forbids the Mac fallback'); return 94; }
   }
   const env = loadEnv();
   for (const args of plan.steps) {

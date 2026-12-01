@@ -29,4 +29,13 @@ describe('check:builder routing', () => {
       expect(readFileSync(f, 'utf8')).not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
     }
   });
+  it('--pc-only never places on the Mac and never falls back after 94/95', () => {
+    expect(decidePlacement({ ...ok, pcOnly: true }).placement).toBe('pc');
+    expect(decidePlacement({ ...ok, pcOnly: true, remoteConfigured: false }).placement).toBe('none');
+    expect(decidePlacement({ ...ok, pcOnly: true, treeCommitted: false }).placement).toBe('none');
+    expect(decidePlacement({ ...ok, pcOnly: true, pcReachable: false }).placement).toBe('none');
+    expect(fallbackAfterPc(94, true)).toBeNull();
+    expect(fallbackAfterPc(95, true)).toBeNull();
+    expect(fallbackAfterPc(94)).toBe('mac');
+  });
 });

@@ -4,7 +4,7 @@
  * Rules shared with the e2e router: a red result is final (never rerun on the other machine); an unreachable PC
  * (exit 94) or busy lane (95) before any test ran falls back to the Mac under cpu-slot.
  */
-export type Placement = 'pc' | 'mac';
+export type Placement = 'pc' | 'mac' | 'none';
 
 export interface RouteFacts {
   /** `git config tte.remote` is set (the value itself is never read here). */
@@ -15,6 +15,8 @@ export interface RouteFacts {
   treeCommitted: boolean;
   /** Operator override: `--mac` or TTE_BUILDER_PLACEMENT=mac. */
   forceMac?: boolean;
+  /** `--pc-only`: never place on the Mac; a PC that cannot run it yields placement 'none' (caller exits 94). */
+  pcOnly?: boolean;
 }
 
 export interface Decision {
@@ -23,6 +25,12 @@ export interface Decision {
 }
 
 export function decidePlacement(f: RouteFacts): Decision {
+  const d = decideDefault(f);
+  if (f.pcOnly && d.placement === 'mac') return { placement: 'none', reason: `${d.reason}; --pc-only never uses the Mac` };
+  return d;
+}
+
+function decideDefault(f: RouteFacts): Decision {
   if (f.forceMac) return { placement: 'mac', reason: 'forced to the Mac' };
   if (!f.remoteConfigured) return { placement: 'mac', reason: 'no PC remote configured' };
   if (!f.treeCommitted) return { placement: 'mac', reason: 'uncommitted changes cannot be fetched by the PC' };
@@ -34,7 +42,7 @@ export function decidePlacement(f: RouteFacts): Decision {
 export const NOT_RUN_CODES: readonly number[] = [94, 95];
 
 /** After a PC attempt: fall back to the Mac only when the PC never ran the checks; a real red is final. */
-export function fallbackAfterPc(exitCode: number): Placement | null {
-  if (exitCode === 0) return null;
+export function fallbackAfterPc(exitCode: number, pcOnly = false): Placement | null {
+  if (exitCode === 0 || pcOnly) return null;
   return NOT_RUN_CODES.includes(exitCode) ? 'mac' : null;
 }
