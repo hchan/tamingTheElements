@@ -45,6 +45,15 @@ describe('gate:fast PC relay', () => {
     expect(r.rc).toBe(1);
     expect(r.out).toContain('gate infra failure: tar: Write error (not a test red)');
   });
+  it('prints the last 40 log lines of a failed job and none for a pass', async () => {
+    const log = Array.from({ length: 100 }, (_, i) => `line ${String(i + 1)}`).join('\n') + '\n';
+    const r = await run(log, 1);
+    expect(r.rc).toBe(1);
+    expect(r.out).toContain('line 100');
+    expect(r.out).toContain('line 61');
+    expect(r.out).not.toContain('line 60\n');
+    expect((await run(log, 0)).out).not.toContain('line 100');
+  });
   it('prints no infra line for an ordinary red or a pass', async () => {
     expect((await run('FAIL a.test.ts\n', 1)).out).not.toContain('infra');
     expect((await run('tar: Write error\n', 0)).out).not.toContain('infra');

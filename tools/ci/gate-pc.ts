@@ -48,9 +48,20 @@ async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
     const dest = join(d.dir, 'gate-pc', rawId, 'out');
     await d.queue.fetch(rawId, dest);
     const lg = join(dest, 'output.log');
-    const sig = existsSync(lg) ? classifyInfraFailure(readFileSync(lg, 'utf8')) : undefined;
+    const text = existsSync(lg) ? readFileSync(lg, 'utf8') : undefined;
+    if (text === undefined) return;
+    const sig = classifyInfraFailure(text);
     if (sig) d.out(`${infraFailureLine(sig)}\n`);
+    d.out(logTailBlock(text));
   } catch { /* log unavailable: no classification */ }
+}
+
+export const LOG_TAIL_LINES = 40;
+
+/** Last LOG_TAIL_LINES lines of a fetched job log, framed. The caller's `out` redacts host, IP and token. */
+export function logTailBlock(text: string, n = LOG_TAIL_LINES): string {
+  const lines = text.replace(/\n+$/, '').split('\n');
+  return `--- last ${String(Math.min(n, lines.length))} lines of the PC job log ---\n${lines.slice(-n).join('\n')}\n--- end of PC job log ---\n`;
 }
 
 export const EXIT_PC_NOT_RUN = 94;
