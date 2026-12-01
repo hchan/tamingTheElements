@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -22,9 +22,18 @@ describe('pc-gate tick under load', () => {
   it('skips every call and says why at load1 >= 28', async () => {
     const calls: string[] = [];
     const lines: string[] = [];
+    // Nothing due: main's sha was already tested.
+    writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ sha: 'a'.repeat(40), state: 'green' }));
     expect(await tick(mk(LOAD_SKIP, calls, lines))).toBe(0);
-    expect(calls).toEqual([]);
+    expect(calls.filter((c) => c !== 'mainSha')).toEqual([]);
     expect(lines.join('')).toContain('skipped, Mac load1 28.0 >= 28');
+  });
+  it('a due gate submit runs at load1 30', async () => {
+    const calls: string[] = [];
+    const lines: string[] = [];
+    await tick(mk(30, calls, lines)).catch(() => undefined);
+    expect(lines.join('')).not.toContain('skipped, Mac load1');
+    expect(calls).toContain('ready');
   });
   it('runs as before below the cap', async () => {
     const calls: string[] = [];

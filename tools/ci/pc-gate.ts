@@ -390,6 +390,14 @@ async function downLine(d: Deps): Promise<string | undefined> {
   try { return await d.pcDown?.(); } catch { return undefined; }
 }
 
+/** A due gate submit still runs at high Mac load (the reserved job skips the PC load wait). */
+function gateDue(d: Deps): boolean {
+  try {
+    const nightly = readNightly(d.dir);
+    return decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha: d.mainSha(), status: readStored(d.dir), nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true }).action === 'run';
+  } catch { return false; }
+}
+
 export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   if (!d.optIn()) {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
@@ -398,7 +406,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   emitMissedAlarm(d);
   emitSloBreaches(d);
   const load = d.load1?.();
-  if (load !== undefined && load >= LOAD_SKIP) {
+  if (load !== undefined && load >= LOAD_SKIP && !gateDue(d)) {
     d.out(`${loadSkipLine(load)}\n`);
     return 0;
   }
@@ -555,7 +563,7 @@ function realDeps(): Deps {
     gateFacts: () => ({ mainLog: readMainLog(repo), verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) }),
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
-    prepare: realPrepare(repo),
+    prepare: realPrepare(repo, { reserved: true }),
     queue: realQueue(process.env, repo),
     optIn: () => existsSync(join(repo, '.claude', 'pc-gate.on')),
     load1: () => loadavg()[0] ?? 0,
