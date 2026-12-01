@@ -16,7 +16,7 @@ export interface GemBuffReading {
   readonly reducedMotion: boolean;
 }
 
-export interface GemBuffView {
+interface GemBuffView {
   /** Remaining fraction, 1 -> 0 while the icon drains. */
   readonly fill: number;
   /** Icon outline key (gem-shapes.ts); differs per element, not only colour. */

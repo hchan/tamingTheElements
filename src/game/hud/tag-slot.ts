@@ -2,7 +2,7 @@
  * Where the player's Tag box sits on the (centred) Arcade action bar: the bar view publishes the box's top-centre each frame, the tag
  * view's "TAG" caption in the Arena reads it. Tiny and dependency-free so both can import it without pulling each other into a chunk.
  */
-export interface TagSlotPos {
+interface TagSlotPos {
   x: number;
   y: number;
 }

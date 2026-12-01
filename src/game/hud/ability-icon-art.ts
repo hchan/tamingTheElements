@@ -16,7 +16,7 @@ export const AI_ICON_SLOTS = [
   'cinder_spray', 'static_mote', 'quake', 'mist_veil', 'kelp_whip', 'gust', 'bristle_stomp',
   'wind_wall', 'talon_rake', 'skitter', 'abyssal_pull', 'abyss_flash', 'tentacle_lash',
 ] as const;
-export type AiIconSlot = (typeof AI_ICON_SLOTS)[number];
+type AiIconSlot = (typeof AI_ICON_SLOTS)[number];
 
 /** Bar sprite key (`AbilityDef.sprite`) to the icon it wears. talon_rake is the air Talon Rake (Vortigal). */
 const BY_SPRITE: Readonly<Record<string, AiIconSlot>> = {

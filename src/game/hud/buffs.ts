@@ -11,9 +11,9 @@ export const HC_FRIENDLY_COLOR = 0x56b4e9;
 export const HC_HOSTILE_COLOR = 0xd55e00;
 
 /** Friendly buffs draw a plus, hostile debuffs a cross, so the two differ by shape and not only by colour. */
-export type BuffGlyph = 'plus' | 'cross';
+type BuffGlyph = 'plus' | 'cross';
 
-export interface BuffSlot {
+interface BuffSlot {
   readonly statusId: number;
   /** 0..1 of the status duration already elapsed (legacy `percentFinishedCD`). */
   readonly elapsed: number;

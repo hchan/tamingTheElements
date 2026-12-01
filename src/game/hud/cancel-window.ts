@@ -6,7 +6,7 @@
  */
 export const LINK_WINDOW_TICKS = 10;
 
-export interface CancelWindow {
+interface CancelWindow {
   /** True while a dash would still cancel recovery. */
   readonly open: boolean;
   /** Ticks left in the window (0 when closed). */

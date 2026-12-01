@@ -41,7 +41,7 @@ export const SWAP_BUSY_TICKS = 3;
 export const busySwapDue = (pending: number, gameTick: number, grace: number): boolean => pending >= 0 && gameTick - pending > grace;
 
 /** What the view knows about a pressed Charge (FUN-DESIGN 2.17). `chargeIn` is the view's: ticks left, 0 ready, -1 a ranged hero. */
-export interface ChargeState {
+interface ChargeState {
   readonly fighting: boolean;
   readonly chargeIn: number;
   /** Frozen, stunned, rooted or guarding: the sim starts no charge then. */

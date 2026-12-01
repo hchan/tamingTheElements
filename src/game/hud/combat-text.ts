@@ -7,7 +7,7 @@ import type Phaser from 'phaser';
  */
 export type CombatTone = 'number' | 'scaled' | 'counter' | 'combo' | 'call' | 'ko';
 
-export interface CombatLook {
+interface CombatLook {
   readonly color: string;
   /** Outline width in px (was 5 to 8 when the text was flat). */
   readonly outline: number;
@@ -15,8 +15,8 @@ export interface CombatLook {
   readonly glowBlur: number;
 }
 
-export const COMBAT_FONT = 'Georgia, "Times New Roman", serif';
-export const COMBAT_OUTLINE = '#0a0806';
+const COMBAT_FONT = 'Georgia, "Times New Roman", serif';
+const COMBAT_OUTLINE = '#0a0806';
 
 export const COMBAT_LOOKS: Readonly<Record<CombatTone, CombatLook>> = {
   number: { color: '#f4ecd8', outline: 4, glow: '#000000', glowBlur: 8 },

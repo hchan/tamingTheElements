@@ -1,5 +1,5 @@
 /** The grab-related fields of an ability def (structural, so the helper needs no core import). */
-export interface GrabFields {
+interface GrabFields {
   readonly grab?: boolean;
   readonly grabThrowPx?: number;
 }

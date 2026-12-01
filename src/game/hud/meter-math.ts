@@ -35,7 +35,7 @@ export function meterCaption(value: number, tight: boolean): string {
   return `${tight ? '' : 'SUPER '}${meterLabel(value)}`;
 }
 
-export interface MeterSegment {
+interface MeterSegment {
   readonly x: number;
   /** Filled width in px (0..SEGMENT_W). */
   readonly fill: number;
