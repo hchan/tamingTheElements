@@ -16,7 +16,7 @@ export function ladderResult(winner: number | null, side: 0 | 1): MatchResult {
 export type Ladder = { readonly season: string; readonly rating: number };
 
 /** Resolves to the ladder saved for this match (the same one on a repeat call), or null when nothing was saved. */
-export type LadderRecorder = (matchId: number, side: 0 | 1, winner: number | null) => Promise<Ladder | null>;
+type LadderRecorder = (matchId: number, side: 0 | 1, winner: number | null) => Promise<Ladder | null>;
 
 /** Shows the rank title row on `root` from the ladder saved after the match; replaces an earlier row, adds none without a title. */
 export function showRankRow(root: HTMLElement, ladder: Ladder | null): void {
