@@ -146,7 +146,9 @@ const bannedImports = {
 export default tseslint.config(
   {
     ignores: [
-      '.claude/**',
+      '.claude/worktrees/**', // other agents' worktrees; .claude/hooks/*.mjs is linted (tools block below)
+      '.claude/workflows/**',
+      '.claude/hooks/*.d.mts',
       '.scratch/**',
       '**/dist/**',
       'dist-pages/**',
@@ -177,7 +179,7 @@ export default tseslint.config(
   },
   {
     // tools/: untyped-lint (no type info; tools are outside tsconfig) with noisy rules relaxed.
-    files: ['tools/**/*.ts', 'tools/**/*.mts', 'tools/**/*.mjs', 'tools/**/*.cjs'],
+    files: ['tools/**/*.ts', 'tools/**/*.mts', 'tools/**/*.mjs', 'tools/**/*.cjs', '.claude/hooks/**/*.mjs'],
     languageOptions: {
       ...tseslint.configs.disableTypeChecked.languageOptions,
       globals: { ...globals.node, ...globals.browser },
