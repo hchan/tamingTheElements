@@ -1,9 +1,9 @@
 ---
-name: list-table-of-commit-pipeline
-description: Show one table, one row per commit, joining the PC gate result, the nightly e2e result and whether it was pushed. Use when the owner asks why a commit was or was not pushed.
+name: list-table-of-push-status
+description: "Show one table per commit: PC gate, nightly e2e, pushed. Use when the owner asks why a commit was or was not pushed."
 ---
 
-# list-table-of-commit-pipeline
+# list-table-of-push-status
 
 Read-only. Always answer in TABLE form (the owner requires it). Run from the main checkout. N defaults to 24 (use the number the owner gives).
 
@@ -20,6 +20,6 @@ Read-only. Always answer in TABLE form (the owner requires it). Run from the mai
    - nightly e2e: the nightly state for that sha, `-` when it was never a nightly sha.
    - pushed: `yes` when the sha is an ancestor of origin/main.
    - blocker: first blocker of the newest push or fix status that names the sha, empty otherwise.
-3. Under the table, two lines from the report: origin/main sha and age (`originMain`, `originMainAgeH`) and the newest push status line (`newestPush`).
+3. Under the table, three lines from the report: origin/main sha and age (`originMain`, `originMainAgeH`), the newest push status line (`newestPush`), and `newest PC green: <sha7> <ageH>h old, <behind> behind main (nightly target: fresh|STALE >6h)` from `newestGreen` (`STALE` when `staleForNightly`).
 
 Never edit files, commit or push. Do not print URLs or hosts.

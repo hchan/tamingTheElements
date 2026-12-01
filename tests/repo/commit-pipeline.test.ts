@@ -33,6 +33,14 @@ describe('pipelineFrom', () => {
     expect(pipelineFrom(ledger, lines, pushes, NOW, 1).rows).toHaveLength(1);
     expect(tableText(rep)).toContain('newest push status: push');
   });
+  it('newest PC green footer: sha, age, behind, fresh or stale', () => {
+    expect(rep.newestGreen).toEqual({ sha: 'aaaaaaa', ageH: 11, behind: 3, staleForNightly: true });
+    expect(tableText(rep).split('\n').pop()).toBe('newest PC green: aaaaaaa 11h old, 3 behind main (nightly target: STALE >6h)');
+    const fresh = pipelineFrom([run(B, 'ok', '2026-12-01T09:00:00Z')], [], [], NOW, 24, { behind: () => 0 });
+    expect(fresh.newestGreen).toEqual({ sha: 'bbbbbbb', ageH: 3, behind: 0, staleForNightly: false });
+    expect(tableText(fresh)).toContain('(nightly target: fresh)');
+    expect(pipelineFrom([], [], [], NOW).newestGreen).toBeNull();
+  });
   it('a later gate run for the same sha replaces the earlier one', () => {
     const r = pipelineFrom([run(A, 'red', '2026-12-01T01:00:00Z'), run(A, 'ok', '2026-12-01T02:00:00Z')], [], [], NOW);
     expect(r.rows).toHaveLength(1);
