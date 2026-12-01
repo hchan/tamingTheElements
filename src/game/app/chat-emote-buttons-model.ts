@@ -1,7 +1,7 @@
 import { CHAT_EMOTES, emoteText } from '../net/ws/chat-emotes';
 
 /** A view-agnostic descriptor for one preset-emote button. */
-export interface ChatEmoteButton {
+interface ChatEmoteButton {
   readonly id: string;
   readonly label: string;
   /** The chat line sent when the button is pressed (from emoteText). */
