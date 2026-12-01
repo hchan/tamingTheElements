@@ -25,7 +25,6 @@ import {
   type SimWorld,
   ROLLBACK_WINDOW,
 } from '@core/index';
-import { CastDetector } from '../audio/cast-sounds';
 import type { ArenaAudio } from '../audio/arena-audio';
 import type { EventFx } from '../fx/event-fx';
 import type { KeyboardAgent } from '../input/keyboard-agent';
@@ -60,7 +59,8 @@ import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
 import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
-import { announceEarlyTag, announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
+import { announceEarlyTag, pollLowHealth } from './arena-feeds';
+import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
@@ -202,7 +202,7 @@ export class Arena extends Phaser.Scene {
     mountBlockedPause(this, driver, this.cleanups);
 
     if (playback && cursor) {
-      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, (events) => { this.feedPlaybackTick(events); });
+      this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);
@@ -317,7 +317,12 @@ export class Arena extends Phaser.Scene {
     });
   }
 
-  private readonly casts = new CastDetector();
+  /** The per-tick event fan-out (arena-tick-pipeline.ts). */
+  private readonly pipeline = new TickPipeline({
+    view: () => this.view, world: () => this.world, fx: () => this.fx, cleanseFx: () => this.cleanseFx, swapNotice: () => this.swapNotice,
+    audio: () => this.audio, announcer: () => this.announcer, rounds: () => this.rounds, terrain: () => this.terrain, poses: () => this.poses,
+    ccFeed: () => this.ccFeed, ccDr: () => this.ccDr, motion: () => this.motion,
+  });
   /** Per-frame sampling and draw callbacks (arena-draw.ts). */
   private readonly draw = new ArenaDraw({
     session: () => this.session, view: () => this.view, pool: () => this.pool, projPool: () => this.projPool, motion: () => this.motion, arcadeHud: () => this.arcadeHud,
@@ -350,17 +355,7 @@ export class Arena extends Phaser.Scene {
       if (tester) applyTickCheats(world, tester.tickCheats());
       events = step(world, final);
     }
-    this.fx?.consume(events);
-    feedCleanse(this.view, events, true, this.cleanseFx, this.swapNotice);
-    this.audio?.audio.consume(events);
-    playCasts(this.casts, this.audio, this.view);
-    announceEvents(this.announcer, this.world, events);
-    this.rounds?.(events);
-    this.terrain?.(events);
-    this.poses?.(events);
-    this.ccFeed?.(events);
-    feedCcDr(this.ccDr, events);
-    feedMotion(this.motion, events);
+    this.pipeline.consume(events, LIVE_TICK);
     const over = events.find((e) => e.kind === SimEventKind.matchEnded);
     // Online only: the session's tick limit stops the match without a sim `matchEnded` (a draw, or the session's winner).
     const timedOut = !over && this.session !== undefined && this.session.status === 'ended';
@@ -387,18 +382,6 @@ export class Arena extends Phaser.Scene {
     const world = this.world;
     if (!world || this.ended || !this.launch?.tester) return;
     applyArenaCheat(world, cheat);
-  }
-
-  /** Replay mode: one verified tick's events to the effects (no sound, no announcer). */
-  private feedPlaybackTick(events: readonly SimEvent[]): void {
-    this.fx?.consume(events);
-    feedCleanse(this.view, events, false, this.cleanseFx, this.swapNotice);
-    this.rounds?.(events);
-    this.terrain?.(events);
-    this.poses?.(events);
-    this.ccFeed?.(events);
-    feedCcDr(this.ccDr, events);
-    feedMotion(this.motion, events);
   }
 
   private togglePause(): void {

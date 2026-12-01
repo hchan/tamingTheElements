@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-19
 ---
 
@@ -28,7 +28,7 @@ Source: the planners' audits in `.scratch/plans/solid-arena.md` (`src/game/scene
 
 1. DONE 2026-12-01 (already extracted as `src/game/scenes/arena-input.ts` `mountArenaInput`; cleanup-order test added; Arena is not in size-grandfather.json, nothing to ratchet) arena-input (M): `buildLocalInput(scene, launch, deps)` for keyboard, second player, action bars, pause dialog, announcer, clicks, cleanups. Risk: cleanup order, pause releaseAll. Specs: tester-mode, arcade-tag, versus-hero-pick, hud-labels-sf.
 2. lazy-views (M): `mountLazyViews` (rounds, terrain, poses, ccFeed, cleanseFx, motion sinks). Risk: async import stale-scene guards (`arcadeHud===hud`, `view===view`) and mount order of depth-less layers. Specs: round-result, stage-hazards, own-element-fx, arcade-trap, callout-pop-lanes.
-3. arena-sim-feed (L, high risk): `TickPipeline.consume(events, {sound})` holding the fixed fan-out order (fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, motion). Highest value; order, lingerSession and online (session.update, pacer, playOnce) must stay byte-identical; step/record/tester cheats stay in Arena. Specs: golden/determinism unit, online e2e, round-result*, replay playback, ko-fx-shot.
+3. DONE 2026-12-01 (`src/game/scenes/arena-tick-pipeline.ts` `TickPipeline.consume(events, LIVE_TICK|REPLAY_TICK)`, order test in `arena-tick-pipeline.test.ts`; end check, online step and lingerSession stay in Arena) arena-sim-feed (L, high risk): `TickPipeline.consume(events, {sound})` holding the fixed fan-out order (fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, motion). Highest value; order, lingerSession and online (session.update, pacer, playOnce) must stay byte-identical; step/record/tester cheats stay in Arena. Specs: golden/determinism unit, online e2e, round-result*, replay playback, ko-fx-shot.
 4. arena-draw (M, highest draw-order risk): `FrameDrawer` (samplePos, drawCharacter, drawProjectile, drawMelee, simPositionOf). Characters before projectiles then melee; teamElement/casterShift written by characters before melee. The probe should call `drawer.frame()`. Specs: pseudo3d-*, hero-scale, sprite-sheets, super-impact-shot.
 5. playback-controller (S): attachPlayback/reportPlayback plus speed/slowFrame; do together with arena-sim-feed.
 
