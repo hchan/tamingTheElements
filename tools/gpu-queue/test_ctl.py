@@ -261,6 +261,12 @@ class OwnershipAndList(Base):
         rows = self.call(["list", "--owner", "a"])[1]["jobs"]
         self.assertEqual(rows[0]["state"], "lost")
 
+    def test_log_reconciles_vanished_task(self):
+        _, o, _ = self.submit("a")
+        s = self.pstate(); s["tasks"] = {}; self.save_pstate(s)
+        rc, out, _ = self.call(["log", o["id"]])
+        self.assertEqual(out["state"], "lost")
+
     def test_reorder_admin(self):
         _, a, _ = self.submit("a"); _, b, _ = self.submit("b")
         self.assertEqual(self.call(["reorder", "--before", a["id"], b["id"]])[0], 77)
