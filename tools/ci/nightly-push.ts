@@ -19,6 +19,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
+import { caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
 import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
@@ -318,7 +319,17 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached before gate:commit; nothing pushed']);
   // The 23:00 precheck already ran gate:commit on this very sha: a recorded failure is final (no second run).
   const pre = readPrecheck(d.statusDir);
-  if (pre && pre.sha === tested && !pre.pass) {
+  // Exception (guarded Case A, nightly-case-a.ts): the PC gate passed this exact sha, so ONE Mac re-run after a clean install is allowed.
+  const preRed = !!pre && pre.sha === tested && !pre.pass;
+  let caseA = caseARerunAllowed({ tested, precheck: preRed ? 'red' : 'none', pc: readPcStatus(d.statusDir), rerunUsedTonight: caseAUsedTonight(d.statusDir, d.now()) });
+  if (caseA) {
+    // Fail closed: without a recorded marker "once per night" cannot be enforced, so the old final-red rule applies.
+    try { mkdirSync(d.statusDir, { recursive: true }); writeCaseAMarker(d.statusDir, tested, d.now()); } catch { caseA = false; }
+  }
+  if (caseA) {
+    d.out('nightly push: precheck red but the PC gate passed this sha; one guarded gate:commit re-run on the Mac\n');
+  }
+  if (pre && preRed && !caseA) {
     gateTail = [...(pre.tail ?? [])];
     mac = 'red';
     return finish(false, ['the 23:00 precheck gate:commit failed on the tested commit; not re-run']);
@@ -334,7 +345,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   // reset --hard / clean must only ever touch a LINKED worktree rooted at wt: a plain directory (or a leaked env) would resolve to the main checkout.
   if (here.code === 0 && !isLinkedWorktree(d, wt, wtEnv)) return finish(false, [`${NIGHTLY_WT_REL} is not a linked git worktree of this repo (it would resolve to another checkout); refusing to reset or clean it`]);
   let ready = { code: 0, stdout: '', stderr: '' };
-  if (here.code !== 0 || here.stdout.trim() !== tested) {
+  if (caseA || here.code !== 0 || here.stdout.trim() !== tested) {
     mkdirSync(join(d.repo, '.scratch'), { recursive: true });
     const co = here.code === 0 ? d.run('git', ['checkout', '--detach', '--force', tested], wt, wtEnv) : d.run('git', ['worktree', 'add', '--detach', '--force', wt, tested], d.repo, d.env);
     ready = co.code === 0 ? d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wt, gateEnv, capped()) : co;
