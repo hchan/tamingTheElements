@@ -8,7 +8,7 @@ export interface Slot {
   readonly mine: boolean;
 }
 
-export type SlotOrNull = Slot | null;
+type SlotOrNull = Slot | null;
 
 export interface Team {
   slots: SlotOrNull[];
@@ -23,7 +23,7 @@ export interface LockResult {
   readonly message: string;
 }
 
-export type PickKeyAction = 'lock' | 'ready' | 'fight';
+type PickKeyAction = 'lock' | 'ready' | 'fight';
 
 function suggestion(hero: string | undefined): SlotOrNull {
   return hero ? { hero, mine: false } : null;

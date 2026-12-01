@@ -17,13 +17,13 @@ export interface MatchSetup {
   readonly opponents: readonly Opponent[];
 }
 
-export interface ButtonState {
+interface ButtonState {
   readonly enabled: boolean;
   /** Legacy alert text shown when the button is clicked while not ready. */
   readonly message: string | null;
 }
 
-export interface ButtonStates {
+interface ButtonStates {
   readonly battle: ButtonState;
   readonly practice: ButtonState;
   readonly portal: ButtonState;

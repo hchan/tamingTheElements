@@ -2,7 +2,7 @@ import { codeLabel, type Bindings, type GameAction } from '../../game/platform/i
 
 /** The short "how to fight" lessons, the numbered action bar and the hero picker steps, as words (Help page). */
 
-export interface HelpLesson {
+interface HelpLesson {
   readonly title: string;
   readonly text: string;
 }
@@ -24,7 +24,7 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Cleanse', text: 'Shake off roots and slows. About ten seconds to be ready again.' },
 ];
 
-export interface BarKey {
+interface BarKey {
   readonly key: string;
   /** The action's other (first-listed) key when the box wears a different digit, e.g. H for Charge 5. */
   readonly alt?: string;

@@ -7,7 +7,7 @@ import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { showMenuVersionStamp, versionStamp } from '../version';
 import type { ScreenFactory } from './screen';
 
-export interface MenuState {
+interface MenuState {
   readonly garrison: boolean;
   readonly settings: boolean;
   readonly objectives: boolean;
@@ -28,7 +28,7 @@ export function menuState(save: SaveV2 | null): MenuState {
   };
 }
 
-export interface MenuItem {
+interface MenuItem {
   readonly label: string;
   readonly route: string;
   /** One plain-words line under the label (CSS ::after from data-sub; read by screen readers via aria-describedby). */

@@ -126,7 +126,7 @@ export function describeAbilityLine(def: AbilityDef | AbilityDefB): string {
   return `${line}${falloff} Cooldown ${secs(def.cooldownMs)}.`;
 }
 
-export interface AbilityInfo {
+interface AbilityInfo {
   readonly name: string;
   /** Keyboard key labels for Player 1 and Player 2. */
   readonly key: string;
@@ -138,7 +138,7 @@ export interface AbilityInfo {
   readonly description: string;
 }
 
-export interface HeroProfile {
+interface HeroProfile {
   readonly id: CharacterId;
   readonly name: string;
   readonly element: string;
