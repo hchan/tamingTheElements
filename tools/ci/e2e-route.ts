@@ -20,7 +20,7 @@
  */
 import { diedBeforeReport, printFailureSummary } from './e2e-failure-detail';
 import { spawn, spawnSync } from 'node:child_process';
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { freemem, loadavg } from 'node:os';
 import { resolve } from 'node:path';
 import { decide, DEFAULT_LIMITS, macEligible, type Ask, type History, type Limits, type PcView, type Policy, type Step } from './pc-decide';
@@ -38,6 +38,7 @@ import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from '
 import { viaQueue, queueEnabled, runQueued, QueueBusy } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
 import { retryOn89, retryOpts } from './e2e-retry';
+import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
 export { parseArgs, route, UsageError, LineFilterError, LINE_FILTER_EXIT } from './e2e-route-args';
@@ -46,6 +47,29 @@ export type { Counter } from './e2e-route-lanes';
 export { serverTrouble, summarize, newId, buildSpec, runRemote, viaQueue, queueEnabled, runQueued, QueueBusy, runPc, copyShots, PC_SHOT_DIR } from './e2e-route-remote';
 export type { Summary, Deps, Note, RemoteOpts } from './e2e-route-remote';
 export { redact, remoteAlias };
+
+/** What a run learned about where and on which sha it ran; feeds .scratch/e2e-result.json (idea e2e-router-writes-result). */
+export interface RunInfo {
+  machine: E2eMachine;
+  lane: string;
+  /** 'requested X, ran Y' from the PC job, when the shas differed. */
+  shaMismatch?: string | undefined;
+}
+export const RESULT_FILE = '.scratch/e2e-result.json';
+
+/** Write the typed result at exit. A sha mismatch is code 99 (not-run), whatever the exit code said. Never throws. */
+export function writeE2eResult(cwd: string, code: number, info: RunInfo): void {
+  try {
+    const g = spawnSync('git', ['rev-parse', 'HEAD'], { cwd, encoding: 'utf8' });
+    const head = g.status === 0 ? g.stdout.trim() : 'unknown';
+    const ran = /ran ([0-9a-f]{7,40})/.exec(info.shaMismatch ?? '')?.[1];
+    const r = e2eResult(ran ? RUN_SHA_MISMATCH : code, { runSha: ran ?? head, headSha: head, machine: info.machine, lane: info.lane });
+    mkdirSync(resolve(cwd, '.scratch'), { recursive: true });
+    writeFileSync(resolve(cwd, RESULT_FILE), `${JSON.stringify(r, null, 2)}\n`);
+  } catch {
+    /* the result file is advisory; never change the exit code */
+  }
+}
 
 let signalsHooked = false;
 /** The Mac run through the browser slot. With a `reason` this is a fallback: a banner says so. */
@@ -117,7 +141,7 @@ const FINAL_EXITS = [0, 1, 2, 124, 130];
  * The queue branch of runRouted: no probe, no wait, no Mac for the full lane. The short lane with a Mac allowed (`maxWaitSec`)
  * cancels its own job when the lane stays busy and returns 'busy' so the decide loop can fall back.
  */
-async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep']): Promise<number | 'busy'> {
+async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep'], info?: RunInfo): Promise<number | 'busy'> {
   const note: Note = {};
   let code: number;
   try {
@@ -131,6 +155,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     d.err.write(`${redact(e.message)}\n`);
     code = e instanceof PcError ? e.code : 2;
   }
+  if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
   d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
@@ -140,6 +165,13 @@ const abortCode = (view: PcView | undefined): number => (view?.state === 'down' 
 
 /** The decide loop for a run (not admin): probe, decide, then run on the PC, run on the Mac or wait, until a final exit. */
 export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, signal?: AbortSignal): Promise<number> {
+  const info: RunInfo = { machine: 'pc', lane: p.lane ?? (p.full ? 'full' : 'short') };
+  const code = await runRoutedCore(p, env, cwd, d, io, signal, info);
+  writeE2eResult(cwd, code, info);
+  return code;
+}
+
+async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, signal: AbortSignal | undefined, info: RunInfo): Promise<number> {
   // A down PC is not waited for unless TTE_PC_WAIT_SEC asks (owner 2026-11-30: two builders burned 10 min on a 360 s wait that ended in 130).
   const limits: Limits = { ...limitsOf(env), pcWaitMaxSec: num(env['TTE_PC_WAIT_SEC'], 0) };
   const policy = policyOf(p, env);
@@ -152,11 +184,12 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
   };
   const tests = p.lane === 'full' || p.full ? undefined : testsOf(p, count);
   const lane = pickLane(p, count);
+  info.lane = lane;
   const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach;
   let queueBusy = false;
   if (viaQueue(env, lane)) {
     const short = lane === 'short';
-    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep);
+    const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep, info);
     if (r !== 'busy') return r;
     queueBusy = true;
   }
@@ -209,6 +242,7 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
     if (step.do === 'mac') {
       h.macAttempts++;
       ranOn = `Mac (fallback: ${redact(step.reason)})`;
+      info.machine = 'mac';
       code = await io.local(p, step.reason, load);
       h.last = { where: 'mac', exit: code };
       continue;
@@ -230,6 +264,8 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
       d.err.write(`${redact(e.message)}\n`);
       x = e.code;
     }
+    info.machine = 'pc';
+    info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
     ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
@@ -251,6 +287,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       if (alias && (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1' || ciSet(env))) noteLocal(cwd);
       const code = await runLocal(p, env);
       if (alias && ciSet(env) && !p.rest.includes('--list')) process.stderr.write(`e2e ran on: Mac (CI) -> exit ${String(code)}\n`);
+      if (!p.rest.includes('--list')) writeE2eResult(cwd, code, { machine: 'mac', lane: 'local' });
       return code;
     }
     const remote = defaultRemote(alias as string, env);
@@ -271,6 +308,7 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
     if (flag) {
       process.stderr.write(`${flag.line}\n`);
+      writeE2eResult(cwd, flag.code, { machine: 'pc', lane: p.lane ?? 'short' });
       return flag.code;
     }
     const ttl = num(env['TTE_PC_PROBE_TTL_SEC'], 60);
@@ -304,7 +342,9 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     return rc;
   } catch (e) {
     process.stderr.write(`${redact((e as Error).message)}\n`);
-    return e instanceof PcError ? e.code : e instanceof LineFilterError ? LINE_FILTER_EXIT : 2;
+    const ec = e instanceof PcError ? e.code : e instanceof LineFilterError ? LINE_FILTER_EXIT : 2;
+    writeE2eResult(cwd, ec, { machine: 'pc', lane: 'short' });
+    return ec;
   }
 }
 
