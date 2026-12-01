@@ -155,7 +155,6 @@
     "tester-mode.spec.ts": { "sec": 97, "tests": 10 },
     "tour-card-portraits.spec.ts": { "sec": 10, "tests": 1 },
     "tour-fight-match.spec.ts": { "sec": 6, "tests": 1 },
-    "tour-hour.spec.ts": { "sec": 10, "tests": 1 },
     "tour-map-regions.spec.ts": { "sec": 10, "tests": 1 },
     "tour-splash-bench-layout.spec.ts": { "sec": 10, "tests": 1 },
     "tour-tile-name-size.spec.ts": { "sec": 10, "tests": 1 },

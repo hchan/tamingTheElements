@@ -11,7 +11,6 @@
     "hit-debris-shot.spec.ts": "P2",
     "gpu-layer-cost.spec.ts": "P2",
     "chat-screenshot.spec.ts": "P2",
-    "tour-hour.spec.ts": "P1",
     "hazard-foe-overlap.spec.ts": "P1",
     "help-shot.spec.ts": "P2",
     "garrison-hover-shot.spec.ts": "P2",
