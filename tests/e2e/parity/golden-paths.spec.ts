@@ -18,6 +18,7 @@ import {
   waitForRoute,
 } from './helpers';
 import { waitFor } from '../support/wait';
+import { SAVE_SCHEMA_VERSION } from '../../../src/core/save/v2';
 
 const BATTLE = 'enterBattlegroundContainer';
 const PRACTICE = 'enterPracticeContainer';
@@ -245,7 +246,7 @@ test.describe('parity golden paths', () => {
       // Starting a battle makes the app load (and so migrate) the stored save.
       await startBattle(page, PRACTICE);
       const save = await storedSave(page);
-      expect(save.schemaVersion).toBe(2); // v2 since 4589466e9 (ladder record and tour clears)
+      expect(save.schemaVersion).toBe(SAVE_SCHEMA_VERSION);
       expect(save.difficulty).toBe(difficulty);
       // Unknown fields (the legacy battle `params`) are preserved by design (docs/SAVE-FORMAT.md) and ignored by the app.
       expect(save.garrison[0]?.characterName).toBe('Fiara');
