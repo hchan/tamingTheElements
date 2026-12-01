@@ -4,7 +4,7 @@
  * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--skip-reason <why>] [--e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -57,6 +57,21 @@ export function parseBuilderResult(text: string): Record<(typeof RESULT_KEYS)[nu
   return out;
 }
 
+/** Writes `<root>/.scratch/builder-result.txt` via a temp name in the same dir plus rename, so a crash never leaves a half-written result. */
+export function writeResultAtomic(root: string, text: string, write: (path: string, data: string) => void = writeFileSync): string {
+  const dest = join(root, RESULT_FILE);
+  const tmp = `${dest}.${process.pid}.tmp`;
+  mkdirSync(join(root, '.scratch'), { recursive: true });
+  try {
+    write(tmp, text);
+    renameSync(tmp, dest);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+  return dest;
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -81,8 +96,7 @@ function main(): number {
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     clean: git(['status', '--porcelain']).trim() === '',
   });
-  mkdirSync(join(root, '.scratch'), { recursive: true });
-  writeFileSync(join(root, RESULT_FILE), text);
+  writeResultAtomic(root, text);
   process.stdout.write(text);
   return 0;
 }

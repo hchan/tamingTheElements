@@ -1,6 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LABEL, formatBuilderResult, parseBuilderResult, resolveGateLabel } from '../../tools/ci/builder-result';
+import { FALLBACK_LABEL, RESULT_FILE, formatBuilderResult, parseBuilderResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
 
 describe('builder result file', () => {
@@ -21,11 +23,50 @@ describe('builder result file', () => {
     expect(resolveGateLabel('skipped', '', 'x')).not.toBe(FALLBACK_LABEL);
     expect(resolveGateLabel('skipped', 'NOT a full gate:commit', 'x')).toBe(FALLBACK_LABEL);
   });
+  it('a failed write leaves neither a partial file nor a temp file, and keeps the old result', () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const root = mkdtempSync(join(resolve('.scratch'), 'br-atomic-'));
+    try {
+      mkdirSync(join(root, '.scratch'));
+      writeFileSync(join(root, RESULT_FILE), 'old\n');
+      expect(() =>
+        writeResultAtomic(root, 'new\n', (p) => {
+          writeFileSync(p, 'ne');
+          throw new Error('crash');
+        }),
+      ).toThrow('crash');
+      expect(readdirSync(join(root, '.scratch'))).toEqual(['builder-result.txt']);
+      expect(readFileSync(join(root, RESULT_FILE), 'utf8')).toBe('old\n');
+      writeResultAtomic(root, 'new\n');
+      expect(readdirSync(join(root, '.scratch'))).toEqual(['builder-result.txt']);
+      expect(readFileSync(join(root, RESULT_FILE), 'utf8')).toBe('new\n');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it('run from a subdirectory it writes to the git root .scratch', () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const root = mkdtempSync(join(resolve('.scratch'), 'br-root-'));
+    try {
+      const git = (args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+      git(['init', '-q']);
+      git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x']);
+      mkdirSync(join(root, 'sub', 'deep'), { recursive: true });
+      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'gate:fast', '--exit', '0'], {
+        cwd: join(root, 'sub', 'deep'),
+        encoding: 'utf8',
+      });
+      expect(parseBuilderResult(readFileSync(join(root, RESULT_FILE), 'utf8'))?.gate).toBe('gate:fast | exit 0');
+      expect(existsSync(join(root, 'sub', 'deep', '.scratch'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
   it('rejects malformed text', () => {
     expect(parseBuilderResult('sha: x\n')).toBeNull();
   });
   it('the builder brief and agent procedure require it', () => {
-    expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('tools/ci/builder-result.ts');
+    expect(readFileSync('.claude/agents/wp-implementer.md', 'utf8')).toContain('builder:result');
     const brief = briefSkeleton({ slug: 's', brief: { slug: 's', files: [], shared: [], sim: false }, simNo: true } as never, '/w');
     expect(brief).toContain('builder-result.txt');
   });
