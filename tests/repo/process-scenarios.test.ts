@@ -6,7 +6,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS, RED_FREEZE_REASON, SUPERSEDE_PENDING_MS, decide, expireStale, finish, submitted, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
@@ -16,6 +16,11 @@ import { EXIT_CONFLICT, EXIT_MARKERS, EXIT_PC_FROZEN, rcEntry } from '../../tool
 import { keepsRow, mergeQueueArgs, nextRow, parseQueueLine, queueLine, resolveBrief, upgradeToFix } from '../../tools/ci/mq-runner-pure';
 import { rcMeaning, rcReport } from '../../tools/ci/mq-wait-pure';
 import { notGateCommitLine } from '../../tools/ci/cpu-fallback';
+import { EXIT_MARKED, EXIT_NEEDS_FIX, diagnose, exitFor } from '../../tools/ci/nightly-diagnose';
+import { main as cpuSlotMain } from '../../tools/ci/cpu-slot';
+import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
+import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
+import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
 
 const NOON = new Date(2026, 10, 27, 12, 0);
 const MAIN = 'a'.repeat(40);
@@ -160,7 +165,22 @@ describe('(d) night NOT PUSHED then nightly:diagnose', () => {
     expect(s.state).toBe('not-run');
     expect(s.notRunStreak).toBe(1);
   });
-  it.todo('nightly:diagnose exit 20/21 mapping: no nightly:diagnose script or module exists on main (see ideas/brainstorm/process-scenario-gaps.md)');
+  const AT_0600 = new Date(2026, 10, 27, 6, 0);
+  const notPushed = { finishedAt: new Date(2026, 10, 27, 2, 30).toISOString(), pushed: false, blockers: ['gate red'] };
+  const input = { now: AT_0600, push: notPushed, mainAhead: true, logPath: 'x.log' };
+  it('nightly:diagnose maps NOT PUSHED to exit 20, then 21 once the marker or --mark is set, 0 when pushed', () => {
+    const d = diagnose(input);
+    expect(d.needsFix).toBe(true);
+    expect(d.brief).toContain('NOT PUSHED');
+    expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+    expect(EXIT_NEEDS_FIX).toBe(20);
+    expect(exitFor(d, ['--mark'])).toBe(EXIT_MARKED);
+    const marked = diagnose({ ...input, marker: d.night });
+    expect(marked.alreadyMarked).toBe(true);
+    expect(exitFor(marked, [])).toBe(21);
+    const ok = diagnose({ ...input, push: { ...notPushed, pushed: true } });
+    expect(exitFor(ok, [])).toBe(0);
+  });
 });
 
 describe('(e) merge-queue conflicts', () => {
@@ -209,5 +229,16 @@ describe('(f) fallback gate label vs TTE_REQUIRE_FULL_GATE', () => {
     expect(notGateCommitLine(3)).toBe('NOT a full gate:commit: cpu-fallback ran only 3 targeted test files');
     expect(notGateCommitLine(3)).not.toMatch(/^gate:commit/);
   });
-  it.todo('TTE_REQUIRE_FULL_GATE refusing the fallback label: the variable does not exist on main (see ideas/brainstorm/process-scenario-gaps.md)');
+  it('TTE_REQUIRE_FULL_GATE=1 turns a passing fallback into exit 77; unset it stays 0', async () => {
+    vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined);
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      acquireLock({ root: dir }, 'cpu-slot-1', makeOwner('x'));
+      const env = { TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: dir, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: process.execPath + ' -e 0' };
+      const cmd = ['--', process.execPath, '-e', 'process.exit(9)'];
+      expect(await cpuSlotMain(cmd, { ...env, TTE_REQUIRE_FULL_GATE: '1' })).toBe(GATE_CPU_FALLBACK_NOT_FULL);
+      expect(await cpuSlotMain(cmd, env)).toBe(0);
+    } finally { out.mockRestore(); err.mockRestore(); vi.restoreAllMocks(); }
+  });
 });
