@@ -1,8 +1,9 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { status, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
+import { statusFile, status, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-down-')); });
@@ -36,5 +37,14 @@ describe('pc-gate follows the pc:probe verdict', () => {
     const out = lines.join('');
     expect(out).toContain('pc-gate: PC down');
     expect(out).not.toContain('PC up');
+  });
+  it('status prints no stale or start-fresh hint while the PC is down', async () => {
+    writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, sha: 'b'.repeat(40), state: 'red', updatedAt: new Date(2026, 10, 30, 8, 0).toISOString() }));
+    const lines: string[] = [];
+    await status(mk([], lines));
+    const out = lines.join('');
+    expect(out).toContain('pc-gate: PC down');
+    expect(out).not.toContain('STALE:');
+    expect(out).not.toContain('start fresh');
   });
 });

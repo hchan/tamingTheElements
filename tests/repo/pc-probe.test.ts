@@ -183,6 +183,15 @@ describe('probe (fake ssh)', () => {
     expect(p).toMatchObject({ state: 'broken', why: 'frames', detail: 'unavailable' });
     expect(probeExit(p)).toBe(96);
   });
+  it('a frames-only broken verdict (detail unavailable) is ignored by non-frames cache readers', () => {
+    const f = join(root, 'c4.json');
+    const at = 5000;
+    writeCache(f, { state: 'broken', why: 'frames', detail: 'unavailable', at, key: 'k' });
+    expect(readCache(f, at + 1000, 60, 'k')).toBeUndefined();
+    // a measured frames stall (evidence files, noteExit 96) is still trusted
+    noteExit(f, 96, at);
+    expect(readCache(f, at + 1000, 60)).toMatchObject({ state: 'broken', why: 'frames' });
+  });
   it('a down verdict names the phase and an ssh error category, never the alias', async () => {
     process.env['FAKE_SSH_DOWN'] = '1';
     process.env['FAKE_SSH_STDERR'] = `kex_exchange_identification: read: Connection reset by peer (${ALIAS})`;

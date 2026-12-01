@@ -277,6 +277,9 @@ export function readCache(file: string, now: number, ttlSec: number, key?: strin
     if (typeof p.at !== 'number' || typeof p.state !== 'string') return undefined;
     if (now - p.at > (p.state === 'down' || p.detail === 'unavailable' ? Math.min(ttlSec, DOWN_TTL_SEC) : ttlSec) * 1000 || p.at > now + 5000) return undefined;
     if (key !== undefined && p.key !== undefined && p.key !== key) return undefined;
+    // A `--frames` probe whose detail script never ran says `broken (frames)`; that is a verdict about the frames check only.
+    // Cache readers are non-frames callers (the router, gate:fast, nightly-flake; `--frames` never reads the cache): they ignore it.
+    if (p.state === 'broken' && p.why === 'frames' && p.detail === 'unavailable') return undefined;
     return p;
   } catch {
     return undefined;
