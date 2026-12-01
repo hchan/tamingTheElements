@@ -27,7 +27,7 @@ import { elementalShown } from '../../game/platform/cleanse-info';
 /** The four wheel elements, clockwise from the top (the order is only the layout; the arrows come from BEATS). */
 export const WHEEL_ORDER: readonly Element[] = ['fire', 'air', 'earth', 'water'];
 
-export interface WheelArrow {
+interface WheelArrow {
   readonly from: Element;
   readonly to: Element;
   /** Damage multiplier of `from` hitting `to`, from the sim's own damage function. */
@@ -167,7 +167,7 @@ export function elementalAbilities(b: Bindings): readonly (AbilityCard & { reado
   });
 }
 
-export interface WeatherCard {
+interface WeatherCard {
   readonly id: string;
   readonly name: string;
   readonly caster: Element;

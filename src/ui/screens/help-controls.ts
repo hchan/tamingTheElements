@@ -1,12 +1,12 @@
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
-export interface ControlRow {
+interface ControlRow {
   readonly action: string;
   readonly keys: string;
   /** Single keys shown as chips in the table (the text in `keys` stays the plain-words form). */
   readonly chips?: readonly string[];
 }
-export interface ControlSection {
+interface ControlSection {
   readonly title: string;
   readonly rows: readonly ControlRow[];
 }

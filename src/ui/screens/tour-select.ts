@@ -21,14 +21,14 @@ function loadCss(): void {
 }
 
 /** The painted portrait of a hero as a CSS `url(...)`: the same art for every Tour card face (foes and own team). */
-export const portraitUrl = (id: CharacterId): string =>
+const portraitUrl = (id: CharacterId): string =>
   `url("${base()}assets/img/map/${encodeURIComponent(getCharacter(id).sprite)}Large.png")`;
 
 /**
  * A Tour face: the painted portrait over the element's painted stage tile (assets/img/tour), instead of a flat tinted pool (QA r47 #10).
  * Two background layers, portrait first, so the tile shows through the portrait's transparent edges (sizes in tour-select.css).
  */
-export const faceBackground = (id: CharacterId): string =>
+const faceBackground = (id: CharacterId): string =>
   `${portraitUrl(id)}, url("${base()}assets/img/tour/${getCharacter(id).element}.webp")`;
 
 const pips = (kind: string, on: number, total: number): HTMLElement => {

@@ -2,7 +2,7 @@ import '../styles/team-stack.css';
 
 /** One numbered team stack ("1 Starter / 2 Tag / 3 Tag"), rendered from plain props. No pick-model import. */
 
-export interface StackHero {
+interface StackHero {
   id: string;
   name: string;
   /** Short text such as "Melee, 120 life"; optional. */
@@ -13,7 +13,7 @@ export interface StackHero {
   abilitiesTitle?: string;
 }
 
-export type StackRowState = 'mine' | 'suggested' | 'empty';
+type StackRowState = 'mine' | 'suggested' | 'empty';
 
 export interface StackRow {
   state: StackRowState;
