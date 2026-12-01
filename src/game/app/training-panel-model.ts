@@ -14,10 +14,10 @@ export interface TrainingPanelState {
   readonly ghostAvailable: boolean;
 }
 
-export const GHOST_CHOICES = ['off', 'p1', 'p2'] as const;
-export type GhostChoice = (typeof GHOST_CHOICES)[number];
+const GHOST_CHOICES = ['off', 'p1', 'p2'] as const;
+type GhostChoice = (typeof GHOST_CHOICES)[number];
 
-export const GHOST_LABELS: Readonly<Record<GhostChoice, string>> = {
+const GHOST_LABELS: Readonly<Record<GhostChoice, string>> = {
   off: 'Off',
   p1: 'Last replay P1',
   p2: 'Last replay P2',
@@ -105,7 +105,7 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
   ];
 }
 
-export interface TrainingPanelResult {
+interface TrainingPanelResult {
   readonly state: TrainingPanelState;
   /** True when the caller must reset positions and health; the state itself does not change. */
   readonly resetRequested: boolean;
@@ -173,7 +173,7 @@ export type ClipSlot =
 
 export const EMPTY_CLIP_SLOT: ClipSlot = { phase: 'empty' };
 
-export type ClipSlotAction =
+type ClipSlotAction =
   | { readonly type: 'startRecording' }
   | { readonly type: 'stopRecording'; readonly ticks: number }
   | { readonly type: 'clear' };
