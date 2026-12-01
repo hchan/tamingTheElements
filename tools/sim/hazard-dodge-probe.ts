@@ -2,6 +2,7 @@
 // controlled fighter inside the strike box at strike time, with the dodge on and with it disabled (the ablation: the
 // ArcadeTactics.hazard rule is replaced by a no-op). Normal = AI level 3, Hard = 4.
 // Usage: tsx tools/sim/hazard-dodge-probe.ts [--seeds 32] [--json]
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectCommands } from '../../src/core/agents/agent';
 import { ArcadeTactics } from '../../src/core/agents/scripted-ai/arcade';
@@ -15,8 +16,14 @@ import { ARCADE_WORLD_BASE, ArcadeW, HAZARD_BASE, HazardF } from '../../src/core
 import { step } from '../../src/core/sim/step';
 import { controlledId } from '../../src/core/sim/systems/movement';
 
-const { values } = parseArgs({ options: { seeds: { type: 'string' }, json: { type: 'boolean' } } });
-const SEEDS = Number(values.seeds ?? 32);
+/** --seeds: digit-only integer >= 1 (default 32); anything else throws a usage error naming the flag. */
+export function parseSeeds(raw: string | undefined): number {
+  if (raw === undefined) return 32;
+  const n = /^[0-9]+$/.test(raw) ? Number(raw) : 0;
+  if (!Number.isSafeInteger(n) || n < 1) throw new Error(`--seeds expects an integer >= 1 (digits only), got "${raw}"`);
+  return n;
+}
+let SEEDS = 32;
 const KIND = ['', 'fire', 'water', 'earth', 'air'];
 const proto = ArcadeTactics.prototype as unknown as { hazard: (...a: unknown[]) => unknown };
 const realHazard = proto.hazard;
@@ -69,13 +76,24 @@ function run(stage: number, level: number, seed: number, dodge: boolean): void {
   }
 }
 
-for (const stage of [1, 2, 3, 4]) for (const level of [3, 4]) for (const dodge of [true, false]) {
-  for (let seed = 0; seed < SEEDS; seed++) run(stage, level, seed, dodge);
-  process.stderr.write(`done stage ${KIND[stage] ?? ''} level ${String(level)} dodge ${String(dodge)}\n`);
+function main(): void {
+  const { values } = parseArgs({ options: { seeds: { type: 'string' }, json: { type: 'boolean' } } });
+  try {
+    SEEDS = parseSeeds(values.seeds);
+  } catch (e) {
+    process.stderr.write(`${(e as Error).message}\nUsage: tsx tools/sim/hazard-dodge-probe.ts [--seeds 32] [--json]\n`);
+    process.exit(2);
+  }
+  for (const stage of [1, 2, 3, 4]) for (const level of [3, 4]) for (const dodge of [true, false]) {
+    for (let seed = 0; seed < SEEDS; seed++) run(stage, level, seed, dodge);
+    process.stderr.write(`done stage ${KIND[stage] ?? ''} level ${String(level)} dodge ${String(dodge)}\n`);
+  }
+  proto.hazard = realHazard;
+  const rows = [...cells.entries()].sort().map(([k, c]) => ({
+    k, strikes: c.strikes, fighters: c.fighters, insidePct: Math.round((c.inside * 1000) / (c.fighters || 1)) / 10, hits: c.hit, avgShiftPx: Math.round(c.shift / (c.shiftN || 1)),
+  }));
+  if (values.json === true) console.log(JSON.stringify(rows));
+  else for (const r of rows) console.log(`${r.k.padEnd(24)} strikes ${String(r.strikes).padStart(5)} fighters ${String(r.fighters).padStart(5)} inside ${String(r.insidePct).padStart(5)}% hits ${String(r.hits).padStart(5)} shift(100t) ${String(r.avgShiftPx)}px`);
 }
-proto.hazard = realHazard;
-const rows = [...cells.entries()].sort().map(([k, c]) => ({
-  k, strikes: c.strikes, fighters: c.fighters, insidePct: Math.round((c.inside * 1000) / (c.fighters || 1)) / 10, hits: c.hit, avgShiftPx: Math.round(c.shift / (c.shiftN || 1)),
-}));
-if (values.json === true) console.log(JSON.stringify(rows));
-else for (const r of rows) console.log(`${r.k.padEnd(24)} strikes ${String(r.strikes).padStart(5)} fighters ${String(r.fighters).padStart(5)} inside ${String(r.insidePct).padStart(5)}% hits ${String(r.hits).padStart(5)} shift(100t) ${String(r.avgShiftPx)}px`);
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();
