@@ -12,6 +12,7 @@ import { priorityFor } from './pc-priority';
 import { redSpecs } from './pc-priority-red';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
+import { ranShaOf, shaLine, shaMismatch } from './e2e-run-sha';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
 
 const GIB = 1073741824;
@@ -146,9 +147,15 @@ export function copyShots(dir: string, env: Env): number {
   return n;
 }
 
-function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env): void {
+function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env, note: Note): void {
   const jsonPath = join(dir, 'results.json');
   const w = (s: string): unknown => d.out.write(redact(s));
+  const ran = ranShaOf(dir);
+  w(shaLine(sha, ran));
+  if (ran && shaMismatch(sha, ran)) {
+    note.shaMismatch = `requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)}`;
+    d.err.write(`WARNING: sha mismatch, PC job ${id} ran ${ran.slice(0, 7)} but ${sha.slice(0, 7)} was requested\n`);
+  }
   if (existsSync(jsonPath)) {
     const sum = summarize(JSON.parse(readFileSync(jsonPath, 'utf8')) as unknown);
     const q = st.queueSec === undefined ? '' : ` (queue ${String(st.queueSec)}s)`;
@@ -178,6 +185,8 @@ export interface Note {
   id?: string;
   lane?: LaneName;
   stage?: 'upload' | 'fetch' | 'memory';
+  /** Set when the job ran a different sha than requested: `requested X, ran Y`. */
+  shaMismatch?: string;
 }
 export interface RemoteOpts {
   /** Lane chosen by the router (default: pickLane). */
@@ -278,7 +287,7 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
         note.stage = 'fetch';
       }
     }
-    report(id, sha, lane, workers, st, dir, d, env);
+    report(id, sha, lane, workers, st, dir, d, env, note);
   }
   return code;
 }
@@ -391,7 +400,7 @@ async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, 
   }
   const statusPath = join(dir, 'status.json');
   const st: JobStatus = existsSync(statusPath) ? pc.parseStatus(readFileSync(statusPath, 'utf8')) : { state: code === 93 ? 'lost' : 'done', rc: code };
-  report(id, sha, lane, workers, st, dir, d, env);
+  report(id, sha, lane, workers, st, dir, d, env, note);
   return code;
 }
 

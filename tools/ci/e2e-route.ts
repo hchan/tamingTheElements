@@ -131,7 +131,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     d.err.write(`${redact(e.message)}\n`);
     code = e instanceof PcError ? e.code : 2;
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)` : 'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -231,7 +231,7 @@ export async function runRouted(p: Parsed, env: Env, cwd: string, d: Deps, io: I
       x = e.code;
     }
     if (note.id) lastId = note.id;
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane)`;
+    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
