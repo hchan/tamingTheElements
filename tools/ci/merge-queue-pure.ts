@@ -9,7 +9,7 @@ import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions }
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
 /** A live merge can wait up to 30 min for a gate and then run checks: the merge lock only counts as stale after 4 h (estimate; gate-locks DEFAULT_MAX_AGE_MS stays 30 min for cpu-slot). A dead pid is still reclaimed at once. */
@@ -365,7 +365,19 @@ export function preexistingVerdict(i: { merged: readonly string[]; parent: reado
   return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
 }
 
-export { EXIT_DELETED_TESTS };
+export { EXIT_DELETED_TESTS, EXIT_DONE_TWIN };
+
+const OPEN_IDEA_RE = /^ideas\/(?:brainstorm|in-progress)\/([^/]+)\.md$/;
+
+/**
+ * Refusal text when `added` files include an open idea (ideas/brainstorm|in-progress/<slug>.md) whose slug is already in
+ * ideas/done (`doneExists(slug)`: on main or added by the same branch); else undefined.
+ */
+export function doneTwinMessage(branch: string, added: readonly string[], doneExists: (slug: string) => boolean): string | undefined {
+  const slugs = added.map((f) => OPEN_IDEA_RE.exec(f)?.[1]).filter((s): s is string => s !== undefined && doneExists(s));
+  if (!slugs.length) return undefined;
+  return `${branch} adds idea file(s) whose slug is already in ideas/done: ${[...new Set(slugs)].sort().join(', ')}; refusing. Delete the brainstorm/in-progress stub (or pick a new slug) and requeue.`;
+}
 const DELETE_OK = /split|delete|remove|drop|move/i;
 
 /** Refusal text when the branch deletes test files and its tip subject does not say split, delete, remove, drop or move; else undefined. */
