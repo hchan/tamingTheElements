@@ -19,12 +19,14 @@ export function installFpsOverlay(): () => void {
   document.body.append(box);
   const deltas: number[] = [];
   let last = 0;
+  let frames = 0;
   let raf = 0;
   const tick = (now: number): void => {
     if (last > 0) {
       deltas.push(now - last);
       if (deltas.length > WINDOW) deltas.shift();
-      if (deltas.length % 10 === 0) {
+      frames++;
+      if (frames % 10 === 0) {
         const sum = deltas.reduce((a, b) => a + b, 0);
         const worst = Math.max(...deltas);
         box.textContent = `${(1000 / (sum / deltas.length)).toFixed(0)} fps\n${(sum / deltas.length).toFixed(1)} ms avg\n${worst.toFixed(1)} ms worst`;

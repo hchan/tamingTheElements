@@ -48,4 +48,41 @@ describe('installFpsOverlay', () => {
     expect(document.getElementById('fpsOverlay')).toBeNull();
     expect(cbs.size).toBe(0);
   });
+
+  it('repaints every 10th frame even after the delta window is full', () => {
+    const cbs = new Map<number, FrameRequestCallback>();
+    let next = 1;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+      cbs.set(next, cb);
+      return next++;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => cbs.delete(id));
+    const dispose = installFpsOverlay();
+    try {
+      const box = document.getElementById('fpsOverlay') as HTMLElement;
+      let paints = 0;
+      let text = '';
+      Object.defineProperty(box, 'textContent', {
+        get: () => text,
+        set: (v: string) => {
+          paints++;
+          text = v;
+        },
+      });
+      let now = 100;
+      const step = (dt: number): void => {
+        now += dt;
+        const [id, cb] = [...cbs.entries()][0] as [number, FrameRequestCallback];
+        cbs.delete(id);
+        cb(now);
+      };
+      step(0);
+      for (let i = 0; i < 120; i++) step(16);
+      const before = paints;
+      for (let i = 0; i < 30; i++) step(16);
+      expect(paints - before).toBe(3);
+    } finally {
+      dispose();
+    }
+  });
 });
