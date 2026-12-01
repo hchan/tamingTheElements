@@ -8,6 +8,16 @@ import type { Readable } from 'node:stream';
 import { redact } from '../ci/redact';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
 
+/** Smallest accepted TTE_JOBS_POLL_MS; anything lower would busy-loop against the PC. */
+export const POLL_MS_FLOOR = 100;
+export const POLL_MS_DEFAULT = 2000;
+export const pollMsOf = (env: Record<string, string | undefined>): number => {
+  const raw = env['TTE_JOBS_POLL_MS'];
+  if (raw === undefined || !/^\d+$/.test(raw)) return POLL_MS_DEFAULT;
+  const v = Number(raw);
+  return v >= POLL_MS_FLOOR ? v : POLL_MS_DEFAULT;
+};
+
 export class UsageError extends Error {}
 export const PROTO = 1;
 export const CTL = 'tte-jobs/bin/ctl.py';
@@ -157,7 +167,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       }),
     waitRaw: (rawId) =>
       guarded(async () => {
-        const poll = Number(env['TTE_JOBS_POLL_MS']) || 2000;
+        const poll = pollMsOf(env);
         let offset = 0;
         let fails = 0;
         for (;;) {
