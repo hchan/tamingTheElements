@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LANES } from '../../tools/ci/pc-job';
-import { cacheFile, formatProbe, main, noteExit, parseProbe, probe, probeExit, probeScript, readCache, writeCache, type Probe } from '../../tools/ci/pc-probe';
+import { PROBE_DETAIL_MS, cacheFile, detailBudgetMs, formatProbe, main, noteExit, parseProbe, probe, probeExit, probeScript, readCache, writeCache, type Probe } from '../../tools/ci/pc-probe';
 import type { Remote } from '../../tools/ci/pc-remote';
 import { decide } from '../../tools/ci/pc-decide';
 import { skipReason } from '../../tools/ci/nightly-flake';
@@ -175,6 +175,18 @@ describe('probe (fake ssh)', () => {
     const f = join(root, 'c3.json');
     writeCache(f, p);
     expect(readCache(f, p.at + 20_000, 60)).toBeUndefined();
+  });
+  it('a slow but answering detail script (loaded PC) yields detail, not unavailable, with the default budget', async () => {
+    mkClones();
+    process.env['FAKE_SSH_SLEEP_BASH'] = '2'; // stands in for the measured 12 s; the default budget must cover it by a wide margin
+    expect(PROBE_DETAIL_MS).toBeGreaterThanOrEqual(30_000);
+    expect(detailBudgetMs({})).toBe(PROBE_DETAIL_MS);
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: '3000' })).toBe(3000);
+    expect(detailBudgetMs({ TTE_PC_PROBE_DETAIL_MS: 'x' })).toBe(PROBE_DETAIL_MS);
+    const p = await probe(remote, { detailMs: detailBudgetMs({}) });
+    expect(p.detail).toBeUndefined();
+    expect(p.phase).toBe('detail');
+    expect(formatProbe(p)).not.toContain('detail unavailable');
   });
   it('with --frames, an unavailable detail is not reported as up (the frames check never ran)', async () => {
     mkClones();
