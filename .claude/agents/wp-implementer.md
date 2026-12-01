@@ -1,6 +1,6 @@
 ---
 name: wp-implementer
-description: Implements exactly one work package (WP) from a plan in a git worktree cut from current main, then runs the acceptance checks and reports. Use when a coordinator hands over a WP id and its file list. NOT for planning, review, merging, committing or pushing.
+description: Implements exactly one work package (WP) from a plan in a git worktree cut from current main, then runs the acceptance checks and reports. Use when a coordinator hands over a WP id and its file list. NOT for planning, review, merging, pushing or tagging; it makes one local commit in the worktree as part of the job.
 tools: Read, Grep, Glob, Bash, Edit, Write
 model: sonnet
 ---
