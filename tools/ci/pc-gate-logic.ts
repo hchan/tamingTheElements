@@ -47,7 +47,7 @@ export type Decision =
   | { action: 'run'; reason: string; risk?: 'risky' | 'safe'; priority?: 'high' }
   | { action: 'collect'; reason: string }
   /** `superseded`: the sha is no longer main; the IO shell polls first and cancels only a job still queued (or past the 60 min limit). */
-  | { action: 'cancel-stale'; reason: string; superseded?: boolean }
+  | { action: 'cancel-stale'; reason: string; superseded?: boolean; slotRollover?: boolean }
   | { action: 'skip'; reason: string };
 
 export const EMPTY_STATUS: PcGateStatus = {
@@ -72,6 +72,27 @@ export function inNightlyWindow(now: Date, localOffsetMin = 0): boolean {
   const l = shiftLocal(now, localOffsetMin);
   const m = l.getHours() * 60 + l.getMinutes();
   return m >= WINDOW_START_MIN || m < WINDOW_END_MIN;
+}
+
+/** Epoch ms of the start of the current local clock hour. */
+export function hourStartMs(now: Date, localOffsetMin = 0): number {
+  const l = shiftLocal(now, localOffsetMin);
+  return new Date(l.getFullYear(), l.getMonth(), l.getDate(), l.getHours()).getTime() - localOffsetMin * 60_000;
+}
+
+/**
+ * Consecutive complete daytime clock-hour slots (newest first, outside the 22:30-07:00 window) with no submission, counted back from the
+ * hour before the current one. Owed only while main is past the last tested sha (a tested main needs no run). 0 when nothing is owed.
+ */
+export function missedSlots(now: Date, status: Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'pendingSince'>, mainSha: string, localOffsetMin = 0): number {
+  const last = Math.max(status.lastSubmitAt ?? 0, status.pendingSince ?? 0);
+  if (last === 0 || status.sha === mainSha) return 0;
+  let n = 0;
+  for (let h = hourStartMs(now, localOffsetMin) - 3_600_000; n < 24; h -= 3_600_000) {
+    if (last >= h || inNightlyWindow(new Date(h), localOffsetMin)) break;
+    n++;
+  }
+  return n;
 }
 
 /** STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write. No alarm inside the nightly window. */
@@ -120,6 +141,11 @@ export function decide(i: DecideInput): Decision {
     const age = status.pendingSince === null ? Infinity : nowMs - status.pendingSince;
     if (age > STALE_PENDING_MS) return { action: 'cancel-stale', reason: `pending older than ${STALE_PENDING_MS / 60_000} min` };
     if (status.sha !== null && status.sha !== i.mainSha && age > SUPERSEDE_PENDING_MS) return { action: 'cancel-stale', superseded: true, reason: `superseded: pending sha is not main and older than ${SUPERSEDE_PENDING_MS / 60_000} min` };
+    // Slot rollover (owner 2026-12-01: missing one hour is OK, the next must run): a job submitted in an earlier clock hour is still
+    // pending when a new daytime slot starts. The IO shell cancels it only if still queued (never an executing one) and resubmits on main.
+    if (status.pendingSince !== null && i.nightly !== 'pending' && !inNightlyWindow(i.now, i.localOffsetMin ?? 0) && status.pendingSince < hourStartMs(i.now, i.localOffsetMin ?? 0)) {
+      return { action: 'cancel-stale', slotRollover: true, reason: 'next hourly slot started: a still-queued job is cancelled and resubmitted on main at top priority' };
+    }
     return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
   }
   if (inNightlyWindow(i.now, i.localOffsetMin ?? 0)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };

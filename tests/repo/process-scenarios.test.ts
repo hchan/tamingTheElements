@@ -23,6 +23,7 @@ import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
 
 const NOON = new Date(2026, 10, 27, 12, 0);
+const MID = new Date(2026, 10, 27, 12, 40); // mid-hour: a pending job from this clock hour is collected (an earlier hour is a slot rollover, see pc-gate-never-miss-two-hours.test.ts)
 const MAIN = 'a'.repeat(40);
 const OLD = 'b'.repeat(40);
 const min = (n: number): number => n * 60_000;
@@ -58,7 +59,7 @@ describe('(a) PC down while a job is pending', () => {
     expect(lines.join('')).toMatch(/pc-gate:/);
   });
   it('decide says collect (never submit) for a fresh pending job on main', () => {
-    const d = decide({ now: NOON, mainSha: MAIN, status: { ...EMPTY_STATUS, sha: MAIN, state: 'pending', pendingSince: NOON.getTime() - min(5) }, nightly: 'idle', optIn: true });
+    const d = decide({ now: MID, mainSha: MAIN, status: { ...EMPTY_STATUS, sha: MAIN, state: 'pending', pendingSince: MID.getTime() - min(5) }, nightly: 'idle', optIn: true });
     expect(d.action).toBe('collect');
   });
 });
@@ -66,7 +67,7 @@ describe('(a) PC down while a job is pending', () => {
 describe('(b) pending job on a non-main sha older than 30 min, PC up', () => {
   const pend = (age: number): PcGateStatus => ({ ...EMPTY_STATUS, sha: OLD, state: 'pending', pendingSince: NOON.getTime() - age });
   it('decide supersedes after 30 min and collects before', () => {
-    const at = (age: number) => decide({ now: NOON, mainSha: MAIN, status: pend(age), nightly: 'idle', optIn: true });
+    const at = (age: number) => decide({ now: MID, mainSha: MAIN, status: { ...pend(age), pendingSince: MID.getTime() - age }, nightly: 'idle', optIn: true });
     expect(at(SUPERSEDE_PENDING_MS - 1).action).toBe('collect');
     expect(at(SUPERSEDE_PENDING_MS + 1)).toMatchObject({ action: 'cancel-stale', superseded: true });
   });

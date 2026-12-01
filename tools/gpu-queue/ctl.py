@@ -569,18 +569,21 @@ def cmd_submit_raw(args, stdin):
         meta = {"id": "raw-" + args.id, "kind": "raw", "job": args.id, "owner": args.owner, "lane": args.lane, "tid": int(m.group()),
                 "state": "queued", "created": time.time(), "attempts": 0, "priority": args.priority}
         write_meta(meta)
-        if args.priority == "high" and ahead:
+        if args.priority in ("high", "top") and ahead:
             ahead -= jump_queue(meta)
         emit({"id": meta["id"], "tid": meta["tid"], "lane": args.lane, "place": ahead + 1, "ahead": ahead})
     return 0
 
 
-def jump_count(queued, now, age_cap=AGE_CAP_S):
+def jump_count(queued, now, age_cap=AGE_CAP_S, top=False):
     """Pure. `queued` = waiting jobs of one lane in start order, each {"priority", "created"}. A high-priority job goes behind every
     high job and every normal job older than `age_cap`, ahead of the rest. Returns how many trailing jobs it jumps (never a running job)."""
     keep = 0
     for i, j in enumerate(queued):
-        if j.get("priority") == "high" or now - float(j.get("created") or now) >= age_cap:
+        if top:  # pc-gate (owner 2026-12-01): behind other top jobs only, whatever the age or priority of the rest (never a running job)
+            if j.get("priority") == "top":
+                keep = i + 1
+        elif j.get("priority") in ("high", "top") or now - float(j.get("created") or now) >= age_cap:
             keep = i + 1
     return len(queued) - keep
 
@@ -607,7 +610,7 @@ def jump_queue(meta):
         lanes = lane_view(pq_state() or {"tasks": {}, "groups": {}})
         ahead = [it for it in lanes[meta["lane"]]["queued"] if it["tid"] < meta["tid"]]
         rows = [by_tid.get(it["tid"]) or {"priority": "high"} for it in ahead]  # no record yet: treat as protected
-        if jump_count(rows, time.time()) == 0:
+        if jump_count(rows, time.time(), top=meta.get("priority") == "top") == 0:
             return done
         other = rows[-1]
         try:
@@ -981,7 +984,7 @@ def build_parser():
         sp.add_parser(v)
     w = sp.add_parser("watchdog"); w.add_argument("--once", action="store_true")
     s = sp.add_parser("submit"); s.add_argument("--owner", required=True); s.add_argument("--now", action="store_true")
-    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("--priority", choices=("normal", "high"), default="normal"); r.add_argument("id")
+    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("--priority", choices=("normal", "high", "top"), default="normal"); r.add_argument("id")
     rr = sp.add_parser("run-raw"); rr.add_argument("id")
     g = sp.add_parser("run-gpu"); g.add_argument("id")
     c = sp.add_parser("cancel"); c.add_argument("--owner", required=True); c.add_argument("--force", action="store_true"); c.add_argument("id")
@@ -1006,7 +1009,7 @@ def main(argv=None, stdin=None):
         return 2 if e.code else 0
     try:
         if args.verb == "version":
-            emit({"caps": ["raw-e2e", "raw-priority", "raw-lane-unit"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
+            emit({"caps": ["raw-e2e", "raw-priority", "raw-priority-top", "raw-lane-unit"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
             return 0
         if args.verb == "init":
             return cmd_init(args)

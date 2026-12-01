@@ -21,13 +21,12 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { priorityFor } from './pc-priority';
-import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, missedSlots, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { heartbeat, notice, notifyFile } from './pc-gate-notify';
+import { heartbeat, missedLine, notice, notifyFile } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -44,6 +43,8 @@ export type StoredStatus = PcGateStatus & {
   failure: FailureInfo | null;
   /** Dedupe key of the last line written to the notification queue, and epoch ms of the last heartbeat line. */
   notifiedKey?: string | null; heartbeatAt?: number | null;
+  /** Dedupe key of the last missed-slots alarm line (null when none is active). */
+  missedKey?: string | null;
   /** red-classify fallback verdict of the last red (flaky: its unit specs pass alone); null when not classified. */
   redClass?: RedClass | null;
 };
@@ -247,7 +248,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   return out;
 }
 
-/** Every pc-gate submission is queued `--priority high` (server: ahead of routine builder gate jobs in cpu-short, behind running jobs and jobs queued 30 min+). Only pc-gate passes this; builder jobs go through priorityFor without it. */
+/** Every pc-gate submission is queued `top` (server cap raw-priority-top: ahead of every waiting job whatever its age, behind running jobs and other top jobs; the client falls back to `high`, then to the cpu-full lane, see submitPlan). Only pc-gate passes this. */
 async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high'): Promise<StoredStatus> {
   const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
@@ -262,7 +263,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
-    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: true, env: d.env }));
+    const rawId = await d.queue.submit(id, jobDir, 'top');
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     appendRunSafe(d.dir, { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
@@ -296,6 +297,30 @@ export function emitNotices(d: Deps, s: StoredStatus): void {
   } catch (e) { d.out(`pc-gate: notify failed (${errText(e)})\n`); }
 }
 
+/**
+ * Alarm (owner 2026-12-01): 2 or more consecutive daytime clock-hour slots without a submission while main is untested writes one RED line
+ * ("pc-gate MISSED N slots") to the notification queue, once per (count, last submit). Runs before the PC-down and load early returns of
+ * tick so a dead PC or a loaded Mac cannot hide it. Never throws.
+ */
+export function emitMissedAlarm(d: Deps): void {
+  try {
+    const file = notifyFile(d.env);
+    if (!file) return;
+    const s = readStored(d.dir);
+    const now = d.now();
+    const main = d.mainSha();
+    const n = missedSlots(now, s, main, d.localOffsetMin?.() ?? 0);
+    const line = missedLine(now, n, main, s.lastSubmitAt ?? null);
+    const key = line ? `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}` : null;
+    if (key === (s.missedKey ?? null)) return;
+    if (line) {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${redact(line)}\n`);
+    }
+    writeStored(d.dir, { ...s, missedKey: key });
+  } catch (e) { d.out(`pc-gate: missed-slot alarm failed (${errText(e)})\n`); }
+}
+
 export interface TickOpts {
   force?: boolean;
 }
@@ -314,6 +339,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     d.out('pc-gate: off (no-op); create .claude/pc-gate.on to enable\n');
     return 0;
   }
+  emitMissedAlarm(d);
   const load = d.load1?.();
   if (load !== undefined && load >= LOAD_SKIP) {
     d.out(`${loadSkipLine(load)}\n`);

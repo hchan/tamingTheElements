@@ -11,11 +11,11 @@ describe('stale pending supersede', () => {
     expect(decide(input(pending('old', SUPERSEDE_PENDING_MS + 60_000))).action).toBe('cancel-stale');
   });
   it('still collects a young job on an old sha', () => {
-    expect(decide(input(pending('old', SUPERSEDE_PENDING_MS - 60_000))).action).toBe('collect');
+    expect(decide({ ...input(pending('old', SUPERSEDE_PENDING_MS - 60_000)), nightly: 'pending' }).action).toBe('collect');
   });
   it('still collects an old-ish job on main itself until the 60 min limit', () => {
-    expect(decide(input(pending('main', SUPERSEDE_PENDING_MS + 60_000))).action).toBe('collect');
-    expect(decide(input(pending('main', STALE_PENDING_MS + 60_000))).action).toBe('cancel-stale');
+    expect(decide({ ...input(pending('main', SUPERSEDE_PENDING_MS + 60_000)), nightly: 'pending' }).action).toBe('collect');
+    expect(decide({ ...input(pending('main', STALE_PENDING_MS + 60_000)), nightly: 'pending' }).action).toBe('cancel-stale');
   });
   it('after the cancel the next decision submits on main', () => {
     const red: PcGateStatus = { ...EMPTY_STATUS, sha: 'old', state: 'red', redSince: ago(9 * 3_600_000), firstRedSha: 'old', failed: ['lint'], freeze: { on: true, reason: 'red on main' } };
