@@ -31,24 +31,23 @@ describe('pc:greens', () => {
     expect(newestGreen(NOW, rows)?.sha).toBe(sha(28));
   });
 
-  it('lists a 10:00-14:00 gap as 4 missed daytime hours', () => {
-    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(2, new Date(2026, 11, 1, 9, 30)), row(3, new Date(2026, 11, 1, 14, 5)), row(4, new Date(2026, 11, 1, 15, 5))];
-    const rep = greensFrom(rows, [], new Date(2026, 11, 1, 16, 0), 24, {}, false, 0); // offset 0 injected: machine-independent
+  const mainLog = [{ sha: sha(99), ms: new Date(2026, 11, 1, 6, 0).getTime() }];
+  it('lists a 10:00-14:00 gap as 4 missed daytime gate slots', () => {
+    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(2, new Date(2026, 11, 1, 9, 30))];
+    const rep = greensFrom(rows, [], new Date(2026, 11, 1, 14, 0), 24, { mainLog }, false, 0); // offset 0 injected: machine-independent
     expect(rep.missedHours).toBe(4);
-    expect(rep.missedSlots.map((s) => new Date(s).getHours())).toEqual([10, 11, 12, 13]);
+    expect(rep.missedSlots.map((s) => new Date(s).getHours())).toEqual([13, 12, 11, 10]);
   });
 
-  it('counts OS-local daytime slots consistently under two offsets and in one window only', () => {
+  it('counts OS-local slots consistently under two offsets; a not-run row serves nothing', () => {
     const now = new Date(2026, 11, 1, 16, 0);
-    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(3, new Date(2026, 11, 1, 14, 5))];
-    const osHours = (off: number): number[] => missedSlots(rows, now, off).map((s) => (new Date(s).getHours() + off / 60 + 24) % 24);
-    expect(osHours(0)).toEqual([9, 10, 11, 12, 13, 15]);
-    // OS clock 1 h ahead: rows sit one OS hour later, window start is 07:00 OS (= 06:00 Node), now is 17:00 OS
-    expect(osHours(60)).toEqual([10, 11, 12, 13, 14, 16]);
+    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(3, new Date(2026, 11, 1, 11, 5)), row(4, new Date(2026, 11, 1, 13, 5), 'not-run')];
+    const osHours = (off: number): number[] => missedSlots(rows, now, off, mainLog).map((s) => (new Date(s).getHours() + off / 60 + 24) % 24);
+    expect(osHours(0)).toEqual([15, 14, 13, 12]);
+    // OS clock 1 h ahead: now is 17:00 OS, the 11:05 verdict sits at 12:05 OS
+    expect(osHours(60)).toEqual([16, 15, 14, 13]);
     expect(osOffsetMin(now, 17 * 60)).toBe(60);
     expect(osOffsetMin(new Date(2026, 11, 1, 0, 30), 23 * 60 + 30)).toBe(-60);
-    const old = [row(9, new Date(2026, 11, 1 - 3, 12, 0)), ...rows];
-    expect(missedSlots(old, now, 0).map((s) => new Date(s).getHours())).toEqual([7, 9, 10, 11, 12, 13, 15]);
   });
 
   it('converts the runId UTC stamp to submittedAt and uses it when no summary exists', () => {

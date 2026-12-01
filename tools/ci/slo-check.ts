@@ -15,8 +15,9 @@ import { ledgerPath, readLedger } from './pc-run-ledger';
 import { LANE_STATE_FILE, type LaneState } from './pc-probe-queue';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
+import { ledgerVerdicts, normVerdict, readMainLog } from './gate-miss';
 import { foldRuns, readRuns } from './run-ledger';
-import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type MainCommit, type SloFacts, type SloTable } from './slo-logic';
+import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
 
 export const STATUS_FILE = 'slo-status.json';
 export const ACKS_FILE = 'slo-acks.json';
@@ -35,15 +36,6 @@ const git = (repo: string, args: string[]): string => execFileSync('git', args, 
 
 export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR, 'slo.json'), 'utf8')) as SloTable;
 
-function mainLog(repo: string): MainCommit[] {
-  try {
-    return git(repo, ['log', '--first-parent', '--format=%H %ct', '-n', '600', 'main']).split('\n').flatMap((l) => {
-      const [sha, ct] = l.split(' ');
-      return sha && ct ? [{ sha, ms: Number(ct) * 1000 }] : [];
-    });
-  } catch { return []; }
-}
-
 function diagnoseExit(repo: string, argv: readonly string[]): number | undefined {
   const i = argv.indexOf('--diagnose-exit');
   if (i >= 0) return Number(argv[i + 1]);
@@ -60,11 +52,9 @@ function laneFacts(dir: string): SloFacts['lanes'] {
 }
 
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date): SloFacts {
-  const norm = (v: string): string => (v === 'ok' ? 'pass' : v);
   const fromRuns = foldRuns(readRuns(dir)).flatMap((r) =>
-    r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: norm(r.verdict) }] : []);
-  const fromLedger = readLedger(ledgerPath(common)).flatMap((r) =>
-    r.kind === 'gate' && r.finishedAt ? [{ sha: r.sha, endedMs: Date.parse(r.finishedAt), verdict: norm(r.verdict) }] : []);
+    r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
+  const fromLedger = ledgerVerdicts(readLedger(ledgerPath(common)));
   const verdicts = [...fromRuns, ...fromLedger];
   const ns = readJson<{ state?: string; startedAt?: string }>(join(dir, 'nightly-status.json'));
   let held: number | undefined;
@@ -75,7 +65,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   return {
     nowMs: now.getTime(),
     localOffsetMin: osOffsetMin(osLocalMinutes(), now),
-    mainLog: mainLog(repo),
+    mainLog: readMainLog(repo),
     verdicts,
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
     diagnoseExit: diagnoseExit(repo, argv),
