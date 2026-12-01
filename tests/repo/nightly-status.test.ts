@@ -13,6 +13,7 @@ import {
   reconcileStatus,
   type NightlyStatus,
   pendingStatus,
+  NIGHTLY_HOST,
   stateFromExit,
   unrecordedFailures,
   validateStatus,
@@ -351,5 +352,12 @@ describe('precheck rerun on main (stale vs red)', () => {
     const run = (): boolean => { throw new Error('must not run'); };
     expect(precheckRerunLine('a'.repeat(40), 'a'.repeat(40), ['t.test.ts'], run)).toBeUndefined();
     expect(precheckRerunLine('a'.repeat(40), 'c'.repeat(40), [], run)).toBeUndefined();
+  });
+  it('records the PC as the host: pending, and finish with no router line (ranOn never empty)', () => {
+    const pend = pendingStatus(SHA, 'raw-1', '2026-11-29T06:00:00Z');
+    expect(NIGHTLY_HOST).toBe('pc');
+    expect(pend.ranOn).toBe('pc');
+    expect(finishStatus(pend, 1, undefined, [], '2026-11-29T08:00:00Z', '').ranOn).toBe('pc');
+    expect(finishStatus(pend, 1, undefined, [], '2026-11-29T08:00:00Z', 'PC (job 7, full lane) -> exit 0').ranOn).toContain('PC (job 7');
   });
 });
