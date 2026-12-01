@@ -30,7 +30,7 @@ export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
-import { EXIT_BLOCKED_BY, blockedByReason, unmergedDeps } from './pool-check-deps';
+import { EXIT_BLOCKED_BY, blockedByReason, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
@@ -487,10 +487,12 @@ function main(seams: PoolCheckSeams = {}): number {
     : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
-  const dep = !done && !p.force && !gate ? unmergedDeps(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', doneOnMain, isIdeaOnMain).join(', ') : '';
-  const running = !done && !gate && !dep && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
+  const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '';
+  const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, doneOnMain, isIdeaOnMain).join(', ') : '';
+  const noteBlock = !done && !p.force && !gate && dep === '' ? progressBlocked(ideaText) : undefined;
+  const running = !done && !gate && !dep && !noteBlock && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
   const decideLocked = (): { code: number; busy?: string } => {
-    const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+    const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
     if (v.code === 0 && p.claim) {

@@ -72,3 +72,19 @@ describe('pool:check blocked-by dependencies (CLI in a temp repo)', () => {
 
   }, 60_000);
 });
+
+describe('pool:check Progress "Blocked:" note', () => {
+  const none = (): boolean => false;
+  const withProg = (...secs: string[]): string => `---\nstatus: idea\n---\n# x\n${secs.join('\n')}`;
+  it('treats a last-Progress Blocked: line as blocked, printed with its reason', () => {
+    expect(blockedByReason(withProg('## Progress\n\nBlocked: sim emits no events'), none, none)).toBe('Blocked: sim emits no events');
+    expect(blockedByReason(withProg('## Progress\n\n- built the feed'), none, none)).toBeUndefined();
+  });
+  it('a later Progress section without the note clears it', () => {
+    expect(blockedByReason(withProg('## Progress\nBlocked: old', '## Progress (later)\n- built the feed'), none, none)).toBeUndefined();
+    expect(blockedByReason(withProg('## Progress\nBlocked: old', '## Progress (later)\nBlocked: still'), none, none)).toBe('Blocked: still');
+  });
+  it('free-text blocked-by stays blocked', () => {
+    expect(blockedByReason('---\nblocked-by: owner call\n---\n', none, none)).toBe('owner call');
+  });
+});
