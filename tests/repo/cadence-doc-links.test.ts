@@ -23,6 +23,12 @@ describe('OPTIMISTIC-CI cadence section', () => {
     expect(claude).toContain('docs/OPTIMISTIC-CI.md#cadence');
   });
 
+  it('gpu-pc rule says hourly and links the cadence', () => {
+    const rule = readFileSync('.claude/rules/gpu-pc.md', 'utf8');
+    expect(rule).toContain('docs/OPTIMISTIC-CI.md#cadence');
+    expect(rule).not.toMatch(/every\s+30\s+minutes|~30 min/);
+  });
+
   it('no longer says the PC gate runs every 30 minutes', () => {
     expect(doc).not.toMatch(/every\s+30\s+minutes|~30 min/);
   });
