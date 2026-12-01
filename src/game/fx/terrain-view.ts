@@ -8,6 +8,7 @@ import {
 import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
 import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
 import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
+import { mountStageNoise } from './stage-noise';
 import { paintParticles } from './terrain-particle-paint';
 import {
   ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
@@ -185,6 +186,7 @@ export function mountTerrainView(
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
   const layers = mountLayers(arena, base, seed);
+  const noise = mountStageNoise(arena, ARENA_W, ARENA_H);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
@@ -260,6 +262,7 @@ export function mountTerrainView(
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
     layers.update({ scenery, stage, voidFight, alpha: drawn.alpha, ms: clock * TICK_MS, reduced, highContrast, midX: arena.cameras.main.midPoint.x, patches: ar.patches, count });
+    noise.update(scenery, drawn.alpha, clock * TICK_MS, reduced);
     p.ambient.update(scenery, (clock * TICK_MS) / 1000, reduced, drawn.alpha);
     p.glow.setAlpha(drawn.glow);
     // The words on the floor are a first-encounter hint (the badge and Help keep naming the buff): shown for a few seconds the first
@@ -292,6 +295,7 @@ export function mountTerrainView(
     states.delete(arena);
     publishAvoid(hud, undefined);
     layers.destroy();
+    noise.destroy();
     if (parts) destroyParts(parts);
     parts = undefined;
   };
