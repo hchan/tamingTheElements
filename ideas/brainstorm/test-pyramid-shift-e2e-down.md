@@ -34,6 +34,10 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 - OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.
 
+## Progress (settings-sections slice, 2026-12-01)
+
+Done: the e2e `settings-sections.spec.ts` was already cut to one layout smoke (page height, sticky Save/Back) with `section()` unit asserts in `settings-sections.dom.test.ts`; this slice added the missing rendered-screen test there (Audio/Controls/Display/Advanced headings, open state [true, true, true, false], `#unlockGarrison` inside Advanced). Shown red by renaming the Audio heading in `settings.ts`, then reverted. The spec file stays (deleting needs tools/ci tier edits). No expect count pinned in `e2e-raw-waits.json`.
+
 ## Slice 4 (text asserts to dom, 2026-12-01)
 
 Done: first-run-hint, a11y-features and help-controls text asserts to dom. Most were already moved (see Progress above); this slice moved the last pure-DOM ones: Settings Reduce motion / High contrast checkbox defaults from the OS and "leaving the box as the OS default stores nothing" (new `src/ui/screens/settings-os-prefs.dom.test.ts`; the e2e `leaving the box...` test was removed), and Help "Back to top focuses the title" (`help.dom.test.ts`; the e2e keeps only the scrolled-into-view check). Each new test was shown red by breaking `help.ts` / `settings.ts` (3 failures), then reverted.
