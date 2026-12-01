@@ -832,6 +832,7 @@ def cmd_list(args):
 
 def cmd_log(args):
     jdir(args.id)
+    reconcile()
     m = read_meta(args.id) or {}
     p = os.path.join(jdir(args.id), "work", "progress.log")
     if m.get("kind") == "raw":
