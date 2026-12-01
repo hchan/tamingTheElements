@@ -16,3 +16,5 @@ TODO
 ## Test
 
 TODO
+
+2026-12-01: the 2v2 test near line 85 times out independently of the Tab-order fix (branch worktree-agent-abe2b2af2e3b5f12b, not merged yet); fix it separately.
