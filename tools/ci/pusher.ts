@@ -7,7 +7,7 @@
  * `dispatchPages` stays with the callers. Tests: tests/repo/pusher.test.ts.
  */
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
-import { pushArgsFor } from './nightly-push';
+import { pushArgsFor } from './push-args';
 
 export const PUSH_LEASE = 'push-main';
 export const PUSH_LEASE_TTL_MS = 10 * 60_000;
@@ -43,36 +43,68 @@ export interface PushOutcome {
 const done = (kind: PushKind, reason: string, lease: PushOutcome['lease']): PushOutcome => ({ kind, reason, lease });
 type Held = { token: string; lease: Lease };
 
-export async function pushToMain(d: PusherDeps, sha: string, why: string): Promise<PushOutcome> {
-  const out = d.out ?? ((): void => {});
+type Acquired = { held: Held | null; mode: PushOutcome['lease'] };
+const noop = (): void => {};
+/** One acquire attempt: null = a live holder (wait and retry); a lease fs error fails open (`held: null`, `bypassed`). */
+function tryAcquire(d: PusherDeps): Acquired | null {
+  const out = d.out ?? noop;
+  try {
+    const held = acquireLease(d.leaseDir, PUSH_LEASE, { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: d.now, pid: d.pid, pidAlive: d.pidAlive, log: (l: string): void => out(`${l}\n`) });
+    return held ? { held, mode: 'held' } : null;
+  } catch (e) {
+    out(`push lease unavailable (${(e as Error).message}); pushing without it\n`);
+    return { held: null, mode: 'bypassed' };
+  }
+}
+
+function lockedPush(d: PusherDeps, sha: string, why: string, a: Acquired): PushOutcome {
+  try {
+    return pushLocked(d, sha, why, a.held, a.mode);
+  } finally {
+    if (a.held) {
+      try { releaseLease(a.held.lease); } catch { /* the lease file is gone or unwritable: nothing left to release */ }
+    }
+  }
+}
+
+function invalidSha(sha: string): PushOutcome | null {
   try {
     pushArgsFor(sha);
+    return null;
   } catch (e) {
     return done('blocked', (e as Error).message, 'none');
   }
-  const opts = { ttlHard: PUSH_LEASE_TTL_MS, heartbeatMs: PUSH_LEASE_HEARTBEAT_MS, now: d.now, pid: d.pid, pidAlive: d.pidAlive, log: (l: string): void => out(`${l}\n`) };
+}
+const heldOut = (d: PusherDeps, start: number): PushOutcome => done('lease-held', `another live pusher holds ${PUSH_LEASE}; gave up after ${String(d.now() - start)} ms`, 'none');
+
+export async function pushToMain(d: PusherDeps, sha: string, why: string): Promise<PushOutcome> {
+  const bad = invalidSha(sha);
+  if (bad) return bad;
   const start = d.now();
   const giveUpAt = Math.min(d.hardStopMs, start + PUSH_LEASE_WAIT_MS);
-  let held: Held | null = null;
-  let mode: PushOutcome['lease'] = 'held';
   for (;;) {
-    try {
-      held = acquireLease(d.leaseDir, PUSH_LEASE, opts);
-    } catch (e) {
-      out(`push lease unavailable (${(e as Error).message}); pushing without it\n`);
-      mode = 'bypassed';
-      break;
-    }
-    if (held) break;
-    if (d.now() >= giveUpAt) return done('lease-held', `another live pusher holds ${PUSH_LEASE}; gave up after ${String(d.now() - start)} ms`, 'none');
+    const a = tryAcquire(d);
+    if (a) return lockedPush(d, sha, why, a);
+    if (d.now() >= giveUpAt) return heldOut(d, start);
     await d.sleep(Math.min(PUSH_LEASE_POLL_MS, giveUpAt - d.now()));
   }
-  try {
-    return pushLocked(d, sha, why, held, mode);
-  } finally {
-    if (held) {
-      try { releaseLease(held.lease); } catch { /* the lease file is gone or unwritable: nothing left to release */ }
-    }
+}
+
+/** Blocks the thread without spinning (no event loop turn: the 02:00 chain is synchronous). */
+export const blockingSleep = (ms: number): void => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms); };
+
+/** `pushToMain` for synchronous callers: same lease, checks and outcomes; waits with `d.sleepSync` (default `blockingSleep`) instead of `d.sleep`. */
+export function pushToMainSync(d: PusherDeps & { sleepSync?: (ms: number) => void }, sha: string, why: string): PushOutcome {
+  const bad = invalidSha(sha);
+  if (bad) return bad;
+  const wait = d.sleepSync ?? blockingSleep;
+  const start = d.now();
+  const giveUpAt = Math.min(d.hardStopMs, start + PUSH_LEASE_WAIT_MS);
+  for (;;) {
+    const a = tryAcquire(d);
+    if (a) return lockedPush(d, sha, why, a);
+    if (d.now() >= giveUpAt) return heldOut(d, start);
+    wait(Math.min(PUSH_LEASE_POLL_MS, giveUpAt - d.now()));
   }
 }
 

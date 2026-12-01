@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from '
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { acquireLease } from '../../tools/ci/lease';
-import { PUSH_LEASE, pushToMain, type PusherDeps } from '../../tools/ci/pusher';
+import { PUSH_LEASE, pushToMain, pushToMainSync, type PusherDeps } from '../../tools/ci/pusher';
 
 const SHA = 'a'.repeat(40);
 const scratch = (): string => {
@@ -121,5 +121,56 @@ describe('pushToMain with real git', () => {
     const origin = git(bare, 'rev-parse', 'main');
     expect(origin).not.toBe(sha);
     expect(() => git(bare, 'merge-base', '--is-ancestor', sha, 'main')).toThrow(); // our commit never landed
+  });
+});
+
+describe('pushToMainSync', () => {
+  it('pushes and releases the lease', () => {
+    const dir = scratch();
+    const f = fake();
+    expect(pushToMainSync(deps(dir, f.run), SHA, 'sync').kind).toBe('pushed');
+    expect(existsSync(join(dir, `${PUSH_LEASE}.lease`))).toBe(false);
+  });
+
+  it('waits through sleepSync, never past the hard stop', () => {
+    const dir = scratch();
+    let t = 0;
+    expect(acquireLease(dir, PUSH_LEASE, { ttlHard: 1e12, heartbeatMs: 1e12, now: () => t, pidAlive: () => true })).not.toBeNull();
+    const f = fake();
+    const r = pushToMainSync({ ...deps(dir, f.run, { now: () => t, hardStopMs: 20_000 }), sleepSync: (ms) => { t += ms; } }, SHA, 'wait');
+    expect(r.kind).toBe('lease-held');
+    expect(t).toBeGreaterThanOrEqual(20_000);
+    expect(t).toBeLessThan(40_000);
+    expect(pushes(f.calls)).toBe(0);
+  });
+
+  it('really blocks (Atomics.wait) with the default sleep and still gives lease-held at the hard stop', () => {
+    const dir = scratch();
+    let t = 0;
+    expect(acquireLease(dir, PUSH_LEASE, { ttlHard: 1e12, heartbeatMs: 1e12, now: () => t, pidAlive: () => true })).not.toBeNull();
+    const t0 = Date.now();
+    const r = pushToMainSync(deps(dir, fake().run, { now: () => (t += 1), hardStopMs: 30 }), SHA, 'block');
+    expect(r.kind).toBe('lease-held');
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(20);
+  });
+
+  it('matches pushToMain outcome kinds for the same fakes', async () => {
+    const cases: { name: string; mk: () => { run: Run }; sha: string }[] = [
+      { name: 'ok', mk: () => fake(), sha: SHA },
+      { name: 'rejected', mk: () => fake(() => ({ code: 1, stdout: '', stderr: 'rejected' })), sha: SHA },
+      { name: 'bad sha', mk: () => fake(), sha: 'main' },
+      { name: 'fetch fails', mk: () => ({ run: (_c, a) => (a[0] === 'fetch' ? { ...ok, code: 1 } : ok) }), sha: SHA },
+      { name: 'on origin', mk: () => ({ run: () => ok }), sha: SHA },
+      { name: 'diverged', mk: () => ({ run: () => ({ ...ok, code: 1 }) }), sha: SHA },
+    ];
+    for (const c of cases) {
+      const a = await pushToMain(deps(scratch(), c.mk().run), c.sha, c.name);
+      const b = pushToMainSync(deps(scratch(), c.mk().run), c.sha, c.name);
+      expect(b, c.name).toEqual(a);
+    }
+    const dir = join(scratch(), 'file');
+    writeFileSync(dir, 'x');
+    const a = await pushToMain(deps(join(dir, 'l'), fake().run), SHA, 'fs');
+    expect(pushToMainSync(deps(join(dir, 'l'), fake().run), SHA, 'fs')).toEqual(a);
   });
 });
