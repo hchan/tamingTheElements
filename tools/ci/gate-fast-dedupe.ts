@@ -57,6 +57,12 @@ const baseOf = (cmd: readonly string[]): string => {
   return i >= 0 ? (cmd[i + 1] ?? 'HEAD~1') : 'HEAD~1';
 };
 
+/** Poll interval from the env: digits only and > 0, otherwise the default. */
+export function pollMsFromEnv(raw: string | undefined): number {
+  const n = raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : 0;
+  return n > 0 ? n : INFLIGHT_POLL_MS;
+}
+
 /** Real wiring for cpu-slot.ts: undefined when the cache is disabled or the base cannot be resolved. */
 export async function dedupeFast(cmd: readonly string[], root: string, env: Record<string, string | undefined>, log: (m: string) => void): Promise<Dedupe | undefined> {
   if (!isFastCmd(cmd) || cacheDisabled(cmd, env)) return undefined;
@@ -73,7 +79,7 @@ export async function dedupeFast(cmd: readonly string[], root: string, env: Reco
     sleep: (ms) => new Promise((res) => setTimeout(res, ms)),
     now: Date.now,
     log,
-    pollMs: Number(env['TTE_GATE_FAST_POLL_MS'] ?? INFLIGHT_POLL_MS),
+    pollMs: pollMsFromEnv(env['TTE_GATE_FAST_POLL_MS']),
   });
   if (r.kind === 'hit') log(hitLine('gate:fast', r.hit));
   return r;
