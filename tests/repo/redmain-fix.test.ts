@@ -77,6 +77,10 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(calls.filter((c) => c[0] === 'claude')).toEqual([]);
     expect(existsSync(spendFile())).toBe(false);
   });
+  it('ignores a fresh nightly lock whose holder pid is dead', () => {
+    writeFileSync(join(root, 'tte-gate', 'nightly-fix.lock'), `${new Date().toISOString()}\npid ${String(2 ** 22 + 54321)}\n`);
+    expect(runTick(deps(), { dryRun: false }).reason).not.toMatch(/nightly-fix lock/);
+  });
   it('--dry-run prints argv and prompt and writes nothing', () => {
     let text = '';
     const d = { ...deps(), out: (s: string) => (text += s) };

@@ -69,7 +69,9 @@ export function runSlot(d: SlotDeps): number {
   d.mark({ schema: 1, startedAt, finishedAt, diagnoseExit: code, fixExit: rc, resolved: done, state: fresh ? fx.state : 'no-status', blockers: fresh ? fx.blockers : [] });
   if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog, rc)}`);
   else d.notify(`${finishedAt} nightly:diagnose 05:00 fix loop GREEN and pushed (${fx.pushedSha ?? fx.sha})`);
-  return done ? 0 : (rc ?? 1) || 1;
+  // A stopped loop never exits 0: a null or 0 fix exit becomes 1.
+  const failureExit = (rc ?? 1) || 1;
+  return done ? 0 : failureExit;
 }
 
 export function main(): number {

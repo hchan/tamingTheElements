@@ -12,8 +12,9 @@ import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
 import { integrateMain, type LandDeps } from './nightly-fix-land';
 import {
-  canStartRound, capTimeout, childFailed, claudeEnv, LOCK_STALE_MS, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
+  canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
 } from './nightly-fix-logic';
+import { lockDead, parseLockPid } from './nightly-lock';
 import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
 import { bisectRedMain } from './redmain-bisect';
@@ -49,7 +50,9 @@ export function writeRedmainStatus(dir: string, s: RedmainStatus): void {
 const EXIT: Record<RedmainState, number> = { idle: 0, fixing: 0, landed: 0, verified: 0, fixed: 0, flaky: 0, 'needs-human': 10, 'not-run': 11, stopped: 11 };
 const nightlyLockHeld = (dir: string, now: Date): boolean => {
   try {
-    return now.getTime() - statSync(lockPath(dir)).mtimeMs < LOCK_STALE_MS;
+    const path = lockPath(dir);
+    const startedMs = statSync(path).mtimeMs;
+    return !lockDead({ startedMs, nowMs: now.getTime(), pid: parseLockPid(readFileSync(path, 'utf8')) });
   } catch {
     return false;
   }
