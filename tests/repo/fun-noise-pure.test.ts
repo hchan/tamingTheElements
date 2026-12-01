@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { noiseRow } from '../../tools/ci/fun-noise-pure';
+import { noiseRow, parseFunNoiseArgs } from '../../tools/ci/fun-noise-pure';
 
 const gate = { metric: 'm', min: 1, max: 3 };
 
@@ -15,5 +15,22 @@ describe('noiseRow', () => {
     const r = noiseRow(gate, [{ m: 2 }, {}]);
     expect(r.values[1]).toBeNaN();
     expect(r.blocksOut).toBe(1);
+  });
+});
+
+describe('parseFunNoiseArgs', () => {
+  it('defaults', () => {
+    expect(parseFunNoiseArgs({})).toEqual({ blocks: 4, blockSize: 8, teamSize: 1, aiLevel: 3 });
+  });
+  it('accepts valid values', () => {
+    expect(parseFunNoiseArgs({ blocks: '2', 'block-size': '16', 'team-size': '3', 'ai-level': '5' })).toEqual({ blocks: 2, blockSize: 16, teamSize: 3, aiLevel: 5 });
+  });
+  it.each([
+    ['blocks', 'abc'], ['blocks', '0'], ['blocks', '-1'], ['blocks', '1.5'], ['blocks', ''],
+    ['block-size', 'x'], ['block-size', '0'], ['block-size', '2e1'],
+    ['team-size', '5'], ['team-size', '0'], ['team-size', '1.0'],
+    ['ai-level', '-1'], ['ai-level', '0'], ['ai-level', '6'], ['ai-level', 'hard'],
+  ])('rejects --%s %s naming the flag', (flag, v) => {
+    expect(() => parseFunNoiseArgs({ [flag]: v })).toThrow(`--${flag}`);
   });
 });
