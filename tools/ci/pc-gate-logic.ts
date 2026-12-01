@@ -39,6 +39,8 @@ export type PcGateStatus = {
   unreachableJob?: string | null;
   /** Epoch ms of the last submission (set by `submitted`); drives GATE_MIN_GAP_MS. */
   lastSubmitAt?: number | null;
+  /** Epoch ms of the last pass/red verdict (set by `finish`); drives the MISSED alarm (a submission without a verdict serves no slot). Absent on status files written before this field. */
+  lastVerdictAt?: number | null;
   /** Job id of a submit in flight or failed after the queue may have accepted it; the next submit adopts `raw-<id>` instead of stacking a second job. */
   attemptId?: string | null;
   attemptSha?: string | null;
@@ -86,11 +88,12 @@ export function hourStartMs(now: Date, localOffsetMin = 0): number {
 }
 
 /**
- * Consecutive complete daytime clock-hour slots (newest first, outside the 22:30-07:00 window) with no submission, counted back from the
- * hour before the current one. Owed only while main is past the last tested sha (a tested main needs no run). 0 when nothing is owed.
+ * Consecutive complete daytime clock-hour slots (newest first, outside the 22:30-07:00 window) with no pass/red verdict, counted back from
+ * the hour before the current one (owner 2026-12-01: a job submitted but never finished is a missed slot). Owed only while main is past the
+ * last tested sha (a tested main needs no run). 0 when nothing is owed. Status files without `lastVerdictAt` fall back to the submit time.
  */
-export function missedSlots(now: Date, status: Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'pendingSince'>, mainSha: string, localOffsetMin = 0): number {
-  const last = Math.max(status.lastSubmitAt ?? 0, status.pendingSince ?? 0);
+export function missedSlots(now: Date, status: Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'lastVerdictAt'>, mainSha: string, localOffsetMin = 0): number {
+  const last = status.lastVerdictAt === undefined ? (status.lastSubmitAt ?? 0) : (status.lastVerdictAt ?? 0);
   if (last === 0 || status.sha === mainSha) return 0;
   let n = 0;
   for (let h = hourStartMs(now, localOffsetMin) - 3_600_000; n < 24; h -= 3_600_000) {
@@ -192,7 +195,8 @@ function freezeFor(s: { state: GateState }): PcGateStatus['freeze'] {
 /** Fold a finished job into the status. Red -> green sets lastGreenSha; not-run keeps the verdict and bumps the streak. */
 export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
   const nowMs = f.now.getTime();
-  const base = { ...prev, sha: f.sha, pendingSince: null, unreachableSince: null, unreachableJob: null };
+  const base: PcGateStatus = { ...prev, sha: f.sha, pendingSince: null, unreachableSince: null, unreachableJob: null };
+  if (f.rc === 0 || f.rc === 1) base.lastVerdictAt = nowMs;
   if (f.rc !== 0 && f.rc !== 1) {
     // `submitted` leaves state 'pending': derive the verdict being kept from redSince / lastGreenSha, as expireStale does.
     const kept = prev.state === 'red' || (prev.state === 'pending' && prev.redSince !== null) ? 'red' : prev.state === 'pass' || (prev.state === 'pending' && prev.lastGreenSha) ? 'pass' : null;
