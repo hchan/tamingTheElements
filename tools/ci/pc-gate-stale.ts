@@ -13,5 +13,6 @@ export function freshSubmitHint(s: StaleInput, mainSha: string | undefined, now:
   if (!isStaleStatus(s, mainSha) || !mainSha) return null;
   const head = `pc-gate: STALE ${s.state ?? ''} sha ${(s.sha ?? '').slice(0, 7)} is not main ${mainSha.slice(0, 7)}`;
   if (inNightlyWindow(now)) return `${head}; quiet hours until 07:00; the tick resubmits after`;
+  if (s.state === 'pending') return `${head}; no action needed: the tick replaces or collects it automatically`;
   return `pc-gate: STALE ${s.state ?? ''} sha ${(s.sha ?? '').slice(0, 7)} is not main ${mainSha.slice(0, 7)}; start fresh: pnpm pc:gate submit --force`;
 }
