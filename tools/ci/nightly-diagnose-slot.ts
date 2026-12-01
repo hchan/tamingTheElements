@@ -7,7 +7,7 @@
  * morning tick. The log is `$TTE_GATE_NOTIFY_FILE` when set, else `$HOME/claudetmp/nightly-diagnose.log`. No host, URL or key is written.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { readFixStatus } from './nightly-fix-state';
@@ -69,9 +69,26 @@ export function runSlot(d: SlotDeps): number {
   d.mark({ schema: 1, startedAt, finishedAt, diagnoseExit: code, fixExit: rc, resolved: done, state: fresh ? fx.state : 'no-status', blockers: fresh ? fx.blockers : [] });
   if (!done) d.notify(`${finishedAt} nightly:diagnose 05:00 FIX LOOP STOPPED, NOT GREEN: ${stopSummary(fresh ? fx : undefined, d.fixLog, rc)}`);
   else d.notify(`${finishedAt} nightly:diagnose 05:00 fix loop GREEN and pushed (${fx.pushedSha ?? fx.sha})`);
-  // A stopped loop never exits 0: a null or 0 fix exit becomes 1.
-  const failureExit = (rc ?? 1) || 1;
-  return done ? 0 : failureExit;
+  return done ? 0 : stoppedLoopExit(rc);
+}
+
+/** A stopped loop never exits 0: a null (killed) or 0 fix exit becomes 1. */
+export function stoppedLoopExit(fixExit: number | null): number {
+  return fixExit === null || fixExit === 0 ? 1 : fixExit;
+}
+
+/** The StandardOutPath of a launchd plist (XML-unescaped); the fallback when the plist or key is absent. */
+export function logPathFromPlist(plist: string | undefined, fallback: string): string {
+  const m = plist === undefined ? null : /<key>StandardOutPath<\/key>\s*<string>([^<]*)<\/string>/.exec(plist);
+  return m?.[1] ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') : fallback;
+}
+
+function readText(path: string): string | undefined {
+  try {
+    return readFileSync(path, 'utf8');
+  } catch {
+    return undefined;
+  }
 }
 
 export function main(): number {
@@ -80,7 +97,7 @@ export function main(): number {
   const file = notifyFile(process.env, home);
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const statusDir = join(common, 'tte-gate');
-  const fixLog = join(home, 'Library', 'Logs', 'dev.tte.nightly-diagnose.log');
+  const fixLog = logPathFromPlist(readText(join(home, 'Library', 'LaunchAgents', 'dev.tte.nightly-diagnose.plist')), join(home, 'Library', 'Logs', 'dev.tte.nightly-diagnose.log'));
   return runSlot({
     now: () => new Date(),
     diagnose: () => spawnSync('corepack', ['pnpm', 'nightly:diagnose'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,

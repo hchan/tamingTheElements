@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { diagnoseLine, notifyFile, runSlot } from '../../tools/ci/nightly-diagnose-slot';
+import { diagnoseLine, logPathFromPlist, notifyFile, runSlot, stoppedLoopExit } from '../../tools/ci/nightly-diagnose-slot';
 import type { FixStatus } from '../../tools/ci/nightly-fix-logic-types';
 import { JOBS, METRICS_JOB, PC_GATE_JOB, PC_GATE_TMPL, METRICS_TMPL, render, varsFor } from '../../tools/ci/nightly-install';
 
@@ -34,6 +34,12 @@ describe('nightly launchd template', () => {
   });
   it('keeps the diagnose slot in the default JOBS (decided default, not opt-in)', () => {
     expect(JOBS.some((j) => j.label === 'dev.tte.nightly-diagnose')).toBe(true);
+  });
+  it('derives the fix log from the plist StandardOutPath and names the stopped-loop exit', () => {
+    expect(logPathFromPlist('<key>StandardOutPath</key>\n  <string>/l/a&amp;b.log</string>', '/d')).toBe('/l/a&b.log');
+    expect(logPathFromPlist(undefined, '/d')).toBe('/d');
+    expect(logPathFromPlist('<plist/>', '/d')).toBe('/d');
+    expect([stoppedLoopExit(null), stoppedLoopExit(0), stoppedLoopExit(3)]).toEqual([1, 1, 3]);
   });
   it('has a 05:00 diagnose slot that logs to the notify file', () => {
     expect(JOBS.find((j) => j.hour === 5)).toMatchObject({ script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', minute: 0 });

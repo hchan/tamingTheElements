@@ -19,6 +19,8 @@ import { redact } from './redact';
 
 export const EXIT_NEEDS_FIX = 20;
 export const EXIT_MARKED = 21;
+/** git itself failed, so the night could not be judged (not the same as fine). */
+export const EXIT_UNAVAILABLE = 22;
 /** Local hour from which "origin/main unchanged since the 02:00 slot while main is ahead" counts as a missed push (owner 2026-11-30). */
 export const MISSED_PUSH_CHECK_HOUR = 5;
 export const PUSH_SLOT_HOUR = 2;
@@ -179,7 +181,7 @@ export function main(argv: readonly string[]): number {
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
     process.stderr.write('nightly:diagnose: git failed (rev-parse --git-common-dir); cannot read the status files\n');
-    return 0;
+    return EXIT_UNAVAILABLE;
   }
   const dir = join(common, 'tte-gate');
   const markerPath = join(dir, 'nightly-diagnose.json');

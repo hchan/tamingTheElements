@@ -197,10 +197,10 @@ describe('nightly:diagnose CLI main()', () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  it('git failure: prints the rev-parse note on stderr and exits 0', () => {
+  it('git failure: prints the rev-parse note on stderr and exits 22 (unavailable, not fine)', () => {
     mkdirSync(root, { recursive: true });
     const r = run(root, [], { ...process.env, PATH: '/nonexistent' });
-    expect(r.code).toBe(0);
+    expect(r.code).toBe(22);
     expect(r.err).toContain('git failed (rev-parse --git-common-dir)');
   });
 
