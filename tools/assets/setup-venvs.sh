@@ -6,7 +6,8 @@
 # sd/.venv venvs/hero-sd (sd.txt). Default: venv venv-rig venv-cut v venv-rembg.
 # Existing venvs are left alone. numpy and Pillow pins are measured from
 # venvs/hero-sd (Python 3.14.7); the other pins are the latest releases on
-# 2026-11-30 and not yet install-tested. Heavy sd venvs are opt-in.
+# 2026-11-30, install-tested on Python 3.14.7 (cut.txt and sd.txt import and
+# freeze to exactly these versions). Heavy sd venvs are opt-in.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 root="${CLAUDETMP:-$HOME/claudetmp}"
