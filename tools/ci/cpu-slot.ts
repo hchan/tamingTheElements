@@ -253,6 +253,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     const fb = env['TTE_CPU_FALLBACK_CMD'];
     if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
     const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
+    if (!fb && process.platform === 'darwin') (await import('./pc-run-ledger')).recordMacRun(process.cwd(), { kind: 'gate-fast', verdict: 'not-run', code, stage: 'cpu-fallback' });
     // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
     if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
     // TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): a fallback pass is never a pass, so it gets its own nonzero code.

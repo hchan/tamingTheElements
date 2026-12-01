@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { acquireLease, releaseLease } from './lease';
-import type { PcRun } from './pc-run';
+import { macRun, type PcRun } from './pc-run';
 
 export const LEDGER_MAX = 500;
 export const LEDGER_FILE = 'pc-runs.jsonl';
@@ -70,6 +70,16 @@ function upsertLocked(file: string, run: PcRun): PcRun[] {
   const kept = rows.length > LEDGER_MAX ? rows.slice(rows.length - LEDGER_MAX) : rows;
   writeLedger(file, kept);
   return kept;
+}
+
+/** Appends one Mac gate row for the repo at cwd; the ledger is advisory, so a failure is swallowed. Fallback rows are never green ('not-run'). */
+export function recordMacRun(cwd: string, i: { kind: 'gate' | 'gate-fast'; verdict: 'ok' | 'red' | 'not-run'; code: number; sha?: string; now?: Date; stage?: string }): PcRun | null {
+  try {
+    const git = (a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    const run = macRun({ kind: i.kind, sha: i.sha ?? git(['rev-parse', 'HEAD']), verdict: i.verdict, code: i.code, finishedAt: (i.now ?? new Date()).toISOString(), ...(i.stage ? { stage: i.stage } : {}) });
+    upsert(ledgerPath(git(['rev-parse', '--path-format=absolute', '--git-common-dir'])), run);
+    return run;
+  } catch { return null; }
 }
 
 export const unseen = (file: string): PcRun[] => readLedger(file).filter((r) => !r.seenAt);
