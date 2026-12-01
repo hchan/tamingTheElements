@@ -121,6 +121,33 @@ export function pcRows(legacy: readonly PcRun[], ledger: LedgerOk): PcRows {
 export const exemptShasFromRows = (rows: readonly PushPcRow[]): Set<string> =>
   new Set(rows.filter((r) => r.redClass !== undefined && PUSH_EXEMPT_RED_CLASSES.includes(r.redClass)).map((r) => r.sha));
 
+export interface PickSource { readonly mode: PushReadMode; readonly fallback?: string; readonly diff: readonly string[] }
+
+/**
+ * T8 D2: one pick computed from both views of nightly-history. `pick` runs on the legacy lines and, in compare mode with a readable
+ * ledger, on the ledger-derived lines; `id` names a pick as `<kind> <sha7>`. Different ids: `disagree` carries the blocker text and the
+ * caller pushes nothing (the no-push verdict wins). Ledger unavailable: the legacy pick plus `unavailableLine`. Legacy mode: the old read.
+ */
+function pickBoth<P>(d: { env: Readonly<Record<string, string | undefined>>; statusDir: string; readMode?: PushReadMode }, legacyLines: readonly string[], pick: (lines: readonly string[]) => P, id: (p: P) => string): { pick: P; readSource: PickSource; disagree?: string } {
+  const mode = d.readMode ?? readMode(d.env);
+  const pick0 = pick(legacyLines);
+  if (mode === 'legacy') return { pick: pick0, readSource: { mode, diff: [] } };
+  const led = loadLedger(d.statusDir);
+  if (!led.ok) return { pick: pick0, readSource: { mode, fallback: led.why, diff: [unavailableLine(led.why)] } };
+  let other: P;
+  try { other = pick(e2eLines(legacyLines, led).lines.map((s) => JSON.stringify(s))); } catch (e) { return { pick: pick0, readSource: { mode, fallback: 'ledger pick failed', diff: [unavailableLine(e instanceof Error ? e.message : String(e))] } }; }
+  if (id(pick0) === id(other)) return { pick: pick0, readSource: { mode, diff: [] } };
+  const disagree = `push source disagree: legacy ${id(pick0)} vs ledger ${id(other)}`;
+  return { pick: pick0, readSource: { mode, diff: [`push source: ${disagree}`] }, disagree };
+}
+
+/** pickBoth, plus each `push source:` line to `d.out` (ledger-unavailable and disagreement notes reach the log). */
+export function comparePicks<P>(d: { env: Readonly<Record<string, string | undefined>>; statusDir: string; readMode?: PushReadMode; out?: (s: string) => void }, legacyLines: readonly string[], pick: (lines: readonly string[]) => P, id: (p: P) => string): { pick: P; readSource: PickSource; disagree?: string } {
+  const r = pickBoth(d, legacyLines, pick, id);
+  for (const l of r.readSource.diff) d.out?.(`${l}\n`);
+  return r;
+}
+
 /** Items present in only one view, compared by `key` (default JSON). */
 export function diffLines<T>(a: readonly T[], b: readonly T[], key: (t: T) => string = (t) => JSON.stringify(t)): { readonly onlyA: T[]; readonly onlyB: T[] } {
   const ka = new Set(a.map(key));

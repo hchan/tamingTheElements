@@ -25,7 +25,7 @@ import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
-import { diffLines, loadLedger, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
+import { comparePicks, diffLines, loadLedger, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
 import { redact } from './redact';
 import type { NightlyStatus } from './nightly-status';
 
@@ -308,6 +308,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let pcGate: PcGateNote | undefined;
   let gateNote: string | undefined;
   let readSource: PushStatus['readSource'];
+  let tested = '';
   // Computed once (before the push, never after it); pcGateNote never throws, so the status write after a real push is safe.
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
@@ -329,7 +330,9 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     } catch {
       /* no history: the diverged blocker below applies */
     }
-    const alt = lastPushableRun(d, text.split('\n').filter(Boolean), st.sha);
+    const cmp = comparePicks(d, text.split('\n').filter(Boolean), (l) => lastPushableRun(d, l, st.sha), (r) => (r ? `run ${r.sha.slice(0, 7)}` : 'none -'));
+    if (cmp.disagree) { readSource = cmp.readSource; tested = st.sha; return finish(false, [cmp.disagree]); }
+    const alt = cmp.pick;
     if (alt) {
       d.out(`push rule: tested ${st.sha.slice(0, 7)} is not a descendant of origin/main; using ${alt.sha.slice(0, 7)} (newest green that descends it)\n`);
       st = alt;
@@ -337,7 +340,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     }
   }
   const num = (r: { stdout: string }): number => Number.parseInt(r.stdout.trim(), 10);
-  let tested = st.sha;
+  tested = st.sha;
   // The tested run is already inside origin/main (nothing newer was ever e2e-tested, so T:main can never move it): push the tip of
   // main instead, gated by gate:commit below. Only when origin/main is an ancestor of main, so it stays a plain fast-forward.
   const ancestor = (x: string, y: string): boolean => git('merge-base', '--is-ancestor', x, y).code === 0;
@@ -455,7 +458,14 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
   const lines = text.split('\n').filter(Boolean);
   d.run('git', ['fetch', 'origin', 'main'], d.repo, d.env);
   // The pick chain (tonight not run, unrelated reds, last green, carried-over reds, stale) lives in nightly-push-history.ts.
-  const pick = secondChancePick(lines, tonightSha, d);
+  const cmp = comparePicks(d, lines, (l) => secondChancePick(l, tonightSha, d), (p) => `${p.kind} ${p.sha.slice(0, 7)}`);
+  const pick = cmp.pick;
+  const refuse = (sha: string, verdict: NightVerdict, why: string): void => {
+    const s: PushStatus = { schema: 1, verdict, sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]), readSource: cmp.readSource };
+    mkdirSync(d.statusDir, { recursive: true }); writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`); appendPushRun(d.statusDir, s);
+    for (const l of describePush(s)) d.out(`${l}\n`);
+  };
+  if (cmp.disagree) { refuse(tonightSha, 'not-run', cmp.disagree); return false; }
   // Tonight did not run (PC down, timeout): no e2e evidence for anything newer than the last green run, so push nothing.
   // The caller records the reason (recordEarlyExit) from the fix status, so only say it here.
   if (pick.kind === 'not-run') {
@@ -483,11 +493,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     const why = pick.staleBehind
       ? `last green full run ${run.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
       : `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`;
-    const s: PushStatus = { schema: 1, verdict: nightVerdict(run), sha: run.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]) };
-    mkdirSync(d.statusDir, { recursive: true });
-    writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
-    appendPushRun(d.statusDir, s);
-    for (const l of describePush(s)) d.out(`${l}\n`);
+    refuse(run.sha, nightVerdict(run), why);
   }
   return false;
 }
