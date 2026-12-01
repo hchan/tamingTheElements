@@ -1,4 +1,8 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { LEDGER_FILE, readLedger, recordMacRun } from '../../tools/ci/pc-run-ledger';
 import { greensFrom, newestGreen, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 
@@ -53,5 +57,32 @@ describe('pc:greens', () => {
     expect(txt).toContain('machine');
     expect(txt).toMatch(/\bPC\b/);
     expect(txt).toContain('Merge x');
+  });
+});
+
+describe('pc:greens Mac rows', () => {
+  const mac = (i: number, kind: PcRun['kind'], verdict: PcRun['verdict']): PcRun => ({ ...row(i, new Date(2026, 11, 1, 12, 0), verdict, kind), machine: 'mac' });
+
+  it('omits Mac rows by default, lists them as Mac with all, and newestGreen stays PC only', () => {
+    const rows = [row(1, new Date(2026, 11, 1, 10, 0)), mac(2, 'gate', 'ok'), mac(3, 'gate-fast', 'not-run')];
+    expect(greensFrom(rows, [], NOW).greens.map((g) => g.machine)).toEqual(['PC']);
+    expect(greensFrom(rows, [], NOW, 24, {}, true).greens.map((g) => g.machine)).toEqual(['Mac', 'PC']);
+    expect(newestGreen(NOW, rows)?.sha).toBe(sha(1));
+  });
+
+  it('recordMacRun appends a mac gate row and a never-green fallback row', () => {
+    const dir = join(process.cwd(), '.scratch', 'gate-ledger-mac-rows', `t${String(process.pid)}`);
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    const g = recordMacRun(dir, { kind: 'gate', verdict: 'ok', code: 0, sha: sha(7), now: new Date(2026, 11, 1, 9, 0) });
+    const f = recordMacRun(dir, { kind: 'gate-fast', verdict: 'not-run', code: 0, sha: sha(8), now: new Date(2026, 11, 1, 9, 5), stage: 'cpu-fallback' });
+    expect(g?.machine).toBe('mac');
+    expect(f?.verdict).not.toBe('ok');
+    const rows = readLedger(join(dir, '.git', 'tte-gate', LEDGER_FILE));
+    expect(rows.map((r) => [r.machine, r.kind, r.verdict])).toEqual([['mac', 'gate', 'ok'], ['mac', 'gate-fast', 'not-run']]);
+    expect(greensFrom(rows, [], NOW).greens).toHaveLength(0);
+    expect(greensFrom(rows, [], NOW, 24, {}, true).greens).toHaveLength(1);
+    rmSync(dir, { recursive: true, force: true });
   });
 });

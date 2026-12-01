@@ -1,4 +1,4 @@
-/** `pnpm pc:greens [--n 24] [--json]`: the last N green gate runs from the run ledger (read-only), newest first. */
+/** `pnpm pc:greens [--n 24] [--json] [--all]`: the last N green gate runs from the run ledger (read-only), newest first. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -56,11 +56,11 @@ export function missedSlots(rows: readonly PcRun[], now: Date): string[] {
   return out;
 }
 
-export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}): GreensReport {
+export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}, all = false): GreensReport {
   const nightly = nightlyShas instanceof Set ? nightlyShas : new Set(nightlyShas);
   const nowMs = now.getTime();
   const fin = (r: PcRun): number => Date.parse(r.finishedAt);
-  const ok = rows.filter((r) => isGate(r) && r.verdict === 'ok' && Number.isFinite(fin(r)) && fin(r) <= nowMs).sort((a, b) => fin(b) - fin(a));
+  const ok = rows.filter((r) => (all || r.machine === 'pc') && isGate(r) && r.verdict === 'ok' && Number.isFinite(fin(r)) && fin(r) <= nowMs).sort((a, b) => fin(b) - fin(a));
   const greens: Green[] = ok.slice(0, Math.max(0, n)).map((r) => {
     const sec = ctx.summarySec?.(r.runId) ?? null;
     const submitted = submittedAtFromRunId(r.runId);
@@ -79,7 +79,7 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
       runId: r.runId,
     };
   });
-  const slots = missedSlots(rows, now);
+  const slots = missedSlots(all ? rows : rows.filter((r) => r.machine === 'pc'), now);
   const newest = greens[0];
   return { greens, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
 }
@@ -90,7 +90,7 @@ export function newestGreen(now: Date, rows?: readonly PcRun[]): { sha: string; 
   let best: PcRun | null = null;
   for (const r of src) {
     const t = Date.parse(r.finishedAt);
-    if (!isGate(r) || r.verdict !== 'ok' || !Number.isFinite(t) || t > now.getTime()) continue;
+    if (r.machine !== 'pc' || !isGate(r) || r.verdict !== 'ok' || !Number.isFinite(t) || t > now.getTime()) continue;
     if (!best || t > Date.parse(best.finishedAt)) best = r;
   }
   return best ? { sha: best.sha, finishedAt: best.finishedAt } : null;
@@ -120,7 +120,7 @@ function git(cwd: string, args: string[]): string | null {
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
   const i = argv.indexOf('--n');
   const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
-  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json]\n'); return 2; }
+  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
   const nightly = new Set<string>();
@@ -145,7 +145,7 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
         return t > 0 ? t : null;
       } catch { return null; }
     },
-  });
+  }, argv.includes('--all'));
   process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep)}\n`);
   return 0;
 }

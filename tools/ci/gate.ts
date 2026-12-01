@@ -18,6 +18,7 @@ import {
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
+import { recordMacRun } from './pc-run-ledger';
 import { redBlock } from './gate-red';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { CONCURRENT, PNPM_RUN, rerunLoneRed, runConcurrent, runStep } from './gate-steps';
@@ -176,6 +177,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
     // the summary is evidence only; never change the gate result
   }
   printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
+  if (!a.hook && process.platform === 'darwin') recordMacRun(cwd, { kind: 'gate', verdict: failed.length ? 'red' : 'ok', code: failed.length ? 1 : 0, ...(failed[0] ? { stage: failed[0].name } : {}) });
   if (failed.length) {
     if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
