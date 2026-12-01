@@ -2,7 +2,7 @@ import { friendlyMessage, type OnlineFailure } from '../net/ws/online-client';
 import { failureView, rejectText, type QuickState } from './online-quick-model';
 
 /** What the Online screen does with a failure: the state and words to show, and whether the connection is closed. */
-export interface FailurePlan {
+interface FailurePlan {
   readonly state: QuickState;
   readonly text: string;
   readonly closeClient: boolean;
