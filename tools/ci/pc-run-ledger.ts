@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname, join } from 'node:path';
 import { acquireLease, releaseLease } from './lease';
 import { macRun, type PcRun } from './pc-run';
+import { appendRun, readRuns, type RunNote, type RunRow } from './run-ledger';
 
 export const LEDGER_MAX = 500;
 export const LEDGER_FILE = 'pc-runs.jsonl';
@@ -25,6 +26,42 @@ export function withLedgerLease<T>(file: string, fn: () => T, waitMs: number = L
     if (Date.now() >= end) throw new Error(`pc-run-ledger: lease held by another process for over ${String(waitMs)} ms`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
   }
+}
+
+/** Fields the PcRun lacks but the single run ledger carries. */
+export interface MirrorExtra { rawId?: string; redClass?: string; startedAt?: string; note?: RunNote }
+const RUN_KIND: Record<PcRun['kind'], Pick<RunRow, 'kind' | 'lane'>> = {
+  gate: { kind: 'gate', lane: 'commit' },
+  'gate-fast': { kind: 'gate', lane: 'fast' },
+  'e2e-nightly': { kind: 'e2e', lane: 'full' },
+  'e2e-short': { kind: 'e2e', lane: 'short' },
+};
+
+/** The single-run-ledger row for a PcRun. */
+export function runRowFor(run: PcRun, event: RunRow['event'], extra: MirrorExtra = {}): RunRow {
+  return {
+    v: 1, runId: run.runId, event, ...RUN_KIND[run.kind], machine: run.machine, sha: run.sha,
+    startedAt: extra.startedAt ?? run.finishedAt,
+    ...(event === 'end' ? { endedAt: run.finishedAt, verdict: run.verdict, code: run.code, failing: run.failing.slice(0, 10) } : {}),
+    ...(event === 'end' && run.stage ? { reason: run.stage } : {}),
+    ...(run.logPath ? { logRef: run.logPath } : {}),
+    ...(extra.rawId ? { rawId: extra.rawId } : {}),
+    ...(extra.note ? { note: extra.note } : {}),
+    ...(extra.redClass ? { redClass: extra.redClass } : {}),
+  };
+}
+
+/** Dual-write into `runs.jsonl` beside the ledger file; advisory: a throw (or a non-darwin refusal) never changes the old files or exit codes. */
+export function mirrorRow(file: string, row: RunRow): void {
+  try { appendRun(dirname(file), row); } catch { /* the run ledger is advisory during the dual-write */ }
+}
+
+/** Mirrors one PcRun with its event; the row reuses the startedAt of an earlier start row for the same runId. */
+export function mirrorRun(file: string, run: PcRun, event: RunRow['event'], extra: MirrorExtra = {}): void {
+  try {
+    const started = extra.startedAt ?? readRuns(dirname(file)).find((r) => r.runId === run.runId && r.event === 'start')?.startedAt;
+    mirrorRow(file, runRowFor(run, event, { ...extra, ...(started ? { startedAt: started } : {}) }));
+  } catch { /* advisory */ }
 }
 
 export const ledgerPath = (gitCommonDir: string): string => join(gitCommonDir, 'tte-gate', LEDGER_FILE);
@@ -51,8 +88,10 @@ export function writeLedger(file: string, rows: readonly PcRun[]): void {
 }
 
 /** Insert or replace by runId (keeps an existing seenAt/briefSlug/resolvedBy the new row lacks); keeps the newest LEDGER_MAX. */
-export function upsert(file: string, run: PcRun, waitMs?: number): PcRun[] {
-  return withLedgerLease(file, () => upsertLocked(file, run), waitMs);
+export function upsert(file: string, run: PcRun, waitMs?: number, extra: MirrorExtra = {}): PcRun[] {
+  const kept = withLedgerLease(file, () => upsertLocked(file, run), waitMs);
+  mirrorRun(file, run, 'end', extra);
+  return kept;
 }
 
 function upsertLocked(file: string, run: PcRun): PcRun[] {
@@ -86,15 +125,19 @@ export const unseen = (file: string): PcRun[] => readLedger(file).filter((r) => 
 
 /** Sets seenAt on the named runs that lack it; returns how many changed. */
 export function ack(file: string, runIds: readonly string[], at: string, waitMs?: number): number {
-  return withLedgerLease(file, () => ackLocked(file, runIds, at), waitMs);
+  const acked: PcRun[] = [];
+  const n = withLedgerLease(file, () => ackLocked(file, runIds, at, acked), waitMs);
+  for (const r of acked) mirrorRun(file, r, 'note', { note: { ack: at } });
+  return n;
 }
 
-function ackLocked(file: string, runIds: readonly string[], at: string): number {
+function ackLocked(file: string, runIds: readonly string[], at: string, acked: PcRun[]): number {
   const rows = readLedger(file);
   let n = 0;
   for (const r of rows) {
     if (runIds.includes(r.runId) && !r.seenAt) {
       r.seenAt = at;
+      acked.push(r);
       n++;
     }
   }
