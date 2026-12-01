@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, localBuildArgs, parseCliArgs as parseDeploy, pushArgs } from '../../tools/ci/deploy-pages';
+import { assertCleanTree, assertPagesBranch, assertPushed, commitMessage, localBuildArgs, parseCliArgs as parseDeploy, pushArgs, scratchDir } from '../../tools/ci/deploy-pages';
 import { loadReport, summarize } from '../../tools/ci/e2e-flake';
 import { exitCodeFor, formatSummary, parseCliArgs as parseCi, planSteps } from '../../tools/ci/local-ci';
 
@@ -34,6 +34,11 @@ describe('ci:local', () => {
 });
 
 describe('deploy:pages', () => {
+  it('scratchDir defaults to ~/claudetmp and honours TTE_DEPLOY_SCRATCH', () => {
+    expect(scratchDir({}, '/home/u')).toBe('/home/u/claudetmp');
+    expect(scratchDir({ TTE_DEPLOY_SCRATCH: '' }, '/home/u')).toBe('/home/u/claudetmp');
+    expect(scratchDir({ TTE_DEPLOY_SCRATCH: '/w/.scratch' }, '/home/u')).toBe('/w/.scratch');
+  });
   it('parses --dry-run', () => {
     expect(parseDeploy([])).toEqual({ dryRun: false, branch: 'gh-pages' });
     expect(parseDeploy(['--dry-run']).dryRun).toBe(true);

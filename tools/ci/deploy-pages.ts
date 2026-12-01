@@ -9,6 +9,13 @@ import { pathToFileURL } from 'node:url';
 
 export const PAGES_BRANCH = 'gh-pages';
 export const BUILD_DIR = 'dist-pages';
+export const SCRATCH_ENV = 'TTE_DEPLOY_SCRATCH';
+
+/** Parent dir of the throwaway `gh-pages-*` commit: `$TTE_DEPLOY_SCRATCH` when set and non-empty, else `~/claudetmp`. */
+export const scratchDir = (env: NodeJS.ProcessEnv = process.env, home: string = homedir()): string => {
+  const override = env[SCRATCH_ENV];
+  return override !== undefined && override.trim() !== '' ? override : join(home, 'claudetmp');
+};
 
 export interface Options {
   readonly dryRun: boolean;
@@ -119,7 +126,7 @@ function main(): void {
   run([process.execPath, ...localBuildArgs(join('node_modules', 'vite', 'bin', 'vite.js'))]);
   if (!existsSync(join(BUILD_DIR, 'index.html'))) throw new Error(`${BUILD_DIR}/index.html missing after build.`);
 
-  const scratch = join(homedir(), 'claudetmp');
+  const scratch = scratchDir();
   mkdirSync(scratch, { recursive: true });
   const tmp = mkdtempSync(join(scratch, 'gh-pages-'));
   try {
