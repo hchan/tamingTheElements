@@ -286,4 +286,14 @@ describe('helpScreen (DOM)', () => {
     expect(root.children).toHaveLength(0);
     s.unmount();
   });
+
+  it('lists the Sky lesson in the rendered how-to list, without banned words', () => {
+    const root = document.createElement('div');
+    document.body.append(root);
+    helpScreen().mount(root);
+    const sky = [...root.querySelectorAll('.helpSteps li')].find((li) => /^Sky\./.test(li.textContent));
+    expect(sky).toBeDefined();
+    expect(sky?.textContent).toContain('SKY badge');
+    expect(sky?.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
 });

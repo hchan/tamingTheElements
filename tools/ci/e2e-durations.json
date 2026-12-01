@@ -169,13 +169,11 @@
     "tutorial.spec.ts": { "sec": 27, "tests": 4 },
     "versus-desktop-grid.spec.ts": { "sec": 3, "tests": 2 },
     "versus-hero-pick.spec.ts": { "sec": 11, "tests": 4 },
-    "versus-panel-collapse.spec.ts": { "sec": 10, "tests": 1 },
     "versus-stage-pick.spec.ts": { "sec": 32, "tests": 5 },
     "victory-still.spec.ts": { "sec": 182, "tests": 27 },
     "wall-tuck-shots.spec.ts": { "sec": 10, "tests": 1 },
     "water-props-shot.spec.ts": { "sec": 10, "tests": 1 },
     "weather-d5-badge.spec.ts": { "sec": 100, "tests": 10 },
-    "weather-d5-help.spec.ts": { "sec": 10, "tests": 1 },
     "weather-particles.spec.ts": { "sec": 71, "tests": 2 },
     "wipe-pop-shots.spec.ts": { "sec": 20, "tests": 2 }
   }
