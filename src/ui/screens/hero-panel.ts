@@ -1,10 +1,10 @@
-import { getCharacter, type CharacterId } from '@core/menu-index';
+import { CHARACTERS, getCharacter, type CharacterId } from '@core/menu-index';
 import { isHeroLessonDone } from '../../game/platform/hero-lesson-done';
 import { el } from '../dom';
 import { ELEMENT_MARKS } from '../element-marks';
 import { iconSvg } from './guide-icons';
 import { heroLessonBlock, tileDoneChip } from './hero-lesson';
-import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, type HeroStyle } from './hero-info';
+import { ELEMENT_ORDER, STYLE_WORDS, heroColumns, heroProfile, heroesByElement, heroesPerElement, lifeSpreadHint, type HeroStyle } from './hero-info';
 
 /**
  * DOM of the hero select (Marvel vs. Capcom style): the element-grouped portrait grid and the focused-hero panel (large portrait,
@@ -79,7 +79,9 @@ function abilityIcon(mark: string, sprite: string | undefined): HTMLElement {
 
 /** The focused-hero panel. `show` rebuilds it for a hero (cheap: a handful of nodes); `onAdd` adds the "Add to team" button. */
 /** `lifeOf` gives the life a hero starts a match with (the HUD number); without it the raw data value shows. */
-export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number): HeroPanel {
+export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => number, roster?: readonly CharacterId[]): HeroPanel {
+  const rosterIds = roster ?? CHARACTERS.filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
+  const rosterLives = (): number[] => rosterIds.map((r) => lifeOf?.(r) ?? getCharacter(r).maxHealth);
   const node = el('section', 'heroPanel');
   node.setAttribute('aria-label', 'Hero details');
   // "Add to team": assigns the shown hero (the mouse alternative to a second click).
@@ -107,6 +109,12 @@ export function heroPanel(onAdd?: () => void, lifeOf?: (id: CharacterId) => numb
     for (const [label, value] of p.stats) {
       const row = el('div');
       row.append(el('dt', undefined, label), el('dd', undefined, value));
+      if (label === 'Life') {
+        const hint = lifeSpreadHint(Number(value), rosterLives());
+        const h = el('dd', 'heroLifeHint', hint);
+        h.dataset['hint'] = hint;
+        row.append(h);
+      }
       if (label === 'Alignment') row.title = ALIGNMENT_HINT;
       stats.append(row);
     }

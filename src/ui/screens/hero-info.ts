@@ -162,6 +162,21 @@ export function sizeWord(size: number): string {
   return `${String(size / SIZE_ONE)}x`;
 }
 
+/**
+ * Relative Life word ("high", "average", "low") for `life` against the Life values of the visible roster: the lower and upper
+ * terciles of the sorted values are the cut points. Equal values (or a roster under three) read "average".
+ */
+export function lifeSpreadHint(life: number, rosterLives: readonly number[]): 'high' | 'average' | 'low' {
+  if (rosterLives.length < 3) return 'average';
+  const sorted = [...rosterLives].sort((a, b) => a - b);
+  const lo = sorted[Math.floor(sorted.length / 3)] ?? life;
+  const hi = sorted[Math.floor((sorted.length * 2) / 3)] ?? life;
+  if (lo === hi) return 'average';
+  if (life >= hi) return 'high';
+  if (life < lo) return 'low';
+  return 'average';
+}
+
 export function heroProfile(id: CharacterId, life?: number): HeroProfile {
   const ch = getCharacter(id);
   const snag = ARCADE_SNAG_SLOT[id];

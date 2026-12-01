@@ -40,6 +40,23 @@ describe('heroesPerElement / heroStyle', () => {
   });
 });
 
+describe('Life spread hint', () => {
+  const lifeOf = (id: CharacterId): number => getCharacter(id).maxHealth;
+  const hintFor = (id: CharacterId): string | undefined => {
+    const p = heroPanel(undefined, lifeOf);
+    p.show(id);
+    return p.node.querySelector('.heroLifeHint')?.textContent ?? undefined;
+  };
+  it('the highest-Life hero reads high and the lowest reads low', () => {
+    const sorted = [...RACES].sort((a, b) => lifeOf(a) - lifeOf(b));
+    const low = sorted[0] as CharacterId;
+    const high = sorted[sorted.length - 1] as CharacterId;
+    expect(lifeOf(high)).toBeGreaterThan(lifeOf(low));
+    expect(hintFor(high)).toBe('high');
+    expect(hintFor(low)).toBe('low');
+  });
+});
+
 describe('heroGrid', () => {
   it('every tile names its element and style in text for screen readers', () => {
     const { tiles, order } = heroGrid({ races: RACES });

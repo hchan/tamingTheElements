@@ -61,6 +61,17 @@
   font-weight: bold;
   text-transform: capitalize;
 }
+.heroStats dd.heroLifeHint {
+  font-weight: normal;
+  text-transform: none;
+  opacity: 0.75;
+}
+.heroStats dd.heroLifeHint::before {
+  content: '(';
+}
+.heroStats dd.heroLifeHint::after {
+  content: ')';
+}
 .heroStatHint {
   flex-basis: 100%;
   margin: 0 0 0.5em;
