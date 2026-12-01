@@ -146,6 +146,28 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('of 7');
   });
+  describe('target file .claude/agent-pool.target', () => {
+    const withFile = (text: string | null, env: Record<string, string> = {}): { status: number; stderr: string } => {
+      const root = makeRoot([fresh('s1', 'agent-a.output')]);
+      mkdirSync(join(root, '.claude'), { recursive: true });
+      if (text !== null) writeFileSync(join(root, '.claude', 'agent-pool.target'), text);
+      return runFull(root, '{"session_id":"s1"}', env);
+    };
+    it('file sets the target', () => {
+      expect(withFile('10\n').stderr).toContain('of 10');
+    });
+    it('env beats the file', () => {
+      expect(withFile('10\n', { TTE_POOL_TARGET: '4' }).stderr).toContain('of 4');
+    });
+    it('bad or missing file falls back to slots + 5', () => {
+      expect(withFile('abc\n').stderr).toContain('of 7');
+      expect(withFile('0').stderr).toContain('of 7');
+      expect(withFile(null).stderr).toContain('of 7');
+    });
+    it('clamps the file value to 15', () => {
+      expect(withFile('99').stderr).toContain('of 15');
+    });
+  });
   it('never blocks when load1 >= 27 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
     expect(run(root, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_LOAD: '27.5' })).toBe(0);
