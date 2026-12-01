@@ -15,7 +15,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { CtlError } from '../gpu-queue/client';
-import { acquireLock, makeOwner, releaseLock } from './gate-locks';
+import { acquireLease, releaseLease } from './lease';
 import { newId } from './e2e-route-remote';
 import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMMARY_FETCH, GATE_LOGS_FETCH, type GateQueue } from './pc-gate-real';
 import { logFallback, type FallbackEntry } from './fallback-log';
@@ -33,6 +33,8 @@ import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
 const LOCK = 'pc-gate-tick';
+/** Tick lease: a tick is short; the hard deadline frees a hung one, and heartbeatMs is a third of it because a tick does not heartbeat. */
+export const TICK_LEASE_TTL_MS = 30 * 60_000;
 
 export type StoredStatus = PcGateStatus & {
   rawId: string | null; jobId: string | null; updatedAt: string;
@@ -325,9 +327,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
     return 0;
   }
-  const lockOpts = { root: join(d.dir, 'locks') };
-  mkdirSync(lockOpts.root, { recursive: true });
-  if (!acquireLock(lockOpts, LOCK, makeOwner('pc-gate tick'))) {
+  const held = acquireLease(join(d.dir, 'locks'), LOCK, { ttlHard: TICK_LEASE_TTL_MS, heartbeatMs: TICK_LEASE_TTL_MS / 3, log: (l) => d.out(`pc-gate: ${l}\n`) });
+  if (!held) {
     d.out('pc-gate: another tick holds the lock, skipping\n');
     return 0;
   }
@@ -403,7 +404,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     emitNotices(d, s);
     return 0;
   } finally {
-    releaseLock(lockOpts, LOCK);
+    releaseLease(held.lease);
   }
 }
 

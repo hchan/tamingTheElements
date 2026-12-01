@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
+import { acquireLease, releaseLease } from '../../tools/ci/lease';
 import { failedFromSummary, historyFile, main, readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 
 let dir: string;
@@ -174,11 +175,19 @@ describe('pc-gate tick', () => {
 
   it('a held tick lock skips the tick', async () => {
     const q = fakeQueue(); const lines: string[] = [];
-    mkdirSync(join(dir, 'locks', 'pc-gate-tick.lock'), { recursive: true });
-    writeFileSync(join(dir, 'locks', 'pc-gate-tick.lock', 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: Date.now(), cwd: '/', cmd: 'x' }));
+    const h = acquireLease(join(dir, 'locks'), 'pc-gate-tick', { ttlHard: 60_000, heartbeatMs: 20_000 });
     await tick(deps(q, { lines }));
     expect(q.submitted).toEqual([]);
     expect(lines.join('')).toContain('lock');
+    if (h) releaseLease(h.lease);
+  });
+
+  it('a tick takes over a dead-pid tick lease, logs it, and releases its own', async () => {
+    const q = fakeQueue(); const lines: string[] = [];
+    acquireLease(join(dir, 'locks'), 'pc-gate-tick', { ttlHard: 60_000, heartbeatMs: 20_000, pid: 2 ** 22 + 99 });
+    await tick(deps(q, { lines }));
+    expect(lines.join('')).toContain('reclaimed');
+    expect(existsSync(join(dir, 'locks', 'pc-gate-tick.lease'))).toBe(false);
   });
 
   it('status prints and exits 0; unknown command exits 2', async () => {
