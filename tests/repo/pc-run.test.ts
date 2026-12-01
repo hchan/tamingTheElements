@@ -4,7 +4,7 @@ import type { StoredStatus } from '../../tools/ci/pc-gate';
 import { fromGate, fromNightly, FAILING_MAX } from '../../tools/ci/pc-run';
 import type { NightlyStatus } from '../../tools/ci/nightly-status';
 
-const base = { ...EMPTY_STATUS, rawId: 'r1', jobId: 'j1', updatedAt: '2026-11-30T10:00:00Z', hourly: {} as StoredStatus['hourly'], hourlyRawId: null, hourlyJobId: null, failure: null } as StoredStatus;
+const base = { ...EMPTY_STATUS, rawId: 'r1', jobId: 'j1', updatedAt: '2026-11-30T10:00:00Z', failure: null } as StoredStatus;
 
 describe('pc-run', () => {
   it('red gate: failing file:line, next fix, suspect count', () => {
