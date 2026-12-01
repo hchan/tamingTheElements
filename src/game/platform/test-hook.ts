@@ -202,6 +202,7 @@ export interface ArenaProbe {
     stage: number; patches: number; rects: readonly number[]; labels: readonly string[]; alpha: number; glow: number;
     particles: number; sparks: number; backdrop: string; nextBackdrop: number; badge: string;
     chips: readonly { x: number; y: number; w: number; h: number; alpha: number }[];
+    noise: { made: boolean; visible: boolean; alpha: number };
   } | undefined>;
   /** The floor element the character views rim-light against this frame (Nykra's lavender rim keys on 'void'), or undefined. */
   floorElement(): string | undefined;
