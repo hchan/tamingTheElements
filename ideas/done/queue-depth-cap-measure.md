@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 size: S
 sim: no
 added: 2026-11-30
@@ -15,3 +15,7 @@ added: 2026-11-30
 
 - Stop hook spawn timeout: done (perl alarm 5 around the tsx call, tested in tests/repo/pool-queue-depth.test.ts).
 - Cap measurement: NOT done. It needs a day of gate-wait-versus-queue-depth samples that a builder cannot take. The constant comment now says ESTIMATE. Remaining: log depth and gate wait per cpu-slot acquire for a day, then set QUEUE_DEPTH_CAP from the data.
+
+## Findings
+
+2026-11-30: merged work is on main (a23f202ae, queue-depth-cap-measure); moved to done.

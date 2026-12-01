@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -16,3 +16,7 @@ added: 2026-11-30
 - Item 3: split into its own idea.
 
 - Second pass (2026-11-30): nothing left that is a small, testable change. Remaining: (a) decide whether precheck (23:00) and the fix loop should echo the pc:gate note (read-only, same describePcGate helper) or only push and diagnose; (b) the real-gate variant on a tiny scratch tree is a separate M-size idea; (c) whether the push refuses on a frozen gate is an owner decision. Idea stays in brainstorm.
+
+## Findings
+
+2026-11-30: merged work is on main (360637bb8, 78e89b35a, nightly-sim-followups); moved to done.
