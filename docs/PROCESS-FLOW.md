@@ -100,6 +100,33 @@ flowchart TD
 - Coordinator reaction (coordinator-loop rule 1): on 20 file the idea, claim, launch the builder, run `--mark`; on 21 launch nothing; on 22 report it and launch nothing (not fine).
 - Slot output: `tools/ci/nightly-diagnose-slot.ts` writes one line to `$TTE_GATE_NOTIFY_FILE` or `$HOME/claudetmp/nightly-diagnose.log` when the loop ends without a push, plus `tte-gate/nightly-diagnose-status.json` for the morning tick.
 
+## 5. e2e failure paths
+
+The router exit table. Codes come from `E2E_EXITS` in `tools/ci/e2e-result.ts`; `tests/repo/e2e-exit-table.test.ts` fails when a code is in one and not the other. Unless a row says otherwise the builder stops and reports the code and the `e2e ran on:` line, never retries and never uses the Mac.
+
+| Path | Exit | Detects | Builder next | Coordinator next |
+| --- | --- | --- | --- | --- |
+| pass | `0` | all specs green | copy the `e2e ran on:` line | none |
+| spec red on branch | `1` | failing specs on the branch | rerun the same spec on main in the same router job | fix or record as known red |
+| red on branch, green on main | `1` | branch-only failure | report both `e2e ran on:` lines | send back to the builder |
+| flake | `1` | passes on retry | report as flaky | repeat runs before and after any fix |
+| known-red only | `1` | every red is in `tools/ci/known-red.json` | report | none new; push allowed |
+| usage | `2` | bad router arguments | fix the arguments | none |
+| upload or fetch failed | `3` | job server upload or result fetch | stop and report | check the job server, rerun once |
+| no runner | `89` | no PC slot within the wait | stop and report | wait for the PC |
+| bundle verify | `92` | built bundle fails verification | stop and report | check build output and the PC clone |
+| job lost | `93` | PC job vanished or memory guard | stop and report | resubmit when idle |
+| PC down | `94` | ssh or probe failed | stop and report | `pnpm pc:probe`, start no e2e briefs |
+| PC busy | `95` | another job holds the PC | stop and report | wait, never kill it |
+| frames stall | `96` | frame counter stopped | stop and report | check PC health, rerun once alone |
+| setup or disk | `97` | missing token, setup or disk | stop and report | `pnpm gpu:setup`, check `tte.remote` |
+| line filter | `98` | `file:line` spec argument | pass the whole file, use `--grep` | none |
+| run-sha mismatch | `99` | run sha differs from HEAD | stop and report | rerun on the right sha |
+| queue cap | `75` | internal Mac retry marker, never reported | none | none |
+| timeout | `124` | hard timeout | stop and report | rerun once alone |
+| interrupted | `130` | cancelled or interrupted | stop and report | resubmit if unintended |
+| ssh gave up | `255` | ssh failed repeatedly | stop and report | `pnpm pc:probe`, check the alias |
+
 ## Known gaps
 
 - No nightly stage reads `pc:gate` status yet: `readsPcGate` in `tools/ci/nightly-sim.ts` finds no mention in `nightly-push.ts`, `nightly-collect-precheck.ts`, `nightly-diagnose.ts`, `nightly-diagnose-slot.ts`, `nightly-fix.ts`, `nightly-fix-loop.ts` or `nightly-fix-prep.ts`, so a PC freeze does not change the night. A slice for this (B1) is in flight.
