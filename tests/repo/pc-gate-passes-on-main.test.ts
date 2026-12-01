@@ -29,9 +29,6 @@ describe('pc-gate status: already passes on main', () => {
   it('lastGreen after the failed sha: says so', async () => {
     expect(await run({ ...red, lastGreenSha: GREEN })).toContain('already passes on main ccccccc');
   });
-  it('passing hourly run after the failed sha: says so', async () => {
-    expect(await run({ ...red, hourly: { state: 'pass', sha: GREEN, failed: [], lastSubmitAt: 1, finishedAt: 2 } })).toContain('already passes on main ccccccc');
-  });
   it('no later green: no claim', async () => {
     expect(await run({ ...red, lastGreenSha: null })).not.toContain('already passes');
     expect(await run({ ...red, lastGreenSha: FAIL })).not.toContain('already passes');

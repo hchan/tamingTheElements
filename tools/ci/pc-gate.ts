@@ -1,7 +1,6 @@
 /**
  * PC periodic gate, IO shell (always-5 S11). Pure decisions live in pc-gate-logic.ts.
- *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due (new sha, at most hourly unless red/not-run/unreachable);
- *                   also an hourly `gate:fast` (hourlyDecide: at most one per 55 min), recorded in status.hourly
+ *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due (new sha, at most once an hour unless red/not-run/unreachable);
  *   status          print the recorded status (always exit 0)
  *   submit --force  submit now, ignoring the window and the "sha already tested" rule (a pending job is never doubled)
  * Opt-in: `.claude/pc-gate.on` (gitignored). Without it tick/submit do nothing and say so.
@@ -23,8 +22,7 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { isFirstRedResubmit, priorityFor } from './pc-priority';
-import { behindMainNote, EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
-import { hourlyFastBase } from './gate-pure';
+import { behindMainNote, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
@@ -38,8 +36,6 @@ export const TICK_LEASE_TTL_MS = 30 * 60_000;
 
 export type StoredStatus = PcGateStatus & {
   rawId: string | null; jobId: string | null; updatedAt: string;
-  /** Hourly gate:fast (own job id; never mixed into the gate:commit verdict or freeze). */
-  hourly: HourlyStatus; hourlyRawId: string | null; hourlyJobId: string | null;
   /** Parsed failure of the last red job (detail max 10 lines, last 40 log lines, cause, stage, exit code; redacted). */
   failure: FailureInfo | null;
   /** Dedupe key of the last line written to the notification queue, and epoch ms of the last heartbeat line. */
@@ -57,8 +53,6 @@ export interface Deps {
   mainSha: () => string;
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
   prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
-  /** Also submit the hourly gate:fast from tick (real deps: true). */
-  hourly?: boolean;
   queue: GateQueue;
   /** True when `.claude/pc-gate.on` exists. */
   optIn: () => boolean;
@@ -86,10 +80,10 @@ export const statusFile = (dir: string): string => join(dir, 'pc-gate-status.jso
 export const historyFile = (dir: string): string => join(dir, 'pc-gate-history.jsonl');
 
 export function readStored(dir: string): StoredStatus {
-  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', hourly: EMPTY_HOURLY, hourlyRawId: null, hourlyJobId: null, failure: null };
+  const blank: StoredStatus = { ...EMPTY_STATUS, rawId: null, jobId: null, updatedAt: '', failure: null };
   try {
     const j = JSON.parse(readFileSync(statusFile(dir), 'utf8')) as Partial<StoredStatus>;
-    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, hourly: { ...EMPTY_HOURLY, ...(j.hourly ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [], failure: j.failure ?? null };
+    return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [], failure: j.failure ?? null };
   } catch {
     return blank;
   }
@@ -140,11 +134,11 @@ export function detailLines(s: StoredStatus): string[] {
   return [...(pend ? [pend] : []), ...(label ? [label] : []), ...failureLines(s.failure)];
 }
 
-/** Sha of a later green record (lastGreen, or a passing hourly gate:fast) that contains the failed sha and sits on main; null otherwise. */
+/** Sha of a later green record (lastGreen) that contains the failed sha and sits on main; null otherwise. */
 export function passesOnMain(s: StoredStatus, head: string | undefined, isAncestor: ((a: string, b: string) => boolean) | undefined): string | null {
   if (!head || !isAncestor || !s.sha || (s.state !== 'red' && s.state !== 'not-run')) return null;
   const sha = s.sha;
-  const cands = [s.lastGreenSha, s.hourly.state === 'pass' ? s.hourly.sha : null];
+  const cands = [s.lastGreenSha];
   for (const c of cands) {
     if (!c || c === sha) continue;
     try { if (isAncestor(sha, c) && isAncestor(c, head)) return c; } catch { /* unknown ancestry: no claim */ }
@@ -157,7 +151,7 @@ const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN
 
 async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const rawId = s.rawId;
-  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
   let rc: number | undefined;
   try {
     rc = await d.queue.poll(rawId);
@@ -204,11 +198,11 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: rc === 0 ? 'ok' : rc === 1 ? 'red' : 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${s.jobId ?? rawId}` }, () => d.treeOf?.(sha) ?? '');
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
+  return { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
-  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
+  const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
     return stamp(finish(s, { now: d.now(), sha, rc }));
@@ -226,53 +220,6 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredS
     return notRun(errText(e), codeOf(e));
   } finally {
     rmSync(jobDir, { recursive: true, force: true });
-  }
-}
-
-/** Collect, expire or submit the hourly gate:fast. Never throws; the result only touches the hourly fields. */
-async function hourlyStep(d: Deps, s: StoredStatus, mainSha: string, nightly: NightlyState): Promise<StoredStatus> {
-  const dec = hourlyDecide({ now: d.now(), hourly: s.hourly, inFlight: s.hourlyRawId !== null, mainPending: s.state === 'pending', nightly, optIn: true });
-  const stamp = (h: HourlyStatus, rawId: string | null, jobId: string | null): StoredStatus => ({ ...s, hourly: h, hourlyRawId: rawId, hourlyJobId: jobId, updatedAt: d.now().toISOString() });
-  if (dec.action === 'skip') return s;
-  const raw = s.hourlyRawId;
-  if (dec.action === 'cancel-stale') {
-    try { if (raw) await d.queue.cancel(raw); } catch (e) { d.out(`pc-gate: hourly cancel failed (${errText(e)})\n`); }
-    d.out('pc-gate: hourly gate:fast stale: cancelled, recorded not-run\n');
-    return stamp(hourlyFinished(s.hourly, d.now(), NOT_RUN_UNREACHABLE), null, null);
-  }
-  if (dec.action === 'collect' && raw) {
-    let rc: number | undefined;
-    try { rc = await d.queue.poll(raw); } catch (e) { d.out(`pc-gate: hourly: PC not reachable, stays pending (${errText(e)})\n`); return s; }
-    if (rc === undefined) { d.out(`pc-gate: hourly ${raw} still running\n`); return s; }
-    d.out(`pc-gate: hourly gate:fast ${raw} finished rc ${String(rc)}\n`);
-    let failed: string[] = [];
-    if (rc === 1) {
-      try {
-        const dest = join(d.dir, 'pc-gate', s.hourlyJobId ?? raw, 'out');
-        await d.queue.fetch(raw, dest);
-        const f = join(dest, 'fetch', SUMMARY_FETCH);
-        if (existsSync(f)) failed = failedFromSummary(readFileSync(f, 'utf8'));
-      } catch (e) { d.out(`pc-gate: hourly could not fetch results (${errText(e)})\n`); }
-      if (failed.length === 0) failed = ['gate:fast'];
-    }
-    return stamp(hourlyFinished(s.hourly, d.now(), rc, failed), null, null);
-  }
-  try {
-    if (!(await d.queue.ready())) { d.out('pc-gate: hourly not run (PC or job server not usable)\n'); return s; }
-    const id = d.newId();
-    const jobDir = join(d.dir, 'pc-gate', id, 'job');
-    mkdirSync(jobDir, { recursive: true });
-    try {
-      d.prepare(mainSha, id, jobDir, true, hourlyFastBase(mainSha, s.hourly.state === 'pass' ? s.hourly.sha : null, s.lastGreenSha));
-      const rawId = await d.queue.submit(id, jobDir);
-      d.out(`pc-gate: submitted hourly gate:fast ${rawId} for ${mainSha.slice(0, 7)}\n`);
-      return stamp(hourlySubmitted(s.hourly, mainSha, d.now()), rawId, id);
-    } finally {
-      rmSync(jobDir, { recursive: true, force: true });
-    }
-  } catch (e) {
-    d.out(`pc-gate: hourly not run (${errText(e)})\n`);
-    return s;
   }
 }
 
@@ -382,12 +329,12 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           unreachable = isUnreachableError(errText(e));
         }
         if (unreachable) {
-          s = { ...markUnreachable(s, d.now(), s.jobId ?? s.rawId), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+          s = { ...markUnreachable(s, d.now(), s.jobId ?? s.rawId), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
           d.out(`pc-gate: ${dec.reason}: cancel failed, PC unreachable, recorded unreachable (job may still exist)\n`);
           writeStored(d.dir, s);
           break; // the PC is down: do not submit another job this tick
         }
-        s = { ...expireStale(s, d.now()), hourly: s.hourly, hourlyRawId: s.hourlyRawId, hourlyJobId: s.hourlyJobId, failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        s = { ...expireStale(s, d.now()), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
@@ -396,10 +343,6 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         break;
       }
       o = { force: false };
-    }
-    if (d.hourly === true) {
-      const h = await hourlyStep(d, s, mainSha, nightly);
-      if (h !== s) { writeStored(d.dir, h); s = h; }
     }
     emitNotices(d, s);
     return 0;
@@ -475,7 +418,6 @@ function realDeps(): Deps {
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo),
-    hourly: true,
     queue: realQueue(process.env, repo),
     optIn: () => existsSync(join(repo, '.claude', 'pc-gate.on')),
     load1: () => loadavg()[0] ?? 0,

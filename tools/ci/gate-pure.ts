@@ -222,12 +222,3 @@ export function buildGateSummary(o: {
     node: o.node ?? process.version, platform: o.platform ?? process.platform, arch: o.arch ?? process.arch, steps,
     complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1 };
 }
-
-/** Base for the hourly gate:fast on a detached checkout: the first candidate (previous green hourly sha, then last green gate sha) that is a hex sha different from the sha under test; undefined means gate:fast uses HEAD~1. */
-export function hourlyFastBase(sha: string, ...candidates: (string | null | undefined)[]): string | undefined {
-  for (const c of candidates) {
-    if (!c || !/^[0-9a-f]{7,40}$/.test(c)) continue;
-    if (!sha.startsWith(c) && !c.startsWith(sha)) return c;
-  }
-  return undefined;
-}
