@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
 import { createTrainingPage } from './training';
 import { TrainingDummy } from './training-dummy';
@@ -8,11 +8,23 @@ const click = (page: ReturnType<typeof createTrainingPage>, row: string): void =
   page.root.querySelector<HTMLButtonElement>(`[data-row=${row}]`)?.click();
 };
 
+// Every page a test mounts is disposed afterwards: its 50 Hz sampler must not outlive the jsdom/happy-dom environment.
+const pages: ReturnType<typeof createTrainingPage>[] = [];
+const mountPage = (runner: Parameters<typeof createTrainingPage>[1]): ReturnType<typeof createTrainingPage> => {
+  const page = createTrainingPage(document, runner);
+  pages.push(page);
+  return page;
+};
+afterEach(() => {
+  for (const p of pages.splice(0)) p.dispose();
+  vi.useRealTimers();
+});
+
 describe('training page live match', () => {
   it('starts a dummy match; the panel mode reaches the live dummy and Reset restarts', async () => {
     const launches: ArenaLaunch[] = [];
     const stop = vi.fn();
-    const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop }));
+    const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop }));
     await vi.waitFor(() => { expect(launches).toHaveLength(1); });
     const first = launches[0]?.enemy as TrainingDummy;
     expect(first).toBeInstanceOf(TrainingDummy);
@@ -36,10 +48,20 @@ describe('training page live match', () => {
 
   it('a finished match restarts instead of showing results', async () => {
     const launches: ArenaLaunch[] = [];
-    createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+    mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
     await vi.waitFor(() => { expect(launches).toHaveLength(1); });
     launches[0]?.onRestart?.();
     expect(launches).toHaveLength(2);
+  });
+});
+
+describe('training page timers', () => {
+  it('dispose clears the input sampler so nothing fires after teardown', () => {
+    vi.useFakeTimers();
+    const page = mountPage(() => ({ run: () => undefined, stop: () => undefined }));
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    page.dispose();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 
@@ -51,7 +73,7 @@ describe('training page dummy clip', () => {
     vi.useFakeTimers();
     try {
       const launches: ArenaLaunch[] = [];
-      const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+      const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
       await vi.waitFor(() => { expect(launches).toHaveLength(1); });
       const dummy = launches[0]?.enemy as TrainingDummy;
       const loadClip = vi.spyOn(dummy, 'loadClip');
