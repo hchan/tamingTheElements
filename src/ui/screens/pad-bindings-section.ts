@@ -173,8 +173,13 @@ export function padBindingsSection(): PadSection {
     if (focusId !== null) document.getElementById(focusId)?.focus();
   };
 
-  const startCapture = (id: string, label: string, btn: HTMLElement): void => {
-    stop?.();
+  const startCapture = (id: string, label: string, clicked: HTMLElement): void => {
+    let btn = clicked;
+    if (stop !== null) {
+      // Switching from another capture: finish it with a re-render so its button reads its real label again.
+      finish(null);
+      btn = document.getElementById(clicked.id) ?? clicked;
+    }
     btn.textContent = 'Press a button...';
     btn.classList.add('keyCapturing');
     status.textContent = captureStatus(label);
