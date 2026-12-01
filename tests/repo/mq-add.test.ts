@@ -159,3 +159,17 @@ describe('mq-add scope', () => {
     expect(mqAdd(args(['b', 's']), { ...mk(0, ['a.md']).d, identicalOnMain: () => false })).toBe(0);
   });
 });
+
+describe('mq-add --wait-min bounds', () => {
+  const w = (v: string[]): number | undefined => parseMqArgs(['b', 's', '--wait', '--wait-min', ...v])?.waitMin;
+  it('accepts plain decimal 1..MAX_WAIT_MIN', () => {
+    expect(w(['1'])).toBe(1);
+    expect(w(['240'])).toBe(240);
+  });
+  it.each([['-5'], ['Infinity'], ['0x10'], ['0'], ['241'], ['1.5'], ['1e2'], [' 5'], ['']])('rejects %j', (v) => {
+    expect(parseMqArgs(['b', 's', '--wait', '--wait-min', v])).toBeUndefined();
+  });
+  it('rejects a missing value', () => {
+    expect(parseMqArgs(['b', 's', '--wait', '--wait-min'])).toBeUndefined();
+  });
+});
