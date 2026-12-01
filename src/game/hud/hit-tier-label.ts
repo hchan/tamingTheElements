@@ -13,7 +13,7 @@ export function hitTierWord(tier: number): string {
 /** One tooltip line: "Heavy hit", with the stun in seconds when given ("Heavy hit, stun 0.4s"). */
 export function hitTierLine(tier: number, stunTicks?: number): string {
   const base = `${hitTierWord(tier)} hit`;
-  if (stunTicks === undefined || !(stunTicks > 0)) return base;
-  const tenths = Math.round(stunTicks / 5) / 10; // 50 ticks per second
+  if (stunTicks === undefined || !Number.isFinite(stunTicks) || !(stunTicks > 0)) return base;
+  const tenths = Math.ceil(stunTicks / 5) / 10; // 50 ticks per second, rounded up so a running stun never reads 0.0s
   return `${base}, stun ${tenths.toFixed(1)}s`;
 }
