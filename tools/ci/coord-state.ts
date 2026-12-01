@@ -19,6 +19,7 @@ import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-c
 import { liveNoticesText } from './red-superseded';
 import { loadavg } from 'node:os';
 import { depthLine, queueDepth } from './pool-queue-depth';
+import { ledgerPath, unseen, unseenText } from './pc-run-ledger';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -207,6 +208,11 @@ export function flakeBlock(ledger: Ledger): string {
   return rows.slice(0, 3).map((r) => `${r.spec}  ${String(r.passes)}/${String(r.runs)}  ${(last.get(r.spec) ?? '').slice(0, 10)}`).join('\n');
 }
 
+/** `== pc runs ==` body: unseen ledger rows (read-only; ack with `tsx tools/ci/pc-run-ledger.ts unseen --ack`). */
+export function pcRunsText(common: string): string {
+  try { return unseenText(unseen(ledgerPath(common))); } catch { return '(unavailable)'; }
+}
+
 function flakeText(ledgerPath: string): string {
   try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch { return 'no flake data'; }
 }
@@ -219,7 +225,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });

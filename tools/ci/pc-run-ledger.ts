@@ -64,18 +64,29 @@ export function ack(file: string, runIds: readonly string[], at: string): number
   return n;
 }
 
+/** One line per row for `== pc runs ==`; `(none)` when empty. */
+export const unseenText = (rows: readonly PcRun[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.runId}  ${r.kind} ${r.verdict} code ${String(r.code)}  ${r.sha.slice(0, 7)}  ${r.finishedAt}${r.failing.length ? `  ${r.failing.join(', ')}` : ''}${r.logPath ? `  log ${r.logPath}` : ''}`).join('\n');
+
+/** Unseen rows, then (with ack) marks exactly those seen. Returns the rows printed. */
+export function unseenAck(file: string, doAck: boolean, at: string): PcRun[] {
+  const rows = unseen(file);
+  if (doAck && rows.length) ack(file, rows.map((r) => r.runId), at);
+  return rows;
+}
+
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
   const file = ledgerPath(common);
   if (argv[0] === 'unseen') {
-    process.stdout.write(`${JSON.stringify(unseen(file))}\n`);
+    const rows = unseenAck(file, argv.includes('--ack'), new Date().toISOString());
+    if (argv.includes('--ack')) { if (rows.length) process.stdout.write(`${unseenText(rows)}\n`); } else process.stdout.write(`${JSON.stringify(rows)}\n`);
     return 0;
   }
   if (argv[0] === 'ack' && argv.length > 1) {
     process.stdout.write(`${String(ack(file, argv.slice(1), new Date().toISOString()))}\n`);
     return 0;
   }
-  process.stderr.write('usage: pc-run-ledger.ts unseen | ack <runId...>\n');
+  process.stderr.write('usage: pc-run-ledger.ts unseen [--ack] | ack <runId...>\n');
   return 2;
 }
 
