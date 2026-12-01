@@ -55,15 +55,28 @@ export const EMPTY_STATUS: PcGateStatus = {
   firstRedSha: null, redSince: null, notRunStreak: 0, freeze: { on: false, reason: '' },
 };
 
+/**
+ * Node's bundled ICU can put local time 1 h behind the OS (Vancouver, 2026-12-01). `localOffsetMin` is the OS-minus-Node
+ * shift, injected by the caller (see `osOffsetMin`); this module stays pure. Returns a Date whose Node-local fields read OS local time.
+ */
+export const shiftLocal = (t: Date, localOffsetMin: number): Date => (localOffsetMin === 0 ? t : new Date(t.getTime() + localOffsetMin * 60_000));
+
+/** OS local minutes since midnight minus Node's own for `now`, folded into [-720, 720). */
+export function osOffsetMin(osMinutes: number, now: Date): number {
+  const d = (osMinutes - (now.getHours() * 60 + now.getMinutes()) + 2880) % 1440;
+  return d >= 720 ? d - 1440 : d;
+}
+
 /** True inside the nightly window 22:30-07:00 (22:29 is out, 22:30 in, 06:59 in, 07:00 out). */
-export function inNightlyWindow(now: Date): boolean {
-  const m = now.getHours() * 60 + now.getMinutes();
+export function inNightlyWindow(now: Date, localOffsetMin = 0): boolean {
+  const l = shiftLocal(now, localOffsetMin);
+  const m = l.getHours() * 60 + l.getMinutes();
   return m >= WINDOW_START_MIN || m < WINDOW_END_MIN;
 }
 
 /** STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write. No alarm inside the nightly window. */
-export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string }): string | null {
-  if (inNightlyWindow(now)) return null;
+export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string }, localOffsetMin = 0): string | null {
+  if (inNightlyWindow(now, localOffsetMin)) return null;
   const nowMs = now.getTime();
   if (status.state === 'pending' && status.pendingSince !== null && nowMs - status.pendingSince > STALE_PENDING_MS) {
     return `STALE: job pending for ${String(Math.round((nowMs - status.pendingSince) / 60_000))} min`;
@@ -84,6 +97,8 @@ export function behindMainNote(status: PcGateStatus, mainSha: string, now: Date)
 
 export type DecideInput = {
   now: Date;
+  /** OS-minus-Node local shift in minutes (default 0), see `shiftLocal`. */
+  localOffsetMin?: number;
   mainSha: string;
   status: PcGateStatus;
   nightly: NightlyState;
@@ -107,7 +122,7 @@ export function decide(i: DecideInput): Decision {
     if (status.sha !== null && status.sha !== i.mainSha && age > SUPERSEDE_PENDING_MS) return { action: 'cancel-stale', superseded: true, reason: `superseded: pending sha is not main and older than ${SUPERSEDE_PENDING_MS / 60_000} min` };
     return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
   }
-  if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
+  if (inNightlyWindow(i.now, i.localOffsetMin ?? 0)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
   if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
   if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
   // Open red and main moved past the last tested sha: re-gate now at high priority, once per new main sha (the unchanged-sha skip above), ignoring the hourly gap.
@@ -117,7 +132,9 @@ export function decide(i: DecideInput): Decision {
   }
   const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable';
   if (!gapBypass && status.lastSubmitAt != null) {
-    const hourStart = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate(), i.now.getHours()).getTime();
+    const off = i.localOffsetMin ?? 0;
+    const l = shiftLocal(i.now, off);
+    const hourStart = new Date(l.getFullYear(), l.getMonth(), l.getDate(), l.getHours()).getTime() - off * 60_000;
     if (status.lastSubmitAt >= hourStart) return { action: 'skip', reason: 'a gate was already submitted this clock hour' };
     if (nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
   }
@@ -192,9 +209,9 @@ export function isUnreachableError(msg: string): boolean {
 }
 
 /** `status` line for an unreachable record, or null. */
-export function unreachableLine(s: PcGateStatus): string | null {
+export function unreachableLine(s: PcGateStatus, localOffsetMin = 0): string | null {
   if (s.state !== 'unreachable' || s.unreachableSince == null) return null;
-  const t = new Date(s.unreachableSince);
+  const t = shiftLocal(new Date(s.unreachableSince), localOffsetMin);
   const hh = `${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}`;
   return `pc-gate: PC unreachable since ${hh}, last job ${s.unreachableJob ?? '?'} unknown`;
 }

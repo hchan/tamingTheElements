@@ -22,7 +22,8 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { priorityFor } from './pc-priority';
-import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
@@ -53,6 +54,8 @@ export interface Deps {
   /** The shared tte-gate dir. */
   dir: string;
   now: () => Date;
+  /** OS-minus-Node local shift in minutes (real deps: from `date +%H%M`); absent means 0. */
+  localOffsetMin?: () => number;
   mainSha: () => string;
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
   prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
@@ -331,7 +334,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
-      const dec: Decision = decide({ now: d.now(), mainSha, status: s, nightly, optIn: true });
+      const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, optIn: true });
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         d.out(`pc-gate: skip (${dec.reason})\n`);
@@ -408,7 +411,7 @@ export async function status(d: Deps): Promise<number> {
   } catch {
     head = undefined;
   }
-  const stale0 = freshSubmitHint(st, head) !== null || tickStale(d.now(), st) !== null;
+  const stale0 = freshSubmitHint(st, head) !== null || tickStale(d.now(), st, d.localOffsetMin?.() ?? 0) !== null;
   const down = await downLine(d);
   if (down) d.out(`pc-gate: PC down (same verdict as pc:probe): ${down}\n`);
   if (!down && (st.state === 'pending' || st.state === 'unreachable' || stale0)) {
@@ -427,7 +430,7 @@ export async function status(d: Deps): Promise<number> {
       logFb(d, { id: 'status-fallback', trigger: `probe ${why}`, outcome: `printed cached state (${age})` });
     }
   }
-  const unr = unreachableLine(st);
+  const unr = unreachableLine(st, d.localOffsetMin?.() ?? 0);
   if (unr) d.out(`${unr}\n`);
   d.out(`${describe(st, head)}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
@@ -436,7 +439,7 @@ export async function status(d: Deps): Promise<number> {
   // PC down: "start fresh" and "no tick" hints would send the reader to a submit that cannot run; the down line above is the answer.
   const fresh = down ? null : freshSubmitHint(st, head);
   if (fresh) d.out(`${fresh}\n`);
-  const stale = down ? null : tickStale(d.now(), st);
+  const stale = down ? null : tickStale(d.now(), st, d.localOffsetMin?.() ?? 0);
   if (stale) d.out(`${stale}\n`);
   return 0;
 }
@@ -463,6 +466,7 @@ function realDeps(): Deps {
     repo,
     dir,
     now: () => new Date(),
+    localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     mainSha: () => git(repo, ['rev-parse', 'main']),
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
