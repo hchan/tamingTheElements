@@ -3,7 +3,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 39
+    "expects": 37
   },
   "a11y-trap.spec.ts": {
     "poll": 0,
