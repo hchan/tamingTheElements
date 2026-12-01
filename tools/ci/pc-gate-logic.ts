@@ -1,11 +1,15 @@
-/** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most hourly). No IO, no clock reads: `now` is passed in (local time). */
+/** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most once per clock hour). No IO, no clock reads: `now` is passed in (local time). */
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
 /** A pending job whose sha is no longer main is superseded (cancelled, fresh run on main) once this old. */
 export const SUPERSEDE_PENDING_MS = 30 * 60_000;
-/** Minimum gap between two gate:commit submissions (a red, not-run or unreachable state bypasses it). */
-export const GATE_MIN_GAP_MS = 60 * 60_000;
+/**
+ * Clock-hour cadence (owner 2026-12-01): a new gate:commit may be submitted only when the last submission is before the start of the
+ * current LOCAL clock hour AND at least this long ago. At most one per hour; a missed hour is caught up by one run, never two.
+ * A red, not-run or unreachable state bypasses it.
+ */
+export const GATE_MIN_GAP_MS = 30 * 60_000;
 export const RED_FREEZE_REASON = 'red on main';
 /** Ticks run every 300 s via launchd; no tick for 60 min outside the night window counts as stale. */
 export const TICK_STALE_MS = 2 * 30 * 60_000;
@@ -108,7 +112,11 @@ export function decide(i: DecideInput): Decision {
     return { action: 'run', reason: 're-gate: main moved past an open red', priority: 'high', ...(reRisk ? { risk: reRisk } : {}) };
   }
   const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable';
-  if (!gapBypass && status.lastSubmitAt != null && nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
+  if (!gapBypass && status.lastSubmitAt != null) {
+    const hourStart = new Date(i.now.getFullYear(), i.now.getMonth(), i.now.getDate(), i.now.getHours()).getTime();
+    if (status.lastSubmitAt >= hourStart) return { action: 'skip', reason: 'a gate was already submitted this clock hour' };
+    if (nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
+  }
   const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
   return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : status.state === 'unreachable' ? 'retry after unreachable' : 'new main sha', ...(risk ? { risk } : {}) };
 }
