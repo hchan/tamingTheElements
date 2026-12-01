@@ -31,7 +31,7 @@ export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
-import { EXIT_BLOCKED_BY, blockedByReason, progressBlocked, unmergedDeps } from './pool-check-deps';
+import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
@@ -508,7 +508,9 @@ function main(seams: PoolCheckSeams = {}): number {
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
   const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '';
   const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, doneOnMain, isIdeaOnMain).join(', ') : '';
-  const noteBlock = !done && !p.force && !gate && dep === '' ? progressBlocked(ideaText) : undefined;
+  const bbValue = blockedByValue(ideaText);
+  const freeText = !done && !p.force && !gate && dep === '' && bbValue !== undefined && blockerDeps(ideaText, isIdeaOnMain).length === 0 ? bbValue : undefined;
+  const noteBlock = !done && !p.force && !gate && dep === '' ? freeText ?? progressBlocked(ideaText) : undefined;
   const running = !done && !gate && !dep && !noteBlock && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
   const decideLocked = (): { code: number; busy?: string } => {
     for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
