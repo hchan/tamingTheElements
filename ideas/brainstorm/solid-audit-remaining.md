@@ -61,3 +61,24 @@ Progress (2026-11-28, ideas hygiene): 65118c684 shipped the audit findings. Rema
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: Arena step 3 (arena-sim-feed, L, high risk) and the ranked Hud.ts items.
+
+## Audit 2026-12-01 (solid-audit-remaining, checked on main 1fb53e4b5)
+
+Arena.ts is 490 lines, Hud.ts 259. The Hud list above predates the splits; names differ from the plan.
+
+| Item | Status | Evidence |
+| --- | --- | --- |
+| Arena 1 arena-input | DONE | `scenes/arena-input.ts` (`mountArenaInput`), `arena-input.test.ts` |
+| Arena 2 lazy-views | DONE | `scenes/arena-lazy-views.ts` + test |
+| Arena 3 arena-sim-feed | OPEN (L, high risk) | `Arena.advance()` still holds the fan-out (fx, cleanse, audio, casts, announce, rounds, terrain, poses, ccFeed, ccDr, motion, lines 353-363); needs an Opus plan |
+| Arena 4 arena-draw | DONE | `scenes/arena-draw.ts` + test |
+| Arena 5 playback-controller | DONE | `scenes/arena-playback.ts` + test (`playbackCtl` in Arena) |
+| Hud 1 combo-placer | DONE (as `HudCombo`) | `hud/hud-combo.ts` (310 lines), `combo-anchor.ts` |
+| Hud 2 damage-numbers | DONE (as `HudNumbers`) | `hud/hud-numbers.ts` (121 lines) |
+| Hud 3 life-label-fit | DONE | `hud/life-label-fit.ts`, 9cbdd28d9 |
+| Hud 4 status-chip-view | DONE (as `HudStatusChips`) | `hud/hud-status-chips.ts` (171 lines) |
+| Hud 5 life-bar-renderer | DONE (as `HudBarPainter`) | `hud/hud-bar-painter.ts` (167 lines), `hud/hud-life-row.ts` |
+| Hud 6 portrait-view | DONE (as `HudPortraits`) | `hud/hud-portraits.ts` (205 lines) |
+| Hud 7 meter-view | DONE in effect | `HudLifeRow.drawMeter/meterTexts`, `hud/meter-math.ts`; Hud.ts only orchestrates |
+
+Only Arena step 3 is open; it is excluded from builder slices (high risk, src/core event order). Next action: an Opus max-effort planner for `TickPipeline.consume`, then a Sonnet build. No S or M step remains, so no code was moved.
