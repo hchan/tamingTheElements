@@ -19,7 +19,8 @@ import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-c
 import { liveNoticesText } from './red-superseded';
 import { loadavg } from 'node:os';
 import { depthLine, queueDepth } from './pool-queue-depth';
-import { ledgerPath, unseen, unseenText } from './pc-run-ledger';
+import { ledgerPath, readLedger, unseen, unseenText } from './pc-run-ledger';
+import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
@@ -213,6 +214,18 @@ export function pcRunsText(common: string): string {
   try { return unseenText(unseen(ledgerPath(common))); } catch { return '(unavailable)'; }
 }
 
+/** `== pc channel ==` body: `pc-run OVERDUE ...` lines, or `(on time)`. Main's commit time comes from `git log` on the common dir. */
+export function pcOverdueText(common: string, nowMs: number): string {
+  try {
+    let mainMovedMs: number | undefined;
+    try {
+      const ct = Number(execFileSync('git', ['--git-dir', common, 'log', '-1', '--format=%ct', 'main'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
+      if (Number.isFinite(ct) && ct > 0) mainMovedMs = ct * 1000;
+    } catch { /* main time unknown: gate rule skipped */ }
+    return overdueText({ nowMs, mainMovedMs, runs: readLedger(ledgerPath(common)) }) || '(on time)';
+  } catch { return '(unavailable)'; }
+}
+
 function flakeText(ledgerPath: string): string {
   try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch { return 'no flake data'; }
 }
@@ -225,7 +238,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== pc channel ==\n${pcOverdueText(common, nowMs)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinishedText(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
