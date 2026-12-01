@@ -7,6 +7,9 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, posix } from 'node:path';
 
+const walkMd = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
+
 export const IDEA_FOLDERS = ['brainstorm', 'in-progress', 'done'] as const;
 const STATUS: Record<string, string> = { brainstorm: 'idea', 'in-progress': 'in-progress', done: 'done' };
 
@@ -55,6 +58,12 @@ export function planMove(files: Record<string, string>, slug: string, folder: st
   return { from, to, files: out };
 }
 
+/** Repoint repo-root citations `ideas/<from>` to `ideas/<to>` (docs cite idea files that way; docs-idea-paths test). Fragments after `.md` are kept. */
+export function rewriteDocPaths(text: string, from: string, to: string): string {
+  const esc = `ideas/${from}`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`${esc}(?![A-Za-z0-9._-])`, 'g'), `ideas/${to}`);
+}
+
 /** Suggested repoint for a dangling link: the existing file with the link's basename, as a relative href from `fromFile`. */
 export function suggestRepoint(files: string[], fromFile: string, href: string): string | null {
   const base = posix.basename(href.split(/[#?]/)[0] ?? '');
@@ -76,6 +85,14 @@ if (process.argv[1]?.endsWith('idea-move.ts')) {
     const plan = planMove(files, slug, folder);
     if (plan.from !== plan.to) git('mv', join(ideas, plan.from), join(ideas, plan.to));
     for (const [k, t] of Object.entries(plan.files)) if (t !== files[k === plan.to ? plan.from : k]) writeFileSync(join(ideas, k), t);
+    if (plan.from !== plan.to) {
+      const docs = join(ideas, '..', 'docs');
+      if (existsSync(docs)) for (const f of walkMd(docs)) {
+        const t = readFileSync(f, 'utf8');
+        const n = rewriteDocPaths(t, plan.from, plan.to);
+        if (n !== t) writeFileSync(f, n);
+      }
+    }
     console.log(`${plan.from} -> ${plan.to}`);
   } catch (e) { console.error((e as Error).message); process.exit(2); }
 }
