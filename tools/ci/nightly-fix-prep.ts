@@ -2,6 +2,7 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { loadKnownRed } from './known-red';
+import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
   blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
@@ -66,6 +67,7 @@ function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: strin
 /** Everything before the first fix round. Returns the exit code when the night ends here (nothing to do, dry run, blocked, clean push), else the context for attemptAndVerify. */
 export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: FailureResult[], life: Life): PrepCtx | number {
   const st = readStatus(d.statusDir);
+  if (!dry) for (const i of takeGateReds(d.statusDir, d.now().toISOString())) d.out(`nightly:fix: work item: ${gateRedLine(i)}\n`);
   if (!shouldRun(st) || !st) {
     d.out(`nightly:fix: nothing to do (${st ? `${st.state}, ${String(st.unrecorded.length)} unrecorded` : 'no status'})\n`);
     return 0;
