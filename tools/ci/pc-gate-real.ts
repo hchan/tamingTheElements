@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process';
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CtlError, queueClient, userToken, type AheadClient } from '../gpu-queue/client';
+import { CtlError, queueClient, userToken, type AheadClient, type RawLane } from '../gpu-queue/client';
 import { defaultRemote } from './e2e-route-remote';
 import { remoteAlias } from './redact';
 import { withTimeout } from './pc-gate-fallbacks';
@@ -71,7 +71,7 @@ export interface GateQueue {
 }
 
 /** The real queue: the cpu-short lane through the job server client. poll() never blocks longer than POLL_TIMEOUT_MS. */
-export function realQueue(env: Readonly<Record<string, string | undefined>>, repo: string): GateQueue {
+export function realQueue(env: Readonly<Record<string, string | undefined>>, repo: string, lane: RawLane = 'cpu-short'): GateQueue {
   const alias = remoteAlias(env, repo);
   const sink = { write: (): boolean => true } as unknown as NodeJS.WritableStream;
   let client: AheadClient | undefined;
@@ -82,7 +82,7 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
   };
   return {
     ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await abortAfter(q().caps(), CALL_TIMEOUT_MS)),
-    submit: async (id, dir, priority) => abortAfter(q().submitRaw('cpu-short', id, dir, priority), CALL_TIMEOUT_MS),
+    submit: async (id, dir, priority) => abortAfter(q().submitRaw(lane, id, dir, priority), CALL_TIMEOUT_MS),
     poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
     fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
     cancel: async (rawId) => abortAfter(q().cancelRaw(rawId), CALL_TIMEOUT_MS),

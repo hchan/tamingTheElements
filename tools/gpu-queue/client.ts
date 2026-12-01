@@ -104,7 +104,11 @@ export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?
 }
 
 
-export type RawLane = 'cpu-short' | 'cpu-full';
+export type RawLane = 'cpu-short' | 'cpu-full' | 'cpu-unit';
+/** `cpu-unit` (builder unit gate, own lane so it does not wait behind e2e or pc-gate) needs the server cap `raw-lane-unit`; an older server gets `cpu-short`. */
+export function effectiveLane(lane: RawLane, caps: unknown): RawLane {
+  return lane === 'cpu-unit' && !(Array.isArray(caps) && caps.includes('raw-lane-unit')) ? 'cpu-short' : lane;
+}
 export type QueueClient = {
   caps(): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
@@ -151,14 +155,16 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
     submitRaw: (lane, id, dir, priority = 'normal') =>
       guarded(async () => {
         let more: string[] = [];
-        if (priority === 'high') {
+        let useLane = lane;
+        if (priority === 'high' || lane === 'cpu-unit') {
           const v = await call(c, ['version'], tokenLine(c));
           const caps = v.code === 0 ? parseReply(v)['caps'] : [];
-          if (Array.isArray(caps) && caps.includes('raw-priority')) more = ['--priority', 'high'];
+          if (priority === 'high' && Array.isArray(caps) && caps.includes('raw-priority')) more = ['--priority', 'high'];
+          useLane = effectiveLane(lane, caps);
         }
         const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
         const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));
-        const raw = await call(c, ['submit-raw', '--owner', c.owner, '--lane', lane, ...more, rawName(id)], tokenLine(c), tar.stdout);
+        const raw = await call(c, ['submit-raw', '--owner', c.owner, '--lane', useLane, ...more, rawName(id)], tokenLine(c), tar.stdout);
         const tcode = await tarDone;
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
