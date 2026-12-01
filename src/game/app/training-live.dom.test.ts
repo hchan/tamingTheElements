@@ -108,4 +108,29 @@ describe('training page dummy clip', () => {
       vi.useRealTimers();
     }
   });
+
+  it('a clip recorded before the session has loaded reaches the dummy once it is ready', async () => {
+    vi.useFakeTimers();
+    try {
+      const launches: ArenaLaunch[] = [];
+      const loadClip = vi.spyOn(TrainingDummy.prototype, 'loadClip');
+      const page = mountPage(() => ({ run: (l) => { launches.push(l); }, stop: () => undefined }));
+      // Synchronously after mount: the dynamic import of the session has not resolved, so no match exists yet.
+      expect(launches).toHaveLength(0);
+      click(page, 'clipRecord');
+      document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' }));
+      vi.advanceTimersByTime(100);
+      click(page, 'clipStop');
+      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
+      expect(launches).toHaveLength(0);
+      await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+      expect(status(page)).toMatch(/^Dummy clip: \d+f/);
+      expect(launches[0]?.enemy).toBeInstanceOf(TrainingDummy);
+      expect(loadClip.mock.lastCall?.[0].length).toBeGreaterThan(0);
+      loadClip.mockRestore();
+      page.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
