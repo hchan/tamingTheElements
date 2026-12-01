@@ -61,3 +61,40 @@ describe('verifyFiles', () => {
     expect(r.skips).toContain('nightly-push-status.json: predates the ledger, skipped');
   });
 });
+
+describe('verifyFiles: pc-gate-history.jsonl', () => {
+  const gate = (over: Record<string, unknown> = {}): FoldedRun => run({ kind: 'gate', runId: 'j1', verdict: 'ok', ...over });
+  const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ jobId: 'j1', state: 'pass', sha: SHA_A, updatedAt: LATER, ...over });
+  const history = (d: string, lines: string[]): void => { writeFileSync(join(d, 'pc-gate-history.jsonl'), lines.join('\n') + '\n'); };
+  const only = (d: string, runs: FoldedRun[]): string[] => verifyFiles(d, runs, FROM).mismatches.filter((m) => m.startsWith('pc-gate-history'));
+
+  it('matches when a history row agrees with the ledger', () => {
+    const d = tmp();
+    history(d, [JSON.stringify(row())]);
+    expect(only(d, [gate()])).toEqual([]);
+  });
+
+  it('reports a state mismatch', () => {
+    const d = tmp();
+    history(d, [JSON.stringify(row({ state: 'red' }))]);
+    expect(only(d, [gate()])).toEqual(['pc-gate-history.jsonl: j1 state ledger=pass file=red']);
+  });
+
+  it('reports a sha mismatch when the states agree', () => {
+    const d = tmp();
+    history(d, [JSON.stringify(row({ sha: SHA_B }))]);
+    expect(only(d, [gate()])).toEqual(['pc-gate-history.jsonl: j1 sha ledger=aaaaaaa file=bbbbbbb']);
+  });
+
+  it('reports a history job id that is absent from the ledger', () => {
+    const d = tmp();
+    history(d, [JSON.stringify(row({ jobId: 'j9' }))]);
+    expect(only(d, [gate()])).toEqual(['pc-gate-history.jsonl: j9 row ledger=missing file=present']);
+  });
+
+  it('skips malformed and blank lines and rows older than the ledger', () => {
+    const d = tmp();
+    history(d, ['{"jobId":"j1","sta', '', '42', JSON.stringify(row({ jobId: 'old', updatedAt: '2026-11-01T00:00:00Z' })), JSON.stringify(row())]);
+    expect(only(d, [gate()])).toEqual([]);
+  });
+});
