@@ -393,6 +393,36 @@ class Watchdog(Base):
         ctl.watchdog_tick(1115)
         self.assertIn(["start", "--group", "cpu-short"], self.log())
 
+    def set_group_paused(self, g, paused=True):
+        s = self.pstate()
+        s["groups"].setdefault(g, {})["paused"] = paused
+        self.save_pstate(s)
+
+    def test_cpu_group_paused_without_flag_is_started(self):
+        for g in ("cpu-short", "cpu-full", "cpu-unit"):
+            self.set_group_paused(g)
+        self.assertFalse(ctl.watchdog_tick(1000).get("cpu_paused"))
+        for g in ("cpu-short", "cpu-full", "cpu-unit"):
+            self.assertIn(["start", "--group", g], self.log())
+
+    def test_cpu_group_paused_real_pueue_status_field(self):
+        s = self.pstate()
+        s["groups"]["cpu-short"] = {"status": "Paused"}
+        self.save_pstate(s)
+        ctl.watchdog_tick(1000)
+        self.assertIn(["start", "--group", "cpu-short"], self.log())
+
+    def test_running_cpu_groups_are_not_started(self):
+        ctl.watchdog_tick(1000)
+        self.assertFalse(any(a[:1] == ["start"] and a[2] in ("cpu-short", "cpu-full", "cpu-unit") for a in self.log()))
+
+    def test_cpu_group_paused_under_hold_is_not_started(self):
+        os.environ["TTE_JOBS_FAKE_TEMP"] = "84"
+        self.addCleanup(os.environ.pop, "TTE_JOBS_FAKE_TEMP", None)
+        ctl.watchdog_tick(1000)
+        ctl.watchdog_tick(1001)
+        self.assertFalse(any(a[:1] == ["start"] and a[2] in ("cpu-short", "cpu-full", "cpu-unit") for a in self.log()))
+
     def test_admin_pause_leaves_cpu_lanes(self):
         self.call(["pause"], b"tok adm\n")
         ctl.watchdog_tick(1000)

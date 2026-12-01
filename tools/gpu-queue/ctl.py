@@ -426,6 +426,12 @@ def hold_cpu_if_low(lane=None, st=None):
     save_pause(p)
 
 
+def group_paused(info):
+    """True for a pueue group reported Paused (`status` as pueue prints it; `paused` is the fake's flag)."""
+    info = info or {}
+    return str(info.get("status", "")).lower() == "paused" or bool(info.get("paused"))
+
+
 def watchdog_tick(ts=None):
     """One pass. Thermal: >83 C kill + pause the gpu group (jobs retried); RAM <4 GB for 30 s: pause --wait.
     Resume (`pueue start --group gpu`, never `start <tid>`) only when every reason cleared (<75 C, >6 GB, no admin pause)."""
@@ -461,6 +467,11 @@ def watchdog_tick(ts=None):
         for g in CPU_GROUPS:
             pq("start", "--group", g, check=False)
         p["cpu_paused"] = False
+    elif not cpu_hold and st:
+        # desync: a group paused by anything but our flag (pueued restart restoring pauses, older ctl, crash before save_pause) is never resumed otherwise
+        for g in CPU_GROUPS:
+            if group_paused((st.get("groups") or {}).get(g)):
+                pq("start", "--group", g, check=False)
     was = p.get("paused_by_us", False)
     blocked = bool(p.get("thermal") or p.get("ram") or p.get("admin"))
     if blocked:
