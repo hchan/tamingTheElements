@@ -9,7 +9,7 @@ export function encodeShareText(json: string): string {
   return SHARE_PREFIX + btoa(bin);
 }
 
-export type ShareDecode = { readonly ok: true; readonly json: string } | { readonly ok: false; readonly message: string };
+type ShareDecode = { readonly ok: true; readonly json: string } | { readonly ok: false; readonly message: string };
 
 /**
  * Turns pasted text back into replay JSON. Accepts the share text or a raw .replay.json body; the result still goes

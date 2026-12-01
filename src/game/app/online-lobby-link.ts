@@ -28,7 +28,7 @@ export function clientLobbyLink(c: LobbyClient): LobbyLink {
   };
 }
 
-export interface QuickLobbyOptions {
+interface QuickLobbyOptions {
   /** A fresh, unconnected client. */
   readonly client: () => OnlineClient;
   readonly now: () => number;

@@ -5,7 +5,7 @@ import type { CharacterId } from '@core/index';
  * Pure model, no DOM, no Phaser, no sim state: the screen feeds it events and reads the next state. The swap itself (the
  * AI's side becomes human-driven, `ArcadePick.local`) is the caller's.
  */
-export type JoinInPhase = 'closed' | 'open' | 'picking' | 'joined';
+type JoinInPhase = 'closed' | 'open' | 'picking' | 'joined';
 
 export interface JoinInState {
   readonly phase: JoinInPhase;

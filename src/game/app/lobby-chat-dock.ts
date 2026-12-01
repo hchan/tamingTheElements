@@ -7,7 +7,7 @@ import type { ChatView } from './online-chat-view';
 import type { QuickState } from './online-quick-model';
 
 /** Where the player is after the pick: the match itself or its result. */
-export type LobbyAfterPick = 'pick' | 'playing' | 'ended';
+type LobbyAfterPick = 'pick' | 'playing' | 'ended';
 
 /** Pure: the dock state for a lobby state. Browsing and waiting alone in my own game show no dock. */
 export function lobbyChatState(s: LobbyState, after: LobbyAfterPick = 'pick'): QuickState {

@@ -11,7 +11,7 @@ import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
 
-export const CHAT_TEXT = {
+const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
   reconnecting: 'Reconnecting...',
   away: 'Opponent is away',
