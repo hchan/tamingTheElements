@@ -2,10 +2,30 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { acquireLease, releaseLease } from './lease';
 import type { PcRun } from './pc-run';
 
 export const LEDGER_MAX = 500;
 export const LEDGER_FILE = 'pc-runs.jsonl';
+
+/** Ledger lease: held for one read-modify-write only, so the hard cap is short; a dead holder is reclaimed at once. */
+export const LEDGER_LEASE = 'pc-run-ledger';
+export const LEDGER_LEASE_TTL_MS = 30_000;
+export const LEDGER_WAIT_MS = 10_000;
+
+/** Runs fn under the ledger lease (waits up to waitMs, synchronously; throws when it stays held). Released in finally. */
+export function withLedgerLease<T>(file: string, fn: () => T, waitMs: number = LEDGER_WAIT_MS): T {
+  const dir = join(dirname(file), 'locks');
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const held = acquireLease(dir, LEDGER_LEASE, { ttlHard: LEDGER_LEASE_TTL_MS, heartbeatMs: LEDGER_LEASE_TTL_MS / 3 });
+    if (held) {
+      try { return fn(); } finally { releaseLease(held.lease); }
+    }
+    if (Date.now() >= end) throw new Error(`pc-run-ledger: lease held by another process for over ${String(waitMs)} ms`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+}
 
 export const ledgerPath = (gitCommonDir: string): string => join(gitCommonDir, 'tte-gate', LEDGER_FILE);
 
@@ -31,7 +51,11 @@ export function writeLedger(file: string, rows: readonly PcRun[]): void {
 }
 
 /** Insert or replace by runId (keeps an existing seenAt/briefSlug/resolvedBy the new row lacks); keeps the newest LEDGER_MAX. */
-export function upsert(file: string, run: PcRun): PcRun[] {
+export function upsert(file: string, run: PcRun, waitMs?: number): PcRun[] {
+  return withLedgerLease(file, () => upsertLocked(file, run), waitMs);
+}
+
+function upsertLocked(file: string, run: PcRun): PcRun[] {
   const rows = readLedger(file);
   const i = rows.findIndex((r) => r.runId === run.runId);
   if (i >= 0) {
@@ -51,7 +75,11 @@ export function upsert(file: string, run: PcRun): PcRun[] {
 export const unseen = (file: string): PcRun[] => readLedger(file).filter((r) => !r.seenAt);
 
 /** Sets seenAt on the named runs that lack it; returns how many changed. */
-export function ack(file: string, runIds: readonly string[], at: string): number {
+export function ack(file: string, runIds: readonly string[], at: string, waitMs?: number): number {
+  return withLedgerLease(file, () => ackLocked(file, runIds, at), waitMs);
+}
+
+function ackLocked(file: string, runIds: readonly string[], at: string): number {
   const rows = readLedger(file);
   let n = 0;
   for (const r of rows) {
