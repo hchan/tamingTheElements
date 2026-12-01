@@ -35,11 +35,20 @@ export function unmergedDeps(text: string, doneOnMain: (slug: string) => boolean
   return blockerDeps(text, isIdea).filter((d) => !doneOnMain(d));
 }
 
-/** Why the idea is blocked, or undefined when it is not: `dep-a, dep-b not merged to main`, or the free text when it names no idea. */
+/** Last `## Progress` section's line starting `Blocked:` (after bullet, bold or date): a builder's no-op note; a later Progress section without one clears it. */
+export function progressBlocked(text: string): string | undefined {
+  const secs = [...text.matchAll(/^##\s+Progress\b[^\n]*\n([\s\S]*?)(?=^##\s|(?![\s\S]))/gm)];
+  const last = secs[secs.length - 1]?.[1];
+  const hit = last?.split('\n').find((l) => /^[-*>\s]*(?:\*\*)?(?:\d{4}-\d{2}-\d{2}\s+)?Blocked:/i.test(l));
+  return hit?.trim().replace(/^[-*>\s]+/, '').slice(0, 100);
+}
+
+/** Why the idea is blocked, or undefined when it is not: `dep-a, dep-b not merged to main`, the free text when it names no idea, or a Progress `Blocked:` note. */
 export function blockedByReason(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean = doneOnMain): string | undefined {
   const v = blockedByValue(text);
-  if (v === undefined) return undefined;
+  const note = progressBlocked(text);
+  if (v === undefined) return note;
   if (blockerDeps(text, isIdea).length === 0) return v;
   const open = unmergedDeps(text, doneOnMain, isIdea);
-  return open.length ? `${open.join(', ')} not merged to main` : undefined;
+  return open.length ? `${open.join(', ')} not merged to main` : note;
 }
