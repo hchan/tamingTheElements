@@ -23,6 +23,7 @@ import {
   nextStep, noProgress, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
   weakensTests, type RedmainState, type RedmainStatus,
 } from './redmain-fix-logic';
+import { osLocalMinutes } from './os-local-clock';
 import { acquireRedmain, decide, isKnownFailure, MAX_ROUNDS, redmainEnabled, revertArgvs, revertSubject, type Culprit } from './redmain-state';
 
 export interface RedmainDeps extends Omit<LandDeps, 'run'> {
@@ -31,6 +32,8 @@ export interface RedmainDeps extends Omit<LandDeps, 'run'> {
   lockRoot: string;
   /** Test seam: replaces integrateMain. */
   integrate?: typeof integrateMain;
+  /** OS-clock minutes since local midnight (real deps only); absent in tests, which use `now`. */
+  localMinutes?: () => number;
 }
 export type TickResult = { code: number; state: RedmainState; reason: string };
 
@@ -61,6 +64,7 @@ const nightlyLockHeld = (dir: string, now: Date): boolean => {
 export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
   const startMs = d.now().getTime();
   const now = d.now();
+  const localMinutes = d.localMinutes ? d.localMinutes() : undefined;
   const enabled = redmainEnabled(d.repo);
   const pc = readStored(d.statusDir);
   let rm = readRedmainStatus(d.statusDir);
@@ -77,7 +81,7 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     const prompt = buildRedmainPrompt({ round: rm.rounds + 1, failures: fixable.map((file) => ({ file, error: '(probe output goes here)' })), culprit: null, previous: '' });
     const probes = fixable.map((f) => probeArgv(f)).filter((p) => p !== null).map((p) => [...Object.entries(p.env).map(([k, v]) => `${k}=${v}`), ...p.argv, ...(p.pcOnly ? ['(PC only)'] : [])]);
     for (const l of dryRunLines({
-      enabled, now, nightlyLockHeld: nLock, pc, fenced, decision: fenced.length ? 'needs-human (fenced failures)' : (first ?? 'fix'),
+      enabled, now, localMinutes, nightlyLockHeld: nLock, pc, fenced, decision: fenced.length ? 'needs-human (fenced failures)' : (first ?? 'fix'),
       spentRounds: readSpent(d.statusDir, localDay(now)).rounds, rmRounds: rm.rounds, probes, claudeArgv: redmainClaudeArgv(prompt), prompt, tested,
     })) d.out(`${l}\n`);
     return { code: 0, state: rm.state, reason: 'dry run' };
@@ -93,12 +97,12 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     return { code: 0, state, reason };
   };
   if (!enabled) return quiet(rm.state, 'off (.claude/red-main.on absent)');
-  if (!inFixerWindow(now)) return quiet(rm.state, 'outside the 07:00-22:00 window');
+  if (!inFixerWindow(now, localMinutes)) return quiet(rm.state, 'outside the 07:00-22:00 window');
   const release = acquireRedmain(d.lockRoot, 'redmain:fix');
   if (!release) return { code: 6, state: rm.state, reason: 'another redmain:fix run holds the lock' };
   try {
     const contains = (sha: string | null): boolean => !!sha && !!tested && git(d.repo, 'merge-base', '--is-ancestor', sha, tested).code === 0;
-    const step = nextStep({ enabled, now, pc, rm, landedInTested: contains(rm.landedSha) });
+    const step = nextStep({ enabled, now, localMinutes, pc, rm, landedInTested: contains(rm.landedSha) });
     if (step.reset) rm = { ...EMPTY_REDMAIN, redKey: pc.firstRedSha, tested };
     if (step.failedRound) rm = { ...rm, fixerFailedRounds: rm.fixerFailedRounds + 1, landedSha: null, tested };
     if (step.kind === 'mark-fixed') return save('fixed', step.reason);
@@ -295,7 +299,7 @@ export function realDeps(): RedmainDeps {
       return { code: r.status ?? 1, stdout: r.stdout, stderr: r.stderr };
     }
   };
-  return { env: process.env, repo, statusDir: join(common, 'tte-gate'), lockRoot: lockRootFor(common), now: () => new Date(), run, out: (s) => process.stdout.write(s) };
+  return { env: process.env, repo, statusDir: join(common, 'tte-gate'), lockRoot: lockRootFor(common), now: () => new Date(), localMinutes: () => osLocalMinutes(), run, out: (s) => process.stdout.write(s) };
 }
 
 if (process.argv[1]?.endsWith('redmain-fix.ts')) {

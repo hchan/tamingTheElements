@@ -21,6 +21,7 @@ import { liveNoticesText } from './red-superseded';
 import { loadavg } from 'node:os';
 import { depthLine, queueDepth } from './pool-queue-depth';
 import { ledgerPath, readLedger, unseen, unseenText } from './pc-run-ledger';
+import { osLocalMinutes } from './os-local-clock';
 import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
 
@@ -216,14 +217,14 @@ export function pcRunsText(common: string): string {
 }
 
 /** `== pc channel ==` body: `pc-run OVERDUE ...` lines, or `(on time)`. Main's commit time comes from `git log` on the common dir. */
-export function pcOverdueText(common: string, nowMs: number): string {
+export function pcOverdueText(common: string, nowMs: number, localMinutes: number | undefined = Math.abs(nowMs - Date.now()) < 120_000 ? osLocalMinutes() : undefined): string {
   try {
     let mainMovedMs: number | undefined;
     try {
       const ct = Number(execFileSync('git', ['--git-dir', common, 'log', '-1', '--format=%ct', 'main'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
       if (Number.isFinite(ct) && ct > 0) mainMovedMs = ct * 1000;
     } catch { /* main time unknown: gate rule skipped */ }
-    return overdueText({ nowMs, mainMovedMs, runs: readLedger(ledgerPath(common)) }) || '(on time)';
+    return overdueText({ nowMs, ...(localMinutes === undefined ? {} : { localMinutes }), mainMovedMs, runs: readLedger(ledgerPath(common)) }) || '(on time)';
   } catch { return '(unavailable)'; }
 }
 
