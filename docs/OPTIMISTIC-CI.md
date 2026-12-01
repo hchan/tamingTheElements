@@ -3,7 +3,7 @@
 Diagrams of the whole flow: [PROCESS-FLOW.md](PROCESS-FLOW.md).
 
 Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate hourly and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
-is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
+is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed, so the coordinator tick runs the PC gate (see "Known gaps"). A missed slot is counted by the [SLO](#slo).
 
 The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
@@ -21,9 +21,24 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 | 23:00 | full `pnpm e2e` of the newest PC-gate green sha (at most 6 h old, any number of commits behind main (age is the only limit), an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
 | 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
 
-The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal).
+The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal). An hourly slot that ends with no pass or red verdict is a miss ([SLO](#slo)).
 
 The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant. Quiet window 22:30-07:00: the nightly owns the PC.
+
+## SLO (canonical)
+<a id="slo"></a>
+
+Each stage below has a cadence from the table above and a miss count. `pnpm slo:check` counts the misses and writes `slo-status.json`. One miss is a warn, two is a breach, three is an escalate. A cadence slot that ends with no verdict is a miss. The numbers live in `tools/ci/slo.json`; a test pins this table to that file.
+
+| Stage | Cadence | Served by | Owner | 1 missed | 2 missed | 3 missed | Next command |
+|---|---|---|---|---|---|---|---|
+| gate | Hourly, 07:00-22:30, only if main changed | pc-gate tick (launchd) submits gate:commit on main; a pass or red verdict finished inside the slot serves it | coordinator | warn | breach | escalate | `pnpm pc:gate status` |
+| nightly | 23:00 | nightly e2e submit + collect; must be collected by 07:00, and by day a pending job older than maxRunH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:status` |
+| push | 02:00 | nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed | coordinator | warn | breach | escalate | `pnpm nightly:diagnose` |
+| merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:show` |
+| lanes | Hourly, 07:00-22:30, only if main changed | PC job-server lanes (status unknown until the lane snapshot exists) | coordinator | warn | breach | escalate | `pnpm pc:probe` |
+
+How to ack: after you act on a finding, run `pnpm slo:check --ack <stage> "<what you did>"`. The ack covers the current missed count only. A higher count un-acks it.
 
 ## Switches (one per day, in this order)
 
@@ -130,7 +145,7 @@ runs only the cheap check (the risk lane is information in the merge output; own
 
 ## Fresh coordinator session daily
 
-Start a fresh coordinator session once a day, suggested at 07:00 after the night. A long-lived session pays for compaction summaries that re-inject big skill bodies on every later turn. State lives in files, not in the session, so the new session runs `pnpm coord:tick` and `pnpm coord:show` and resumes from them. Avoid invoking big skills inside the coordinator; delegate them to builder or planner agents.
+Start a fresh coordinator session once a day, suggested at 07:00 after the night. A long-lived session pays for compaction summaries that re-inject big skill bodies on every later turn. State lives in files, not in the session, so the new session runs `pnpm coord:tick` and `pnpm coord:show` and resumes from them. It also runs `pnpm slo:check` and acts on any warn, breach or escalate ([SLO](#slo)). Avoid invoking big skills inside the coordinator; delegate them to builder or planner agents.
 
 ## Known gaps
 
