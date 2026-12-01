@@ -19,6 +19,14 @@ export function shimmerAlpha(tick: number, reduced: boolean): number {
   return SHIMMER_MIN + ((SHIMMER_MAX - SHIMMER_MIN) * tri) / half;
 }
 
+/** Alpha of a translucent hero that is revealed (casting or hit-frozen): steady, also under reduce motion. */
+export const SHIMMER_REVEAL = 0.85;
+
+/** Sprite alpha of a translucent hero: SHIMMER_REVEAL while `revealed`, else the shimmer pulse. */
+export function ghostAlpha(tick: number, reduced: boolean, revealed: boolean): number {
+  return revealed ? SHIMMER_REVEAL : shimmerAlpha(tick, reduced);
+}
+
 /** Additive flash strength `age` ticks after the translucent flag dropped: peak at 0, fading linearly to 0 by SHIMMER_FLASH_TICKS (and 0 for a negative age). */
 export function shimmerEndFlash(age: number): number {
   if (age < 0 || age >= SHIMMER_FLASH_TICKS) return 0;
