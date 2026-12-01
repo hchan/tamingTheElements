@@ -669,7 +669,7 @@ class RawJobs(Base):
         self.set_status(o2["tid"], {"Done": {"result": "Success"}})
         self.call(["status"])
         self.assertEqual(self.meta("j1")["state"], "done")
-        self.assertEqual((self.meta("j2")["state"], self.meta("j2")["reason"]), ("failed", "task ended without a result"))
+        self.assertEqual((self.meta("j2")["state"], self.meta("j2")["reason"]), ("lost", "task ended without a result"))
 
     def test_gc_removes_offload_dir(self):
         self.raw()

@@ -250,7 +250,7 @@ def reconcile(st=None):
             if m["state"] == "cancelling":
                 m["state"] = "cancelled"
             else:
-                m.update(state="failed", reason="task ended without a result")
+                m.update(state="lost", reason="task ended without a result")
             write_meta(m)
     return st
 
