@@ -21,6 +21,8 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 | 23:00 | full `pnpm e2e` of the newest PC-gate green sha (at most 24 h old, at most 60 commits behind main, an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
 | 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
 
+The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal).
+
 The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant. Quiet window 22:30-07:00: the nightly owns the PC.
 
 ## Switches (one per day, in this order)

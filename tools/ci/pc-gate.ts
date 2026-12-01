@@ -21,7 +21,7 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { isFirstRedResubmit, priorityFor } from './pc-priority';
+import { priorityFor } from './pc-priority';
 import { behindMainNote, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
@@ -238,7 +238,8 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   return out;
 }
 
-async function submitJob(d: Deps, s: StoredStatus, sha: string, decided?: 'high'): Promise<StoredStatus> {
+/** Every hourly pc-gate submission is queued `--priority high` (server: ahead of routine builder gate jobs in cpu-short, behind running jobs and jobs queued 30 min+). Only pc-gate passes this; builder jobs go through priorityFor without it. */
+async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high'): Promise<StoredStatus> {
   const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
@@ -252,7 +253,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string, decided?: 'high'
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
-    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: decided === 'high' || isFirstRedResubmit(s), env: d.env }));
+    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: true, env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
