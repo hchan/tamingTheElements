@@ -95,6 +95,7 @@
     "nightly:claude-check": "tsx tools/ci/nightly-claude-check.ts",
     "nightly:fix": "tsx tools/ci/nightly-fix.ts run",
     "nightly:push": "tsx tools/ci/nightly-push-dry.ts",
+    "nightly:sim": "tsx tools/ci/nightly-sim.ts",
     "nightly:collect-and-fix": "tsx tools/ci/nightly-fix.ts collect-and-fix",
     "always5:metrics": "tsx tools/ci/always5-metrics.ts",
     "nightly:install": "tsx tools/ci/nightly-install.ts",
