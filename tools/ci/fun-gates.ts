@@ -95,9 +95,8 @@ export const gatesPass = (runs: readonly GateRun[]): boolean => runs.every((r) =
 
 export function parseTeamSizes(s: string): (1 | 2 | 3)[] {
   return s.split(',').map((x) => {
-    const n = Number(x);
-    if (n !== 1 && n !== 2 && n !== 3) throw new Error(`bad team size: ${x}`);
-    return n;
+    if (!/^[123]$/.test(x)) throw new Error(`--team-sizes: bad team size ${JSON.stringify(x)} (usage: comma-separated list of 1, 2 or 3, e.g. 1,2)`);
+    return Number(x) as 1 | 2 | 3;
   });
 }
 
