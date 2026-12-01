@@ -4,7 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PUSH_EXEMPT_RED_CLASSES, pcGateRedBlockers } from '../../tools/ci/nightly-pc-gate';
-import { NIGHTLY_WT_REL, pushCleanNight, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
+import { NIGHTLY_WT_REL, gateRedNote, pushCleanNight, readPushStatus, type PushDeps } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 import { LEDGER_FILE, upsert } from '../../tools/ci/pc-run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
@@ -87,5 +87,23 @@ describe('nightly push and open PC gate reds', () => {
     expect(PUSH_EXEMPT_RED_CLASSES).toContain('flaky');
     expect(pcGateRedBlockers([row('t', 'red')], 't', () => false, new Set(['t']))).toEqual([]);
     expect(pcGateRedBlockers([row('t', 'red')], 't', () => false, new Set(['u']))).toHaveLength(1);
+  });
+
+  it('a flaky PC red still pushes and the status carries a not-blocking note', () => {
+    const t = commit('tested.txt');
+    mkdirSync(statusDir, { recursive: true });
+    writeFileSync(join(statusDir, 'pc-gate-status.json'), JSON.stringify({ state: 'red', sha: t, redClass: { verdict: 'flaky' } }));
+    pushCleanNight(deps(), night(t), START.getTime());
+    expect(originMain()).toBe(t);
+    expect(readPushStatus(statusDir)?.gateNote).toBe(`PC gate red class flaky, frozen at ${t.slice(0, 7)}: not blocking`);
+  });
+
+  it('gateRedNote: flaky and out-of-range reds are noted, a blocking or absent red is not', () => {
+    const anc = (a: string, b: string): boolean => a === 'old' && b === 'origin/main';
+    expect(gateRedNote({ state: 'red', sha: 'abcdef123', redClass: { verdict: 'flaky' } }, 't', anc)).toBe('PC gate red class flaky, frozen at abcdef1: not blocking');
+    expect(gateRedNote({ state: 'red', sha: 'old', redClass: { verdict: 'real' } }, 't', anc)).toBe('PC gate red class real, frozen at old, out of push range: not blocking');
+    expect(gateRedNote({ state: 'red', sha: 't', redClass: { verdict: 'real' } }, 't', anc)).toBeUndefined();
+    expect(gateRedNote({ state: 'pass', sha: 't' }, 't', anc)).toBeUndefined();
+    expect(gateRedNote(undefined, 't', anc)).toBeUndefined();
   });
 });

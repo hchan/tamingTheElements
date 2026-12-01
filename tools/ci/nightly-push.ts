@@ -18,7 +18,7 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
-import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
+import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, PUSH_EXEMPT_RED_CLASSES, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
 import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
@@ -100,6 +100,21 @@ export interface PushStatus {
   readonly reason?: string;
   /** What the PC gate says about the pushed sha (note only: never changes a push decision). */
   readonly pcGate?: PcGateNote;
+  /** One line when a PC gate red exists but did not block (flaky or outside the push range): red class, frozen sha, "not blocking". */
+  readonly gateNote?: string;
+}
+
+/**
+ * Note for a PC gate red that does not block the push (flaky class, or its sha outside the push range: not a descendant of origin/main
+ * up to `tested`). Undefined when the gate is not red or the red blocks. Note only; never changes a push decision. Pure given `isAncestor`.
+ */
+export function gateRedNote(pc: { state?: string | null; sha?: string | null; redClass?: { verdict?: string } | null } | undefined, tested: string, isAncestor: (a: string, b: string) => boolean): string | undefined {
+  if (!pc || pc.state !== 'red' || typeof pc.sha !== 'string' || pc.sha === '') return undefined;
+  const cls = typeof pc.redClass?.verdict === 'string' ? pc.redClass.verdict : 'unclassed';
+  const sha = pc.sha.slice(0, 7);
+  if (PUSH_EXEMPT_RED_CLASSES.includes(cls)) return `PC gate red class ${cls}, frozen at ${sha}: not blocking`;
+  const inRange = tested !== '' && (pc.sha === tested || isAncestor(pc.sha, tested)) && !isAncestor(pc.sha, 'origin/main');
+  return inRange ? undefined : `PC gate red class ${cls}, frozen at ${sha}, out of push range: not blocking`;
 }
 
 /** The one-line reason for a push status: `pushed`, else the blockers joined, newlines flattened, capped; never empty. Pure. */
@@ -260,11 +275,12 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let gateTail: string[] = [];
   let mac: MacVerdict = 'unknown';
   let pcGate: PcGateNote | undefined;
+  let gateNote: string | undefined;
   // Computed once (before the push, never after it); pcGateNote never throws, so the status write after a real push is safe.
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     for (const l of describePush(s)) d.out(`${l}\n`);
@@ -314,6 +330,9 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   // D2: an open, non-flaky PC gate red in the push range blocks the push (ledger, not freeze.on). The ledger is advisory: unreadable = no block.
   if (tested !== '' && first.length === 0) {
     try { first.push(...pcGateRedBlockers(readLedger(join(d.statusDir, LEDGER_FILE)), tested, ancestor, exemptRedShas(d.statusDir))); } catch { /* no ledger, no block */ }
+  }
+  if (first.length === 0) {
+    try { gateNote = gateRedNote(readPcGateFile(d.statusDir) as Parameters<typeof gateRedNote>[0], tested, ancestor); } catch { /* note only */ }
   }
   if (first.length) return finish(false, first);
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached before gate:commit; nothing pushed']);
