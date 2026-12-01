@@ -64,6 +64,15 @@ describe('gamepad bindings section', () => {
     );
   });
 
+  it('switching capture to a second action restores the first button', () => {
+    btn('pad-primary').click();
+    btn('pad-pause').click();
+    expect(btn('pad-primary').textContent).toBe('A');
+    expect(btn('pad-primary').classList.contains('keyCapturing')).toBe(false);
+    expect(btn('pad-pause').textContent).toBe('Press a button...');
+    expect(btn('pad-pause').classList.contains('keyCapturing')).toBe(true);
+  });
+
   it('captures the next pad button, announces it, persists and refocuses', () => {
     btn('pad-primary').click();
     expect(btn('pad-primary').textContent).toBe('Press a button...');
