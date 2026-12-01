@@ -53,7 +53,7 @@ case "$bp" in ''|*[!0-9]*) ;; *)
   fi
   rm -f "$root/tte-battery-said-$sid" 2>/dev/null;;
 esac
-n=0
+n=0; np=0
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
@@ -65,9 +65,9 @@ for d in "$root"/*/"$sid"/tasks; do
     lt=$(readlink "$f" 2>/dev/null); case "$lt" in /*|"") ;; *) lt="$(dirname "$f")/$lt";; esac; mf="${lt%.jsonl}.meta.json"
     if [ -n "$lt" ] && [ -f "$mf" ]; then
       t=$(sed -n 's/.*"agentType" *: *"\([^"]*\)".*/\1/p' "$mf" 2>/dev/null | head -n 1)
-      case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) continue;; esac
+      case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) np=$((np+1)); continue;; esac
       # A general-purpose agent is a builder only when it has its own worktree (read-only planners and scouts have none).
-      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null; then continue; fi
+      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null; then np=$((np+1)); continue; fi
     fi
     n=$((n+1))
   done
@@ -117,8 +117,9 @@ if [ "$n" -lt "$target" ]; then
     [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
     if [ -n "$qm" ] && [ "$qm" -lt "$want" ]; then want=$qm; dnote="$dnote Queue at cap: launch at most $qm."; fi
   fi
+  pnote=""; [ "$np" -gt 0 ] && pnote=" ($np planners excluded)"
   {
-    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count). Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
+    echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count)$pnote. Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
     if [ "$s" -ge 3 ]; then
