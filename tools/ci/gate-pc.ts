@@ -15,6 +15,7 @@ import { NOT_RUN_RCS } from './pc-gate-logic';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
+import { EXIT_GATE_DIRTY_TREE, dirtyTreeLine, readTreeFacts, sameAsMainLine } from './gate-dirty-tree';
 
 type Env = Readonly<Record<string, string | undefined>>;
 /** gate:fast jobs use their own lane (server cap raw-lane-unit; older servers get cpu-short) so e2e or pc-gate in cpu-short/cpu-full never holds them. */
@@ -56,6 +57,8 @@ export interface PcDeps {
   onPcUsable?: () => void;
   /** Mid-wait verdict (gate-pc-down.ts): a down PC ends the wait with the not-run code instead of waiting PC_WAIT_MS. */
   down?: () => Promise<{ code: number; line: string } | undefined>;
+  /** Uncommitted watched paths and whether HEAD equals main on a non-main branch (read once, before submit). */
+  tree?: () => { dirty: readonly string[]; sameAsMain: boolean };
 }
 
 /** After a failed PC job: fetch the log and say so when the cause is infrastructure (best effort, never changes the verdict). */
@@ -97,6 +100,12 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
     d.out(`gate not run on the PC (${why}); no Mac fallback, pass --mac to run it on the Mac\n`);
     return pcNotRunExit(rc);
   };
+  const tree = d.tree?.();
+  if (tree && tree.dirty.length > 0) {
+    d.out(`${dirtyTreeLine(d.sha)}\n`);
+    return EXIT_GATE_DIRTY_TREE;
+  }
+  if (tree?.sameAsMain) d.out(`${sameAsMainLine(d.sha)}\n`);
   try {
     if (!(await d.queue.ready())) return fall('PC or job server not usable');
     d.onPcUsable?.();
@@ -148,6 +157,7 @@ export function realPcDeps(repo: string, env: Env = process.env): PcDeps {
   return {
     queue: realQueue(env, repo, UNIT_LANE), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
+    tree: () => readTreeFacts(repo),
     beforeWait: () => { releaseCpuSlotFromEnv(env); },
     onPcUsable: () => { releaseCpuSlotFromEnv(env); },
     down: () => { const dd = realDownDeps(repo, env); return dd ? checkPcDown(dd) : Promise.resolve(undefined); },
