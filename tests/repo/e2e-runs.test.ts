@@ -1,0 +1,45 @@
+import { describe, expect, it } from 'vitest';
+import { runsFrom, tableText } from '../../tools/ci/e2e-runs';
+
+const sha = (c: string): string => c.repeat(40);
+const row = (o: Record<string, unknown>): string => JSON.stringify({ schema: 1, state: 'pass', sha: sha('a'), rawId: '', startedAt: '2026-11-28T06:00:00.000Z', finishedAt: '2026-11-28T07:00:00.000Z', ranOn: 'pc', failed: [], flaky: [], unrecorded: [], ...o });
+const now = new Date('2026-12-01T12:00:00.000Z');
+
+const lines = [
+  row({ state: 'pass', sha: sha('a'), startedAt: '2026-11-28T06:00:00.000Z' }),
+  'not json {',
+  row({ state: 'red', sha: sha('b'), startedAt: '2026-11-29T06:00:00.000Z', finishedAt: '2026-11-29T07:30:00.000Z', failed: [{}, {}], flaky: [{}], unrecorded: [{}], ranOn: '' }),
+  row({ state: 'not-run', sha: sha('c'), startedAt: '2026-11-30T06:00:00.000Z', finishedAt: '', reason: 'precheck failed' }),
+  row({ state: 'not-run', sha: sha('d'), startedAt: '2026-12-01T06:00:00.000Z', finishedAt: '2026-12-01T06:05:00.000Z', reason: 'newest reason' }),
+];
+
+describe('e2e-runs', () => {
+  it('skips corrupt lines and orders newest first', () => {
+    const r = runsFrom(lines, now);
+    expect(r.runs.map((x) => x.sha)).toEqual(['ddddddd', 'ccccccc', 'bbbbbbb', 'aaaaaaa']);
+  });
+  it('limits with n', () => {
+    expect(runsFrom(lines, now, 2).runs).toHaveLength(2);
+  });
+  it('counts, machine, duration and unknowns', () => {
+    const b = runsFrom(lines, now).runs[2];
+    expect([b?.failed, b?.flaky, b?.unrecorded, b?.machine, b?.durationSec]).toEqual([2, 1, 1, '?', 5400]);
+    expect(runsFrom(lines, now).runs[1]?.durationSec).toBeNull();
+    expect(runsFrom(lines, now).runs[0]?.behind).toBeNull();
+  });
+  it('counts consecutive non-pass nights and reports the newest not-run reason', () => {
+    const r = runsFrom(lines, now);
+    expect(r.consecutiveNonPass).toBe(3);
+    expect(r.newestNotRunReason).toBe('newest reason');
+    expect(r.newestAgeH).toBe(6);
+    expect(tableText(r)).toContain('newest not-run reason: newest reason');
+    expect(tableText(r)).toContain('consecutive non-pass nights: 3');
+  });
+  it('uses ctx for subject, behind and pc green; later rawId line replaces earlier', () => {
+    const l = [row({ state: 'submitted', rawId: 'x', finishedAt: '' }), row({ state: 'pass', rawId: 'x' })];
+    const r = runsFrom(l, now, 24, { subject: () => 'subj', behind: () => 4, pcGreens: new Set([sha('a')]) });
+    expect(r.runs).toHaveLength(1);
+    expect(r.runs[0]).toMatchObject({ state: 'pass', subject: 'subj', behind: 4, pcGreen: true });
+    expect(r.consecutiveNonPass).toBe(0);
+  });
+});

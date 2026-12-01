@@ -27,6 +27,7 @@
     "push:main": "tsx tools/ci/push-main.ts",
     "pc:gate": "tsx tools/ci/pc-gate.ts",
     "pc:greens": "tsx tools/ci/pc-greens.ts",
+    "e2e:runs": "tsx tools/ci/e2e-runs.ts",
     "fallbacks:report": "tsx tools/ci/fallback-log.ts",
     "fallbacks:selftest": "tsx tools/ci/fallbacks-selftest.ts",
     "worktree:prune": "tsx tools/dev/worktree-prune.ts",
