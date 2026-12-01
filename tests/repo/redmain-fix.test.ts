@@ -122,6 +122,14 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(calls.some((c) => c.includes('push'))).toBe(false);
     expect(ran('worktree add -B redmain-fix/')).toBe(true);
   });
+  it('uses the injected OS local clock (+60 min vs Node) for the 22:00 stop', () => {
+    // Node says 20:50 (70 min left) but the OS says 21:50 (10 min left): too close to start a round.
+    const d = deps(20);
+    d.now = () => at(20, 50);
+    d.localMinutes = () => 21 * 60 + 50;
+    expect(runTick(d, { dryRun: false }).state).toBe('stopped');
+    expect(calls.some((c) => c[0] === 'claude')).toBe(false);
+  });
   it('a forbidden edit, an added skip or a moved HEAD never lands', () => {
     diff = { names: 'tools/ci/known-red.json\0', text: '' };
     expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');

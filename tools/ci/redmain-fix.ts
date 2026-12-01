@@ -15,6 +15,7 @@ import {
   canStartRound, capTimeout, childFailed, claudeEnv, localDay, noPushEnv, parseNulList, PREFLIGHT_ARGS, preflightBlocker, ROUND_TIMEOUT_MS, scrub, RERUN_TIMEOUT_MS, GATE_TIMEOUT_MS,
 } from './nightly-fix-logic';
 import { lockDead, parseLockPid } from './nightly-lock';
+import { osOffsetMin } from './pc-gate-logic';
 import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
 import { bisectRedMain } from './redmain-bisect';
@@ -50,12 +51,15 @@ export function writeRedmainStatus(dir: string, s: RedmainStatus): void {
   writeFileSync(tmp, `${JSON.stringify(s, null, 2)}\n`);
   renameSync(tmp, join(dir, STATUS_NAME));
 }
+/** OS-minus-Node local shift from the injected OS local minutes (0 when none is injected). */
+const offsetOf = (localMinutes: number | undefined, now: Date): number => (localMinutes === undefined ? 0 : osOffsetMin(localMinutes, now));
+const offNow = (d: RedmainDeps): number => offsetOf(d.localMinutes?.(), d.now());
 const EXIT: Record<RedmainState, number> = { idle: 0, fixing: 0, landed: 0, verified: 0, fixed: 0, flaky: 0, 'needs-human': 10, 'not-run': 11, stopped: 11 };
-const nightlyLockHeld = (dir: string, now: Date): boolean => {
+const nightlyLockHeld = (dir: string, now: Date, localOffsetMin = 0): boolean => {
   try {
     const path = lockPath(dir);
     const startedMs = statSync(path).mtimeMs;
-    return !lockDead({ startedMs, nowMs: now.getTime(), pid: parseLockPid(readFileSync(path, 'utf8')) });
+    return !lockDead({ startedMs, nowMs: now.getTime(), pid: parseLockPid(readFileSync(path, 'utf8')), localOffsetMin });
   } catch {
     return false;
   }
@@ -65,6 +69,7 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
   const startMs = d.now().getTime();
   const now = d.now();
   const localMinutes = d.localMinutes ? d.localMinutes() : undefined;
+  const off = offsetOf(localMinutes, now);
   const enabled = redmainEnabled(d.repo);
   const pc = readStored(d.statusDir);
   let rm = readRedmainStatus(d.statusDir);
@@ -72,7 +77,7 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
   const git = (cwd: string, ...a: string[]): { code: number; stdout: string; stderr: string } => d.run('git', ['--no-optional-locks', ...a], cwd, d.env);
   const unknown = pc.failed.filter((f) => !isKnownFailure(known, f));
   const { fixable, fenced } = splitFailures(unknown);
-  const nLock = nightlyLockHeld(d.statusDir, now);
+  const nLock = nightlyLockHeld(d.statusDir, now, off);
   const wt = join(d.repo, FIX_WT);
   const tested = pc.sha ?? '';
 
@@ -82,7 +87,7 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     const probes = fixable.map((f) => probeArgv(f)).filter((p) => p !== null).map((p) => [...Object.entries(p.env).map(([k, v]) => `${k}=${v}`), ...p.argv, ...(p.pcOnly ? ['(PC only)'] : [])]);
     for (const l of dryRunLines({
       enabled, now, localMinutes, nightlyLockHeld: nLock, pc, fenced, decision: fenced.length ? 'needs-human (fenced failures)' : (first ?? 'fix'),
-      spentRounds: readSpent(d.statusDir, localDay(now)).rounds, rmRounds: rm.rounds, probes, claudeArgv: redmainClaudeArgv(prompt), prompt, tested,
+      spentRounds: readSpent(d.statusDir, localDay(now, off)).rounds, rmRounds: rm.rounds, probes, claudeArgv: redmainClaudeArgv(prompt), prompt, tested,
     })) d.out(`${l}\n`);
     return { code: 0, state: rm.state, reason: 'dry run' };
   }
@@ -108,7 +113,7 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     if (step.kind === 'mark-fixed') return save('fixed', step.reason);
     if (step.kind === 'sticky') return { code: 10, state: 'needs-human', reason: step.reason };
     if (step.kind !== 'decide') return quiet(rm.state, step.reason);
-    if (nightlyLockHeld(d.statusDir, now)) return quiet(rm.state, 'nightly-fix lock held');
+    if (nightlyLockHeld(d.statusDir, now, off)) return quiet(rm.state, 'nightly-fix lock held');
     if (rm.state === 'verified' && rm.branch) return landVerified(d, { rm, T: git(d.repo, 'rev-parse', tested).stdout.trim(), fixable, startMs, wt, git, save, step: step.reason });
     rm = { ...rm, redKey: pc.firstRedSha, tested };
     if (unknown.length === 0) return quiet('idle', 'every failure is a known red');
@@ -132,9 +137,9 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
       return save('needs-human', `revert proposed: ${decision.reason}`);
     }
     if (decision.action !== 'fix') return decision.action === 'needs-human' ? save('needs-human', decision.reason) : quiet(rm.state, decision.reason);
-    const stop = spendStop(readSpent(d.statusDir, localDay(now)), rm.rounds);
+    const stop = spendStop(readSpent(d.statusDir, localDay(now, off)), rm.rounds);
     if (stop) return save(rm.rounds >= MAX_ROUNDS ? 'needs-human' : 'stopped', stop);
-    if (!canStartRound(startMs, now)) return save('stopped', 'too close to 22:00 to start a round');
+    if (!canStartRound(startMs, now, off)) return save('stopped', 'too close to 22:00 to start a round');
     // Same auth preflight as the nightly fix job: fail once with a clear blocker before a round is counted or a worktree made.
     const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), 120_000);
     const blocker = preflightBlocker(pf);
@@ -191,8 +196,8 @@ function fixRound(d: RedmainDeps, c: RoundCtx): TickResult {
   const round = c.rm.rounds + 1;
   const branch = fixBranch(T);
   // Count the round (and the day's spend) BEFORE claude runs: worst-case accounting.
-  const spent = readSpent(d.statusDir, localDay(d.now()));
-  writeSpent(d.statusDir, localDay(d.now()), spent.rounds + 1);
+  const spent = readSpent(d.statusDir, localDay(d.now(), offNow(d)));
+  writeSpent(d.statusDir, localDay(d.now(), offNow(d)), spent.rounds + 1);
   let rm = { ...c.rm, rounds: round, branch };
   const fin = (state: RedmainState, reason: string, patch: Partial<RedmainStatus> = {}): TickResult => {
     if (state !== 'landed') git(wt, 'reset', '--hard', '--quiet', T);
@@ -204,7 +209,7 @@ function fixRound(d: RedmainDeps, c: RoundCtx): TickResult {
   const probe = (f: string): { code: number; tail: string } => {
     const p = probeArgv(f);
     if (!p) return { code: 1, tail: '' };
-    const x = d.run(p.argv[0] ?? '', p.argv.slice(1), wt, { ...env, ...p.env }, capTimeout(RERUN_TIMEOUT_MS, c.startMs, d.now()));
+    const x = d.run(p.argv[0] ?? '', p.argv.slice(1), wt, { ...env, ...p.env }, capTimeout(RERUN_TIMEOUT_MS, c.startMs, d.now(), offNow(d)));
     return { code: x.code, tail: `${x.stdout}\n${x.stderr}`.split('\n').filter((l) => l.trim()).slice(-40).join('\n') };
   };
   const before = fixable.map((f) => ({ file: f, ...probe(f) }));
@@ -215,7 +220,7 @@ function fixRound(d: RedmainDeps, c: RoundCtx): TickResult {
     culprit: culprit ? { sha: culprit.sha, subject: culprit.subject, paths: culprit.paths, diff: cdiff } : null,
   });
   const argv = redmainClaudeArgv(prompt);
-  const cr = d.run(argv[0] ?? 'claude', argv.slice(1), wt, claudeEnv(d.env), capTimeout(ROUND_TIMEOUT_MS, c.startMs, d.now()));
+  const cr = d.run(argv[0] ?? 'claude', argv.slice(1), wt, claudeEnv(d.env), capTimeout(ROUND_TIMEOUT_MS, c.startMs, d.now(), offNow(d)));
   if (childFailed(cr)) return fin('stopped', `claude exited ${String(cr.code)}${cr.signal ? ` (${cr.signal})` : ''}${cr.timedOut ? ' (timeout)' : ''}`);
   const headMoved = git(wt, 'rev-parse', 'HEAD').stdout.trim() !== T;
   git(wt, 'add', '-A');
@@ -274,7 +279,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
     const gate = d.run('corepack', ['pnpm', 'gate:fast'], wt, env, GATE_TIMEOUT_MS);
     if (gate.code !== 0) return x.fin('fixing', `gate:fast red on the merge: ${lines(`${gate.stdout}\n${gate.stderr}`).slice(-3).join(' | ')}`, { fixerFailedRounds: c.rm.fixerFailedRounds + 1 });
     if (git(d.repo, 'rev-parse', 'refs/heads/main').stdout.trim() !== O) continue; // main moved while gating: rebuild M
-    const r = (d.integrate ?? integrateMain)(d, M, T, localDay(d.now()), c.startMs);
+    const r = (d.integrate ?? integrateMain)(d, M, T, localDay(d.now(), offNow(d)), c.startMs);
     if (r.how === 'refused') return c.save(attempts + 1 >= MAX_LAND_ATTEMPTS ? 'needs-human' : 'verified', `integrateMain refused: ${r.refusals[0] ?? 'unknown'}`, { rounds: c.rm.rounds + (x.F ? 0 : 1), branch: x.branch, landAttempts: attempts + 1 });
     if (r.postFailures.length) return x.fin('needs-human', `landed but post-checks failed: ${r.postFailures.join('; ')}`, { landedSha: r.main });
     git(wt, 'checkout', '-q', '--detach', M);

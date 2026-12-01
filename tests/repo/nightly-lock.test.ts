@@ -47,6 +47,14 @@ describe('nightly-lock pure helpers', () => {
     expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive })).toBe(true);
   });
 
+  it('the hard stop follows the injected OS offset (+60 min vs Node)', () => {
+    // Node-local 05:00 is OS 06:00: the OS 07:00 stop is Node 06:00, not Node 07:00.
+    const s = at(5).getTime();
+    const stop = at(6).getTime();
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS - 1, pid: 7, isAlive: alive, localOffsetMin: 60 })).toBe(false);
+    expect(lockDead({ startedMs: s, nowMs: stop + LOCK_DEAD_MARGIN_MS, pid: 7, isAlive: alive, localOffsetMin: 60 })).toBe(true);
+  });
+
   it('a daytime run has its 22:00 stop', () => {
     const s = at(11).getTime();
     const stop = at(22).getTime();
