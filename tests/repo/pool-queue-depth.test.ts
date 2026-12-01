@@ -32,7 +32,7 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(showCoord(common, 1)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 0 \(cap 4\)/);
     expect(depthLine(3, 1.25)).toBe('load1 1.3, cpu-slot queue depth 3 (cap 4)');
   });
-  it('Stop hook message names the queue depth and caps the launch at the cap', () => {
+  it('Stop hook is silent at the cap (the queue is at its cap, no launch demand)', () => {
     const out = tmp();
     mkdirSync(join(out, 'proj', 's1', 'tasks'), { recursive: true });
     const locks = tmp();
@@ -42,9 +42,8 @@ describe('cpu-slot queue depth in refill decisions', () => {
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: out, TTE_LOCK_ROOT: tmp(), TTE_AGENT_OUTPUT_ROOT: out,TTE_POOL_LOAD1: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '9', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: locks, TTE_HANDOFF_DIR: out },
       encoding: 'utf8',
     });
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain(`cpu-slot queue depth ${String(QUEUE_DEPTH_CAP)}`);
-    expect(r.stderr).toContain('Launch 1 builders');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
   });
 });
 
