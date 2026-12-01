@@ -43,3 +43,13 @@ export function blockedByReason(text: string, doneOnMain: (slug: string) => bool
   const open = unmergedDeps(text, doneOnMain, isIdea);
   return open.length ? `${open.join(', ')} not merged to main` : undefined;
 }
+
+/** Claim refusal text, or '' when the claim may go on: any free-text word in `blocked-by` (mixed with slugs too) refuses; else unmerged dep slugs refuse. */
+export function claimBlockMessage(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean = doneOnMain): string {
+  const v = blockedByValue(text);
+  if (v === undefined) return '';
+  const free = tokens(v).filter((t) => !SLUG.test(t));
+  if (free.length > 0) return `blocked-by free text (${free.join(', ')}) is not an idea slug`;
+  const open = unmergedDeps(text, doneOnMain, isIdea);
+  return open.length ? `blocked-by ${open.join(', ')} not merged to main` : '';
+}

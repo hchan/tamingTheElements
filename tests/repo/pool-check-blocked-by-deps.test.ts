@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { blockedByReason, blockerSlugs, unmergedDeps } from '../../tools/ci/pool-check-deps';
+import { blockedByReason, blockerSlugs, claimBlockMessage, unmergedDeps } from '../../tools/ci/pool-check-deps';
 
 const idea = (bb: string): string => `---\nstatus: idea\nblocked-by: ${bb}\n---\n# x`;
 const doneSet = new Set(['merged-dep', 'archon-luminance-tour-view', 'mvc-assists-and-tag']);
@@ -27,6 +27,13 @@ describe('pool:check blocked-by dependencies (pure)', () => {
     expect(unmergedDeps(idea('art-director approval; giant-heroes-size-for-speed (related, sim)'), done, isIdea)).toEqual(['giant-heroes-size-for-speed']);
     expect(blockedByReason(idea('archon-luminance-tour-view, no sim claim while night NOT PUSHED'), done, isIdea)).toBeUndefined();
     expect(blockedByReason(idea('owner design call'), done, isIdea)).toBe('owner design call');
+  });
+  it('claims refuse any free-text word, mixed with slugs included', () => {
+    expect(claimBlockMessage(idea('owner'), done, isIdea)).toContain('free text (owner)');
+    expect(claimBlockMessage(idea('merged-dep, owner approval'), done, isIdea)).toContain('free text (owner, approval)');
+    expect(claimBlockMessage(idea('hot-dot-abilities'), done, isIdea)).toBe('blocked-by hot-dot-abilities not merged to main');
+    expect(claimBlockMessage(idea('merged-dep (note)'), done, isIdea)).toBe('');
+    expect(claimBlockMessage(idea('none'), done, isIdea)).toBe('');
   });
 });
 
@@ -70,5 +77,12 @@ describe('pool:check blocked-by dependencies (CLI in a temp repo)', () => {
     expect(a.status).toBe(0);
     expect(claims()).toHaveLength(1);
 
+    for (const [slug, bb] of [['free-text', 'owner'], ['mixed-text', 'dep-a, owner approval'], ['mixed-text-2', 'owner; dep-a']] as const) {
+      put(`ideas/brainstorm/${slug}.md`, idea(bb));
+      const r = run([slug, '--claim', '--no-wait']);
+      expect(r.status, slug).toBe(20);
+      expect(r.stdout, slug).toContain('free text');
+    }
+    expect(claims()).toHaveLength(1);
   }, 60_000);
 });
