@@ -458,7 +458,3 @@ corepack pnpm gpu:status                                      # job server queue
 - **`pending` forever:** the PC job may be gone. Run `pnpm nightly:collect`; if it records `not-run` with 93, treat the night as lost and resubmit with `pnpm nightly:submit`.
 
 **After a red night.** Every failure is fixed or recorded in `tools/ci/known-red.json` (with an `ideas/` file) before the next push; the full push rule, the single re-run and the `pnpm e2e:flake` stress run are in "Pushing after a full run" above. A `not-run` or stale night is not a verdict: re-run it, do not treat it as green.
-
-## `pool:check --claim` and `blocked-by` (exit 20)
-
-A claim is refused with exit 20 when the idea's front-matter `blocked-by` names an idea not yet in `ideas/done/` on main, or contains any free-text word that is not an idea slug (`owner`, `backend`, `design approval`). Mixed values (a slug plus free text) are refused too, even when the slug is done. `none`, empty and parenthesised notes do not block. `--next` is unchanged (`claimBlockMessage` in `tools/ci/pool-check-deps.ts`; test `tests/repo/pool-check-blocked-by-deps.test.ts`).

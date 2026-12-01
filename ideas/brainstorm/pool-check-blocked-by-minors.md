@@ -1,5 +1,5 @@
 ---
-status: done
+status: idea
 size: S
 sim: no
 added: 2026-11-30

@@ -103,6 +103,25 @@ describe('stop-agent-pool hook', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain('~0 of 1');
   });
+  it('names how many planners and reviewers it excluded from the builder count', () => {
+    const root = makeRoot([]);
+    const tasks = join(root, 'proj', 's1', 'tasks');
+    mkdirSync(tasks, { recursive: true });
+    const add = (id: string, meta: object) => {
+      const jsonl = join(root, `agent-${id}.jsonl`);
+      writeFileSync(jsonl, 'x');
+      writeFileSync(join(root, `agent-${id}.meta.json`), JSON.stringify(meta));
+      symlinkSync(jsonl, join(tasks, `a${id}.output`));
+    };
+    const one = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+    expect(one.stderr).not.toContain('excluded');
+    add('p1', { agentType: 'small-planner' });
+    add('p2', { agentType: 'code-reviewer' });
+    add('p3', { agentType: 'general-purpose', spawnedWithWorktree: false });
+    const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: '1' });
+    expect(r.stderr).toContain('~0 of 1');
+    expect(r.stderr).toContain('(3 planners excluded)');
+  });
   it('a non-numeric TTE_POOL_MAX_BLOCKS falls back to 4', () => {
     const root = makeRoot([]);
     const active = '{"session_id":"s1","stop_hook_active":true}';
