@@ -3,6 +3,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRouted as runRoutedPolicy, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
+import type { PcView } from '../../tools/ci/pc-decide';
 import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
 
 /** These tests cover the Mac fallback path; the router default is `wait` (owner 2026-11-30), so they ask for `mac` unless a test sets its own policy. */
@@ -36,6 +37,20 @@ describe('runPc against the fake ssh', () => {
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
       expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane\) -> exit 0$/);
+    });
+
+    it('explicit spec files (<= 150 tests) stay in the short lane even when it is busy and the full lane idle', async () => {
+      const spill: PcView = { state: 'up', lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
+      const err = sink();
+      await runRouted(P('run', '--', 'tests/e2e/idle-motif.spec.ts'), { TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody, sink(), err), fakeIo([spill]));
+      expect(ranOn(err)).toMatch(/short lane/);
+    });
+
+    it('a run without spec files may still spill a busy short lane to an idle full lane', async () => {
+      const spill: PcView = { state: 'up', lanes: { short: 'busy', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
+      const err = sink();
+      await runRouted(P('run'), { TTE_E2E_VIA_QUEUE: '0' }, root, deps(okBody, sink(), err), fakeIo([spill]));
+      expect(ranOn(err)).toMatch(/full lane/);
     });
 
     it('never the Mac after PC exit 1 (failing tests are a result)', async () => {
