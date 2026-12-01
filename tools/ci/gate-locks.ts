@@ -3,8 +3,9 @@
  * primitives in browser-slot.ts: atomic mkdir, owner.json, stale pid reclaimed. Adds a per-lock max age (the
  * browser-slot default is 4 h) so callers can pick e.g. 30 min for the merge lock.
  */
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { type Lease, acquireLease, releaseLease } from './lease';
 import { type Clock, type Owner, isStale, pidAlive, readOwner, release } from './browser-slot';
 
 export interface GateLockOptions {
@@ -13,6 +14,8 @@ export interface GateLockOptions {
   /** Lock age after which a live owner is still considered stale. Default 30 min. */
   maxAgeMs?: number;
   clock?: Clock;
+  /** Receives lease reclaim decisions (reason strings). */
+  log?: (line: string) => void;
 }
 
 export const DEFAULT_MAX_AGE_MS = 30 * 60_000;
@@ -56,28 +59,62 @@ function reclaimStale(dir: string, clock: Clock, maxAgeMs: number): void {
   }
 }
 
-/** Takes the named lock. False when a live, not-too-old owner holds it. Reclaims dead-pid and over-age locks atomically. */
+/** Leases this process holds, by lease file, so release uses the token-checked path. */
+const held = new Map<string, Lease>();
+const leaseFileOf = (root: string, name: string): string => join(root, `${name}.lease`);
+
+/**
+ * Takes the named lock. False when a live, not-too-old owner holds it. Mutual exclusion is a lease file
+ * (`<root>/<name>.lease`, lease.ts) whose deadline is owner.startedAt + maxAge and whose liveness check is the clock's
+ * pid check. The `<name>.lock/owner.json` directory stays as the Owner-compatible mirror that callers read (cpu-slot,
+ * merge-queue-pure, redmain-state, gate-fast-dedupe, coord-state); a legacy dir without a lease still blocks until
+ * stale and is reclaimed atomically.
+ */
 export function acquireLock(opts: GateLockOptions, name: string, owner: Owner): boolean {
   const clock = opts.clock ?? realClock;
   const maxAgeMs = opts.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
   const dir = lockPath(opts.root, name);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      mkdirSync(dir);
-      writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
-      return true;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (!staleNow(dir, clock, maxAgeMs)) return false;
-      reclaimStale(dir, clock, maxAgeMs);
-    }
+  if (existsSync(dir)) {
+    if (!staleNow(dir, clock, maxAgeMs)) return false;
+    reclaimStale(dir, clock, maxAgeMs);
+    if (existsSync(dir)) return false; // a fresh lock slipped in; it stands
   }
-  return false;
+  const got = acquireLease(opts.root, name, {
+    ttlHard: Math.max(1, owner.startedAt + maxAgeMs - clock.now()),
+    heartbeatMs: maxAgeMs, // the deadline always trips first; callers never heartbeat
+    now: () => clock.now(),
+    pid: owner.pid,
+    pidAlive: (pid) => clock.isAlive(pid),
+    log: opts.log,
+  });
+  if (!got) return false;
+  try {
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
+  } catch (e) {
+    releaseLease(got.lease);
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  }
+  held.set(leaseFileOf(opts.root, name), got.lease);
+  return true;
 }
 
 /** Releases the named lock when `pid` (default this process) owns it. */
 export function releaseLock(opts: GateLockOptions, name: string, pid: number = process.pid): void {
-  release(lockPath(opts.root, name), pid);
+  const dir = lockPath(opts.root, name);
+  if (readOwner(dir)?.pid !== pid) return;
+  release(dir, pid);
+  const file = leaseFileOf(opts.root, name);
+  const mine = held.get(file);
+  held.delete(file);
+  if (mine) {
+    releaseLease(mine);
+    return;
+  }
+  try { // lease taken by another process: remove it only when it names this pid
+    if ((JSON.parse(readFileSync(file, 'utf8')) as { pid?: number }).pid === pid) unlinkSync(file);
+  } catch { /* no lease (legacy dir) or already gone */ }
 }
 
 export function makeOwner(cmd: string, now: number = Date.now()): Owner {

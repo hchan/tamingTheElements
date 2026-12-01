@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -76,6 +76,29 @@ describe('gate-locks', () => {
     mkdirSync(lockPath(root, 'x'));
     expect(acquireLock({ root }, 'x', makeOwner('t'))).toBe(false);
     writeFileSync(join(root, 'unrelated'), '');
+  });
+
+  it('is backed by a lease file that blocks while the dir mirror is absent, and is removed on release', () => {
+    const opts = { root, clock: clockAt(T0) };
+    expect(acquireLock(opts, 'lz', owner(111))).toBe(true);
+    const leaseFile = join(root, 'lz.lease');
+    expect(JSON.parse(readFileSync(leaseFile, 'utf8')) as { pid: number }).toMatchObject({ pid: 111, name: 'lz' });
+    rmSync(lockPath(root, 'lz'), { recursive: true }); // mirror gone, lease still live
+    expect(acquireLock(opts, 'lz', owner(222))).toBe(false);
+    mkdirSync(lockPath(root, 'lz'));
+    writeFileSync(join(lockPath(root, 'lz'), 'owner.json'), JSON.stringify(owner(111)));
+    releaseLock(opts, 'lz', 111);
+    expect(existsSync(leaseFile)).toBe(false);
+    expect(acquireLock(opts, 'lz', owner(222))).toBe(true);
+  });
+
+  it('logs the lease reclaim of a dead holder', () => {
+    const lines: string[] = [];
+    const opts = { root, clock: clockAt(T0, (pid) => pid !== 111), log: (l: string) => lines.push(l) };
+    expect(acquireLock({ root, clock: clockAt(T0) }, 'lg', owner(111))).toBe(true);
+    rmSync(lockPath(root, 'lg'), { recursive: true });
+    expect(acquireLock(opts, 'lg', owner(222))).toBe(true);
+    expect(lines.join('\n')).toContain('pid 111 is dead');
   });
 
   it('works with the real clock and this process as owner', () => {
