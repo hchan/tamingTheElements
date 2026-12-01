@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -45,5 +45,19 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(`cpu-slot queue depth ${String(QUEUE_DEPTH_CAP)}`);
     expect(r.stderr).toContain('Launch 1 builders');
+  });
+});
+
+describe('Stop hook queue-depth spawn', () => {
+  it('is bounded by an alarm so a hung tsx cannot stall the hook', () => {
+    const hook = readFileSync(resolve(__dirname, '../../.claude/hooks/stop-agent-pool.sh'), 'utf8');
+    const line = hook.split('\n').find((l) => l.includes('pool-queue-depth.ts --want')) ?? '';
+    expect(line).toMatch(/perl -e 'alarm \d+; exec @ARGV'/);
+  });
+  it('the alarm wrapper kills a hanging command', () => {
+    const t0 = Date.now();
+    const r = spawnSync('perl', ['-e', 'alarm 1; exec @ARGV', 'sleep', '30']);
+    expect(r.status === 0).toBe(false);
+    expect(Date.now() - t0).toBeLessThan(10000);
   });
 });
