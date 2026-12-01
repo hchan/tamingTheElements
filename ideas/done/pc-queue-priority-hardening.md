@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 ---
 # PC queue priority: hardening (review minors)
 
@@ -9,3 +9,5 @@ From review of pc-queue-red-retry-high-priority:
 - Wire the nightly fix loop to set `TTE_PC_PRIORITY=high` for its spec reruns.
 
 Test: extend tools/gpu-queue/test_ctl.py (concurrent submit) and tests/repo/pc-gate-priority.test.ts.
+
+Resolved on main before this WP: queue_lock in ctl.py (1edcccd6e, test_jumps_hold_the_queue_lock_and_do_not_overlap), isFirstRedResubmit (a586bedc0, tests/repo/pc-priority.test.ts), pcRetryEnv in the fix loop (368f8ee80, tests/repo/nightly-fix-pc-priority.test.ts). No code change needed.
