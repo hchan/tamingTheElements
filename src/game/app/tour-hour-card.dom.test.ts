@@ -7,7 +7,7 @@ import { TOUR_KEY } from './tour-store';
 import { serializeRun, startRun } from './tour-model';
 import { tourScreen } from './tour';
 
-// Mirrors tests/e2e/tour-hour.spec.ts (archon-luminance-tour-view) without a browser.
+// Replaces the retired tour-hour browser spec (archon-luminance-tour-view) without a browser.
 const [A, B, C] = ARCADE_RACES;
 if (!A || !B || !C) throw new Error('need three arcade races');
 const TEAM = [A, B, C] as const;

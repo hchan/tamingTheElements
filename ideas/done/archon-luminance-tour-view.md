@@ -13,7 +13,7 @@ tints, reduced motion respected, real-game screenshots of two stops. Decide from
 ## Findings (2026-11-28)
 
 Shipped the view: `src/game/app/tour-hour.ts` (eight hours three apart, the Void is an Eclipse), an Hour fact on the stage card, a static
-`--hourTint` inset glow on `#tourStage` (no motion, so reduced motion needs nothing), `tests/e2e/tour-hour.spec.ts` (long gate: visual).
+`--hourTint` inset glow on `#tourStage` (no motion, so reduced motion needs nothing), `the tour-hour e2e spec` (long gate: visual).
 Screenshots of stage 1 (Dawn) and stage 7 (Midnight): `.scratch/tour-hour/stage-1.png`, `stage-7.png` in the build worktree.
 The glow is subtle: the opaque stage panel hides most of it; mainly the title bar and card edge shift hue. The hint line carries it.
 Sim slot: not justified by this view alone; only if the owner wants the hour to change numbers (see archon-luminance-sim-slot).
