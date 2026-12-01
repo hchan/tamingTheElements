@@ -43,13 +43,7 @@ test.describe('reduce motion follows the OS by default', () => {
     await expect(page.getByLabel('Reduce motion')).not.toBeChecked();
   });
 
-  test('leaving the box as the OS default stores nothing', async ({ page }) => {
-    await page.goto(START);
-    await goToHash(page, '#settings');
-    await saveSettings(page);
-    expect('reduceMotion' in (await storedSave(page))).toBe(false);
-    expect(await page.evaluate<string>(REDUCE)).toBe('true');
-  });
+  // "Leaving the box as the OS default stores nothing" and the checkbox defaults: src/ui/screens/settings-os-prefs.dom.test.ts.
 });
 
 test.describe('reduce motion opt-in without an OS preference', () => {

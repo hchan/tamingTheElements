@@ -39,12 +39,12 @@ for (const [w, h, max] of [
   });
 }
 
-test('Help: Back to top from the Controls section focuses the title, which is in view', async ({ page }) => {
+// Back to top focusing the help title is asserted in src/ui/screens/help.dom.test.ts; the in-view scroll needs a real layout, so this keeps it.
+test('Help: Back to top from the Controls section scrolls the title into view', async ({ page }) => {
   await page.goto('/?seed=7#help');
   await waitForRoute(page, '#help');
   await page.locator('nav.helpJump').getByRole('button', { name: 'Controls', exact: true }).click();
   await page.locator('section.helpControls button.helpTop').click();
-  await expect.poll(() => page.evaluate(`document.activeElement && document.activeElement.id`), { message: 'Top button moves focus to the help title' }).toBe('helpTitle');
   await expect.poll(() => page.evaluate(`document.getElementById('helpTitle').getBoundingClientRect().top`), { message: 'help title is scrolled into view' }).toBeGreaterThanOrEqual(0);
 });
 
