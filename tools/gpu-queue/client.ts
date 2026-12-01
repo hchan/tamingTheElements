@@ -11,6 +11,8 @@ import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
 /** Smallest accepted TTE_JOBS_POLL_MS; anything lower would busy-loop against the PC. */
 export const POLL_MS_FLOOR = 100;
 export const POLL_MS_DEFAULT = 2000;
+/** Poll interval while a job is still queued (nothing to stream yet), unless TTE_JOBS_POLL_MS is set. */
+export const POLL_MS_QUEUED = 10_000;
 export const pollMsOf = (env: Record<string, string | undefined>): number => {
   const raw = env['TTE_JOBS_POLL_MS'];
   if (raw === undefined || !/^\d+$/.test(raw)) return POLL_MS_DEFAULT;
@@ -128,7 +130,8 @@ export type QueueClient = {
   caps(): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
   submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority): Promise<string>;
-  waitRaw(rawId: string): Promise<number>;
+  /** Single-flight per job id: a repeat call joins the one poll loop; it stops once every caller's `signal` has aborted (that caller rejects). */
+  waitRaw(rawId: string, signal?: AbortSignal): Promise<number>;
   fetchRaw(rawId: string, dest: string): Promise<void>;
   cancelRaw(rawId: string): Promise<void>;
 };
@@ -155,6 +158,55 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
   const rawName = (id: string): string => {
     if (!ID_RE.test(id)) throw new UsageError(`bad job id ${id}`);
     return id;
+  };
+  const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+  const pollLoop = (rawId: string, sub: { live: number }): Promise<number> =>
+    guarded(async () => {
+      const poll = pollMsOf(env);
+      const queuedPoll = env['TTE_JOBS_POLL_MS'] === undefined ? POLL_MS_QUEUED : poll;
+      let offset = 0;
+      let fails = 0;
+      while (sub.live > 0) {
+        let r: Reply;
+        try {
+          r = await ask(c, ['log', rawName(rawId), '--offset', String(offset)]);
+          fails = 0;
+        } catch (e) {
+          if (!(e instanceof CtlError) || e.code !== EXIT.unreachable || ++fails > 10) throw e;
+          await sleep(poll);
+          continue;
+        }
+        const text = String(r['text'] ?? '');
+        if (text) c.out.write(text);
+        offset = Number(r['offset'] ?? offset);
+        const state = String(r['state']);
+        if (FINAL.has(state)) return finalExit(state, r['rc']);
+        await sleep(state === 'queued' ? queuedPoll : poll);
+      }
+      throw new CtlError('wait aborted', 130);
+    });
+  const waits = new Map<string, { live: number; p: Promise<number> }>();
+  const joinWait = (rawId: string, signal?: AbortSignal): Promise<number> => {
+    let sub = waits.get(rawId);
+    if (!sub) {
+      const created = { live: 1, p: Promise.resolve(0) }; // the creating caller
+      sub = created;
+      created.p = pollLoop(rawId, created).finally(() => {
+        if (waits.get(rawId) === created) waits.delete(rawId);
+      });
+      waits.set(rawId, created);
+    } else sub.live++;
+    const mine = sub;
+    if (!signal) return mine.p;
+    return new Promise<number>((res, rej) => {
+      const onAbort = (): void => {
+        mine.live--;
+        rej(new CtlError('wait aborted', 130));
+      };
+      if (signal.aborted) return onAbort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      mine.p.then(res, rej).finally(() => signal.removeEventListener('abort', onAbort));
+    });
   };
   return {
     async caps() {
@@ -186,31 +238,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);
         return String(parseReply(raw)['id']);
       }),
-    waitRaw: (rawId) =>
-      guarded(async () => {
-        const poll = pollMsOf(env);
-        let offset = 0;
-        let fails = 0;
-        for (;;) {
-          let r: Reply;
-          try {
-            r = await ask(c, ['log', rawName(rawId), '--offset', String(offset)]);
-            fails = 0;
-          } catch (e) {
-            if (!(e instanceof CtlError) || e.code !== EXIT.unreachable || ++fails > 10) throw e;
-            await new Promise((res) => setTimeout(res, poll));
-            continue;
-          }
-          const text = String(r['text'] ?? '');
-          if (text) c.out.write(text);
-          offset = Number(r['offset'] ?? offset);
-          const state = String(r['state']);
-          if (FINAL.has(state)) {
-            return finalExit(state, r['rc']);
-          }
-          await new Promise((res) => setTimeout(res, poll));
-        }
-      }),
+    waitRaw: (rawId, signal) => joinWait(rawId, signal),
     fetchRaw: (rawId, dest) =>
       guarded(async () => {
         mkdirSync(dest, { recursive: true });

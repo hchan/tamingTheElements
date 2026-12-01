@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { queueClient, type Env, type QueueClient } from '../../tools/gpu-queue/client';
 import { CtlError, ownerId, parseArgs, run, UsageError } from '../../tools/gpu-queue/jobs';
 
@@ -358,5 +358,37 @@ describe('raw-job queue client', () => {
     await expect(q.submitRaw('cpu-full', 'r7', jobDir('exit 0\n'))).rejects.toMatchObject({ code: 94 });
     expect(await q.caps()).toBe(false);
     expect(err.text()).not.toContain(process.env['TTE_REMOTE'] as string);
+  });
+
+  it('waitRaw is single-flight per job id: 5 calls over 3 queued ticks make at most 3 log calls', async () => {
+    await setup();
+    const env: Env = { ...process.env };
+    delete env['TTE_JOBS_POLL_MS']; // the default cadence: 10 s while queued
+    const q = queueClient({ alias: process.env['TTE_REMOTE'] as string, distro: 'Ubuntu', ssh: FAKE_SSH }, env, process.cwd(), { write: () => true } as never);
+    await q.submitRaw('cpu-full', 'x', jobDir('exit 0\n')); // never run: stays queued
+    const realSetTimeout = setTimeout;
+    const logCalls = (): number => readFileSync(join(root, 'ssh.log'), 'utf8').split('\n').filter((l) => / log raw-x /.test(` ${l} `)).length;
+    const settle = async (n: number): Promise<void> => {
+      for (let i = 0; i < 200 && logCalls() < n; i++) await new Promise((r) => realSetTimeout(r, 20));
+      await new Promise((r) => realSetTimeout(r, 400)); // let the call finish and the next sleep register
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    try {
+      const ac = new AbortController();
+      const waits = [1, 2, 3, 4, 5].map(() => q.waitRaw('raw-x', ac.signal).catch((e: unknown) => e));
+      await settle(1);
+      for (const n of [2, 3]) {
+        await vi.advanceTimersByTimeAsync(10_000);
+        await settle(n);
+      }
+      expect(logCalls()).toBe(3); // today 15 (5 callers x 3 ticks)
+      ac.abort();
+      for (const e of await Promise.all(waits)) expect(e).toMatchObject({ code: 130 });
+      await vi.advanceTimersByTimeAsync(30_000);
+      await new Promise((r) => realSetTimeout(r, 200));
+      expect(logCalls()).toBe(3); // the loop stopped after the abort
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
