@@ -5,6 +5,7 @@
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import type { PcRun } from './pc-run';
 import { redact } from './redact';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
@@ -69,6 +70,26 @@ export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new
   mkdirSync(brainstormDir, { recursive: true });
   writeFileSync(file, body);
   return file;
+}
+
+/** Brief text for one red PcRun: runId, failing file:line, log path (relative to the tte-gate dir) and suspect range. */
+export function runBriefText(r: PcRun): string {
+  const files = r.failing.length > 0 ? r.failing.map((f) => `- ${f}`).join('\n') : '- (none parsed; read the log)';
+  const range = r.suspect.from ? `${r.suspect.from.slice(0, 7)}..${r.suspect.to.slice(0, 7)} (\`git log --oneline ${r.suspect.from.slice(0, 7)}..${r.suspect.to.slice(0, 7)}\`, ${String(r.suspect.count)} commits)` : `up to ${r.suspect.to.slice(0, 7)} (no last green sha)`;
+  return redact(`Brief (S): fix the red ${r.kind} run ${r.runId} at ${r.sha.slice(0, 7)} (exit ${String(r.code)}${r.stage ? `, stage ${r.stage}` : ''}).\nFailing (file:line):\n${files}\nLog: ${r.logPath ?? '(none recorded)'} (in the tte-gate directory)\nSuspect range: ${range}\nAcceptance: merge the fix, re-run the same failing specs plus gate:commit on merged main (cap 3 rounds).\n`);
+}
+
+const slugOf = (runId: string): string => `red-run-${runId.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)}`;
+
+/** Write ideas/brainstorm/red-run-<runId>.md once per runId. Returns the slug to store as `briefSlug`, or null (not red, already briefed, file exists). */
+export function writeRunBrief(r: PcRun, brainstormDir: string, today: Date = new Date()): string | null {
+  if (r.verdict !== 'red' || r.briefSlug) return null;
+  const slug = slugOf(r.runId);
+  const file = join(brainstormDir, `${slug}.md`);
+  if (existsSync(file)) return null;
+  mkdirSync(brainstormDir, { recursive: true });
+  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
+  return slug;
 }
 
 if (process.argv[1]?.endsWith('red-notices.ts')) {
