@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { priorityFor, specPath } from '../../tools/ci/pc-priority';
+import { isFirstRedResubmit, priorityFor, specPath } from '../../tools/ci/pc-priority';
+
+describe('isFirstRedResubmit (gateWasRed narrowed)', () => {
+  const base = { state: 'red', redSince: 1, firstRedSha: 'a', sha: 'a' };
+  it('is true for the first resubmit after a red', () => {
+    expect(isFirstRedResubmit(base)).toBe(true);
+  });
+  it('is false once main stays red on a later sha, or when not red', () => {
+    expect(isFirstRedResubmit({ ...base, sha: 'b' })).toBe(false);
+    expect(isFirstRedResubmit({ ...base, state: 'pending' })).toBe(false);
+    expect(isFirstRedResubmit({ ...base, redSince: null, firstRedSha: null })).toBe(false);
+  });
+});
 
 const red = ['tests/e2e/responsive.spec.ts', 'tests/e2e/picker-bar.spec.ts:87'];
 

@@ -22,7 +22,7 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { priorityFor } from './pc-priority';
+import { isFirstRedResubmit, priorityFor } from './pc-priority';
 import { behindMainNote, EMPTY_HOURLY, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, hourlyDecide, hourlyFinished, hourlySubmitted, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type HourlyStatus, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { hourlyFastBase } from './gate-pure';
 import { redact } from './redact';
@@ -217,7 +217,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredS
   mkdirSync(jobDir, { recursive: true });
   try {
     d.prepare(sha, id, jobDir);
-    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: s.redSince !== null, env: d.env }));
+    const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: isFirstRedResubmit(s), env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
