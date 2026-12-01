@@ -12,6 +12,10 @@ export const specPath = (a: string): string | undefined => /^(.*\.spec\.ts)(?::\
  * High when the spec list is non-empty and every spec is a recorded red (known-red e2e entry or owed rerun), or when the
  * caller forces it (`TTE_PC_PRIORITY=high`, the fix loops) or a gate re-runs after a red (`gateWasRed`). `TTE_PC_PRIORITY=normal` wins over all.
  */
+export function isFirstRedResubmit(s: { state: string | null; redSince: number | null; firstRedSha: string | null; sha: string | null }): boolean {
+  return s.state === 'red' && s.redSince !== null && s.firstRedSha !== null && s.sha === s.firstRedSha;
+}
+
 export function priorityFor(o: { args?: readonly string[]; red?: readonly string[]; gateWasRed?: boolean; env?: Record<string, string | undefined> }): Priority {
   const forced = o.env?.['TTE_PC_PRIORITY'];
   if (forced === 'normal') return 'normal';
