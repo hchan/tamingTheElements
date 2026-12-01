@@ -32,4 +32,10 @@ describe('OPTIMISTIC-CI cadence section', () => {
   it('no longer says the PC gate runs every 30 minutes', () => {
     expect(doc).not.toMatch(/every\s+30\s+minutes|~30 min/);
   });
+
+  it('TESTING.md links the cadence anchor and does not restate a 30 min gate', () => {
+    const testing = readFileSync('docs/TESTING.md', 'utf8');
+    expect(testing).toContain('OPTIMISTIC-CI.md#cadence');
+    expect(testing).not.toMatch(/every\s+(~|about )?30\s+min/);
+  });
 });
