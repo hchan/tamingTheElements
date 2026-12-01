@@ -35,7 +35,8 @@ export type PcGateStatus = {
 };
 export type NightlyState = 'pending' | 'idle';
 export type Decision =
-  | { action: 'run'; reason: string; risk?: 'risky' | 'safe' }
+  /** `priority: 'high'` marks a re-gate after main moved past an open red (idea pc-gate-regate-after-fix). */
+  | { action: 'run'; reason: string; risk?: 'risky' | 'safe'; priority?: 'high' }
   | { action: 'collect'; reason: string }
   /** `superseded`: the sha is no longer main; the IO shell polls first and cancels only a job still queued (or past the 60 min limit). */
   | { action: 'cancel-stale'; reason: string; superseded?: boolean }
@@ -83,6 +84,9 @@ export type DecideInput = {
   changedPaths?: readonly string[];
 };
 
+/** An open red: a red streak is recorded (it persists through not-runs and unreachable). */
+export const hasOpenRed = (s: PcGateStatus): boolean => s.redSince !== null && s.firstRedSha !== null;
+
 /** Order matters: opt-in, window, nightly, pending (collect / stale), unchanged sha, then run. */
 export function decide(i: DecideInput): Decision {
   if (!i.optIn) return { action: 'skip', reason: 'opt-out: .claude/pc-gate.on absent' };
@@ -98,6 +102,11 @@ export function decide(i: DecideInput): Decision {
   if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
   if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
   if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
+  // Open red and main moved past the last tested sha: re-gate now at high priority, once per new main sha (the unchanged-sha skip above), ignoring the hourly gap.
+  if (hasOpenRed(status) && status.sha !== i.mainSha) {
+    const reRisk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
+    return { action: 'run', reason: 're-gate: main moved past an open red', priority: 'high', ...(reRisk ? { risk: reRisk } : {}) };
+  }
   const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable';
   if (!gapBypass && status.lastSubmitAt != null && nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
   const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
