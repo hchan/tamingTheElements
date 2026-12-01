@@ -46,7 +46,7 @@ export interface ProbeOpts {
   /** Overall limit for all tries (default PROBE_TOTAL_MS 45 000; 60 000 with frames); the detail script has its own detailMs on top. */
   timeoutMs?: number;
   tries?: number;
-  /** Limit of the optional detail script (default PROBE_DETAIL_MS). */
+  /** Limit of the optional detail script (default detailBudgetMs()). */
   detailMs?: number;
   /** Pause between tries (tests inject an instant one); default setTimeout. */
   sleep?: (ms: number) => Promise<void>;
@@ -56,8 +56,18 @@ export interface ProbeOpts {
 export const PROBE_TRIES = 3;
 export const PROBE_TRY_MS = 15_000;
 export const PROBE_TOTAL_MS = 45_000;
-/** Budget of the optional detail script; its failure never makes the verdict down. */
-export const PROBE_DETAIL_MS = 20_000;
+/**
+ * Budget of the optional detail script; its failure never makes the verdict down. Measured 2026-12-01: `gpu:status` (the same job-server call)
+ * took about 12 s at PC load 60 while the old 20 s limit still gave "detail unavailable" (the script adds a bash start, lane locks and a disk read),
+ * so 40 s. Override with `TTE_PC_PROBE_DETAIL_MS` (see `detailBudgetMs`).
+ */
+export const PROBE_DETAIL_MS = 40_000;
+
+/** The detail budget: `TTE_PC_PROBE_DETAIL_MS` when it is a positive number, else PROBE_DETAIL_MS. */
+export function detailBudgetMs(env: NodeJS.ProcessEnv = process.env): number {
+  const n = Number(env['TTE_PC_PROBE_DETAIL_MS']);
+  return Number.isFinite(n) && n > 0 ? n : PROBE_DETAIL_MS;
+}
 /** Start offsets of the tries from the first try. sshd MaxStartups drops connections instantly under load, so retries are spaced (3 s, 8 s), well inside PROBE_TOTAL_MS. */
 export const PROBE_BACKOFF_MS: readonly number[] = [0, 3000, 8000];
 /** A cached `down` is trusted only this long, whatever the up TTL: one failed probe never poisons the cache. */
@@ -269,7 +279,7 @@ export async function probe(remote: Remote, opts: ProbeOpts = {}): Promise<Probe
     }
     return { ...parseProbe('', failed(res) ? res.code : 1, Date.now()), key, tries: used, phase: 'reach', ...(err ? { err } : {}) };
   }
-  const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? 45_000 : PROBE_DETAIL_MS));
+  const d = await once(remote, ['bash', '-s', ...(frames ? ['frames'] : [])], probeScript(), opts.detailMs ?? (frames ? Math.max(45_000, detailBudgetMs()) : detailBudgetMs()));
   const parsed = failed(d) || d.code !== 0 ? undefined : parseProbe(d.stdout, d.code, Date.now());
   if (parsed && parsed.state !== 'down') return { ...parsed, key, tries: used, phase: 'detail' };
   // Reachable but unmeasured: usually an overloaded PC. Conservative (same view as the router's queue-busy case), so the
