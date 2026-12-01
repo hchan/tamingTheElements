@@ -12,6 +12,7 @@ import { releaseCpuSlotFromEnv } from './cpu-slot-release';
 import { newId } from './e2e-route-remote';
 import { realPrepare, realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
+import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
 
@@ -19,6 +20,8 @@ type Env = Readonly<Record<string, string | undefined>>;
 export const PC_WAIT_MS = 60 * 60_000;
 /** Gap between PC status polls: one ssh at a time, none before this has elapsed (was a tight loop, about 3 ssh/s). */
 export const PC_POLL_MS = 10_000;
+/** Mid-wait PC-down check: at most this often (the check reads a cached probe, a fresh ssh probe only on a cache miss). */
+export const PC_DOWN_CHECK_MS = 30_000;
 
 /** Pure switch: `--pc` or env `1` always; env `auto` only above the core count. Default off. */
 export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number, remoteConfigured = false): boolean {
@@ -47,6 +50,10 @@ export interface PcDeps {
   sleep?: (ms: number) => Promise<void>;
   /** Called once after the job is submitted, before the wait: gate:fast releases its cpu-slot here (local CPU work is done). */
   beforeWait?: () => void;
+  /** Called once the PC is known usable (before prepare/submit): no Mac fallback follows, so gate:fast frees its cpu-slot here. */
+  onPcUsable?: () => void;
+  /** Mid-wait verdict (gate-pc-down.ts): a down PC ends the wait with the not-run code instead of waiting PC_WAIT_MS. */
+  down?: () => Promise<{ code: number; line: string } | undefined>;
 }
 
 /** After a failed PC job: fetch the log and say so when the cause is infrastructure (best effort, never changes the verdict). */
@@ -90,6 +97,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
   };
   try {
     if (!(await d.queue.ready())) return fall('PC or job server not usable');
+    d.onPcUsable?.();
     const id = d.newId();
     const jobDir = join(d.dir, 'gate-pc', id, 'job');
     mkdirSync(jobDir, { recursive: true });
@@ -105,6 +113,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
     const now = d.now ?? Date.now;
     const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
     const t0 = now();
+    let lastDown = t0;
     for (;;) {
       const rc = await d.queue.poll(rawId);
       if (rc !== undefined) {
@@ -112,6 +121,14 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
         d.out(`gate ran on: PC (job ${rawId}, cpu-short lane) -> exit ${String(rc)}\n`);
         if (rc !== 0) await noteInfra(d, rawId);
         return rc === 0 ? 0 : 1;
+      }
+      if (d.down && now() - lastDown >= PC_DOWN_CHECK_MS) {
+        lastDown = now();
+        const down = await d.down().catch(() => undefined);
+        if (down) {
+          await d.queue.cancel(rawId).catch(() => undefined);
+          return stop(`${down.line}; job ${rawId} cancelled`);
+        }
       }
       if (now() - t0 > PC_WAIT_MS) {
         await d.queue.cancel(rawId).catch(() => undefined);
@@ -130,6 +147,8 @@ export function realPcDeps(repo: string, env: Env = process.env): PcDeps {
     queue: realQueue(env, repo), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
     beforeWait: () => { releaseCpuSlotFromEnv(env); },
+    onPcUsable: () => { releaseCpuSlotFromEnv(env); },
+    down: () => { const dd = realDownDeps(repo, env); return dd ? checkPcDown(dd) : Promise.resolve(undefined); },
   };
 }
 export const repoRoot = (): string => resolve(import.meta.dirname, '../..');
