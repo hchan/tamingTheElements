@@ -206,7 +206,7 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   return rc;
 }
 
-/** Shas and merged-ness for a 0-ahead branch: merged when a merge commit on main has the tip as a parent, or when the tip is a strict ancestor of main (fast-forward; a stale never-committed branch reads the same, so it is also `merged`). */
+/** Shas and merged-ness for a 0-ahead branch: merged when a merge commit on main has the tip as a parent, or when the tip is a strict ancestor of main (fast-forward) when the branch reflog shows it ever got a commit; a stale never-committed branch is not merged (reads empty). */
 export function gitZeroAheadFacts(b: string, cwd: string = process.cwd()): ZeroAheadFacts {
   const git = (args: string[]): { status: number | null; stdout: string } => spawnSync('git', args, { encoding: 'utf8', cwd });
   const rev = (r: string): string => git(['rev-parse', r]).stdout.trim();
@@ -215,7 +215,11 @@ export function gitZeroAheadFacts(b: string, cwd: string = process.cwd()): ZeroA
   if (branchSha === '') return { branchSha, mainSha, mergedIntoMain: false };
   const parents = git(['rev-list', '--merges', '--parents', 'main']).stdout.split('\n');
   const viaMerge = parents.some((l) => l.split(' ').slice(2).includes(branchSha));
-  const fastForward = branchSha !== mainSha && git(['merge-base', '--is-ancestor', branchSha, 'main']).status === 0;
+  // A strict ancestor is a fast-forward merge only if the branch ever got a commit; a never-committed stale branch has a reflog
+  // with no `commit*` entry and reads empty. An unreadable or expired reflog keeps the old answer (merged).
+  const reflog = git(['reflog', 'show', '--format=%gs', `refs/heads/${b}`]).stdout.split('\n').filter(Boolean);
+  const neverCommitted = reflog.length > 0 && !reflog.some((s) => s.startsWith('commit'));
+  const fastForward = branchSha !== mainSha && !neverCommitted && git(['merge-base', '--is-ancestor', branchSha, 'main']).status === 0;
   return { branchSha, mainSha, mergedIntoMain: viaMerge || fastForward };
 }
 

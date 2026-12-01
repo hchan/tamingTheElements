@@ -57,6 +57,13 @@ describe('mq-add status helpers', () => {
     expect(gitZeroAheadFacts('nope', dir).mergedIntoMain).toBe(false);
   });
 
+  it('real git: a never-committed branch behind main reads not merged (empty)', () => {
+    const dir = mkRepo();
+    gitIn(dir, 'branch', 'stale');
+    commitFile(dir, 'later');
+    expect(gitZeroAheadFacts('stale', dir).mergedIntoMain).toBe(false);
+  });
+
   it('real writeStatusFile writes under the dir and throws when it cannot', () => {
     mkdirSync(scratch, { recursive: true });
     const dir = mkdtempSync(join(scratch, 'mq-status-'));
