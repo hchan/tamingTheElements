@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 
@@ -16,3 +16,7 @@ Drop the `export`.
 ## Test
 
 Typecheck stays green.
+
+## Result
+
+Already done on main (see unexport-ui-bench-1201u): BenchRowView is not exported and git grep finds no importer. No source change.
