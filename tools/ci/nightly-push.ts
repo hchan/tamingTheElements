@@ -20,6 +20,7 @@ import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { describePcGate, pcGateNote, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { readPrecheck } from './nightly-precheck';
+import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { redsAreUnrelated } from './nightly-red-unrelated';
 import { redact } from './redact';
@@ -240,7 +241,7 @@ export function pushThroughPusher(d: PushDeps, sha: string, startMs: number, why
   const common = d.run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], d.repo, d.env);
   const dir = common.code === 0 && common.stdout.trim() !== '' ? common.stdout.trim() : d.statusDir;
   return pushToMainSync({
-    env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(PUSH_NET_TIMEOUT_MS, startMs, d.now())), now: () => d.now().getTime(), sleep: () => Promise.resolve(),
+    env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), evidencePath: common.code === 0 && common.stdout.trim() !== '' ? defaultEvidencePath(dir) : join(d.statusDir, 'evidence.jsonl'), run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(PUSH_NET_TIMEOUT_MS, startMs, d.now())), now: () => d.now().getTime(), sleep: () => Promise.resolve(),
     sleepSync: d.sleepSync, hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()), out: d.out,
   }, sha, why);
 }

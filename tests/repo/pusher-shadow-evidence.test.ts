@@ -1,0 +1,56 @@
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { appendEvidence, type EvidenceRow } from '../../tools/ci/evidence';
+import { pushToMain, type PusherDeps } from '../../tools/ci/pusher';
+
+const SHA = 'a'.repeat(40);
+const TREE = 'b'.repeat(40);
+const ok = { code: 0, stdout: '', stderr: '' };
+const scratch = (): string => {
+  mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+  return mkdtempSync(join(process.cwd(), '.scratch', 'pusher-shadow-'));
+};
+const row = (check: EvidenceRow['check']): EvidenceRow => ({ sha: SHA, tree: TREE, check, verdict: 'ok', coverage: 'full', ranOn: 'pc', at: 'now', logRef: 'l' });
+
+async function run(e: EvidenceRow[] | 'throw'): Promise<{ lines: string; pushes: number }> {
+  const dir = scratch();
+  const path = join(dir, 'evidence.jsonl');
+  if (Array.isArray(e)) for (const r of e) appendEvidence(r, path);
+  let pushes = 0;
+  let lines = '';
+  const runner: PusherDeps['run'] = (_c, args) => {
+    if (args[0] === 'rev-parse') {
+      if (e === 'throw') throw new Error('boom');
+      return { ...ok, stdout: `${TREE}\n` };
+    }
+    if (args[0] === 'merge-base') return args[3] === 'origin/main' ? { ...ok, code: 1 } : ok;
+    if (args[0] === 'push') pushes += 1;
+    return ok;
+  };
+  const out = await pushToMain({
+    env: {}, repo: '.', leaseDir: join(dir, 'locks'), run: runner, now: () => 1_000_000, sleep: () => Promise.resolve(), hardStopMs: 1_000_000,
+    pidAlive: () => true, evidencePath: path, out: (s) => { lines += s; },
+  }, SHA, 'x');
+  expect(out.kind).toBe('pushed');
+  return { lines, pushes };
+}
+
+describe('pusher shadow evidence', () => {
+  it('prints would refuse without evidence, and still pushes', async () => {
+    const r = await run([]);
+    expect(r.lines).toContain('evidence (shadow): would refuse');
+    expect(r.lines).toContain('gate-commit: no evidence');
+    expect(r.pushes).toBe(1);
+  });
+  it('prints would allow with full ok evidence', async () => {
+    const r = await run([row('gate-commit'), row('e2e-full')]);
+    expect(r.lines).toContain('would allow this push');
+    expect(r.pushes).toBe(1);
+  });
+  it('a failing probe never blocks the push', async () => {
+    const r = await run('throw');
+    expect(r.lines).toContain('evidence (shadow): unavailable (boom)');
+    expect(r.pushes).toBe(1);
+  });
+});
