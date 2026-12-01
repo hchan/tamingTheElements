@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
+  CAUSE_DIED_BEFORE_SUMMARY, NO_TEST_LINES, parseSummary, CAUSE_NO_VITEST_SUMMARY, EMPTY_STATUS, FAILURE_DETAIL_MAX, HISTORY_CAP, LOG_TAIL_LINES, analyzeFailure, failureLines, logCause, parseFailureDetail, appendHistory, decide, expireStale, finish, inNightlyWindow, osOffsetMin, unreachableLine, needsReportLine, submitted, tickStale, failureLabel, pendingLine,
   type PcGateStatus,
 } from '../../tools/ci/pc-gate-logic';
 import { describe as describeStatus, detailLines, readStored } from '../../tools/ci/pc-gate';
@@ -13,6 +13,24 @@ const base = { mainSha: 'bbb', status: { ...EMPTY_STATUS, sha: 'aaa', state: 'pa
 describe('inNightlyWindow edges', () => {
   it.each([[22, 29, false], [22, 30, true], [23, 0, true], [0, 0, true], [6, 59, true], [7, 0, false], [12, 0, false]])(
     '%i:%i -> %s', (h, m, want) => { expect(inNightlyWindow(at(h, m))).toBe(want); });
+});
+
+describe('OS-time offset (node-tz-offset-vs-os)', () => {
+  // OS says 07:30 but Node's getHours() says 06:30 (ICU one hour behind): out of the window only with the injected offset.
+  const nodeSays0630 = at(6, 30);
+  const off = osOffsetMin(7 * 60 + 30, nodeSays0630);
+  it('derives the offset', () => { expect(off).toBe(60); expect(osOffsetMin(23 * 60 + 30, at(0, 30))).toBe(-60); });
+  it('07:30 OS time is outside the window although Node says 06:30', () => {
+    expect(inNightlyWindow(nodeSays0630)).toBe(true);
+    expect(inNightlyWindow(nodeSays0630, off)).toBe(false);
+    expect(decide({ ...base, now: nodeSays0630, localOffsetMin: off }).action).toBe('run');
+    expect(decide({ ...base, now: nodeSays0630 }).action).toBe('skip');
+  });
+  it('hour-start and labels use OS time', () => {
+    const sub = at(6, 40).getTime();
+    expect(decide({ ...base, now: at(6, 50), localOffsetMin: 60, status: { ...base.status, lastSubmitAt: sub } }).reason).toMatch(/clock hour/);
+    expect(unreachableLine({ ...EMPTY_STATUS, state: 'unreachable', unreachableSince: at(6, 5).getTime(), unreachableJob: 'j' }, 60)).toContain('since 07:05');
+  });
 });
 
 describe('decide skip rules', () => {
