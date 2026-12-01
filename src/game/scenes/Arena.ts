@@ -143,12 +143,16 @@ export class Arena extends Phaser.Scene {
     this.ended = false;
   }
 
+  /** One reduced-motion decision (Settings toggle, else the OS query) for every scene wipe and stage fade. */
+  private wipeIsReduced(): boolean {
+    return wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
   create(): void {
     fitScene(this);
     limitTextureBatch(this);
-    const reduced = (): boolean => wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (this.launch?.stageFade) playStageFadeIn(this.cameras.main, reduced());
-    else playSceneWipe(this.cameras.main, reduced());
+    if (this.launch?.stageFade) playStageFadeIn(this.cameras.main, this.wipeIsReduced());
+    else playSceneWipe(this.cameras.main, this.wipeIsReduced());
     const playback = this.launch?.playback;
     const cursor = playback ? new ReplayCursor(playback.replay) : undefined;
     // `?ff=` flags exist only in dev and test builds; the static test drops this branch from production bundles.
@@ -373,7 +377,7 @@ export class Arena extends Phaser.Scene {
     this.cleanups.push(() => { clearTimeout(t); });
     if (this.launch?.stageFade) {
       // World Tour: fade to black so the last STAGE_FADE_MS of the end delay lead into the next card, not a hard cut.
-      const f = setTimeout(() => { playStageFadeOut(this.cameras.main, wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches)); }, END_DELAY_MS - STAGE_FADE_MS);
+      const f = setTimeout(() => { playStageFadeOut(this.cameras.main, this.wipeIsReduced()); }, END_DELAY_MS - STAGE_FADE_MS);
       this.cleanups.push(() => { clearTimeout(f); });
     }
   }
