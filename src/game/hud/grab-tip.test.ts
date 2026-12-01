@@ -8,6 +8,10 @@ describe('grabTip', () => {
   it('drops the distance when the grab does not throw', () => {
     expect(grabTip({ grab: true })).toBe('Grab: beats Guard');
   });
+  it('treats a non-finite distance as no throw', () => {
+    expect(grabTip({ grab: true, grabThrowPx: Infinity })).toBe('Grab: beats Guard');
+    expect(grabTip({ grab: true, grabThrowPx: NaN })).toBe('Grab: beats Guard');
+  });
   it('is empty for a normal ability', () => {
     expect(grabTip({})).toBe('');
     expect(grabTip({ grabThrowPx: 80 })).toBe('');
