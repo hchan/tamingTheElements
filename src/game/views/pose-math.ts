@@ -91,7 +91,6 @@ export function resetPose(p: Pose): Pose {
 
 /** Transient poses a sim event can trigger (the others, walking, idling and guarding, are continuous states). */
 export const PoseKind = { none: 0, cast: 1, hurt: 2, dash: 3, tagIn: 4, victory: 5 } as const;
-export type PoseKindValue = (typeof PoseKind)[keyof typeof PoseKind];
 
 /** Length of each transient pose in ms (indexed by `PoseKind`). */
 export const POSE_MS: readonly number[] = [0, 220, 300, 200, 320, 900];
