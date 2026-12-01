@@ -1,7 +1,7 @@
 /**
  * `.scratch/builder-result.txt`: five `key: value` lines a builder writes last, so the coordinator reads the outcome
  * without opening the transcript (idea builder-writes-result-file).
- * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--skip-reason <why>] [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
+ * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -15,12 +15,22 @@ export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'fallback', 'skipped'] as const;
 export const FALLBACK_LABEL = 'NOT a full gate:commit (fallback)';
 
+export const SKIP_REASON_MAX = 200;
+
+/** Pure: free-text skip reason on one line (newlines and runs of blanks become one space), trimmed, at most SKIP_REASON_MAX chars. */
+export function cleanSkipReason(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim().slice(0, SKIP_REASON_MAX).trim();
+}
+
 /** Pure: a log holding the cpu-fallback marker forces the fallback label whatever the caller passed; unknown labels are refused (null). */
 export function resolveGateLabel(gate: string, logText: string, skipReason = ''): string | null {
   if (logText.includes('NOT a full gate:commit')) return FALLBACK_LABEL;
   if (!(GATE_LABELS as readonly string[]).includes(gate)) return null;
   // A skip says why (by instruction, docs-only, ...), so it reads differently from the fallback that needs a full run before merge.
-  if (gate === 'skipped') return `skipped (${skipReason.trim().replace(/\s+/g, ' ') || 'reason not given'})`;
+  if (gate === 'skipped') {
+    const why = cleanSkipReason(skipReason);
+    return why ? `skipped (${why})` : null; // a skip without a reason is refused (exit 2 in main)
+  }
   return gate === 'fallback' ? FALLBACK_LABEL : gate;
 }
 
@@ -96,9 +106,9 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const logPath = arg(argv, 'gate-log');
-  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '', arg(argv, 'skip-reason') ?? '');
+  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '', arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   if (!gate || !Number.isInteger(exit)) {
-    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--skip-reason <why>] --exit <n> [--e2e <line>] [--followups a,b]`);
+    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
   }
   const e2eResultPath = arg(argv, 'e2e-result');
