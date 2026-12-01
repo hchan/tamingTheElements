@@ -15,7 +15,7 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 
 | When | Check | Where | On red |
 |---|---|---|---|
-| Every merge | `pnpm gate:fast` (builder before queueing; `merge:queue` runs its cheap check) | worktree / Mac | builder fixes the branch |
+| Every merge | `pnpm gate:fast` (run by `merge:queue`, not by the builder; the builder runs only its own tests and eslint, owner 2026-12-01; risk rows still run `gate:commit` in the worktree) | `merge:queue` | builder fixes the branch |
 | Risk rows (`src/core`, goldens, baselines, sim data, test config, `tools/ci`, `package.json`) | full `gate:commit` before `merge:queue` | PC, in the worktree | do not merge |
 | Hourly, 07:00-22:30, only if main changed | `gate:commit` on the tip of main | PC | first red freezes main (only `--fix` merges land) |
 | 23:00 | full `pnpm e2e` of the newest PC-gate green sha (at most 24 h old, at most 60 commits behind main, an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
