@@ -56,7 +56,7 @@ added: 2026-11-30
 
 # CC diminishing-returns chip from events (no core change)
 
-Slice of [cc-dr-view-indicator](../brainstorm/cc-dr-view-indicator.md), its no-core alternative. A view tracker fed by `ccStarted.level` and `ccResisted` (immune) shows a DR or IMMUNE word chip per bucket in status-icons.ts; resets on rewind or spectator join. Replace with the core view field once the sim slot frees.
+Slice of [cc-dr-view-indicator](cc-dr-view-indicator.md), its no-core alternative. A view tracker fed by `ccStarted.level` and `ccResisted` (immune) shows a DR or IMMUNE word chip per bucket in status-icons.ts; resets on rewind or spectator join. Replace with the core view field once the sim slot frees.
 Files: new src/game/hud/cc-dr-tracker.ts + test, src/game/hud/status-icons.ts. Size S. Sim: no.
 Test: half, immune, reset after the ward expires; chip word in status-icons.test.ts.
 

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -23,3 +23,7 @@ Coverage notes (from reading tests):
 Progress (2026-11-30, cc-dr-view-indicator): the no-core tracker is built (`src/game/hud/cc-dr-tracker.ts`, unit test, `tests/repo/cc-dr-tracker-drift.test.ts` pinning the copied constants). Remaining: feed it the ccStarted/ccResisted events in the scene and draw a DR or IMMUNE chip in `status-icons.ts` (word plus glyph, not colour alone); the view-field route in src/core is still preferred long term.
 
 Progress (2026-11-30, presentation slice): done. `ccDrRaws` and the optional trailing `dr` parameter of `collectStatusChips` draw HALF and IMMUNE chips (word plus `plus` glyph) in `status-icons.ts`, with tests. The wiring slice is filed as `cc-dr-hud-feed-wiring`. Remaining: that wiring and a real-game screenshot.
+
+## Findings
+
+- 2026-11-30: merged by 9d8cb943b.
