@@ -63,6 +63,19 @@ describe('training page timers', () => {
     page.dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  it('a sampler tick that fires after dispose does not touch the DOM', () => {
+    vi.useFakeTimers();
+    const page = mountPage(() => ({ run: () => undefined, stop: () => undefined }));
+    vi.advanceTimersByTime(100);
+    // Simulate a clear that missed the interval: dispose cannot cancel it, so the tick itself must be inert.
+    const miss = vi.spyOn(globalThis, 'clearInterval').mockImplementation(() => undefined);
+    page.dispose();
+    miss.mockRestore();
+    const before = page.root.innerHTML;
+    vi.advanceTimersByTime(1000);
+    expect(page.root.innerHTML).toBe(before);
+  });
 });
 
 describe('training page dummy clip', () => {

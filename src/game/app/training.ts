@@ -135,6 +135,8 @@ export function createTrainingPage(
   doc.addEventListener('keyup', up);
   window.addEventListener('blur', clear);
   const sampler = setInterval(() => {
+    // A tick that still fires after dispose (a clear that missed, for example across a fake/real timer swap) must not touch the DOM.
+    if (disposed) return;
     const cmd = commandFromHeld(getBindings(), held, true, true);
     history.sample([cmd, 0]);
     clips.sample(cmd);
