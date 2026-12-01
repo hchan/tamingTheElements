@@ -9,6 +9,7 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { inflateSync } from 'node:zlib';
 import { CHARACTERS } from '../../src/core/data/characters';
+import { parseMin } from './hero-floor-args';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const FLOOR_W = 1920;
@@ -156,8 +157,8 @@ interface Out {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string', default: '1.5' } } });
-  const MIN = Number(values.min);
+  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string' } } });
+  const MIN = parseMin(values.min);
   const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
   const floors = STAGES.map((_, i) => floorStats(floorPng, i));
   const manifest = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
