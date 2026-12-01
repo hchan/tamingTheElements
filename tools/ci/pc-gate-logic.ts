@@ -39,6 +39,9 @@ export type PcGateStatus = {
   unreachableJob?: string | null;
   /** Epoch ms of the last submission (set by `submitted`); drives GATE_MIN_GAP_MS. */
   lastSubmitAt?: number | null;
+  /** Job id of a submit in flight or failed after the queue may have accepted it; the next submit adopts `raw-<id>` instead of stacking a second job. */
+  attemptId?: string | null;
+  attemptSha?: string | null;
   freeze: { on: boolean; reason: string };
 };
 export type NightlyState = 'pending' | 'idle';
@@ -215,8 +218,10 @@ export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateSta
 }
 
 /** A stale pending job was cancelled: record not-run (no verdict). */
-export function expireStale(prev: PcGateStatus, now: Date): PcGateStatus {
-  return finish({ ...prev, state: prev.redSince !== null ? 'red' : prev.lastGreenSha ? 'pass' : null }, { now, sha: prev.sha ?? '', rc: 94 });
+export function expireStale(prev: PcGateStatus, now: Date, opts: { rollover?: boolean } = {}): PcGateStatus {
+  const next = finish({ ...prev, state: prev.redSince !== null ? 'red' : prev.lastGreenSha ? 'pass' : null }, { now, sha: prev.sha ?? '', rc: 94 });
+  // A slot-rollover cancel is the gate's own scheduling, not a PC failure: it must not count toward the not-run streak.
+  return opts.rollover ? { ...next, notRunStreak: prev.notRunStreak } : next;
 }
 
 /**
