@@ -16,13 +16,13 @@
  * nightly-push.ts preconditions hold (origin/main an ancestor, main is the tested commit, clean tree, gate:commit). Report: tte-gate/nightly-push-status.json.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { fixInner } from './nightly-fix-loop';
-import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, writeFixStatus } from './nightly-fix-state';
+import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
@@ -86,7 +86,7 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
       }
       if (safe) g('branch', '-D', br);
     }
-    rmSync(lockPath(d.statusDir), { force: true });
+    releaseLock(d);
   }
 }
 
@@ -165,7 +165,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
       return 1;
     } finally {
       recordStages(d, pre);
-      rmSync(lockPath(d.statusDir), { force: true });
+      releaseLock(d);
     }
   }
   if (cmd === 'report') return report(d);

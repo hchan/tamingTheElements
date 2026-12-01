@@ -1,9 +1,8 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 size: S
 sim: no
-blocked-by: rearch-lease-system
 ---
 # nightly-fix.ts releases the lease through releaseLock, not by deleting the mirror
 
@@ -17,3 +16,5 @@ This is a follow-up from the rearch-lease-system slice 2b-2b. `nightly-fix.ts` r
 ## Tests
 - Acquire, then release, then acquire again succeeds with no orphan log line.
 - A live holder still refuses a second acquire.
+
+Done: 2026-12-01. `releaseLock(d)` in nightly-fix-state.ts releases the lease (token-checked) and the mirror; nightly-fix.ts uses it (both sites); the orphan-lease heuristic is removed. Test in tests/repo/nightly-lock.test.ts.

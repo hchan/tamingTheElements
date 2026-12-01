@@ -7,8 +7,7 @@ import {
   type FailureResult, type FixState, type FixStatus, type LandInput,
 } from './nightly-fix-logic';
 import type { FixDeps } from './nightly-fix-types';
-import { acquireLease, releaseLease } from './lease';
-import { pidAlive } from './browser-slot';
+import { acquireLease, releaseLease, type Lease } from './lease';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
 import { lockBody, lockDead, parseLockPid } from './nightly-lock';
 import { describeStatus } from './nightly-status';
@@ -76,13 +75,13 @@ export function writeFixStatus(d: FixDeps, sha: string, results: FailureResult[]
 /** Reclaim reasons go here (one line each) next to the status files. */
 export const leaseLogPath = (dir: string): string => join(dir, 'nightly-fix-lease.log');
 const LEASE_NAME = 'nightly-fix';
-const LEASE_ORPHAN_GRACE_MS = 10_000;
+const held = new Map<string, Lease>();
 
 /**
  * One run at a time. Mutual exclusion is a lease (`nightly-fix.lease`, lease.ts: dead pid or 12 h hard deadline reclaims);
  * the `nightly-fix.lock` file (start time plus pid) stays as the mirror nightly-diagnose, redmain and nightly-fix.ts read
  * and remove on release. A mirror judged dead by nightly-lock.ts (pid gone, past the hard stop plus margin, 12 h) is taken
- * over; a lease whose mirror was removed (release) is an orphan and is dropped. Reclaim reasons go to the lease log.
+ * over; release goes through releaseLock (token-checked lease release, then the mirror). Reclaim reasons go to the lease log.
  */
 export function acquireLock(d: FixDeps): boolean {
   const p = lockPath(d.statusDir);
@@ -100,17 +99,6 @@ export function acquireLock(d: FixDeps): boolean {
       log(`nightly-fix lock: reclaimed a dead lock file (${readFileSync(p, 'utf8').replace(/\s+/g, ' ').trim()})`);
       rmSync(p, { force: true });
       rmSync(lease, { force: true });
-    } else if (existsSync(lease)) {
-      // Mirror gone: released (rmSync by nightly-fix.ts). Own pid or a lease past the create-to-mirror grace is an orphan.
-      let orphan = false;
-      try {
-        const held = (JSON.parse(readFileSync(lease, 'utf8')) as { pid?: number }).pid;
-        orphan = held === process.pid || (held !== undefined && pidAlive(held) && Date.now() - statSync(lease).mtimeMs > LEASE_ORPHAN_GRACE_MS);
-      } catch { orphan = true; }
-      if (orphan) {
-        log('nightly-fix lock: dropped an orphan lease (mirror file already released)');
-        rmSync(lease, { force: true });
-      }
     }
     const got = acquireLease(d.statusDir, LEASE_NAME, { ttlHard: LOCK_STALE_MS, heartbeatMs: LOCK_STALE_MS, now: () => d.now().getTime(), log });
     if (!got) return false;
@@ -120,10 +108,19 @@ export function acquireLock(d: FixDeps): boolean {
       releaseLease(got.lease);
       return false;
     }
+    held.set(d.statusDir, got.lease);
     return true;
   } catch {
     return false;
   }
+}
+
+/** Releases the lease (token-checked) and removes the mirror; the one release path for nightly-fix.ts. */
+export function releaseLock(d: FixDeps): void {
+  const l = held.get(d.statusDir);
+  held.delete(d.statusDir);
+  if (l) releaseLease(l);
+  rmSync(lockPath(d.statusDir), { force: true });
 }
 
 /** Image, style or snapshot changes: landed locally, never pushed unseen. */
