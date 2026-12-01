@@ -12,6 +12,7 @@ import {
   pickPort,
   portHolders,
   portFree,
+  positiveMs,
   release,
   STALE_AGE_MS,
   tryAcquire,
@@ -157,6 +158,17 @@ describe('browser-slot', () => {
     });
     expect(r.status).toBe(75);
     expect(r.stderr).toMatch(/held by pid/);
+  });
+
+  it('a NaN, empty or non-positive env value falls back to the default, and the wait returns at a valid timeout', async () => {
+    for (const bad of ['abc', '', '  ', '0', '-5', 'Infinity']) expect(positiveMs(bad, 777)).toBe(777);
+    expect(positiveMs(undefined, 777)).toBe(777);
+    expect(positiveMs('300', 777)).toBe(300);
+    const slot = join(root, 'tte-locks', 'browser-slot-1');
+    mkdirSync(join(root, 'tte-locks'));
+    expect(tryAcquire(slot, owner(process.pid), clock(Date.now(), () => true))).toBe(true);
+    const got = await acquireAny([slot], owner(process.pid + 1), { timeoutMs: positiveMs('abc', 200), pollMs: positiveMs('abc', 20) });
+    expect(got).toBeUndefined();
   });
 
   it('nested calls skip locking and run the child', async () => {
