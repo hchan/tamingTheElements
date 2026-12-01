@@ -14,6 +14,7 @@ import { HudCombo } from '../hud/hud-combo';
 import { HudBarPainter } from '../hud/hud-bar-painter';
 import { HudPortraits } from '../hud/hud-portraits';
 import { HudStatusChips } from '../hud/hud-status-chips';
+import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import { HudClassicRow } from '../hud/hud-classic-row';
 import { HudLifeRow } from '../hud/hud-life-row';
 import type { ComboProbe } from '../platform/test-hook';
@@ -26,6 +27,8 @@ export interface HudData {
   readonly arcade?: ArcadeHudModel;
   /** Arcade: the Arena camera's world view (from scroll and zoom), so world-space damage numbers can be projected to the screen. */
   readonly arenaView?: () => HudRect;
+  /** Arcade: the crowd-control DR levels, fed by the Arena from the sim events (status chips only). */
+  readonly ccDr?: CcDrTracker;
 }
 
 const TEAMS = [0, 1] as const;
@@ -46,11 +49,12 @@ export class Hud extends Phaser.Scene {
   private readonly bars = new HudBarPainter(this, this.flags);
   private readonly portraitView = new HudPortraits(this, this.flags, this.bars, () => this.back);
   private readonly classicRow = new HudClassicRow(this, this.flags);
-  private readonly statusChips = new HudStatusChips(this, this.flags, { label: (team) => this.lifeRow.labels[team] });
+  private readonly statusChips = new HudStatusChips(this, this.flags, { label: (team) => this.lifeRow.labels[team], dr: () => this.ccDr });
   private arcade: ArcadeHudModel | undefined;
   private readonly lifeRow = new HudLifeRow(this, this.flags, () => this.arcade);
   private readonly foeTray = new FoeTray(this);
   private arenaView: (() => HudRect) | undefined;
+  private ccDr: CcDrTracker | undefined;
   /** Arcade: each side's last active hero (name, max life), kept for the K.O. gap label. */
   private lastActive: ({ name: string; maxHp: number } | undefined)[] = [];
   /** The HUD camera's frame this frame (wider than 1280 on a wide view). */
@@ -77,6 +81,7 @@ export class Hud extends Phaser.Scene {
     this.arcade = data.arcade;
     this.flags.arcade = !!data.arcade;
     this.arenaView = data.arenaView;
+    this.ccDr = data.ccDr;
   }
 
   create(): void {
@@ -117,6 +122,7 @@ export class Hud extends Phaser.Scene {
       this.combo.destroy();
       this.view = undefined;
       this.arcade = undefined;
+      this.ccDr = undefined;
       this.flags.arcade = false;
     });
   }

@@ -13,6 +13,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { HUD_SCENE } from './Hud';
 import type { SwapFeedback } from './swap-feedback';
 import type { MotionSmoother } from '../fx/ability-motion-view';
+import type { CcDrTracker } from '../hud/cc-dr-tracker';
 
 /** Cmd.swap1 and swap2: the Tag press bits (bits 9 and 10 are Cleanse and the elemental in Arcade). */
 const TAG_BITS = Cmd.swap1 | Cmd.swap2;
@@ -106,4 +107,13 @@ export function feedMotion(m: MotionSmoother | undefined, events: readonly SimEv
   if (!m || events.length === 0) return;
   if (events.some((e) => e.kind === SimEventKind.roundStarted)) m.clear();
   m.consume(events);
+}
+
+/** Sim step: crowd-control events to the DR tracker the status chips read; a new round forgets every ward (as the sim does). */
+export function feedCcDr(t: CcDrTracker | undefined, events: readonly SimEvent[]): void {
+  if (!t) return;
+  for (const e of events) {
+    if (e.kind === SimEventKind.roundStarted) t.reset();
+    else t.onEvent(e);
+  }
 }
