@@ -170,8 +170,25 @@ function game(): Result {
   return res;
 }
 
+const DEFAULT_GAMES = 2000;
+/** Parse `[games]` (argv = process.argv.slice(2)): digits only, a positive safe integer. */
+export function parseBoardPaperArgs(argv: readonly string[]): { games: number } | { error: string } {
+  const raw = argv[0];
+  if (raw === undefined) return { games: DEFAULT_GAMES };
+  const n = /^[0-9]+$/.test(raw) ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(n) || n < 1) {
+    return { error: `board-paper: invalid argument games ${JSON.stringify(raw)}: expected a positive integer (digits only).\nusage: tsx tools/sim/board-paper.ts [games]  (default ${DEFAULT_GAMES})` };
+  }
+  return { games: n };
+}
+
 function main(): void {
-const games = Number(process.argv[2] ?? 2000);
+const parsed = parseBoardPaperArgs(process.argv.slice(2));
+if ('error' in parsed) {
+  console.error(parsed.error);
+  process.exit(2);
+}
+const games = parsed.games;
 let w0 = 0, w1 = 0, dr = 0, wipe = 0, nex = 0, tmo = 0, rounds = 0, fights = 0;
 const ew: Record<string, number> = {}, ef: Record<string, number> = {};
 const lens: number[] = [];
