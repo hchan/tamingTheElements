@@ -31,6 +31,7 @@ export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
+import { mainIdeaLookup } from './pool-main-ideas';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker, queuedDoneReason } from './pool-done';
@@ -449,6 +450,8 @@ function main(seams: PoolCheckSeams = {}): number {
     try { pcSha = (JSON.parse(readFileSync(join(common, 'tte-gate', 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string | null }).lastGreenSha ?? null; } catch { /* no record: hold stays */ }
     const hold = simHoldFor(simHoldActive(top), nightlyLine(common, Date.now()), greenGateLiftsNotPushed(pcSha, git));
     const readTop = (rel: string): string | undefined => (existsSync(join(top, rel)) ? readFileSync(join(top, rel), 'utf8') : undefined);
+    const bsAll = join(top, 'ideas/brainstorm');
+    const mainIdeas = mainIdeaLookup(git, existsSync(bsAll) ? readdirSync(bsAll).filter((f) => f.endsWith('.md')).map((f) => readFileSync(join(bsAll, f), 'utf8')) : [], (rel) => readOnMain(rel) !== undefined);
     const all = classedCandidates(top, claims, false, (slug) => ideaGate(slug, false, hold, readTop) !== undefined);
     const subjects = git(['log', '-400', '--format=%s', 'main']).split('\n');
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
@@ -458,7 +461,7 @@ function main(seams: PoolCheckSeams = {}): number {
       || unmoved(slug) !== undefined
       || queuedDone(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
-      (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', doneOnMain, isIdeaOnMain) !== undefined, process.argv.includes('--all'),
+      (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain) !== undefined, process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
     try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
@@ -480,7 +483,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const claimants = new Map([...claims.values()].map((c) => [c.slug, basename(c.worktree)] as const));
     const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold, claimants })) out.blocked.push(l);
-    for (const i of ideas) { const r = blockedByReason(i.text, doneOnMain, isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
+    for (const i of ideas) { const r = blockedByReason(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) out.rest.push(l);
     for (const l of orderNextLines(out)) console.log(l);
     return part.shown.length ? 0 : 1;
