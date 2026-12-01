@@ -22,3 +22,6 @@ Test passes; existing nightly-push and nightly-diagnose tests green. No package.
 
 ## Dependency order
 After pc-gate-freeze-first-red (defines the freeze state). Parallel with pc-gate-red-to-fix-brief (different files).
+
+## Decision from the PC-to-Mac plan
+(`.scratch/pc-to-mac-comms-plan.md` section 5 brief 11 and D2, 2026-11-30.) Block the push only on an open gate red in the push range that is NOT classified flaky (redClass), read from the PcRun ledger, not from freeze.on (a freeze ages). A flaky red stays a note so it cannot stall a night. Files: tools/ci/nightly-push.ts (526 lines, one function), tools/ci/nightly-pc-gate.ts and the test. Risk row: run `gate:commit` in the worktree. Depends on pc-gate-writes-run-record. See [pc-channel-open-decisions](pc-channel-open-decisions.md).
