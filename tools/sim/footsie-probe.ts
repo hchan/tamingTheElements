@@ -5,6 +5,7 @@
 // under 320 / 320-600 / over 600 px, direction reversals per fighter per 10 s, end reasons. "Still" = position unchanged
 // (includes hitstun and hit-stop). Sample: the first races of tests/fixtures/ai/stalemate-seeds.json, all pairs, matchSeed(7, i).
 import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { type AgentKind, matchSeed, runMatch } from './run-match';
@@ -105,24 +106,52 @@ export function measure(aiLevel: number, foe: AgentKind, seeds: number, raceCoun
   };
 }
 
-const { values } = parseArgs({
-  options: {
-    foe: { type: 'string', default: 'scripted' },
-    seeds: { type: 'string', default: '3' },
-    races: { type: 'string', default: '5' },
-    'team-size': { type: 'string', default: '1' },
-    json: { type: 'boolean', default: false },
-  },
-});
-if (values.foe !== 'scripted' && values.foe !== 'idle') throw new Error(`--foe must be scripted|idle, got "${values.foe}"`);
-const teamSize = values['team-size'] === '2' ? 2 : 1;
-const rows = [3, 4].map((lv) => measure(lv, values.foe as AgentKind, Number(values.seeds), Number(values.races), teamSize));
-if (values.json) console.log(JSON.stringify({ foe: values.foe, rows }, null, 2));
-else {
-  console.log(`foe=${values.foe} window=${String(WINDOW)} ticks after the first move`);
-  for (const r of rows) {
-    console.log(
-      `aiLevel ${String(r.aiLevel)} (${r.aiLevel === 3 ? 'Normal' : 'Hard'}): n=${String(r.matches)} ends=${JSON.stringify(r.ends)} medDist@150=${String(r.medDistAt150)} still=${String(r.stillPct)}% <320=${String(r.meleePct)}% 320-600=${String(r.midPct)}% >600=${String(r.farPct)}% reversals/fighter/10s=${String(r.reversalsPer10s)}`,
-    );
+/** Parse a positive-integer flag value: digits only, >= 1. Throws a usage error naming the flag. */
+export function parsePositiveInt(flag: string, raw: string): number {
+  if (!/^\d+$/.test(raw) || Number(raw) < 1 || !Number.isSafeInteger(Number(raw))) {
+    throw new Error(`--${flag} must be an integer >= 1 (digits only), got "${raw}"`);
+  }
+  return Number(raw);
+}
+
+function main(): void {
+  try {
+    run();
+  } catch (e) {
+    if (e instanceof Error && (/^--[\w-]+ must be/.test(e.message) || /^ERR_PARSE_ARGS/.test((e as { code?: string }).code ?? ''))) {
+      console.error(`${e.message}\nusage: pnpm ai:footsies [--foe scripted|idle] [--seeds N] [--races N] [--team-size 1|2] [--json]`);
+      process.exit(2);
+    }
+    throw e;
   }
 }
+
+function run(): void {
+  const { values } = parseArgs({
+    options: {
+      foe: { type: 'string', default: 'scripted' },
+      seeds: { type: 'string', default: '3' },
+      races: { type: 'string', default: '5' },
+      'team-size': { type: 'string', default: '1' },
+      json: { type: 'boolean', default: false },
+    },
+  });
+  if (values.foe !== 'scripted' && values.foe !== 'idle') throw new Error(`--foe must be scripted|idle, got "${values.foe}"`);
+  const seeds = parsePositiveInt('seeds', values.seeds);
+  const races = parsePositiveInt('races', values.races);
+  const teamSizeRaw = parsePositiveInt('team-size', values['team-size']);
+  if (teamSizeRaw !== 1 && teamSizeRaw !== 2) throw new Error(`--team-size must be 1 or 2, got "${values['team-size']}"`);
+  const teamSize: 1 | 2 = teamSizeRaw;
+  const rows = [3, 4].map((lv) => measure(lv, values.foe as AgentKind, seeds, races, teamSize));
+  if (values.json) console.log(JSON.stringify({ foe: values.foe, rows }, null, 2));
+  else {
+    console.log(`foe=${values.foe} window=${String(WINDOW)} ticks after the first move`);
+    for (const r of rows) {
+      console.log(
+        `aiLevel ${String(r.aiLevel)} (${r.aiLevel === 3 ? 'Normal' : 'Hard'}): n=${String(r.matches)} ends=${JSON.stringify(r.ends)} medDist@150=${String(r.medDistAt150)} still=${String(r.stillPct)}% <320=${String(r.meleePct)}% 320-600=${String(r.midPct)}% >600=${String(r.farPct)}% reversals/fighter/10s=${String(r.reversalsPer10s)}`,
+      );
+    }
+  }
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) main();
