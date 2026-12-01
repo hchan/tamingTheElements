@@ -513,6 +513,31 @@ class RawJobs(Base):
         self.assertIsNone(ctl.ram_hold_reason(5 * 1024 * 1024))
         self.assertIsNone(ctl.ram_hold_reason(None))
 
+    def test_reservation_holds_unit_job_next_to_fresh_full_job(self):
+        gb = 1024 * 1024
+        full = [("cpu-full", 1000)]
+        res = ctl.reserved_kb(full, 1010)  # full job started 10 s ago: 8 GB reserved
+        self.assertEqual(res, 8 * gb)
+        unit = ctl.LANE_RESERVE_MB["cpu-unit"] * 1024
+        self.assertEqual(unit, 3 * gb)
+        held = ctl.ram_hold_reason(12 * gb, res, unit, ["cpu-full"])  # 12 - 8 - 3 = 1 GB < 4 GB floor
+        self.assertIn("reserved 8.0 GB for running full job", held)
+        self.assertIsNone(ctl.ram_hold_reason(20 * gb, res, unit, ["cpu-full"]))  # 20 - 11 = 9 GB
+        self.assertEqual(ctl.reserved_kb(full, 1000 + ctl.RESERVE_SECS), 0)  # aged: already allocated, no reservation
+
+    def test_reservation_watchdog_hold_shows_in_status_and_hysteresis(self):
+        gb = 1024 * 1024
+        self.setproc(20 * gb)
+        full = self.raw("f", lane="cpu-full")[1]
+        self.set_status(full["tid"], "Running")
+        self.raw("u", lane="cpu-unit")
+        self.setproc(12 * gb)
+        ctl.watchdog_tick(5000)
+        self.assertIn("reserved 8.0 GB for running full job", self.call(["status"])[1]["held"])
+        self.setproc(20 * gb)  # 20 - 8 - 3 = 9 GB > OK
+        ctl.watchdog_tick(5001)
+        self.assertIsNone(self.call(["status"])[1]["held"])
+
     def test_jump_count_pure(self):
         q = [{"priority": "normal", "created": 100}, {"priority": "high", "created": 100}, {"priority": "normal", "created": 1000}]
         self.assertEqual(ctl.jump_count([], 1000), 0)

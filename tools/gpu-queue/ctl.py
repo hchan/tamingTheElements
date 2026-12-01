@@ -31,6 +31,13 @@ RETENTION_DAYS = 14
 TEMP_ABORT, TEMP_RESUME = 83, 75
 RAM_FLOOR_MB = int(os.environ.get("TTE_JOBS_RAM_FLOOR_MB") or 4096)  # GPU etiquette floor; cpu lanes start nothing below it (env override)
 RAM_LOW_KB, RAM_OK_KB, RAM_LOW_SECS = RAM_FLOOR_MB * 1024, max(6 * 1024 * 1024, RAM_FLOOR_MB * 1536), 30
+# Admission by reservation (2026-12-01: three lanes each started while RAM was fine, then grew together past the floor and a
+# full e2e job was lost at 189 MB free). Expected peak RAM per cpu lane in MB: ESTIMATES (no measured peaks are recorded in the repo;
+# full e2e = Chromium + dev server + vitest on one worker, short e2e a smaller browser set, unit = vitest/tsc/eslint). Env-overridable.
+LANE_RESERVE_MB = {"cpu-full": int(os.environ.get("TTE_JOBS_RESERVE_FULL_MB") or 8192),
+                   "cpu-short": int(os.environ.get("TTE_JOBS_RESERVE_SHORT_MB") or 5120),
+                   "cpu-unit": int(os.environ.get("TTE_JOBS_RESERVE_UNIT_MB") or 3072)}
+RESERVE_SECS = int(os.environ.get("TTE_JOBS_RESERVE_SECS") or 300)  # a running job still counts its reservation until it ran this long (it has allocated by then)
 RETRY_SHORT_RC = (3, 4, 5, 7)
 MAX_RETRIES = 6
 UPLOAD_CAP = 200 * 1024 * 1024
@@ -356,26 +363,62 @@ def mark_gpu_retry(reason, delay_s):
             write_meta(m)
 
 
-def ram_hold_reason(avail_kb):
-    """Why the cpu lanes start nothing, or None. Pure."""
-    if avail_kb is not None and avail_kb < RAM_LOW_KB:
+def reserved_kb(running, now):
+    """Pure. Reservation (kB) of running cpu jobs that have run < RESERVE_SECS: `running` = [(lane, first_seen_ts)]."""
+    return sum(LANE_RESERVE_MB.get(l, 0) * 1024 for l, t in running if now - t < RESERVE_SECS)
+
+
+def ram_hold_reason(avail_kb, reserved=0, cand=0, running_lanes=()):
+    """Why the cpu lanes start nothing, or None. Pure. avail minus the not-yet-used reservations of running jobs (`reserved`, kB)
+    minus the reservation of the job that wants to start (`cand`, kB) must stay at or above the floor."""
+    if avail_kb is None:
+        return None
+    cand = cand if reserved else 0  # a lone job is covered by the plain floor; its own reservation only counts next to running ones
+    eff = avail_kb - reserved - cand
+    if eff >= RAM_LOW_KB:
+        return None
+    if not reserved:
         return f"held: free RAM {avail_kb // 1024} MB < floor {RAM_FLOOR_MB} MB"
-    return None
+    names = " + ".join(sorted({l.replace("cpu-", "") for l in running_lanes})) or "none"
+    return (f"held: reserved {reserved / 1048576:.1f} GB for running {names} job, next job needs {cand / 1048576:.1f} GB; "
+            f"free RAM {avail_kb // 1024} MB < floor {RAM_FLOOR_MB} MB")
 
 
-def cpu_ram_gate(p, avail):
+def cpu_ram_gate(p, avail, reserved=0, cand=0, running_lanes=()):
     """Immediate (no 30 s wait) cpu-lane RAM hold with hysteresis: set under the floor, cleared above RAM_OK_KB."""
-    reason = ram_hold_reason(avail)
+    reason = ram_hold_reason(avail, reserved, cand, running_lanes)
     if reason:
         p["cpu_ram"], p["cpu_ram_reason"] = True, reason
-    elif avail is not None and avail > RAM_OK_KB:
+    elif avail is not None and avail - reserved - (cand if reserved else 0) > RAM_OK_KB:
         p["cpu_ram"], p["cpu_ram_reason"] = False, None
     return p
 
 
-def hold_cpu_if_low():
+def track_running(p, st, ts):
+    """Record when each running cpu task was first seen (pause state `run_seen`); returns [(lane, first_seen)]."""
+    seen = p.get("run_seen") or {}
+    out, keep = [], {}
+    for tid, t in (st or {"tasks": {}})["tasks"].items():
+        if t["group"] in CPU_GROUPS and t["kind"] == "Running":
+            keep[str(tid)] = seen.get(str(tid), ts)
+            out.append((t["group"], keep[str(tid)]))
+    p["run_seen"] = keep
+    return out
+
+
+def queued_cand_kb(st, lane=None):
+    """Smallest reservation among queued cpu jobs (the pause is group-wide, so the cheapest waiting job decides); `lane` = a job being added."""
+    c = [LANE_RESERVE_MB.get(t["group"], 0) * 1024 for t in (st or {"tasks": {}})["tasks"].values() if t["group"] in CPU_GROUPS and t["kind"] != "Running"]
+    if lane:
+        c.append(LANE_RESERVE_MB.get(lane, 0) * 1024)
+    return min(c) if c else 0
+
+
+def hold_cpu_if_low(lane=None, st=None):
     """Called before a raw job is queued: under the floor the cpu groups are paused first, so the job waits queued (never fails)."""
-    p = cpu_ram_gate(pause_state(), mem_info()["avail_kb"])
+    p, ts = pause_state(), time.time()
+    running = track_running(p, st, ts)
+    p = cpu_ram_gate(p, mem_info()["avail_kb"], reserved_kb(running, ts), queued_cand_kb(st, lane), [l for l, _ in running])
     if p.get("cpu_ram") and not p.get("cpu_paused"):
         for g in CPU_GROUPS:
             pq("pause", "--group", g, "--wait", check=False)
@@ -406,7 +449,9 @@ def watchdog_tick(ts=None):
         p.pop("ram_low_since", None)
         p["ram"] = False
     p["hot"] = temp is not None and temp > TEMP_HOLD_CPU  # start gate for the cpu lanes only, never a kill
-    cpu_ram_gate(p, avail)
+    st = pq_state()
+    running = track_running(p, st, ts)
+    cpu_ram_gate(p, avail, reserved_kb(running, ts), queued_cand_kb(st), [l for l, _ in running])
     cpu_hold = bool(p.get("thermal") or p.get("ram") or p["hot"] or p.get("cpu_ram"))  # admin pause stays gpu-only
     if cpu_hold and not p.get("cpu_paused"):
         for g in CPU_GROUPS:
@@ -556,7 +601,7 @@ def cmd_submit_raw(args, stdin):
         st = pq_state() or {"tasks": {}, "groups": {}}
         lanes = lane_view(st)
         ahead = sum(len(v) for v in lanes[args.lane].values())
-        hold_cpu_if_low()
+        hold_cpu_if_low(args.lane, st)
         try:
             r = pq("add", "--group", args.lane, "--label", args.owner, "--print-task-id", "--",
                    "python3", os.path.abspath(__file__), "run-raw", args.id)
