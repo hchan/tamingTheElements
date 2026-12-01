@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
-import { depthLine, launchCap, queueDepth, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { depthLine, launchCap, poolTarget, queueDepth, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
 const dirs: string[] = [];
 const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
@@ -45,6 +45,23 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(r.status).toBe(2);
     expect(r.stderr).toContain(`cpu-slot queue depth ${String(QUEUE_DEPTH_CAP)}`);
     expect(r.stderr).toContain('Launch 1 builders');
+  });
+});
+
+describe('pool target follows cpu-slot capacity', () => {
+  it('is slots + 5, capped at 15, and 15 when slots are off', () => {
+    expect(poolTarget(2)).toBe(7);
+    expect(poolTarget(4)).toBe(9);
+    expect(poolTarget(20)).toBe(15);
+    expect(poolTarget(0)).toBe(15);
+  });
+  it('--target prints it from TTE_CPU_SLOTS (default 2 -> 7)', () => {
+    const run = (slots?: string): string => spawnSync(resolve(import.meta.dirname, '../../node_modules/.bin/tsx'), ['tools/ci/pool-queue-depth.ts', '--target'], {
+      cwd: resolve(import.meta.dirname, '../..'), encoding: 'utf8',
+      env: { ...process.env, TTE_CPU_SLOTS: slots ?? '' },
+    }).stdout.trim();
+    expect(run()).toBe('7');
+    expect(run('3')).toBe('8');
   });
 });
 

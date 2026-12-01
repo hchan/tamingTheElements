@@ -32,7 +32,7 @@ The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
 | 2 | `.claude/pc-gate.on` | The hourly `gate:commit` on the tip of local main (only if main changed), run on the PC |
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
-| 4 | `.claude/agent-pool.on` | Stop hook keeps 15 builders alive; `pool:check` claims |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps slots + 5 builders alive (7 at 2 cpu slots); `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
 | - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge depcruise and eslint but still runs `tsc -b` (typecheck; a failure reverts the merge with exit 7 and prints the first 10 error lines; added 2026-11-30 after three test-file type errors reached main) and keeps the conflict-marker scan, the invalid-JSON refusal (exit 10: a changed `tools/ci/*.json` or `tests/fixtures/**/*.json` that does not `JSON.parse` resets main), the deleted-tests refusal and the done-twin refusal (exit 18: the diff adds `ideas/brainstorm|in-progress/<slug>.md` while `ideas/done/<slug>.md` exists); `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`; they run `pnpm check:pc` instead. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
 
@@ -62,7 +62,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   a `pc-gate HEARTBEAT ... state=<state>` line every `HEARTBEAT_MIN` (4 h) in every state, so a missing heartbeat means a dead tick; the coordinator watches the file with a Monitor. No host, IP or URL in a line. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
+  when fewer than the pool target (`TTE_POOL_TARGET`, default `poolTarget(TTE_CPU_SLOTS)` = slots + 5, so 7 at 2 slots, max 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check; exit codes
   (pinned by `tests/repo/optimistic-ci-doc-exit-codes.test.ts`):
 
