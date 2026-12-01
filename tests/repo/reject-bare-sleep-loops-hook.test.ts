@@ -42,3 +42,24 @@ describe('reject-bare-sleep-loops.mjs', () => {
     expect(r.status).toBe(0);
   });
 });
+
+describe('reject-bare-sleep-loops.mjs false positives and quote pairing', () => {
+  it.each([
+    'while read l; do echo "$l" | grep sleep; done',
+    'until [ -f x ]; do grep -c sleep log; done',
+  ])('allows a loop body that only mentions sleep: %s', (c) => {
+    expect(run(c).code).toBe(0);
+  });
+
+  it.each([
+    ['a single-quoted double quote before the loop', "echo 'a\"b'; until [ -f x ]; do sleep 5; done"],
+    ['a single-quoted double quote and a quoted condition', "echo 'it\"s'; while ! test -f \"x\"; do sleep 2; done"],
+    ['sleep after && in the body', 'until [ -f x ]; do echo w && sleep 5; done'],
+  ])('still rejects %s', (_n, c) => {
+    expect(run(c).code).toBe(2);
+  });
+
+  it('a double quote inside single quotes does not hide a later loop', () => {
+    expect(run("echo 'a\"b' 'c\"d'; while true; do sleep 1; done").code).toBe(2);
+  });
+});
