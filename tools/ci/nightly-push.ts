@@ -152,14 +152,8 @@ export function readPushStatus(dir: string): PushStatus | undefined {
   }
 }
 
-/**
- * Plain fast-forward push of one commit to main (same shape as `PUSH_ARGS`, with the tested sha instead of HEAD). Throws unless the
- * sha is full hex (40 or 64): `:main` would delete origin/main and `main:main` would push untested local commits.
- */
-export function pushArgsFor(sha: string): readonly string[] {
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(sha)) throw new Error('pushArgsFor: refusing a sha that is not 40 or 64 hex characters');
-  return ['push', 'origin', `${sha}:main`];
-}
+import { pushArgsFor } from './push-args';
+export { pushArgsFor };
 
 /** Start the Pages build for what was just pushed (best effort; the daily cron is the fallback). GITHUB_TOKEN is stripped because a stale one breaks gh. */
 export function dispatchPages(d: Pick<PushDeps, 'env' | 'repo' | 'run' | 'out'>): boolean {
