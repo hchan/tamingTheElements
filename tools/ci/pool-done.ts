@@ -24,7 +24,9 @@ export function queuedDoneReason(slug: string, own: string, git: Git): string | 
   const rel = `ideas/done/${slug}.md`;
   for (const b of git(['branch', '--no-merged', 'main', '--format=%(refname:short)']).split('\n').map((x) => x.trim()).filter(Boolean)) {
     if (b === own) continue;
-    if (git(['ls-tree', '--name-only', b, rel]).trim()) return `done on unmerged branch ${b} (awaiting merge)`;
+    let hit = '';
+    try { hit = git(['ls-tree', '--name-only', b, rel]).trim(); } catch { continue; } // one unreadable branch must not kill the listing
+    if (hit) return `done on unmerged branch ${b} (awaiting merge)`;
   }
   return undefined;
 }
