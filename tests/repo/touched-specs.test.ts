@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redBlock } from '../../tools/ci/gate-red';
 import { diffDurations, renderDurations, summarize, type PwResults } from '../../tools/ci/e2e-durations';
-import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
+import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
 
 const rules = loadRules();
 const durations = loadDurations();
@@ -310,5 +310,18 @@ describe('buildImporters', () => {
     expect(imp('parity/helpers.ts').length).toBeGreaterThan(20);
     expect(imp('parity/helpers.ts')).toContain('arcade.spec.ts');
     expect(imp('does-not-exist.ts')).toEqual([]);
+  });
+});
+
+describe('parsePositive', () => {
+  it('accepts digit-only positive integers', () => {
+    expect(parsePositive('--budget', '600')).toBe(600);
+    expect(parsePositive('--max-tests', 40)).toBe(40);
+  });
+  it.each(['abc', '-1', '0', '1.5', '', '1e3', ' 5', '0x10'])('rejects %j naming the flag', (raw) => {
+    expect(() => parsePositive('--budget', raw)).toThrow(/--budget/);
+  });
+  it('rejects a missing value', () => {
+    expect(() => parsePositive('--max-tests', undefined)).toThrow(/--max-tests/);
   });
 });

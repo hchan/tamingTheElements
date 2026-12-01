@@ -345,6 +345,13 @@ export function changedFiles(base?: string): string[] {
   return [...new Set(lines.filter(Boolean))].sort();
 }
 
+/** Strict positive integer for a CLI flag; throws a usage error naming the flag. */
+export function parsePositive(flag: string, raw: string | number | undefined): number {
+  const text = String(raw);
+  if (!/^\d+$/.test(text) || Number(text) <= 0) throw new Error(`usage: ${flag} needs a positive integer, got ${JSON.stringify(text)}`);
+  return Number(text);
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
   const val = (flag: string): string | undefined => {
@@ -354,8 +361,8 @@ function main(argv: string[]): number {
   const rules = loadRules();
   const durations = loadDurations();
   const allSpecs = listSpecs();
-  const budgetSec = Number(val('--budget') ?? rules.budgetSec);
-  const maxTests = Number(val('--max-tests') ?? rules.maxTests);
+  const budgetSec = parsePositive('--budget', val('--budget') ?? rules.budgetSec);
+  const maxTests = parsePositive('--max-tests', val('--max-tests') ?? rules.maxTests);
   const changed = changedFiles(val('--base'));
   const sel = selectSpecs(changed, rules, durations, allSpecs, { budgetSec, maxTests, importers: buildImporters(), testsIn: buildTestsIn() });
   const regex = grepFor(sel.noE2e ? [] : sel.specs);
