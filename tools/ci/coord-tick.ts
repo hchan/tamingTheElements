@@ -22,6 +22,7 @@ export const STEPS = {
   show: 'corepack pnpm -s coord:show',
   ledger: 'corepack pnpm exec tsx tools/ci/pc-run-ledger.ts unseen --ack',
   diagnose: 'corepack pnpm -s nightly:diagnose',
+  slo: 'corepack pnpm -s slo:check --diagnose-exit',
   next: 'corepack pnpm -s pool:check --next',
 } as const;
 
@@ -49,6 +50,7 @@ export function tick(deps: TickDeps): string[] {
   const show = r('show');
   const ledger = r('ledger');
   const diag = r('diagnose');
+  const slo = deps.run(`${STEPS.slo} ${String(diag.code)}`);
   const next = r('next');
   const details: string[] = [];
   const red = (name: string, s: StepResult): void => {
@@ -62,12 +64,16 @@ export function tick(deps: TickDeps): string[] {
   red('pool:check --next', next);
   const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
   if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
+  const sloBad = slo.out.split('\n').filter((l) => /^SLO /.test(l.trim()) && !/ \(acked\)/.test(l));
+  for (const l of sloBad) details.push(`ACTION ${l.trim()}`);
+  if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
+  const sloWord = slo.code === 0 ? 'SLO ok' : slo.code === 30 ? `SLO warn ${String(Math.max(sloBad.length, 1))}` : `SLO BREACH ${String(Math.max(sloBad.length, 1))}`;
   const overdue = show.out.split('\n').find((l) => /OVERDUE/.test(l));
   if (overdue) details.push(`ACTION ${overdue.trim()}`);
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
-    `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)}`,
+    `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     `merges since last tick: ${String(deps.mergesSinceLastTick())}`,
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
     `launchable (pool:check --next): ${first(next.out)}`,
