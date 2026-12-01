@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
@@ -193,7 +193,7 @@ describe('nightly:diagnose DST', () => {
 
 describe('nightly:diagnose CLI main()', () => {
   const root = join(process.cwd(), '.scratch', 'nightly-diagnose-cli');
-  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): { code: number | null; out: string; err: string } => {
+  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = { ...process.env, TTE_LOCAL_OFFSET_MIN: '0' }): { code: number | null; out: string; err: string } => {
     const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts'), ...args], { cwd, env, encoding: 'utf8' });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
@@ -211,7 +211,7 @@ describe('nightly:diagnose CLI main()', () => {
 
   it('git failure: prints the rev-parse note on stderr and exits 22 (unavailable, not fine)', () => {
     mkdirSync(root, { recursive: true });
-    const r = run(root, [], { ...process.env, PATH: '/nonexistent' });
+    const r = run(root, [], { ...process.env, TTE_LOCAL_OFFSET_MIN: '0', PATH: '/nonexistent' });
     expect(r.code).toBe(22);
     expect(r.err).toContain('git failed (rev-parse --git-common-dir)');
   });
@@ -269,6 +269,18 @@ describe('nightly:diagnose CLI main()', () => {
     expect(d.brief).toContain('nightly logs');
     expect(d.brief).not.toMatch(/run `?corepack pnpm gate:commit/);
     expect(d.brief).toContain('do not re-run gate:commit');
+  });
+
+  it('offsetFromEnv: TTE_LOCAL_OFFSET_MIN integer wins over the OS offset; near 02:00 offset 0 and 60 give different nights', () => {
+    const os = (): number => 60;
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '0' }, os)).toBe(0);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '-30' }, os)).toBe(-30);
+    expect(offsetFromEnv({}, os)).toBe(60);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: 'abc' }, os)).toBe(60);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '1.5' }, os)).toBe(60);
+    const now = at(1, 30);
+    expect(nightKey(now, offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '0' }, os))).toBe('2026-11-29');
+    expect(nightKey(now, offsetFromEnv({}, os))).toBe('2026-11-30');
   });
 
   it('localOffsetMin: Node 01:30 with offset +60 (OS 02:30) is past the push slot; fails without the offset', () => {

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no
 size: S
@@ -18,3 +18,7 @@ Inject the offset into the CLI test: pass the same `localOffsetMin` (env or arg 
 ## Test
 
 Run the CLI test with TZ set to America/Vancouver and Pacific/Auckland and a pinned clock around 01:59 and 02:01; it must pass in all, and fail on main today in at least one.
+
+## Done
+
+`tools/ci/nightly-diagnose.ts` exports `offsetFromEnv(env, os)`: the CLI reads `TTE_LOCAL_OFFSET_MIN` (integer minutes, test-only), else the OS offset. The CLI tests set it to 0 so they match `nightKey(new Date())`. A pinned-clock test (Node 01:30) shows offset 0 and the OS offset (60) give different nights.

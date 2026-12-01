@@ -184,6 +184,12 @@ function git(args: string[]): string | undefined {
 /** Stderr line when the missed-push check cannot run (empty reflog of refs/remotes/origin/main, as in a fresh clone, or no origin/main). */
 export const SKIP_NOTE = 'nightly:diagnose: WARNING origin/main reflog or origin/main..main unreadable (fresh clone or no origin/main); missed-push check skipped, status-file checks still run';
 
+/** Test-only override: `TTE_LOCAL_OFFSET_MIN` (integer minutes, OS-minus-Node local shift); anything else falls back to `os()`. */
+export function offsetFromEnv(env: NodeJS.ProcessEnv, os: () => number): number {
+  const raw = env.TTE_LOCAL_OFFSET_MIN;
+  return raw !== undefined && /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) : os();
+}
+
 export function main(argv: readonly string[]): number {
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
@@ -203,7 +209,7 @@ export function main(argv: readonly string[]): number {
   const head = git(['rev-parse', 'main']) ?? '';
   const d = diagnose({
     now: new Date(),
-    localOffsetMin: osOffsetMin(osLocalMinutes(), new Date()),
+    localOffsetMin: offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date())),
     pcGate: pcGateNote(dir, head, 'unknown', (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
