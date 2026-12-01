@@ -25,7 +25,7 @@ Wave B: [pc-gate-freeze-first-red](../done/pc-gate-freeze-first-red.md) then [pc
 
 Wave C (docs, one file each, after docs-cadence-table-optimistic-ci): [docs-rule9-replace](docs-rule9-replace.md), [docs-wp-implementer-gate-fast](docs-wp-implementer-gate-fast.md), [docs-pool-launch-gate-fast](docs-pool-launch-gate-fast.md), [docs-testing-cadence-links](docs-testing-cadence-links.md), [docs-gpu-pc-cadence-link](../done/docs-gpu-pc-cadence-link.md), [docs-claude-md-cadence-link](../done/docs-claude-md-cadence-link.md), [docs-process-flow-cadence](../done/docs-process-flow-cadence.md) (after e2e-exit-table-doc-test), [builder-result-drop-fallback-label](builder-result-drop-fallback-label.md) (after builder-result-e2e-json).
 
-Last: [docs-cadence-links-test](docs-cadence-links-test.md). Later: [pc-gate-notify-e2e-result](pc-gate-notify-e2e-result.md).
+Last: [docs-cadence-links-test](docs-cadence-links-test.md). Later: [pc-gate-notify-e2e-result](../done/pc-gate-notify-e2e-result.md).
 
 Follow-ups (after pc-gate-freeze-first-red): [pc-gate-red-to-fix-brief](pc-gate-red-to-fix-brief.md), [nightly-push-blocked-by-gate-freeze](nightly-push-blocked-by-gate-freeze.md).
 
