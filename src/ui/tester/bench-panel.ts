@@ -2,7 +2,7 @@ import type { BenchRow } from '@core/menu-index';
 import type { TesterSession } from '../../game/platform/tester/session';
 import { el } from '../dom';
 
-export interface BenchRowView {
+interface BenchRowView {
   readonly name: string;
   /** Health as a percentage of max (0..100), and the rest ceiling the character heals toward. */
   readonly hpPct: number;

@@ -15,7 +15,7 @@ import { el } from '../dom';
 import { buildOptionBoxes } from './panel-options';
 import '../styles/tester-panel.css';
 
-export interface PanelDeps {
+interface PanelDeps {
   readonly session: TesterSession;
   readonly store: TesterAwareStore;
   readonly now: () => number;
