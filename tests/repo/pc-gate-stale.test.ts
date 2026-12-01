@@ -7,6 +7,8 @@ import { main, statusFile, type Deps } from '../../tools/ci/pc-gate';
 
 const MAIN = 'bbbbbbb1111111';
 const OLD = 'aaaaaaa1111111';
+const DAY = new Date(2026, 10, 27, 12, 0);
+const NIGHT = new Date(2026, 10, 27, 23, 30);
 
 describe('pc-gate stale status (pure)', () => {
   it('flags pending, red and not-run on a differing sha only', () => {
@@ -20,12 +22,18 @@ describe('pc-gate stale status (pure)', () => {
   });
 
   it('hint names both shas and the fresh submit command, null when current', () => {
-    const h = freshSubmitHint({ state: 'red', sha: OLD }, MAIN);
+    const h = freshSubmitHint({ state: 'red', sha: OLD }, MAIN, DAY);
     expect(h).toContain('STALE');
     expect(h).toContain('aaaaaaa');
     expect(h).toContain('bbbbbbb');
     expect(h).toContain('pc:gate submit --force');
     expect(freshSubmitHint({ state: 'red', sha: MAIN }, MAIN)).toBeNull();
+  });
+
+  it('says quiet hours at night instead of the submit command', () => {
+    const h = freshSubmitHint({ state: 'red', sha: OLD }, MAIN, NIGHT);
+    expect(h).toContain('quiet hours until 07:00');
+    expect(h).not.toContain('submit --force');
   });
 });
 
@@ -42,6 +50,6 @@ describe('pc-gate status prints the fresh-submit hint', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   };
-  it('differing sha: hint present', async () => { expect(await run(OLD)).toContain('start fresh: pnpm pc:gate submit --force'); });
+  it('differing sha: hint present', async () => { expect(await run(OLD)).toMatch(/start fresh: pnpm pc:gate submit --force|quiet hours until 07:00/); });
   it('equal sha: no hint', async () => { expect(await run(MAIN)).not.toContain('start fresh'); });
 });
