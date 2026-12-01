@@ -25,7 +25,7 @@ flowchart TD
 - Claim: `tools/ci/pool-check.ts` records shared-file and sim claims; `tools/ci/mq-add.ts` releases the claim (`pool:check --release`) when the merge returns rc 0. Exit codes are in [OPTIMISTIC-CI.md](OPTIMISTIC-CI.md).
 - Commit then gate: a builder makes one local commit before any gate (`.claude/agents/`, coordinator-loop rule 5); risky paths (`tools/ci/risk-paths.ts`) need `gate:commit` in the worktree first.
 - Review is capped (coordinator-loop rule 9 in `.claude/rules/coordinator-loop.md`): fix only Blockers and Majors, at most 2 rounds, one idea file for minors.
-- Queue: `tools/ci/mq-add.ts` refuses scratch paths (rc 68), a branch with 0 commits ahead (rc 69), failed eslint (rc 70), note-only and duplicate diffs (rc 71, 72), then appends a line to `~/claudetmp/mq.queue`. `tools/ci/mq-runner.ts` is the single serial runner and runs `pnpm merge:queue` (merge lock, `--no-ff`, conflict-marker scan, never pushes).
+- Queue: `tools/ci/mq-add.ts` refuses scratch paths (rc 68), a branch with 0 commits ahead (rc 69), failed eslint (rc 70), note-only and duplicate diffs (rc 71, 72), a `--slug` that differs from the closed idea (rc 73), then appends a line to `~/claudetmp/mq.queue`. `tools/ci/mq-runner.ts` is the single serial runner and runs `pnpm merge:queue` (merge lock, `--no-ff`, conflict-marker scan, never pushes).
 - Cheap check: with `.claude/optimistic-merge.on` the post-merge check is typecheck, depcruise and eslint of changed files, else `gate:fast`; with `.claude/no-laptop-gates.on` it is skipped (`postMergeMode` in `tools/ci/merge-queue-pure.ts`). A new red is undone with exit 7. A PC freeze lets only `--fix` rows run (`nextRow` in `tools/ci/mq-runner-pure.ts`).
 
 ## 2. PC gate, job server lanes and the e2e router

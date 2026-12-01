@@ -6,6 +6,7 @@
  * A 0-ahead refusal also writes `<MQ_STATUS_DIR or ~/claudetmp/mq-status>/<branch>.status` (`merged` when a merge commit on main has the branch tip as parent, else `empty`, with branch and main shas; tools/ci/mq-status-pure.ts).
  * `--wait [--wait-min <n>]` (default 15 min) instead hands the branch to the serial runner queue (`~/claudetmp/mq.queue`) and blocks until its `mq: <branch> rc=<n>` line appears in `~/claudetmp/mq-runner.log`, printing that line and exiting with the runner rc (124 on timeout, the branch stays queued); default stays non-blocking per the sh helper.
  * The result is printed with its meaning (0 merged, 4 conflict, 8 behind main, runner table in mq-rc.ts; mq-add's own refusals are 64-72, constants MQ_ADD_*; rc 8 also prints the fork distance and the merge-main fix): after the direct synchronous merge:queue step from its own exit code (no log wait), and for `--wait` from the runner line `mq: <branch> rc=N`.
+ * The slug (WP id) is derived from the single `ideas/done/<slug>.md` the branch closes (else the branch name); an explicit `--slug` naming a different closed idea is refused with rc 73 (`--allow-dup` overrides; tools/ci/mq-wp-id-pure.ts).
  * A slug already merged to main (`ideas/done/<slug>.md` on main) is refused with rc 72, and a branch whose `tests/` files overlap another queued branch is refused with rc 72 too; `--allow-dup` overrides both.
  * eslint runs on the changed lintable files and a non-zero exit refuses with rc 70; after `queued` it prints the diff stat and the runner queue length; a branch whose changed files are all byte-identical on main is refused with rc 66; a diff touching only ideas/done/ files (notes on closed ideas) is refused with rc 71 unless `--allow-note-only`.
  */
@@ -16,7 +17,8 @@ import { join } from 'node:path';
 import { ideasCheck } from './mq-ideas-check-pure';
 import { EXIT_STALE_FORK, MAX_FORK_BEHIND, forkBehind } from './merge-queue-pure';
 import { EXIT_FORK_TOO_FAR, forkPrecheck } from './mq-add-fork-pure';
-import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_USAGE } from './mq-rc';
+import { MQ_ADD_DUPLICATE, MQ_ADD_HEAD_NOT_MAIN, MQ_ADD_IDENTICAL, MQ_ADD_LINT, MQ_ADD_NOTE_ONLY, MQ_ADD_NO_COMMITS, MQ_ADD_SCRATCH, MQ_ADD_SLUG_MISMATCH, MQ_ADD_USAGE } from './mq-rc';
+import { deriveWpId } from './mq-wp-id-pure';
 import { statusFileName, statusText, zeroAheadStatus, type ZeroAheadFacts } from './mq-status-pure';
 import { queueLine, skipLine, upgradeToFix } from './mq-runner-pure';
 import { DEFAULT_WAIT_MIN, EXIT_WAIT_TIMEOUT, RUNNER_LOG, rcMeaning, rcReport, waitForResult } from './mq-wait-pure';
@@ -27,12 +29,14 @@ export const EXIT_NO_COMMITS = MQ_ADD_NO_COMMITS;
 export const EXIT_LINT = MQ_ADD_LINT;
 export const EXIT_NOTE_ONLY = MQ_ADD_NOTE_ONLY;
 export const EXIT_DUPLICATE = MQ_ADD_DUPLICATE;
+/** `--slug` names a different idea than the one the branch closes. */
+export const EXIT_SLUG_MISMATCH = MQ_ADD_SLUG_MISMATCH;
 /** Main checkout is not on main; distinct from the merge:queue table in tools/ci/mq-rc.ts and the runner log rcs. */
 export const EXIT_HEAD_NOT_MAIN = MQ_ADD_HEAD_NOT_MAIN;
 /** Every changed file is already byte-identical on main. */
 export const EXIT_IDENTICAL = MQ_ADD_IDENTICAL;
 
-export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number; allowDup: boolean }
+export interface MqAddArgs { branch: string; subject: string; slug: string; files: string[]; passthrough: string[]; allowNoteOnly: boolean; wait: boolean; waitMin: number; allowDup: boolean; slugExplicit: boolean }
 
 export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   const pos: string[] = [];
@@ -56,7 +60,7 @@ export function parseMqArgs(argv: readonly string[]): MqAddArgs | undefined {
   }
   if (pos.length !== 2) return undefined;
   const branch = pos[0] as string;
-  return { branch, subject: pos[1] as string, slug: slug || branch.replace(/^worktree-/, ''), files, passthrough, allowNoteOnly, wait, waitMin, allowDup };
+  return { branch, subject: pos[1] as string, slug: slug || branch.replace(/^worktree-/, ''), files, passthrough, allowNoteOnly, wait, waitMin, allowDup, slugExplicit: slug !== '' };
 }
 
 export const scratchPaths = (files: readonly string[]): string[] => files.filter((f) => /(^|\/)\.scratch(\/|$)/.test(f.replace(/^\.\//, '')));
@@ -136,11 +140,17 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(`refused ${a.branch}: only touches closed ideas (${changed.join(', ')}); pass --allow-note-only to override`);
     return EXIT_NOTE_ONLY;
   }
+  const wp = deriveWpId(a.slugExplicit ? a.slug : undefined, a.slug, changed);
+  if ('mismatch' in wp && !a.allowDup) {
+    d.log(`refused ${a.branch}: ${wp.mismatch}`);
+    return EXIT_SLUG_MISMATCH;
+  }
+  const slug = 'slug' in wp ? wp.slug : a.slug;
   const irc = ideasCheck(a.branch, changed, d.ideasCheck && ((t) => d.ideasCheck?.(t, a.branch) ?? 0), d.log);
   if (irc !== 0) return irc;
   if (!a.allowDup) {
-    if (d.slugMerged?.(a.slug)) {
-      d.log(`refused ${a.branch}: slug ${a.slug} is already merged (ideas/done/${a.slug}.md on main); pass --allow-dup to override`);
+    if (d.slugMerged?.(slug)) {
+      d.log(`refused ${a.branch}: slug ${slug} is already merged (ideas/done/${slug}.md on main); pass --allow-dup to override`);
       return EXIT_DUPLICATE;
     }
     for (const o of d.queuedOthers?.(a.branch) ?? []) {
@@ -190,8 +200,8 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
     d.log(`rc 8 reason: ${a.branch} forked too far behind main (${dist}); fix: merge main into the branch (git merge main in its worktree, or base:check --fix if it has no commits), then re-run mq-add; --allow-stale overrides`);
   }
   if (rc === 0) {
-    const r = d.pnpm(['pool:check', '--release', a.slug]);
-    d.log(`released claim ${a.slug} (rc ${String(r)})`);
+    const r = d.pnpm(['pool:check', '--release', slug]);
+    d.log(`released claim ${slug} (rc ${String(r)})`);
   }
   return rc;
 }
