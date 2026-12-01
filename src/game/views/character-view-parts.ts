@@ -111,7 +111,7 @@ export const GLOW_SPRITES: ReadonlySet<string> = new Set(['wispera', 'echo', 'la
 /** Lavax is near-black basalt: its light is a warm molten gold, so it reads as lit from within on the fire and earth floors. */
 export const GLOW_TINT_BY_SPRITE: Readonly<Record<string, number>> = { lavax: 0xffa850 };
 export const GLOW_KEY = 'hero-glow';
-export const SOFT_GLOW_KEY = 'hero-glow-soft';
+const SOFT_GLOW_KEY = 'hero-glow-soft';
 /** Lavax rim alphas: lower than the pale heroes because additive gold piles up on the bright air floor. */
 export const LAVAX_GLOW_ALPHA = 0.5;
 export const LAVAX_HALO_ALPHA = 0.5;

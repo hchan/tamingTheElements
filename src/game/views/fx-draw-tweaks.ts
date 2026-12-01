@@ -3,7 +3,7 @@
  * a larger DRAWN size, full alpha and additive blend. The sim hit box (w/h) is never touched; the projectile view applies this after
  * it has worked out the drawn size. No Phaser import, so it is unit-testable.
  */
-export interface FxDrawTweak {
+interface FxDrawTweak {
   /** Multiplier on the drawn width and height. */
   readonly scale: number;
   /** Floor for the drawn alpha (1 = fully opaque). */
@@ -50,7 +50,7 @@ export function headingOffset(dir: number, px: number): { dx: number; dy: number
   return { dx: (DIR8_UNIT_X[d] ?? 0) * k * px, dy: (DIR8_UNIT_Y[d] ?? 0) * k * px };
 }
 
-export interface FxDrawResult { readonly w: number; readonly h: number; readonly alpha: number; readonly additive: boolean }
+interface FxDrawResult { readonly w: number; readonly h: number; readonly alpha: number; readonly additive: boolean }
 
 /** The drawn size, alpha and blend for `sprite`; unlisted sprites come back unchanged. */
 export function applyFxTweak(sprite: string, w: number, h: number, alpha: number): FxDrawResult {
