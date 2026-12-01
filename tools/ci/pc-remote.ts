@@ -15,6 +15,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { JOB_ID_RE } from './pc-job';
+import { launchWithRetry, type Ran } from './ssh-retry';
 
 export type Remote = { alias: string; distro: string; ssh: string };
 export type JobStatus = {
@@ -59,14 +60,18 @@ const checkId = (id: string): void => {
 };
 const ctlCmd = (sub: string, ...args: (string | number)[]): string[] => ['bash', 'tte-offload/ctl.sh', sub, ...args.map(String)];
 
-type Ran = { code: number; stdout: string };
 const run = (r: Remote, cmd: string[], input?: string | Readable): Promise<Ran> =>
   new Promise((resolve) => {
-    const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'inherit'] });
+    const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     let stdout = '';
+    let stderr = '';
+    p.stderr?.on('data', (d: Buffer) => {
+      stderr += d.toString('utf8');
+      process.stderr.write(d);
+    });
     p.stdout?.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
-    p.on('error', () => resolve({ code: EXIT.ssh, stdout }));
-    p.on('close', (code) => resolve({ code: code ?? EXIT.ssh, stdout }));
+    p.on('error', () => resolve({ code: EXIT.ssh, stdout, stderr }));
+    p.on('close', (code) => resolve({ code: code ?? EXIT.ssh, stdout, stderr }));
     if (typeof input === 'string') p.stdin?.end(input);
     else if (input) input.pipe(p.stdin!);
   });
@@ -182,7 +187,7 @@ export async function submit(r: Remote, id: string, dir: string): Promise<{ deta
   const [tarCode] = (await tarDone) as [number | null];
   if (up.code !== 0 || tarCode !== 0) throw new PcError(`upload failed (ssh ${up.code}, tar ${tarCode})`, EXIT.upload);
   if (detached) {
-    const st = await run(r, ['bash', `tte-offload/jobs/${id}/start.sh`]);
+    const st = await launchWithRetry(() => run(r, ['bash', `tte-offload/jobs/${id}/start.sh`]), { onRetry: (n, max) => process.stderr.write(`launch failed with ssh 255 (handshake reset); retry ${n}/${max}\n`) });
     if (st.code !== 0) throw new PcError(`start.sh failed (${st.code})`, EXIT.upload);
   } else process.stderr.write('warning: WSL instance is young (idle timeout not off?): running in the foreground of the ssh session\n');
   detachedById.set(id, detached);
