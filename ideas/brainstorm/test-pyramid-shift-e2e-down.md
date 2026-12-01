@@ -46,3 +46,7 @@ Kept in e2e on purpose: first-run-hint (all remaining specs need the real arena,
 ## Slice 5 (e2e dupes, 2026-12-01)
 
 Done (test-pyramid-e2e-dupes-1201): deleted four e2e duplicates (idle-aura flash budget, tester-mode never persisted, first-run-hint super cut-in, stage-hazards warning pulse), each covering unit/dom test shown red by a break-and-revert; floors lowered in `e2e-raw-waits.json`. No tools/ci edits were needed: nothing under tools/ names these tests (this also settles the super-cut-in note in slice 4).
+
+## Slice 6a (a-m specs, 2026-12-01)
+
+Done (pyramid-s6a): removed the e2e `Enter skips the cinematic` test (cinematic-keys.spec.ts keeps the Escape and auto-repeat test; `src/game/cinematics/keys.test.ts` pins Enter, NumpadEnter and other keys, shown red by dropping the Enter case from `keys.ts`) and the 800x450 variant of action-bar-groups.spec.ts (1280x720 kept; `src/game/hud/bar-groups.test.ts` pins the logical bounds and no-overlap at every size factor, shown red by disabling the row-wrap check in `bar-groups.ts`); both reverted. No tools/ci edits and no `e2e-raw-waits.json` floor change (expects counts unchanged in source). Left in e2e on purpose: element-marks, hud-labels-sf, display-size, audio-mute, a11y-focus, key-bindings-top (real game or layout needed).
