@@ -391,6 +391,12 @@ function main(seams: PoolCheckSeams = {}): number {
     console.log(JSON.stringify(bv));
     return bv.low ? EXIT_BATTERY_LOW : 0;
   }
+  if (process.argv[2] === '--pacing') {
+    // Read-only: exit 19 while launch pacing would refuse a `--claim` now (any slug), else 0. Used by the Stop hook to stay silent.
+    const pv = pacingVerdict('', readClaims(process.env.TTE_LOCK_ROOT || lockRootFor(common), Date.now()), Date.now(), loadavg()[0]);
+    console.log(JSON.stringify({ held: pv.code === EXIT_PACING, busy: pv.busy }));
+    return pv.code === EXIT_PACING ? EXIT_PACING : 0;
+  }
   if (!existsSync(POOL_FLAG) && !existsSync(join(dirname(common), POOL_FLAG))) {
     console.log(JSON.stringify({ noop: true, reason: `${POOL_FLAG} missing` }));
     return 0;

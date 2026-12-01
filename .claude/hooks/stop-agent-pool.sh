@@ -9,7 +9,7 @@
 # gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running.
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
-# Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap).
+# Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
@@ -108,6 +108,10 @@ if [ "$n" -ge "$target" ]; then printf '0\n' > "$blk" 2>/dev/null; exit 0; fi
 # cpu-slot queue at or over QUEUE_DEPTH_CAP (pool-queue-depth.ts --at-cap, exit 0): a launch only deepens the queue, so stay silent (token efficiency, owner 2026-12-01).
 qh="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
 if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --at-cap >/dev/null 2>&1); then exit 0; fi
+# Launch pacing holds (pool-check.ts --pacing exits 19, pacingVerdict): claims are refused for a few minutes, so an order to launch only costs tokens.
+if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ]; then
+  (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
+fi
 if [ "$active" -eq 1 ] && [ "$bn" -ge "$maxb" ]; then exit 0; fi
 if [ "$active" -eq 0 ]; then bn=0; fi
 printf '%s\n' "$((bn+1))" > "$blk" 2>/dev/null
@@ -124,12 +128,10 @@ if [ "$n" -lt "$target" ]; then
     gb=$(printf '%s' "$dj" | sed -n 's/.*"freeGb" *: *\([0-9.]*\).*/\1/p')
     case "$dj" in *'"emergency":true'*) echo "disk emergency: free space first (${gb} GB free, under the emergency floor); not blocking the stop." >&2; exit 0;; esac
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
-    # cpu-slot queue depth (pool-queue-depth.ts QUEUE_DEPTH_CAP): waiting gates are invisible to load1; at the cap launch at most 1.
+    # cpu-slot queue depth (pool-queue-depth.ts): waiting gates are invisible to load1; the at-cap case already exited above.
     qj=$(cd "$hroot" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
     qd=$(printf '%s' "$qj" | sed -n 's/.*"depth" *: *\([0-9][0-9]*\).*/\1/p')
-    qm=$(printf '%s' "$qj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
     [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
-    if [ -n "$qm" ] && [ "$qm" -lt "$want" ]; then want=$qm; dnote="$dnote Queue at cap: launch at most $qm."; fi
   fi
   pnote=""; [ "$np" -gt 0 ] && pnote=" ($np planners excluded)"
   {
