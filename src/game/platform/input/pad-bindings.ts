@@ -43,7 +43,8 @@ export function padButtonLabel(index: number): string {
 }
 
 export function padButtonFor(o: PadOverrides, id: string): number {
-  return o[id] ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
+  const own = Object.hasOwn(o, id) ? o[id] : undefined;
+  return own ?? PAD_ROWS.find((r) => r.id === id)?.def ?? 0;
 }
 
 function rowLabel(id: string): string {

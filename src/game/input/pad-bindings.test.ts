@@ -139,4 +139,11 @@ describe('padConfigFor', () => {
     expect(pauseEdge(false, pad([18]), padConfigFor(false)).pressed).toBe(true);
     expect(pauseEdge(false, pad([9]), padConfigFor(false)).pressed).toBe(false);
   });
+
+  it('ignores prototype keys when reading overrides', () => {
+    const unknown = padButtonFor({}, 'no-such-row');
+    expect(padButtonFor({}, 'constructor')).toBe(unknown);
+    expect(padButtonFor({}, '__proto__')).toBe(unknown);
+    expect(padButtonFor({}, 'toString')).toBe(unknown);
+  });
 });
