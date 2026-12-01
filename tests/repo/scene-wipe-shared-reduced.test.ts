@@ -7,11 +7,12 @@ describe('scene wipe reduced-motion rule', () => {
     const src = readFileSync('src/game/scenes/Cinematic.ts', 'utf8');
     expect(src).toMatch(/playSceneWipe\(this\.cameras\.main, wipeReduced\(/);
   });
-  it('Arena passes wipeReduced to playSceneWipe (directly or via a local reduced() helper that calls it)', () => {
+  it('Arena passes wipeReduced to playSceneWipe (directly or via the wipeIsReduced() method that calls it)', () => {
     const src = readFileSync('src/game/scenes/Arena.ts', 'utf8');
     const direct = /playSceneWipe\(this\.cameras\.main, wipeReduced\(/.test(src);
     const viaHelper =
-      /playSceneWipe\(this\.cameras\.main, reduced\(\)\)/.test(src) && /const reduced = \(\): boolean => wipeReduced\(/.test(src);
+      /playSceneWipe\(this\.cameras\.main, this\.wipeIsReduced\(\)\)/.test(src) &&
+      /private wipeIsReduced\(\): boolean \{\s*return wipeReduced\(/.test(src);
     expect(direct || viaHelper).toBe(true);
   });
 });
