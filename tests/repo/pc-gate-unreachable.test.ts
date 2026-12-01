@@ -46,6 +46,7 @@ function mk(cancelErr: boolean, lines: string[]): Deps {
   const q: GateQueue = {
     ready: () => Promise.resolve(false),
     submit: () => Promise.reject(new CtlError('PC unreachable (ssh failed)', 94)),
+    queued: () => Promise.resolve(true),
     poll: () => Promise.resolve(undefined),
     fetch: () => Promise.resolve(),
     cancel: () => (cancelErr ? Promise.reject(new CtlError('PC unreachable (ssh failed)', 94)) : Promise.resolve()),

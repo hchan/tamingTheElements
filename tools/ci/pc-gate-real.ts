@@ -12,6 +12,8 @@ import { planSource } from './pc-snapshot';
 /** Exit code recorded for a submit/collect that could not reach the PC (not a verdict). */
 export const NOT_RUN_UNREACHABLE = 94;
 export const POLL_TIMEOUT_MS = 20_000;
+/** Every other PC call (ready, submit, fetch, cancel, queued) is aborted after this long. */
+export const CALL_TIMEOUT_MS = 60_000;
 export const SUMMARY_FETCH = '.git/tte-gate/gate-summary.json';
 export const GATE_LOGS_FETCH = '.git/tte-gate/gate-logs';
 
@@ -47,6 +49,14 @@ export function realPrepare(repo: string): Prepare {
   };
 }
 
+/** Rejects with an unreachable-looking CtlError when `p` has not settled after `ms`, so a hung ssh call cannot stall the tick. */
+export function abortAfter<T>(p: Promise<T>, ms: number): Promise<T> {
+  p.catch(() => undefined);
+  let timer: NodeJS.Timeout | undefined;
+  const t = new Promise<never>((_, rej) => { timer = setTimeout(() => { rej(new CtlError(`PC call timed out after ${String(ms / 1000)} s (ssh unreachable)`, NOT_RUN_UNREACHABLE)); }, ms); });
+  return Promise.race([p, t]).finally(() => clearTimeout(timer));
+}
+
 /** The queue calls the gate needs; the real one wraps QueueClient, tests pass a fake. */
 export interface GateQueue {
   /** False when the PC or its job server is not usable (token missing, unreachable, too old). */
@@ -71,11 +81,11 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
     return client;
   };
   return {
-    ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await q().caps()),
-    submit: async (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
+    ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await abortAfter(q().caps(), CALL_TIMEOUT_MS)),
+    submit: async (id, dir, priority) => abortAfter(q().submitRaw('cpu-short', id, dir, priority), CALL_TIMEOUT_MS),
     poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
-    fetch: async (rawId, dest) => q().fetchRaw(rawId, dest),
-    cancel: async (rawId) => q().cancelRaw(rawId),
-    queued: async (rawId) => (await q().ahead(rawId)) > 0,
+    fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
+    cancel: async (rawId) => abortAfter(q().cancelRaw(rawId), CALL_TIMEOUT_MS),
+    queued: async (rawId) => (await abortAfter(q().ahead(rawId), CALL_TIMEOUT_MS)) > 0,
   };
 }

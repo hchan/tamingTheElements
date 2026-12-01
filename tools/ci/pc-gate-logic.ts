@@ -2,6 +2,10 @@
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
+/** A running job is never cancelled before this age (ms since submit); only a still-queued one is cancelled once stale. */
+export const RUNNING_CANCEL_MS = 120 * 60_000;
+/** Whether a stale or superseded pending job may be cancelled: a queued one always, a running one only past RUNNING_CANCEL_MS. */
+export const mayCancelPending = (queued: boolean, ageMs: number): boolean => queued || ageMs > RUNNING_CANCEL_MS;
 /** A pending job whose sha is no longer main is superseded (cancelled, fresh run on main) once this old. */
 export const SUPERSEDE_PENDING_MS = 30 * 60_000;
 /**
@@ -75,7 +79,7 @@ export function behindMainNote(status: PcGateStatus, mainSha: string, now: Date)
   const age = status.pendingSince === null ? 0 : now.getTime() - status.pendingSince;
   const left = Math.max(0, Math.ceil((SUPERSEDE_PENDING_MS - age) / 60_000));
   const when = left > 0 ? `a still-queued job is cancelled and resubmitted on main in ${String(left)} min` : 'a still-queued job is cancelled and resubmitted on main now';
-  return `pc-gate: pending job is on ${status.sha.slice(0, 7)}, main is ${mainSha.slice(0, 7)}: ${when}; a job already executing is never cancelled (60 min limit)\n`;
+  return `pc-gate: pending job is on ${status.sha.slice(0, 7)}, main is ${mainSha.slice(0, 7)}: ${when}; a job already executing is never cancelled (120 min limit)\n`;
 }
 
 export type DecideInput = {

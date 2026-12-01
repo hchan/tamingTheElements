@@ -141,8 +141,9 @@ describe('pc-gate tick', () => {
     expect(readStored(dir).notRunStreak).toBe(1);
   });
 
-  it('cancels only its own stale pending job after 60 min, then retries', async () => {
+  it('cancels only its own stale still-queued pending job after 60 min, then retries', async () => {
     const q = fakeQueue();
+    q.queued = () => Promise.resolve(true);
     await tick(deps(q));
     await tick(deps(q, { now: () => new Date(NOON.getTime() + 61 * 60_000) }));
     expect(q.cancelled).toEqual(['raw-id1']);
