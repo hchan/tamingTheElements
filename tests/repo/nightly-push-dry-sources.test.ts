@@ -56,6 +56,13 @@ describe('nightly:push --dry-run sources', () => {
     expect(process.env['TTE_PUSH_READ_LEGACY']).toBeUndefined();
     expect(env0['TTE_PUSH_READ_LEGACY']).toBeUndefined();
   });
+  it('--source ledger runs the real ledger mode (ledger red blocks; env copy only)', () => {
+    expect(main(['--dry-run', '--source', 'ledger'], deps())).toBe(0);
+    expect(out).toContain('WOULD NOT PUSH');
+    expect(out).toContain('mode ledger');
+    expect(process.env['TTE_PUSH_READ_LEDGER']).toBeUndefined();
+    expect(env0['TTE_PUSH_READ_LEDGER']).toBeUndefined();
+  });
   it('--source with a bad value exits 2', () => {
     expect(main(['--dry-run', '--source', 'bogus'], deps())).toBe(2);
   });

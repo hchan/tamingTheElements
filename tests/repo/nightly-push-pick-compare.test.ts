@@ -64,6 +64,29 @@ describe('push picks agree across sources', () => {
     expect(r.calls).toEqual([`git push origin ${A}:main`]);
   });
 
+  it('TTE_PUSH_READ_LEDGER=1 takes the ledger pick, no disagreement block', () => {
+    history(); disagreeing();
+    const r = go({ TTE_PUSH_READ_LEDGER: '1' });
+    expect(r.pushed).toBe(true);
+    expect(r.calls).toEqual([`git push origin ${E}:main`]);
+    expect(r.status.readSource?.mode).toBe('ledger');
+  });
+
+  it('both mode env vars set: compare, with a warning', () => {
+    history(); disagreeing();
+    const r = go({ TTE_PUSH_READ_LEGACY: '1', TTE_PUSH_READ_LEDGER: '1' });
+    expect(r.pushed).toBe(false);
+    expect(r.status.readSource?.mode).toBe('compare');
+    expect(r.out).toContain('both set; using compare');
+  });
+
+  it('ledger mode with a missing ledger falls back to legacy', () => {
+    history();
+    const r = go({ TTE_PUSH_READ_LEDGER: '1' });
+    expect(r.pushed).toBe(true);
+    expect(r.status.readSource?.fallback).toContain('runs.jsonl missing');
+  });
+
   it('a missing ledger uses the legacy pick and logs the unavailable line, no block', () => {
     history();
     const r = go();

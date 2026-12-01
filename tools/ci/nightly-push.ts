@@ -25,7 +25,7 @@ import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
-import { comparePicks, diffLines, loadLedger, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
+import { comparePicks, diffLines, loadLedger, modeWarning, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
 import { redact } from './redact';
 import type { NightlyStatus } from './nightly-status';
 
@@ -170,18 +170,18 @@ const blockerKey = (b: string): string => b.split(' (run ')[0] ?? b;
  * Mac rows never block (isPcRow in pcGateRedBlockers filters both views). Never throws: a read error is no block.
  */
 export function pcBlockersBothViews(d: Pick<PushDeps, 'env' | 'statusDir' | 'readMode'>, tested: string, ancestor: (a: string, b: string) => boolean): { blockers: string[]; readSource: NonNullable<PushStatus['readSource']> } {
-  const mode = d.readMode ?? readMode(d.env);
+  const mode = d.readMode ?? readMode(d.env), warn = d.readMode ? [] : modeWarning(d.env);
   const exempt = exemptRedShas(d.statusDir);
   let legacyRows: ReturnType<typeof readLedger> = [];
   let legacy: string[] = [];
   try { legacyRows = readLedger(join(d.statusDir, LEDGER_FILE)); legacy = pcGateRedBlockers(legacyRows, tested, ancestor, exempt); } catch { /* no ledger, no block */ }
   if (mode === 'legacy') return { blockers: legacy, readSource: { mode, diff: [] } };
   const led = loadLedger(d.statusDir);
-  if (!led.ok) { const line = unavailableLine(led.why); return { blockers: legacy, readSource: { mode, fallback: led.why, diff: [line] } }; }
-  let ledger: string[] = [];
-  try { ledger = pcGateRedBlockers(pcRows(legacyRows, led).rows, tested, ancestor, exempt); } catch { /* legacy only */ }
-  const { onlyA, onlyB } = diffLines(legacy, ledger, blockerKey);
-  const diff = [...onlyA.map((b) => `push source: blocker only in legacy: ${b}`), ...onlyB.map((b) => `push source: blocker only in ledger: ${b}`)];
+  if (!led.ok) return { blockers: legacy, readSource: { mode, fallback: led.why, diff: [...warn, unavailableLine(led.why)] } };
+  let ledger: string[] | undefined; try { ledger = pcGateRedBlockers(pcRows(legacyRows, led).rows, tested, ancestor, exempt); } catch { /* legacy only */ }
+  if (mode === 'ledger') return { blockers: ledger ?? legacy, readSource: { mode, ...(ledger ? {} : { fallback: 'ledger blockers failed' }), diff: warn } };
+  const { onlyA, onlyB } = diffLines(legacy, ledger ?? [], blockerKey);
+  const diff = [...warn, ...onlyA.map((b) => `push source: blocker only in legacy: ${b}`), ...onlyB.map((b) => `push source: blocker only in ledger: ${b}`)];
   return { blockers: [...legacy, ...onlyB], readSource: { mode, diff } };
 }
 

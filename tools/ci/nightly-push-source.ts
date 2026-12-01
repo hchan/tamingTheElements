@@ -9,8 +9,13 @@ import { validateStatus, type NightlyStatus, type NightlyState, type TestRef } f
 import { PUSH_EXEMPT_RED_CLASSES, type PushBlockRow } from './nightly-pc-gate';
 import type { PcRun } from './pc-run';
 
-export type PushReadMode = 'legacy' | 'compare';
-export const readMode = (env: Readonly<Record<string, string | undefined>>): PushReadMode => (env['TTE_PUSH_READ_LEGACY'] === '1' ? 'legacy' : 'compare');
+export type PushReadMode = 'legacy' | 'compare' | 'ledger';
+type Env = Readonly<Record<string, string | undefined>>;
+const bothSet = (env: Env): boolean => env['TTE_PUSH_READ_LEGACY'] === '1' && env['TTE_PUSH_READ_LEDGER'] === '1';
+/** TTE_PUSH_READ_LEGACY=1 -> legacy; TTE_PUSH_READ_LEDGER=1 -> ledger (picks and PC blockers from the run ledger only); both set -> compare (see modeWarning). */
+export const readMode = (env: Env): PushReadMode => (bothSet(env) ? 'compare' : env['TTE_PUSH_READ_LEGACY'] === '1' ? 'legacy' : env['TTE_PUSH_READ_LEDGER'] === '1' ? 'ledger' : 'compare');
+/** The log line for conflicting mode env vars (empty when none). */
+export const modeWarning = (env: Env): string[] => (bothSet(env) ? ['push source: warning: TTE_PUSH_READ_LEGACY and TTE_PUSH_READ_LEDGER both set; using compare'] : []);
 
 export type Ledger = { readonly ok: true; readonly runs: readonly FoldedRun[]; readonly coverageStart: string } | { readonly ok: false; readonly why: string };
 export type LedgerOk = Extract<Ledger, { ok: true }>;
@@ -130,15 +135,17 @@ export interface PickSource { readonly mode: PushReadMode; readonly fallback?: s
  */
 function pickBoth<P>(d: { env: Readonly<Record<string, string | undefined>>; statusDir: string; readMode?: PushReadMode }, legacyLines: readonly string[], pick: (lines: readonly string[]) => P, id: (p: P) => string): { pick: P; readSource: PickSource; disagree?: string } {
   const mode = d.readMode ?? readMode(d.env);
+  const warn = d.readMode ? [] : modeWarning(d.env);
   const pick0 = pick(legacyLines);
   if (mode === 'legacy') return { pick: pick0, readSource: { mode, diff: [] } };
   const led = loadLedger(d.statusDir);
-  if (!led.ok) return { pick: pick0, readSource: { mode, fallback: led.why, diff: [unavailableLine(led.why)] } };
+  if (!led.ok) return { pick: pick0, readSource: { mode, fallback: led.why, diff: [...warn, unavailableLine(led.why)] } };
   let other: P;
-  try { other = pick(e2eLines(legacyLines, led).lines.map((s) => JSON.stringify(s))); } catch (e) { return { pick: pick0, readSource: { mode, fallback: 'ledger pick failed', diff: [unavailableLine(e instanceof Error ? e.message : String(e))] } }; }
-  if (id(pick0) === id(other)) return { pick: pick0, readSource: { mode, diff: [] } };
+  try { other = pick(e2eLines(legacyLines, led).lines.map((s) => JSON.stringify(s))); } catch (e) { return { pick: pick0, readSource: { mode, fallback: 'ledger pick failed', diff: [...warn, unavailableLine(e instanceof Error ? e.message : String(e))] } }; }
+  if (mode === 'ledger') return { pick: other, readSource: { mode, diff: id(pick0) === id(other) ? warn : [...warn, `push source: ledger mode: using ledger ${id(other)} (legacy ${id(pick0)})`] } };
+  if (id(pick0) === id(other)) return { pick: pick0, readSource: { mode, diff: warn } };
   const disagree = `push source disagree: legacy ${id(pick0)} vs ledger ${id(other)}`;
-  return { pick: pick0, readSource: { mode, diff: [`push source: ${disagree}`] }, disagree };
+  return { pick: pick0, readSource: { mode, diff: [...warn, `push source: ${disagree}`] }, disagree };
 }
 
 /** pickBoth, plus each `push source:` line to `d.out` (ledger-unavailable and disagreement notes reach the log). */
