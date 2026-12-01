@@ -445,6 +445,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const unmoved = (slug: string): string | undefined => mergedUnmoved(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', git);
     const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
       || unmoved(slug) !== undefined
+      || queuedDoneReason(slug, git(['branch', '--show-current']).trim(), git) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
       (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', doneOnMain, isIdeaOnMain) !== undefined, process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));

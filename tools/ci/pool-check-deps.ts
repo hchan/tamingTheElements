@@ -43,10 +43,17 @@ export function progressBlocked(text: string): string | undefined {
   return hit?.trim().replace(/^[-*>\s]+/, '').slice(0, 100);
 }
 
+/** First body line (after the front matter) starting `Blocked until` / `Blocked by` / `blocked-by:` (after bullet, bold or date): a blocker written in prose, not front matter. */
+export function bodyBlocked(text: string): string | undefined {
+  const body = text.replace(/^---\n[\s\S]*?\n---\n?/, '');
+  const hit = body.split('\n').find((l) => /^[-*>\s]*(?:\*\*)?(?:\d{4}-\d{2}-\d{2}\s+)?(?:Blocked\s+(?:until|by)\b|blocked-by:)/i.test(l));
+  return hit?.trim().replace(/^[-*>\s]+/, '').slice(0, 100);
+}
+
 /** Why the idea is blocked, or undefined when it is not: `dep-a, dep-b not merged to main`, the free text when it names no idea, or a Progress `Blocked:` note. */
 export function blockedByReason(text: string, doneOnMain: (slug: string) => boolean, isIdea: (slug: string) => boolean = doneOnMain): string | undefined {
   const v = blockedByValue(text);
-  const note = progressBlocked(text);
+  const note = progressBlocked(text) ?? bodyBlocked(text);
   if (v === undefined) return note;
   if (blockerDeps(text, isIdea).length === 0) return v;
   const open = unmergedDeps(text, doneOnMain, isIdea);
