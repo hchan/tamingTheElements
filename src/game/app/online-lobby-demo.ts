@@ -12,7 +12,7 @@ export const DEMO_ROWS: readonly LobbyRow[] = [
   row('AAAA', 0, 3, 5, 'Ember'),
   row('BBBB', 3, 9, 20, 'Tidecaller'),
   row('CCCC', 1, 18, 41, 'Gale'),
-  row('DDDD', 2, 0, 63, 'Boulder'),
+  row('DDDD', 2, 0, 500, 'Boulder'),
 ];
 
 export function demoLobbyState(): LobbyState {
@@ -25,7 +25,7 @@ export function mountLobbyDemo(container: HTMLElement): void {
   const h = (): void => undefined;
   view = createLobbyView({ host: h, cancel: h, join: h });
   container.append(view.root);
-  view.render(demoLobbyState());
+  view.render(demoLobbyState(), 0);
 }
 
 export function unmountLobbyDemo(): void {

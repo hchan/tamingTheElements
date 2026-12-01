@@ -14,6 +14,9 @@ test('lobbyDemo shows the open-games list with Host and a Join per row', async (
   await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(4);
   await expect(page.locator('#lobbyList .onlineLobbyName')).toHaveText(['Ember', 'Tidecaller', 'Gale', 'Boulder']);
   await expect(page.locator('#lobbyList .onlineLobbyJoin')).toHaveCount(4);
+  // Only the long-listed game is aging: faded and labelled Old.
+  await expect(page.locator('#lobbyList .onlineLobbyOld')).toHaveCount(1);
+  await expect(page.locator('#lobbyList .onlineLobbyAge')).toHaveText(['Old']);
   await expect(page.locator('#lobbyHost')).toBeVisible();
   await expect(page.locator('#lobbyCancel')).toBeHidden();
   mkdirSync(SHOT_DIR, { recursive: true });

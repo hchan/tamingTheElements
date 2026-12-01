@@ -3,7 +3,7 @@ import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
 import { nameText } from '../net/ws/lobby-protocol';
 import { pingBucket } from './lobby-ping';
-import { openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
+import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
 /**
  * DOM of the open-games list under Online: who is waiting, their hero element and a ping hint, a Join button per row, and
@@ -18,7 +18,8 @@ export interface LobbyHandlers {
 
 export interface LobbyView {
   readonly root: HTMLElement;
-  render(s: LobbyState): void;
+  /** `nowMs` (the controller's clock) lets rows close to expiry look old; without it no row is marked. */
+  render(s: LobbyState, nowMs?: number): void;
 }
 
 /** Index = element byte on the wire (ELEMENTS order in src/core/data/elements.ts). */
@@ -68,6 +69,19 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   cancelBtn.id = 'lobbyCancel';
   cancelBtn.addEventListener('click', h.cancel);
   root.append(heading, note, list, mine, hostBtn, cancelBtn);
+  // Tab wraps inside the panel: last stop to first, Shift+Tab first stop to last.
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const stops = [...root.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.hidden && !b.disabled);
+    const first = stops[0];
+    const last = stops[stops.length - 1];
+    if (!first || !last) return;
+    const at = document.activeElement;
+    const to = e.shiftKey ? (at === first ? last : undefined) : at === last ? first : undefined;
+    if (!to) return;
+    e.preventDefault();
+    to.focus();
+  });
 
   const noteFor = (s: LobbyState): string => {
     if (s.mismatch) return 'This version cannot play against the other players. Reload the page.';
@@ -81,7 +95,7 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
 
   return {
     root,
-    render(s) {
+    render(s, nowMs) {
       const usable = s.connected && s.supported && !s.mismatch;
       note.textContent = noteFor(s);
       note.hidden = note.textContent === '';
@@ -89,13 +103,15 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       list.replaceChildren();
       list.setAttribute('aria-busy', String(s.joining !== undefined));
       for (const r of rows) {
-        const li = el('li', s.joining === r.code ? 'onlineLobbyRow onlineLobbyJoining' : 'onlineLobbyRow');
+        const old = nowMs !== undefined && isAgingRow(s, r, nowMs);
+        const li = el('li', ['onlineLobbyRow', s.joining === r.code ? 'onlineLobbyJoining' : '', old ? 'onlineLobbyOld' : ''].filter((x) => x !== '').join(' '));
         const who = nameText(r.name);
         const ping = pingWord(r.pingHint);
         li.append(
           el('span', 'onlineLobbyName', who),
           el('span', 'onlineLobbyMeta', [lobbyElementName(r.element), ping].filter((x) => x !== '').join(' · ')),
         );
+        if (old) li.append(el('span', 'onlineLobbyAge', 'Old'));
         const join = el('button', 'menuButton onlineLobbyJoin', 'Join');
         join.type = 'button';
         join.dataset['code'] = r.code;
