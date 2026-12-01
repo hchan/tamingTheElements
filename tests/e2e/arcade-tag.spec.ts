@@ -32,6 +32,13 @@ const tag = async (page: Page): Promise<Tag | undefined> => {
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
+/** Every text the live regions held from now on (a later "Healed." replaces the KO line within a few frames, so a poll of the current text can miss it). */
+const recordLive = (page: Page): Promise<unknown> =>
+  page.evaluate(`(() => { const log = (window.__liveLog = []); for (const id of ['liveRegion', 'liveRegionAssertive']) { const n = document.getElementById(id); if (n) new MutationObserver(() => { if (n.textContent) log.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); } })()`);
+const liveLog = async (page: Page): Promise<string> => {
+  await frames(page); // the announcer releases a queued line (1.5 s gap) on a rendered frame
+  return page.evaluate<string>(`(window.__liveLog || []).join(' | ')`);
+};
 const focusedId = (page: Page): Promise<string> => page.evaluate<string>(`document.activeElement ? document.activeElement.id : ''`);
 
 /** The picker in 2v2: Sindarosa and Pax against the AI's Fiara (its partner from seed 7); the arena after the intro. */
@@ -126,6 +133,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
   // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
   const [active] = await characters(page, 0);
+  await recordLive(page);
   await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
   await step(page, 1);
   const ko = await tag(page);
@@ -133,7 +141,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+  await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {
