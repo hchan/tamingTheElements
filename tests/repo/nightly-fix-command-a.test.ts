@@ -191,7 +191,7 @@ describe('nightly-fix command (fake runner)', () => {
     const d = deps();
     writeRed();
     const run: FixDeps['run'] = (cmd, args, cwd, env) => {
-      if (cmd === 'git' && args[0] === 'merge-base' && args[2] === MERGED && args[3] === 'refs/remotes/origin/main') return { code: 0, stdout: '', stderr: '' };
+      if (cmd === 'git' && args[0] === 'merge-base' && args[2] === MERGED && (args[3] === 'refs/remotes/origin/main' || args[3] === 'origin/main')) return { code: 0, stdout: '', stderr: '' };
       return d.run(cmd, args, cwd, env);
     };
     expect(fix({ ...d, run }, false)).toBe(0);
