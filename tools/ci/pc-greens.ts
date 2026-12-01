@@ -5,9 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
+import { osLocalMinutes } from './os-local-clock';
 
 export const DEFAULT_N = 24;
 const H = 3_600_000;
+const DAY = 24 * H;
 
 export interface Green {
   sha: string;
@@ -41,22 +43,32 @@ export function submittedAtFromRunId(runId: string): string | null {
 
 const isGate = (r: PcRun): boolean => r.kind === 'gate' || r.kind === 'gate-fast';
 
-/** Daytime (local hour start 07..21, i.e. before 22:00) hour slots from the oldest row to now holding no verdict of any kind. */
-export function missedSlots(rows: readonly PcRun[], now: Date): string[] {
+/** OS-minus-Node clock offset in minutes (-720..720), from the minutes since midnight each one reports. */
+export function osOffsetMin(now: Date, osMinutes: number = osLocalMinutes(undefined, now)): number {
+  const d = (osMinutes - (now.getHours() * 60 + now.getMinutes())) % 1440;
+  return d > 720 ? d - 1440 : d < -720 ? d + 1440 : d;
+}
+
+/**
+ * Daytime (OS-local hour start 07..21, i.e. before 22:00) hour slots holding no verdict of any kind, within ONE window:
+ * today's OS-local day from 07:00, never before the oldest row, so old rows add no extra slots. `offsetMin` = OS minus Node clock.
+ */
+export function missedSlots(rows: readonly PcRun[], now: Date, offsetMin: number = osOffsetMin(now)): string[] {
   const times = rows.map((r) => Date.parse(r.finishedAt)).filter((t) => Number.isFinite(t));
   if (times.length === 0) return [];
-  const first = new Date(Math.min(...times));
-  first.setMinutes(0, 0, 0);
-  const have = new Set(times.map((t) => { const d = new Date(t); d.setMinutes(0, 0, 0); return d.getTime(); }));
+  const shift = (offsetMin - now.getTimezoneOffset()) * 60_000; // instant -> OS-local wall clock read with UTC getters
+  const hourOf = (t: number): number => Math.floor((t + shift) / H) * H;
+  const dayStart = Math.floor((now.getTime() + shift) / DAY) * DAY + 7 * H;
+  const have = new Set(times.map(hourOf));
   const out: string[] = [];
-  for (let d = new Date(first); d.getTime() + H <= now.getTime(); d = new Date(d.getTime() + H)) {
-    const h = d.getHours();
-    if (h >= 7 && h < 22 && !have.has(d.getTime())) out.push(d.toISOString());
+  for (let w = Math.max(hourOf(Math.min(...times)), dayStart); w + H <= now.getTime() + shift; w += H) {
+    const h = new Date(w).getUTCHours();
+    if (h >= 7 && h < 22 && !have.has(w)) out.push(new Date(w - shift).toISOString());
   }
   return out;
 }
 
-export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}, all = false): GreensReport {
+export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}, all = false, offsetMin?: number): GreensReport {
   const nightly = nightlyShas instanceof Set ? nightlyShas : new Set(nightlyShas);
   const nowMs = now.getTime();
   const fin = (r: PcRun): number => Date.parse(r.finishedAt);
@@ -79,7 +91,7 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
       runId: r.runId,
     };
   });
-  const slots = missedSlots(all ? rows : rows.filter((r) => r.machine === 'pc'), now);
+  const slots = missedSlots(all ? rows : rows.filter((r) => r.machine === 'pc'), now, offsetMin);
   const newest = greens[0];
   return { greens, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
 }

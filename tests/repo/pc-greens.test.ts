@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEDGER_FILE, readLedger, recordMacRun } from '../../tools/ci/pc-run-ledger';
-import { greensFrom, newestGreen, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
+import { greensFrom, missedSlots, newestGreen, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 const sha = (i: number): string => i.toString(16).padStart(40, '0');
@@ -36,6 +36,19 @@ describe('pc:greens', () => {
     const rep = greensFrom(rows, [], new Date(2026, 11, 1, 16, 0));
     expect(rep.missedHours).toBe(4);
     expect(rep.missedSlots.map((s) => new Date(s).getHours())).toEqual([10, 11, 12, 13]);
+  });
+
+  it('counts OS-local daytime slots consistently under two offsets and in one window only', () => {
+    const now = new Date(2026, 11, 1, 16, 0);
+    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), row(3, new Date(2026, 11, 1, 14, 5))];
+    const osHours = (off: number): number[] => missedSlots(rows, now, off).map((s) => (new Date(s).getHours() + off / 60 + 24) % 24);
+    expect(osHours(0)).toEqual([9, 10, 11, 12, 13, 15]);
+    // OS clock 1 h ahead: rows sit one OS hour later, window start is 07:00 OS (= 06:00 Node), now is 17:00 OS
+    expect(osHours(60)).toEqual([10, 11, 12, 13, 14, 16]);
+    expect(osOffsetMin(now, 17 * 60)).toBe(60);
+    expect(osOffsetMin(new Date(2026, 11, 1, 0, 30), 23 * 60 + 30)).toBe(-60);
+    const old = [row(9, new Date(2026, 11, 1 - 3, 12, 0)), ...rows];
+    expect(missedSlots(old, now, 0).map((s) => new Date(s).getHours())).toEqual([7, 9, 10, 11, 12, 13, 15]);
   });
 
   it('converts the runId UTC stamp to submittedAt and uses it when no summary exists', () => {
