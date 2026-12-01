@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { appendRunSafe } from './run-ledger-safe';
+import { loadLedger, readMode } from './nightly-push-source';
 
 /** A used marker counts for this long (one night; the 23:00 to 02:00 window is 3 h). */
 export const MARKER_TTL_MS = 20 * 3_600_000;
@@ -32,15 +33,23 @@ export function caseARerunAllowed(i: CaseAInput): boolean {
 
 export const caseAMarkerPath = (dir: string): string => join(dir, 'nightly-case-a-rerun.json');
 
-/** True when a marker written within MARKER_TTL_MS of `now` exists. Unreadable means no marker. */
-export function caseAUsedTonight(dir: string, now: Date): boolean {
-  try {
-    const v = JSON.parse(readFileSync(caseAMarkerPath(dir), 'utf8')) as { at?: unknown };
-    const t = typeof v.at === 'string' ? Date.parse(v.at) : NaN;
+/** True when the marker file or (unless TTE_PUSH_READ_LEGACY=1) a ledger case-A row was written within MARKER_TTL_MS of `now`. Unreadable means no. */
+export function caseAUsedTonight(dir: string, now: Date, env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  const fresh = (iso: unknown): boolean => {
+    const t = typeof iso === 'string' ? Date.parse(iso) : NaN;
     return Number.isFinite(t) && now.getTime() - t < MARKER_TTL_MS;
+  };
+  let marker = false;
+  try {
+    marker = fresh((JSON.parse(readFileSync(caseAMarkerPath(dir), 'utf8')) as { at?: unknown }).at);
   } catch {
-    return false;
+    marker = false;
   }
+  if (readMode(env) === 'legacy') return marker;
+  const l = loadLedger(dir);
+  const ledger = l.ok && l.runs.some((r) => r.kind === 'precheck' && r.runId.startsWith('case-a-') && r.note?.taken === 'case-a' && fresh(r.startedAt));
+  if (ledger !== marker) process.stderr.write(`push source: case-a marker=${String(marker)} ledger=${String(ledger)}\n`);
+  return marker || ledger;
 }
 
 export function writeCaseAMarker(dir: string, sha: string, now: Date): void {
