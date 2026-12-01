@@ -25,7 +25,7 @@ After e2e-result-contract (failure data shape) and pc-gate-freeze-first-red (sam
 
 ## Scope from the PC-to-Mac plan
 (`.scratch/pc-to-mac-comms-plan.md` section 5 brief 8, decided 2026-11-30; this replaces the Files list above.)
-- Files: tools/ci/red-notices.ts plus its test. The brief is built from the PcRun ledger row (see [pc-run-record](pc-run-record.md), [pc-run-ledger](pc-run-ledger.md)), not from a new pc-gate.ts hook.
+- Files: tools/ci/red-notices.ts plus its test. The brief is built from the PcRun ledger row (see [pc-run-record](../done/pc-run-record.md), [pc-run-ledger](pc-run-ledger.md)), not from a new pc-gate.ts hook.
 - The brief carries runId, failing file:line, log path and the suspect range (lastGreenSha..sha); written once per runId (`briefSlug` on the row).
 - The re-gate after a fix is its own slice: [pc-gate-regate-after-fix](pc-gate-regate-after-fix.md). Drop that part from this one.
 - Depends on pc-run-record and pc-run-ledger (and e2e-result-contract for e2e codes).
