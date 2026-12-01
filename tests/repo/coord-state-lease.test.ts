@@ -17,7 +17,7 @@ describe('writeCoord lease', () => {
     writeCoord(d, 'queue.md', 'one');
     const held = acquireLease(locks(d), COORD_LEASE, { ttlHard: COORD_LEASE_TTL_MS, heartbeatMs: COORD_LEASE_TTL_MS / 3 });
     expect(held).not.toBeNull();
-    expect(() => writeCoord(d, 'queue.md', 'two', 60)).toThrow(/lease held/);
+    expect(() => { writeCoord(d, 'queue.md', 'two', 60); }).toThrow(/lease held/);
     expect(readCoord(d, 'queue.md')).toBe('one');
     if (held) releaseLease(held.lease);
     writeCoord(d, 'queue.md', 'two');
