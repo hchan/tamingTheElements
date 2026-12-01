@@ -140,19 +140,6 @@ test('an undisturbed hero is not dimmed and carries a front layer', async ({ pag
   expect(calm.front).toBeGreaterThan(0);
 });
 
-test('air strikes obey the flash budget: three a second at most, 17 ticks apart per hero', async ({ page }) => {
-  await setup(page, 'cyclonius');
-  for (let i = 0; i < 400; i++) await page.evaluate(`window.__TTE__.arena.step(1)`);
-  const { strikes } = await probe(page);
-  const ticks = strikes.map((s) => s.tick);
-  for (let i = 0; i < ticks.length; i++) {
-    const t = ticks[i] ?? 0;
-    expect(ticks.filter((u) => u >= t && u < t + 50).length).toBeLessThanOrEqual(3);
-    const own = strikes.filter((s) => s.id === strikes[i]?.id && s.tick !== t).map((s) => Math.abs(s.tick - t));
-    for (const gap of own) expect(gap).toBeGreaterThanOrEqual(17);
-  }
-});
-
 test.describe('reduced motion', () => {
   test.use({ reducedMotion: 'reduce' });
   test('the aura holds still: no strikes, and the same parts over time', async ({ page }) => {

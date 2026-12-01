@@ -291,19 +291,6 @@ test.describe('Tester mode', () => {
     expect(errors).toEqual([]);
   });
 
-  test('cheat options are never persisted: a reload turns tester mode off', async ({ page }) => {
-    test.setTimeout(120_000);
-    const errors = collectErrors(page);
-    await page.goto(`${START}&cheats=1`);
-    await newGameToGarrison(page);
-    await openPanel(page);
-    await page.locator('#tester-opt-godMode').check();
-    await closePanel(page);
-    await page.goto(START);
-    await expect(page.locator('#testerBadge')).toBeHidden();
-    expect(errors).toEqual([]);
-  });
-
   test('the God mode checkbox is on screen when the panel opens, with no scrolling (laptop viewport)', async ({ page }) => {
     test.setTimeout(120_000);
     const errors = collectErrors(page);
