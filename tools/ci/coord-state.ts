@@ -7,8 +7,9 @@
  * Writes are tmp + rename. `pnpm coord:show` prints all three plus the PC gate status. Reads never throw (missing = empty).
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { acquireLease, releaseLease } from './lease';
+import { basename, dirname, join, resolve } from 'node:path';
 import { pidAlive, readOwner } from './browser-slot';
 import { parseWorktrees, unfinishedText } from './coord-worktrees';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
@@ -145,13 +146,37 @@ export const coordDir = (gitCommonDir: string): string => join(gitCommonDir, 'tt
 export function readCoord(dir: string, name: CoordFile): string {
   try { return readFileSync(join(dir, name), 'utf8'); } catch { return ''; }
 }
-/** Atomic write (tmp + rename). Only the three known file names are accepted. */
-export function writeCoord(dir: string, name: CoordFile, content: string): void {
+/** Coord write lease: held for one tmp+rename only, so the hard cap is short; a dead holder is reclaimed at once. */
+export const COORD_LEASE = 'coord-state';
+export const COORD_LEASE_TTL_MS = 30_000;
+export const COORD_WAIT_MS = 10_000;
+
+/** Runs fn under the coord lease (waits up to waitMs, synchronously; throws when it stays held). Release is token-checked, in finally. Reclaims append to coord-state-lease.log. */
+export function withCoordLease<T>(dir: string, fn: () => T, waitMs: number = COORD_WAIT_MS): T {
+  const locks = join(dirname(dir), 'locks');
+  const log = (line: string): void => {
+    try { appendFileSync(join(locks, 'coord-state-lease.log'), `${new Date().toISOString()} ${line}\n`); } catch { /* logging never blocks a write */ }
+  };
+  const end = Date.now() + waitMs;
+  for (;;) {
+    const held = acquireLease(locks, COORD_LEASE, { ttlHard: COORD_LEASE_TTL_MS, heartbeatMs: COORD_LEASE_TTL_MS / 3, log });
+    if (held) {
+      try { return fn(); } finally { releaseLease(held.lease); }
+    }
+    if (Date.now() >= end) throw new Error(`coord-state: lease held by another process for over ${String(waitMs)} ms`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+}
+
+/** Atomic write (tmp + rename) under the coord lease. Only the three known file names are accepted. */
+export function writeCoord(dir: string, name: CoordFile, content: string, waitMs?: number): void {
   if (!COORD_FILES.includes(name)) throw new Error(`unknown coord file ${name}`);
   mkdirSync(dir, { recursive: true });
-  const tmp = join(dir, `.${name}.${String(process.pid)}.tmp`);
-  writeFileSync(tmp, content);
-  renameSync(tmp, join(dir, name));
+  withCoordLease(dir, () => {
+    const tmp = join(dir, `.${name}.${String(process.pid)}.tmp`);
+    writeFileSync(tmp, content);
+    renameSync(tmp, join(dir, name));
+  }, waitMs);
 }
 
 /** `NOT PUSHED: <reason>` when the latest nightly ended without a push (same reasons as the morning report); one line, never throws. */
