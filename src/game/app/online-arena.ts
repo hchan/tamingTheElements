@@ -7,6 +7,7 @@ import { getUiFlags } from '../platform/flags';
 import { getPrefs } from '../platform/a11y/prefs';
 import { mountArenaPan } from '../fx/arena-pan';
 import { mountAimIndicator } from '../fx/aim-view';
+import { parseMatchTicks } from './online-arena-matchticks';
 
 /**
  * Starts the arena of an online quick match inside `node` (it began as a copy of the launch block of the retired peer-to-peer screen): dev hooks (`?ff=netbot`, `?netsim=`, `?matchticks=`), touch overlays, the panning view and the
@@ -18,8 +19,7 @@ const DEV_HOOKS: boolean = import.meta.env.DEV || import.meta.env.MODE === 'test
 /** `?matchticks=N` (dev and test builds only): end the match as a draw at tick N. */
 function matchTicksParam(): number | undefined {
   if (!DEV_HOOKS) return undefined;
-  const n = Number(new URLSearchParams(window.location.search).get('matchticks'));
-  return Number.isInteger(n) && n > 0 ? n : undefined;
+  return parseMatchTicks(new URLSearchParams(window.location.search).get('matchticks'));
 }
 
 type Net = NonNullable<ArenaLaunch['net']>;
