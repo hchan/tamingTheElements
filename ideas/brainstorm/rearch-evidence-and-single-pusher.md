@@ -12,3 +12,5 @@ Next slices (each owned by the builder of the file touched):
 - Mark `knownRed` on e2e-full rows from `tools/ci/known-red.json` at collect time.
 - Make one pusher (02:00 job and 05:00 fix loop both call it) that pushes only when `pushable(...)` and prints `explainPush` otherwise.
 - Decide ledger pruning (rows are small; none needed yet).
+
+- OPEN slice: slice 5b onward (callers appending rows, knownRed marking, single pusher) is not built; the merge shipped only the 5a ledger module.
