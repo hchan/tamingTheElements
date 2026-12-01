@@ -27,13 +27,24 @@ export const PC_POLL_MS = 10_000;
 export const PC_DOWN_CHECK_MS = 30_000;
 
 /** Pure switch: `--pc` or env `1` always; env `auto` only above the core count. Default off. */
-export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number, remoteConfigured = false): boolean {
+export function wantPc(argv: readonly string[], env: Env, load1: number, cores: number, remoteConfigured = false, opts: { linked?: boolean } = {}): boolean {
   if (argv.includes('--mac')) return false;
+  // Builders send no unit work to the PC (4060 load plan T1): a docs-only diff needs no PC job, and a linked (builder) worktree
+  // never submits one; only the main checkout (merge:queue) keeps the PC placement.
+  if (env['TTE_GATE_FAST_DOCS_ONLY'] === '1' || opts.linked) return false;
   if (argv.includes('--pc')) return true;
   const v = env['TTE_GATE_FAST_PC'];
   if (v === '0') return false;
   // PC first (owner, 2026-11-29): with a remote configured and no explicit setting, the PC is the default placement.
   return v === '1' || (v === 'auto' && load1 > cores) || (v === undefined && remoteConfigured);
+}
+
+/** True in a linked git worktree (a builder's), false in the main checkout or when git cannot say. */
+export function isLinkedWorktree(repo: string): boolean {
+  const q = (flag: string): string => spawnSync('git', ['rev-parse', '--path-format=absolute', flag], { cwd: repo, encoding: 'utf8' }).stdout.trim();
+  const dir = q('--git-dir');
+  const common = q('--git-common-dir');
+  return dir !== '' && common !== '' && resolve(dir) !== resolve(common);
 }
 
 /** `git config tte.remote` (or TTE_REMOTE) is set; worktrees share the main checkout's .git/config, so they inherit it. The value is never read out. */

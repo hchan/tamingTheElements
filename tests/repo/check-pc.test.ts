@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,5 +81,19 @@ describe('check:pc', () => {
     const r = mk({ submitErr: 'tar: Write error' });
     expect(await runCheckPc(r.d)).toBe(94);
     expect(r.lines.join('')).toContain('gate infra failure: tar: Write error (not a test red)');
+  });
+  it('submits nothing for a docs-only diff', async () => {
+    const { d, lines, cmds } = mk();
+    let submits = 0;
+    const q = d.queue;
+    d.queue = { ...q, submit: (...a) => { submits++; return q.submit(...a); } };
+    d.changed = () => ['ideas/done/x.md'];
+    expect(await runCheckPc(d)).toBe(0);
+    expect(submits).toBe(0);
+    expect(cmds).toEqual([]);
+    expect(lines.join('')).toContain('docs-only');
+  });
+  it('uses the cpu-unit lane', () => {
+    expect(readFileSync('tools/ci/check-pc.ts', 'utf8')).toContain('realQueue(process.env, repo, UNIT_LANE)');
   });
 });

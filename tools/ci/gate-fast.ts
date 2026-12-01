@@ -7,9 +7,11 @@
 import { registerBgjob } from './e2e-bgjob';
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { cpus, loadavg } from 'node:os';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
+import { isLinkedWorktree, realPcDeps, remoteConfigured, repoRoot, runOnPc, wantPc } from './gate-pc';
+import { noLaptopGatesOn } from './merge-queue-pure';
 import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
@@ -86,6 +88,9 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
     c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
   });
 
+/** Set when a builder-worktree run is skipped (no-laptop-gates): no gate result is written for it. */
+let skipped = false;
+
 async function main(): Promise<number> {
   const stale = checkStaleBase(process.cwd());
   if (stale.message) console.log(stale.message);
@@ -97,7 +102,13 @@ async function main(): Promise<number> {
     console.log(hitLine('gate:fast', hit));
     return 0;
   }
-  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()))) {
+  const linked = isLinkedWorktree(repoRoot());
+  if (linked && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
+    console.log('gate:fast: skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check');
+    skipped = true;
+    return 0;
+  }
+  if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()), { linked })) {
     const dd = realDownDeps(repoRoot());
     const down = dd ? await checkPcDown(dd) : undefined;
     if (down) {
@@ -150,7 +161,7 @@ if (process.argv[1]?.endsWith('gate-fast.ts')) {
 if (process.argv[1]?.endsWith('gate-fast.ts')) {
   const startedMs = Date.now();
   void main().then((c) => {
-    writeGateResult(process.cwd(), 'fast', c, startedMs);
+    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
     process.exit(c);
   });
 }

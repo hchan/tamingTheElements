@@ -33,6 +33,11 @@ describe('gate:fast PC offload', () => {
     expect(wantPc([], {}, 0, 14, true)).toBe(true);
     expect(wantPc(['--mac'], {}, 0, 14, true)).toBe(false);
     expect(wantPc([], { TTE_GATE_FAST_PC: '0' }, 0, 14, true)).toBe(false);
+    // builders send no unit work to the PC: docs-only diffs and linked worktrees stay off it
+    expect(wantPc(['--pc'], { TTE_GATE_FAST_DOCS_ONLY: '1' }, 0, 12, true)).toBe(false);
+    expect(wantPc([], {}, 0, 12, true, { linked: true })).toBe(false);
+    expect(wantPc(['--pc'], {}, 0, 12, true, { linked: true })).toBe(false);
+    expect(wantPc([], {}, 0, 12, true, { linked: false })).toBe(true);
   });
   it('prints the ran-on line and returns the PC verdict', async () => {
     const g = mk({ polls: [undefined, 0] });
