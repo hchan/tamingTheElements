@@ -15,6 +15,8 @@ import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { diedBeforeReport } from './e2e-failure-detail';
 import { addNotice } from './red-notices';
+import { fromNightly } from './pc-run';
+import { LEDGER_FILE, upsert } from './pc-run-ledger';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
@@ -193,6 +195,10 @@ export function collect(d: Deps): number {
   if (next.state !== 'pending') {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
     recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: 'full', ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+  }
+  if (next.state !== 'pending') {
+    // One ledger row per collected run (upsert by raw job id, so a re-collect is a no-op). Never breaks collect.
+    try { upsert(join(d.statusDir, LEDGER_FILE), fromNightly(next)); } catch { /* the ledger is advisory */ }
   }
   if (next.state === 'pass') {
     // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
