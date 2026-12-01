@@ -2,19 +2,33 @@
 
 Diagrams of the whole flow: [PROCESS-FLOW.md](PROCESS-FLOW.md).
 
-Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate every
-30 minutes and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
+Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate hourly and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
 is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
 
 The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
+
+## Cadence (canonical)
+<a id="cadence"></a>
+
+Owner decision 2026-11-30. One table; other docs link here instead of restating it.
+
+| When | Check | Where | On red |
+|---|---|---|---|
+| Every merge | `pnpm gate:fast` (builder before queueing; `merge:queue` runs its cheap check) | worktree / Mac | builder fixes the branch |
+| Risk rows (`src/core`, goldens, baselines, sim data, test config, `tools/ci`, `package.json`) | full `gate:commit` before `merge:queue` | PC, in the worktree | do not merge |
+| Hourly, 07:00-22:30, only if main changed | `gate:commit` on the tip of main | PC | first red freezes main (only `--fix` merges land) |
+| 23:00 | full `pnpm e2e` | PC | failures fixed or recorded in `known-red.json` |
+| 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
+
+The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant. Quiet window 22:30-07:00: the nightly owns the PC.
 
 ## Switches (one per day, in this order)
 
 | Order | Switch file | Turns on |
 |---|---|---|
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
-| 2 | `.claude/pc-gate.on` | The ~30 min `gate:commit` on local main, run on the PC |
+| 2 | `.claude/pc-gate.on` | The hourly `gate:commit` on the tip of local main (only if main changed), run on the PC |
 | 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
 | 4 | `.claude/agent-pool.on` | Stop hook keeps 15 builders alive; `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
@@ -32,10 +46,9 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   `tsc -b`, eslint of changed files); risky paths get the same cheap check (the nightly `gate:commit` is the full check). `gate:fast` and `check:builder` skip on a stamp for an
   unchanged tree.
 - **PC gate** (`tools/ci/pc-gate.ts`, `pc-gate-logic.ts`, `pnpm pc:gate [tick|status|submit --force]`): `tick` collects a finished job,
-  expires a stale one, and submits `gate:commit` on local main when the sha is new. It is the unit lane on `cpu-short` via the job
+  expires a stale one, and submits `gate:commit` on local main when the sha is new (canonical cadence: at most hourly, see the Cadence section; the hourly `gate:fast` lane is retired). It is the unit lane on `cpu-short` via the job
   server (`pnpm gpu:*`), no Mac fallback, and only cancels its own job id. Quiet 22:30-07:00 (the nightly owns the PC). Status:
-  `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. A red sets a **freeze** when it has lasted over 90 minutes or
-  3 or more files fail; a pass clears it. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
+  `<git common dir>/tte-gate/pc-gate-status.json` plus a history file. The first red verdict **freezes** main (canonical; today's code still ages a red 90 minutes or 3 failing files before it freezes); a pass clears it, and a freeze blocks the 02:00 push. A pending job whose sha is no longer main is superseded (cancelled, fresh run on main in
   the same tick) after 30 min (`SUPERSEDE_PENDING_MS`) only if it is still queued behind other jobs; the tick polls first, collects a
   finished job and leaves an executing one to its 60 min limit (`STALE_PENDING_MS`, which cancels any pending job). Supersede runs inside
   the 22:30-07:00 window too (a pending job is always collected or expired), but the fresh submit on main waits for 07:00. An age-based
@@ -98,7 +111,7 @@ retries `merge:queue` only on exit 6 (merge lock held) and stops on any other fa
 
 `tools/ci/risk-paths.ts` classifies the diff. `src/core`, goldens and fixtures, balance baselines, sim data, vitest, eslint, tsconfig and
 depcruise config, net and replay code, SIM_VERSION, `tools/ci`, `.github`, `.claude`, `package.json` and the lockfile are risky: run `gate:commit` in the worktree before `merge:queue`, and the merge
-runs only the cheap check (the risk lane is information in the merge output; owner 2026-11-28). Core determinism, golden replays and the REPO-MAP pin keep running per risky merge and every 30 minutes on the PC.
+runs only the cheap check (the risk lane is information in the merge output; owner 2026-11-28). Core determinism, golden replays and the REPO-MAP pin keep running per risky merge and hourly on the PC.
 
 ## Commands
 
@@ -121,6 +134,6 @@ runs only the cheap check (the risk lane is information in the merge output; own
 - The launchd plist for metrics is NOT installed, and `dev.tte.pc-gate-tick` (defined in `tools/ci/nightly-install.ts` as `PC_GATE_JOB`, installed by default) is uninstalled on this machine; both were removed at the owner's request because of macOS background-activity banners. The coordinator tick runs the PC gate; `pnpm nightly:install` would re-add the gate job. The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
-- Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" result never counts (coordinator-loop rule 9).
+- Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" (cpu-fallback) result never counts as the full check; the hourly PC `gate:commit` is the full check (coordinator-loop rule 9).
 - The 02:00 push status carries a `pcGate` note (`tools/ci/nightly-pc-gate.ts`: PC gate verdict for the pushed sha next to the Mac `gate:commit` result, labelled e.g. `pc-only-red` or `mac-only-red`); it is a note only and changes no push or block decision.
 - Handoff dir: `.claude/hooks/stop-agent-pool.sh` appends the ESCALATE stuck note to the newest `*.md` in `$TTE_HANDOFF_DIR` (default `$HOME/claudetmp/handoff`). The default stays outside the repo on purpose (decided 2026-11-30): handoff files are per-session runtime data written by the coordinator, they must outlive worktrees (which the disk guard removes) and must not be committed. Set `TTE_HANDOFF_DIR` to override; with no file there the hook writes nothing.

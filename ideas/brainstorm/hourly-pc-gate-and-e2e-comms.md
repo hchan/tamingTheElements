@@ -30,3 +30,4 @@ Last: [docs-cadence-links-test](docs-cadence-links-test.md). Later: [pc-gate-not
 Follow-ups (after pc-gate-freeze-first-red): [pc-gate-red-to-fix-brief](pc-gate-red-to-fix-brief.md), [nightly-push-blocked-by-gate-freeze](nightly-push-blocked-by-gate-freeze.md).
 
 The cpu-slot fallback is removed by this epic, so the marker/re-queue work in cpu-slot-fallback-requeue is superseded.
+Wave A (parallel): [pc-gate-hourly-cadence](pc-gate-hourly-cadence.md), [e2e-result-contract](e2e-result-contract.md), [docs-cadence-table-optimistic-ci](../done/docs-cadence-table-optimistic-ci.md), [check-builder-pc-only](check-builder-pc-only.md).
