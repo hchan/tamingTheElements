@@ -12,7 +12,7 @@ import { newId } from './e2e-route-remote';
 import { realPrepare, realQueue, type GateQueue } from './pc-gate';
 import { NOT_RUN_RCS } from './pc-gate-logic';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
-import { redact } from './redact';
+import { redact, remoteAlias } from './redact';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export const PC_WAIT_MS = 60 * 60_000;
@@ -29,8 +29,7 @@ export function wantPc(argv: readonly string[], env: Env, load1: number, cores: 
 
 /** `git config tte.remote` (or TTE_REMOTE) is set; worktrees share the main checkout's .git/config, so they inherit it. The value is never read out. */
 export function remoteConfigured(repo: string, env: Env = process.env): boolean {
-  if (env['TTE_REMOTE']?.trim()) return true;
-  return spawnSync('git', ['config', '--get', 'tte.remote'], { cwd: repo, encoding: 'utf8' }).stdout.trim() !== '';
+  return remoteAlias(env, repo) !== undefined;
 }
 
 export interface PcDeps {
