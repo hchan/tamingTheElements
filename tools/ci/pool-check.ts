@@ -7,6 +7,7 @@
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
+ * `--next` also prints `parallel cap: N` (independent shared-file groups among the shown candidates; pool-parallel-cap.ts).
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
@@ -36,6 +37,7 @@ export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from '.
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { EXIT_PACING, pacingVerdict } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
+import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
@@ -431,6 +433,7 @@ function main(seams: PoolCheckSeams = {}): number {
     part.shown = gateWait.filter((w) => !w.why).map((w) => w.c);
     const pcPart = hidePcBound(part.shown, pcState, (slug) => readTop(`ideas/brainstorm/${slug}.md`) ?? '');
     console.log(nextOutput(undefined, pcPart.shown));
+    console.log(parallelCapLine(parallelCap(pcPart.shown.map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     console.log(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) console.log(`${c.slug}: ${st}`); }
     for (const c of all) { const m = unmoved(c.slug); if (m) console.log(`${c.slug}: merged but idea not moved to done (${m})`); }
