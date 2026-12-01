@@ -15,6 +15,7 @@ export interface Job {
   readonly hour: number;
   readonly minute: number;
 }
+/** Default install set. The 05:00 diagnose slot is deliberately NOT opt-in (decided 2026-11-30): it is the second pusher (runs the fix loop before the 07:00 stop) and coordinator-loop rules 1, 7 and 8 depend on it; a machine that must not run it removes it with `--uninstall`. */
 export const JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0 },
   { label: 'dev.tte.nightly-e2e-collect', script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix', hour: 2, minute: 0 },

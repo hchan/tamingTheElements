@@ -32,6 +32,9 @@ describe('nightly launchd template', () => {
     expect(JOBS.find((j) => j.hour === 2)).toMatchObject({ script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix' });
     expect(JOBS.find((j) => j.hour === 9)).toMatchObject({ script: 'tools/ci/nightly-fix.ts', subcommand: 'report' });
   });
+  it('keeps the diagnose slot in the default JOBS (decided default, not opt-in)', () => {
+    expect(JOBS.some((j) => j.label === 'dev.tte.nightly-diagnose')).toBe(true);
+  });
   it('has a 05:00 diagnose slot that logs to the notify file', () => {
     expect(JOBS.find((j) => j.hour === 5)).toMatchObject({ script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', minute: 0 });
     expect(notifyFile({ TTE_GATE_NOTIFY_FILE: '/n.log' }, '/h')).toBe('/n.log');
