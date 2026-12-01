@@ -32,6 +32,21 @@ describe('pickResolution', () => {
     expect(pickResolution(3)).toBe(MAX_RESOLUTION);
     expect(pickResolution(Number.NaN)).toBe(DEFAULT_RESOLUTION);
   });
+  it('renders a 1x 1440p window at 2560x1440 instead of upscaling 1080p, and keeps 1080p windows at 1.5', () => {
+    expect(pickResolution(1, 2560, 1440)).toBe(2);
+    expect(pickResolution(1, 2560, 1300)).toBe(2);
+    expect(pickResolution(1, 1920, 1080)).toBe(DEFAULT_RESOLUTION);
+    expect(pickResolution(1, 2560, 1080)).toBe(DEFAULT_RESOLUTION);
+    expect(pickResolution(1, 1280, 720)).toBe(DEFAULT_RESOLUTION);
+    expect(pickResolution(1, 3840, 2160)).toBe(MAX_RESOLUTION);
+    expect(pickResolution(2, 1280, 720)).toBe(2);
+    expect(pickResolution(1, 0, 0)).toBe(DEFAULT_RESOLUTION);
+  });
+  it('gives 2560x1440 and 2560x1080 ultrawide backing stores within the 2x cap', () => {
+    expect(LOGICAL_WIDTH * pickResolution(1, 2560, 1440)).toBe(2560);
+    expect(LOGICAL_HEIGHT * pickResolution(1, 2560, 1440)).toBe(1440);
+    expect(wideViewWidth(2560, 1080, 1920)).toBe(1706);
+  });
 });
 
 describe('wideViewWidth', () => {

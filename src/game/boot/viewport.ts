@@ -13,10 +13,16 @@ export const MAX_RESOLUTION = 2;
 /** Default backing store: 1.5 x 1280x720 = 1920x1080 (owner, 2026-11-13), so standard 1x screens render at full HD instead of upscaling 720p. */
 export const DEFAULT_RESOLUTION = 1.5;
 
-/** Render multiplier for a device pixel ratio: never below 1920x1080; ceil above 1.5 so fractional ratios (1.75) stay sharp, capped at 2. */
-export function pickResolution(dpr: number): number {
-  if (!Number.isFinite(dpr) || dpr <= DEFAULT_RESOLUTION) return DEFAULT_RESOLUTION;
-  return Math.min(MAX_RESOLUTION, Math.ceil(dpr));
+/**
+ * Render multiplier for a device pixel ratio and the window's CSS size: never below 1920x1080; ceil above 1.5 so fractional
+ * ratios (1.75) stay sharp, capped at 2 (2560x1440). A 1x 1440p monitor (dpr 1, 2560x1440 CSS px) has as many device pixels
+ * as dpr 2 on a 1280x720 window, so the window size counts too: without it that screen would upscale a 1080p canvas 1.33x.
+ */
+export function pickResolution(dpr: number, viewW = 0, viewH = 0): number {
+  const ratio = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const fromDpr = ratio <= DEFAULT_RESOLUTION ? DEFAULT_RESOLUTION : Math.ceil(ratio);
+  const need = viewW > 0 && viewH > 0 ? Math.min((viewW * ratio) / LOGICAL_WIDTH, (viewH * ratio) / LOGICAL_HEIGHT) : 0;
+  return Math.min(MAX_RESOLUTION, Math.max(fromDpr, need > DEFAULT_RESOLUTION ? MAX_RESOLUTION : DEFAULT_RESOLUTION));
 }
 
 /**

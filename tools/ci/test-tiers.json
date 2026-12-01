@@ -37,6 +37,7 @@
     "ability-fx.spec.ts": "P1",
     "heal-fx.spec.ts": "P2",
     "action-bar-groups.spec.ts": "P2",
+    "display-1440p.spec.ts": "P2",
     "app-flow.spec.ts": "P0",
     "arcade-audio.spec.ts": "P1",
     "arcade-charge.spec.ts": "P1",
