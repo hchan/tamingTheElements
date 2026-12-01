@@ -7,14 +7,14 @@ import { mountLobby, type MountedLobby } from './online-lobby';
 import type { QuickDeps } from './online-quick-deps';
 import type { QuickView } from './online-quick-view';
 
-export interface QuickExtras {
+interface QuickExtras {
   readonly offTab: () => void;
   readonly dock: LobbyChatDock;
   readonly chat: OnlineChat;
   readonly lobby: MountedLobby | undefined;
 }
 
-export interface QuickExtrasOptions {
+interface QuickExtrasOptions {
   readonly view: QuickView;
   readonly deps: QuickDeps;
   readonly nameNow: () => string;
