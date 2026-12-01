@@ -6,11 +6,9 @@ export const STALE_PENDING_MS = 60 * 60_000;
 export const SUPERSEDE_PENDING_MS = 30 * 60_000;
 /** Minimum gap between two gate:commit submissions (a red, not-run or unreachable state bypasses it). */
 export const GATE_MIN_GAP_MS = 60 * 60_000;
-export const AGED_FREEZE_REASON = 'red longer than 90 min';
+export const RED_FREEZE_REASON = 'red on main';
 /** Ticks run every 300 s via launchd; no tick for 60 min outside the night window counts as stale. */
 export const TICK_STALE_MS = 2 * 30 * 60_000;
-export const RED_FREEZE_MS = 90 * 60_000;
-export const FREEZE_FAILING_FILES = 3;
 export const NOT_RUN_REPORT_STREAK = 3;
 export const HISTORY_CAP = 200;
 /** PC e2e lane is reserved for the nightly from 22:30 (inclusive) until 07:00 (exclusive), local time. */
@@ -115,11 +113,9 @@ export type FinishInput = {
 };
 export const NOT_RUN_RCS: readonly number[] = [93, 94, 97];
 
-function freezeFor(s: { state: GateState; redSince: number | null; failed: string[] }, nowMs: number): PcGateStatus['freeze'] {
-  if (s.state !== 'red') return { on: false, reason: '' };
-  if (s.failed.length >= FREEZE_FAILING_FILES) return { on: true, reason: `${s.failed.length} failing files` };
-  if (s.redSince !== null && nowMs - s.redSince > RED_FREEZE_MS) return { on: true, reason: AGED_FREEZE_REASON };
-  return { on: false, reason: '' };
+/** Any red verdict freezes at once (first red); a pass lifts it. */
+function freezeFor(s: { state: GateState }): PcGateStatus['freeze'] {
+  return s.state === 'red' ? { on: true, reason: RED_FREEZE_REASON } : { on: false, reason: '' };
 }
 
 /** Fold a finished job into the status. Red -> green sets lastGreenSha; not-run keeps the verdict and bumps the streak. */
@@ -130,8 +126,8 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
     // `submitted` leaves state 'pending': derive the verdict being kept from redSince / lastGreenSha, as expireStale does.
     const kept = prev.state === 'red' || (prev.state === 'pending' && prev.redSince !== null) ? 'red' : prev.state === 'pass' || (prev.state === 'pending' && prev.lastGreenSha) ? 'pass' : null;
     const next: PcGateStatus = { ...base, state: 'not-run', notRunStreak: prev.notRunStreak + 1, failed: prev.failed };
-    // Re-evaluate freeze time-wise: a red that persists through not-runs can still age into a freeze.
-    if (kept === 'red') next.freeze = freezeFor({ state: 'red', redSince: prev.redSince, failed: prev.failed }, nowMs);
+    // A red that persists through not-runs keeps its freeze.
+    if (kept === 'red') next.freeze = freezeFor({ state: 'red' });
     else if (kept === 'pass') next.freeze = { on: false, reason: '' };
     else next.freeze = prev.freeze;
     return next;
@@ -145,15 +141,13 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
   return {
     ...base, state: 'red', failed, notRunStreak: 0,
     firstRedSha: continuing ? prev.firstRedSha : f.sha, redSince,
-    freeze: freezeFor({ state: 'red', redSince, failed }, nowMs),
+    freeze: freezeFor({ state: 'red' }),
   };
 }
 
 /** Mark a new submission pending. */
 export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateStatus {
-  // A time-aged freeze belongs to an older sha: lift it while a fresh run on a newer sha is in flight; its verdict re-evaluates it.
-  const lift = prev.freeze.on && prev.freeze.reason === AGED_FREEZE_REASON && prev.sha !== sha;
-  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), lastSubmitAt: now.getTime(), ...(lift ? { freeze: { on: false, reason: '' } } : {}) };
+  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), lastSubmitAt: now.getTime() };
 }
 
 /** A stale pending job was cancelled: record not-run (no verdict). */
@@ -166,8 +160,8 @@ export function expireStale(prev: PcGateStatus, now: Date): PcGateStatus {
  * The verdict, freeze and notRunStreak stay as they were; the pending marker is cleared so the next tick retries.
  */
 export function markUnreachable(prev: PcGateStatus, now: Date, jobId: string | null): PcGateStatus {
-  // The pending marker may have lifted an aged freeze (`submitted`); no verdict arrived, so the red it belonged to still freezes.
-  const freeze = prev.redSince !== null ? freezeFor({ state: 'red', redSince: prev.redSince, failed: prev.failed }, now.getTime()) : prev.freeze;
+  // No verdict arrived, so a red streak still freezes.
+  const freeze = prev.redSince !== null ? freezeFor({ state: 'red' }) : prev.freeze;
   return { ...prev, freeze, state: 'unreachable', pendingSince: null, unreachableSince: prev.unreachableSince ?? now.getTime(), unreachableJob: jobId };
 }
 
