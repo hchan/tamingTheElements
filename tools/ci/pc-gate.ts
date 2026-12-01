@@ -27,8 +27,8 @@ import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
-import { fromGate } from './pc-run';
-import { LEDGER_FILE, readLedger, upsert, writeLedger } from './pc-run-ledger';
+import { fromGate, type PcRun } from './pc-run';
+import { LEDGER_FILE, mirrorRow, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
@@ -153,24 +153,29 @@ const errText = (e: unknown): string => redact(e instanceof Error ? e.message : 
 function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): void {
   try {
     const run = fromGate(s, { logPath: s.jobId ? `pc-gate/${s.jobId}/out/output.log` : null });
-    upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) });
+    upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) }, undefined,
+      { ...(s.rawId ? { rawId: s.rawId } : {}), ...(s.redClass ? { redClass: s.redClass.verdict } : {}) });
   } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
 }
 /** A green clears the open red gate rows whose sha is the green's sha or an ancestor of it (d.isAncestor; absent: exact match only); never throws. */
 function resolveReds(d: Deps, greenRunId: string, greenSha: string | null): void {
   try {
     const file = join(d.dir, LEDGER_FILE);
-    const rows = readLedger(file);
-    let n = 0;
     const covers = (red: string): boolean => {
       if (!greenSha) return false;
       if (red === greenSha) return true;
       try { return d.isAncestor?.(red, greenSha) === true; } catch { return false; }
     };
-    for (const r of rows) {
-      if (r.verdict === 'red' && !r.resolvedBy && r.runId !== greenRunId && (r.kind === 'gate' || r.kind === 'gate-fast') && covers(r.sha)) { r.resolvedBy = greenRunId; n++; }
-    }
-    if (n > 0) writeLedger(file, rows);
+    // Read-modify-write under the ledger lease so a concurrent upsert is not overwritten by this stale read.
+    const resolved: PcRun[] = [];
+    withLedgerLease(file, () => {
+      const rows = readLedger(file);
+      for (const r of rows) {
+        if (r.verdict === 'red' && !r.resolvedBy && r.runId !== greenRunId && (r.kind === 'gate' || r.kind === 'gate-fast') && covers(r.sha)) { r.resolvedBy = greenRunId; resolved.push(r); }
+      }
+      if (resolved.length > 0) writeLedger(file, rows);
+    });
+    for (const r of resolved) mirrorRun(file, r, 'note', { note: { resolvedBy: greenRunId } });
   } catch (e) { d.out(`pc-gate: resolvedBy failed (${errText(e)})\n`); }
 }
 const noJobId = (s: StoredStatus): string => `${s.state ?? 'none'}-${(s.sha ?? '').slice(0, 7)}-${s.updatedAt}`;
@@ -255,6 +260,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high
     d.prepare(sha, id, jobDir);
     const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: true, env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
+    mirrorRow(join(d.dir, LEDGER_FILE), { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
     return notRun(errText(e), codeOf(e));
