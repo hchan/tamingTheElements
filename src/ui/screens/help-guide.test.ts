@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
-import { CC_DR_RESET_TICKS } from '../../game/hud/cc-dr-tracker';
+import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { LESSONS, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
