@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
 
 // Grouped action bar prototype (docs/design/action-bar-kits.md): `?ff=barGroups` re-lays the same boxes into HERO / COMMON / TEAM with
-// the same keys; every box stays inside the canvas at 1280x720 and 800x450. Screenshots go to /<name> for a human look when SHOT_DIR is set.
+// the same keys; every box stays inside the canvas at 1280x720 (other sizes: bar-groups.test.ts). Screenshots go to /<name> for a human look when SHOT_DIR is set.
 
 const SHOT_DIR = process.env['SHOT_DIR']; // optional human-look screenshots; none taken otherwise
 const SHOTS = SHOT_DIR ? join(SHOT_DIR, 'bar-groups') : undefined;
@@ -19,7 +19,8 @@ async function start(page: Page, ff: string): Promise<void> {
   await page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 }
 
-for (const [w, h] of [[1280, 720], [800, 450]] as const) {
+{
+  const [w, h] = [1280, 720] as const; // the 800x450 variant is pinned by src/game/hud/bar-groups.test.ts (logical bounds at every size factor)
   test(`grouped bar at ${String(w)}x${String(h)}: labelled groups, boxes inside the canvas`, async ({ page }) => {
     if (SHOTS) mkdirSync(SHOTS, { recursive: true });
     const errors = collectErrors(page);
