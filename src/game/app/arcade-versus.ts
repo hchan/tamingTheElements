@@ -47,7 +47,7 @@ const DEV_BUILD = import.meta.env.DEV || import.meta.env.MODE === 'test';
 let flagStarted = false;
 
 /** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
-export const KEYS_HINT_MS = 8000;
+const KEYS_HINT_MS = 8000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of

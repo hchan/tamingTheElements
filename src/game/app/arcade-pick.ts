@@ -37,7 +37,7 @@ export type ArcadeAiLevel = (typeof ARCADE_AI_LEVELS)[number];
  * Versus handicap (Archon II, idea archon-handicap-and-concede): `even` is no handicap; `player-up` gives Player 1 extra life,
  * damage and heal, `enemy-up` gives them to the other side. Mapped to the sim's `setup.difficulty` in `arcadeSetup`.
  */
-export const ARCADE_HANDICAPS = ['even', 'player-up', 'enemy-up'] as const;
+const ARCADE_HANDICAPS = ['even', 'player-up', 'enemy-up'] as const;
 export type ArcadeHandicap = (typeof ARCADE_HANDICAPS)[number];
 
 export interface ArcadePick {
@@ -69,10 +69,10 @@ export interface ArcadePick {
 
 /** The arena elements Versus can pick (the sim draws the stage from the match seed, so a pick only steers the seed). */
 export const STAGE_CHOICES = ['fire', 'water', 'earth', 'air'] as const;
-export type StageChoice = (typeof STAGE_CHOICES)[number];
+type StageChoice = (typeof STAGE_CHOICES)[number];
 
 /** Form values as the picker sends them; `size` is '2' or '3' for a 2v2 or 3v3 tag team (anything else is 1v1). */
-export interface PickForm {
+interface PickForm {
   readonly player: string;
   readonly enemy: string;
   readonly level: string;

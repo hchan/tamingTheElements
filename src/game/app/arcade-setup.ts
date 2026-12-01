@@ -53,7 +53,7 @@ export function enemyPartners(pick: ArcadePick, seed: number): CharacterId[] {
  * The sim divides Player 1's life, damage and heal by `difficulty` (`combatantStats`): 1 is even, 0.8 gives Player 1 +25 %,
  * 1.25 gives the other side +25 % (Player 1 at 80 %).
  */
-export const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
+const HANDICAP_DIFFICULTY: Readonly<Record<ArcadeHandicap, number>> = { even: 1, 'player-up': 0.8, 'enemy-up': 1.25 };
 
 /** Arcade on, `difficulty` 1 unless a Versus handicap is picked (`HANDICAP_DIFFICULTY`), chapter 1 (no Capture), 0 XP; 1, 2 or 3 heroes a side. */
 export function arcadeSetup(pick: ArcadePick, seed: number, cc = false): MatchSetup {
@@ -113,7 +113,7 @@ function teamAgent(team: readonly CharacterId[], opponentLead: CharacterId, firs
   };
 }
 
-export type ArcadeOutcome = 'win' | 'lose' | 'draw';
+type ArcadeOutcome = 'win' | 'lose' | 'draw';
 
 /** One hero at the end of the match (the last round): its team, race, and HP per cent (0 when K.O.). */
 export interface ArcadeHero {
