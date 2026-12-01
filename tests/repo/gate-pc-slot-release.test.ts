@@ -1,0 +1,55 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { PC_POLL_MS, runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { SLOT_ENV, releaseCpuSlotFromEnv } from '../../tools/ci/cpu-slot-release';
+import { acquireLock, lockHolder, makeOwner } from '../../tools/ci/gate-locks';
+import type { GateQueue } from '../../tools/ci/pc-gate';
+
+let dir: string;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-pc-slot-')); });
+afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
+
+function mk(events: string[], polls: (number | undefined)[]): PcDeps {
+  const q = [...polls];
+  const queue: GateQueue = {
+    ready: () => Promise.resolve(true),
+    submit: (id) => { events.push('submit'); return Promise.resolve('raw-' + id); },
+    poll: () => { events.push('poll'); return Promise.resolve(q.length > 1 ? q.shift() : q[0]); },
+    fetch: () => Promise.resolve(), cancel: () => Promise.resolve(),
+  };
+  return { queue, prepare: () => undefined, sha: 'abc1234def', dir, newId: () => 'u1', out: () => undefined };
+}
+
+describe('gate:fast PC wait', () => {
+  it('releases the cpu-slot after submit and before the first poll', async () => {
+    const events: string[] = [];
+    const d = mk(events, [0]);
+    d.beforeWait = () => { events.push('release'); };
+    expect(await runOnPc(d)).toBe(0);
+    expect(events).toEqual(['submit', 'release', 'poll']);
+  });
+
+  it('polls one at a time, no poll before the interval elapses, interval is 5-15 s', async () => {
+    const events: string[] = [];
+    const d = mk(events, [undefined, undefined, 0]);
+    d.sleep = (ms) => { events.push('sleep ' + String(ms)); return Promise.resolve(); };
+    expect(await runOnPc(d)).toBe(0);
+    const nap = 'sleep ' + String(PC_POLL_MS);
+    expect(events.slice(1)).toEqual(['poll', nap, 'poll', nap, 'poll']);
+    expect(PC_POLL_MS).toBeGreaterThanOrEqual(5000);
+    expect(PC_POLL_MS).toBeLessThanOrEqual(15000);
+  });
+
+  it('releaseCpuSlotFromEnv frees the lock owned by the named pid and is a no-op without env', () => {
+    expect(releaseCpuSlotFromEnv({})).toBe(false);
+    const owner = { ...makeOwner('x'), pid: process.pid };
+    expect(acquireLock({ root: dir }, 'cpu-slot-1', owner)).toBe(true);
+    expect(lockHolder({ root: dir }, 'cpu-slot-1')?.pid).toBe(process.pid);
+    const env = { [SLOT_ENV.name]: 'cpu-slot-1', [SLOT_ENV.root]: dir, [SLOT_ENV.pid]: String(process.pid) };
+    expect(releaseCpuSlotFromEnv(env)).toBe(true);
+    expect(lockHolder({ root: dir }, 'cpu-slot-1')).toBeUndefined();
+    expect(releaseCpuSlotFromEnv(env)).toBe(true);
+  });
+});

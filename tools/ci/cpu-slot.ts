@@ -5,6 +5,7 @@
  * pass-through. TTE_CPU_SLOT_QUEUE=1 (set by merge-queue.ts only) may also take one extra reserved lock `cpu-slot-q`, so builder gates
  * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 (ignored when TTE_CPU_SLOT_QUEUE=1) turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
+import { SLOT_ENV } from './cpu-slot-release';
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -261,7 +262,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const rel = (): void => { releaseLock({ root }, name); };
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.once(s, () => { rel(); process.exit(128); });
   try {
-    return await run(cmd, { ...env, TTE_CPU_SLOT_HELD: '1' });
+    return await run(cmd, { ...env, TTE_CPU_SLOT_HELD: '1', [SLOT_ENV.name]: name, [SLOT_ENV.root]: root, [SLOT_ENV.pid]: String(process.pid) });
   } finally {
     rel();
   }
