@@ -11,9 +11,9 @@ import { queuePosition, slotCount } from './cpu-slot';
 export const QUEUE_DEPTH_CAP = 4;
 export const QUEUE_DEPTH_MAX_LAUNCH = 1;
 
-/** Owner 2026-12-01 (token efficiency): the pool follows cpu-slot capacity. Builders beyond slots + POOL_BUFFER only queue (measured: 15 builders on 2 slots gave an 11-deep queue). */
+/** Owner 2026-12-01 (token efficiency; hard max raised 15 to 20 the same day on owner request): the pool follows cpu-slot capacity. Builders beyond slots + POOL_BUFFER only queue (measured: 15 builders on 2 slots gave an 11-deep queue). */
 export const POOL_BUFFER = 5;
-export const POOL_HARD_MAX = 15;
+export const POOL_HARD_MAX = 20;
 /** Fallback when the helper cannot run (default TTE_CPU_SLOTS 2 + POOL_BUFFER); the hook uses the same number. */
 export const POOL_DEFAULT_TARGET = 7;
 
