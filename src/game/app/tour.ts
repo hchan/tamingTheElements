@@ -61,17 +61,18 @@ function tourLaunch(
     replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
     onResult: (res) => { onResult(res.outcome === 'win'); },
   });
+  const faded: ArenaLaunch = { ...base, stageFade: true };
   const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
   const rushed: ArenaLaunch = rush
     ? {
-        ...base,
+        ...faded,
         enemy: rush,
         arcadeView: (arena, v, alpha) => {
           base.arcadeView?.(arena, v, alpha);
           mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
         },
       }
-    : base;
+    : faded;
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
