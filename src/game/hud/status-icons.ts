@@ -3,6 +3,7 @@ import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, StatusId, TRAP_PUDDLE_LINGER_TICKS,
 import { buffColor, elapsedFraction, HOSTILE_STATUS } from './buffs';
 import { mainBar } from './bars';
 import { stunWord } from './stun-secs';
+import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
  * Arcade status chips (ideas/brainstorm/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
@@ -121,6 +122,20 @@ const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.thorns]: 'THORNS',
 };
 
+/** DR bucket words, in cc-dr-tracker bucket order (disorient, incapacitate, stun, silence); they reuse the CC chip words. */
+const DR_WORD: readonly string[] = ['DAZE', 'ICE', 'DOWN', 'SILENCE'];
+
+/** One friendly-shaped chip per bucket at DR level 1 (`HALF`) or 2 (`IMMUNE`); level 0 shows nothing. Word plus glyph, never colour alone. */
+export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
+  const out: Raw[] = [];
+  dr.forEach((d, i) => {
+    const word = DR_WORD[i];
+    if (word === undefined || d.level === 0) return;
+    out.push({ key: `dr${String(i)}`, label: `${word} ${d.level === 1 ? 'HALF' : 'IMMUNE'}`, hostile: false, ticksLeft: d.ticksLeft, remaining: Math.min(1, Math.max(0, d.ticksLeft / CC_DR_RESET_TICKS)) });
+  });
+  return out;
+}
+
 /** By `Weather` kind - 1: the word on the chip. */
 const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
 
@@ -145,7 +160,7 @@ export function weatherEffect(kind: number, element: Element): 'favoured' | 'cou
   return row[1] === element ? 'countered' : undefined;
 }
 
-interface Raw {
+export interface Raw {
   readonly key: string;
   readonly label: string;
   readonly hostile: boolean;
@@ -159,7 +174,7 @@ interface Raw {
  * The chips for the active hero `id` of `team` whose element is `element`, left to right from its bar's start, at most
  * CHIP_MAX (the overflow is one `+N` chip). `stunTotal` is the game ticks the current hit-stun started with (the Hud latches it; 0: unknown, the stun bar then stays full). Timed statuses use the game clock (the Arcade clock stops during hit-stop).
  */
-export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0): StatusChip[] {
+export function collectStatusChips(view: RenderView, team: number, id: number, element: Element, xOffset: number, highContrast = false, layout: ChipLayout = DEFAULT_CHIP_LAYOUT, stunTotal = 0, dr?: readonly CcDrState[]): StatusChip[] {
   const raw: Raw[] = [];
   const bar = view.actionBar(team);
   const clock = bar?.tick ?? view.tick;
@@ -193,6 +208,7 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   if (elem && elem.activeUntil > clock) {
     raw.push({ key: 'elem', label: elem.name.toUpperCase(), hostile: false, ticksLeft: elem.activeUntil - clock, remaining: 1 });
   }
+  if (dr) raw.push(...ccDrRaws(dr));
   const { minX, maxX } = mainBar(xOffset);
   const w = Math.round(CHIP_W * layout.scale);
   const h = Math.round(CHIP_H * layout.scale);
