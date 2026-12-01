@@ -102,6 +102,12 @@ export function release(dir: string, pid: number = process.pid): void {
   if (readOwner(dir)?.pid === pid) rmSync(dir, { recursive: true, force: true });
 }
 
+/** Parse an env millisecond value; NaN, empty, zero or negative falls back (NaN made the timeout check never true). */
+export function positiveMs(raw: string | undefined, fallback: number): number {
+  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
+  return Number.isFinite(n) && n > 0 ? n : fallback;
+}
+
 export interface WaitOptions {
   pollMs?: number;
   timeoutMs?: number;
@@ -215,8 +221,8 @@ export async function main(argv: readonly string[], env: NodeJS.ProcessEnv = pro
 
   const cwd = process.cwd();
   const owner: Owner = { pid: process.pid, startedAt: Date.now(), cwd, cmd: cmd.join(' ').slice(0, 200) };
-  const timeoutMs = Number(env['TTE_BROWSER_SLOT_TIMEOUT_MS'] ?? WAIT_TIMEOUT_MS);
-  const pollMs = Number(env['TTE_BROWSER_SLOT_POLL_MS'] ?? POLL_MS);
+  const timeoutMs = positiveMs(env['TTE_BROWSER_SLOT_TIMEOUT_MS'], WAIT_TIMEOUT_MS);
+  const pollMs = positiveMs(env['TTE_BROWSER_SLOT_POLL_MS'], POLL_MS);
   const log = (m: string): void => void process.stderr.write(`${m}\n`);
   const n = Math.max(1, Number(env['TTE_BROWSER_SLOTS'] ?? 2) || 2);
 
