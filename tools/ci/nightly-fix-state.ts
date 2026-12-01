@@ -6,6 +6,7 @@ import {
   describeFix, finalState, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, specPath,
   type FailureResult, type FixState, type FixStatus, type LandInput,
 } from './nightly-fix-logic';
+import { appendRunSafe } from './nightly-case-a';
 import type { FixDeps } from './nightly-fix-types';
 import { acquireLease, releaseLease, type Lease } from './lease';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
@@ -68,6 +69,7 @@ export function writeFixStatus(d: FixDeps, sha: string, results: FailureResult[]
   mkdirSync(d.statusDir, { recursive: true });
   writeFileSync(fixStatusPath(d.statusDir), redact(`${JSON.stringify(s, null, 2)}\n`));
   writeFileSync(join(d.statusDir, 'nightly-fix-report.md'), `${[...describeStatus(readStatus(d.statusDir), d.now().getTime()), ...describeFix(s)].join('\n')}\n`);
+  appendRunSafe(d.statusDir, { runId: `fix-${sha.slice(0, 12)}-${s.finishedAt}`, kind: 'fix', sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.state, code: 0, pushed, blockers: [...blockers], reason: blockers[0] ?? s.state, logRef: 'nightly-fix-report.md' });
   for (const l of describeFix(s)) d.out(`${l}\n`);
   return s;
 }

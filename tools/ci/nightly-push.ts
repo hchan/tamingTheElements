@@ -19,7 +19,7 @@ import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, PUSH_EXEMPT_RED_CLASSES, readPcGateFile, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
-import { caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
+import { appendRunSafe, caseARerunAllowed, caseAUsedTonight, readPcStatus, writeCaseAMarker } from './nightly-case-a';
 import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
@@ -144,6 +144,7 @@ export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, 
     const s = earlyExitStatus(sha, reason, d.now().toISOString(), pcGateNote(d.statusDir, sha, mac, undefined, d.now()));
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+    appendPushRun(d.statusDir, s);
     d.out(`nightly push: not pushed: ${s.blockers[0] ?? ''}\n`);
   } catch {
     /* best effort: the job's own exit path matters more */
@@ -154,6 +155,11 @@ export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, 
 export const GATE_TAIL_LINES = 40;
 
 export const pushStatusPath = (dir: string): string => join(dir, 'nightly-push-status.json');
+
+/** Dual-write one 'push' row to the run ledger after a push status write (never throws; the status file stays the source of truth). */
+export function appendPushRun(dir: string, s: PushStatus): void {
+  appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json' });
+}
 
 export function describePush(s: PushStatus | undefined): string[] {
   if (!s) return [];
@@ -283,6 +289,7 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+    appendPushRun(d.statusDir, s);
     for (const l of describePush(s)) d.out(`${l}\n`);
     return 0;
   };
@@ -552,6 +559,7 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
       const s: PushStatus = { schema: 1, verdict: nightVerdict(stale), sha: stale.sha, pushed: false, untestedLocal: 0, finishedAt: d.now().toISOString(), blockers: [why], reason: pushReason(false, [why]) };
       mkdirSync(d.statusDir, { recursive: true });
       writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
+      appendPushRun(d.statusDir, s);
       for (const l of describePush(s)) d.out(`${l}\n`);
     }
     return false;
