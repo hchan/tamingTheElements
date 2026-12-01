@@ -144,7 +144,9 @@ describe('e2e-server policy: ProbeTracker', () => {
   });
 });
 
-const TSX = 'node_modules/tsx/dist/cli.mjs';
+// Not the tsx CLI launcher: on SIGTERM it waits 30 ms for the child to ack, then re-sends SIGTERM and SIGKILLs (tsx cli relaySignals),
+// so under load the supervisor was killed before it could log `stop: SIGTERM` (test B flake). `--import tsx` keeps one process.
+const TSX_ARGS = ['--import', 'tsx'];
 const FAKE_VITE = resolve('tests/repo/fixtures/fake-vite.cjs');
 const FAST = '{"probeMs":100,"probeTimeoutMs":1000,"startupGraceMs":500,"hangMs":3000,"strikes":3,"restartMs":50,"termDebounceMs":100,"backoffBaseMs":20,"backoffMaxMs":100,"fastFailLimit":4,"maxRestarts":10,"stopGraceMs":1000}';
 
@@ -208,7 +210,7 @@ async function answers(port: number): Promise<boolean> {
 async function launch(extraEnv: Record<string, string> = {}, extraArgs: string[] = [], port?: number): Promise<Sup> {
   const p = port ?? (await freePort());
   const log = join(work, 'e2e-server.log');
-  const child = spawn(process.execPath, [TSX, 'tools/ci/e2e-server.ts', String(p), '--out-dir', join(work, 'build'), ...extraArgs], {
+  const child = spawn(process.execPath, [...TSX_ARGS, 'tools/ci/e2e-server.ts', String(p), '--out-dir', join(work, 'build'), ...extraArgs], {
     detached: true, // own process group, like Playwright's webServer
     stdio: ['pipe', 'ignore', 'ignore'],
     env: {
@@ -293,8 +295,6 @@ describe('e2e-server supervisor (fake vite)', () => {
     const vite = pidsStarted(s)[0] as number;
     process.kill(-(s.child.pid as number), 'SIGTERM');
     await waitFor(() => s.exited() !== undefined, 'supervisor exit');
-    // The spawned process is the tsx launcher; it can exit on the signal before its node child (the supervisor) has
-    // written `stop: SIGTERM` (PC gate 20261201-061930 flake). Wait until the whole process group is gone, then read the log.
     await waitFor(() => !groupAlive(s.child.pid as number), 'process group gone');
     expect(logText(s)).toMatch(/stop: SIGTERM/);
     expect(pidsStarted(s)).toHaveLength(1);
