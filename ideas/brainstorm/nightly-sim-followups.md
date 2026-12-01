@@ -14,3 +14,5 @@ added: 2026-11-30
 - Item 1: already done for push and diagnose (nightly-push.ts writes `pcGate` into the push status, nightly-diagnose.ts prints `pc gate note:`; read-only note only). The sim now seeds a frozen PC red in `gate-red` and checks the push status note (agree-red, freeze on, failing item) and the diagnose brief line. Still open: precheck (23:00) and the fix loop do not mention pc:gate; whether the push should refuse on a frozen gate stays a separate decision.
 - Item 2: the `gate-red` scenario already existed. Still open: the real-gate variant on a tiny scratch tree.
 - Item 3: split into its own idea.
+
+- Second pass (2026-11-30): nothing left that is a small, testable change. Remaining: (a) decide whether precheck (23:00) and the fix loop should echo the pc:gate note (read-only, same describePcGate helper) or only push and diagnose; (b) the real-gate variant on a tiny scratch tree is a separate M-size idea; (c) whether the push refuses on a frozen gate is an owner decision. Idea stays in brainstorm.
