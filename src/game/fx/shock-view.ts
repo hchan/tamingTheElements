@@ -11,7 +11,7 @@ import type { ColorMatrixFilter, Ring } from './shock-parts';
  * plays; paused holds them. Callers skip both under reduced motion.
  */
 
-export interface ShockLayer {
+interface ShockLayer {
   /** Starts the KO wash. */
   wash(): void;
   /** Plays a ring at (x, y) in `color`; `weight` 2 heavy, 3 super, 4 KO. */
@@ -147,7 +147,7 @@ export function createShockLayer(scene: Phaser.Scene, paused: () => boolean): Sh
   return layer;
 }
 /** Test probe: the running wash and rings of `scene`. */
-export interface ShockState {
+interface ShockState {
   readonly washAge: number;
   /** Chromatic split offset now, 0..KO_SPLIT_PEAK. */
   readonly split: number;
