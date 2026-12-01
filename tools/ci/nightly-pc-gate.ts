@@ -124,13 +124,17 @@ export function describePcGate(n: PcGateNote | undefined): string[] {
  */
 export const PUSH_EXEMPT_RED_CLASSES: readonly string[] = ['flaky'];
 
-export interface PushBlockRow { readonly kind: string; readonly verdict: string; readonly sha: string; readonly runId: string; readonly resolvedBy?: string }
+export interface PushBlockRow { readonly kind: string; readonly verdict: string; readonly sha: string; readonly runId: string; readonly resolvedBy?: string; readonly machine?: string }
+
+/** Owner default (2026-12-01): only PC rows (or legacy rows without a machine field) count; Mac gate rows never block or clear. */
+const isPcRow = (r: { readonly machine?: string }): boolean => r.machine === undefined || r.machine === 'pc';
 
 /**
  * Reasons not to push: open (no resolvedBy, no later green gate row at a descendant inside the push) gate reds in the ledger whose
  * sha is in the push range (ancestor of `tested`, not of origin/main) and is not exempt. Pure given `isAncestor`; empty means push.
  */
-export function pcGateRedBlockers(rows: readonly PushBlockRow[], tested: string, isAncestor: IsAncestor, exemptShas: ReadonlySet<string> = new Set()): string[] {
+export function pcGateRedBlockers(allRows: readonly PushBlockRow[], tested: string, isAncestor: IsAncestor, exemptShas: ReadonlySet<string> = new Set()): string[] {
+  const rows = allRows.filter(isPcRow);
   const within = (s: string): boolean => s === tested || isAncestor(s, tested);
   const greens = rows.filter((r) => r.kind.startsWith('gate') && r.verdict === 'ok' && within(r.sha));
   const out: string[] = [];
