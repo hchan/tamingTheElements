@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
 const hook = resolve(import.meta.dirname, '../../.claude/hooks/stop-agent-pool.sh');
 const dirs: string[] = [];
@@ -213,6 +214,20 @@ describe('stop-agent-pool hook', () => {
     job(process.pid);
     claim(Date.now() - 7 * 3600_000);
     expect(run(root, input, env)).toBe(2); // stale claim
+  });
+  it('exits 0 silently when the cpu-slot queue is at the cap, still blocks below it', () => {
+    const root = makeRoot([fresh('s1', 'agent-a.output')]);
+    const locks = join(root, 'locks');
+    const waiter = (i: number): void => {
+      const d = join(locks, `cpu-wait-${String(process.pid + i)}.lock`);
+      mkdirSync(d, { recursive: true });
+      writeFileSync(join(d, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + i, cwd: '/w/x', cmd: 'gate' }));
+    };
+    const env = { TTE_POOL_TARGET: '3', TTE_CPU_LOCK_ROOT: locks };
+    for (let i = 1; i < QUEUE_DEPTH_CAP; i++) waiter(i);
+    expect(runFull(root, '{"session_id":"s1"}', env).status).toBe(2);
+    waiter(QUEUE_DEPTH_CAP);
+    expect(runFull(root, '{"session_id":"s1"}', env)).toEqual({ status: 0, stderr: '' });
   });
   it('honours stop_hook_active, missing session_id and missing root', () => {
     const root = makeRoot([]);

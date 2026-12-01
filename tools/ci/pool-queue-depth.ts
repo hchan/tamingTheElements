@@ -1,6 +1,6 @@
 /**
  * cpu-slot queue depth for refill decisions: gates waiting for a slot (live `cpu-wait-<pid>` tickets) are invisible to load1.
- * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget) and `pnpm coord:show` (depthLine).
+ * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget; `--at-cap` exits 0 silently at or over QUEUE_DEPTH_CAP, else 1) and `pnpm coord:show` (depthLine).
  */
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
@@ -42,7 +42,16 @@ export function lockRoot(env: NodeJS.ProcessEnv = process.env): string {
   return join(resolve(g), 'tte-cpu-slots');
 }
 
-if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
+/** Pure: the queue is at or over the cap, so another launch only deepens it (the stop hook stays quiet). */
+export function atCap(depth: number): boolean {
+  return depth >= QUEUE_DEPTH_CAP;
+}
+
+if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--at-cap')) {
+  let d = 0;
+  try { d = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
+  process.exitCode = atCap(d) ? 0 : 1; // exit 0 = at cap, 1 = a launchable gap; prints nothing
+} else if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
   process.stdout.write(`${String(poolTarget(slotCount(process.env)))}\n`);
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
   const wi = process.argv.indexOf('--want');
