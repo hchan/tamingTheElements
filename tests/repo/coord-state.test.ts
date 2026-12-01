@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { sloText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -176,5 +176,15 @@ describe('coord:show merge runner block', () => {
     const common = tmp();
     mlock(common, process.pid, 'nightly-fix integrateMain', 1000);
     expect(mergeRunnerText(common, 2000)).toContain(`merging: nightly-fix integrateMain (pid ${String(process.pid)}, held 1s)`);
+  });
+});
+
+describe('coord:show slo section', () => {
+  it('prints non-ok findings from slo-status.json', () => {
+    const common = tmp();
+    mkdirSync(join(common, 'tte-gate'), { recursive: true });
+    writeFileSync(join(common, 'tte-gate', 'slo-status.json'), JSON.stringify({ at: 'x', findings: [{ stage: 'gate', missed: 2, level: 'breach', cause: 'no verdict', next: 'pnpm pc:gate tick' }] }));
+    expect(showCoord(common)).toContain('== slo ==\nSLO BREACH gate x2: no verdict; next: pnpm pc:gate tick');
+    expect(sloText(tmp())).toContain('no slo status');
   });
 });

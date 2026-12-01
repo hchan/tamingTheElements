@@ -13,6 +13,7 @@ const OK: Record<string, [number, string]> = {
   [STEPS.show]: [0, '== queue.md ==\n(empty)'],
   [STEPS.ledger]: [0, ''],
   [STEPS.diagnose]: [0, 'fine'],
+  [`${STEPS.slo} 0`]: [0, ''],
   [STEPS.next]: [0, '3 launchable'],
 };
 const runner =
@@ -61,5 +62,14 @@ describe('rules and prompt reference no removed script', () => {
   it('both point at coord:tick', () => {
     expect(read('.claude/rules/coordinator-loop.md')).toContain('pnpm coord:tick');
     expect(read('.claude/tick-prompt.md')).toContain('coord:tick');
+  });
+});
+
+describe('coord:tick slo step', () => {
+  it('prints SLO ok on exit 0 and a BREACH detail line on exit 31', () => {
+    expect(tick(deps()).join('\n')).toContain('SLO ok');
+    const lines = tick(deps({ [`${STEPS.slo} 0`]: [31, 'SLO BREACH gate x2: no verdict in 2 slots; next: pnpm pc:gate tick\nSLO WARN merge x1 (acked): old; next: none'] }));
+    expect(lines[1]).toContain('SLO BREACH 1');
+    expect(lines.filter((l) => l.startsWith('ACTION SLO BREACH gate'))).toHaveLength(1);
   });
 });

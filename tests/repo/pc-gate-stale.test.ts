@@ -37,6 +37,13 @@ describe('pc-gate stale status (pure)', () => {
     expect(h).not.toContain('submit --force');
   });
 
+  it('a pending job older than one slot prints an ACTION line, a fresh one does not', () => {
+    const old = freshSubmitHint({ state: 'pending', sha: OLD, pendingSince: DAY.getTime() - 90 * 60_000 }, MAIN, DAY);
+    expect(old).toContain('ACTION');
+    expect(old).not.toContain('no action needed');
+    expect(freshSubmitHint({ state: 'pending', sha: OLD, pendingSince: DAY.getTime() - 10 * 60_000 }, MAIN, DAY)).toContain('no action needed');
+  });
+
   it('not-run and unreachable hints still show submit --force', () => {
     for (const state of ['not-run', 'unreachable']) expect(freshSubmitHint({ state, sha: OLD }, MAIN, DAY)).toContain('submit --force');
   });

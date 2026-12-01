@@ -45,6 +45,16 @@ describe('pc channel overdue', () => {
   });
 });
 
+describe('overdue keyed on the oldest untested commit', () => {
+  it('merges every 20 min with a 2 h old verdict is OVERDUE even though main HEAD is fresh', () => {
+    const now = at(14);
+    const commitsMs = [1, 2, 3, 4, 5, 6].map((k) => now - k * 20 * 60_000);
+    const runs = [nightly, run('gate', now - 2 * 3_600_000 - 5 * 60_000)];
+    expect(overdueLines({ nowMs: now, mainMovedMs: commitsMs[0], runs }).join('\n')).toBe('');
+    expect(overdueLines({ nowMs: now, mainMovedMs: commitsMs[0], mainCommitsMs: commitsMs, runs }).join('\n')).toMatch(/pc-run OVERDUE: gate/);
+  });
+});
+
 describe('coord:show pc channel section', () => {
   let common = '';
   beforeEach(() => {
