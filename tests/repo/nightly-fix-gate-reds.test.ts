@@ -30,6 +30,12 @@ describe('nightly fix takes PC gate reds from the ledger', () => {
   it('openGateReds keeps gate-fast reds', () => {
     expect(openGateReds([row('a', { kind: 'gate-fast' })])).toHaveLength(1);
   });
+  it('a Mac red is not a fix item; a row without machine is', () => {
+    expect(openGateReds([row('m', { machine: 'mac' })])).toEqual([]);
+    const legacy: Partial<PcRun> = row('l');
+    delete legacy.machine;
+    expect(openGateReds([legacy as PcRun])).toHaveLength(1);
+  });
   it('a fix run with no nightly red still prints the gate red as a work item, once', () => {
     const sd = join(dir, 'gate');
     mkdirSync(sd, { recursive: true });

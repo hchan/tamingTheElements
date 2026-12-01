@@ -16,8 +16,8 @@ export interface GateRedItem {
   readonly takenAt: string;
 }
 
-/** Gate (or gate-fast) rows that are red and not resolved. */
-export const openGateReds = (rows: readonly PcRun[]): PcRun[] => rows.filter((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && r.verdict === 'red' && !r.resolvedBy);
+/** Gate (or gate-fast) rows that are red and not resolved. Mac rows (and any non-PC machine) are not fix items; rows without a machine count (legacy). */
+export const openGateReds = (rows: readonly PcRun[]): PcRun[] => rows.filter((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && r.verdict === 'red' && !r.resolvedBy && (!r.machine || r.machine === 'pc'));
 
 export function readTaken(statusDir: string): GateRedItem[] {
   const f = join(statusDir, GATE_REDS_FILE);

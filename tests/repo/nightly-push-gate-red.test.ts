@@ -83,6 +83,14 @@ describe('nightly push and open PC gate reds', () => {
     expect(pcGateRedBlockers([row('t', 'red'), row('g', 'ok')], 't', (a, b) => (a === 't' && b === 'g') || (a === 'g' && b === 't'))).toEqual([]);
   });
 
+  it('Mac gate rows neither block nor clear; a row without machine still counts', () => {
+    expect(pcGateRedBlockers([row('t', 'red', { machine: 'mac' })], 't', () => false)).toEqual([]);
+    const pcRed = row('t', 'red');
+    expect(pcGateRedBlockers([pcRed, row('g', 'ok', { machine: 'mac' })], 't', (a, b) => (a === 't' && b === 'g') || (a === 'g' && b === 't'))).toHaveLength(1);
+    const legacy = { kind: 'gate', verdict: 'red', sha: 't', runId: 'old' };
+    expect(pcGateRedBlockers([legacy], 't', () => false)).toHaveLength(1);
+  });
+
   it('a flaky red is exempt (named constant); a non-flaky red on the same sha is not', () => {
     expect(PUSH_EXEMPT_RED_CLASSES).toContain('flaky');
     expect(pcGateRedBlockers([row('t', 'red')], 't', () => false, new Set(['t']))).toEqual([]);
