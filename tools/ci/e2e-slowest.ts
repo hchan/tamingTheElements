@@ -21,6 +21,13 @@ export function renderSlowest(d: Durations, top = 15): string {
   return lines.join('\n');
 }
 
+/** The `--top` value when it is a finite positive integer, else 15 (a missing or bad value never empties the table). */
+export function parseTop(argv: string[]): number {
+  const i = argv.indexOf('--top');
+  const n = i >= 0 ? Number(argv[i + 1]) : NaN;
+  return Number.isInteger(n) && n > 0 ? n : 15;
+}
+
 function main(argv: string[]): number {
   const val = (flag: string): string | undefined => argv[argv.indexOf(flag) + 1];
   const from = argv.includes('--from') ? val('--from') : undefined;
@@ -29,7 +36,7 @@ function main(argv: string[]): number {
     return 2;
   }
   const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
-  console.log(renderSlowest(summarize(res, { source: from, sha: '', recordedAt: '' }), Number(val('--top') ?? 15)));
+  console.log(renderSlowest(summarize(res, { source: from, sha: '', recordedAt: '' }), parseTop(argv)));
   return 0;
 }
 
