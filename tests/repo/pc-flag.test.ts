@@ -19,10 +19,17 @@ const NOW = 1_000_000_000;
 describe('pc-flag', () => {
   it('a fresh unreachable flag gives exit 94 and "PC down (probe <age>"', () => {
     const f = fileIn();
-    writeFlag(f, { reachable: false, at: NOW - 80_000 });
+    writeFlag(f, { reachable: false, at: NOW - 5_000 });
     const v = flagVerdict(f, NOW);
     expect(v?.code).toBe(94);
-    expect(v?.line).toMatch(/^PC down \(probe 80 s ago\)/);
+    expect(v?.line).toMatch(/^PC down \(probe 5 s ago\)/);
+  });
+  it('a down flag expires with the probe down cache (15 s)', () => {
+    const f = fileIn();
+    writeFlag(f, { reachable: false, at: NOW - 20_000 });
+    expect(flagVerdict(f, NOW)).toBeUndefined();
+    writeFlag(f, { reachable: false, at: NOW - 5_000 });
+    expect(flagVerdict(f, NOW)?.code).toBe(94);
   });
   it('a stale unreachable flag is ignored', () => {
     const f = fileIn();
