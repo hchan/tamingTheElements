@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no (tests/repo, tools/ci e2e-server) | size: small | blocked-by: none
 ---
