@@ -17,9 +17,9 @@ export type MatchEvent = Extract<OnlineEvent, { t: 'match' }>;
 export const TICK_MS = 50;
 export const LINK_MS = 1000;
 
-export type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
-export type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
-export type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
+type PeerEvent = Extract<OnlineEvent, { t: 'peer' }>;
+type ReconnectedEvent = Extract<OnlineEvent, { t: 'reconnected' }>;
+type ErrorEvent = Extract<OnlineEvent, { t: 'error' }>;
 
 /** What a `peer` frame does to the screen: nothing, the opponent is away, is back, or has left for good. */
 export function peerAction(e: PeerEvent, current: MatchEvent | undefined, state: QuickState, stoppedMatch: number): 'ignore' | 'away' | 'back' | 'left' {

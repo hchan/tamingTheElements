@@ -90,7 +90,7 @@ export function rejectText(reason: string | undefined): string {
     : `The two games do not match (${reason ?? 'unknown'}).`;
 }
 
-export interface FailureView {
+interface FailureView {
   readonly state: 'busy' | 'update' | 'failed' | 'resting' | 'unavailable';
   readonly text: string;
 }
@@ -109,7 +109,7 @@ export function failureView(f: OnlineFailure): FailureView {
 }
 
 type MatchEvent = Extract<OnlineEvent, { t: 'match' }>;
-export type MatchCheck =
+type MatchCheck =
   | { readonly ok: true; readonly slot: 0 | 1; readonly inputDelay: number; readonly batchEvery: number }
   | { readonly ok: false; readonly failure: OnlineFailure };
 
@@ -129,7 +129,7 @@ export const REST_KEY = 'tte.online.restUntil.v1';
 const MAX_REST_MS = 24 * 3600 * 1000;
 let memoryRest: number | undefined;
 
-export interface RestStore {
+interface RestStore {
   /** Remaining milliseconds of rest, or 0 when none (a stale or corrupt value is cleared). */
   remainingMs(wallNow: number): number;
   /** Start resting for the failure's retry time. */
