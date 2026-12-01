@@ -3,13 +3,8 @@
  * nightly-status.json, nightly-history.jsonl and nightly-precheck.json stay the source of truth, and a throwing append
  * (appendRun refuses off darwin) never changes an exit code or the old files.
  */
-import { appendRun, type RunRow } from './run-ledger';
+import { appendRunSafe } from './run-ledger-safe';
 import type { NightlyStatus } from './nightly-status';
-
-/** appendRun that never throws. */
-export function appendRunSafe(dir: string, row: RunRow): void {
-  try { appendRun(dir, row); } catch { /* the ledger is advisory */ }
-}
 
 const ref = (t: { file: string; line?: number }): string => `${t.file}${t.line ? `:${String(t.line)}` : ''}`;
 

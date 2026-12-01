@@ -2,8 +2,10 @@ import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { appendRun, foldRuns, gateHistory, MAX_LINE_BYTES, nightlyHistory, readRuns, rotate, runsPath, type RunRow } from '../../tools/ci/run-ledger';
+
+import { appendRunSafe } from '../../tools/ci/run-ledger-safe';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
@@ -80,5 +82,22 @@ for (let i = 0; i < 200; i++) appendRun(dir, { v: 1, runId: tag + String(i), eve
     const line = readFileSync(runsPath(d), 'utf8').split('\n')[0] ?? '';
     expect(Buffer.byteLength(line)).toBeLessThan(MAX_LINE_BYTES);
     expect(readRuns(d)[0]?.failing?.length ?? 0).toBeLessThanOrEqual(10);
+  });
+
+  it('appendRunSafe swallows a throw and logs one stderr line', () => {
+    const d = fresh();
+    mkdirSync(d, { recursive: true });
+    const file = join(d, 'not-a-dir');
+    writeFileSync(file, '');
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(() => {
+        appendRunSafe(join(file, 'sub'), row({ runId: 'boom' }));
+      }).not.toThrow();
+      expect(err).toHaveBeenCalledTimes(1);
+      expect(String(err.mock.calls[0]?.[0])).toContain('run-ledger: append failed (gate boom)');
+    } finally {
+      err.mockRestore();
+    }
   });
 });

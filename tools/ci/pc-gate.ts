@@ -28,7 +28,8 @@ import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
-import { LEDGER_FILE, mirrorRow, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
+import { appendRunSafe } from './run-ledger-safe';
+import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
@@ -260,7 +261,7 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high
     d.prepare(sha, id, jobDir);
     const rawId = await d.queue.submit(id, jobDir, priorityFor({ gateWasRed: true, env: d.env }));
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
-    mirrorRow(join(d.dir, LEDGER_FILE), { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
+    appendRunSafe(d.dir, { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
     return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
   } catch (e) {
     return notRun(errText(e), codeOf(e));
