@@ -21,7 +21,7 @@ Parent of the slices below (plan: coordinator scratch, 2026-11-30).
 ## Slices and order
 Wave A (parallel): [pc-gate-hourly-cadence](../done/pc-gate-hourly-cadence.md), [e2e-result-contract](e2e-result-contract.md), [docs-cadence-table-optimistic-ci](docs-cadence-table-optimistic-ci.md), [check-builder-pc-only](../done/check-builder-pc-only.md).
 
-Wave B: [pc-gate-freeze-first-red](pc-gate-freeze-first-red.md) then [pc-gate-retire-hourly-fast](pc-gate-retire-hourly-fast.md) (both after pc-gate-hourly-cadence, serial: same file); [e2e-router-writes-result](e2e-router-writes-result.md), [e2e-exit-table-doc-test](e2e-exit-table-doc-test.md), [builder-result-e2e-json](builder-result-e2e-json.md) (after e2e-result-contract).
+Wave B: [pc-gate-freeze-first-red](pc-gate-freeze-first-red.md) then [pc-gate-retire-hourly-fast](pc-gate-retire-hourly-fast.md) (both after pc-gate-hourly-cadence, serial: same file); [e2e-router-writes-result](e2e-router-writes-result.md), [e2e-exit-table-doc-test](e2e-exit-table-doc-test.md), [builder-result-e2e-json](../done/builder-result-e2e-json.md) (after e2e-result-contract).
 
 Wave C (docs, one file each, after docs-cadence-table-optimistic-ci): [docs-rule9-replace](docs-rule9-replace.md), [docs-wp-implementer-gate-fast](docs-wp-implementer-gate-fast.md), [docs-pool-launch-gate-fast](docs-pool-launch-gate-fast.md), [docs-testing-cadence-links](docs-testing-cadence-links.md), [docs-gpu-pc-cadence-link](../done/docs-gpu-pc-cadence-link.md), [docs-claude-md-cadence-link](../done/docs-claude-md-cadence-link.md), [docs-process-flow-cadence](docs-process-flow-cadence.md) (after e2e-exit-table-doc-test), [builder-result-drop-fallback-label](builder-result-drop-fallback-label.md) (after builder-result-e2e-json).
 

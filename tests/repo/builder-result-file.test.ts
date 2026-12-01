@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LABEL, RESULT_FILE, formatBuilderResult, parseBuilderResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
+import { FALLBACK_LABEL, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
 
 describe('builder result file', () => {
@@ -61,6 +61,12 @@ describe('builder result file', () => {
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
+  });
+  it('a typed e2e result renders one line; garbage is refused', () => {
+    const json = JSON.stringify({ code: 1, verdict: 'red', runSha: 'abcdef0123', headSha: 'abcdef0123', machine: 'pc', lane: 'short', failing: ['tests/e2e/a.spec.ts:12'], flaky: false, knownRed: false, next: 'rerun on main' });
+    expect(renderE2eResult(json)).toBe('red 1 tests/e2e/a.spec.ts:12 run abcdef0 pc next: rerun on main');
+    expect(renderE2eResult('not json')).toBeNull();
+    expect(renderE2eResult('{}')).toBeNull();
   });
   it('rejects malformed text', () => {
     expect(parseBuilderResult('sha: x\n')).toBeNull();
