@@ -29,7 +29,8 @@ ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 MIN_FREE_GB = 10
 RETENTION_DAYS = 14
 TEMP_ABORT, TEMP_RESUME = 83, 75
-RAM_LOW_KB, RAM_OK_KB, RAM_LOW_SECS = 4 * 1024 * 1024, 6 * 1024 * 1024, 30
+RAM_FLOOR_MB = int(os.environ.get("TTE_JOBS_RAM_FLOOR_MB") or 4096)  # GPU etiquette floor; cpu lanes start nothing below it (env override)
+RAM_LOW_KB, RAM_OK_KB, RAM_LOW_SECS = RAM_FLOOR_MB * 1024, max(6 * 1024 * 1024, RAM_FLOOR_MB * 1536), 30
 RETRY_SHORT_RC = (3, 4, 5, 7)
 MAX_RETRIES = 6
 UPLOAD_CAP = 200 * 1024 * 1024
@@ -355,6 +356,33 @@ def mark_gpu_retry(reason, delay_s):
             write_meta(m)
 
 
+def ram_hold_reason(avail_kb):
+    """Why the cpu lanes start nothing, or None. Pure."""
+    if avail_kb is not None and avail_kb < RAM_LOW_KB:
+        return f"held: free RAM {avail_kb // 1024} MB < floor {RAM_FLOOR_MB} MB"
+    return None
+
+
+def cpu_ram_gate(p, avail):
+    """Immediate (no 30 s wait) cpu-lane RAM hold with hysteresis: set under the floor, cleared above RAM_OK_KB."""
+    reason = ram_hold_reason(avail)
+    if reason:
+        p["cpu_ram"], p["cpu_ram_reason"] = True, reason
+    elif avail is not None and avail > RAM_OK_KB:
+        p["cpu_ram"], p["cpu_ram_reason"] = False, None
+    return p
+
+
+def hold_cpu_if_low():
+    """Called before a raw job is queued: under the floor the cpu groups are paused first, so the job waits queued (never fails)."""
+    p = cpu_ram_gate(pause_state(), mem_info()["avail_kb"])
+    if p.get("cpu_ram") and not p.get("cpu_paused"):
+        for g in CPU_GROUPS:
+            pq("pause", "--group", g, "--wait", check=False)
+        p["cpu_paused"] = True
+    save_pause(p)
+
+
 def watchdog_tick(ts=None):
     """One pass. Thermal: >83 C kill + pause the gpu group (jobs retried); RAM <4 GB for 30 s: pause --wait.
     Resume (`pueue start --group gpu`, never `start <tid>`) only when every reason cleared (<75 C, >6 GB, no admin pause)."""
@@ -378,7 +406,8 @@ def watchdog_tick(ts=None):
         p.pop("ram_low_since", None)
         p["ram"] = False
     p["hot"] = temp is not None and temp > TEMP_HOLD_CPU  # start gate for the cpu lanes only, never a kill
-    cpu_hold = bool(p.get("thermal") or p.get("ram") or p["hot"])  # admin pause stays gpu-only
+    cpu_ram_gate(p, avail)
+    cpu_hold = bool(p.get("thermal") or p.get("ram") or p["hot"] or p.get("cpu_ram"))  # admin pause stays gpu-only
     if cpu_hold and not p.get("cpu_paused"):
         for g in CPU_GROUPS:
             pq("pause", "--group", g, "--wait", check=False)  # running e2e finishes, nothing new starts
@@ -527,6 +556,7 @@ def cmd_submit_raw(args, stdin):
         st = pq_state() or {"tasks": {}, "groups": {}}
         lanes = lane_view(st)
         ahead = sum(len(v) for v in lanes[args.lane].values())
+        hold_cpu_if_low()
         try:
             r = pq("add", "--group", args.lane, "--label", args.owner, "--print-task-id", "--",
                    "python3", os.path.abspath(__file__), "run-raw", args.id)
@@ -771,6 +801,7 @@ def cmd_status(args):
         pass
     emit({"time": fmt_dt(dt), "window_open": window_open(dt), "gpu": gpu_info(), **load_info(), "mem": mem_info(),
           "disk_free_gb": round(free_gb(), 1), "lanes": lane_view(st), "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
+          "held": pause_state().get("cpu_ram_reason") if pause_state().get("cpu_ram") else None,
           "watchdog_age_s": int(time.time() - beat) if beat else None})
     return 0
 

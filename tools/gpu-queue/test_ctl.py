@@ -479,6 +479,34 @@ class RawJobs(Base):
         rows = self.call(["list", "--all"])[1]["jobs"]
         return {r["id"]: r["place"] for r in rows}
 
+    def test_raw_submit_under_ram_floor_is_held_not_failed(self):
+        self.setproc(3 * 1024 * 1024 - 1024)  # 3 GB - 1 MB, below the 4096 MB floor
+        rc, o, _ = self.raw("low")
+        self.assertEqual(rc, 0)
+        self.assertIn(["pause", "--group", "cpu-full", "--wait"], self.pstate()["log"])  # paused before the add: nothing starts
+        self.assertEqual(ctl.read_meta("raw-low")["state"], "queued")
+        held = self.call(["status"])[1]["held"]
+        self.assertEqual(held, "held: free RAM 3071 MB < floor 4096 MB")
+
+    def test_raw_submit_above_ram_floor_is_not_held(self):
+        self.setproc(8 * 1024 * 1024)
+        self.assertEqual(self.raw("ok")[0], 0)
+        self.assertFalse(any(a[:1] == ["pause"] for a in self.pstate()["log"]))
+        self.assertIsNone(self.call(["status"])[1]["held"])
+
+    def test_ram_floor_hold_releases_above_ok(self):
+        self.setproc(1024 * 1024)
+        self.raw("low")
+        self.setproc(8 * 1024 * 1024)
+        ctl.watchdog_tick(2000)
+        self.assertIn(["start", "--group", "cpu-full"], self.pstate()["log"])
+        self.assertIsNone(self.call(["status"])[1]["held"])
+
+    def test_ram_reason_text_pure(self):
+        self.assertEqual(ctl.ram_hold_reason(70 * 1024), "held: free RAM 70 MB < floor 4096 MB")
+        self.assertIsNone(ctl.ram_hold_reason(5 * 1024 * 1024))
+        self.assertIsNone(ctl.ram_hold_reason(None))
+
     def test_jump_count_pure(self):
         q = [{"priority": "normal", "created": 100}, {"priority": "high", "created": 100}, {"priority": "normal", "created": 1000}]
         self.assertEqual(ctl.jump_count([], 1000), 0)
