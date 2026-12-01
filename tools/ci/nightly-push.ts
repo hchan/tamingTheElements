@@ -18,11 +18,12 @@
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
-import { describePcGate, pcGateNote, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
+import { describePcGate, exemptRedShas, pcGateNote, pcGateRedBlockers, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { redsAreUnrelated } from './nightly-red-unrelated';
+import { LEDGER_FILE, readLedger } from './pc-run-ledger';
 import { redact } from './redact';
 import { validateStatus, type NightlyStatus } from './nightly-status';
 
@@ -309,6 +310,10 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
     gateCommitOk: true,
   };
   const first = cleanPushBlockers(cheap);
+  // D2: an open, non-flaky PC gate red in the push range blocks the push (ledger, not freeze.on). The ledger is advisory: unreadable = no block.
+  if (tested !== '' && first.length === 0) {
+    try { first.push(...pcGateRedBlockers(readLedger(join(d.statusDir, LEDGER_FILE)), tested, ancestor, exemptRedShas(d.statusDir))); } catch { /* no ledger, no block */ }
+  }
   if (first.length) return finish(false, first);
   if (deadlineReached(startMs, d.now())) return finish(false, ['hard stop reached before gate:commit; nothing pushed']);
   // The 23:00 precheck already ran gate:commit on this very sha: a recorded failure is final (no second run).

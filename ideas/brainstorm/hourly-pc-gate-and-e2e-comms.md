@@ -14,7 +14,7 @@ Parent of the slices below (plan: coordinator scratch, 2026-11-30).
 - Full e2e nightly on the PC, then the 02:00 push.
 
 ## Coordinator decisions (decided while the owner was away; the owner may overrule)
-1. A PC-gate freeze blocks the 02:00 push (today pcGate is note-only, OPTIMISTIC-CI.md L125): nightly-push refuses when a freeze is on for a sha contained in the push. Owned by [nightly-push-blocked-by-gate-freeze](nightly-push-blocked-by-gate-freeze.md).
+1. A PC-gate freeze blocks the 02:00 push (today pcGate is note-only, OPTIMISTIC-CI.md L125): nightly-push refuses when a freeze is on for a sha contained in the push. Owned by [nightly-push-blocked-by-gate-freeze](../done/nightly-push-blocked-by-gate-freeze.md).
 2. Risky rows (src/core, goldens, baselines, sim data, test config, package.json) get a full `gate:commit` on the PC in the builder worktree (`check:builder --pc-only`) before merge; everything else rides the hourly gate.
 3. The hourly `gate:fast` job and its test are deleted (pc-gate-retire-hourly-fast). Note: merge:queue refuses diffs that delete tests, so the commit needs the explicit deleted-tests acknowledgement.
 
@@ -27,6 +27,6 @@ Wave C (docs, one file each, after docs-cadence-table-optimistic-ci): [docs-rule
 
 Last: [docs-cadence-links-test](../done/docs-cadence-links-test.md). Later: [pc-gate-notify-e2e-result](../done/pc-gate-notify-e2e-result.md).
 
-Follow-ups (after pc-gate-freeze-first-red): [pc-gate-red-to-fix-brief](../done/pc-gate-red-to-fix-brief.md), [nightly-push-blocked-by-gate-freeze](nightly-push-blocked-by-gate-freeze.md).
+Follow-ups (after pc-gate-freeze-first-red): [pc-gate-red-to-fix-brief](../done/pc-gate-red-to-fix-brief.md), [nightly-push-blocked-by-gate-freeze](../done/nightly-push-blocked-by-gate-freeze.md).
 
 The cpu-slot fallback is removed by this epic, so the marker/re-queue work in cpu-slot-fallback-requeue is superseded.
