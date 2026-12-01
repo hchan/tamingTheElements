@@ -45,6 +45,18 @@
 #menu .onlineLobby .onlineLobbyEmpty {
   color: #ccc;
 }
+/* Aging row: faded, plus an "Old" label so the cue does not rest on colour alone. */
+#menu .onlineLobby .onlineLobbyOld .onlineLobbyName,
+#menu .onlineLobby .onlineLobbyOld .onlineLobbyMeta {
+  opacity: 0.55;
+}
+#menu .onlineLobby .onlineLobbyAge {
+  padding: 0 0.5em;
+  border: 1px solid currentColor;
+  border-radius: 1em;
+  font-size: 0.8em;
+  color: #ccc;
+}
 #menu .onlineLobby .onlineLobbyNote {
   margin: 0 0 0.4em;
 }

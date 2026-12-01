@@ -79,6 +79,14 @@ export function openGames(s: LobbyState, nowMs?: number): readonly LobbyRow[] {
   return mine ? fresh.filter((r) => r.code !== mine) : fresh;
 }
 
+/** A listed game counts as old this share of its life in, so the panel can fade it before the relay drops it. */
+export const LOBBY_AGING_SEC = ROOM_LIFE_SEC * 0.75;
+
+/** True once a row (as listed plus time since the list) is past LOBBY_AGING_SEC; stale rows are dropped separately. */
+export function isAgingRow(s: LobbyState, r: LobbyRow, nowMs: number): boolean {
+  return r.ageSec + Math.max(0, nowMs - s.rowsAtMs) / 1000 >= LOBBY_AGING_SEC;
+}
+
 /** A row whose age (as listed plus time since the list) reached the room life: the relay has dropped it. */
 function staleRow(s: LobbyState, r: LobbyRow, nowMs: number): boolean {
   return r.ageSec + Math.max(0, nowMs - s.rowsAtMs) / 1000 >= ROOM_LIFE_SEC;

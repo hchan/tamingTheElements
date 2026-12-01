@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { nameBytes } from '../net/ws/lobby-protocol';
-import { initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
+import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
 import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, pingWord } from './online-lobby-view';
 
@@ -119,6 +119,40 @@ describe('createLobbyView render', () => {
       }
     }
     v.root.remove();
+  });
+
+  it('wraps Tab from the last stop to the first and Shift+Tab from the first to the last', () => {
+    const v = createLobbyView(handlers());
+    document.body.append(v.root);
+    v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20)] }));
+    const [a, b] = [...v.root.querySelectorAll<HTMLButtonElement>('.onlineLobbyJoin')];
+    const host = v.root.querySelector<HTMLButtonElement>('#lobbyHost');
+    const tab = (shiftKey: boolean): KeyboardEvent => {
+      const ev = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+      document.activeElement?.dispatchEvent(ev);
+      return ev;
+    };
+    host?.focus();
+    expect(tab(false).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(a);
+    expect(tab(true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(host);
+    b?.focus();
+    expect(tab(false).defaultPrevented).toBe(false);
+    expect(tab(true).defaultPrevented).toBe(false);
+    v.root.remove();
+  });
+
+  it('marks aging rows faded with an Old label, and only when the clock is given', () => {
+    const v = createLobbyView(handlers());
+    const s = live({ rows: [row('AAAA', 0, 3), { ...row('BBBB', 3, 20), ageSec: LOBBY_AGING_SEC }], rowsAtMs: 1000 });
+    v.render(s, 1000);
+    expect([...v.root.querySelectorAll('.onlineLobbyOld')].length).toBe(1);
+    expect(v.root.querySelector('.onlineLobbyOld .onlineLobbyAge')?.textContent).toBe('Old');
+    v.render(s);
+    expect(v.root.querySelector('.onlineLobbyOld')).toBeNull();
+    v.render(live({ rows: [row('AAAA', 0, 3)], rowsAtMs: 0 }), LOBBY_AGING_SEC * 1000);
+    expect(v.root.querySelector('.onlineLobbyAge')?.textContent).toBe('Old');
   });
 
   it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {

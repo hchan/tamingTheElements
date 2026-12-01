@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SIM_VERSION } from '@core/menu-index';
 import { FakeLobbyRelay, type FakeLobbyConnection } from './fake-lobby-relay';
 import { LOBBY_POLL_MIN_MS, nameText } from './lobby-protocol';
-import { initialLobbyState, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
+import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
 import { encodeFrame } from './wire';
 
@@ -177,5 +177,16 @@ describe('lobby state', () => {
     h.conn.sent.push(encodeFrame({ t: 'error', code: 5, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.joining).toBeUndefined();
+  });
+});
+
+describe('isAgingRow', () => {
+  it('turns true at LOBBY_AGING_SEC of age, counting time since the list, before the row is stale', () => {
+    const r = { code: 'AAAA', element: 0, pingHint: 0, ageSec: 10, name: new Uint8Array() };
+    const s = { ...initialLobbyState(), rows: [r], rowsAtMs: 5000 };
+    expect(isAgingRow(s, r, 5000)).toBe(false);
+    expect(isAgingRow(s, r, 5000 + (LOBBY_AGING_SEC - 10) * 1000 - 1)).toBe(false);
+    expect(isAgingRow(s, r, 5000 + (LOBBY_AGING_SEC - 10) * 1000)).toBe(true);
+    expect(openGames(s, 5000 + (LOBBY_AGING_SEC - 10) * 1000)).toHaveLength(1);
   });
 });
