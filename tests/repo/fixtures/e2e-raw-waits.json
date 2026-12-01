@@ -309,7 +309,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 22
+    "expects": 20
   },
   "idle-motif.spec.ts": {
     "poll": 0,
@@ -513,7 +513,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 14
+    "expects": 13
   },
   "status-fx.spec.ts": {
     "poll": 0,
@@ -549,7 +549,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 80
+    "expects": 78
   },
   "tour-fight-match.spec.ts": {
     "poll": 0,
