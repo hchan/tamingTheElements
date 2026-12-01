@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
@@ -182,6 +182,31 @@ describe('nightly-e2e collect', () => {
     seedPending();
     collect(deps(attachRun(0, { suites: [{ file: 'a', specs: [{ title: 't', file: 'a', tests: [{ status: 'expected' }] }] }] })));
     expect(readStatus(join(dir, 'gate'))?.previewExited).toBe(0);
+  });
+  describe('known-red close proposal', () => {
+    const seedKnownRed = (): string => {
+      const f = join(dir, 'repo', 'tools', 'ci', 'known-red.json');
+      mkdirSync(join(dir, 'repo', 'tools', 'ci'), { recursive: true });
+      writeFileSync(f, JSON.stringify({ entries: [{ file: 'a.spec.ts', titleIncludes: 'boom', firstSeen: '2026-11-01' }] }));
+      return f;
+    };
+    const closable = join('gate', 'known-red-closable.json');
+    it('a green run writes known-red-closable.json and leaves the tracked file alone', () => {
+      const f = seedKnownRed();
+      const before = readFileSync(f, 'utf8');
+      seedPending();
+      collect(deps(attachRun(0, { suites: [{ file: 'a.spec.ts', specs: [{ title: 'boom', file: 'a.spec.ts', tests: [{ status: 'expected' }] }] }] })));
+      const p = JSON.parse(readFileSync(join(dir, closable), 'utf8')) as { closable: unknown };
+      expect(p.closable).toEqual([{ file: 'a.spec.ts', titleIncludes: 'boom' }]);
+      expect(readFileSync(f, 'utf8')).toBe(before);
+    });
+    it('a red run does not write known-red-closable.json', () => {
+      seedKnownRed();
+      seedPending();
+      collect(deps(attachRun(1, { suites: [{ file: 'a.spec.ts', specs: [{ title: 'boom', file: 'a.spec.ts', tests: [{ status: 'unexpected' }] }] }] })));
+      expect(readStatus(join(dir, 'gate'))?.state).toBe('red');
+      expect(existsSync(join(dir, closable))).toBe(false);
+    });
   });
   it('records pass on exit 0 with results, not-run without', () => {
     seedPending();
