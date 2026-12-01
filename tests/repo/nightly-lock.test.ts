@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
-import { acquireLock, lockPath } from '../../tools/ci/nightly-fix-state';
+import { acquireLock, leaseLogPath, lockPath } from '../../tools/ci/nightly-fix-state';
 import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { LOCK_DEAD_MARGIN_MS, lockBody, lockDead, parseLockPid } from '../../tools/ci/nightly-lock';
 
@@ -111,5 +111,28 @@ describe('acquireLock (nightly-fix-state) with the lock file', () => {
   it('takes over a live-pid lock past the hard stop plus margin', () => {
     writeLock(lockBody(at(2), process.pid), at(2));
     expect(acquireLock(deps(new Date(at(7).getTime() + LOCK_DEAD_MARGIN_MS)))).toBe(true);
+  });
+
+  it('mirror file and lease are both written, and a dead-pid lease with no mirror is reclaimed with a logged reason', () => {
+    expect(acquireLock(deps(at(2)))).toBe(true);
+    expect(existsSync(join(dir, 'nightly-fix.lease'))).toBe(true);
+    rmSync(lock());
+    writeFileSync(join(dir, 'nightly-fix.lease'), JSON.stringify({ name: 'nightly-fix', pid: 2_147_483_000, token: 'x', heartbeatAt: 0, deadlineAt: 9e15, heartbeatMs: 1 }));
+    utimesSync(join(dir, 'nightly-fix.lease'), at(1), at(1));
+    expect(acquireLock(deps(at(3)))).toBe(true);
+    expect(parseLockPid(readFileSync(lock(), 'utf8'))).toBe(process.pid);
+    expect(readFileSync(leaseLogPath(dir), 'utf8')).toMatch(/reclaimed from pid 2147483000: holder pid 2147483000 is dead/);
+  });
+
+  it('a dead mirror file takeover is logged', () => {
+    writeLock(lockBody(at(2), 2_147_483_000), at(2));
+    expect(acquireLock(deps(at(3)))).toBe(true);
+    expect(readFileSync(leaseLogPath(dir), 'utf8')).toMatch(/reclaimed a dead lock file/);
+  });
+
+  it('a live holder (lease and mirror) is refused and nothing is logged', () => {
+    expect(acquireLock(deps(at(2)))).toBe(true);
+    expect(acquireLock(deps(at(2)))).toBe(false);
+    expect(existsSync(leaseLogPath(dir))).toBe(false);
   });
 });
