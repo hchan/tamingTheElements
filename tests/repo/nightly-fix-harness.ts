@@ -240,12 +240,16 @@ export const deps = (sc: Scenario = {}): FixDeps => {
           return ok(sc.dirtyMain && !cwd.includes('nightly-fix-merge') ? ' M src/x.ts\n' : '');
         case 'merge-tree':
           return ok(`${TREE}\n`);
-        case 'merge-base':
+        case 'merge-base': {
+          // The pusher names the ref `origin/main`; the checks below use the full ref name.
+          const ref = (x = ''): string => (x === 'origin/main' ? 'refs/remotes/origin/main' : x);
+          const [g2, g3] = [ref(git[2]), ref(git[3])];
           // M is not yet in main or origin; main is in M; origin/main is in M unless it moved.
-          if (git[2] === MERGED && git[3] === BASE) return ok('', 1);
-          if (git[2] === MERGED && git[3] === 'refs/remotes/origin/main') return ok('', 1);
-          if (git[2] === 'refs/remotes/origin/main' && git[3] === MERGED && sc.originMoves) return ok('', 1);
+          if (g2 === MERGED && g3 === BASE) return ok('', 1);
+          if (g2 === MERGED && g3 === 'refs/remotes/origin/main') return ok('', 1);
+          if (g2 === 'refs/remotes/origin/main' && g3 === MERGED && sc.originMoves) return ok('', 1);
           return ok();
+        }
         case 'merge':
           if (git.includes('--ff-only')) mainAt = MERGED;
           return ok();

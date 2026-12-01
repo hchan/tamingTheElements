@@ -257,7 +257,7 @@ describe('nightly-fix-land with real git (bare origin, clone, fix worktree, merg
     calls = [];
     const p = pushMerged(deps(), m, START.getTime(), GREEN);
     expect(p.pushed).toBe(false);
-    expect(p.blockers.join(' ')).toMatch(/diverged.*never forced/);
+    expect(p.blockers.join(' ')).toMatch(/not an ancestor.*fast-forward/);
     expect(originMain()).toBe(x);
     expect(pushes()).toHaveLength(0);
     expect(calls.some((c) => c.cmd === 'gh')).toBe(false);
