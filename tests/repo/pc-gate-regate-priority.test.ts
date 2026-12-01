@@ -14,6 +14,7 @@ afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const sha = (c: string): string => c.repeat(40);
 const mk = (main: string, rc: number, prios: string[]): Deps => ({
+  isAncestor: (a, b) => a === b || (a === sha('a') && b === sha('b')),
   env: {}, repo: dir, dir, now: () => NOON, mainSha: () => main, prepare: () => undefined, optIn: () => true, newId: () => 'new', out: () => undefined,
   queue: {
     ready: () => Promise.resolve(true),

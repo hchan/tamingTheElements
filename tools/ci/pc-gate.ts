@@ -156,14 +156,19 @@ function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): voi
     upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) });
   } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
 }
-/** A green clears the open red gate rows: sets resolvedBy (the green runId) on every red gate row that has none; never throws. */
-function resolveReds(d: Deps, greenRunId: string): void {
+/** A green clears the open red gate rows whose sha is the green's sha or an ancestor of it (d.isAncestor; absent: exact match only); never throws. */
+function resolveReds(d: Deps, greenRunId: string, greenSha: string | null): void {
   try {
     const file = join(d.dir, LEDGER_FILE);
     const rows = readLedger(file);
     let n = 0;
+    const covers = (red: string): boolean => {
+      if (!greenSha) return false;
+      if (red === greenSha) return true;
+      try { return d.isAncestor?.(red, greenSha) === true; } catch { return false; }
+    };
     for (const r of rows) {
-      if (r.verdict === 'red' && !r.resolvedBy && r.runId !== greenRunId && (r.kind === 'gate' || r.kind === 'gate-fast')) { r.resolvedBy = greenRunId; n++; }
+      if (r.verdict === 'red' && !r.resolvedBy && r.runId !== greenRunId && (r.kind === 'gate' || r.kind === 'gate-fast') && covers(r.sha)) { r.resolvedBy = greenRunId; n++; }
     }
     if (n > 0) writeLedger(file, rows);
   } catch (e) { d.out(`pc-gate: resolvedBy failed (${errText(e)})\n`); }
@@ -229,7 +234,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
   const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
   recordRun(d, out, s.jobId ?? rawId, fetchErr ? `fetch failed: ${fetchErr}` : undefined);
-  if (out.state === 'pass') resolveReds(d, s.jobId ?? rawId);
+  if (out.state === 'pass') resolveReds(d, s.jobId ?? rawId, s.sha);
   return out;
 }
 
