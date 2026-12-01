@@ -1,4 +1,6 @@
-import { ALL_ABILITIES, DASH_TICKS, type RenderView } from '@core/index';
+import {
+  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
+} from '@core/index';
 import type { FrameData } from './training-panel-model';
 
 /**
@@ -23,22 +25,20 @@ export interface CastFrameData extends FrameData {
 
 /**
  * Dash and Guard are not ability-table moves, so their phases come from FUN-DESIGN 2.7 / 2.8 (src/core/data/arcade.ts;
- * only DASH_TICKS is exported from core, the rest are mirrored here and pinned by a test against the data file).
+ * the constants are imported from core).
  * Dash: startup = ticks before the invulnerable window (DASH_INVULN_FROM - 1), active = the invulnerable ticks
  * (DASH_INVULN_FROM..DASH_INVULN_TO), recovery = the rest of the dash plus DASH_RECOVERY_TICKS.
  * Guard: startup 0, active = the parry window (PARRY_TICKS), recovery = PARRY_LOCK_TICKS (the lock a missed parry costs).
  */
-export const DASH_PHASES = { invulnFrom: 2, invulnTo: 7, recovery: 6 } as const;
-export const GUARD_PHASES = { parryTicks: 8, parryLock: 20 } as const;
 
 export function dashFrameData(): FrameData {
-  const startup = DASH_PHASES.invulnFrom - 1;
-  const active = DASH_PHASES.invulnTo - DASH_PHASES.invulnFrom + 1;
-  return { startup, active, recovery: DASH_TICKS + DASH_PHASES.recovery - startup - active, startupKnown: true };
+  const startup = DASH_INVULN_FROM - 1;
+  const active = DASH_INVULN_TO - DASH_INVULN_FROM + 1;
+  return { startup, active, recovery: DASH_TICKS + DASH_RECOVERY_TICKS - startup - active, startupKnown: true };
 }
 
 export function guardFrameData(): FrameData {
-  return { startup: 0, active: GUARD_PHASES.parryTicks, recovery: GUARD_PHASES.parryLock, startupKnown: true };
+  return { startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS, startupKnown: true };
 }
 
 /**

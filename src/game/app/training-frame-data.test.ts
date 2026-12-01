@@ -1,16 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_ABILITIES, type RenderView } from '@core/index';
-/** Values of src/core/data/arcade.ts (FUN-DESIGN 2.7, 2.8; only DASH_TICKS is exported from core, a deep import breaks the layering rule). */
-const DASH_INVULN_FROM = 2;
-const DASH_INVULN_TO = 7;
-const DASH_RECOVERY_TICKS = 6;
-const PARRY_TICKS = 8;
-const PARRY_LOCK_TICKS = 20;
 import {
-  DASH_PHASES,
+  ALL_ABILITIES, DASH_INVULN_FROM, DASH_INVULN_TO, DASH_RECOVERY_TICKS, DASH_TICKS, PARRY_LOCK_TICKS, PARRY_TICKS, type RenderView,
+} from '@core/index';
+import {
   dashFrameData,
   frameDataFor,
-  GUARD_PHASES,
   guardFrameData,
   LastCastTracker,
 } from './training-frame-data';
@@ -83,9 +77,10 @@ const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownT
   }) as unknown as RenderView;
 
 describe('Dash and Guard frame data', () => {
-  it('mirrors the data file values', () => {
-    expect(DASH_PHASES).toEqual({ invulnFrom: DASH_INVULN_FROM, invulnTo: DASH_INVULN_TO, recovery: DASH_RECOVERY_TICKS });
-    expect(GUARD_PHASES).toEqual({ parryTicks: PARRY_TICKS, parryLock: PARRY_LOCK_TICKS });
+  it('reads the real core constants', () => {
+    expect(dashFrameData().startup).toBe(DASH_INVULN_FROM - 1);
+    expect(dashFrameData().recovery).toBe(DASH_TICKS + DASH_RECOVERY_TICKS - (DASH_INVULN_FROM - 1) - (DASH_INVULN_TO - DASH_INVULN_FROM + 1));
+    expect(guardFrameData()).toMatchObject({ startup: 0, active: PARRY_TICKS, recovery: PARRY_LOCK_TICKS });
   });
   it('dash: invulnerable window as active, total = dash + recovery', () => {
     const d = dashFrameData();
