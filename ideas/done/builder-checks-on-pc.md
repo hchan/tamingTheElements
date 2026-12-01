@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -19,3 +19,5 @@ Not yet done (why this stays in-progress):
 - "No new builder while another launch is under 5 minutes old" is not built (coordinator rule, pool-check).
 
 Note (2026-12-01): moved back from in-progress to brainstorm, no commits for 2 days (followups-1201d).
+
+Done: d3c421fee
