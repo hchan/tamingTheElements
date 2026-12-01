@@ -6,8 +6,8 @@
  * - `gh` (Pages dispatch), the nightly worktree and `gate:commit` are stubbed (not run); `git fetch` and the read-only git queries are real;
  * - the stubs are an ALLOW list (`REAL_GIT_ALLOW`); `GIT_DIR` and friends are stripped from the env;
  * - without `--dry-run` it refuses (exit 2). The fix loop (red nights) is not run.
- * - `--source legacy|ledger|compare` (default: the env decides, i.e. compare): legacy sets TTE_PUSH_READ_LEGACY=1 in the deps env of this
- *   dry run only (never process.env); compare clears it; `ledger` has no ledger-only decision in the push code and runs as compare.
+ * - `--source legacy|ledger|compare` (default: the env decides, i.e. compare): legacy sets TTE_PUSH_READ_LEGACY=1 and ledger sets
+ *   TTE_PUSH_READ_LEDGER=1 (picks and PC blockers from the run ledger only) in the deps env of this dry run only (never process.env); compare clears both.
  * - `--compare-sources`: one quiet dry run per source (legacy, compare), one line per source with the pick, and `push source disagree` if they differ.
  * Status reason line: the blockers are printed as the push status states them; once idea nightly-status-reason-on-early-exit lands, print
  * `pushReason` here (hook: `reasonLines`). Tests: tests/repo/nightly-push-dry.test.ts.
@@ -85,11 +85,11 @@ export function reasonLines(s: PushStatus | undefined, wouldRun: readonly string
 /** `assumeFresh` (flag `--assume-fresh`): treat a stale status as tonight's run, to see the clean path by day. */
 export type DrySource = 'legacy' | 'ledger' | 'compare';
 
-/** The deps env for a source: legacy forces TTE_PUSH_READ_LEGACY=1, ledger/compare clear it. Returns a copy; process.env is never touched. */
+/** The deps env for a source: legacy forces TTE_PUSH_READ_LEGACY=1, ledger forces TTE_PUSH_READ_LEDGER=1, compare clears both. Returns a copy; process.env is never touched. */
 export function envForSource(env: FixDeps['env'], source: DrySource | undefined): FixDeps['env'] {
   if (!source) return env;
-  const { TTE_PUSH_READ_LEGACY: _drop, ...rest } = env;
-  return source === 'legacy' ? { ...rest, TTE_PUSH_READ_LEGACY: '1' } : rest;
+  const { TTE_PUSH_READ_LEGACY: _a, TTE_PUSH_READ_LEDGER: _b, ...rest } = env;
+  return source === 'legacy' ? { ...rest, TTE_PUSH_READ_LEGACY: '1' } : source === 'ledger' ? { ...rest, TTE_PUSH_READ_LEDGER: '1' } : rest;
 }
 
 export function dryPush(real: FixDeps, assumeFresh = false, source?: DrySource): number {
