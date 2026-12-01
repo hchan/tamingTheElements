@@ -50,6 +50,15 @@ export const LANES: Record<LaneName, Lane> = {
 export type JobKind = 'e2e' | 'gate';
 
 /** The command a gate job runs (argv is ignored for kind 'gate'; one fixed, quoted-free line). */
+/**
+ * Gate jobs reap leftover `sh -c "sleep 1xxxxx; :"` processes (and their sleep) from the old wait-until leak
+ * before the run: 100000-2200000 s sleeps that stay for days. Runs only while the lane lock is held.
+ */
+export const LEFTOVER_SLEEP_REAP = `# 5. Reap leftover long sleeps from the old wait-until leak (lane lock held).
+pkill -f -- 'sleep [12][0-9]{5,6}; :$' 2>/dev/null
+pkill -f -- '^sleep [12][0-9]{5,6}$' 2>/dev/null
+:`;
+
 export const GATE_COMMAND = 'env VITEST_MAX_WORKERS=4 TTE_CPU_SLOT_SKIP=1 corepack pnpm gate:commit';
 
 /** The hourly cheap gate (pc-gate-logic hourlyDecide); same env as GATE_COMMAND. */
@@ -273,6 +282,8 @@ ${spec.preflight && !gate ? `if [ -f tools/dev/pc-frame-check.cjs ]; then
   mkdir -p "$BASE/state"
   if node tools/dev/pc-frame-check.cjs; then touch "$BASE/state/frames-ok"; else touch "$BASE/state/frames-stall"; echo "ERROR: PC compositor is not producing frames (preflight)"; fail 96; fi
 fi` : ':'}
+
+${gate ? LEFTOVER_SLEEP_REAP : ':'}
 
 ${samplerSection(lane)}
 
