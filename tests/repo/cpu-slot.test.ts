@@ -24,6 +24,14 @@ const wait = (over: Partial<SlotWait> = {}): SlotWait => {
 const node = (code: string): string[] => ['--', process.execPath, '-e', code];
 
 describe('cpu-slot', () => {
+  it('a slot held by a dead pid is reclaimed and the reclaim is logged', async () => {
+    acquireLock({ root }, 'cpu-slot-1', { ...makeOwner('dead', Date.now()), pid: 999999 });
+    const lines: string[] = [];
+    expect(await acquireSlot(wait({ reclaimLog: (l) => lines.push(l) }), 'n')).toBe('cpu-slot-1');
+    expect(lines.join('\n')).toMatch(/cpu-slot-1: reclaimed from pid 999999: holder pid 999999 is dead/);
+    releaseLock({ root }, 'cpu-slot-1');
+  });
+
   it('priority lane: the merge queue never defers, and a dead-pid high ticket is ignored', async () => {
     acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', Date.now()), pid: process.ppid });
     acquireLock({ root }, 'cpu-slot-1', makeOwner('builder', Date.now()));
