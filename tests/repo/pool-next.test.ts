@@ -57,7 +57,7 @@ describe('pool:check --next filtering', () => {
   it('hides done, sim (under hold) and art ideas and counts them by reason', () => {
     const p = partitionNext(all, (s) => s === 'e', true);
     expect(p.shown.map((x) => x.slug)).toEqual(['a']);
-    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, 'non-builder': 0 });
+    expect(p.hidden).toEqual({ done: 1, gated: 0, 'sim-held': 2, archon: 0, gems: 0, art: 1, blocked: 0, 'sim-yes': 0, owner: 0, relay: 0 });
     expect(hiddenLine(p.hidden)).toBe('hidden 4: 1 done, 2 sim-held, 1 art');
   });
   it('hides Archon and gems ideas by slug, even when small', () => {
@@ -120,7 +120,9 @@ describe('blocked-by hiding', () => {
     const cands = [c('r', 'relay'), c('o', 'owner'), c('a', 'art'), c('s', 'sim'), c('n', 'none')];
     const p = partitionNext(cands, () => false, false);
     expect(p.shown.map((x) => x.slug)).toEqual(['s', 'n']);
-    expect(hiddenLine(p.hidden)).toBe('hidden 3: 3 non-builder');
+    expect(hiddenLine(p.hidden)).toBe('hidden 3: 1 art, 1 owner, 1 relay');
+    const showAll = partitionNext(cands, () => false, false, () => false, () => false, true);
+    expect(hiddenLine(showAll.hidden)).toBe('hidden 3: 1 art, 1 owner, 1 relay');
     expect(partitionNext(cands, () => false, false, () => false, () => false, true).shown).toHaveLength(5);
   });
   it('partitionNext counts blocked in the hidden line', () => {
