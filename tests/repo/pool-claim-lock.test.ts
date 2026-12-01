@@ -2,7 +2,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, LOCK_STALE_MS, lockIsStale, withClaimLock } from '../../tools/ci/pool-claim-lock';
+import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, LOCK_STALE_MS, withClaimLock } from '../../tools/ci/pool-claim-lock';
+import { acquireLock, acquireLockBlocking, lockPath, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 import { retryDelayMs } from '../../tools/ci/pool-claim-wait';
 import { EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
 
@@ -31,18 +32,17 @@ describe('claim exclusive lock', () => {
     mkdirSync(scratch, { recursive: true });
     const base = mkdtempSync(join(scratch, 'lock-'));
     try {
-      const dead = join(base, 'dead');
-      mkdirSync(dead);
-      writeFileSync(join(dead, 'pid'), '2147483646');
-      expect(lockIsStale(dead, Date.now())).toBe(true);
-      const live = join(base, 'live');
-      mkdirSync(live);
-      writeFileSync(join(live, 'pid'), String(process.pid));
-      expect(lockIsStale(live, Date.now())).toBe(false);
-      expect(lockIsStale(live, Date.now() + LOCK_STALE_MS + 1000)).toBe(true);
+      const gl = { root: base, maxAgeMs: LOCK_STALE_MS };
+      const own = (pid: number, startedAt: number) => ({ ...makeOwner('t', startedAt), pid });
+      expect(acquireLock(gl, 'live', own(process.pid, Date.now()))).toBe(true);
+      expect(acquireLock(gl, 'live', own(process.pid, Date.now()))).toBe(false);
+      expect(acquireLock({ ...gl, clock: { now: () => Date.now() + LOCK_STALE_MS + 1000, isAlive: () => true } }, 'live', own(process.pid, Date.now()))).toBe(true);
+      mkdirSync(lockPath(base, 'dead'));
+      writeFileSync(join(lockPath(base, 'dead'), 'owner.json'), JSON.stringify(own(2147483646, Date.now())));
+      expect(acquireLock(gl, 'dead', own(process.pid, Date.now()))).toBe(true);
       const root = join(base, 'root');
       mkdirSync(join(root, 'claims.lock'), { recursive: true });
-      writeFileSync(join(root, 'claims.lock', 'pid'), '2147483646');
+      writeFileSync(join(root, 'claims.lock', 'owner.json'), JSON.stringify({ pid: 2147483646, startedAt: Date.now(), cwd: '', cmd: '' }));
       expect(withClaimLock(root, () => 'ok')).toBe('ok');
       expect(existsSync(join(root, 'claims.lock'))).toBe(false);
     } finally { rmSync(base, { recursive: true, force: true }); }
@@ -52,10 +52,24 @@ describe('claim exclusive lock', () => {
     const root = mkdtempSync(join(scratch, 'busy-'));
     try {
       mkdirSync(join(root, 'claims.lock'));
-      writeFileSync(join(root, 'claims.lock', 'pid'), String(process.pid));
+      writeFileSync(join(root, 'claims.lock', 'owner.json'), JSON.stringify(makeOwner('busy')));
       expect(() => withClaimLock(root, () => 'x', 60)).toThrow(ClaimLockBusyError);
       expect(EXIT_CLAIM_LOCK_BUSY).toBe(20);
       expect(existsSync(join(root, 'claims.lock'))).toBe(true);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+  it('acquireLockBlocking times out on a held lock and takes a released one', () => {
+    mkdirSync(scratch, { recursive: true });
+    const root = mkdtempSync(join(scratch, 'block-'));
+    try {
+      const gl = { root };
+      expect(acquireLock(gl, 'x', makeOwner('a'))).toBe(true);
+      expect(acquireLockBlocking(gl, 'x', makeOwner('b'), 50)).toBe(false);
+      releaseLock(gl, 'x');
+      expect(acquireLockBlocking(gl, 'x', makeOwner('c'), 50)).toBe(true);
+      releaseLock(gl, 'x');
+      expect(() => withClaimLock(root, () => withClaimLock(root, () => 'inner', 30))).toThrow(ClaimLockBusyError);
+      expect(existsSync(lockPath(root, 'claims'))).toBe(false);
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
   it('retryDelayMs adds jitter only when given', () => {
