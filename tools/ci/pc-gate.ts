@@ -26,7 +26,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { heartbeat, missedLine, notice, notifyFile } from './pc-gate-notify';
+import { heartbeat, missedLine, notice, notifyFile, sloBreachLines, type SloFindingLite } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -47,6 +47,10 @@ export type StoredStatus = PcGateStatus & {
   missedKey?: string | null;
   /** red-classify fallback verdict of the last red (flaky: its unit specs pass alone); null when not classified. */
   redClass?: RedClass | null;
+  /** Priority flag actually sent with the last submit, and where the job stood in the queue right after it. */
+  sentPriority?: string | null; queuePlace?: 'queued' | 'running' | null;
+  /** `stage:count` keys of the SLO breach lines already written (dedupe). */
+  sloKeys?: string[];
 };
 
 export interface Deps {
@@ -104,6 +108,14 @@ function writeStored(dir: string, s: StoredStatus): void {
   const hp = historyFile(dir);
   const old = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
   writeFileSync(hp, `${[...old, JSON.stringify(s)].slice(-200).join('\n')}\n`);
+}
+
+/** Epoch ms the nightly run started (nightly-status.json startedAt), or null when unknown. */
+export function readNightlyStart(dir: string): number | null {
+  try {
+    const t = Date.parse((JSON.parse(readFileSync(join(dir, 'nightly-status.json'), 'utf8')) as { startedAt?: string }).startedAt ?? '');
+    return Number.isNaN(t) ? null : t;
+  } catch { return null; }
 }
 
 export function readNightly(dir: string): NightlyState {
@@ -281,9 +293,11 @@ async function submitJob(d: Deps, s: StoredStatus, sha: string, _decided?: 'high
     // Status file only (no history line): a crash between here and the submit result must not lose the attempt id.
     writeFileSync(statusFile(d.dir), `${JSON.stringify({ ...s, attemptId: id, attemptSha: sha }, null, 2)}\n`);
     const rawId = await d.queue.submit(id, jobDir, 'top');
+    let queuePlace: 'queued' | 'running' | null = null;
+    try { if (d.queue.queued) queuePlace = (await d.queue.queued(rawId)) ? 'queued' : 'running'; } catch { /* unknown place */ }
     d.out(`pc-gate: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
     appendRunSafe(d.dir, { v: 1, runId: id, event: 'start', kind: 'gate', lane: 'commit', machine: 'pc', sha, startedAt: d.now().toISOString(), rawId });
-    return stamp(submitted(s, sha, d.now()), { rawId, jobId: id });
+    return { ...stamp(submitted(s, sha, d.now()), { rawId, jobId: id }), sentPriority: 'top', queuePlace };
   } catch (e) {
     const nr = notRun(errText(e), codeOf(e));
     return { ...nr, attemptId: id, attemptSha: sha };
@@ -339,6 +353,26 @@ export function emitMissedAlarm(d: Deps): void {
   } catch (e) { d.out(`pc-gate: missed-slot alarm failed (${errText(e)})\n`); }
 }
 
+/**
+ * Append `pc-gate SLO BREACH <stage> missed=N` lines for unacked breaches in slo-status.json (written by slo:check), once per stage+count,
+ * so the Monitor sees them without a coordinator tick. Never throws.
+ */
+export function emitSloBreaches(d: Deps): void {
+  try {
+    const file = notifyFile(d.env);
+    if (!file) return;
+    let findings: SloFindingLite[] = [];
+    try { findings = (JSON.parse(readFileSync(join(d.dir, 'slo-status.json'), 'utf8')) as { findings?: SloFindingLite[] }).findings ?? []; } catch { /* no file: nothing */ }
+    const s = readStored(d.dir);
+    const { lines, keys } = sloBreachLines(d.now(), findings, s.sloKeys ?? []);
+    if (lines.length > 0) {
+      mkdirSync(dirname(file), { recursive: true });
+      appendFileSync(file, `${redact(lines.join('\n'))}\n`);
+    }
+    if (keys.join() !== (s.sloKeys ?? []).join()) writeStored(d.dir, { ...s, sloKeys: keys });
+  } catch (e) { d.out(`pc-gate: slo notify failed (${errText(e)})\n`); }
+}
+
 export interface TickOpts {
   force?: boolean;
 }
@@ -358,6 +392,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     return 0;
   }
   emitMissedAlarm(d);
+  emitSloBreaches(d);
   const load = d.load1?.();
   if (load !== undefined && load >= LOAD_SKIP) {
     d.out(`${loadSkipLine(load)}\n`);
@@ -378,7 +413,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
-      const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, optIn: true });
+      const dec: Decision = decide({ now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, mainSha, status: s, nightly, nightlyStartedAt: nightly === 'pending' ? readNightlyStart(d.dir) : null, optIn: true });
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         d.out(`pc-gate: skip (${dec.reason})\n`);
@@ -477,6 +512,7 @@ export async function status(d: Deps): Promise<number> {
   const unr = unreachableLine(st, d.localOffsetMin?.() ?? 0);
   if (unr) d.out(`${unr}\n`);
   d.out(`${describe(st, head)}\n`);
+  if (st.sentPriority) d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${st.queuePlace ?? 'unknown'}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
   const ok = passesOnMain(st, head, d.isAncestor);
   if (ok) d.out(`pc-gate: already passes on main ${ok.slice(0, 7)} (a later green run contains the failed sha ${(st.sha ?? '').slice(0, 7)}); the red above is not live\n`);

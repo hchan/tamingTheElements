@@ -1,9 +1,9 @@
-import { mkdtempSync, readFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HEARTBEAT_MIN, heartbeat, notice, notifyFile, NOTIFY_FILE_ENV } from '../../tools/ci/pc-gate-notify';
+import { HEARTBEAT_MIN, heartbeat, notice, notifyFile, NOTIFY_FILE_ENV, sloBreachLines } from '../../tools/ci/pc-gate-notify';
 import { EMPTY_STATUS, type FailureInfo, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
-import { emitNotices, readStored, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
+import { emitNotices, emitSloBreaches, readStored, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
 
 const now = new Date('2026-11-30T12:00:00Z');
 const failure: FailureInfo = { detail: ['src/game/app/online-ladder.test.ts:17:39 error unnecessary assertion'], tail: [], cause: null, stage: 'lint', exitCode: 1, rawId: 'raw-1', sha: 'abcdef1234' };
@@ -78,5 +78,26 @@ describe('emitNotices writes one line per state change', () => {
     emitNotices(d, { ...readStored(dir), state: 'pass', sha: 'fffffff1', failed: [], failure: null });
     expect(readFileSync(file, 'utf8')).toContain('pc-gate GREEN sha=fffffff');
     expect(existsSync(file)).toBe(true);
+  });
+});
+
+describe('SLO breach lines (slo-t3b-gate-side)', () => {
+  const f = (stage: string, missed: number, extra = {}) => ({ stage, missed, level: 'breach', cause: 'c', ...extra });
+  it('writes one line per stage+count, none for acked or warn, again when the count grows', () => {
+    const a = sloBreachLines(now, [f('gate', 2), f('nightly', 2, { acked: true }), f('push', 1, { level: 'warn' })], []);
+    expect(a.lines).toEqual(['2026-11-30T12:00:00.000Z pc-gate SLO BREACH gate missed=2 c']);
+    expect(sloBreachLines(now, [f('gate', 2)], a.keys).lines).toEqual([]);
+    expect(sloBreachLines(now, [f('gate', 3)], a.keys).lines).toHaveLength(1);
+  });
+  it('emitSloBreaches appends once across ticks', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const dir = mkdtempSync(join(process.cwd(), '.scratch', 'slo-'));
+    made = dir;
+    const file = join(dir, 'q.log');
+    writeFileSync(join(dir, 'slo-status.json'), JSON.stringify({ at: 'x', findings: [f('gate', 2)] }));
+    const d = { env: { [NOTIFY_FILE_ENV]: file }, dir, now: () => now } as unknown as Deps;
+    emitSloBreaches(d);
+    emitSloBreaches(d);
+    expect(readFileSync(file, 'utf8').trim().split('\n').filter((l) => l.includes('SLO BREACH gate missed=2'))).toHaveLength(1);
   });
 });
