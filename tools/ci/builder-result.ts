@@ -1,7 +1,7 @@
 /**
  * `.scratch/builder-result.txt`: five `key: value` lines a builder writes last, so the coordinator reads the outcome
  * without opening the transcript (idea builder-writes-result-file).
- * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--e2e "e2e ran on: PC"] [--followups "a,b"]
+ * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 [--skip-reason <why>] [--e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -15,9 +15,11 @@ export const GATE_LABELS = ['gate:commit', 'gate:fast', 'fallback', 'skipped'] a
 export const FALLBACK_LABEL = 'NOT a full gate:commit (fallback)';
 
 /** Pure: a log holding the cpu-fallback marker forces the fallback label whatever the caller passed; unknown labels are refused (null). */
-export function resolveGateLabel(gate: string, logText: string): string | null {
+export function resolveGateLabel(gate: string, logText: string, skipReason = ''): string | null {
   if (logText.includes('NOT a full gate:commit')) return FALLBACK_LABEL;
   if (!(GATE_LABELS as readonly string[]).includes(gate)) return null;
+  // A skip says why (by instruction, docs-only, ...), so it reads differently from the fallback that needs a full run before merge.
+  if (gate === 'skipped') return `skipped (${skipReason.trim().replace(/\s+/g, ' ') || 'reason not given'})`;
   return gate === 'fallback' ? FALLBACK_LABEL : gate;
 }
 
@@ -64,9 +66,9 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const logPath = arg(argv, 'gate-log');
-  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '');
+  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '', arg(argv, 'skip-reason') ?? '');
   if (!gate || !Number.isInteger(exit)) {
-    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] --exit <n> [--e2e <line>] [--followups a,b]`);
+    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--skip-reason <why>] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
   }
   const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });

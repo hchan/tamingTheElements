@@ -15,6 +15,12 @@ describe('builder result file', () => {
     expect(resolveGateLabel('gate:commit', 'gate:commit: pass in 9 s')).toBe('gate:commit');
     expect(resolveGateLabel('gate:commit full', '')).toBeNull();
   });
+  it('a skip records its reason and differs from the fallback label', () => {
+    expect(resolveGateLabel('skipped', '', 'docs-only diff')).toBe('skipped (docs-only diff)');
+    expect(resolveGateLabel('skipped', '')).toBe('skipped (reason not given)');
+    expect(resolveGateLabel('skipped', '', 'x')).not.toBe(FALLBACK_LABEL);
+    expect(resolveGateLabel('skipped', 'NOT a full gate:commit', 'x')).toBe(FALLBACK_LABEL);
+  });
   it('rejects malformed text', () => {
     expect(parseBuilderResult('sha: x\n')).toBeNull();
   });
