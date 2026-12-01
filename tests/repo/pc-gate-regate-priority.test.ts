@@ -17,7 +17,7 @@ const mk = (main: string, rc: number, prios: string[]): Deps => ({
   env: {}, repo: dir, dir, now: () => NOON, mainSha: () => main, prepare: () => undefined, optIn: () => true, newId: () => 'new', out: () => undefined,
   queue: {
     ready: () => Promise.resolve(true),
-    submit: (_id, _dir, p) => { prios.push(p); return Promise.resolve('raw'); },
+    submit: (_id, _dir, p) => { prios.push(p ?? 'normal'); return Promise.resolve('raw'); },
     poll: () => Promise.resolve(rc),
     fetch: () => Promise.resolve(),
     cancel: () => Promise.resolve(),
