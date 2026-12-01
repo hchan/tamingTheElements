@@ -3,9 +3,9 @@
  * primitives in browser-slot.ts: atomic mkdir, owner.json, stale pid reclaimed. Adds a per-lock max age (the
  * browser-slot default is 4 h) so callers can pick e.g. 30 min for the merge lock.
  */
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Clock, type Owner, pidAlive, readOwner, release, tryAcquire } from './browser-slot';
+import { type Clock, type Owner, isStale, pidAlive, readOwner, release } from './browser-slot';
 
 export interface GateLockOptions {
   /** Directory holding all lock dirs (callers choose; tests pass a tmp dir). */
@@ -27,13 +27,52 @@ export function lockHolder(opts: GateLockOptions, name: string): Owner | undefin
   return readOwner(lockPath(opts.root, name));
 }
 
-/** Takes the named lock. False when a live, not-too-old owner holds it. Reclaims dead-pid and over-age locks. */
+function staleNow(dir: string, clock: Clock, maxAgeMs: number): boolean {
+  const held = readOwner(dir);
+  return isStale(dir, clock) || (held !== undefined && clock.now() - held.startedAt > maxAgeMs);
+}
+
+let reclaimSeq = 0;
+
+/**
+ * Atomic stale reclaim: rename the lock dir to a unique name (only one claimer's rename can succeed), re-check the
+ * renamed dir is still stale, then delete it; a fresh lock that slipped in after the first stale read is put back.
+ */
+function reclaimStale(dir: string, clock: Clock, maxAgeMs: number): void {
+  const away = `${dir}.reclaim-${String(process.pid)}-${String(reclaimSeq++)}-${String(Date.now())}`;
+  try {
+    renameSync(dir, away);
+  } catch {
+    return; // gone already (another claimer reclaimed or the owner released)
+  }
+  if (staleNow(away, clock, maxAgeMs)) {
+    rmSync(away, { recursive: true, force: true });
+    return;
+  }
+  try {
+    renameSync(away, dir); // live fresh lock: put it back
+  } catch {
+    rmSync(away, { recursive: true, force: true }); // someone re-created the lock meanwhile; theirs stands
+  }
+}
+
+/** Takes the named lock. False when a live, not-too-old owner holds it. Reclaims dead-pid and over-age locks atomically. */
 export function acquireLock(opts: GateLockOptions, name: string, owner: Owner): boolean {
   const clock = opts.clock ?? realClock;
+  const maxAgeMs = opts.maxAgeMs ?? DEFAULT_MAX_AGE_MS;
   const dir = lockPath(opts.root, name);
-  const held = readOwner(dir);
-  if (held && clock.now() - held.startedAt > (opts.maxAgeMs ?? DEFAULT_MAX_AGE_MS)) rmSync(dir, { recursive: true, force: true });
-  return tryAcquire(dir, owner, clock);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      mkdirSync(dir);
+      writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
+      return true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      if (!staleNow(dir, clock, maxAgeMs)) return false;
+      reclaimStale(dir, clock, maxAgeMs);
+    }
+  }
+  return false;
 }
 
 /** Releases the named lock when `pid` (default this process) owns it. */

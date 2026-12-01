@@ -43,6 +43,28 @@ describe('gate-locks', () => {
     expect(lockHolder(old, 'm')?.pid).toBe(222);
   });
 
+  it('keeps a fresh lock that appears between the stale read and the reclaim', () => {
+    const dir = lockPath(root, 'race');
+    let swapped = false;
+    const clock: Clock = {
+      now: () => T0 + 1000,
+      isAlive: (pid) => {
+        if (pid === 111 && !swapped) {
+          swapped = true; // another claimer reclaims and takes the lock right after our stale read
+          rmSync(dir, { recursive: true, force: true });
+          mkdirSync(dir);
+          writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner(333, T0 + 1000)));
+        }
+        return pid !== 111;
+      },
+    };
+    const opts = { root, clock };
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner(111)));
+    expect(acquireLock(opts, 'race', owner(222, T0 + 1000))).toBe(false);
+    expect(lockHolder(opts, 'race')?.pid).toBe(333);
+  });
+
   it('keeps names independent and rejects path-like names', () => {
     const opts = { root, clock: clockAt(T0) };
     expect(acquireLock(opts, 'a', owner(1))).toBe(true);
