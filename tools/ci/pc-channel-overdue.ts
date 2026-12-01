@@ -10,6 +10,8 @@ const NIGHTLY_SINCE_HOUR = 22;
 
 export interface OverdueInput {
   nowMs: number;
+  /** Minutes since local midnight by the OS clock; defaults to the Date's own (Node ICU) hours. */
+  localMinutes?: number;
   /** Commit time (ms) of main HEAD, or undefined when unknown. */
   mainMovedMs?: number;
   runs: readonly PcRun[];
@@ -26,7 +28,7 @@ export function overdueLines(i: OverdueInput): string[] {
   if (newest === 0 || i.nowMs - newest > SILENT_MS) {
     out.push(`pc-run OVERDUE: no PcRun record in ${String(SILENT_MS / 3_600_000)} h${newest ? ` (newest ${new Date(newest).toISOString()})` : ' (ledger empty)'}`);
   }
-  const m = minOfDay(now);
+  const m = i.localMinutes ?? minOfDay(now);
   if (i.mainMovedMs !== undefined && i.nowMs - i.mainMovedMs > GATE_DUE_MS && m >= DAY_START_MIN && m <= DAY_END_MIN) {
     const moved = i.mainMovedMs;
     const covered = i.runs.some((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && fin(r) >= moved);

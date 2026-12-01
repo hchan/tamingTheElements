@@ -32,6 +32,12 @@ describe('pc channel overdue', () => {
     expect(out.join('\n')).toMatch(/nightly e2e/);
     expect(overdueLines({ nowMs: at(6, 29), runs: [run('gate', at(5))] })).toEqual([]);
   });
+  it('injected OS local minutes win over the Date hours', () => {
+    const runs = [run('gate', at(5))];
+    expect(overdueLines({ nowMs: at(6, 29), runs })).toEqual([]);
+    expect(overdueLines({ nowMs: at(6, 29), localMinutes: 6 * 60 + 31, runs }).join('\n')).toMatch(/nightly e2e/);
+    expect(overdueLines({ nowMs: at(6, 31), localMinutes: 6 * 60 + 29, runs })).toEqual([]);
+  });
   it('a 26 h silent or empty ledger is OVERDUE', () => {
     const now = at(12);
     expect(overdueLines({ nowMs: now, runs: [run('gate', now - 27 * 3_600_000)] }).join('\n')).toMatch(/no PcRun record in 26 h/);
