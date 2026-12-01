@@ -12,13 +12,15 @@
  * pushed instead if it fast-forwards origin/main and passes `gate:commit` (gate-tested, not e2e-tested).
  * A tested sha on a side branch (neither descends nor is contained in origin/main) is replaced by the newest recorded green run that does descend it (`lastPushableRun`; the rule applied is printed).
  * A new (unrecorded) red never pushes here: that night goes to the fix loop. After a push, the Pages build is dispatched (best effort; the daily cron is the fallback). Report: tte-gate/nightly-push-status.json.
+ * The final push lands through `pushToMainSync` (tools/ci/pusher.ts: lease, fetch, fast-forward re-check): already-on-origin is success without a Pages dispatch; lease-held, blocked and push-failed are blockers.
  * Tests: tests/repo/nightly-push.test.ts.
  */
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BLOCKING_ENV, capTimeout, deadlineReached, GATE_TIMEOUT_MS, noPushEnv, originUrl } from './nightly-fix-logic';
+import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, GATE_TIMEOUT_MS, MAX_RUN_MS, noPushEnv, originUrl } from './nightly-fix-logic';
 import { describePcGate, pcGateNote, type MacVerdict, type PcGateNote } from './nightly-pc-gate';
 import { readPrecheck } from './nightly-precheck';
+import { pushToMainSync, type PushOutcome } from './pusher';
 import { redsAreUnrelated } from './nightly-red-unrelated';
 import { redact } from './redact';
 import { validateStatus, type NightlyStatus } from './nightly-status';
@@ -32,6 +34,8 @@ export interface PushDeps {
   now: () => Date;
   run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => { code: number; stdout: string; stderr: string };
   out: (s: string) => void;
+  /** Test hook: replaces the blocking wait for a live push lease. */
+  sleepSync?: (ms: number) => void;
 }
 
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
@@ -226,6 +230,19 @@ function isLinkedWorktree(d: PushDeps, wt: string, env: Record<string, string | 
   return real(top) === real(wt) && real(gitDir) !== real(common);
 }
 
+/** Land `sha` through `pushToMainSync` (tools/ci/pusher.ts). The lease lives in `<git common dir>/tte-locks`; without a git dir it falls back to the status dir. */
+export function pushThroughPusher(d: PushDeps, sha: string, startMs: number, why: string): PushOutcome {
+  const common = d.run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], d.repo, d.env);
+  const dir = common.code === 0 && common.stdout.trim() !== '' ? common.stdout.trim() : d.statusDir;
+  return pushToMainSync({
+    env: d.env, repo: d.repo, leaseDir: join(dir, 'tte-locks'), run: d.run, now: () => d.now().getTime(), sleep: () => Promise.resolve(),
+    sleepSync: d.sleepSync, hardStopMs: Math.min(startMs + MAX_RUN_MS, deadlineFor(new Date(startMs)).getTime()), out: d.out,
+  }, sha, why);
+}
+/** pushed and already-on-origin are success; lease-held, blocked and push-failed are not (the status says why). */
+export const pushOutcomeOk = (o: PushOutcome): boolean => o.kind === 'pushed' || o.kind === 'already-on-origin';
+export const pushOutcomeBlocker = (o: PushOutcome): string => (o.kind === 'push-failed' ? `git push failed (not forced)${o.reason.replace(/^git push failed \(not forced\)/, '')}` : `${o.kind}: ${o.reason}`);
+
 /** Check the preconditions (sha-based, `d.repo` is only used for refs) and push the tested commit when none blocks. Writes the push status; returns 0. */
 export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number, secondChance = false): number {
   let st = st0;
@@ -333,7 +350,11 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const after = cleanPushBlockers({ ...cheap, gateCommitOk: gateOk, testedIsAncestor: testedOk() });
   if (after.length) return finish(false, after);
   pcNote();
-  if (d.run('git', pushArgsFor(tested), d.repo, d.env).code !== 0) return finish(false, ['git push failed (not forced)']);
+  // The push goes through the single pusher (lease `push-main`, fetch + fast-forward re-check, plain push, never forced).
+  const out = pushThroughPusher(d, tested, startMs, secondChance ? 'nightly second chance' : 'nightly clean night');
+  if (!pushOutcomeOk(out)) return finish(false, [pushOutcomeBlocker(out)]);
+  // Already contained in origin/main: success, but nothing moved, so no Pages dispatch.
+  if (out.kind === 'already-on-origin') return finish(true, []);
   // Pages is built only by the cron or a dispatch (not on push): start the build for what was just pushed. Best effort; the
   // 14:00 UTC cron is the fallback. GITHUB_TOKEN is stripped because a stale one breaks gh.
   dispatchPages(d);

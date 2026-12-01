@@ -58,6 +58,8 @@ export function dryDeps(real: FixDeps, dryDir: string): DryRun {
       executed.push(a);
       return real.run('git', a, cwd, clean, timeoutMs);
     }
+    // The push lease dir derives from the git common dir: answer nothing so it falls back to the dry statusDir, never the real tte-locks.
+    if (cmd === 'git' && args.includes('--git-common-dir') && cwd !== wt) { stubbed.push(line); return { code: 1, stdout: '', stderr: '' }; }
     // Allow list: only read-only git (and fetch) reaches the real runner; gh, gate:commit, worktrees, installs and the rest are stubbed.
     if (cmd === 'git' && cwd !== wt && allowedGit(args)) return real.run(cmd, args, cwd, clean, timeoutMs);
     stubbed.push(line);

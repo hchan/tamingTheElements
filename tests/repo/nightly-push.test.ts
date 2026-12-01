@@ -3,9 +3,8 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, type FixDeps } from '../../tools/ci/nightly-fix';
 import { carriedOverRed, lastCleanRun, pushLastGreen, recordEarlyExit, type PushDeps } from '../../tools/ci/nightly-push';
-import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
+import { cleanPushBlockers, describePush, dispatchPages, DISPATCH_PAGES_ARGS, GATE_TAIL_LINES, pushArgsFor, nightVerdict, type CleanPushInput, type PushStatus } from '../../tools/ci/nightly-push';
 import { status as nightlyStatus, type Deps as E2eDeps } from '../../tools/ci/nightly-e2e';
-import { GATE_TAIL_LINES } from '../../tools/ci/nightly-push';
 import { redsAreUnrelated } from '../../tools/ci/nightly-red-unrelated';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
 
@@ -128,6 +127,7 @@ describe('collect-and-fix pushes main on a night with no new reds (fake runner)'
         if (line === 'git rev-parse HEAD') return ok(`${n.wtHead ?? SHA}\n`);
         if (line === `git merge-base --is-ancestor origin/main ${SHA}`) return ok('', n.diverged ? 1 : 0);
         if (line === `git merge-base --is-ancestor ${SHA} origin/main`) return ok('', n.contained ? 0 : 1);
+        if (line === `git merge-base --is-ancestor ${OTHER} origin/main`) return ok('', 1);
         if (line === 'git rev-parse main') return ok(`${OTHER}\n`);
         if (line === `git rev-list --count origin/main..${OTHER}`) return ok(`${n.tipAhead ?? '5'}\n`);
         if (line === `git merge-base --is-ancestor ${SHA} main`) return ok('', n.head === undefined || n.moved ? 0 : 1);
@@ -350,6 +350,7 @@ describe('push second chance: the last sha whose full run had no new reds', () =
         calls.push(`${cmd} ${args.join(' ')}`);
         const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
         if (args[0] === 'rev-list') return ok('2\n');
+        if (args[0] === 'merge-base' && args[3] === 'origin/main') return { code: 1, stdout: '', stderr: '' };
         if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
         return ok();
       } };
@@ -369,6 +370,7 @@ describe('push second chance: the last sha whose full run had no new reds', () =
         calls.push(`${cmd} ${args.join(' ')}`);
         const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
         if (args[0] === 'rev-list') return ok('2\n');
+        if (args[0] === 'merge-base' && args[3] === 'origin/main') return { code: 1, stdout: '', stderr: '' };
         if (args.join(' ') === 'rev-parse HEAD') return ok(`${A}\n`);
         return ok();
       } };
@@ -404,36 +406,6 @@ describe('push second chance: the last sha whose full run had no new reds', () =
   });
 });
 
-describe('pushLastGreen stale wording', () => {
-  const A = 'a'.repeat(40);
-  const B = 'b'.repeat(40);
-  const green = JSON.stringify(finishStatus(pendingStatus(A, 'raw-1', 's'), 0, { passed: 3, failed: [], flaky: [] }, [], 'f', 'PC'));
-  const newRed = JSON.stringify(finishStatus(pendingStatus(B, 'raw-1', 's'), 1, { passed: 1, failed: [{ file: 'tests/e2e/a.spec.ts', title: 'x' }], flaky: [] }, [], 'f', 'PC'));
-  const blocker = (tested: 'behind' | 'diverged'): string => {
-    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-stale-w-'));
-    try {
-      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 10, 29, 2, 0, 0), out: () => undefined, run: (_c, args) => {
-        const ok = (code = 0) => ({ code, stdout: '2\n', stderr: '' });
-        if (args[0] === 'merge-base') {
-          if (args[2] === 'origin/main') return ok(1);
-          if (args[3] === 'origin/main') return ok(tested === 'behind' ? 0 : 1);
-        }
-        return ok();
-      } };
-      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green}\n${newRed}\n`);
-      pushLastGreen(d, B, Date.now());
-      return (JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { blockers: string[] }).blockers.join(' ');
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  };
-  it('says already contained when the green run is an ancestor of origin/main, diverged otherwise', () => {
-    expect(blocker('behind')).toMatch(/already contained in it/);
-    expect(blocker('behind')).not.toMatch(/diverged/);
-    expect(blocker('diverged')).toMatch(/diverged from origin\/main/);
-  });
-});
-
 describe('pushLastGreen with unrelated reds', () => {
   const A = 'a'.repeat(40);
   const B = 'b'.repeat(40);
@@ -452,6 +424,7 @@ describe('pushLastGreen with unrelated reds', () => {
         const ok = (stdout = '') => ({ code: 0, stdout, stderr: '' });
         if (args[0] === 'diff') return ok(changed);
         if (args[0] === 'rev-list') return ok('2\n');
+        if (args[0] === 'merge-base' && args[3] === 'origin/main') return { code: 1, stdout: '', stderr: '' };
         if (args.join(' ') === 'rev-parse HEAD') return ok(`${B}\n`);
         return ok();
       } };

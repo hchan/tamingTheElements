@@ -53,6 +53,7 @@ describe('nightly:push --dry-run', () => {
       if (line === `git merge-base --is-ancestor ${SHA} main`) return ok();
       if (line === `git rev-list --count origin/main..${SHA}`) return ok('2\n');
       if (line === 'git merge-base --is-ancestor origin/main main') return ok();
+      if (line.includes('--git-common-dir')) return ok(`${join(dir, 'real-common')}\n`);
       return ok();
     },
   });
@@ -77,6 +78,12 @@ describe('nightly:push --dry-run', () => {
     expect(existsSync(join(dir, 'gate', 'nightly-push-status.json'))).toBe(false);
     expect(existsSync(join(dir, DRY_DIR_REL, 'nightly-push-status.json'))).toBe(true);
     expect(JSON.parse(readFileSync(join(dir, DRY_DIR_REL, 'nightly-push-status.json'), 'utf8'))).toMatchObject({ pushed: true });
+  });
+  it('keeps the push lease off the real git common dir (the lease lives in the dry dir)', () => {
+    dryPush(deps());
+    expect(existsSync(join(dir, 'real-common', 'tte-locks'))).toBe(false);
+    expect(calls.some((c) => c.includes('--git-common-dir'))).toBe(false);
+    expect(existsSync(join(dir, DRY_DIR_REL, 'tte-locks'))).toBe(true);
   });
   it('a blocker is reported as WOULD NOT PUSH with its reason and no push is run', () => {
     writeFileSync(join(dir, 'gate', 'nightly-precheck.json'), JSON.stringify({ schema: 1, finishedAt: 't', sha: SHA, pass: false, tail: ['FAIL x'] }));
