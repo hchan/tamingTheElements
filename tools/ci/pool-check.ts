@@ -25,7 +25,8 @@ import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs } from './pool-claim-wait';
-import { withClaimLock } from './pool-claim-lock';
+import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
+export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
@@ -349,7 +350,10 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
 
 const git: Git = (args) => execFileSync('git', args, { encoding: 'utf8' });
 
-function main(): number {
+/** `seams.beforeClaimWrite` runs between the verdict and the claim write (tests widen the race window with it). */
+export interface PoolCheckSeams { beforeClaimWrite?: () => void }
+
+function main(seams: PoolCheckSeams = {}): number {
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   if (process.argv[2] === '--disk') {
     const wi = process.argv.indexOf('--want');
@@ -490,23 +494,31 @@ function main(): number {
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
     if (v.code === 0 && p.claim) {
-      const gap = Number(process.env.TTE_POOL_RACE_DELAY_MS ?? 0); // test hook: widens the read-to-write window
-      if (gap > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap);
+      seams.beforeClaimWrite?.();
       writeClaims(root, p.brief, process.cwd(), Date.now());
     }
     return v;
   };
   // The read-verdict-write must be atomic across processes, or two claims both win the sim slot / a shared file.
   const decide = (): { code: number; busy?: string } => (p.claim ? withClaimLock(root, decideLocked) : decideLocked());
+  const guarded = (): { code: number; busy?: string } => {
+    try { return decide(); } catch (e) {
+      if (!(e instanceof ClaimLockBusyError)) throw e;
+      return { code: EXIT_CLAIM_LOCK_BUSY, busy: e.message };
+    }
+  };
   const sleep = (ms: number): void => {
     for (let left = ms; left > 0; left -= HEARTBEAT_MS) {
       console.error(`launch pacing: waiting, ${String(Math.round(left / 1000))} s left before retrying the claim`);
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Math.min(left, HEARTBEAT_MS));
     }
   };
-  const v = p.claim && p.wait ? claimWithWait(decide, sleep, EXIT_PACING, undefined, randomJitterMs) : decide();
+  const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
 
-if (process.argv[1]?.endsWith('pool-check.ts')) process.exit(main());
+if (process.argv[1]?.endsWith('pool-check.ts')) {
+  const gap = Number(process.env.TTE_POOL_RACE_DELAY_MS ?? 0); // CLI entry only: the race test widens the read-to-write window
+  process.exit(main(gap > 0 ? { beforeClaimWrite: () => { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, gap); } } : {}));
+}
