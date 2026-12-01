@@ -7,6 +7,7 @@
  * `dispatchPages` stays with the callers. Tests: tests/repo/pusher.test.ts.
  */
 import { join } from 'node:path';
+import { explainPush, readEvidence } from './evidence';
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
 import { pushArgsFor } from './push-args';
 import { redact } from './redact';
@@ -32,6 +33,8 @@ export interface PusherDeps {
   out?: (s: string) => void;
   pid?: number;
   pidAlive?: (pid: number) => boolean;
+  /** Shadow mode: when set, the push prints what the evidence ledger at this path says about `sha`. It never blocks or changes the push. */
+  evidencePath?: string;
 }
 
 /** The `tte-locks` dir under the git common dir; when `rev-parse` gave nothing, under `fallbackGitDir` (callers pass `<repo>/.git`, so the pushers share one dir). */
@@ -119,12 +122,27 @@ export function pushToMainSync(d: PusherDeps & { sleepSync?: (ms: number) => voi
   }
 }
 
+/** Shadow verdict (never throws, never blocks): one line saying whether the ledger would have allowed this push. */
+export function shadowEvidenceLine(d: PusherDeps, sha: string): string | undefined {
+  if (d.evidencePath === undefined) return undefined;
+  try {
+    const tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
+    if (tree === '') return 'evidence (shadow): tree unknown, not judged';
+    const why = explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
+    return why.length === 0 ? 'evidence (shadow): would allow this push' : `evidence (shadow): would refuse: ${why.join('; ')}`;
+  } catch (e) {
+    return `evidence (shadow): unavailable (${(e as Error).message})`;
+  }
+}
+
 function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, mode: PushOutcome['lease']): PushOutcome {
   const git = (...a: string[]) => d.run('git', a, d.repo, d.env);
   if (git('fetch', 'origin', 'main').code !== 0) return done('blocked', 'git fetch origin main failed', mode);
   if (git('merge-base', '--is-ancestor', sha, 'origin/main').code === 0) return done('already-on-origin', `${sha.slice(0, 7)} is already contained in origin/main`, mode);
   if (git('merge-base', '--is-ancestor', 'origin/main', sha).code !== 0) return done('blocked', `origin/main is not an ancestor of ${sha.slice(0, 7)} (would not fast-forward)`, mode);
   if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
+  const shadow = shadowEvidenceLine(d, sha);
+  if (shadow !== undefined) (d.out ?? noop)(`${shadow}\n`);
   const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
   if (r.code !== 0) return done('push-failed', redact(`git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`), mode);
   return done('pushed', `pushed ${sha.slice(0, 7)} to origin/main (${why})`, mode);

@@ -14,3 +14,6 @@ Next slices (each owned by the builder of the file touched):
 - Decide ledger pruning (rows are small; none needed yet).
 
 - OPEN slice: slice 5b onward (callers appending rows, knownRed marking, single pusher) is not built; the merge shipped only the 5a ledger module.
+
+- Progress 2026-11-30 (slice 5g): writers and knownRed marking were already built (evidence-writers test); `pushToMain` is already the single pusher for the 02:00 job and the fix loop. Added shadow mode: when `evidencePath` is set the pusher prints `evidence (shadow): would allow/refuse ...` before the push and never blocks (tests/repo/pusher-shadow-evidence.test.ts).
+- OPEN slice 5h: make the shadow verdict binding (refuse a push when `explainPush` is non-empty) after a few nights of shadow lines show no false refusals; then decide ledger pruning.

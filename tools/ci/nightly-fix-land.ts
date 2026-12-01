@@ -12,6 +12,7 @@
 import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { defaultEvidencePath } from './evidence';
 import { lockRootFor, withMergeLock } from './merge-queue-pure';
 import { BLOCKING_ENV, capTimeout, deadlineFor, deadlineReached, forbiddenTouched, integrationRefusals, landBlockers, MAX_RUN_MS, mergedBranchName, mergeSubject, parseNulList } from './nightly-fix-logic';
 import { dispatchPages, type PushDeps } from './nightly-push';
@@ -225,6 +226,7 @@ export function pushMerged(d: LandDeps, M: string, startMs: number, greens: Push
     env: netEnv,
     repo: d.repo,
     leaseDir,
+    evidencePath: defaultEvidencePath(common !== '' ? common : join(d.repo, '.git')),
     run: (cmd, args, cwd, env, t) => d.run(cmd, args, cwd, env, t ?? capTimeout(NET_TIMEOUT_MS, startMs, d.now())),
     now: () => d.now().getTime(),
     sleep: () => Promise.resolve(),
