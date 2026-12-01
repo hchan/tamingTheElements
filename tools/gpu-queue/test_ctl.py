@@ -783,6 +783,163 @@ class RawJobs(Base):
         self.assertTrue(ctl.ID_RE.match("raw-" + "a" * 28))
 
 
+class RawDedupe(Base):
+    """raw-dedupe / raw-reap caps: same key coalesces, recent green reused, followers, reaper, top admission, log reads one record."""
+    raw = RawJobs.raw
+    meta = RawJobs.meta
+    run_raw = RawJobs.run_raw
+
+    def setUp(self):
+        super().setUp()
+        self.off = os.path.join(self.tmp, "off")
+        p = mock.patch.dict(os.environ, {"TTE_OFFLOAD_HOME": self.off, "TTE_JOBS_RAW_GRACE": "2"})
+        p.start()
+        self.addCleanup(p.stop)
+
+    def keyed(self, jid, key="ab12", **kw):
+        return self.raw(jid, script=f"# tte-key: {key}\nexit 0\n", **kw)
+
+    def adds(self):
+        return [a for a in self.pstate()["log"] if a[:1] == ["add"]]
+
+    def started(self, tid):
+        return ["start", str(tid)] in self.pstate()["log"]
+
+    def test_caps(self):
+        caps = self.call(["version"], b"")[1]["caps"]
+        self.assertIn("raw-dedupe", caps)
+        self.assertIn("raw-reap", caps)
+
+    def test_same_key_twice_is_one_pueue_add(self):
+        _, a, _ = self.keyed("k1", owner="a")
+        rc, b, _ = self.keyed("k2", owner="b")
+        self.assertEqual(rc, 0)
+        self.assertEqual(b["id"], a["id"])
+        self.assertEqual(len(self.adds()), 1)
+        self.assertFalse(os.path.exists(os.path.join(self.off, "jobs", "k2")))
+        self.assertEqual(set(self.meta("k1")["followers"]), {"a", "b"})
+
+    def test_no_header_no_dedupe_and_force_bypasses(self):
+        self.raw("n1")
+        self.raw("n2")
+        self.assertEqual(len(self.adds()), 2)
+        self.keyed("k1")
+        self.call(["submit-raw", "--owner", "a", "--lane", "cpu-full", "--force", "k2"], b"tok\n" + tar_bytes({"./job.sh": b"# tte-key: ab12\nexit 0\n"}))
+        self.assertEqual(len(self.adds()), 4)  # k1 and the forced k2 both ran
+
+    def test_coalesce_takes_higher_priority(self):
+        self.raw("n1")
+        self.keyed("k1", owner="a")
+        _, b, _ = self.keyed("k2", owner="b", prio="top")
+        self.assertEqual(b["id"], "raw-k1")
+        self.assertEqual(self.meta("k1")["priority"], "top")
+        self.assertEqual(b["place"], 1)
+
+    def test_recent_green_is_reused_old_is_not(self):
+        self.keyed("k1")
+        self.assertEqual(self.run_raw("k1"), 0)
+        _, b, _ = self.keyed("k2", owner="b")
+        self.assertEqual((b["id"], b["deduped"]), ("raw-k1", "reused"))
+        self.assertEqual(len(self.adds()), 1)
+        m = self.meta("k1")
+        m["finished"] = time.time() - 13 * 3600
+        ctl.write_meta(m)
+        _, c, _ = self.keyed("k3", owner="b")
+        self.assertEqual(c["id"], "raw-k3")
+        self.assertEqual(len(self.adds()), 2)
+
+    def test_failed_job_is_not_reused(self):
+        self.raw("k1", script="# tte-key: ab12\nexit 3\n")
+        self.run_raw("k1")
+        self.assertEqual(self.keyed("k2")[1]["id"], "raw-k2")
+
+    def test_follower_cancel_detaches_last_cancel_cancels(self):
+        self.keyed("k1", owner="a")
+        self.keyed("k2", owner="b")
+        rc, o, _ = self.call(["cancel", "--owner", "b", "raw-k1"])
+        self.assertEqual((rc, o.get("detached")), (0, True))
+        self.assertEqual(self.meta("k1")["state"], "queued")
+        self.assertIn(str(self.meta("k1")["tid"]), self.pstate()["tasks"])
+        self.assertEqual(self.call(["cancel", "--owner", "b", "raw-k1"])[0], 77)  # no longer attached
+        rc, o, _ = self.call(["cancel", "--owner", "a", "raw-k1"])
+        self.assertEqual(o["state"], "cancelled")
+        self.assertEqual(self.meta("k1")["state"], "cancelled")
+
+    def test_owner_detaching_hands_job_to_follower(self):
+        self.keyed("k1", owner="a")
+        self.keyed("k2", owner="b")
+        self.call(["cancel", "--owner", "a", "raw-k1"])
+        self.assertEqual(self.call(["cancel", "--owner", "a", "raw-k1"])[0], 77)
+        self.assertEqual(self.call(["cancel", "--owner", "b", "raw-k1"])[1]["state"], "cancelled")
+
+    def test_reaper_cancels_non_top_queued_over_3h(self):
+        self.raw("old")
+        self.raw("topold", prio="top")
+        self.raw("young")
+        for j, age in (("old", 4 * 3600), ("topold", 4 * 3600), ("young", 60)):
+            m = self.meta(j)
+            m["created"] = time.time() - age
+            ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertEqual(self.meta("old")["state"], "cancelled")
+        self.assertEqual(self.meta("topold")["state"], "queued")
+        self.assertEqual(self.meta("young")["state"], "queued")
+        self.assertNotIn(str(self.meta("old")["tid"]), self.pstate()["tasks"])
+
+    def test_reaper_cancels_when_followers_stopped_polling(self):
+        self.keyed("k1", owner="a")
+        self.keyed("k2", owner="b")
+        m = self.meta("k1")
+        m["followers"] = {"a": time.time() - 20 * 60, "b": time.time() - 16 * 60}
+        ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertEqual(self.meta("k1")["state"], "cancelled")
+
+    def test_poll_keeps_job_alive(self):
+        self.keyed("k1", owner="a")
+        self.keyed("k2", owner="b")
+        m = self.meta("k1")
+        m["followers"] = {"a": time.time() - 20 * 60, "b": time.time() - 20 * 60}
+        ctl.write_meta(m)
+        self.call(["log", "raw-k1", "--owner", "b"])
+        ctl.watchdog_tick()
+        self.assertEqual(self.meta("k1")["state"], "queued")
+
+    def test_top_job_started_under_cpu_ram_hold_after_60s(self):
+        self.setproc(1024 * 1024)  # under the floor at submit: cpu groups paused, job held
+        self.raw("g1", prio="top")
+        self.setproc(5 * 1024 * 1024)  # above the 4 GB floor but under the release level: the cpu_ram hold persists
+        ctl.watchdog_tick()
+        tid = self.meta("g1")["tid"]
+        self.assertTrue(ctl.pause_state().get("cpu_ram"))
+        self.assertFalse(self.started(tid))  # younger than 60 s
+        m = self.meta("g1")
+        m["created"] = time.time() - 61
+        ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertTrue(self.started(tid))
+
+    def test_top_job_not_started_below_ram_floor_or_when_hot(self):
+        self.setproc(1024 * 1024)
+        self.raw("g1", prio="top")
+        m = self.meta("g1")
+        m["created"] = time.time() - 120
+        ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertFalse(self.started(m["tid"]))
+        self.setproc(16 * 1024 * 1024)
+        with mock.patch.dict(os.environ, {"FAKE_TEMP": "81"}):
+            ctl.watchdog_tick()
+        self.assertFalse(self.started(m["tid"]))
+
+    def test_log_reads_only_its_own_record(self):
+        self.keyed("k1")
+        self.keyed("k2", key="cd34")
+        with mock.patch.object(ctl, "all_meta", side_effect=AssertionError("log must not scan every record")):
+            rc, o, _ = self.call(["log", "raw-k1"])
+        self.assertEqual((rc, o["state"]), (0, "queued"))
+
+
 class RawAndSelftest(Base):
     def test_selftest_ok(self):
         rc, o, _ = self.call(["selftest"])
