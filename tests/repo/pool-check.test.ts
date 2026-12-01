@@ -175,6 +175,15 @@ describe('pool-check', () => {
     expect(queuedDoneReason('other', 'builder-2', git)).toBeUndefined();
   });
 
+  it('queuedDoneReason: a failing ls-tree on one branch is skipped, a hit on another is still returned', () => {
+    const git = (a: string[]): string => {
+      if (a[0] === 'branch') return 'bad\ngood\n';
+      if (a[1] === '--name-only' && a[2] === 'bad') throw new Error('Command failed: git ls-tree');
+      return a[2] === 'good' ? 'ideas/done/s.md\n' : '';
+    };
+    expect(queuedDoneReason('s', 'own', git)).toMatch(/good/);
+  });
+
   it('mergedUnmoved: flags an implementing merge for a slug whose idea is still in brainstorm', () => {
     const git = (log: string) => (a: string[]) => (a.includes('--grep=s') ? log : '');
     expect(mergedUnmoved('s', '# t', git('abc Merge Merge thing (s)\n'))).toMatch(/Merge Merge thing/);
