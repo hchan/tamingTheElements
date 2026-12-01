@@ -14,13 +14,13 @@ import {
 } from './chat-rules';
 
 /** Pure, DOM-free chat state for one match (docs/ONLINE-PROTOCOL.md 4a). The glue forwards `OnlineClient.onChat` to `receive` and `onChatError` to `refuse`. */
-export interface ChatSender { sendChat(text: string): number | undefined }
+interface ChatSender { sendChat(text: string): number | undefined }
 
-export const CHAT_LOG_MAX = 100;
+const CHAT_LOG_MAX = 100;
 const RATE_CODE = 9;
 
-export type ChatFailure = 'tooFast' | 'away' | 'limit' | 'rejected';
-export type ChatSendResult =
+type ChatFailure = 'tooFast' | 'away' | 'limit' | 'rejected';
+type ChatSendResult =
   | { readonly kind: 'sent'; readonly seq: number }
   | { readonly kind: 'empty' }
   | { readonly kind: 'tooLong' }
@@ -39,7 +39,7 @@ export interface ChatLine {
 }
 
 /** What the glue shows after `refuse`: the reason, the original text (for 'tooFast', put it back in an empty input) and the relay's wait. */
-export interface ChatRefusal { readonly reason: ChatFailure; readonly text: string; readonly retryAfterSec: number }
+interface ChatRefusal { readonly reason: ChatFailure; readonly text: string; readonly retryAfterSec: number }
 
 interface Entry { id: number; own: boolean; seq: number; raw: string; failure: ChatFailure | undefined }
 
