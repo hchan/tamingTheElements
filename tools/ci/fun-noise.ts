@@ -7,15 +7,19 @@ import { dirname } from 'node:path';
 import { parseArgs } from 'node:util';
 import { funReport } from '../sim/fun-report';
 import { metricValues, tightGates } from './fun-gates';
-import { noiseRow } from './fun-noise-pure';
+import { noiseRow, parseFunNoiseArgs } from './fun-noise-pure';
 
 const { values } = parseArgs({
   options: { blocks: { type: 'string' }, 'block-size': { type: 'string' }, 'team-size': { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } },
 });
-const blocks = Number(values.blocks ?? 4);
-const size = Number(values['block-size'] ?? 8);
-const ts = Number(values['team-size'] ?? 1) as 1 | 2 | 3;
-const aiLevel = Number(values['ai-level'] ?? 3);
+let parsed;
+try {
+  parsed = parseFunNoiseArgs(values);
+} catch (e) {
+  console.error((e as Error).message);
+  process.exit(2);
+}
+const { blocks, blockSize: size, teamSize: ts, aiLevel } = parsed;
 const per: Record<string, number>[] = [];
 for (let b = 0; b < blocks; b++) {
   per.push(metricValues(funReport({ ruleset: 'arcade', teamSize: ts, aiLevel, seeds: size, seed: 1 + b * size, level: 1, all: true })));
