@@ -11,7 +11,7 @@ import { join, resolve } from 'node:path';
 export interface Job {
   readonly label: string;
   readonly script: string;
-  readonly subcommand: 'submit' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
+  readonly subcommand: 'submit' | 'submit-retry' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
   readonly hour: number;
   readonly minute: number;
 }
@@ -21,6 +21,12 @@ export const JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-collect', script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix', hour: 2, minute: 0 },
   { label: 'dev.tte.nightly-diagnose', script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', hour: 5, minute: 0 },
   { label: 'dev.tte.nightly-e2e-report', script: 'tools/ci/nightly-fix.ts', subcommand: 'report', hour: 9, minute: 0 },
+];
+
+/** Retries of a failed 23:00 precheck (nightly-precheck-retry.ts): a no-op unless that precheck failed and local main moved. Installed by default, not in JOBS (which pins the nightly slots). */
+export const PRECHECK_RETRY_JOBS: readonly Job[] = [
+  { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15 },
+  { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15 },
 ];
 
 /** Opt-in 00:30 flake slice (`--with-flake`); not in JOBS so a plain install never schedules it. It skips itself unless `.claude/flake-nightly.on` exists. */
@@ -89,7 +95,7 @@ export function main(argv: readonly string[]): number {
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), WATCH_JOB, PC_GATE_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;

@@ -22,6 +22,7 @@ import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
+import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
@@ -131,6 +132,32 @@ export function submit(d: Deps): number {
   d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
   startWatcher(d);
   return 0;
+}
+
+/**
+ * `submit-retry` (launchd 00:15 and 01:15): when the 23:00 precheck failed, run the normal submit again if local main moved since the failed sha
+ * (cap and 02:00 stop in nightly-precheck-retry.ts). One log line per decision. Never throws.
+ */
+export function submitRetry(d: Deps): number {
+  const prev = readStatus(d.statusDir);
+  const st = readRetryState(d.statusDir);
+  const same = st && prev && st.failedSha === prev.sha;
+  const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  d.out(`nightly: ${dec.line}\n`);
+  if (dec.action !== 'retry' || !prev) return 0;
+  mkdirSync(d.statusDir, { recursive: true });
+  // Keyed by the failed sha the retry started from; a failed retry records a new sha, so the count is carried over.
+  writeRetryState(d.statusDir, { failedSha: mainSha, count: (same ? st.count : 0) + 1, lastStartMs: d.now().getTime() });
+  const code = submit(d);
+  const after = readStatus(d.statusDir);
+  const ok = after?.state === 'pending';
+  d.out(`nightly: precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}\n`);
+  if (!ok && after) {
+    const cur = readRetryState(d.statusDir);
+    if (cur) writeRetryState(d.statusDir, { ...cur, failedSha: after.sha });
+  }
+  return code;
 }
 
 /** Facts for chooseTarget: PC-gate lastGreenSha (pc-gate-status.json, read only), its age, distance and ancestry, and the previous finished night's sha. A failed lookup leaves the field out (falls back to tip). */
@@ -297,9 +324,10 @@ export function status(d: Deps): number {
 export function main(argv: readonly string[], d: Deps): number {
   const cmd = argv.filter((a) => a !== '--')[0];
   if (cmd === 'submit') return submit(d);
+  if (cmd === 'submit-retry') return submitRetry(d);
   if (cmd === 'collect') return collect(d);
   if (cmd === 'status') return status(d);
-  d.err('usage: nightly-e2e.ts <submit|collect|status>\n');
+  d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status>\n');
   return 2;
 }
 
