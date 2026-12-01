@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LABEL, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
+import { FALLBACK_LABEL, SKIP_REASON_MAX, cleanSkipReason, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
 
 describe('builder result file', () => {
@@ -20,9 +20,25 @@ describe('builder result file', () => {
   });
   it('a skip records its reason and differs from the fallback label', () => {
     expect(resolveGateLabel('skipped', '', 'docs-only diff')).toBe('skipped (docs-only diff)');
-    expect(resolveGateLabel('skipped', '')).toBe('skipped (reason not given)');
+    expect(resolveGateLabel('skipped', '')).toBeNull();
+    expect(resolveGateLabel('skipped', '', '  \n ')).toBeNull();
     expect(resolveGateLabel('skipped', '', 'x')).not.toBe(FALLBACK_LABEL);
     expect(resolveGateLabel('skipped', 'NOT a full gate:commit', 'x')).toBe(FALLBACK_LABEL);
+  });
+  it('a long skip reason is cut to 200 chars and newlines are stripped', () => {
+    const label = resolveGateLabel('skipped', '', `a\nb ${'x'.repeat(500)}`) ?? '';
+    expect(label).not.toContain('\n');
+    expect(label).toBe(`skipped (${cleanSkipReason(`a\nb ${'x'.repeat(500)}`)})`);
+    expect(cleanSkipReason('y'.repeat(500))).toHaveLength(SKIP_REASON_MAX);
+  });
+  it('the CLI records and prints --reason, and exits 2 for a skip without one', () => {
+    const run = (extra: string[]) =>
+      spawnSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--exit', '0', ...extra], { encoding: 'utf8' });
+    const ok = run(['--reason', 'gate:fast queued behind slot for 20 min']);
+    expect(ok.status).toBe(0);
+    expect(ok.stdout).toContain('gate: skipped (gate:fast queued behind slot for 20 min) | exit 0');
+    expect(run([]).status).toBe(2);
+    expect(run(['--reason', '  ']).status).toBe(2);
   });
   it('a failed write leaves neither a partial file nor a temp file, and keeps the old result', () => {
     mkdirSync(resolve('.scratch'), { recursive: true });
