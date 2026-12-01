@@ -29,7 +29,7 @@ export function briefSkeleton(p: Parsed, worktree: string, noLaptopGates = false
     'Tests: <a test that fails without the change>',
     noLaptopGates
       ? 'Acceptance (no-laptop-gates switch on): run `corepack pnpm check:pc` (tsc, eslint of changed files and vitest related on the PC; prints the first failing file:line; exit 94 means the PC is down, report it, never use the Mac). Do NOT run gate:fast, gate:commit or check:builder on the laptop; the PC runs the checks. Move the idea file to ideas/done/ with status: done.'
-      : 'Acceptance: vitest for the new tests, typecheck, depcruise, eslint of changed files. Move the idea file to ideas/done/ with status: done.',
+      : 'Acceptance: vitest for the new tests, then typecheck, depcruise, eslint of changed files and `pnpm gate:fast` per merge (cadence: docs/OPTIMISTIC-CI.md#cadence). Risk rows (src/core, goldens, baselines, sim data, test config, tools/ci, package.json) need a full `gate:commit` in the worktree first. Move the idea file to ideas/done/ with status: done.',
     `Commit locally (do not push or merge) with trailer: ${TRAILER}`,
     'e2e: run via the router in the foreground (long timeout) or wait in the same turn; never background it and end the turn.',
     'Last action: write `.scratch/builder-result.txt` with `corepack pnpm exec tsx tools/ci/builder-result.ts --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <gate output> --exit <n> [--e2e <line>] [--followups a,b]`; the coordinator reads it instead of the transcript.',
