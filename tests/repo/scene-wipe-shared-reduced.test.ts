@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 // Every scene that wipes in decides "reduced motion" through wipeReduced, so the Settings toggle and the OS query cannot drift apart.
 describe('scene wipe reduced-motion rule', () => {
-  for (const scene of ['Arena', 'Cinematic']) {
-    it(`${scene} passes wipeReduced to playSceneWipe`, () => {
-      const src = readFileSync(`src/game/scenes/${scene}.ts`, 'utf8');
-      expect(src).toMatch(/playSceneWipe\(this\.cameras\.main, wipeReduced\(/);
-    });
-  }
+  it('Cinematic passes wipeReduced to playSceneWipe', () => {
+    const src = readFileSync('src/game/scenes/Cinematic.ts', 'utf8');
+    expect(src).toMatch(/playSceneWipe\(this\.cameras\.main, wipeReduced\(/);
+  });
+  it('Arena passes wipeReduced to playSceneWipe (directly or via a local reduced() helper that calls it)', () => {
+    const src = readFileSync('src/game/scenes/Arena.ts', 'utf8');
+    const direct = /playSceneWipe\(this\.cameras\.main, wipeReduced\(/.test(src);
+    const viaHelper =
+      /playSceneWipe\(this\.cameras\.main, reduced\(\)\)/.test(src) && /const reduced = \(\): boolean => wipeReduced\(/.test(src);
+    expect(direct || viaHelper).toBe(true);
+  });
 });
