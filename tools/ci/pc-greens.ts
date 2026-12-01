@@ -6,10 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 import { osLocalMinutes } from './os-local-clock';
+import { ledgerVerdicts, missedGateSlots, normVerdict, readMainLog, type GateVerdict } from './gate-miss';
+import type { MainCommit } from './slo-logic';
+import { foldRuns, readRuns } from './run-ledger';
 
 export const DEFAULT_N = 24;
 const H = 3_600_000;
-const DAY = 24 * H;
 
 export interface Green {
   sha: string;
@@ -33,6 +35,10 @@ export interface GreenCtx {
   behind?: (sha: string) => number | null;
   /** Summed stage seconds of the fetched gate-summary.json for a runId, or null when absent. */
   summarySec?: (runId: string) => number | null;
+  /** First-parent log of main (what each slot owed); absent: nothing is owed and no slot is missed. */
+  mainLog?: readonly MainCommit[];
+  /** Gate verdicts from outside the pc-run ledger (the run ledger), as slo:check also reads them. */
+  extraVerdicts?: readonly GateVerdict[];
 }
 
 /** `20261201-045344-unit-3c70b2` -> `2026-12-01T04:53:44.000Z` (the stamp is UTC); null when it does not parse. */
@@ -50,22 +56,12 @@ export function osOffsetMin(now: Date, osMinutes: number = osLocalMinutes(undefi
 }
 
 /**
- * Daytime (OS-local hour start 07..21, i.e. before 22:00) hour slots holding no verdict of any kind, within ONE window:
- * today's OS-local day from 07:00, never before the oldest row, so old rows add no extra slots. `offsetMin` = OS minus Node clock.
+ * Consecutive missed daytime gate slots as ISO slot starts, newest first: the SAME count slo:check reports (gate-miss.ts), so the two agree.
+ * A slot is served only by a pass/red gate verdict (a submission alone does not); `mainLog` says what was owed; `offsetMin` = OS minus Node clock.
  */
-export function missedSlots(rows: readonly PcRun[], now: Date, offsetMin: number = osOffsetMin(now)): string[] {
-  const times = rows.map((r) => Date.parse(r.finishedAt)).filter((t) => Number.isFinite(t));
-  if (times.length === 0) return [];
-  const shift = (offsetMin - now.getTimezoneOffset()) * 60_000; // instant -> OS-local wall clock read with UTC getters
-  const hourOf = (t: number): number => Math.floor((t + shift) / H) * H;
-  const dayStart = Math.floor((now.getTime() + shift) / DAY) * DAY + 7 * H;
-  const have = new Set(times.map(hourOf));
-  const out: string[] = [];
-  for (let w = Math.max(hourOf(Math.min(...times)), dayStart); w + H <= now.getTime() + shift; w += H) {
-    const h = new Date(w).getUTCHours();
-    if (h >= 7 && h < 22 && !have.has(w)) out.push(new Date(w - shift).toISOString());
-  }
-  return out;
+export function missedSlots(rows: readonly PcRun[], now: Date, offsetMin: number = osOffsetMin(now), mainLog: readonly MainCommit[] = [], extra: readonly GateVerdict[] = []): string[] {
+  const verdicts = [...ledgerVerdicts(rows), ...extra];
+  return missedGateSlots({ nowMs: now.getTime(), localOffsetMin: offsetMin, mainLog, verdicts }).map((m) => new Date(m.slotMs).toISOString());
 }
 
 export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<string> | readonly string[], now: Date, n: number = DEFAULT_N, ctx: GreenCtx = {}, all = false, offsetMin?: number): GreensReport {
@@ -91,7 +87,7 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
       runId: r.runId,
     };
   });
-  const slots = missedSlots(all ? rows : rows.filter((r) => r.machine === 'pc'), now, offsetMin);
+  const slots = missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts);
   const newest = greens[0];
   return { greens, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
 }
@@ -121,7 +117,7 @@ export function tableText(rep: GreensReport): string {
   const body = rep.greens.map((g, i) => [String(i + 1), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '']);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
-  const foot = `missed daytime hours: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
+  const foot = `missed gate slots: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
   return [line(head), ...body.map(line), foot].join('\n');
 }
 
@@ -149,6 +145,8 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
   const rep = greensFrom(rows, nightly, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
+    mainLog: readMainLog(cwd),
+    extraVerdicts: foldRuns(readRuns(join(common, 'tte-gate'))).flatMap((r) => (r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : [])),
     summarySec: (id) => {
       const f = join(common, 'tte-gate', 'pc-gate', id, 'out', 'fetch', '.git', 'tte-gate', 'gate-summary.json');
       try {

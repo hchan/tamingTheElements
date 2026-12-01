@@ -3,7 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { submitPlan } from '../../tools/gpu-queue/client';
-import { decide, EMPTY_STATUS, missedSlots, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
+import { decide, EMPTY_STATUS, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
+import { missedGateSlots } from '../../tools/ci/gate-miss';
 import { missedLine } from '../../tools/ci/pc-gate-notify';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 
@@ -76,19 +77,24 @@ describe('tick at the next hourly slot', () => {
   });
 });
 
-describe('missed-slot alarm', () => {
-  const st = (h: number): Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'pendingSince'> => ({ sha: 'old', lastSubmitAt: at(h, 8).getTime(), pendingSince: null });
-  it('counts consecutive missed daytime slots', () => {
-    expect(missedSlots(at(13, 5), st(9), 'main1')).toBe(3); // 10, 11, 12 missed
-    expect(missedSlots(at(12, 5), st(9), 'main1')).toBe(2);
-    expect(missedSlots(at(11, 5), st(9), 'main1')).toBe(1);
-    expect(missedSlots(at(13, 5), st(12), 'main1')).toBe(0);
+describe('missed-slot alarm (verdict-based, owner 2026-12-01)', () => {
+  // main1 landed 06:30 and was never given a pass/red verdict; the last verdict (06:00) tested 'old'. A submission at 09:08 produced no verdict.
+  const mainLog = [{ sha: 'main1', ms: at(6, 30).getTime() }, { sha: 'old', ms: at(5, 0).getTime() }];
+  const verdicts = [{ sha: 'old', endedMs: at(6, 0).getTime(), verdict: 'pass' }];
+  const n = (now: Date, v = verdicts): number => missedGateSlots({ nowMs: now.getTime(), localOffsetMin: 0, mainLog, verdicts: v }).length;
+  it('a submission without a verdict does not serve its slot', () => {
+    expect(n(at(13, 5))).toBe(6); // 07..12 all lack a verdict, although 09:08 holds a submission (the old count said 3)
+    expect(n(at(12, 5))).toBe(5);
   });
-  it('nothing owed when main is already tested', () => {
-    expect(missedSlots(at(13, 5), { ...st(9), sha: 'main1' }, 'main1')).toBe(0);
+  it('a pass or red verdict inside a slot ends the streak', () => {
+    expect(n(at(13, 5), [...verdicts, { sha: 'main1', endedMs: at(10, 40).getTime(), verdict: 'red' }])).toBe(0); // main1 tested
+    expect(n(at(13, 5), [...verdicts, { sha: 'x', endedMs: at(10, 40).getTime(), verdict: 'pass' }])).toBe(2); // 11, 12 still owed
+  });
+  it('not-run and pending verdicts never serve a slot', () => {
+    expect(n(at(13, 5), [...verdicts, { sha: 'main1', endedMs: at(10, 40).getTime(), verdict: 'not-run' }])).toBe(6);
   });
   it('the night is not a missed slot', () => {
-    expect(missedSlots(at(8, 5), st(21), 'main1')).toBe(0);
+    expect(n(at(8, 5), [{ sha: 'old', endedMs: at(21, 0).getTime() - 86_400_000, verdict: 'pass' }])).toBe(1); // only 07:00 is a daytime slot
   });
   it('line only from 2 slots, naming the count', () => {
     expect(missedLine(at(12, 5), 1, 'main1', null)).toBeNull();
@@ -98,12 +104,12 @@ describe('missed-slot alarm', () => {
     const file = join(dir, 'notify.log');
     writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, sha: 'old', state: 'pass', lastSubmitAt: at(9, 8).getTime(), lastGreenSha: 'old', rawId: null, jobId: null, failure: null, updatedAt: at(9, 30).toISOString() }));
     const q: GateQueue = { ready: () => Promise.resolve(false), submit: () => Promise.reject(new Error('no')), poll: () => Promise.resolve(undefined), fetch: () => Promise.resolve(), cancel: () => Promise.resolve() };
-    const d: Deps = { env: { TTE_GATE_NOTIFY_FILE: file }, repo: dir, dir, now: () => at(12, 5), mainSha: () => 'main1', prepare: () => undefined, queue: q, optIn: () => true, newId: () => 'id1', out: () => undefined, pcDown: () => Promise.resolve('PC down') };
+    const d: Deps = { env: { TTE_GATE_NOTIFY_FILE: file }, repo: dir, dir, now: () => at(12, 5), mainSha: () => 'main1', gateFacts: () => ({ mainLog: [{ sha: 'main1', ms: at(6, 30).getTime() }, { sha: 'old', ms: at(5, 0).getTime() }], verdicts: [{ sha: 'old', endedMs: at(6, 0).getTime(), verdict: 'pass' }] }), prepare: () => undefined, queue: q, optIn: () => true, newId: () => 'id1', out: () => undefined, pcDown: () => Promise.resolve('PC down') };
     await tick(d);
     await tick(d);
     expect(existsSync(file)).toBe(true);
     const lines = readFileSync(file, 'utf8').split('\n').filter((l) => l.includes('MISSED'));
     expect(lines).toHaveLength(1);
-    expect(lines[0]).toContain('pc-gate MISSED 2 slots');
+    expect(lines[0]).toContain('pc-gate MISSED 5 slots');
   });
 });

@@ -21,7 +21,8 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { behindMainNote, missedSlots, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { ledgerVerdicts, missedGateSlots, readMainLog, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
@@ -62,6 +63,8 @@ export interface Deps {
   /** OS-minus-Node local shift in minutes (real deps: from `date +%H%M`); absent means 0. */
   localOffsetMin?: () => number;
   mainSha: () => string;
+  /** Main log and gate verdicts for the MISSED alarm; absent in tests that do not care (no alarm: nothing is known to be owed). */
+  gateFacts?: () => Pick<GateMissFacts, 'mainLog' | 'verdicts'>;
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
   prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
   queue: GateQueue;
@@ -330,7 +333,7 @@ export function emitNotices(d: Deps, s: StoredStatus): void {
 }
 
 /**
- * Alarm (owner 2026-12-01): 2 or more consecutive daytime clock-hour slots without a submission while main is untested writes one RED line
+ * Alarm (owner 2026-12-01): 2 or more consecutive daytime clock-hour slots without a pass/red verdict (a submission alone does not serve a slot) while main is untested writes one RED line
  * ("pc-gate MISSED N slots") to the notification queue, once per (count, last submit). Runs before the PC-down and load early returns of
  * tick so a dead PC or a loaded Mac cannot hide it. Never throws.
  */
@@ -341,7 +344,8 @@ export function emitMissedAlarm(d: Deps): void {
     const s = readStored(d.dir);
     const now = d.now();
     const main = d.mainSha();
-    const n = missedSlots(now, s, main, d.localOffsetMin?.() ?? 0);
+    const gf = d.gateFacts?.();
+    const n = gf ? missedGateSlots({ nowMs: now.getTime(), localOffsetMin: d.localOffsetMin?.() ?? 0, ...gf }).length : 0;
     const line = missedLine(now, n, main, s.lastSubmitAt ?? null);
     const key = line ? `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}` : null;
     if (key === (s.missedKey ?? null)) return;
@@ -548,6 +552,7 @@ function realDeps(): Deps {
     now: () => new Date(),
     localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     mainSha: () => git(repo, ['rev-parse', 'main']),
+    gateFacts: () => ({ mainLog: readMainLog(repo), verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) }),
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo),

@@ -85,21 +85,6 @@ export function hourStartMs(now: Date, localOffsetMin = 0): number {
   return new Date(l.getFullYear(), l.getMonth(), l.getDate(), l.getHours()).getTime() - localOffsetMin * 60_000;
 }
 
-/**
- * Consecutive complete daytime clock-hour slots (newest first, outside the 22:30-07:00 window) with no submission, counted back from the
- * hour before the current one. Owed only while main is past the last tested sha (a tested main needs no run). 0 when nothing is owed.
- */
-export function missedSlots(now: Date, status: Pick<PcGateStatus, 'sha' | 'lastSubmitAt' | 'pendingSince'>, mainSha: string, localOffsetMin = 0): number {
-  const last = Math.max(status.lastSubmitAt ?? 0, status.pendingSince ?? 0);
-  if (last === 0 || status.sha === mainSha) return 0;
-  let n = 0;
-  for (let h = hourStartMs(now, localOffsetMin) - 3_600_000; n < 24; h -= 3_600_000) {
-    if (last >= h || inNightlyWindow(new Date(h), localOffsetMin)) break;
-    n++;
-  }
-  return n;
-}
-
 /** STALE alarm line, or null. `updatedAt` is the ISO stamp of the last status write. No alarm inside the nightly window. */
 export function tickStale(now: Date, status: PcGateStatus & { updatedAt?: string }, localOffsetMin = 0): string | null {
   if (inNightlyWindow(now, localOffsetMin)) return null;
