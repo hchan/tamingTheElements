@@ -12,6 +12,8 @@ type Kinds = typeof SimEventKind;
  * nothing from core at run time, since a value import would add Vite's preload list to the `import()` that loads it.
  */
 export const KO: Kinds['ko'] = 55;
+/** The super cut-in begins (pinned to `SimEventKind` by a test). */
+export const SUPER_STARTED: Kinds['superStarted'] = 50;
 
 /** Oscillator types by layer wave 0..3; wave 4 is band-passed white noise. */
 export const WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
@@ -208,6 +210,11 @@ export const MIN_GAP_MS = 30;
 /** The music is cut for this long on a KO, then stays ducked until `KO_DUCK_MS` (the manager's `DUCK_MS`). */
 export const KO_CUT_MS = 300;
 export const KO_DUCK_MS = 600;
+
+/** The super cut-in freezes the sim for 40 ticks (800 ms at 50 Hz); the music stays ducked that long, then returns. */
+export const SUPER_DUCK_MS = 800;
+/** Each low-life heartbeat dips the music for this long (the lub-dub is about 280 ms), so it returns between beats (the gap is at least `BEAT_FAST_MS`). */
+export const BEAT_DUCK_MS = 350;
 
 /** Low life: the active hero's HP fraction at or under this beats the heart; the gap shrinks from `BEAT_SLOW_MS` to `BEAT_FAST_MS` as it nears 0. */
 export const LOW_LIFE = 0.25;

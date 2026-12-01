@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
 import { addArcadeLayer, arcadeAudioState, mountArcadeAudio } from './arcade-audio';
-import { KO_CUT_MS, KO_DUCK_MS, MAX_VOICES } from './arcade-cues';
+import { BEAT_DUCK_MS, KO_CUT_MS, KO_DUCK_MS, MAX_VOICES, SUPER_DUCK_MS } from './arcade-cues';
 import type { ArenaAudio } from './arena-audio';
 import { AudioManager, DUCK_GAIN, DUCK_MS, type AudioContextLike } from './audio-manager';
 import { cueFor } from './sound-map';
@@ -309,6 +309,45 @@ describe('low-life heartbeat', () => {
     audio.consume([]);
     expect(arcadeAudioState(audio).played).toBe(0);
     dispose();
+  });
+});
+
+describe('music ducking', () => {
+  const at = (s: ReturnType<typeof setup>, ms: number): number => {
+    s.ctx.currentTime = ms / 1000;
+    s.audio.consume([]);
+    return s.audio.buses.music.gain.value;
+  };
+
+  it('holds the dip through the whole super cut-in, then returns', () => {
+    const s = setup();
+    s.audio.consume([ev(SimEventKind.superStarted, { caster: 2 })]);
+    expect(s.audio.buses.music.gain.value).toBe(DUCK_GAIN);
+    expect(at(s, SUPER_DUCK_MS - 1)).toBe(DUCK_GAIN);
+    expect(SUPER_DUCK_MS).toBeGreaterThan(DUCK_MS);
+    expect(at(s, SUPER_DUCK_MS + 1)).toBe(1);
+    s.dispose();
+  });
+
+  it('dips under each low-life heartbeat and recovers between beats', () => {
+    const s = setup({ life: 0.2 });
+    expect(at(s, 0)).toBe(DUCK_GAIN);
+    expect(at(s, BEAT_DUCK_MS + 1)).toBe(1);
+    expect(at(s, 1000)).toBe(DUCK_GAIN);
+    expect(at(s, 1000 + BEAT_DUCK_MS + 1)).toBe(1);
+    s.dispose();
+  });
+
+  it('does not dip at healthy life, and the music slider scales the dip and the recovery', () => {
+    const h = setup({ life: 0.9 });
+    expect(at(h, 0)).toBe(1);
+    h.dispose();
+    const s = setup();
+    s.audio.setBusVolume('music', 0.5);
+    s.audio.consume([ev(SimEventKind.superStarted, { caster: 2 })]);
+    expect(s.audio.buses.music.gain.value).toBeCloseTo(0.5 * DUCK_GAIN);
+    expect(at(s, SUPER_DUCK_MS + 1)).toBe(0.5);
+    s.dispose();
   });
 });
 

@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
-import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
+import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
  * Web Audio side of the Arcade audio layers (WP-arcade-audio-layers, FUN-DESIGN section 3): short synthesised cues
@@ -179,6 +179,8 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
         cutUntil = ms + KO_CUT_MS;
         audio.duckUntil = Math.max(audio.duckUntil, ms + KO_DUCK_MS);
       }
+      // The cut-in freezes the sim longer than the manager's own duck lasts: hold the dip through it.
+      if (e.kind === SUPER_STARTED) audio.duckUntil = Math.max(audio.duckUntil, ms + SUPER_DUCK_MS);
       if (e.kind === ELEMENTAL_CAST && e['team'] === READY_TEAM) reload.arm(e['element'] ?? 0, ms);
       else if (e.kind === ROUND_STARTED) reload.reset();
       if (on) pickCues(e, play, sudden);
@@ -190,7 +192,11 @@ export function addArcadeLayer(audio: AudioManager, hidden: () => boolean, sudde
     if (gap > 0 && ms >= nextBeat) {
       play('heartbeat', 1, 1);
       nextBeat = ms + gap;
+      // The music dips under each beat and returns before the next.
+      audio.duckUntil = Math.max(audio.duckUntil, ms + BEAT_DUCK_MS);
     }
+    // Apply the extended windows (volume slider included); the KO cut below overrides.
+    audio.updateDuck();
     // After the manager's own duck update: the music stays cut through the KO window.
     if (ms < cutUntil) audio.buses.music.gain.value = 0;
   };
