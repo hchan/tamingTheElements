@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseHistory } from './e2e-runs';
+import { LAST_GREEN_MAX_AGE_MS } from './nightly-target';
+import { newestGreen } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 
@@ -28,11 +30,15 @@ export interface PipelineRow {
 
 export interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string }
 
+export interface NewestGreen { sha: string; ageH: number; behind: number | null; staleForNightly: boolean }
+
 export interface PipelineReport {
   rows: PipelineRow[];
   originMain: string;
   originMainAgeH: number | null;
   newestPush: string;
+  /** Newest PC gate green (same logic as pc:greens); null when none. */
+  newestGreen: NewestGreen | null;
 }
 
 export interface PipelineCtx {
@@ -102,12 +108,20 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
   });
   const np = newestFirst[0];
   const oat = ctx.originMainAt === undefined ? NaN : t(ctx.originMainAt);
+  const g = newestGreen(now, ledger);
+  const gMs = g ? t(g.finishedAt) : NaN;
+  const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / H) * 10) / 10 : NaN;
   return {
     rows,
+    newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / H } : null,
     originMain: (ctx.originMain ?? '').slice(0, 7),
     originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / H) * 10) / 10 : null,
     newestPush: np ? `${np.source} ${np.finishedAt}: ${np.line}` : 'none',
   };
+}
+
+export function greenLine(g: NewestGreen | null): string {
+  return g === null ? 'newest PC green: none (nightly target: STALE >6h)' : `newest PC green: ${g.sha} ${String(g.ageH)}h old, ${g.behind === null ? '?' : String(g.behind)} behind main (nightly target: ${g.staleForNightly ? 'STALE >6h' : 'fresh'})`;
 }
 
 export function tableText(rep: PipelineReport): string {
@@ -115,7 +129,7 @@ export function tableText(rep: PipelineReport): string {
   const body = rep.rows.map((r, i) => [String(i + 1), `${r.sha} ${r.subject.length > 50 ? `${r.subject.slice(0, 49)}~` : r.subject}`.trimEnd(), r.gate, r.e2e, String(r.failed), String(r.flaky), r.pushed ? 'yes' : 'no', r.behind === null ? '?' : String(r.behind), r.blocker]);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
-  const foot = [`origin/main: ${rep.originMain === '' ? '?' : rep.originMain}, age ${rep.originMainAgeH === null ? '?' : `${String(rep.originMainAgeH)} h`}`, `newest push status: ${rep.newestPush}`];
+  const foot = [`origin/main: ${rep.originMain === '' ? '?' : rep.originMain}, age ${rep.originMainAgeH === null ? '?' : `${String(rep.originMainAgeH)} h`}`, `newest push status: ${rep.newestPush}`, greenLine(rep.newestGreen)];
   return [line(head), ...body.map(line), ...foot].join('\n');
 }
 
