@@ -27,6 +27,8 @@ import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
 import { heartbeat, notice, notifyFile } from './pc-gate-notify';
+import { fromGate } from './pc-run';
+import { LEDGER_FILE, upsert } from './pc-run-ledger';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
@@ -147,11 +149,24 @@ export function passesOnMain(s: StoredStatus, head: string | undefined, isAncest
 }
 
 const errText = (e: unknown): string => redact(e instanceof Error ? e.message : String(e));
+/** Upsert one PcRun for a finished, not-run or unreachable status; never throws (the ledger must not break the gate). */
+function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): void {
+  try {
+    const run = fromGate(s, { logPath: s.jobId ? `pc-gate/${s.jobId}/out/output.log` : null });
+    upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) });
+  } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
+}
+const noJobId = (s: StoredStatus): string => `${s.state ?? 'none'}-${(s.sha ?? '').slice(0, 7)}-${s.updatedAt}`;
+
 const codeOf = (e: unknown): number => (e instanceof CtlError ? e.code : NOT_RUN_UNREACHABLE);
 
 async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   const rawId = s.rawId;
-  if (!rawId) return { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+  if (!rawId) {
+    const nr: StoredStatus = { ...finish(s, { now: d.now(), sha: s.sha ?? '', rc: NOT_RUN_UNREACHABLE }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+    recordRun(d, nr, noJobId(nr));
+    return nr;
+  }
   let rc: number | undefined;
   try {
     rc = await d.queue.poll(rawId);
@@ -166,6 +181,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
   let failed: string[] = [];
   let failure: FailureInfo | null = null;
   let log = '';
+  let fetchErr: string | null = null;
   let summary: ReturnType<typeof parseSummary> = null;
   if (rc !== undefined) {
     const dest = join(d.dir, 'pc-gate', s.jobId ?? rawId, 'out');
@@ -174,7 +190,8 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
       const f = join(dest, 'fetch', SUMMARY_FETCH);
       if (existsSync(f)) { const t = readFileSync(f, 'utf8'); failed = failedFromSummary(t); summary = parseSummary(t); }
     } catch (e) {
-      d.out(`pc-gate: could not fetch results (${errText(e)})\n`);
+      fetchErr = errText(e);
+      d.out(`pc-gate: could not fetch results (${fetchErr})\n`);
     }
     // Read the log even when fetch threw: a partial extract may still hold the tail.
     try { const lg = join(dest, 'output.log'); if (existsSync(lg)) log = readFileSync(lg, 'utf8'); } catch { /* unreadable: empty log */ }
@@ -190,7 +207,7 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
       d.out(`pc-gate: red-classify: ${redClass.specs.join(', ')} -> ${redClass.verdict}\n`);
     }
   }
-  if (next.state === 'red' && s.state !== 'red') {
+  if (next.state === 'red') {
     try { addNotice(d.dir, { at: d.now(), sha: s.sha ?? '', failed: next.failed, ...(failure ? { detail: failureLines(failure) } : {}), redmain: existsSync(join(d.repo, '.claude', 'red-main.on')) }); } catch { /* a notice must never break collect */ }
   }
   if (rc !== undefined && s.sha) {
@@ -198,14 +215,18 @@ async function collect(d: Deps, s: StoredStatus): Promise<StoredStatus> {
     recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: rc === 0 ? 'ok' : rc === 1 ? 'red' : 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${s.jobId ?? rawId}` }, () => d.treeOf?.(sha) ?? '');
   }
   d.out(`pc-gate: ${rawId} finished rc ${String(rc)} -> ${next.state ?? '?'}\n`);
-  return { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
+  const out: StoredStatus = { ...next, rawId: null, jobId: rc === 0 || rc === 1 ? s.jobId : null, failure: rc === 0 ? null : (failure ?? s.failure), redClass, updatedAt: d.now().toISOString() };
+  recordRun(d, out, s.jobId ?? rawId, fetchErr ? `fetch failed: ${fetchErr}` : undefined);
+  return out;
 }
 
 async function submitJob(d: Deps, s: StoredStatus, sha: string): Promise<StoredStatus> {
   const stamp = (n: PcGateStatus, extra: Partial<Pick<StoredStatus, 'rawId' | 'jobId'>> = {}): StoredStatus => ({ ...n, failure: s.failure, rawId: null, jobId: null, ...extra, updatedAt: d.now().toISOString() });
   const notRun = (why: string, rc: number): StoredStatus => {
     d.out(`pc-gate: not run (${why})\n`);
-    return stamp(finish(s, { now: d.now(), sha, rc }));
+    const nr = stamp(finish(s, { now: d.now(), sha, rc }));
+    recordRun(d, nr, noJobId(nr), why);
+    return nr;
   };
   if (!(await d.queue.ready())) return notRun('PC or job server not usable', NOT_RUN_UNREACHABLE);
   const id = d.newId();
@@ -330,11 +351,13 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         }
         if (unreachable) {
           s = { ...markUnreachable(s, d.now(), s.jobId ?? s.rawId), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+          recordRun(d, s, noJobId(s), 'cancel failed, PC unreachable');
           d.out(`pc-gate: ${dec.reason}: cancel failed, PC unreachable, recorded unreachable (job may still exist)\n`);
           writeStored(d.dir, s);
           break; // the PC is down: do not submit another job this tick
         }
         s = { ...expireStale(s, d.now()), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        recordRun(d, s, noJobId(s), dec.reason);
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
