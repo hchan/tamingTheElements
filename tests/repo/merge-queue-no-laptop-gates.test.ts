@@ -23,10 +23,10 @@ describe('no-laptop-gates switch', () => {
     expect(postMergeMode({ ...base, noLaptopGates: false }).mode).toBe('optimistic');
     expect(postMergeMode({ ...base, flagOn: false }).mode).toBe('full');
   });
-  it('merge-queue keeps the conflict-marker scan before the mode choice, the deleted-tests refusal, and runs no steps in skip mode', () => {
+  it('merge-queue keeps the conflict-marker scan before the mode choice, the deleted-tests refusal, and runs only the typecheck in skip mode', () => {
     const src = readFileSync('tools/ci/merge-queue.ts', 'utf8');
     expect(src.indexOf("'^(<<<<<<<|>>>>>>>) '")).toBeLessThan(src.indexOf('postMergeMode({'));
-    expect(src).toContain("plan.mode === 'skip' ? []");
+    expect(src).toContain('postMergeSteps(plan.mode');
     expect(src).toContain('deletedTestsMessage');
   });
   it('brief tells builders to skip gates only with the switch on', () => {

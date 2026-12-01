@@ -73,7 +73,7 @@ export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p)
 
 /** Optimistic mode (plan S13; owner 2026-11-28: gate:fast dropped everywhere): with the opt-in flag every merge gets the cheap check, including risky paths, `--fix` and PC-freeze merges. The risk lane is information only; the nightly gate:commit is the full check. */
 export function postMergeMode(i: { flagOn: boolean; frozen: boolean; fix: boolean; changed: readonly string[]; noLaptopGates?: boolean }): PostMergeMode {
-  if (i.noLaptopGates) return { mode: 'skip', reason: 'no-laptop-gates switch on: only the conflict-marker scan and the changed-JSON check run; the PC runs the checks' };
+  if (i.noLaptopGates) return { mode: 'skip', reason: 'no-laptop-gates switch on: the conflict-marker scan, the changed-JSON check and `tsc -b` run; the PC runs the other checks' };
   if (!i.flagOn) return { mode: 'full', reason: 'optimistic mode off' };
   const v = classify(i.changed);
   const extra = [i.fix ? '--fix merge' : '', i.frozen ? 'PC gate freeze on' : ''].filter(Boolean);
@@ -109,6 +109,29 @@ export function cheapCheckSteps(changed: readonly string[], exists: (p: string) 
   const ratchets = ratchetTestsFor(changed);
   if (ratchets.length) steps.push(['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', ...ratchets]);
   return steps;
+}
+
+/** The steps after a merge per mode. no-laptop-gates keeps only the typecheck (three test-file type errors reached main without it, 2026-11-30). */
+export function postMergeSteps(mode: PostMergeMode['mode'], changed: readonly string[], exists: (p: string) => boolean): string[][] {
+  if (mode === 'skip') return [['pnpm', 'typecheck']];
+  return mode === 'optimistic' ? cheapCheckSteps(changed, exists) : [['pnpm', 'gate:fast']];
+}
+
+export interface StepResult { status: number; stdout: string; stderr: string }
+/** Runs steps in order through an injectable runner; stops at the first non-zero status. */
+export function runSteps(cmds: readonly string[][], run: (c: string[]) => StepResult): { status: number; failedCmd?: string[]; out: string } {
+  for (const c of cmds) {
+    const r = run(c);
+    if (r.status !== 0) return { status: r.status, failedCmd: c, out: `${r.stdout}\n${r.stderr}` };
+  }
+  return { status: 0, out: '' };
+}
+
+/** The first `n` tsc error lines (`file(line,col): error TSxxxx`) of a failed typecheck; falls back to the first n non-empty lines. */
+export function firstErrorLines(out: string, n = 10): string[] {
+  const lines = out.split('\n').filter((l) => l.trim());
+  const errs = lines.filter((l) => /error TS\d+/.test(l));
+  return (errs.length ? errs : lines).slice(0, n);
 }
 
 export { EXIT_INVALID_JSON };

@@ -11,7 +11,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, cheapCheckSteps, deletedTestsMessage, doneTwinMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 
 export const TRAILER = `Co-Authored-By: Claude Sonnet 5.5 <noreply${'@'}anthropic.com>`;
@@ -380,29 +380,22 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
   }
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   const plan = postMergeMode({ flagOn: flagExists(process.cwd()), frozen: isFrozen(common), fix: args.fix, changed, noLaptopGates: noLaptopGatesOn(process.cwd()) });
-  const label = plan.mode === 'skip' ? 'check skipped (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
+  const label = plan.mode === 'skip' ? 'typecheck only (no-laptop-gates)' : plan.mode === 'optimistic' ? 'cheap check' : 'gate:fast';
   if (plan.mode === 'skip') console.log(`merge:queue: ${plan.reason}`);
   if (plan.mode === 'optimistic') console.log(`merge:queue: optimistic merge (${plan.reason}); tsc -b + lint of changed files only`);
   else if (flagExists(process.cwd())) console.log(`merge:queue: optimistic mode off (${plan.reason}); full gate:fast`);
   if (plan.mode === 'optimistic') await waitForLoad({ readLoad: () => loadavg()[0] ?? 0, sleep: (ms) => new Promise((r) => setTimeout(r, ms)), log: (l) => console.error(l) });
-  const cmds = plan.mode === 'skip' ? [] : plan.mode === 'optimistic' ? cheapCheckSteps(changed, existsSync) : [['pnpm', 'gate:fast']];
-  let status = 0;
-  let failedCmd: string[] | undefined;
-  let out = '';
-  for (const c of cmds) {
+  const cmds = postMergeSteps(plan.mode, changed, existsSync);
+  const res = runSteps(cmds, (c) => {
     const tStep = Date.now();
     const r = spawnSync('corepack', c, { encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, TTE_CPU_SLOT_QUEUE: '1' } });
     const slow = slowCheckLine(args.branch, c.join(' '), Date.now() - tStep);
     if (slow) console.error(slow);
     process.stdout.write(r.stdout ?? '');
     process.stderr.write(r.stderr ?? '');
-    status = r.status ?? 1;
-    if (status !== 0) {
-      failedCmd = c;
-      out = `${r.stdout ?? ''}\n${r.stderr ?? ''}`;
-      break;
-    }
-  }
+    return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
+  });
+  const { status, failedCmd, out } = res;
   let note = '';
   if (failedCmd) {
     const head = git(['rev-parse', 'HEAD']).trim();
@@ -426,14 +419,14 @@ async function afterMerge(args: Args, changed: string[], pre: string): Promise<n
       }
       if (v.action === 'revert') {
         if (!resetIfOurs(pre, mergeSha)) return EXIT_HEAD_MOVED;
-        console.error(`merge:queue: reverted; new red: ${name}\n${tail(out)}`);
+        console.error(`merge:queue: reverted; new red: ${name}\n${plan.mode === 'skip' ? firstErrorLines(out).join('\n') : tail(out)}`);
         return EXIT_NEW_RED;
       }
       note = v.action === 'keep' ? ' (pre-existing: also fails on the parent)' : '';
     }
   }
   const g = { status };
-  console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? (plan.mode === 'skip' ? 'n/a' : 'pass') : 'FAIL'}${note}; not pushed`);
+  console.log(`merge:queue: merged ${args.branch}; ${label} ${g.status === 0 ? 'pass' : 'FAIL'}${note}; not pushed`);
   if (g.status === 0) {
     const pc = pcRunAfterMerge({ subject: args.subject, branch: args.branch, frozen: isFrozen(common) });
     if (pc.submit) console.log(`merge:queue: PC run ${triggerPcRun(process.cwd())}`);
