@@ -7,6 +7,7 @@ export const LINGER_TICK_MS = 20;
 
 /** Linger interval: the normal batch rate, `max(LINGER_MIN_MS, batchEvery * 20)` ms (choice, estimate; was a fixed 20 ms, about 50 BATCH/s). */
 export function lingerIntervalMs(batchEvery: number = 1): number {
+  if (!Number.isFinite(batchEvery)) return LINGER_MIN_MS; // NaN/Infinity would give a ~1 ms or broken setInterval
   return Math.max(LINGER_MIN_MS, batchEvery * LINGER_TICK_MS);
 }
 

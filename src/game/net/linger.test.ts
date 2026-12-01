@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lingerIntervalMs, lingerSession } from './linger';
+import { LINGER_MIN_MS, lingerIntervalMs, lingerSession } from './linger';
 
 describe('lingerSession', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -18,6 +18,14 @@ describe('lingerSession', () => {
     expect(lingerIntervalMs(1)).toBe(100);
     expect(lingerIntervalMs(8)).toBe(160);
     expect(lingerIntervalMs(0)).toBe(100);
+  });
+
+  it('non-finite or negative batchEvery gives the floor', () => {
+    expect(lingerIntervalMs(NaN)).toBe(LINGER_MIN_MS);
+    expect(lingerIntervalMs(Infinity)).toBe(LINGER_MIN_MS);
+    expect(lingerIntervalMs(-Infinity)).toBe(LINGER_MIN_MS);
+    expect(lingerIntervalMs(-3)).toBe(LINGER_MIN_MS);
+    expect(lingerIntervalMs(8)).toBe(160);
   });
 
   it('stop clears the interval', () => {
