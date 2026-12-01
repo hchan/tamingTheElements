@@ -76,7 +76,7 @@
     "help-shot.spec.ts": { "sec": 10, "tests": 1 },
     "hero-details-shot.spec.ts": { "sec": 10, "tests": 1 },
     "hero-facing-shots.spec.ts": { "sec": 10, "tests": 1 },
-    "hero-portrait-shot.spec.ts": { "sec": 251, "tests": 16 },
+    "hero-portrait-shot.spec.ts": { "sec": 20, "tests": 1 },
     "hero-scale.spec.ts": { "sec": 200, "tests": 4 },
     "hero-unselect.spec.ts": { "sec": 9, "tests": 4 },
     "hit-debris-shot.spec.ts": { "sec": 10, "tests": 1 },

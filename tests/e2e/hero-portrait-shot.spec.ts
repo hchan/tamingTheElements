@@ -72,15 +72,20 @@ async function arcade(page: Page, race: string, foe: string): Promise<void> {
   await page.evaluate(`window.__TTE__.arena.step(91)`);
 }
 
+// Cost (hero-portrait-shot-cost): every test boots the game and lazily loads 4096 px atlases, ~15 s idle and several times that under
+// nightly load (about 20 % of the full run). By default only ONE of SLOTS runs per night, rotating by UTC day, so every hero is drawn
+// at least once every SLOTS (6) nights. TTE_E2E_PORTRAIT_FULL=1 (weekly lane, or any SHOT_DIR screenshot run) runs all of them.
 const PAIRS = [
   { race: 'pax', foe: 'sindarosa' },
-  { race: 'sindarosa', foe: 'curomo' },
-  { race: 'curomo', foe: 'pax' },
+  { race: 'curomo', foe: 'cyclonius' },
   { race: 'rokcore', foe: 'lavax' },
   { race: 'ishimi', foe: 'morblass' },
   { race: 'echo', foe: 'wispera' },
-  { race: 'cyclonius', foe: 'rokcore' },
 ] as const;
+const SLOTS = PAIRS.length + 1; // the pairs (10 heroes, each exactly once) plus the World Tour test
+const FULL = process.env['TTE_E2E_PORTRAIT_FULL'] === '1' || SHOT_DIR !== undefined;
+const SLOT = Number(process.env['TTE_E2E_PORTRAIT_SLOT'] ?? Math.floor(Date.now() / 86_400_000) % SLOTS);
+const runSlot = (i: number): boolean => FULL || i === SLOT;
 
 // The 1920x1080@2 copy exists for screenshots (SHOT_DIR); the assertions are viewport independent, so it only runs then.
 const SIZES = [{ w: 1280, h: 720, dpr: 1 }, ...(SHOT_DIR ? [{ w: 1920, h: 1080, dpr: 2 }] : [])];
@@ -89,7 +94,8 @@ for (const size of SIZES) {
     test.use({ viewport: { width: size.w, height: size.h }, deviceScaleFactor: size.dpr });
     const tag = String(size.w);
 
-    for (const p of PAIRS) {
+    PAIRS.forEach((p, i) => {
+      if (!runSlot(i)) return;
       test(`${p.race} vs ${p.foe}: portrait sheets, steady body height, no missing frames`, async ({ page }) => {
         test.slow();
         const errors = collectErrors(page);
@@ -107,9 +113,9 @@ for (const size of SIZES) {
         expect([...actions].some((a) => a.startsWith(`${p.foe}:`)), JSON.stringify([...actions])).toBe(true);
         expect(errors).toEqual([]);
       });
-    }
+    });
 
-    test('World Tour: a portrait-rig team on the stage 1 fight', async ({ page }) => {
+    if (runSlot(PAIRS.length)) test('World Tour: a portrait-rig team on the stage 1 fight', async ({ page }) => {
       test.slow();
       const errors = collectErrors(page);
       await page.goto(`${START}&ff=arcade#tour`);
