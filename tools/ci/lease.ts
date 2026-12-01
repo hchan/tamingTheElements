@@ -130,7 +130,7 @@ export function acquireLease(dir: string, name: string, opts: LeaseOpts): { toke
     let why: string | null;
     if (cur) {
       why = isReclaimable(cur, now(), alive);
-    } else if (unreadableIsHeld(file, Date.now(), opts.heartbeatMs)) {
+    } else if (unreadableIsHeld(file, now(), opts.heartbeatMs)) {
       return null; // a creator may be between open and write
     } else {
       why = 'unreadable lease file past grace (creator crashed)';
@@ -163,7 +163,9 @@ export function heartbeat(lease: Lease, now: () => number = Date.now): boolean {
 }
 
 /** Removes the lease only when the stored token matches (checked on the moved file, so no check-then-unlink gap). */
-export function releaseLease(lease: Lease): boolean {
+/** `beforeMove` is a test seam: runs before the file is moved aside. */
+export function releaseLease(lease: Lease, beforeMove?: () => void): boolean {
+  beforeMove?.();
   const moved = takeAside(lease.file);
   if (!moved) return false;
   if (!moved.state || !verifyToken(moved.state, lease.state.token)) {

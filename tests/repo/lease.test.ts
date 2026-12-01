@@ -99,6 +99,23 @@ describe('lease files', () => {
     expect(releaseLease(a.lease)).toBe(false);
     expect((JSON.parse(readFileSync(b.lease.file, 'utf8')) as LeaseState).token).toBe(b.token);
   });
+  it('release racing a takeover (file replaced just before the move) keeps the new holder', () => {
+    const d = dir();
+    const a = must(acquireLease(d, 'g', { ...o, now: () => 1000, pidAlive: () => true }));
+    let b = '';
+    const released = releaseLease(a.lease, () => {
+      unlinkSync(a.lease.file);
+      b = must(acquireLease(d, 'g', { ...o, now: () => 1001, pidAlive: () => true })).token;
+    });
+    expect(released).toBe(false);
+    expect((JSON.parse(readFileSync(a.lease.file, 'utf8')) as LeaseState).token).toBe(b);
+  });
+  it('unreadable-file grace uses the injected clock, not Date.now', () => {
+    const d = dir();
+    writeFileSync(join(d, 'g.lease'), '');
+    // file mtime is real now; an injected clock far in the future makes it past grace
+    expect(acquireLease(d, 'g', { ...o, now: () => Date.now() + 3_600_000 })).not.toBeNull();
+  });
   it('heartbeat refuses past the hard deadline', () => {
     const d = dir();
     const a = must(acquireLease(d, 'g', { ttlHard: 500, heartbeatMs: 100, now: () => 1000 }));
