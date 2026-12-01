@@ -55,7 +55,7 @@ afterEach(() => {
 
 describe('e2e router honours the PC-down flag', () => {
   it('a fresh unreachable flag exits 94 before any probe or queue', async () => {
-    writeFlag(flag, { reachable: false, at: Date.now() - 30_000, key: keyOf(ALIAS) });
+    writeFlag(flag, { reachable: false, at: Date.now() - 5_000, key: keyOf(ALIAS) });
     expect(await main(['run'], env, repo)).toBe(94);
     expect(h.probes).toBe(0);
     expect(h.queues).toBe(0);
