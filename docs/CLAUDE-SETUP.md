@@ -44,6 +44,7 @@ Invoke with `/<name>`. Skills marked user-only set `disable-model-invocation: tr
 | `/add-character`, `/add-ability` | Guided additions to the sim data; need design approval; user-only for add-character |
 | `/mermaid` | Rendering rules for diagrams in docs |
 | `/status` | Git, CI and open items |
+| `/list-table-of-last-gate-commits` | Table of the last N green gate commits with times, machine, behind-main and nightly use |
 
 ## Workflow
 
