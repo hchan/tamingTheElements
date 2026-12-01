@@ -62,4 +62,14 @@ describe('pose-anim', () => {
     breathe(p, BOB_MS / 2, 1);
     expect(p.oy).toBeCloseTo(-BOB_PX, 6);
   });
+
+  it('non-finite inputs give neutral values, never NaN', () => {
+    expect(tri(NaN)).toBe(0);
+    expect(tri(Infinity)).toBe(0);
+    expect(tri(-Infinity)).toBe(0);
+    expect(popScale(NaN)).toBe(1);
+    expect(Math.abs(bobOffset(100, NaN))).toBe(0);
+    expect(Math.abs(lungeOffset(NaN, 1))).toBe(0);
+    expect(tri(0.25)).toBe(0.5);
+  });
 });
