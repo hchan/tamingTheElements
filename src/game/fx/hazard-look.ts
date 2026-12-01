@@ -96,10 +96,11 @@ export function publishAvoidSlot(all: HudRect[][], slot: number, rect: HudRect |
 /** Short on-screen warning word per hazard kind (index 0 unused): fire lava lane, water tide, earth rockfall, air gust. */
 export const HAZARD_WORDS: readonly string[] = ['', 'LAVA', 'TIDE', 'ROCKFALL', 'GUST'];
 
-/** The warning chip text: the hazard word and the whole seconds left (50 ticks a second, rounded up), e.g. `ROCKFALL 2s`. */
+/** The warning chip text: the hazard word and the whole seconds left (50 ticks a second, rounded up), e.g. `ROCKFALL 2s`; a non-finite `warnLeft` gives the bare word. */
 export function hazardLabel(kind: number, warnLeft: number): string {
   const word = HAZARD_WORDS[kind] ?? '';
-  return word === '' ? '' : `${word} ${String(Math.max(1, Math.ceil(warnLeft / 50)))}s`;
+  if (word === '') return '';
+  return Number.isFinite(warnLeft) ? `${word} ${String(Math.max(1, Math.ceil(warnLeft / 50)))}s` : word;
 }
 
 /** Impact flash alpha: white for the first 2 ticks of the active phase (steady, not blinking, so safe with reduced motion), else 0. */

@@ -9,3 +9,12 @@ describe('hazard-view re-exports hazard-look', () => {
     for (const n of names) expect((view as Record<string, unknown>)[n], n).toBe((look as Record<string, unknown>)[n]);
   });
 });
+
+describe('hazardLabel with non-finite warnLeft', () => {
+  it('returns the bare word, never NaNs or Infinitys', () => {
+    expect(look.hazardLabel(1, Number.NaN)).toBe('LAVA');
+    expect(look.hazardLabel(1, Number.POSITIVE_INFINITY)).toBe('LAVA');
+    expect(look.hazardLabel(3, Number.NEGATIVE_INFINITY)).toBe('ROCKFALL');
+    expect(look.hazardLabel(1, 150)).toBe('LAVA 3s');
+  });
+});
