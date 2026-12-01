@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 
 let dir: string;
@@ -69,5 +70,24 @@ describe('gate:fast PC offload', () => {
   it('gate:fast uses its own cpu-unit lane, so it never waits behind e2e or pc-gate (cpu-short / cpu-full)', () => {
     expect(UNIT_LANE).toBe('cpu-unit');
     expect(readFileSync('tools/ci/gate-pc.ts', 'utf8')).toContain('realQueue(env, repo, UNIT_LANE)');
+  });
+
+  it('a dirty watched tree exits 90 with the commit-first line and never submits; a clean tree submits as before', async () => {
+    let submits = 0;
+    const g = mk();
+    g.d.queue = { ...g.d.queue, submit: (id) => { submits++; return Promise.resolve(`raw-${id}`); } };
+    g.d.tree = () => ({ dirty: ['src/core/x.ts'], sameAsMain: false });
+    expect(await runOnPc(g.d)).toBe(EXIT_GATE_DIRTY_TREE);
+    expect(submits).toBe(0);
+    expect(g.lines.join('')).toContain('gate:fast: commit first — the PC tests HEAD abc1234, uncommitted changes would be ignored');
+    const c = mk();
+    c.d.tree = () => ({ dirty: [], sameAsMain: true });
+    expect(await runOnPc(c.d)).toBe(0);
+    expect(c.lines.join('')).toContain('WARNING HEAD abc1234 equals main');
+    expect(c.lines.join('')).toContain('submitted raw-u1');
+  });
+  it('dirtyWatched flags tracked and untracked edits under watched folders, ignores .scratch/ and other paths', () => {
+    expect(dirtyWatched([' M src/a.ts', '?? tools/ci/n.ts', 'R  docs/a.md -> docs/b.md', '?? .claude/x.md', ' M tests/t.ts'])).toEqual(['src/a.ts', 'tools/ci/n.ts', 'docs/b.md', '.claude/x.md', 'tests/t.ts']);
+    expect(dirtyWatched(['?? .scratch/a.txt', ' M package.json', '?? ideas/brainstorm/x.md'])).toEqual([]);
   });
 });
