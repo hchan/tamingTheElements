@@ -306,7 +306,7 @@ export function mountTerrainView(
     labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks: sparks.count, backdrop: drawn.backdrop,
     nextBackdrop: drawn.nextBackdrop, badge: drawn.badge, chipDepth: CHIP_DEPTH, labelDepth: LABEL_DEPTH,
     ...chipProbe(chipBox, chipAlpha, chipSlot, drawn.count, bodyBox, bodyTrack.count()),
-    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H },
+    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H }, noise: noise.probe(),
   }));
   return (events) => {
     tick = view.tick;
