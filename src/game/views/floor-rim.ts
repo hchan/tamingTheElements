@@ -2,7 +2,7 @@
  * Rim light for heroes that blend into their floor (QA r57): Kindrel on the lava (fire) floor, Nykra (slightly translucent) on the Void floor, Abyssor on the water floor.
  * Display only: it re-uses the soft halo behind the sprite with a tint that contrasts with that floor.
  */
-export interface FloorRim {
+interface FloorRim {
   readonly tint: number;
   readonly alpha: number;
 }

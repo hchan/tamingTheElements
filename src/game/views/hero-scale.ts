@@ -58,10 +58,10 @@ export function visualBox(x: number, y: number, w: number, h: number, k: number,
  * the sheet frames are registered, copied to the graded texture), so every view that draws or copies a hero frame sizes it
  * the same way. Frames without one (legacy strips, 80 px sheets) fill the visual box, as before.
  */
-export const FRAME_BOX_KEY = 'tteBox';
+const FRAME_BOX_KEY = 'tteBox';
 
 /** The structural part of a Phaser texture frame / image these helpers use (keeps this module free of Phaser). */
-export interface BoxedFrame {
+interface BoxedFrame {
   readonly width: number;
   readonly height: number;
   readonly customData: object;
@@ -188,7 +188,7 @@ export function clampSpanX(min: number, max: number, lo: number, hi: number): nu
 }
 
 /** Where chip sparks, rings and word pops anchor on a body: the drawn centre, half size and head top. */
-export interface BodyAnchor {
+interface BodyAnchor {
   x: number;
   y: number;
   size: number;
