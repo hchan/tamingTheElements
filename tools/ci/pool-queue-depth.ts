@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { queuePosition } from './cpu-slot';
 
-/** At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
+/** ESTIMATE, not a measurement (idea queue-depth-cap-measure: gate wait versus depth over a day is still owed). At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
 export const QUEUE_DEPTH_CAP = 4;
 export const QUEUE_DEPTH_MAX_LAUNCH = 1;
 

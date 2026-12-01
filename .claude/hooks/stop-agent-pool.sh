@@ -111,7 +111,7 @@ if [ "$n" -lt "$target" ]; then
     case "$dj" in *'"emergency":true'*) echo "disk emergency: free space first (${gb} GB free, under the emergency floor); not blocking the stop." >&2; exit 0;; esac
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
     # cpu-slot queue depth (pool-queue-depth.ts QUEUE_DEPTH_CAP): waiting gates are invisible to load1; at the cap launch at most 1.
-    qj=$(cd "$hroot" && node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
+    qj=$(cd "$hroot" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
     qd=$(printf '%s' "$qj" | sed -n 's/.*"depth" *: *\([0-9][0-9]*\).*/\1/p')
     qm=$(printf '%s' "$qj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
     [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
