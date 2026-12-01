@@ -16,7 +16,7 @@ import { FlashGate } from '../fx/flash-gate';
 import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf, settlePhase, WALK_FRAMES } from './locomotion';
 import type { CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
-import { POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
+import { MOVE_IN_TAU_MS, MOVE_OUT_TAU_MS, POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
 import { SLOTS, PoseClock, posePivot, type PoseState, type SheetDrawn } from './pose-layer-types';
 import { GhostPool } from './pose-ghosts';
 import { PoseProjectiles } from './pose-projectiles';
@@ -250,7 +250,7 @@ export class PoseLayer {
       this.s.edge[i] = walking ? 1 : 2;
       this.s.edgeAt[i] = this.clk.animMs;
     }
-    const m = (this.s.move[i] ?? 0) + ((walking ? 1 : 0) - (this.s.move[i] ?? 0)) * follow(dt, walking ? 60 : 140);
+    const m = (this.s.move[i] ?? 0) + ((walking ? 1 : 0) - (this.s.move[i] ?? 0)) * follow(dt, walking ? MOVE_IN_TAU_MS : MOVE_OUT_TAU_MS);
     this.s.move[i] = m;
     // Stopped: ease the stride to the nearest cycle start (no mid-stride pop), then zero once the move cue has faded.
     const ph = walking ? (this.s.phase[i] ?? 0) + dist : settlePhase(this.s.phase[i] ?? 0, dt, this.clk.reduced);

@@ -12,6 +12,9 @@ export const STRIDE_PX = 30;
 export const TELEPORT_PX = 90;
 /** Under this many px per second a character counts as standing. */
 export const STAND_SPEED = 20;
+/** Time constants (ms) of the move-cue ease: in while walking, out while standing (the idle motif weight is 1 - move). */
+export const MOVE_IN_TAU_MS = 60;
+export const MOVE_OUT_TAU_MS = 140;
 /** Largest frame time the layer integrates, so a stalled tab cannot fling an animation to its end state. */
 export const MAX_DT_MS = 100;
 
