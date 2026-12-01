@@ -72,10 +72,10 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
   };
   return {
     ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await q().caps()),
-    submit: (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
+    submit: async (id, dir, priority) => q().submitRaw('cpu-short', id, dir, priority),
     poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
-    fetch: (rawId, dest) => q().fetchRaw(rawId, dest),
-    cancel: (rawId) => q().cancelRaw(rawId),
+    fetch: async (rawId, dest) => q().fetchRaw(rawId, dest),
+    cancel: async (rawId) => q().cancelRaw(rawId),
     queued: async (rawId) => (await q().ahead(rawId)) > 0,
   };
 }

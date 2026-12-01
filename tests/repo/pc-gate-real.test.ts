@@ -78,9 +78,14 @@ describe('realQueue', () => {
     expect(await realQueue({}, '/r').ready()).toBe(false);
   });
 
-  it('submit without an alias throws (synchronously, not a rejection) with the unreachable code', () => {
+  it('submit, fetch and cancel without an alias reject (never throw synchronously) with the unreachable code', async () => {
     h.alias.mockReturnValue(undefined);
-    expect(() => realQueue({}, '/r').submit('id', '/d')).toThrow(expect.objectContaining({ code: 94 }));
+    const rq = realQueue({}, '/r');
+    for (const call of [() => rq.submit('id', '/d'), () => rq.fetch('id', '/d'), () => rq.cancel('id')]) {
+      let p: Promise<unknown> | undefined;
+      expect(() => { p = call(); }).not.toThrow();
+      await expect(p).rejects.toMatchObject({ code: 94 });
+    }
   });
 
   it('submit uses the cpu-short lane and forwards priority; client is built once', async () => {
