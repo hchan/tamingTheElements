@@ -16,6 +16,7 @@ interface CastLock {
 
 /** The lock for a silence with `leftTicks` of `totalTicks` remaining; `undefined` when no silence runs. */
 export function castLockOf(leftTicks: number, totalTicks: number): CastLock | undefined {
+  if (!Number.isFinite(leftTicks) || !Number.isFinite(totalTicks)) return undefined;
   if (!(leftTicks > 0) || !(totalTicks > 0)) return undefined;
   return {
     label: stunWord('SILENCED', leftTicks),

@@ -10,4 +10,4 @@ stunSecs and stunWord now treat non-finite ticks as no stun. stunLine (src/game/
 ## Progress
 
 - 2026-12-01: stunLine done (Number.isFinite guard, test in src/game/hud/stun-line.test.ts, WP stun-line-infinity).
-- Still open: castLockOf in src/game/hud/cast-lock.ts (another worktree holds the file).
+- 2026-12-01: castLockOf done (Number.isFinite guard, test in src/game/hud/cast-lock.test.ts, WP cast-lock-infinity). Both halves done.

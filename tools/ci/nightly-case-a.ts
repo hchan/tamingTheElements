@@ -8,7 +8,6 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { appendRunSafe } from './run-ledger-safe';
 
 /** A used marker counts for this long (one night; the 23:00 to 02:00 window is 3 h). */
 export const MARKER_TTL_MS = 20 * 3_600_000;
@@ -45,9 +44,6 @@ export function caseAUsedTonight(dir: string, now: Date): boolean {
 
 export function writeCaseAMarker(dir: string, sha: string, now: Date): void {
   writeFileSync(caseAMarkerPath(dir), `${JSON.stringify({ schema: 1, sha, at: now.toISOString() })}\n`);
-  // Dual-write (T8 C): kind 'precheck', not 'push', so runs:verify's latest-push check ignores it.
-  const at = now.toISOString();
-  appendRunSafe(dir, { runId: `case-a-${at}`, kind: 'precheck', event: 'note', sha, startedAt: at, note: { taken: 'case-a' } });
 }
 
 /** The PC gate stored status, tolerant: missing or corrupt gives {}. */
