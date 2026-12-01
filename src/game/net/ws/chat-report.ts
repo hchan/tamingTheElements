@@ -3,8 +3,8 @@
 export const CHAT_REPORT_KEY = 'tte.chatReports';
 export const CHAT_REPORT_MAX_REPORTS = 20;
 export const CHAT_REPORT_MAX_LINES = 20;
-export const CHAT_REPORT_MAX_REASON = 60;
-export const CHAT_REPORT_MAX_LINE_CHARS = 240;
+const CHAT_REPORT_MAX_REASON = 60;
+const CHAT_REPORT_MAX_LINE_CHARS = 240;
 
 export interface ChatReportStorage {
   getItem(key: string): string | null;
@@ -18,7 +18,7 @@ export interface ChatReport {
   readonly lines: readonly string[];
 }
 
-export interface BuildChatReportInput {
+interface BuildChatReportInput {
   readonly matchId: number;
   readonly nowMs: number;
   readonly reason: string;

@@ -1,5 +1,5 @@
 /** Preset chat emotes. Pure data: they are sent later as ordinary chat lines (no protocol change). */
-export interface ChatEmote {
+interface ChatEmote {
   readonly id: string;
   readonly text: string;
 }
