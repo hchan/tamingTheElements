@@ -4,6 +4,7 @@ import { mute } from '../fx/grim-fx';
 import { ROOT_ICON, STATUS_LOOKS, StatusTracker, chipBlink, chipFlash, chipPop } from '../fx/status-fx';
 import { crisp, phoneBoost } from '../boot/viewport';
 import { BUFF_SLOT, collectBuffs } from './buffs';
+import { CC_BUCKETS, type CcDrState, type CcDrTracker } from './cc-dr-tracker';
 import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_FONT, CHIP_MAX, CHIP_Y, collectStatusChips } from './status-icons';
 import { CHIP_RECTS_KEY, type HudRect } from './arcade-hud';
 import { dashSegments, type HudCharacter } from './bars';
@@ -26,6 +27,8 @@ interface ChipLook {
 export interface HudStatusChipsDeps {
   /** The name/life label of a side (the chips sit under its measured height). */
   readonly label: (team: number) => Phaser.GameObjects.Text | undefined;
+  /** The crowd-control DR tracker (Arcade; absent: no DR chips). */
+  readonly dr?: () => CcDrTracker | undefined;
 }
 
 /** Arcade status chips (pooled words, published rects) and the Classic buff squares. */
@@ -86,7 +89,7 @@ export class HudStatusChips {
     // The first stunLeft seen after a calm tick is the stun's length (it drains from there); a re-stun that outlasts it raises it.
     const stunLeft = view.arcade()?.stunLeft(c.id) ?? 0;
     this.stunTotals[team] = stunLeft > 0 ? Math.max(this.stunTotals[team] ?? 0, stunLeft) : 0;
-    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team]);
+    const chips = collectStatusChips(view, team, c.id, c.element, x, this.flags.highContrast, { scale: px / CHIP_FONT, top }, this.stunTotals[team], this.drStates(c.id, view.tick));
     const now = view.tick;
     const reduced = this.flags.reduceMotion;
     const tracker = (this.chipTrackers[team] ??= new StatusTracker<ChipLook>(12));
@@ -146,6 +149,12 @@ export class HudStatusChips {
     });
     // An ended chip leaves nothing behind (an empty outlined box read as clutter: qa-r3-label-clutter).
     this.hideChips(team, chips.length);
+  }
+
+  /** DR state per bucket for hero `id`, or undefined when no tracker is wired. */
+  private drStates(id: number, tick: number): CcDrState[] | undefined {
+    const t = this.deps.dr?.();
+    return t ? Array.from({ length: CC_BUCKETS }, (_, b) => t.state(id, b, tick)) : undefined;
   }
 
   /** The team's published chip rects (one array per team under CHIP_RECTS_KEY, reused every frame). */

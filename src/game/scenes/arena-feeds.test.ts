@@ -232,3 +232,16 @@ describe('pollLowHealth', () => {
     expect(v.set).toHaveBeenCalledWith(undefined);
   });
 });
+
+describe('feedCcDr', () => {
+  it('feeds cc events to the tracker and a new round resets it', async () => {
+    const { CcDrTracker, CC_STARTED_KIND } = await import('../hud/cc-dr-tracker');
+    const { feedCcDr } = await import('./arena-feeds');
+    const t = new CcDrTracker();
+    feedCcDr(t, [{ kind: CC_STARTED_KIND, tick: 5, sourceId: 1, seq: 1, id: 0, cc: 3, ticks: 40, level: 1 } as unknown as SimEvent]);
+    expect(t.state(0, 2, 10).level).toBe(2);
+    feedCcDr(t, [{ kind: SimEventKind.roundStarted, tick: 11, sourceId: -1, seq: 2 }]);
+    expect(t.state(0, 2, 12).level).toBe(0);
+    expect(() => { feedCcDr(undefined, []); }).not.toThrow();
+  });
+});

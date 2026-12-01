@@ -33,6 +33,7 @@ import { driverLimits } from '../net/online-tuning';
 import { FixedStepDriver, battleSpeed, pauseOnHidden } from '../loop/fixed-step-driver';
 import { counted } from '../platform/test-hook';
 import { getUiFlags } from '../platform/flags';
+import { CcDrTracker } from '../hud/cc-dr-tracker';
 import { ArcadeHudModel } from '../hud/arcade-hud'; import { foeChips } from '../hud/foe-tray';
 import { getPrefs } from '../platform/a11y/prefs';
 import { fitScene } from '../boot/viewport';
@@ -59,7 +60,7 @@ import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
 import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
-import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
+import { announceEarlyTag, announceEvents, feedCcDr, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
@@ -95,6 +96,8 @@ export class Arena extends Phaser.Scene {
   private rounds: ((events: readonly SimEvent[]) => void) | undefined;
   private terrain: ((events: readonly SimEvent[]) => void) | undefined;
   private poses: ((events: readonly SimEvent[]) => void) | undefined;
+  /** Arcade: DR levels folded from the cc events, read by the HUD's status chips. */
+  private ccDr: CcDrTracker | undefined;
   private ccFeed: ((events: readonly SimEvent[]) => void) | undefined;
   /** Throw/pull motion smoother (lazy chunk; undefined until it loads). Fed each sim step, read each frame. */
   private motion: MotionSmoother | undefined;
@@ -197,7 +200,8 @@ export class Arena extends Phaser.Scene {
       this.playbackCtl.attach();
     }
     this.installProbe(world, driver);
-    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, arenaView: () => cameraArenaView(this) } : {}) };
+    this.ccDr = hud ? new CcDrTracker() : undefined;
+    const hudData: HudData = { view: this.view, ...(hud ? { arcade: hud, ...(this.ccDr ? { ccDr: this.ccDr } : {}), arenaView: () => cameraArenaView(this) } : {}) };
     this.scene.launch(HUD_SCENE, hudData);
     mountLazyViews({
       scene: this, view, hud, pool, projPool, seed: setup.seed,
@@ -349,6 +353,7 @@ export class Arena extends Phaser.Scene {
     this.terrain?.(events);
     this.poses?.(events);
     this.ccFeed?.(events);
+    feedCcDr(this.ccDr, events);
     feedMotion(this.motion, events);
     const over = events.find((e) => e.kind === SimEventKind.matchEnded);
     // Online only: the session's tick limit stops the match without a sim `matchEnded` (a draw, or the session's winner).
@@ -381,6 +386,7 @@ export class Arena extends Phaser.Scene {
     this.terrain?.(events);
     this.poses?.(events);
     this.ccFeed?.(events);
+    feedCcDr(this.ccDr, events);
     feedMotion(this.motion, events);
   }
 
@@ -460,6 +466,7 @@ export class Arena extends Phaser.Scene {
     this.terrain = undefined;
     this.poses = undefined;
     this.ccFeed = undefined;
+    this.ccDr = undefined;
     this.playbackCtl = undefined;
     this.driver = undefined;
     this.keyboard = undefined;
