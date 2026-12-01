@@ -12,3 +12,4 @@ Fix idea: take local minutes from one source shared with launchd (e.g. `date +%H
 
 slice 1 done: redmain-fix-logic, pc-channel-overdue; open: pc-gate-logic, nightly-diagnose, nightly-fix-*, nightly-sim
 slice 2 done: pc-gate-logic (inNightlyWindow, hourStart, unreachable label via injected localOffsetMin); open: nightly-diagnose, nightly-fix-*, nightly-sim, nightly-push (frozen until after the 02:00 run)
+slice 3 done: nightly-diagnose (nightKey, slotOf, statusNight, missed-push check via injected localOffsetMin); open: nightly-fix-*, nightly-sim, nightly-push

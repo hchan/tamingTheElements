@@ -270,4 +270,21 @@ describe('nightly:diagnose CLI main()', () => {
     expect(d.brief).not.toMatch(/run `?corepack pnpm gate:commit/);
     expect(d.brief).toContain('do not re-run gate:commit');
   });
+
+  it('localOffsetMin: Node 01:30 with offset +60 (OS 02:30) is past the push slot; fails without the offset', () => {
+    const now = at(1, 30);
+    expect(nightKey(now)).toBe('2026-11-29');
+    expect(nightKey(now, 60)).toBe('2026-11-30');
+    expect(slotOf(now, 60).getTime()).toBe(at(1, 0).getTime());
+    expect(statusNight(at(1, 45), 60)).toBe('2026-11-30');
+    expect(statusNight(at(23, 30), 60)).toBe('2026-12-01'); // OS 00:30 next day
+    // a red status written at OS 02:45 belongs to the OS night; judged against the same night only with the offset
+    const input = { ...base, now: at(1, 50), push: red(1, 45) };
+    expect(diagnose({ ...input, localOffsetMin: 60 }).needsFix).toBe(true);
+    expect(diagnose(input).needsFix).toBe(false);
+    // missed-push check: Node 04:10 is OS 05:10, so it is due
+    const stale = { originMovedAt: new Date(2026, 10, 29, 12, 0, 0) };
+    expect(diagnose({ ...base, ...stale, now: at(4, 10), localOffsetMin: 60 }).needsFix).toBe(true);
+    expect(diagnose({ ...base, ...stale, now: at(4, 10) }).needsFix).toBe(false);
+  });
 });

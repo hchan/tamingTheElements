@@ -14,6 +14,8 @@ import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'no
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
+import { osOffsetMin, shiftLocal } from './pc-gate-logic';
+import { osLocalMinutes } from './os-local-clock';
 import { describePcGate, pcGateNote, type PcGateNote } from './nightly-pc-gate';
 import { lockDead, parseLockPid } from './nightly-lock';
 import { redact } from './redact';
@@ -52,6 +54,8 @@ export interface StatusLite {
 }
 export interface DiagInput {
   readonly now: Date;
+  /** OS-minus-Node local shift in minutes (default 0): Node's ICU can disagree with the OS clock that launchd uses. */
+  readonly localOffsetMin?: number;
   /** nightly-fix-status.json: its `pushedSha` means "reached origin/main". The night of each status is derived from finishedAt. */
   readonly fix?: StatusLite;
   /** nightly-push-status.json: `pushedSha` is written on every push status (also pushed:false), so only `pushed` counts. */
@@ -81,19 +85,20 @@ export interface Diagnosis {
 
 const ymd = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** Latest 02:00 slot at or before `now`. */
-export const slotOf = (now: Date): Date => {
-  const d = new Date(now);
+/** Latest 02:00 slot at or before `now`. `localOffsetMin` = OS-minus-Node local shift (default 0), see `shiftLocal`/`osOffsetMin`. */
+export const slotOf = (now: Date, localOffsetMin = 0): Date => {
+  const d = new Date(shiftLocal(now, localOffsetMin));
   if (d.getHours() < PUSH_SLOT_HOUR) d.setDate(d.getDate() - 1);
   d.setHours(PUSH_SLOT_HOUR, 0, 0, 0);
-  return d;
+  return new Date(d.getTime() - localOffsetMin * 60_000);
 };
 /** The night is keyed by the date of its 02:00 slot. */
-export const nightKey = (now: Date): string => ymd(slotOf(now));
+export const nightKey = (now: Date, localOffsetMin = 0): string => ymd(shiftLocal(slotOf(now, localOffsetMin), localOffsetMin));
 /** A status written 22:00-01:59 belongs to the slot it precedes (00:00-01:59 -> that date's 02:00; 22:00-23:59 -> next date's); from 02:00 on it is the current slot's. */
-export function statusNight(t: Date): string {
+export function statusNight(t0: Date, localOffsetMin = 0): string {
+  const t = shiftLocal(t0, localOffsetMin);
   if (t.getHours() < PUSH_SLOT_HOUR) return ymd(t);
-  if (t.getHours() < 22) return nightKey(t);
+  if (t.getHours() < 22) return nightKey(t0, localOffsetMin);
   const n = new Date(t);
   n.setDate(n.getDate() + 1);
   return ymd(n);
@@ -110,9 +115,10 @@ export function exitFor(d: Pick<Diagnosis, 'needsFix' | 'alreadyMarked'>, argv: 
 }
 
 export function diagnose(i: DiagInput): Diagnosis {
-  const night = nightKey(i.now);
+  const off = i.localOffsetMin ?? 0;
+  const night = nightKey(i.now, off);
   const slug = `nightly-not-pushed-${night}`;
-  const tonight = (s?: StatusLite): StatusLite | undefined => (s && statusNight(new Date(s.finishedAt)) === night ? s : undefined);
+  const tonight = (s?: StatusLite): StatusLite | undefined => (s && statusNight(new Date(s.finishedAt), off) === night ? s : undefined);
   const fix = tonight(i.fix);
   const push = tonight(i.push);
   // pushedSha means "reached origin/main" only in the fix status; the push status writes it on every run.
@@ -135,7 +141,7 @@ export function diagnose(i: DiagInput): Diagnosis {
         lines.push(...(s.gateTail ?? []).map((g) => `gate: ${redact(g)}`));
       }
     }
-  } else if (i.now.getHours() >= MISSED_PUSH_CHECK_HOUR && i.mainAhead && i.originMovedAt && i.originMovedAt.getTime() < slotOf(i.now).getTime()) {
+  } else if (shiftLocal(i.now, off).getHours() >= MISSED_PUSH_CHECK_HOUR && i.mainAhead && i.originMovedAt && i.originMovedAt.getTime() < slotOf(i.now, off).getTime()) {
     cause = `no nightly status for ${night}; past ${String(MISSED_PUSH_CHECK_HOUR).padStart(2, '0')}:00, origin/main has not moved since before the ${String(PUSH_SLOT_HOUR).padStart(2, '0')}:00 slot while main is ahead`;
   }
   const pcLine = describePcGate(push?.pcGate ?? i.pcGate).map((l) => l.trim()).join('\n');
@@ -197,6 +203,7 @@ export function main(argv: readonly string[]): number {
   const head = git(['rev-parse', 'main']) ?? '';
   const d = diagnose({
     now: new Date(),
+    localOffsetMin: osOffsetMin(osLocalMinutes(), new Date()),
     pcGate: pcGateNote(dir, head, 'unknown', (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
