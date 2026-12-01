@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
-# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) written in the last 3 minutes;
+# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) without an end_turn/SubagentStop line, written within the last 6 hours (quiet is fine);
 # planners and reviewers (non-builder agentType in the sibling .meta.json) are skipped.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
@@ -53,11 +53,14 @@ case "$bp" in ''|*[!0-9]*) ;; *)
   fi
   rm -f "$root/tte-battery-said-$sid" 2>/dev/null;;
 esac
+# A builder counts until its output shows end_turn/SubagentStop, however quiet it is (waiting in cpu-slot or wait-until, a long gate).
+# Only a crashed agent (no completion line) ages out, after $TTE_POOL_STALE_MIN minutes (default 360). The 15-min stalled-agent report is separate.
+stale="${TTE_POOL_STALE_MIN:-360}"; case "$stale" in ''|*[!0-9]*) stale=360;; esac
 n=0; np=0
 for d in "$root"/*/"$sid"/tasks; do
   [ -d "$d" ] || continue
   # Finished agents keep a fresh mtime for minutes: skip files whose last lines show end_turn or SubagentStop.
-  for f in $(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -3 2>/dev/null); do
+  for f in $(find -L "$d" -maxdepth 1 -type f -name 'a*.output' -mmin -"$stale" 2>/dev/null); do
     tail -n 3 "$f" 2>/dev/null | grep -q 'end_turn\|SubagentStop' && continue
     # Skip non-builders by agentType: the output file is a symlink (a relative target is resolved against the tasks dir) to <agent>.jsonl with a sibling
     # <agent>.meta.json. Only a known non-builder type is skipped; a missing link or meta, malformed meta, no agentType or an
