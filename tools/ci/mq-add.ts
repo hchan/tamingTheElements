@@ -113,7 +113,11 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   if (d.ahead(a.branch) === 0) {
     d.log(skipLine(a.branch));
     const facts = d.zeroAheadFacts?.(a.branch);
-    if (facts) d.writeStatus?.(a.branch, statusText(zeroAheadStatus(a.branch, facts)));
+    if (facts) {
+      try { d.writeStatus?.(a.branch, statusText(zeroAheadStatus(a.branch, facts))); } catch (e) {
+        d.log(`mq-add: could not write status file for ${a.branch}: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
     d.log(`refused ${a.branch}: 0 commits ahead of main, commit first`);
     return EXIT_NO_COMMITS;
   }
@@ -192,6 +196,24 @@ export function mqAdd(a: MqAddArgs, d: MqDeps): number {
   return rc;
 }
 
+/** Shas and merged-ness for a 0-ahead branch: merged when a merge commit on main has the tip as a parent, or when the tip is a strict ancestor of main (fast-forward; a stale never-committed branch reads the same, so it is also `merged`). */
+export function gitZeroAheadFacts(b: string, cwd: string = process.cwd()): ZeroAheadFacts {
+  const git = (args: string[]): { status: number | null; stdout: string } => spawnSync('git', args, { encoding: 'utf8', cwd });
+  const rev = (r: string): string => git(['rev-parse', r]).stdout.trim();
+  const branchSha = rev(b);
+  const mainSha = rev('main');
+  if (branchSha === '') return { branchSha, mainSha, mergedIntoMain: false };
+  const parents = git(['rev-list', '--merges', '--parents', 'main']).stdout.split('\n');
+  const viaMerge = parents.some((l) => l.split(' ').slice(2).includes(branchSha));
+  const fastForward = branchSha !== mainSha && git(['merge-base', '--is-ancestor', branchSha, 'main']).status === 0;
+  return { branchSha, mainSha, mergedIntoMain: viaMerge || fastForward };
+}
+
+export function writeStatusFile(b: string, text: string, dir: string = process.env.MQ_STATUS_DIR ?? join(mqDir(), 'mq-status')): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, statusFileName(b)), text);
+}
+
 const real: MqDeps = {
   lint: (files) => spawnSync('corepack', ['pnpm', 'exec', 'eslint', '--no-warn-ignored', ...files], { stdio: 'inherit' }).status ?? 1,
   pnpm: (args) => spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' }).status ?? 1,
@@ -221,17 +243,8 @@ const real: MqDeps = {
     if (!wt) return 0; // no checkout of the branch to test; the merge-time gate still covers it
     return spawnSync('corepack', ['pnpm', 'exec', 'vitest', 'run', ...tests], { cwd: wt, stdio: 'inherit' }).status ?? 1;
   },
-  zeroAheadFacts: (b) => {
-    const rev = (r: string): string => spawnSync('git', ['rev-parse', r], { encoding: 'utf8' }).stdout.trim();
-    const branchSha = rev(b);
-    const parents = spawnSync('git', ['rev-list', '--merges', '--parents', 'main'], { encoding: 'utf8' }).stdout.split('\n');
-    return { branchSha, mainSha: rev('main'), mergedIntoMain: branchSha !== '' && parents.some((l) => l.split(' ').slice(2).includes(branchSha)) };
-  },
-  writeStatus: (b, text) => {
-    const dir = process.env.MQ_STATUS_DIR ?? join(mqDir(), 'mq-status');
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, statusFileName(b)), text);
-  },
+  zeroAheadFacts: (b) => gitZeroAheadFacts(b),
+  writeStatus: (b, text) => { writeStatusFile(b, text); },
   log: (l) => { console.log(l); },
   enqueueAndWait: (branch, subject, timeoutMs, fix) => {
     const dir = mqDir();
