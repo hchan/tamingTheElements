@@ -18,33 +18,24 @@ describe('stale pending supersede', () => {
     expect(decide(input(pending('main', STALE_PENDING_MS + 60_000))).action).toBe('cancel-stale');
   });
   it('after the cancel the next decision submits on main', () => {
-    const red: PcGateStatus = { ...EMPTY_STATUS, sha: 'old', state: 'red', redSince: ago(9 * 3_600_000), firstRedSha: 'old', failed: ['lint'], freeze: { on: true, reason: 'red longer than 90 min' } };
+    const red: PcGateStatus = { ...EMPTY_STATUS, sha: 'old', state: 'red', redSince: ago(9 * 3_600_000), firstRedSha: 'old', failed: ['lint'], freeze: { on: true, reason: 'red on main' } };
     const expired = expireStale({ ...red, state: 'pending', pendingSince: ago(SUPERSEDE_PENDING_MS + 1) }, now);
     expect(decide(input(expired)).action).toBe('run');
   });
 });
 
-describe('aged freeze', () => {
-  const frozen: PcGateStatus = { ...EMPTY_STATUS, sha: 'old', state: 'red', redSince: ago(9 * 3_600_000), firstRedSha: 'old', failed: ['lint'], lastGreenSha: 'g', freeze: { on: true, reason: 'red longer than 90 min' } };
-  it('lifts while a fresh run on a newer sha is pending', () => {
-    expect(submitted(frozen, 'main', now).freeze.on).toBe(false);
+describe('first-red freeze', () => {
+  const red = finish({ ...EMPTY_STATUS, lastGreenSha: 'g' }, { now, sha: 'old', rc: 1, failed: ['lint'] });
+  it('a single-file fresh red freezes and stays frozen while a newer sha is pending', () => {
+    expect(red.freeze).toEqual({ on: true, reason: 'red on main' });
+    expect(submitted(red, 'main', now).freeze.on).toBe(true);
   });
-  it('keeps a failing-files freeze (built through finish)', () => {
-    const three = finish({ ...EMPTY_STATUS, lastGreenSha: 'g' }, { now, sha: 'old', rc: 1, failed: ['a', 'b', 'c'] });
-    expect(three.freeze).toEqual({ on: true, reason: '3 failing files' });
-    expect(submitted(three, 'main', now).freeze.on).toBe(true);
-  });
-  it('a not-run (rc 94) after the lift re-freezes: no verdict, no unfrozen main', () => {
-    const p = submitted(frozen, 'main', now);
-    expect(p.freeze.on).toBe(false);
-    const n = finish(p, { now, sha: 'main', rc: 94 });
-    expect(n.state).toBe('not-run');
-    expect(n.freeze.on).toBe(true);
+  it('a not-run (rc 94) or unreachable keeps the freeze', () => {
+    const p = submitted(red, 'main', now);
+    expect(finish(p, { now, sha: 'main', rc: 94 }).freeze.on).toBe(true);
     expect(markUnreachable(p, now, 'job').freeze.on).toBe(true);
   });
-  it('a green verdict clears it, a red verdict re-freezes it', () => {
-    const p = submitted(frozen, 'main', now);
-    expect(finish(p, { now, sha: 'main', rc: 0 }).freeze.on).toBe(false);
-    expect(finish(p, { now, sha: 'main', rc: 1, failed: ['lint'] }).freeze.on).toBe(true);
+  it('a green verdict clears it', () => {
+    expect(finish(submitted(red, 'main', now), { now, sha: 'main', rc: 0 }).freeze.on).toBe(false);
   });
 });

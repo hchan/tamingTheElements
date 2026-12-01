@@ -68,15 +68,9 @@ describe('finish', () => {
     const g = finish(r, { now: at(9, 40), sha: 's3', rc: 0 });
     expect(g).toMatchObject({ state: 'pass', lastGreenSha: 's3', firstRedSha: null, redSince: null, failed: [], freeze: { on: false } });
   });
-  it('freeze at >= 3 failing files, not at 2', () => {
-    expect(finish(EMPTY_STATUS, { now: at(9), sha: 's', rc: 1, failed: ['a', 'b'] }).freeze.on).toBe(false);
+  it('any red freezes at once, even a single failing file', () => {
+    expect(finish(EMPTY_STATUS, { now: at(9), sha: 's', rc: 1, failed: ['a'] }).freeze).toEqual({ on: true, reason: 'red on main' });
     expect(finish(EMPTY_STATUS, { now: at(9), sha: 's', rc: 1, failed: ['a', 'b', 'c'] }).freeze.on).toBe(true);
-  });
-  it('freeze when red > 90 min (not at exactly 90)', () => {
-    const r = finish(EMPTY_STATUS, { now: at(9), sha: 's', rc: 1, failed: ['a'] });
-    expect(finish(r, { now: at(10, 30), sha: 't', rc: 1, failed: ['a'] }).freeze.on).toBe(false);
-    const f = finish(r, { now: at(10, 31), sha: 't', rc: 1, failed: ['a'] });
-    expect(f.freeze).toMatchObject({ on: true, reason: (expect.stringContaining('90') as string) });
   });
   it('not-run (93/94/97/other) is never a verdict and counts a streak', () => {
     let s = finish(EMPTY_STATUS, { now: at(9), sha: 's1', rc: 0 });
@@ -92,7 +86,7 @@ describe('finish', () => {
     expect(needsReportLine(s)).toBe(false);
     expect(finish(s, { now: at(10), sha: 's', rc: 1, failed: ['a'] }).notRunStreak).toBe(0);
   });
-  it('red ages into a freeze through not-runs', () => {
+  it('a red keeps its freeze through not-runs', () => {
     const r = finish(EMPTY_STATUS, { now: at(9), sha: 's', rc: 1, failed: ['a'] });
     expect(finish(r, { now: at(11), sha: 's', rc: 94 })).toMatchObject({ state: 'not-run', freeze: { on: true } });
   });

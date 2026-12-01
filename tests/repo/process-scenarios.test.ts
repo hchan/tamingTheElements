@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
-import { AGED_FREEZE_REASON, EMPTY_STATUS, RED_FREEZE_MS, SUPERSEDE_PENDING_MS, decide, expireStale, finish, submitted, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
+import { EMPTY_STATUS, RED_FREEZE_REASON, SUPERSEDE_PENDING_MS, decide, expireStale, finish, submitted, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
 import { notice } from '../../tools/ci/pc-gate-notify';
 import { conflictPlan, freezeRefusal, isFrozen, isIdeasOnly, mergeIdeaSides, pcRunAfterMerge, postMergeMode } from '../../tools/ci/merge-queue-pure';
 import { EXIT_CONFLICT, EXIT_MARKERS, EXIT_PC_FROZEN, rcEntry } from '../../tools/ci/mq-rc';
@@ -84,23 +84,21 @@ describe('(b) pending job on a non-main sha older than 30 min, PC up', () => {
   });
 });
 
-describe('(c) red longer than 90 min freezes', () => {
+describe('(c) first red freezes', () => {
   const red1 = finish(EMPTY_STATUS, { now: new Date(NOON.getTime() - min(100)), sha: OLD, rc: 1, failed: ['tests/x.test.ts'] });
-  it('a fresh single-file red does not freeze', () => {
-    expect(red1.freeze.on).toBe(false);
+  it('a fresh single-file red freezes at once', () => {
+    expect(red1.freeze).toEqual({ on: true, reason: RED_FREEZE_REASON });
   });
-  it('the same red still red after 90 min freezes with the aged reason', () => {
-    const again = finish(red1, { now: new Date((red1.redSince ?? 0) + RED_FREEZE_MS + 1), sha: MAIN, rc: 1, failed: ['tests/x.test.ts'] });
-    expect(again.freeze).toEqual({ on: true, reason: AGED_FREEZE_REASON });
+  it('a pass lifts the freeze', () => {
+    expect(finish(red1, { now: NOON, sha: MAIN, rc: 0 }).freeze.on).toBe(false);
   });
   it('the notify line for the red names the stage and failing file, never a bare red', () => {
     const n = notice({ now: NOON, status: { ...red1, rawId: null, jobId: null }, lastKey: null, logPath: '/log' } as Parameters<typeof notice>[0]);
     expect(n?.line).toContain('pc-gate RED');
     expect(n?.line).toContain('tests/x.test.ts');
   });
-  it('a newer-sha submit lifts an aged freeze while the fresh run is in flight', () => {
-    const frozen: PcGateStatus = { ...red1, freeze: { on: true, reason: AGED_FREEZE_REASON } };
-    expect(submitted(frozen, MAIN, NOON).freeze.on).toBe(false);
+  it('a newer-sha submit keeps the freeze until a verdict arrives', () => {
+    expect(submitted(red1, MAIN, NOON).freeze.on).toBe(true);
   });
   it('under a freeze: no PC auto-submit after a merge, and the merge mode names the freeze (a --fix merge is annotated, not blocked)', () => {
     expect(pcRunAfterMerge({ subject: 'Merge red-fix x', branch: 'red-fix-x', frozen: true })).toEqual({ submit: false, reason: 'PC gate freeze' });
