@@ -119,14 +119,8 @@ export function createTrainingPage(
     keys.setAttribute('aria-label', h.spoken);
     keys.dataset['empty'] = String(held.size === 0);
   };
-  const down = (e: KeyboardEvent): void => {
-    held.add(e.code);
-    show();
-  };
-  const up = (e: KeyboardEvent): void => {
-    held.delete(e.code);
-    show();
-  };
+  const down = (e: KeyboardEvent): void => { held.add(e.code); show(); };
+  const up = (e: KeyboardEvent): void => { held.delete(e.code); show(); };
   const clear = (): void => {
     held.clear();
     show();
