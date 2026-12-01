@@ -32,7 +32,7 @@ import { logPathFor } from './e2e-server-policy';
 import { redact, remoteAlias } from './redact';
 import { planSource } from './pc-snapshot';
 import { queueClient } from '../gpu-queue/client';
-import { LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
+import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy } from './e2e-route-remote';
@@ -248,9 +248,9 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
     const r = route(p, env, alias);
     if (r.where === 'refuse') throw new UsageError(r.why);
     if (r.where === 'local') {
-      if (alias && (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1' || env['CI'])) noteLocal(cwd);
+      if (alias && (p.mode === 'local' || env['TTE_E2E_LOCAL'] === '1' || ciSet(env))) noteLocal(cwd);
       const code = await runLocal(p, env);
-      if (alias && env['CI'] && !p.rest.includes('--list')) process.stderr.write(`e2e ran on: Mac (CI) -> exit ${String(code)}\n`);
+      if (alias && ciSet(env) && !p.rest.includes('--list')) process.stderr.write(`e2e ran on: Mac (CI) -> exit ${String(code)}\n`);
       return code;
     }
     const remote = defaultRemote(alias as string, env);

@@ -300,6 +300,7 @@ with `unset DISPLAY WAYLAND_DISPLAY`.
 `tools/ci/e2e-route.ts <run|smoke|pages|itch|flake>` (the `pnpm e2e*` scripts) sends Playwright to the PC **by default** (owner, 2026-11-18): whenever `TTE_REMOTE` or `git config tte.remote <ssh-alias>` is set (the main checkout has it; set it in a new clone or worktree that does not inherit it; never commit the host, IP, user or key), and otherwise runs locally in a browser slot. `CI`, `TTE_E2E_LOCAL=1` and `--list`
 force local. `pnpm e2e:remote` forces the PC; `e2e:local` is refused while a remote is configured unless `TTE_ALLOW_MAC_E2E=1`.
 
+- **CI refusal:** with a remote configured, a truthy `CI` (not unset, empty, `0` or `false`) makes the router refuse instead of silently running browsers on the Mac; the coordinator can set `TTE_ALLOW_MAC_E2E=1`, and the run then prints `e2e ran on: Mac (CI) -> exit N`. `--list` stays local. GitHub Actions has no remote and stays local. Covered by `tests/repo/e2e-route-args.test.ts` and `tests/repo/e2e-route-ci-line.test.ts`.
 - **Lanes:** a short lane (port 7970) and a full lane (port 7960); more than 150 tests times the repeat count picks full
   (`--pc-lane`, `--full` override). A busy lock exits 95. `tools/dev/pc-setup.sh` also creates the `unit` lane (clone `lanes/unit/tamingTheElements`, `locks/unit.lock`, `tmp/unit`, no Chromium) that `pc-job.ts` uses; without it `pc:probe` exits 97.
 - **Jobs:** the source is bundled from git, uploaded, and run detached under `~/tte-offload/jobs/<id>/`; results are fetched to

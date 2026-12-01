@@ -76,13 +76,19 @@ export function parseArgs(argv: readonly string[]): Parsed {
   return p;
 }
 
+/** A truthy CI: unset, empty, `0` and `false` do not count. */
+export function ciSet(env: Env): boolean {
+  const v = env['CI']?.trim().toLowerCase();
+  return v !== undefined && v !== '' && v !== '0' && v !== 'false';
+}
+
 export type Route = { where: 'local' } | { where: 'remote' } | { where: 'refuse'; why: string };
 /** The route table. `alias` is the configured remote, if any. */
 export function route(p: Parsed, env: Env, alias: string | undefined): Route {
   const admin = p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status;
   if (admin) return alias ? { where: 'remote' } : { where: 'refuse', why: 'no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)' };
   if (p.rest.includes('--list')) return { where: 'local' };
-  if (env['CI']) {
+  if (ciSet(env)) {
     // CI with a PC configured would silently run browsers on the Mac; GitHub Actions has no remote and stays local.
     if (alias && env['TTE_ALLOW_MAC_E2E'] !== '1') return { where: 'refuse', why: 'CI is set and a PC is configured (tte.remote): refusing a silent Mac e2e run; unset CI, or the coordinator sets TTE_ALLOW_MAC_E2E=1' };
     return { where: 'local' };

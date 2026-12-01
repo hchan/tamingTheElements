@@ -101,6 +101,10 @@ describe('route table', () => {
     expect(route(P('smoke'), { CI: 'true' }, ALIAS).where).toBe('refuse');
     expect(route(P('run', '--', '--list'), { CI: '1' }, ALIAS)).toEqual({ where: 'local' });
   });
+  it('only a truthy CI counts: CI=false, 0 and empty are not CI', () => {
+    for (const v of ['false', 'FALSE', '0', '', ' ']) expect(route(P('run'), { CI: v }, ALIAS)).toEqual({ where: 'remote' });
+    expect(route(P('run'), { CI: 'false' }, undefined)).toEqual({ where: 'local' });
+  });
   it('--local is refused with a remote unless TTE_ALLOW_MAC_E2E=1; free without one', () => {
     expect(route(P('run', '--local'), {}, ALIAS).where).toBe('refuse');
     expect(route(P('run', '--local'), { TTE_ALLOW_MAC_E2E: '1' }, ALIAS)).toEqual({ where: 'local' });
