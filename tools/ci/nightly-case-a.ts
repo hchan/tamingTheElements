@@ -8,6 +8,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { appendRun, type RunRow } from './run-ledger';
 
 /** A used marker counts for this long (one night; the 23:00 to 02:00 window is 3 h). */
 export const MARKER_TTL_MS = 20 * 3_600_000;
@@ -54,5 +55,17 @@ export function readPcStatus(dir: string): CaseAInput['pc'] {
     return { sha: s(v.sha), state: s(v.state), lastGreenSha: s(v.lastGreenSha) };
   } catch {
     return {};
+  }
+}
+
+/**
+ * Dual-write to the single run ledger (tools/ci/run-ledger.ts) after a status file write. Never throws and never changes an exit
+ * code or a status file: appendRun throws off macOS, and any failure is one stderr line. The status files stay the source of truth.
+ */
+export function appendRunSafe(dir: string, row: Omit<RunRow, 'v' | 'event' | 'machine'>): void {
+  try {
+    appendRun(dir, { v: 1, event: 'end', machine: 'mac', ...row });
+  } catch (e) {
+    process.stderr.write(`run-ledger: append failed (${row.kind} ${row.runId}): ${e instanceof Error ? e.message : String(e)}\n`);
   }
 }
