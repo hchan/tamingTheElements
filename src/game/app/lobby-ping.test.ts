@@ -27,6 +27,10 @@ describe('pingBucket', () => {
   it('is empty for unknown', () => {
     expect(pingBucket(0)).toBe('');
   });
+  it('is empty for corrupt or negative hints', () => {
+    expect(pingBucket(Number.NaN)).toBe('');
+    expect(pingBucket(-5)).toBe('');
+  });
   it('switches at the boundaries', () => {
     expect(pingBucket(1)).toBe('Near');
     expect(pingBucket(PING_NEAR_MAX)).toBe('Near');

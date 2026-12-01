@@ -14,6 +14,6 @@ export function pingHintFromRtt(rttMs: number | undefined): number {
 }
 
 export function pingBucket(hint: number): '' | 'Near' | 'Fair' | 'Far' {
-  if (hint === 0) return '';
+  if (!(hint >= 1)) return '';
   return hint <= PING_NEAR_MAX ? 'Near' : hint <= PING_FAIR_MAX ? 'Fair' : 'Far';
 }
