@@ -16,7 +16,11 @@ import { readStatus, type Deps, type RunResult } from './nightly-e2e';
 export const WATCH_RETRY_MS = 60_000;
 /** Give up waiting this long after the run started (the 04:30 retry window of collect-and-fix covers the rest). */
 export const WATCH_MAX_MS = 14 * 3_600_000;
+/** Longest one `gpu:wait` may block (hours): a job still pending after this, or one the server reports lost, is collected once (recorded not-run). */
+export const MAX_RUN_H = 3;
 const UNREACHABLE = 94;
+const LOST = 93;
+const TIMED_OUT = 124;
 
 export interface WatchDeps extends Deps {
   pid: number;
@@ -62,9 +66,10 @@ export function watch(d: WatchDeps): number {
     const t0 = d.now().getTime();
     d.out(`nightly:watch: waiting for ${prev.rawId}\n`);
     for (;;) {
-      const r: RunResult = d.run('corepack', ['pnpm', 'gpu:wait', prev.rawId], d.repo, d.env);
+      const r: RunResult = d.run('corepack', ['pnpm', 'gpu:wait', prev.rawId], d.repo, d.env, MAX_RUN_H * 3_600_000);
       if (r.code !== UNREACHABLE) {
-        d.out(`nightly:watch: ${prev.rawId} ended (gpu:wait exit ${String(r.code)})\n`);
+        const why = r.code === TIMED_OUT ? `still pending after ${String(MAX_RUN_H)} h` : r.code === LOST ? 'lost' : 'ended';
+        d.out(`nightly:watch: ${prev.rawId} ${why} (gpu:wait exit ${String(r.code)}); collecting once\n`);
         break;
       }
       if (d.now().getTime() - t0 > WATCH_MAX_MS) {
@@ -95,9 +100,9 @@ export function main(argv: readonly string[], d: WatchDeps): number {
 
 if (process.argv[1]?.endsWith('nightly-watch.ts')) {
   const repo = resolve(import.meta.dirname, '../..');
-  const run = (cmd: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>): RunResult => {
-    const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
-    return { code: r.status ?? 1, stdout: r.stdout ?? '', stderr: '' };
+  const run = (cmd: string, args: readonly string[], cwd: string, env: Readonly<Record<string, string | undefined>>, timeoutMs?: number): RunResult => {
+    const r = spawnSync(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'], ...(timeoutMs ? { timeout: timeoutMs } : {}) });
+    return { code: r.status ?? ((r.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT' ? TIMED_OUT : 1), stdout: r.stdout ?? '', stderr: '' };
   };
   const common = run('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], repo, process.env).stdout.trim();
   const alive = (pid: number): boolean => {
