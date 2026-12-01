@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
-# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) without an end_turn/SubagentStop line, written within the last 6 hours (quiet is fine);
+# Target = $TTE_POOL_TARGET, else poolTarget(TTE_CPU_SLOTS) from tools/ci/pool-queue-depth.ts (slots + 5, default 2 slots -> 7, max 15; owner 2026-12-01, builders beyond slot capacity only queue). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) without an end_turn/SubagentStop line, written within the last 6 hours (quiet is fine);
 # planners and reviewers (non-builder agentType in the sibling .meta.json) are skipped.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
@@ -30,8 +30,15 @@ if [ -n "${TTE_AGENT_OUTPUT_ROOT:-}" ]; then root="$TTE_AGENT_OUTPUT_ROOT"; else
   done
 fi
 [ -n "$root" ] && [ -d "$root" ] || exit 0
-target="${TTE_POOL_TARGET:-15}"
-case "$target" in ''|*[!0-9]*) target=15;; esac
+target="${TTE_POOL_TARGET:-}"
+if [ -z "$target" ] || [ "$target" != "${target#*[!0-9]}" ]; then
+  target=7  # POOL_DEFAULT_TARGET (2 slots + 5); replaced by the helper below
+  hr="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+  if [ -n "$hr" ] && [ -x "$hr/node_modules/.bin/tsx" ]; then
+    tt=$(cd "$hr" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --target 2>/dev/null | head -n 1)
+    case "$tt" in ''|*[!0-9]*) ;; *) target="$tt";; esac
+  fi
+fi
 load="${TTE_POOL_LOAD1:-${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}}"
 load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac

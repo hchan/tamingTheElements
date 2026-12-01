@@ -1,14 +1,25 @@
 /**
  * cpu-slot queue depth for refill decisions: gates waiting for a slot (live `cpu-wait-<pid>` tickets) are invisible to load1.
- * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON) and `pnpm coord:show` (depthLine).
+ * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget) and `pnpm coord:show` (depthLine).
  */
 import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { queuePosition } from './cpu-slot';
+import { queuePosition, slotCount } from './cpu-slot';
 
 /** ESTIMATE, not a measurement (idea queue-depth-cap-measure: gate wait versus depth over a day is still owed). At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
 export const QUEUE_DEPTH_CAP = 4;
 export const QUEUE_DEPTH_MAX_LAUNCH = 1;
+
+/** Owner 2026-12-01 (token efficiency): the pool follows cpu-slot capacity. Builders beyond slots + POOL_BUFFER only queue (measured: 15 builders on 2 slots gave an 11-deep queue). */
+export const POOL_BUFFER = 5;
+export const POOL_HARD_MAX = 15;
+/** Fallback when the helper cannot run (default TTE_CPU_SLOTS 2 + POOL_BUFFER); the hook uses the same number. */
+export const POOL_DEFAULT_TARGET = 7;
+
+/** Pure: builders to keep alive. Slots 0 means cpu-slot passthrough (no slot limit), so the hard max applies. */
+export function poolTarget(slots: number): number {
+  return slots <= 0 ? POOL_HARD_MAX : Math.min(POOL_HARD_MAX, slots + POOL_BUFFER);
+}
 
 /** Live waiters under <lock root>; a missing dir is 0. Never throws. */
 export function queueDepth(root: string): number {
@@ -31,7 +42,9 @@ export function lockRoot(env: NodeJS.ProcessEnv = process.env): string {
   return join(resolve(g), 'tte-cpu-slots');
 }
 
-if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
+if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
+  process.stdout.write(`${String(poolTarget(slotCount(process.env)))}\n`);
+} else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
   const wi = process.argv.indexOf('--want');
   const want = wi > 0 ? Number(process.argv[wi + 1]) : 0;
   let depth = 0;

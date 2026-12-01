@@ -132,18 +132,18 @@ describe('stop-agent-pool hook', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output'), fresh('other', 'agent-b.output'), fresh('other', 'agent-c.output')]);
     expect(run(root, '{"session_id":"s1"}')).toBe(2);
   });
-  it('defaults the target to 15 and honours TTE_POOL_TARGET', () => {
-    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o'].map((x) => fresh('s1', `agent-${x}.output`));
+  it('defaults the target to slots + 5 (7) and honours TTE_POOL_TARGET', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((x) => fresh('s1', `agent-${x}.output`));
     const four = makeRoot(names.slice(0, 4));
     expect(run(four, '{"session_id":"s1"}')).toBe(2);
     expect(run(four, '{"session_id":"s1"}', { TTE_AGENT_POOL: '1', TTE_POOL_TARGET: '4' })).toBe(0);
     expect(run(makeRoot(names), '{"session_id":"s1"}')).toBe(0);
   });
-  it('falls back to 15 (not 10) when TTE_POOL_TARGET is not a number', () => {
+  it('falls back to the default target when TTE_POOL_TARGET is not a number', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
     const r = runFull(root, '{"session_id":"s1"}', { TTE_POOL_TARGET: 'abc' });
     expect(r.status).toBe(2);
-    expect(r.stderr).toContain('of 15');
+    expect(r.stderr).toContain('of 7');
   });
   it('never blocks when load1 >= 27 or battery < 10%', () => {
     const root = makeRoot([fresh('s1', 'agent-a.output')]);
@@ -289,7 +289,7 @@ describe('stop-agent-pool hook', () => {
     expect(low.stderr).toContain('launch at most 1');
     expect(low.stderr).toContain('5 GB free');
     const ok = runFull(root, input, { TTE_POOL_FAKE_FREE_GB: '500' });
-    expect(ok.stderr).toContain('Launch 14 builders');
+    expect(ok.stderr).toContain('Launch 6 builders');
     expect(ok.stderr).not.toContain('launch at most');
   });
   it('does not block under the disk emergency floor and says so', () => {
