@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 
 let dir: string;
@@ -64,5 +64,10 @@ describe('gate:fast PC offload', () => {
   });
   it('pcNotRunExit keeps 93/94/97 and maps anything else to 94', () => {
     expect([93, 94, 97, undefined, 1].map(pcNotRunExit)).toEqual([93, 94, 97, 94, 94]);
+  });
+
+  it('gate:fast uses its own cpu-unit lane, so it never waits behind e2e or pc-gate (cpu-short / cpu-full)', () => {
+    expect(UNIT_LANE).toBe('cpu-unit');
+    expect(readFileSync('tools/ci/gate-pc.ts', 'utf8')).toContain('realQueue(env, repo, UNIT_LANE)');
   });
 });

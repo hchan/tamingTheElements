@@ -18,7 +18,7 @@
     { "job": "img2img-512", "placement": "mac", "note": "MPS, one at a time, load below 10" },
     { "job": "visual", "placement": "mac", "note": "visual:* scripts" },
     { "job": "test:browser", "placement": "mac" },
-    { "job": "unit-gate", "placement": "pc-first", "fallback": "mac", "note": "the vitest part of gate:commit; PC cpu-short lane via gate-pc.ts runOnPc (gate:fast default when tte.remote is set); a red PC result is final, only exit 94/95 falls back; gate:commit itself and golden:record/replay:verify stay mac" },
+    { "job": "unit-gate", "placement": "pc-first", "fallback": "mac", "note": "the vitest part of gate:commit; PC cpu-short lane via gate-pc.ts runOnPc (gate:fast default when tte.remote is set); a red PC result is final; the Mac is used only when the PC or job server is unusable BEFORE submit, a submitted job that is not run (93/94/97, incl. the 60 min wait) exits with that code and no Mac run; gate:fast jobs use their own cpu-unit lane; gate:commit itself and golden:record/replay:verify stay mac" },
     { "job": "golden:record", "placement": "mac" },
     { "job": "replay:verify", "placement": "mac" },
     { "job": "docs:gen", "placement": "mac" },

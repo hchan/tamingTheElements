@@ -659,7 +659,15 @@ class RawJobs(Base):
     def test_version_caps(self):
         _, o, _ = self.call(["version"], b"")
         self.assertIn("raw-e2e", o["caps"])
+        self.assertIn("raw-lane-unit", o["caps"])
         self.assertGreater(o["raw_cap_mb"], 0)
+
+    def test_cpu_unit_lane_accepted_and_separate(self):
+        rc, o, _ = self.raw("u1", lane="cpu-unit")
+        self.assertEqual(rc, 0)
+        self.assertIn("cpu-unit", ctl.LANES)
+        self.assertIn("cpu-unit", ctl.CPU_GROUPS)
+        self.assertEqual(self.raw("u2", lane="cpu-bogus")[0], 2)
 
     def test_reconcile(self):
         _, o, _ = self.raw()

@@ -22,8 +22,8 @@ import argparse, contextlib, fcntl, hmac, json, os, re, secrets, shutil, signal,
 from datetime import datetime, timedelta
 
 PROTO = 1
-LANES = {"gpu": 1, "cpu-short": 1, "cpu-full": 1}
-CPU_GROUPS = ("cpu-short", "cpu-full")
+LANES = {"gpu": 1, "cpu-short": 1, "cpu-full": 1, "cpu-unit": 1}
+CPU_GROUPS = ("cpu-short", "cpu-full", "cpu-unit")  # cpu-unit: builder gate:fast jobs, own lane so they never queue behind e2e or pc-gate
 TEMP_HOLD_CPU = 80  # C: above this no new cpu-lane job starts
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,48}$")
 MIN_FREE_GB = 10
@@ -501,9 +501,9 @@ def offload_dir(jid):
 
 def cmd_submit_raw(args, stdin):
     """cpu lanes: the job dir arrives as a tar on stdin (after the token line), is extracted to <offload>/jobs/<id> and
-    queued as `ctl.py run-raw <id>` (pueue task) in cpu-short or cpu-full."""
-    if args.lane not in ("cpu-short", "cpu-full"):
-        raise Exit(2, "lane must be cpu-short or cpu-full")
+    queued as `ctl.py run-raw <id>` (pueue task) in cpu-short, cpu-full or cpu-unit."""
+    if args.lane not in ("cpu-short", "cpu-full", "cpu-unit"):
+        raise Exit(2, "lane must be cpu-short, cpu-full or cpu-unit")
     if not ID_RE.match(args.owner or "") or not ID_RE.match(args.id or ""):
         raise Exit(2, "bad owner or id")
     if not ID_RE.match("raw-" + args.id):
@@ -975,7 +975,7 @@ def main(argv=None, stdin=None):
         return 2 if e.code else 0
     try:
         if args.verb == "version":
-            emit({"caps": ["raw-e2e", "raw-priority"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
+            emit({"caps": ["raw-e2e", "raw-priority", "raw-lane-unit"], "raw_cap_mb": RAW_CAP // (1024 * 1024)})
             return 0
         if args.verb == "init":
             return cmd_init(args)

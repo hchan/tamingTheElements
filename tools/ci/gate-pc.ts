@@ -17,6 +17,8 @@ import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
 
 type Env = Readonly<Record<string, string | undefined>>;
+/** gate:fast jobs use their own lane (server cap raw-lane-unit; older servers get cpu-short) so e2e or pc-gate in cpu-short/cpu-full never holds them. */
+export const UNIT_LANE = 'cpu-unit' as const;
 export const PC_WAIT_MS = 60 * 60_000;
 /** Gap between PC status polls: one ssh at a time, none before this has elapsed (was a tight loop, about 3 ssh/s). */
 export const PC_POLL_MS = 10_000;
@@ -144,7 +146,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
 export function realPcDeps(repo: string, env: Env = process.env): PcDeps {
   const sha = spawnSync('git', ['rev-parse', 'HEAD'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   return {
-    queue: realQueue(env, repo), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
+    queue: realQueue(env, repo, UNIT_LANE), prepare: realPrepare(repo), sha, dir: join(repo, '.scratch'), newId: () => newId('unit'),
     out: (s) => process.stdout.write(redact(s)),
     beforeWait: () => { releaseCpuSlotFromEnv(env); },
     onPcUsable: () => { releaseCpuSlotFromEnv(env); },

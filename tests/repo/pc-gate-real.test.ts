@@ -100,6 +100,14 @@ describe('realQueue', () => {
     expect(h.queueClient).toHaveBeenCalledTimes(1);
   });
 
+  it('a unit-lane queue submits to cpu-unit, never cpu-short', async () => {
+    const c = fakeClient();
+    h.alias.mockReturnValue('pc');
+    h.queueClient.mockReturnValue(c);
+    await realQueue({}, '/r', 'cpu-unit').submit('id', '/d');
+    expect(c.submitRaw).toHaveBeenCalledWith('cpu-unit', 'id', '/d', undefined);
+  });
+
   it('poll returns the exit code and undefined after the timeout', async () => {
     vi.useFakeTimers();
     const c = fakeClient();
