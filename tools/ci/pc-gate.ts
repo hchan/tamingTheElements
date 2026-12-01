@@ -22,7 +22,7 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { priorityFor } from './pc-priority';
-import { behindMainNote, EMPTY_STATUS, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
@@ -34,7 +34,7 @@ type Env = Readonly<Record<string, string | undefined>>;
 export { SUMMARY_FETCH, GATE_LOGS_FETCH, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, realPrepare, realQueue, type GateQueue };
 const LOCK = 'pc-gate-tick';
 /** Tick lease: a tick is short; the hard deadline frees a hung one, and heartbeatMs is a third of it because a tick does not heartbeat. */
-export const TICK_LEASE_TTL_MS = 30 * 60_000;
+export const TICK_LEASE_TTL_MS = 10 * 60_000;
 
 export type StoredStatus = PcGateStatus & {
   rawId: string | null; jobId: string | null; updatedAt: string;
@@ -339,8 +339,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           break;
         }
       } else if (dec.action === 'cancel-stale') {
-        if (dec.superseded === true && s.rawId) {
-          // Never cancel a job that is executing or already finished: collect a finished one, leave a running one to its 60 min limit.
+        if (s.rawId) {
+          // Never cancel a job that is executing or already finished: collect a finished one, leave a running one alone until RUNNING_CANCEL_MS after submit.
           let rc: number | undefined;
           let isQueued = false;
           try {
@@ -356,8 +356,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
             o = { force: false };
             continue;
           }
-          if (!isQueued) {
-            d.out('pc-gate: pending job is not main but already executing: left to finish\n');
+          if (!mayCancelPending(isQueued, d.now().getTime() - (s.pendingSince ?? 0))) {
+            d.out(`pc-gate: pending job is already executing: left to finish (cancelled only past ${String(RUNNING_CANCEL_MS / 60_000)} min)\n`);
             break;
           }
         }
@@ -471,7 +471,7 @@ function realDeps(): Deps {
     fallback: (e) => { logFallback(process.env, e); },
     rerun: (sha) => realRerun(repo, sha),
     out: (s) => {
-      const t = redact(s);
+      const t = redact(s).replace(/^pc-gate:/gm, `${new Date().toISOString()} pc-gate:`);
       process.stdout.write(t);
       appendFileSync(log, t);
     },
