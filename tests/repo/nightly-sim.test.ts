@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { gateRedProblems, guardRemote, runScenario, schedule, setup, simRoot, SIM_MARKER } from '../../tools/ci/nightly-sim';
+import { gateRedProblems, pcNoteProblems, guardRemote, runScenario, schedule, setup, simRoot, SIM_MARKER } from '../../tools/ci/nightly-sim';
 
 const g = (cwd: string, ...a: string[]): string => {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
@@ -92,7 +92,7 @@ describe('nightly-sim', () => {
     expect(rep.remoteAfter).toBe(rep.remoteBefore);
     expect(rep.stages.map((s) => `${s.stage}:${s.verdict}`)).toEqual(['precheck:held', 'push:held', 'diagnose:held', 'fix:held']);
     expect(g(clone, 'show', '--stat', '--format=', 'HEAD')).toContain('tests/sim-injected-gate-red.mjs');
-    const ps = JSON.parse(readFileSync(join(clone, '.git', 'tte-gate', 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; blockers: string[]; gateTail: string[] };
+    const ps = JSON.parse(readFileSync(join(clone, '.git', 'tte-gate', 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; pcGate?: unknown; blockers: string[]; gateTail: string[] };
     expect(ps.pushed).toBe(false);
     expect(ps.blockers).toContain('gate:commit failed on the tested commit');
     expect(ps.gateTail.join('\n')).toContain('sim-injected-gate-red.mjs');
@@ -100,6 +100,8 @@ describe('nightly-sim', () => {
     const dx = rep.stages.find((s) => s.stage === 'diagnose')?.evidence ?? '';
     expect(dx).toContain('needsFix true');
     expect(dx).toMatch(/gate lines [1-9]/);
+    expect(dx).toMatch(/pc note lines [1-9]/);
+    expect(ps).toMatchObject({ pcGate: { label: 'agree-red', freeze: { on: true } } });
     expect(rep.stages.find((s) => s.stage === 'fix')?.evidence).toContain('dry-run exit 0');
   });
 
@@ -109,6 +111,11 @@ describe('nightly-sim', () => {
     expect(gateRedProblems({ blockers: [], gateTail: [] }, dir2)).toHaveLength(3);
     writeFileSync(join(dir2, 'nightly-push-gate.log'), 'x');
     expect(gateRedProblems({ blockers: ['gate:commit failed on the tested commit'], gateTail: ['l'] }, dir2)).toEqual([]);
+  });
+
+  it('pc gate note problems are reported when the push status lacks the agree-red note, freeze or failing item', () => {
+    expect(pcNoteProblems(undefined)).toHaveLength(3);
+    expect(pcNoteProblems({ pcGate: { label: 'agree-red', freeze: { on: true }, failing: ['sim-injected-gate-red'] } })).toEqual([]);
   });
 
   it('schedule prints three expressions and no URL', () => {

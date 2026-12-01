@@ -125,6 +125,21 @@ export function gateRedProblems(ps: { blockers?: readonly string[]; gateTail?: r
   return out;
 }
 
+/** gate-red seeds a frozen PC-red verdict for the tested sha; expected: the push status carries label agree-red with freeze on (read-only note, nothing blocked by it). */
+export function seedPcGate(statusDir: string, sha: string, at: string): void {
+  writeFileSync(join(statusDir, 'pc-gate-status.json'), `${JSON.stringify({ state: 'red', sha, updatedAt: at, failed: ['sim-injected-gate-red'], freeze: { on: true, reason: 'sim freeze' } })}\n`);
+}
+
+/** Problems with the push status pc gate note (empty when it names agree-red, the frozen gate and the failing item). */
+export function pcNoteProblems(ps: { pcGate?: { label?: string; freeze?: { on?: boolean }; failing?: readonly string[] } } | undefined): string[] {
+  const n = ps?.pcGate;
+  const out: string[] = [];
+  if (n?.label !== 'agree-red') out.push(`pc gate label ${n?.label ?? 'missing'}, expected agree-red`);
+  if (n?.freeze?.on !== true) out.push('pc gate freeze not reported');
+  if (!(n?.failing ?? []).includes('sim-injected-gate-red')) out.push('pc gate failing item missing');
+  return out;
+}
+
 interface Ctx { readonly clone: string; readonly statusDir: string; readonly env: Record<string, string>; readonly sim: Date; readonly pushes: string[][]; readonly stubbed: string[] }
 
 function simDeps(c: Ctx, repoRoot: string, out: string[]): FixDeps {
@@ -163,6 +178,7 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
   const remoteBefore = head();
   mkdirSync(statusDir, { recursive: true });
   writeFileSync(join(statusDir, 'nightly-status.json'), `${JSON.stringify(simStatus(scenario, sha, sim.toISOString()), null, 2)}\n`);
+  if (scenario === 'gate-red') seedPcGate(statusDir, sha, sim.toISOString());
   const simEnv: Record<string, string> = { ...Object.fromEntries(Object.entries(env).filter(([k, v]) => v !== undefined && !/^(GIT_.*|CI|TTE_E2E_LOCAL|TTE_ALLOW_MAC_E2E)$/.test(k)) as [string, string][]) };
   const c: Ctx = { clone, statusDir, env: simEnv, sim, pushes: [], stubbed: [] };
   const log: string[] = [];
@@ -185,7 +201,7 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
     else recordEarlyExit(d, sha, 'sim: new red, no clean run to push', '1970-01-01T00:00:00.000Z');
     const ps = readPushStatus(statusDir);
     const advanced = head() === sha;
-    const problems = scenario === 'gate-red' ? gateRedProblems(ps, statusDir) : [];
+    const problems = scenario === 'gate-red' ? [...gateRedProblems(ps, statusDir), ...pcNoteProblems(ps)] : [];
     const ok = scenario === 'clean' ? advanced && ps?.pushed === true : !advanced && ps?.pushed === false && problems.length === 0;
     return { stage: 'push', verdict: ok ? 'held' : 'broke', evidence: `route ${route}; exit ${String(code)}; remote head ${remoteBefore.slice(0, 7)} -> ${head().slice(0, 7)}; pushes ${String(c.pushes.length)}; reason: ${ps?.reason ?? 'none'}${problems.length ? `; PROBLEMS: ${problems.join(', ')}` : ''}` };
   });
@@ -197,8 +213,9 @@ export function runScenario(root: string, scenario: Scenario, repoRoot: string, 
     const dx = diagnose({ now: morning, ...(push ? { push } : {}), mainAhead: Number(git(clone, 'rev-list', '--count', 'origin/main..main').out) > 0, logPath: 'sim' });
     const want20 = scenario !== 'clean';
     const gateLines = dx.brief.split('\n').filter((l) => l.trim().startsWith('gate: ')).length;
-    const okGate = scenario !== 'gate-red' || gateLines > 0;
-    return { stage: 'diagnose', verdict: dx.needsFix === want20 && okGate ? 'held' : 'broke', evidence: `gate lines ${String(gateLines)}; ` + `needsFix ${String(dx.needsFix)} (exit ${dx.needsFix ? '20' : '0'}); expected ${want20 ? '20' : '0'}; cause: ${dx.cause || 'none'}` };
+    const pcLines = dx.brief.split('\n').filter((l) => l.includes('pc gate note: agree-red')).length;
+    const okGate = scenario !== 'gate-red' || (gateLines > 0 && pcLines > 0);
+    return { stage: 'diagnose', verdict: dx.needsFix === want20 && okGate ? 'held' : 'broke', evidence: `gate lines ${String(gateLines)}; pc note lines ${String(pcLines)}; ` + `needsFix ${String(dx.needsFix)} (exit ${dx.needsFix ? '20' : '0'}); expected ${want20 ? '20' : '0'}; cause: ${dx.cause || 'none'}` };
   });
   attempt('fix', () => {
     const n0 = log.length;
