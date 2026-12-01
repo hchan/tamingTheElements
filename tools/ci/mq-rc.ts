@@ -68,6 +68,7 @@ export const MQ_ADD_NO_COMMITS = 69;
 export const MQ_ADD_LINT = 70;
 export const MQ_ADD_NOTE_ONLY = 71;
 export const MQ_ADD_DUPLICATE = 72;
+export const MQ_ADD_SLUG_MISMATCH = 73;
 
 export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
   { code: MQ_ADD_USAGE, name: 'MQ_ADD_USAGE' },
@@ -79,6 +80,7 @@ export const MQ_ADD_CODES: readonly { code: number; name: string }[] = [
   { code: MQ_ADD_LINT, name: 'MQ_ADD_LINT' },
   { code: MQ_ADD_NOTE_ONLY, name: 'MQ_ADD_NOTE_ONLY' },
   { code: MQ_ADD_DUPLICATE, name: 'MQ_ADD_DUPLICATE' },
+  { code: MQ_ADD_SLUG_MISMATCH, name: 'MQ_ADD_SLUG_MISMATCH' },
 ];
 
 /**
