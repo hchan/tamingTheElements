@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import { DEFAULT_SALVAGE_DAYS, expireSalvage } from './worktree-salvage-expire';
 import {
   DEFAULT_MIN_AGE_MIN, LARGE_UNTRACKED_BYTES, MB, classify, firstReflogEntryMs, harvestIdeas, lastReflogEntryMs, orphanRemovable,
@@ -188,7 +188,7 @@ function gather(e: WorktreeEntry, env: PruneEnv, opt: PruneOptions, ctx: { snaps
   const sizes = untrackedSizes(e.path, st.untracked);
   const subject = (tryGit(['log', '-1', '--format=%s', branch], env.repo) ?? '').trim();
   const facts: PruneFacts = {
-    path: e.path, branch: e.branch, detached: e.detached, locked: e.locked, lockPidAlive: e.locked && pidAlive(e.lockReason),
+    path: e.path, protectPath: relative(env.repo, e.path), branch: e.branch, detached: e.detached, locked: e.locked, lockPidAlive: e.locked && pidAlive(e.lockReason),
     merged, ahead, zeroCommit: merged && reflogHasNoCommits(reflog),
     subjectOnMain: !merged && subject !== '' && ctx.mainSubjects.has(subject),
     trackedEdits: st.tracked.length, untracked: st.untracked.length, largeUntracked: sizes.large.length,

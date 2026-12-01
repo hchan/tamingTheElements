@@ -32,6 +32,8 @@ export interface PruneFacts {
   reflogMs: number | null;
   /** Epoch ms of the FIRST HEAD reflog entry (worktree creation); null = unknown. */
   createdMs?: number | null;
+  /** Path used for the protected-name match: relative to the main checkout, so an ancestor dir named like a protected one (a nested nightly-wt) does not protect every worktree. Defaults to `path`. */
+  protectPath?: string;
   /** A file outside node_modules/.git changed within the min-age window. */
   recentFile: boolean;
   /** A file changed within LOCK_FRESH_MIN minutes. */
@@ -62,7 +64,7 @@ const v = (cls: PruneClass, action: 'remove' | 'keep', reason: string, o: Partia
 export function classify(f: PruneFacts, nowMs: number, minAgeMin: number, salvageTracked: boolean): Verdict {
   if (f.underClaudetmp) return v('P', 'keep', 'claudetmp');
   if (f.detached || f.branch === null) return v('P', 'keep', 'detached');
-  if (f.branch === 'main' || PROTECTED_RE.test(f.path)) return v('P', 'keep', 'protected');
+  if (f.branch === 'main' || PROTECTED_RE.test(f.protectPath ?? f.path)) return v('P', 'keep', 'protected');
   if (f.busy) return v('A', 'keep', 'busy');
   const ageMs = f.reflogMs === null ? Infinity : nowMs - f.reflogMs;
   if (ageMs < minAgeMin * 60_000) return v('A', 'keep', 'recent-reflog');

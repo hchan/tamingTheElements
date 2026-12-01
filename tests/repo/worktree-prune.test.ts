@@ -196,6 +196,26 @@ describe('worktree-prune fixtures', () => {
     go({ apply: true, max: 1 });
     expect([existsSync(a), existsSync(b)].filter(Boolean)).toHaveLength(1);
   });
+
+  it('prunes fixtures when the main checkout itself sits under a dir named nightly-wt', () => {
+    const outer = join(root, `nightly-wt-${String(n)}`);
+    repo = join(outer, 'main');
+    mkdirSync(repo, { recursive: true });
+    g(repo, 'init', '-q', '-b', 'main');
+    writeFileSync(join(repo, 'a.txt'), 'one\n');
+    g(repo, 'add', '.');
+    g(repo, 'commit', '-q', '-m', 'init');
+    const p = wt('nest');
+    go({ apply: true });
+    expect(existsSync(p)).toBe(false);
+  });
+
+  it('still protects a worktree whose own path is nightly-wt', () => {
+    const p = wt('nightly-wt', { dir: join(repo, '.scratch') });
+    go({ apply: true });
+    expect(existsSync(p)).toBe(true);
+    expect(lines.some((l) => l.includes('protected'))).toBe(true);
+  });
 });
 
 describe('young worktrees and orphan dirs', () => {

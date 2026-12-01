@@ -160,7 +160,8 @@ fi
 echo "disk: ${avail}G free, ${nwt} worktrees, mode=$MODE"
 
 protected() {  # refuse anything on the never-touch list
-  case "$1" in *nightly-wt*|*hero-sd/hf*|*audio/weights*|*audio/.venv*|*sdvenv*) return 0;; esac
+  # Match the path below $REPO: an ancestor dir named nightly-wt (the nightly precheck runs from one) must not protect everything.
+  case "${1#"$REPO"/}" in *nightly-wt*|*hero-sd/hf*|*audio/weights*|*audio/.venv*|*sdvenv*) return 0;; esac
   return 1
 }
 rmpath() { protected "$1" && { echo "skip protected: $1"; return; }; act "rm -rf $1 ($(du -sh "$1" 2>/dev/null | cut -f1))" rm -rf "$1"; }
