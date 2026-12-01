@@ -89,6 +89,16 @@ function card(c: AbilityCard, extraClass: string): HTMLElement {
   const cd = el('p', 'guideCooldown');
   cd.append(el('span', 'guideLabel', 'Cooldown '), document.createTextNode(c.cooldown));
   li.append(cd, el('p', 'guideEffect', c.effect));
+  if (c.variants !== undefined && c.variants.length > 0) {
+    const ul = el('ul', 'guideVariants');
+    for (const v of c.variants) {
+      const row = el('li', 'guideVariant');
+      row.dataset.element = v.element;
+      row.append(el('strong', 'guideVariantName', v.name), document.createTextNode(`: ${v.effect}`));
+      ul.append(row);
+    }
+    li.append(ul);
+  }
   return li;
 }
 

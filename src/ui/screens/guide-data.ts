@@ -3,6 +3,8 @@ import {
   METER_BAR,
   TAG_COOLDOWN_TICKS,
   TRAP_COOLDOWN_TICKS,
+  TRAP_DESCRIPTIONS,
+  TRAP_NAMES,
   WEATHER_ELEMENTS,
   WEATHER_TICKS,
   computeDamage,
@@ -66,7 +68,27 @@ export interface AbilityCard {
   readonly effect: string;
   /** Icon key (see guide-icons). */
   readonly icon: string;
+  /** Per-element variants of the ability (the Trap card lists what each element plants). */
+  readonly variants?: readonly AbilityVariant[];
 }
+
+export interface AbilityVariant {
+  readonly element: Element;
+  readonly name: string;
+  readonly effect: string;
+}
+
+/** What each element plants with Trap, in element order (fire, water, earth, air: the `TrapKind` order), from the data tables. */
+export function trapVariants(): readonly AbilityVariant[] {
+  const out: AbilityVariant[] = [];
+  TRAP_ELEMENTS.forEach((element, i) => {
+    out.push({ element, name: TRAP_NAMES[i + 1] ?? '', effect: TRAP_DESCRIPTIONS[i + 1] ?? '' });
+  });
+  return out;
+}
+
+/** Element of `TrapKind` 1..4. */
+const TRAP_ELEMENTS: readonly Element[] = ['fire', 'water', 'earth', 'air'];
 
 const keyOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' / ') || 'unbound';
 
@@ -112,6 +134,7 @@ export function commonAbilities(b: Bindings): readonly AbilityCard[] {
       cooldown: secs(TRAP_COOLDOWN_TICKS),
       effect: COMMON_EFFECT.trap,
       icon: 'trap',
+      variants: trapVariants(),
     },
     {
       id: 'cleanse',
