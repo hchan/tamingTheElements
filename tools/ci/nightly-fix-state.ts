@@ -100,7 +100,7 @@ export function acquireLock(d: FixDeps): boolean {
   };
   try {
     if (existsSync(p)) {
-      const dead = lockDead({ startedMs: statSync(p).mtimeMs, nowMs: d.now().getTime(), pid: parseLockPid(readFileSync(p, 'utf8')) });
+      const dead = lockDead({ startedMs: statSync(p).mtimeMs, nowMs: d.now().getTime(), pid: parseLockPid(readFileSync(p, 'utf8')), localOffsetMin: d.localOffsetMin?.() ?? 0 });
       if (!dead) return false;
       log(`nightly-fix lock: reclaimed a dead lock file (${readFileSync(p, 'utf8').replace(/\s+/g, ' ').trim()})`);
       rmSync(p, { force: true });

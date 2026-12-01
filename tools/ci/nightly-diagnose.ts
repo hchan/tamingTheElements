@@ -30,8 +30,8 @@ export const PUSH_SLOT_HOUR = 2;
 /** A fix-loop lock older than the fix loop's own stale limit (LOCK_STALE_MS, 12 h, as acquireLock) is stale and no longer suppresses the alarm. */
 export const LOCK_MAX_AGE_MS = LOCK_STALE_MS;
 /** Held = the lock exists and is not dead: holder pid gone, past 07:00 plus margin, or older than LOCK_MAX_AGE_MS all count as dead (nightly-lock.ts). */
-export const lockHeld = (mtimeMs: number | undefined, nowMs: number, pid?: number, isAlive?: (pid: number) => boolean): boolean =>
-  mtimeMs !== undefined && !lockDead({ startedMs: mtimeMs, nowMs, pid, isAlive });
+export const lockHeld = (mtimeMs: number | undefined, nowMs: number, pid?: number, isAlive?: (pid: number) => boolean, localOffsetMin = 0): boolean =>
+  mtimeMs !== undefined && !lockDead({ startedMs: mtimeMs, nowMs, pid, isAlive, localOffsetMin });
 
 export interface ResultLite {
   readonly file?: string;
@@ -207,15 +207,16 @@ export function main(argv: readonly string[]): number {
   const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
   const lock = lockFacts(join(dir, 'nightly-fix.lock'));
   const head = git(['rev-parse', 'main']) ?? '';
+  const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));
   const d = diagnose({
     now: new Date(),
-    localOffsetMin: offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date())),
+    localOffsetMin: off,
     pcGate: pcGateNote(dir, head, 'unknown', (a, b) => git(['merge-base', '--is-ancestor', a, b]) !== undefined),
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
     ...(moved ? { originMovedAt: moved } : {}),
     mainAhead: Number(count ?? '0') > 0,
-    lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid),
+    lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid, undefined, off),
     marker: readJson<{ night?: string }>(markerPath)?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
   });
