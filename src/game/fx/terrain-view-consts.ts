@@ -68,6 +68,8 @@ export interface TerrainState {
   readonly chips: readonly { x: number; y: number; w: number; h: number; alpha: number; slot: number }[];
   /** The world rect of the camera's view the chips were kept inside this frame, and the drawn fighters' boxes (padded) they dodge. */
   readonly view: { x: number; y: number; w: number; h: number };
+  /** The Phaser noise backdrop (stage-noise): whether the object exists, is shown and its alpha. */
+  readonly noise: { readonly made: boolean; readonly visible: boolean; readonly alpha: number };
   readonly bodies: readonly { x: number; y: number; w: number; h: number }[];
 }
 
