@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -19,3 +19,8 @@ Next: rerun just these specs alone through the router; if they pass alone, raise
 - Not touched: status-ring 7.4 m, ambient-weather 7.1 m, roster24-shot 6.6 m (slow but within their budgets).
 
 - OPEN slice: rerun arcade-floor-contrast-shots, stage-hazards, cc-fx-shot and cc-fx through the router once the PC is up (not verified in a browser), then idea:move to done.
+
+## Verification (2026-11-30, long gate, no @smoke)
+
+- Fix already on main (test.setTimeout(180_000) in the 8 spec files). Reran arcade-floor-contrast-shots, stage-hazards, cc-fx-shot, cc-fx via the router: "e2e ran on: PC (job 20261201-024347-short-c5bd09, short lane) -> exit 0", ran sha 374d747 (router line), 26 passed, 0 failed, 10m23s.
+- Durations: stage-hazards fire/water/earth 1.1 m / 1.3 m / 1.1 m (over the old 60 s, pass under 180 s), air 30.3 s; arcade-floor-contrast fire 20.9 s, air 30.1 s; cc-fx-shot rise tilt 20.4 s; cc-fx Classic Tornado 34.4 s.
