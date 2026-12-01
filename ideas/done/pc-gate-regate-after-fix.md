@@ -6,7 +6,7 @@ sim: no
 ---
 # Re-gate at once after a fix merges on a red gate
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 9 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 9 of the PC-to-Mac plan.
 
 ## Goal
 With an open red in the ledger and main moved past the red sha, `decide()` returns 'run' now at high priority, ignoring the hourly gap and the unchanged-sha skip. The first green at a sha descending from the red sha sets `resolvedBy` and emits GREEN naming the red runId.

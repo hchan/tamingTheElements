@@ -6,7 +6,7 @@ sim: no
 ---
 # PcRun record: one pure shape for every PC result
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 1 of the PC-to-Mac plan (`.scratch/pc-to-mac-comms-plan.md`).
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 1 of the PC-to-Mac plan (`.scratch/pc-to-mac-comms-plan.md`).
 
 ## Goal
 Add a pure module that turns a PC result into one `PcRun` record: `{runId (job id), kind gate|gate-fast|e2e-nightly|e2e-short, sha, lastGreenSha, suspect {from,to,count}, machine 'pc', verdict, code, failing[] file:line (max 10), logPath (tte-gate-relative), stage, next 'fix'|'resubmit'|'report'|'none', finishedAt, seenAt?, briefSlug?, resolvedBy?}`. The Mac builds it at collect from the gate-summary.json the PC job already writes (no PC-side change, no new fetch); e2e records come from results.json via the e2e-result-contract classify. Exports `fromGate(StoredStatus)` and `fromNightly(NightlyStatus)`.
