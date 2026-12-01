@@ -13,13 +13,14 @@ import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { steppedClock } from './pusher';
 import { join } from 'node:path';
 import { readStatus } from './nightly-e2e';
+import { LEDGER_FILE } from './pc-run-ledger';
 import { readFixStatus, realDeps } from './nightly-fix';
 import { statusUsable } from './nightly-fix-logic';
 import type { FixDeps, FixRun } from './nightly-fix-types';
 import { GIT_REDIRECT_ENV, NIGHTLY_WT_REL, nightVerdict, pushCleanNight, pushLastGreen, pushRoute, pushStatusPath, readPushStatus, type PushStatus } from './nightly-push';
 
 export const DRY_DIR_REL = join('.scratch', 'nightly-push-dry');
-const COPIED = ['nightly-status.json', 'nightly-history.jsonl', 'nightly-precheck.json', 'nightly-fix-status.json', 'pc-gate-status.json', 'nightly-case-a-rerun.json'];
+const COPIED = ['nightly-status.json', 'nightly-history.jsonl', 'nightly-precheck.json', 'nightly-fix-status.json', 'pc-gate-status.json', 'nightly-case-a-rerun.json', LEDGER_FILE];
 
 /** The only push argv the dry run may build: `git push --dry-run ...`. Throws on anything else (no leading option, no -n, no --no-dry-run, no second --dry-run). */
 export function dryPushArgs(args: readonly string[]): string[] {
