@@ -1,11 +1,13 @@
-/** Pure decision logic for the ~30 min PC gate (plan S10). No IO, no clock reads: `now` is passed in (local time). */
+/** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most hourly). No IO, no clock reads: `now` is passed in (local time). */
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
 /** A pending job whose sha is no longer main is superseded (cancelled, fresh run on main) once this old. */
 export const SUPERSEDE_PENDING_MS = 30 * 60_000;
+/** Minimum gap between two gate:commit submissions (a red, not-run or unreachable state bypasses it). */
+export const GATE_MIN_GAP_MS = 60 * 60_000;
 export const AGED_FREEZE_REASON = 'red longer than 90 min';
-/** Ticks run every 30 min; two missed ticks outside the night window count as stale. */
+/** Ticks run every 300 s via launchd; no tick for 60 min outside the night window counts as stale. */
 export const TICK_STALE_MS = 2 * 30 * 60_000;
 export const RED_FREEZE_MS = 90 * 60_000;
 export const FREEZE_FAILING_FILES = 3;
@@ -29,6 +31,8 @@ export type PcGateStatus = {
   unreachableSince?: number | null;
   /** Id of the job whose cancel failed; its fate is unknown. */
   unreachableJob?: string | null;
+  /** Epoch ms of the last submission (set by `submitted`); drives GATE_MIN_GAP_MS. */
+  lastSubmitAt?: number | null;
   freeze: { on: boolean; reason: string };
 };
 export type NightlyState = 'pending' | 'idle';
@@ -96,6 +100,8 @@ export function decide(i: DecideInput): Decision {
   if (inNightlyWindow(i.now)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
   if (i.nightly === 'pending') return { action: 'skip', reason: 'nightly run pending' };
   if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
+  const gapBypass = status.state === 'red' || status.state === 'not-run' || status.state === 'unreachable';
+  if (!gapBypass && status.lastSubmitAt != null && nowMs - status.lastSubmitAt < GATE_MIN_GAP_MS) return { action: 'skip', reason: `last gate ran under ${GATE_MIN_GAP_MS / 60_000} min ago` };
   const risk = i.changedPaths ? classify(i.changedPaths).risk : undefined;
   return { action: 'run', reason: status.state === 'not-run' ? 'retry after not-run' : status.state === 'unreachable' ? 'retry after unreachable' : 'new main sha', ...(risk ? { risk } : {}) };
 }
@@ -147,7 +153,7 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
 export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateStatus {
   // A time-aged freeze belongs to an older sha: lift it while a fresh run on a newer sha is in flight; its verdict re-evaluates it.
   const lift = prev.freeze.on && prev.freeze.reason === AGED_FREEZE_REASON && prev.sha !== sha;
-  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), ...(lift ? { freeze: { on: false, reason: '' } } : {}) };
+  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), lastSubmitAt: now.getTime(), ...(lift ? { freeze: { on: false, reason: '' } } : {}) };
 }
 
 /** A stale pending job was cancelled: record not-run (no verdict). */
@@ -210,7 +216,7 @@ export type HourlyInput = {
   hourly: HourlyStatus;
   /** True when a hourly job id is recorded and not yet collected. */
   inFlight: boolean;
-  /** The 30 min gate:commit job is pending (do not pile a second job on the lane). */
+  /** The gate:commit job is pending (do not pile a second job on the lane). */
   mainPending: boolean;
   nightly: NightlyState;
   optIn: boolean;

@@ -1,6 +1,6 @@
 /**
  * PC periodic gate, IO shell (always-5 S11). Pure decisions live in pc-gate-logic.ts.
- *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due;
+ *   tick            collect a finished job, cancel a stale one, then submit `gate:commit` on local main when due (new sha, at most hourly unless red/not-run/unreachable);
  *                   also an hourly `gate:fast` (hourlyDecide: at most one per 55 min), recorded in status.hourly
  *   status          print the recorded status (always exit 0)
  *   submit --force  submit now, ignoring the window and the "sha already tested" rule (a pending job is never doubled)

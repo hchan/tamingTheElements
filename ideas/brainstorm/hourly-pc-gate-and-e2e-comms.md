@@ -19,7 +19,7 @@ Parent of the slices below (plan: coordinator scratch, 2026-11-30).
 3. The hourly `gate:fast` job and its test are deleted (pc-gate-retire-hourly-fast). Note: merge:queue refuses diffs that delete tests, so the commit needs the explicit deleted-tests acknowledgement.
 
 ## Slices and order
-Wave A (parallel): [pc-gate-hourly-cadence](pc-gate-hourly-cadence.md), [e2e-result-contract](e2e-result-contract.md), [docs-cadence-table-optimistic-ci](docs-cadence-table-optimistic-ci.md), [check-builder-pc-only](check-builder-pc-only.md).
+Wave A (parallel): [pc-gate-hourly-cadence](../done/pc-gate-hourly-cadence.md), [e2e-result-contract](e2e-result-contract.md), [docs-cadence-table-optimistic-ci](docs-cadence-table-optimistic-ci.md), [check-builder-pc-only](check-builder-pc-only.md).
 
 Wave B: [pc-gate-freeze-first-red](pc-gate-freeze-first-red.md) then [pc-gate-retire-hourly-fast](pc-gate-retire-hourly-fast.md) (both after pc-gate-hourly-cadence, serial: same file); [e2e-router-writes-result](e2e-router-writes-result.md), [e2e-exit-table-doc-test](e2e-exit-table-doc-test.md), [builder-result-e2e-json](builder-result-e2e-json.md) (after e2e-result-contract).
 
