@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LOCK_STALE_MS, lockIsStale, withClaimLock } from '../../tools/ci/pool-claim-lock';
+import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, LOCK_STALE_MS, lockIsStale, withClaimLock } from '../../tools/ci/pool-claim-lock';
 import { retryDelayMs } from '../../tools/ci/pool-claim-wait';
 import { EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
 
@@ -46,6 +46,17 @@ describe('claim exclusive lock', () => {
       expect(withClaimLock(root, () => 'ok')).toBe('ok');
       expect(existsSync(join(root, 'claims.lock'))).toBe(false);
     } finally { rmSync(base, { recursive: true, force: true }); }
+  });
+  it('a busy live lock throws ClaimLockBusyError (named exit code 20), not a bare Error', () => {
+    mkdirSync(scratch, { recursive: true });
+    const root = mkdtempSync(join(scratch, 'busy-'));
+    try {
+      mkdirSync(join(root, 'claims.lock'));
+      writeFileSync(join(root, 'claims.lock', 'pid'), String(process.pid));
+      expect(() => withClaimLock(root, () => 'x', 60)).toThrow(ClaimLockBusyError);
+      expect(EXIT_CLAIM_LOCK_BUSY).toBe(20);
+      expect(existsSync(join(root, 'claims.lock'))).toBe(true);
+    } finally { rmSync(root, { recursive: true, force: true }); }
   });
   it('retryDelayMs adds jitter only when given', () => {
     expect(retryDelayMs('retry in 2 min', 700)).toBe(120_700);
