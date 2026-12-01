@@ -157,6 +157,22 @@ export function releaseClaims(root: string, slug: string): number {
   return n;
 }
 
+/** Drops claims whose slug already merged to main (`isMerged`), so they stop holding shared files or the sim slot. Returns the slugs released. */
+export function releaseMergedClaims(root: string, isMerged: (slug: string) => boolean, now: number = Date.now()): string[] {
+  const out: string[] = [];
+  for (const slug of new Set([...readClaims(root, now).values()].map((c) => c.slug))) {
+    if (isMerged(slug)) { releaseClaims(root, slug); out.push(slug); }
+  }
+  return out;
+}
+
+/** True when main has a `Merge ... (<slug>)` commit. */
+export function mergedOnMain(slug: string, gitFn: Git): boolean {
+  try {
+    return gitFn(['log', '--format=%s', '-50', '--fixed-strings', `--grep=(${slug})`, 'main']).split('\n').some((l) => /\bMerge /.test(l) && l.trimEnd().endsWith(`(${slug})`));
+  } catch { return false; } // no main branch (fresh repo): nothing merged
+}
+
 /** Front matter `status: done` on a file still under ideas/brainstorm or ideas/in-progress: done, but filed in the wrong place. */
 export function staleLocation(slug: string, read?: (rel: string) => string | undefined): string | undefined {
   if (!read) return undefined;
@@ -495,6 +511,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const noteBlock = !done && !p.force && !gate && dep === '' ? progressBlocked(ideaText) : undefined;
   const running = !done && !gate && !dep && !noteBlock && p.claim ? runningGateReason(readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '', runningGates(join(common, 'tte-gate'))) : undefined;
   const decideLocked = (): { code: number; busy?: string } => {
+    for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
