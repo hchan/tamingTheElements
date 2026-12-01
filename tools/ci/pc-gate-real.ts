@@ -23,10 +23,13 @@ export const git = (cwd: string, args: string[]): string => {
   return r.stdout.trim();
 };
 
+/** The reserved gate job waits up to 40 min for unit.lock. */
+export const GATE_LOCK_WAIT_SEC = 40 * 60;
+
 type Prepare = (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
 
 /** Real job prep: a clean detached worktree of `sha` (so the snapshot is committed state only), bundle, unit-lane job scripts. */
-export function realPrepare(repo: string): Prepare {
+export function realPrepare(repo: string, opts: { reserved?: boolean } = {}): Prepare {
   return (sha, id, jobDir, fast, fastBase) => {
     const wt = join(repo, '.scratch', 'pc-gate-wt');
     spawnSync('git', ['worktree', 'remove', '--force', wt], { cwd: repo });
@@ -36,7 +39,7 @@ export function realPrepare(repo: string): Prepare {
     try {
       const source = planSource(wt, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
+        id, lane: 'unit', kind: 'gate', tree: source.tree, ...(opts.reserved ? { reserved: true, waitSec: GATE_LOCK_WAIT_SEC } : {}), ...(fast ? { fast: true, ...(fastBase ? { fastBase } : {}) } : {}), command: [], env: {}, fetch: [SUMMARY_FETCH, GATE_LOGS_FETCH], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec);

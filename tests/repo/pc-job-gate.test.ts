@@ -66,3 +66,35 @@ describe('unit lane gate job', () => {
     for (const need of ['browser-slot', 'TTE_E2E_LOCAL=1', 'PLAYWRIGHT_HTML_OPEN=never', 'playwright install chromium', 'pc-frame-check']) expect(jobSh).toContain(need);
   });
 });
+
+describe('reserved gate job and job key (pc-load-t4-gate-reserved)', () => {
+  const gate = (over: Partial<JobSpec> = {}): JobSpec => ({
+    id: 'unit-1', lane: 'unit', kind: 'gate', command: [], env: {}, fetch: [], preflight: false,
+    source: { sha: 'a'.repeat(40) }, ...over,
+  });
+  it('the reserved job.sh has no load wait and marks unit.gate-pending', () => {
+    const { jobSh } = renderJob(gate({ reserved: true, waitSec: 2400 }));
+    expect(jobSh).not.toContain('-le 10');
+    expect(jobSh).toContain('touch "$PENDING"');
+    expect(jobSh).toContain('MemAvailable');
+  });
+  it('a non-reserved unit job waits for load before taking the lock and yields to the marker', () => {
+    const { jobSh } = renderJob(gate());
+    expect(jobSh.indexOf('-le 10')).toBeGreaterThan(-1);
+    expect(jobSh.indexOf('-le 10')).toBeLessThan(jobSh.indexOf('flock -w'));
+    expect(jobSh.indexOf('find "$PENDING"')).toBeLessThan(jobSh.indexOf('flock -w'));
+    expect(jobSh).not.toContain('touch "$PENDING"');
+  });
+  it('a non-reserved e2e job also waits for load before flock', () => {
+    const { jobSh } = renderJob({ id: 'e1', lane: 'short', command: ['a'], env: {}, fetch: [], preflight: false, source: { sha: 'b'.repeat(40) } });
+    expect(jobSh.indexOf('-le 10')).toBeLessThan(jobSh.indexOf('flock -w'));
+  });
+  it('the key ignores id, snapshot commit and spec arg order but not the tree', () => {
+    const key = (s: JobSpec): string => /# tte-key: ([0-9a-f]{64})/.exec(renderJob(s).jobSh)?.[1] ?? '';
+    const e = (id: string, sha: string, args: string[], tree = 't1'): JobSpec => ({ id, lane: 'short', command: ['pnpm', 'e2e', '--', ...args], env: {}, fetch: [], preflight: false, tree, source: { sha } });
+    const a = key(e('id-a', 'a'.repeat(40), ['x.spec.ts', 'y.spec.ts']));
+    expect(a).toMatch(/^[0-9a-f]{64}$/);
+    expect(key(e('id-b', 'c'.repeat(40), ['y.spec.ts', 'x.spec.ts']))).toBe(a);
+    expect(key(e('id-c', 'a'.repeat(40), ['x.spec.ts', 'y.spec.ts'], 't2'))).not.toBe(a);
+  });
+});
