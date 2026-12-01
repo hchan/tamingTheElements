@@ -64,7 +64,7 @@ import { announceEarlyTag, announceEvents, feedCcDr, feedCleanse, feedMotion, pl
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe, wipeReduced } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, wipeReduced } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -146,7 +146,9 @@ export class Arena extends Phaser.Scene {
   create(): void {
     fitScene(this);
     limitTextureBatch(this);
-    playSceneWipe(this.cameras.main, wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+    const reduced = (): boolean => wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    if (this.launch?.stageFade) playStageFadeIn(this.cameras.main, reduced());
+    else playSceneWipe(this.cameras.main, reduced());
     const playback = this.launch?.playback;
     const cursor = playback ? new ReplayCursor(playback.replay) : undefined;
     // `?ff=` flags exist only in dev and test builds; the static test drops this branch from production bundles.
@@ -369,6 +371,11 @@ export class Arena extends Phaser.Scene {
     // clock runs several times slower than real time and the results could take many seconds to arrive.
     const t = setTimeout(() => { this.launch?.onEnd?.(end); }, END_DELAY_MS);
     this.cleanups.push(() => { clearTimeout(t); });
+    if (this.launch?.stageFade) {
+      // World Tour: fade to black so the last STAGE_FADE_MS of the end delay lead into the next card, not a hard cut.
+      const f = setTimeout(() => { playStageFadeOut(this.cameras.main, wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches)); }, END_DELAY_MS - STAGE_FADE_MS);
+      this.cleanups.push(() => { clearTimeout(f); });
+    }
   }
 
   /** Tester mode only: a one-shot cheat on the running match (a state edit outside `step`; the replay is flagged `cheats`). */
