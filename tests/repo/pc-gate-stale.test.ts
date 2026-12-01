@@ -30,6 +30,17 @@ describe('pc-gate stale status (pure)', () => {
     expect(freshSubmitHint({ state: 'red', sha: MAIN }, MAIN)).toBeNull();
   });
 
+  it('pending hint says the tick replaces or collects it, never submit --force', () => {
+    const h = freshSubmitHint({ state: 'pending', sha: OLD }, MAIN, DAY);
+    expect(h).toContain('STALE');
+    expect(h).toContain('tick');
+    expect(h).not.toContain('submit --force');
+  });
+
+  it('not-run and unreachable hints still show submit --force', () => {
+    for (const state of ['not-run', 'unreachable']) expect(freshSubmitHint({ state, sha: OLD }, MAIN, DAY)).toContain('submit --force');
+  });
+
   it('says quiet hours at night instead of the submit command', () => {
     const h = freshSubmitHint({ state: 'red', sha: OLD }, MAIN, NIGHT);
     expect(h).toContain('quiet hours until 07:00');
