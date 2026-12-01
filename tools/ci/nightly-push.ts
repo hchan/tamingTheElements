@@ -25,6 +25,7 @@ import { readPrecheck } from './nightly-precheck';
 import { defaultEvidencePath } from './evidence';
 import { pushToMainSync, type PushOutcome } from './pusher';
 import { LEDGER_FILE, readLedger } from './pc-run-ledger';
+import { diffLines, loadLedger, pcRows, readMode, unavailableLine, type PushReadMode } from './nightly-push-source';
 import { redact } from './redact';
 import type { NightlyStatus } from './nightly-status';
 
@@ -39,6 +40,8 @@ export interface PushDeps {
   out: (s: string) => void;
   /** Test hook: replaces the blocking wait for a live push lease. */
   sleepSync?: (ms: number) => void;
+  /** Test hook: forces the history read mode (default from TTE_PUSH_READ_LEGACY). */
+  readMode?: PushReadMode;
 }
 
 /** Start the Pages build (ci.yml `workflow_dispatch`) after a successful push; only a push that moved origin/main gets here. */
@@ -98,6 +101,8 @@ export interface PushStatus {
   readonly pcGate?: PcGateNote;
   /** One line when a PC gate red exists but did not block (flaky or outside the push range): red class, frozen sha, "not blocking". */
   readonly gateNote?: string;
+  /** Which history views fed the PC-blocker read: mode, a fallback reason when the ledger was unavailable, and the `push source:` lines. */
+  readonly readSource?: { readonly mode: PushReadMode; readonly fallback?: string; readonly diff: readonly string[] };
 }
 
 /**
@@ -157,6 +162,29 @@ export function appendPushRun(dir: string, s: PushStatus): void {
   appendRunSafe(dir, { runId: `push-${(s.pushedSha ?? s.sha).slice(0, 12)}-${s.finishedAt}`, kind: 'push', sha: s.pushedSha ?? s.sha, startedAt: s.finishedAt, endedAt: s.finishedAt, verdict: s.verdict, code: 0, pushed: s.pushed, blockers: [...s.blockers], reason: s.reason ?? '', logRef: 'nightly-push-status.json' });
 }
 
+const blockerKey = (b: string): string => b.split(' (run ')[0] ?? b;
+
+/**
+ * D1: the PC-blocker read is the union of the legacy view (pc-runs.jsonl) and the ledger view (runs.jsonl). A blocker seen in only
+ * one view is logged as a `push source:` line. Ledger unavailable: legacy plus `unavailableLine`. Legacy mode: exactly the old read.
+ * Mac rows never block (isPcRow in pcGateRedBlockers filters both views). Never throws: a read error is no block.
+ */
+export function pcBlockersBothViews(d: Pick<PushDeps, 'env' | 'statusDir' | 'readMode'>, tested: string, ancestor: (a: string, b: string) => boolean): { blockers: string[]; readSource: NonNullable<PushStatus['readSource']> } {
+  const mode = d.readMode ?? readMode(d.env);
+  const exempt = exemptRedShas(d.statusDir);
+  let legacyRows: ReturnType<typeof readLedger> = [];
+  let legacy: string[] = [];
+  try { legacyRows = readLedger(join(d.statusDir, LEDGER_FILE)); legacy = pcGateRedBlockers(legacyRows, tested, ancestor, exempt); } catch { /* no ledger, no block */ }
+  if (mode === 'legacy') return { blockers: legacy, readSource: { mode, diff: [] } };
+  const led = loadLedger(d.statusDir);
+  if (!led.ok) { const line = unavailableLine(led.why); return { blockers: legacy, readSource: { mode, fallback: led.why, diff: [line] } }; }
+  let ledger: string[] = [];
+  try { ledger = pcGateRedBlockers(pcRows(legacyRows, led).rows, tested, ancestor, exempt); } catch { /* legacy only */ }
+  const { onlyA, onlyB } = diffLines(legacy, ledger, blockerKey);
+  const diff = [...onlyA.map((b) => `push source: blocker only in legacy: ${b}`), ...onlyB.map((b) => `push source: blocker only in ledger: ${b}`)];
+  return { blockers: [...legacy, ...onlyB], readSource: { mode, diff } };
+}
+
 export function describePush(s: PushStatus | undefined): string[] {
   if (!s) return [];
   const head = `nightly clean push (${s.finishedAt}): ${s.verdict} run at ${s.sha.slice(0, 7)}`;
@@ -164,7 +192,8 @@ export function describePush(s: PushStatus | undefined): string[] {
   const gt = s.gateTail ?? [];
   const tail = gt.length ? [`  gate:commit failed on the tested commit; last ${String(gt.length)} output lines:`, ...gt.map((l) => `    | ${l}`)] : [];
   const pc = describePcGate(s.pcGate);
-  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc];
+  const rs = s.readSource ? [`  push source: mode ${s.readSource.mode}${s.readSource.fallback ? ` (${s.readSource.fallback})` : ''}`, ...s.readSource.diff.map((l) => `  ${l}`)] : [];
+  return s.pushed ? [`${head}: pushed main to origin/main (tested commit)`, ...kept, ...pc, ...rs] : [`${head}: not pushed`, ...s.blockers.map((b) => `  - ${b}`), ...tail, ...kept, ...pc, ...rs];
 }
 
 export function readPushStatus(dir: string): PushStatus | undefined {
@@ -278,11 +307,12 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   let mac: MacVerdict = 'unknown';
   let pcGate: PcGateNote | undefined;
   let gateNote: string | undefined;
+  let readSource: PushStatus['readSource'];
   // Computed once (before the push, never after it); pcGateNote never throws, so the status write after a real push is safe.
   const pcNote = (): PcGateNote => (pcGate ??= pcGateNote(d.statusDir, tested || st.sha, mac, (a, b) => git('merge-base', '--is-ancestor', a, b).code === 0, d.now()));
   const tailOf = (r: { stdout: string; stderr: string }): string[] => `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => l.trim() !== '').slice(-GATE_TAIL_LINES);
   const finish = (pushed: boolean, blockers: string[]): number => {
-    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), finishedAt: d.now().toISOString() };
+    const s: PushStatus = { schema: 1, verdict, sha: st.sha, pushedSha: tested, pushed, blockers, reason: pushReason(pushed, blockers), untestedLocal: untested, ...(gateTail.length ? { gateTail } : {}), pcGate: pcNote(), ...(gateNote ? { gateNote } : {}), ...(readSource ? { readSource } : {}), finishedAt: d.now().toISOString() };
     mkdirSync(d.statusDir, { recursive: true });
     writeFileSync(pushStatusPath(d.statusDir), `${JSON.stringify(s, null, 2)}\n`);
     appendPushRun(d.statusDir, s);
@@ -332,7 +362,10 @@ export function pushCleanNight(d: PushDeps, st0: NightlyStatus, startMs: number,
   const first = cleanPushBlockers(cheap);
   // D2: an open, non-flaky PC gate red in the push range blocks the push (ledger, not freeze.on). The ledger is advisory: unreadable = no block.
   if (tested !== '' && first.length === 0) {
-    try { first.push(...pcGateRedBlockers(readLedger(join(d.statusDir, LEDGER_FILE)), tested, ancestor, exemptRedShas(d.statusDir))); } catch { /* no ledger, no block */ }
+    const src = pcBlockersBothViews(d, tested, ancestor);
+    first.push(...src.blockers);
+    readSource = src.readSource;
+    for (const l of src.readSource.diff) d.out(`${l}\n`);
   }
   if (first.length === 0) {
     try { gateNote = gateRedNote(readPcGateFile(d.statusDir) as Parameters<typeof gateRedNote>[0], tested, ancestor); } catch { /* note only */ }
