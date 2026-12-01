@@ -34,7 +34,7 @@ export function parseDfGb(out: string): number | undefined {
 /** Measured free GB of `path`, honouring the env override. Throws when df is unusable. */
 export function freeGb(path: string, env: NodeJS.ProcessEnv = process.env): number {
   const fake = env[FAKE_FREE_ENV];
-  if (fake !== undefined && fake !== '') return Number(fake);
+  if (fake !== undefined && fake !== '' && Number.isFinite(Number(fake))) return Number(fake);
   const v = parseDfGb(execFileSync('df', ['-Pk', path], { encoding: 'utf8' }));
   if (v === undefined) throw new Error('cannot parse df output');
   return v;

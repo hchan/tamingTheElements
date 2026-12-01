@@ -20,6 +20,11 @@ describe('pool disk floor', () => {
     expect(parseDfGb('junk')).toBeUndefined();
     expect(freeGb('/', { [FAKE_FREE_ENV]: '7.5' })).toBe(7.5);
   });
+  it('ignores a non-finite override and reads the real disk instead of reporting "ok: NaN"', () => {
+    const v = freeGb('/', { [FAKE_FREE_ENV]: 'abc' });
+    expect(Number.isFinite(v)).toBe(true);
+    expect(diskVerdict(v, 3).line).not.toContain('NaN');
+  });
   it('pool:check --disk exits 15 when low and 0 when ok, independent of the host disk', () => {
     mkdirSync('.scratch/pool-disk', { recursive: true });
     writeFileSync('.scratch/pool-disk/.keep', '');
