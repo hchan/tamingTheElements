@@ -80,11 +80,13 @@ describe('pc-gate tick', () => {
     expect(q.submitted).toHaveLength(1);
   });
 
-  it('rc 0 then a newer main sha submits straight away in the same tick', async () => {
+  it('rc 0 then a newer main sha submits in the same tick once the hourly gap has passed', async () => {
     const q = fakeQueue();
     await tick(deps(q));
     q.pollRc = 0;
-    await tick(deps(q, { mainSha: () => 'bbb2222' }));
+    await tick(deps(q, { mainSha: () => 'bbb2222', now: () => new Date(NOON.getTime() + 10 * 60_000) }));
+    expect(q.submitted).toHaveLength(1); // under the 60 min gap: no new submit yet
+    await tick(deps(q, { mainSha: () => 'bbb2222', now: () => new Date(NOON.getTime() + 61 * 60_000) }));
     expect(q.submitted).toHaveLength(2);
     expect(readStored(dir)).toMatchObject({ state: 'pending', sha: 'bbb2222', lastGreenSha: 'aaa1111' });
   });
