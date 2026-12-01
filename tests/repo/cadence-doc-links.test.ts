@@ -1,0 +1,24 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+const doc = readFileSync('docs/OPTIMISTIC-CI.md', 'utf8');
+
+describe('OPTIMISTIC-CI cadence section', () => {
+  it('has the canonical cadence heading and the #cadence anchor', () => {
+    expect(doc).toMatch(/^## Cadence \(canonical\)$/m);
+    expect(doc).toContain('<a id="cadence"></a>');
+  });
+
+  it('lists every cadence row', () => {
+    const start = doc.indexOf('## Cadence (canonical)');
+    expect(start).toBeGreaterThanOrEqual(0);
+    const section = doc.slice(start, doc.indexOf('\n## ', start + 5));
+    for (const needle of ['gate:fast', 'gate:commit', 'Hourly', '23:00', '02:00', 'freezes']) {
+      expect(section).toContain(needle);
+    }
+  });
+
+  it('no longer says the PC gate runs every 30 minutes', () => {
+    expect(doc).not.toMatch(/every\s+30\s+minutes|~30 min/);
+  });
+});
