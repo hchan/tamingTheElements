@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter } from '@core/index';
 import { CharacterView, setFloorElement } from './character-view';
-import { floorRim } from './floor-rim';
-import { BRIGHT_PALE } from './character-view-parts';
+import { FLOOR_RIM_PAIRS, floorRim } from './floor-rim';
+import { BRIGHT_PALE, GLOW_SPRITES } from './character-view-parts';
 
 type Fake = Record<string, unknown> & { vis: boolean; tint: number };
 
@@ -32,10 +32,29 @@ describe('floor rim light (QA r57)', () => {
     expect(floorRim('kindrel', undefined)).toBeUndefined();
   });
 
-  it('Abyssor on water gets a rim, nowhere else', () => {
+  it('Abyssor on water gets a rim, and not on the air floor', () => {
     expect(floorRim('abyssor', 'water')).toBeDefined();
-    expect(floorRim('abyssor', 'fire')).toBeUndefined();
+    expect(floorRim('abyssor', 'air')).toBeUndefined();
     expect(floorRim('zephra', 'water')).toBeUndefined();
+  });
+
+  it('roster24 audit: lists each added floor/hero pair (sprite median within dE 15 of the floor)', () => {
+    const added = [
+      'fire/abyssor', 'fire/ouroth', 'fire/vortigal', 'water/nykra', 'water/vortigal',
+      'earth/abyssor', 'earth/brazgor', 'earth/durrok', 'earth/ouroth', 'earth/treenoc', 'earth/vortigal', 'void/pax',
+    ];
+    const have = FLOOR_RIM_PAIRS.map(([f, h]) => `${f}/${h}`);
+    for (const pair of added) {
+      expect(have, pair).toContain(pair);
+      const [f, h] = pair.split('/') as [string, string];
+      expect(floorRim(h, f), pair).toBeDefined();
+    }
+    expect(have).toHaveLength(added.length + 3); // + kindrel/fire, nykra/void, abyssor/water
+  });
+
+  it('glow heroes keep their own halo: Wispera and the other GLOW_SPRITES never get a floor rim, and air has none', () => {
+    for (const h of GLOW_SPRITES) for (const f of ['fire', 'water', 'earth', 'void', 'air']) expect(floorRim(h, f), `${f}/${h}`).toBeUndefined();
+    for (const [, h] of FLOOR_RIM_PAIRS) expect(floorRim(h, 'air'), `air/${h}`).toBeUndefined();
   });
 
   it('Zephra (pale glow) gets the dark pool on the bright air floor instead of a pale glow', () => {
