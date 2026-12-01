@@ -124,7 +124,7 @@ export function describePcGate(n: PcGateNote | undefined): string[] {
  */
 export const PUSH_EXEMPT_RED_CLASSES: readonly string[] = ['flaky'];
 
-export interface PushBlockRow { readonly kind: string; readonly verdict: string; readonly sha: string; readonly runId: string; readonly resolvedBy?: string; readonly machine?: string }
+export interface PushBlockRow { readonly kind: string; readonly verdict: string; readonly sha: string; readonly runId: string; readonly resolvedBy?: string; readonly machine?: string; /** Per-row exemption (ledger rows): an exempt class skips this row only, not the whole sha. */ readonly redClass?: string }
 
 /** Owner default (2026-12-01): only PC rows (or legacy rows without a machine field) count; Mac gate rows never block or clear. */
 const isPcRow = (r: { readonly machine?: string }): boolean => r.machine === undefined || r.machine === 'pc';
@@ -141,6 +141,7 @@ export function pcGateRedBlockers(allRows: readonly PushBlockRow[], tested: stri
   const seen = new Set<string>();
   for (const r of rows) {
     if (!r.kind.startsWith('gate') || r.verdict !== 'red' || r.resolvedBy || r.sha === '' || seen.has(r.sha)) continue;
+    if (r.redClass !== undefined && PUSH_EXEMPT_RED_CLASSES.includes(r.redClass)) continue;
     if (exemptShas.has(r.sha) || !within(r.sha) || isAncestor(r.sha, 'origin/main')) continue;
     if (greens.some((g) => g.sha !== r.sha && isAncestor(r.sha, g.sha))) continue;
     seen.add(r.sha);
