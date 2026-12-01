@@ -12,7 +12,7 @@ import type { E2eResult } from './e2e-result';
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
-export const GATE_LABELS = ['gate:commit', 'gate:fast', 'fallback', 'skipped'] as const;
+export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'fallback', 'skipped'] as const;
 export const FALLBACK_LABEL = 'NOT a full gate:commit (fallback)';
 
 /** Pure: a log holding the cpu-fallback marker forces the fallback label whatever the caller passed; unknown labels are refused (null). */

@@ -16,6 +16,7 @@ describe('builder result file', () => {
     expect(resolveGateLabel('gate:commit', log)).toBe(FALLBACK_LABEL);
     expect(resolveGateLabel('gate:commit', 'gate:commit: pass in 9 s')).toBe('gate:commit');
     expect(resolveGateLabel('gate:commit full', '')).toBeNull();
+    expect(resolveGateLabel('check:builder', 'check:builder: pass')).toBe('check:builder');
   });
   it('a skip records its reason and differs from the fallback label', () => {
     expect(resolveGateLabel('skipped', '', 'docs-only diff')).toBe('skipped (docs-only diff)');
