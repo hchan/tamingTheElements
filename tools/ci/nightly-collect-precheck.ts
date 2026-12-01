@@ -1,7 +1,7 @@
 // Pre-steps of the 02:00 collect-and-fix job: `nightly:claude-check` and `nightly:fix --dry-run`, run by the job itself so a broken claude
 // (auth, PATH, env drift) or a broken fix prep shows in the log and in the nightly-fix status blockers before the fix loop starts.
 // A failed pre-step never stops the job; it only makes the cause visible (one line each, redacted).
-import { appendRunSafe } from './nightly-case-a';
+import { appendRunSafe } from './run-ledger-safe';
 import { readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps } from './nightly-fix-types';
 import { redact } from './redact';

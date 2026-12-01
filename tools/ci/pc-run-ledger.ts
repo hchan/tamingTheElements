@@ -2,9 +2,10 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { appendRunSafe } from './run-ledger-safe';
 import { acquireLease, releaseLease } from './lease';
 import { macRun, type PcRun } from './pc-run';
-import { appendRun, readRuns, type RunNote, type RunRow } from './run-ledger';
+import { readRuns, type RunNote, type RunRow } from './run-ledger';
 
 export const LEDGER_MAX = 500;
 export const LEDGER_FILE = 'pc-runs.jsonl';
@@ -51,16 +52,11 @@ export function runRowFor(run: PcRun, event: RunRow['event'], extra: MirrorExtra
   };
 }
 
-/** Dual-write into `runs.jsonl` beside the ledger file; advisory: a throw (or a non-darwin refusal) never changes the old files or exit codes. */
-export function mirrorRow(file: string, row: RunRow): void {
-  try { appendRun(dirname(file), row); } catch { /* the run ledger is advisory during the dual-write */ }
-}
-
 /** Mirrors one PcRun with its event; the row reuses the startedAt of an earlier start row for the same runId. */
 export function mirrorRun(file: string, run: PcRun, event: RunRow['event'], extra: MirrorExtra = {}): void {
   try {
     const started = extra.startedAt ?? readRuns(dirname(file)).find((r) => r.runId === run.runId && r.event === 'start')?.startedAt;
-    mirrorRow(file, runRowFor(run, event, { ...extra, ...(started ? { startedAt: started } : {}) }));
+    appendRunSafe(dirname(file), runRowFor(run, event, { ...extra, ...(started ? { startedAt: started } : {}) }));
   } catch { /* advisory */ }
 }
 

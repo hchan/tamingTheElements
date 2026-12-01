@@ -6,7 +6,7 @@ import {
   describeFix, finalState, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, specPath,
   type FailureResult, type FixState, type FixStatus, type LandInput,
 } from './nightly-fix-logic';
-import { appendRunSafe } from './nightly-case-a';
+import { appendRunSafe } from './run-ledger-safe';
 import type { FixDeps } from './nightly-fix-types';
 import { acquireLease, releaseLease, type Lease } from './lease';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
