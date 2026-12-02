@@ -33,7 +33,9 @@ describe('coord-queue-ready', () => {
     expect(gateState('{"exit":0,"sha":"h"}', 'h')).toBe('green');
     expect(gateState('{"exit":1,"sha":"h"}', 'h')).toBe('unknown');
     expect(gateState('{"exit":0,"sha":"x"}', 'h')).toBe('stale');
-    expect(gateState('nope', 'h')).toBe('unknown');
+    expect(gateState('nope', 'h')).toBe('corrupt');
+    expect(gateState('[1]', 'h')).toBe('corrupt');
+    expect(gateState('null', 'h')).toBe('corrupt');
   });
   it('text: absent queue file is empty, errors never throw', () => {
     const t = queueReadyText(trees, io, '/missing');
