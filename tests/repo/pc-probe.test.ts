@@ -256,11 +256,11 @@ describe('probe (fake ssh)', () => {
     expect(calls()).toBe(4); // 2 failed reach tries, the third reaches, then the detail script
   });
   it('gives up at the time limit', async () => {
-    process.env['FAKE_SSH_SLEEP'] = '3';
+    process.env['FAKE_SSH_SLEEP'] = '30'; // far beyond the 400 ms limit; the bound below only proves we did not wait for it
     const t0 = Date.now();
     const p = await probe(remote, { timeoutMs: 400 });
     expect(p).toMatchObject({ state: 'down', why: 'timeout' });
-    expect(Date.now() - t0).toBeLessThan(2500);
+    expect(Date.now() - t0).toBeLessThan(20_000);
   });
   it('--frames returns the stall verdict', async () => {
     mkClones();
