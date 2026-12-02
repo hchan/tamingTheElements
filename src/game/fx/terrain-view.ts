@@ -8,6 +8,7 @@ import {
 import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
 import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
 import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
+import { mountFloorLight } from './floor-light';
 import { mountStageNoise } from './stage-noise';
 import { paintParticles } from './terrain-particle-paint';
 import {
@@ -186,7 +187,7 @@ export function mountTerrainView(
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
   const layers = mountLayers(arena, base, seed);
-  const noise = mountStageNoise(arena, ARENA_W, ARENA_H);
+  const noise = mountStageNoise(arena, ARENA_W, ARENA_H); const floorLight = mountFloorLight(arena, ARENA_W, ARENA_H);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
@@ -274,7 +275,7 @@ export function mountTerrainView(
     const ease = Math.min(Math.max(delta, 0), 50);
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
-    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count());
+    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count()); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
     fadeChips({ p, count, stage, hint, ease, bannerUp, cut: hud.registry.get('tte.cut') === true, owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
@@ -295,7 +296,7 @@ export function mountTerrainView(
     states.delete(arena);
     publishAvoid(hud, undefined);
     layers.destroy();
-    noise.destroy();
+    noise.destroy(); floorLight.destroy();
     if (parts) destroyParts(parts);
     parts = undefined;
   };
@@ -306,7 +307,7 @@ export function mountTerrainView(
     labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks: sparks.count, backdrop: drawn.backdrop,
     nextBackdrop: drawn.nextBackdrop, badge: drawn.badge, chipDepth: CHIP_DEPTH, labelDepth: LABEL_DEPTH,
     ...chipProbe(chipBox, chipAlpha, chipSlot, drawn.count, bodyBox, bodyTrack.count()),
-    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H }, noise: noise.probe(),
+    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H }, noise: noise.probe(), floorLight: floorLight.probe(),
   }));
   return (events) => {
     tick = view.tick;
