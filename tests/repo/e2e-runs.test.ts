@@ -42,4 +42,17 @@ describe('e2e-runs', () => {
     expect(r.runs[0]).toMatchObject({ state: 'pass', subject: 'subj', behind: 4, pcGreen: true });
     expect(r.consecutiveNonPass).toBe(0);
   });
+  it('shows the recorded duration, not collect minus start; marks the fallback', () => {
+    const l = [
+      row({ startedAt: '2026-11-28T23:00:00.000Z', finishedAt: '2026-11-29T02:00:00.000Z', durationMs: 6_780_000 }),
+      row({ sha: sha('b'), startedAt: '2026-11-29T23:00:00.000Z', finishedAt: '2026-11-30T02:00:00.000Z' }),
+    ];
+    const r = runsFrom(l, now);
+    expect(r.runs[1]).toMatchObject({ durationSec: 6780, durationRecorded: true });
+    expect(r.runs[0]).toMatchObject({ durationSec: 10800, durationRecorded: false });
+    const rows = tableText(r).split('\n');
+    expect(rows[2]).toMatch(/ 1:53 /);
+    expect(rows[2]).not.toMatch(/3:00/);
+    expect(rows[1]).toMatch(/ ~3:00 /);
+  });
 });
