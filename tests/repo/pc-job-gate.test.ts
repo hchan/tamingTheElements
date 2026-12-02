@@ -26,6 +26,8 @@ const gate = (over: Partial<JobSpec> = {}): JobSpec => ({
 describe('unit lane gate job', () => {
   it('has its own clone, lock, tmp, 10 min wait and 1500 s hard timeout', () => {
     expect(LANES.unit).toMatchObject({ clone: 'lanes/unit/tamingTheElements', lock: 'locks/unit.lock', tmp: 'tmp/unit', waitSec: 600, hardSec: 1500 });
+    // full run: ~615 tests at ~39 s each is ~6.6 h (nightly 2026-12-01), so the cap is 7 h, not 4 h
+    expect(LANES.full.hardSec).toBe(25200);
     for (const o of [LANES.short, LANES.full]) {
       expect(o.clone).not.toBe(LANES.unit.clone);
       expect(o.lock).not.toBe(LANES.unit.lock);
