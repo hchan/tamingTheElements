@@ -72,10 +72,11 @@ describe('nightly-e2e --tier', () => {
 });
 
 describe('nightly submit-retry tier', () => {
-  const failed = (tier?: 'important'): void => {
-    mkdirSync(join(dir, 'gate'), { recursive: true });
+  const failed = (tier?: 'important', sub = ''): void => {
+    const d = join(dir, 'gate', sub);
+    mkdirSync(d, { recursive: true });
     const st = notRunStatus('a'.repeat(40), new Date(2026, 10, 30, 23, 0).toISOString(), new Date(2026, 11, 1, 0, 0).toISOString(), 1, 'precheck failed at aaaaaaa; not submitted', '', tier);
-    writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify(st));
+    writeFileSync(join(d, 'nightly-status.json'), JSON.stringify(st));
   };
   const retryDeps = (): Deps => ({ ...deps(), now: () => new Date(2026, 11, 1, 0, 15) });
   it('no --tier inherits important from the failed status row', () => {
@@ -86,9 +87,12 @@ describe('nightly submit-retry tier', () => {
     expect(readStatus(join(dir, 'gate'))?.tier).toBe('important');
   });
   it('an explicit --tier wins over the failed row', () => {
+    // submit-retry --tier rest runs inside the rest status dir (nightly-rest-retry-routing), so the failed row it sees lives there
+    failed('important', 'rest');
     failed('important');
     expect(main(['submit-retry', '--tier', 'rest'], retryDeps())).toBe(0);
-    expect(readStatus(join(dir, 'gate'))?.tier).toBe('rest'); // submit-retry is not rerouted (no job retries the rest tier)
+    expect(readStatus(join(dir, 'gate', 'rest'))?.tier).toBe('rest');
+    expect(readStatus(join(dir, 'gate'))).toMatchObject({ state: 'not-run', tier: 'important' }); // important status untouched
   });
 });
 
