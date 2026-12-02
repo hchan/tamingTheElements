@@ -19,14 +19,21 @@ export function lostAlarm(at: Date, exit: number | null, detail: string): string
   return `${at.toISOString()} nightly RED stage=nightly lost: exit ${exit === null ? 'unknown' : String(exit)} (${oneLine(detail)})`;
 }
 
-/** Appends to the notify file; never throws, writes nothing without HOME or the env override. */
+/** Appends to the notify file; never throws. Without a file or on a write error the line goes to stderr (launchd log). */
 export function fileAlarmWriter(env: Readonly<Record<string, string | undefined>>): AlarmWriter {
+  const undelivered = (line: string, why: string): void => {
+    try {
+      process.stderr.write(`nightly-alarm: undelivered: ${line}${why ? ` (${why})` : ''}\n`);
+    } catch { /* an alarm must never break the nightly */ }
+  };
   return (line) => {
     try {
       const f = notifyFile(env);
-      if (!f) return;
+      if (!f) return undelivered(line, 'no notify file');
       mkdirSync(dirname(f), { recursive: true });
       appendFileSync(f, `${line}\n`);
-    } catch { /* an alarm must never break the nightly */ }
+    } catch (e) {
+      undelivered(line, `write failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   };
 }
