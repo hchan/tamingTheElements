@@ -221,6 +221,7 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const gateArg = arg(argv, 'gate') ?? '';
+  const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const given = arg(argv, 'gate-log');
   let logPath = given;
   let noLog = false;
