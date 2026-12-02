@@ -490,10 +490,13 @@ export function pushLastGreen(d: PushDeps, tonightSha: string, startMs: number):
     return true;
   }
   if (pick.kind === 'stale' && run) {
-    const why = pick.staleBehind
-      ? `last green full run ${run.sha.slice(0, 7)} is older than origin/main (already contained in it); a fresh green full run of current main is needed`
-      : `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`;
-    refuse(run.sha, nightVerdict(run), why);
+    if (pick.staleBehind) {
+      // Loud and about tonight: name tonight's sha and verdict, not the old green run that only explains why nothing could be pushed.
+      const tonight = lines.map((l) => { try { return JSON.parse(l) as NightlyStatus; } catch { return undefined; } }).reverse().find((r) => r?.sha === tonightSha);
+      refuse(tonightSha, nightVerdict(tonight), `no fresh target: tonight's full run at ${tonightSha.slice(0, 7)} had new reds and the last green full run ${run.sha.slice(0, 7)} is already contained in origin/main (nothing to push); a fresh green full run of current main is needed`);
+      return false;
+    }
+    refuse(run.sha, nightVerdict(run), `last green full run ${run.sha.slice(0, 7)} diverged from origin/main (origin/main is not its ancestor); a fresh green full run of current main is needed`);
   }
   return false;
 }
