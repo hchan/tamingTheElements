@@ -1,7 +1,8 @@
-import { execFileSync, spawnSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { gitInit } from './helpers/git-fixture';
 
 const TSX = resolve('node_modules/.bin/tsx');
 const SCRIPT = resolve('tools/ci/pool-log.ts');
@@ -12,7 +13,7 @@ let n = 0;
 beforeEach(() => {
   repo = join(SCRATCH, `r${String(process.pid)}-${String(n++)}`);
   mkdirSync(repo, { recursive: true });
-  execFileSync('git', ['init', '-q', repo]);
+  gitInit(repo);
 });
 afterEach(() => { rmSync(repo, { recursive: true, force: true }); });
 

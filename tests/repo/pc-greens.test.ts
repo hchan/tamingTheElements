@@ -1,10 +1,10 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEDGER_FILE, readLedger, recordMacRun } from '../../tools/ci/pc-run-ledger';
 import { greensFrom, missedSlots, newestGreen, localStamp, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
+import { gitInit } from './helpers/git-fixture';
 
 const sha = (i: number): string => i.toString(16).padStart(40, '0');
 const NOW = new Date(2026, 11, 2, 9, 0, 0);
@@ -120,7 +120,7 @@ describe('pc:greens Mac rows', () => {
     const dir = join(process.cwd(), '.scratch', 'gate-ledger-mac-rows', `t${String(process.pid)}`);
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    execFileSync('git', ['init', '-q'], { cwd: dir });
+    gitInit(dir);
     const g = recordMacRun(dir, { kind: 'gate', verdict: 'ok', code: 0, sha: sha(7), now: new Date(2026, 11, 1, 9, 0) });
     const f = recordMacRun(dir, { kind: 'gate-fast', verdict: 'not-run', code: 0, sha: sha(8), now: new Date(2026, 11, 1, 9, 5), stage: 'cpu-fallback' });
     expect(g?.machine).toBe('mac');

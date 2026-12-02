@@ -9,6 +9,7 @@ import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
+import { gitInit } from './helpers/git-fixture';
 
 const at = (h: number, m = 0, day = 30): Date => new Date(2026, 10, day, h, m, 0);
 const base: DiagInput = { now: at(8), mainAhead: true, logPath: 'LOG' };
@@ -102,7 +103,7 @@ describe('nightly:diagnose', () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env });
+    gitInit(root, ['-b', 'main'], env);
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate, { recursive: true });
     const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
@@ -222,7 +223,7 @@ describe('nightly:diagnose CLI main()', () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env });
+    gitInit(dir, ['-b', 'main'], env);
     return dir;
   };
   afterAll(() => {
