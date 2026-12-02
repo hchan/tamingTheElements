@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createDisplayNameControl } from './display-name-control';
 import { DISPLAY_NAME_KEY } from './display-name';
 import { rot13 } from '../net/ws/chat-filter';
@@ -16,6 +16,8 @@ function setup() {
   const type = (v: string) => { input.value = v; input.dispatchEvent(new Event('change')); };
   return { data, saved, input, msg, type };
 }
+
+afterEach(() => { document.body.replaceChildren(); });
 
 describe('display name control', () => {
   it('shows the current name and saves a valid edit', () => {
@@ -43,5 +45,24 @@ describe('display name control', () => {
     t.type('Good Name');
     expect(t.input.hasAttribute('aria-invalid')).toBe(false);
     expect(t.input.getAttribute('aria-describedby')).toBe(t.msg.id);
+  });
+});
+
+describe('display name control ids', () => {
+  it('gives two controls in one document unique ids, each label targeting its own input', () => {
+    const storage = { getItem: () => null, setItem: () => undefined };
+    const a = createDisplayNameControl(storage, 'A', () => undefined);
+    document.body.append(a.root);
+    const b = createDisplayNameControl(storage, 'B', () => undefined);
+    document.body.append(b.root);
+    const ids = [a, b].flatMap((c) => [...c.root.querySelectorAll('[id]')].map((e) => e.id));
+    expect(ids).toHaveLength(4);
+    expect(new Set(ids).size).toBe(4);
+    for (const c of [a, b]) {
+      const input = c.root.querySelector('input') as HTMLInputElement;
+      const msg = c.root.querySelector('.display-name-msg') as HTMLElement;
+      expect((c.root as HTMLLabelElement).htmlFor).toBe(input.id);
+      expect(input.getAttribute('aria-describedby')).toBe(msg.id);
+    }
   });
 });
