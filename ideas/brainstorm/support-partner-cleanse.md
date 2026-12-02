@@ -1,5 +1,6 @@
 ---
 status: idea
+sim: yes
 added: 2026-11-28
 ---
 

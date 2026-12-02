@@ -1,5 +1,6 @@
 ---
 status: idea
+blocked-by: backline-support-abilities
 added: 2026-11-29
 ---
 
