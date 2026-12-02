@@ -68,10 +68,10 @@ describe('pc-run-ledger lease', () => {
 });
 
 describe('recordMacRun failure', () => {
-  it('returns null and warns on stderr when the cwd is not a git checkout', () => {
+  it('returns null and warns on stderr when the cwd does not exist', () => {
     const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
-      expect(recordMacRun(dir, { kind: 'gate', verdict: 'ok', code: 0 })).toBeNull();
+      expect(recordMacRun(join(dir, 'missing'), { kind: 'gate', verdict: 'ok', code: 0 })).toBeNull();
       const out = spy.mock.calls.map((c) => String(c[0])).join('');
       expect(out).toMatch(/WARN pc-run-ledger: Mac run not recorded: /);
     } finally { spy.mockRestore(); }
