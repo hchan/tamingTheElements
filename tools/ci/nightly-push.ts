@@ -136,6 +136,12 @@ export function earlyExitStatus(sha: string, reason: string, finishedAt: string,
   return { schema: 1, verdict: 'not-run', sha, pushed: false, blockers: [r], untestedLocal: 0, finishedAt, reason: r, ...(pcGate ? { pcGate } : {}) };
 }
 
+/** The blocker for a night whose full run is still pending: its own reason ("still running at ..."), prefixed with the job id; undefined when not pending. Pure. */
+export function pendingBlocker(st: { state: string; rawId: string; reason: string } | undefined): string | undefined {
+  if (!st || st.state !== 'pending') return undefined;
+  return `full run ${st.rawId} still executing: ${st.reason}`;
+}
+
 /** Write the early-exit status unless this run already wrote one (see `needsEarlyReason`). Best effort: never throws. */
 export function recordEarlyExit(d: Pick<PushDeps, 'statusDir' | 'now' | 'out'>, sha: string, reason: string, notBeforeIso: string): void {
   try {
@@ -250,11 +256,12 @@ export type PushRoute = 'clean' | 'second-chance' | 'none';
 /**
  * Which push path a collected status takes (shared by collect-and-fix and `nightly:push --dry-run`): 'clean' when the run has no new
  * reds and is usable (`pushCleanNight`); else 'second-chance' (`pushLastGreen`, after the fix loop) unless the fix loop already pushed
- * for this sha (`fx`); 'none' without a status. Pure.
+ * for this sha (`fx`); 'none' without a status or while the run is still pending (no results). Pure.
  */
 export function pushRoute(i: { st: NightlyStatus | undefined; usable: boolean; fx?: { sha?: string; pushed?: boolean; pushedSha?: string } | undefined }): PushRoute {
   const { st, usable, fx } = i;
   if (!st) return 'none';
+  if (st.state === 'pending') return 'none'; // the full run has no results yet: nothing tested to push
   const v = nightVerdict(st);
   if ((v === 'green' || v === 'known-red') && usable) return 'clean';
   return fx?.sha === st.sha && (fx.pushed || fx.pushedSha) ? 'none' : 'second-chance';
