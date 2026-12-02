@@ -43,6 +43,18 @@ export function chipClearX(cx: number, cy: number, w: number, h: number, rects: 
   return hit(cx) ? (cands.find((c) => c >= minX && c <= maxX && !hit(c)) ?? cx) : cx;
 }
 
+/**
+ * Lifts a chip (centre `cx`, size `w` by `h` at `cy`) above any fighter rect it covers, so the label never hides a head; when the lift would pass `minY`
+ * (the HUD strip) it drops below the fighters instead, within `maxY`; keeps `cy` if neither fits. Pure.
+ */
+export function chipClearY(cx: number, cy: number, w: number, h: number, rects: readonly { x: number; y: number; w: number; h: number }[], minY: number, maxY: number): number {
+  const hit = (c: number): boolean => rects.some((r) => cx + w / 2 > r.x && cx - w / 2 < r.x + r.w && c + h / 2 > r.y && c - h / 2 < r.y + r.h);
+  if (!hit(cy)) return cy;
+  const gap = 6;
+  const cands = rects.flatMap((r) => [r.y - h / 2 - gap, r.y + r.h + h / 2 + gap]).sort((p, q) => Math.abs(p - cy) - Math.abs(q - cy));
+  return cands.find((c) => c >= minY && c <= maxY && !hit(c)) ?? cy;
+}
+
 /** The hazard box and the frame facts the per-phase drawers share. */
 interface HazardDraw {
   readonly kind: number;
@@ -241,8 +253,9 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
     view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x, y: c.y, w: c.w, h: c.h }); });
     const cxFree = chipClearX(cx, cy, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
-    text.setPosition(cxFree, cy);
-    avoid(chipAvoidRect(cxFree, cy, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
+    const cyFree = chipClearY(cxFree, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
+    text.setPosition(cxFree, cyFree);
+    avoid(chipAvoidRect(cxFree, cyFree, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
 
   const draw = (): void => {
