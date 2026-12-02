@@ -19,6 +19,8 @@ export const PACING_MAX_IN_WINDOW_LOW_LOAD = 5;
  * `now` is injected. A claim released by merge:queue drops out of the history (claim files are the only record).
  */
 export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, now: number, load1?: number): { code: number; busy?: string } {
+  // A slug that already has a recent claim is a re-claim, not a new launch: never refused, never waits (a launch burst must not starve its own builders).
+  if (recentOwnClaim(slug, claims, now) !== undefined) return { code: 0 };
   const low = load1 !== undefined && load1 < PACING_LOW_LOAD;
   const gapMs = low ? PACING_GAP_LOW_LOAD_MS : PACING_GAP_MS;
   const maxIn = low ? PACING_MAX_IN_WINDOW_LOW_LOAD : PACING_MAX_IN_WINDOW;
@@ -31,3 +33,9 @@ export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, 
 
 /** True when the `slug:<slug>` claim is already held by `worktree`: a re-claim by the same builder is not a new launch and is never paced. */
 export const heldByWorktree = (slug: string, claims: ReadonlyMap<string, Claim>, worktree: string): boolean => claims.get(`slug:${slug}`)?.worktree === worktree;
+
+/** The `slug:<slug>` claim when it is younger than PACING_WINDOW_MS (any worktree), else undefined. */
+export function recentOwnClaim(slug: string, claims: ReadonlyMap<string, Claim>, now: number): Claim | undefined {
+  const c = claims.get(`slug:${slug}`);
+  return c && slug !== '' && now - c.since < PACING_WINDOW_MS ? c : undefined;
+}
