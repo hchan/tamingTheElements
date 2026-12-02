@@ -2,8 +2,14 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FALLBACK_LABEL, SKIP_REASON_MAX, cleanSkipReason, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
+import { FALLBACK_LABEL, isBuilderResultStale, statusHash, SKIP_REASON_MAX, cleanSkipReason, RESULT_FILE, formatBuilderResult, parseBuilderResult, renderE2eResult, resolveGateLabel, writeResultAtomic } from '../../tools/ci/builder-result';
 import { briefSkeleton } from '../../tools/ci/pool-launch';
+
+const parsed = (text: string) => {
+  const r = parseBuilderResult(text);
+  if (!r) throw new Error('unparseable builder result');
+  return r;
+};
 
 describe('builder result file', () => {
   it('round-trips five lines', () => {
@@ -85,6 +91,47 @@ describe('builder result file', () => {
     expect(renderE2eResult(json)).toBe('red 1 tests/e2e/a.spec.ts:12 run abcdef0 pc next: rerun on main');
     expect(renderE2eResult('not json')).toBeNull();
     expect(renderE2eResult('{}')).toBeNull();
+  });
+  it('records a status hash line; a legacy five-line result still parses', () => {
+    const t = formatBuilderResult({ sha: 'abc', gate: 'g', exit: 0, e2e: '', followups: [], clean: false, statusHash: statusHash(' M a.ts\n') });
+    expect(t.trimEnd().split('\n')).toHaveLength(6);
+    expect(parseBuilderResult(t)?.['status hash']).toBe(statusHash(' M a.ts'));
+    const legacy = formatBuilderResult({ sha: 'abc', gate: 'g', exit: 0, e2e: '', followups: [], clean: true });
+    expect(parseBuilderResult(legacy)?.['status hash']).toBeUndefined();
+    expect(parseBuilderResult(`${legacy}bogus: 1\n`)).toBeNull();
+  });
+  it('isBuilderResultStale flags a moved HEAD, a changed tree and a flipped clean flag', () => {
+    const write = (clean: boolean, porcelain: string) => parsed(formatBuilderResult({ sha: 'aaa', gate: 'g', exit: 0, e2e: '', followups: [], clean, statusHash: statusHash(porcelain) }));
+    const dirty = write(false, ' M a.ts\n');
+    expect(isBuilderResultStale(dirty, 'aaa', ' M a.ts\n')).toBe(false);
+    expect(isBuilderResultStale(dirty, 'bbb', ' M a.ts\n')).toBe(true); // committed since
+    expect(isBuilderResultStale(dirty, 'aaa', '')).toBe(true); // reverted since: stored "no" is stale
+    expect(isBuilderResultStale(dirty, 'aaa', ' M a.ts\n M b.ts\n')).toBe(true); // still dirty, different tree
+    expect(isBuilderResultStale(write(true, ''), 'aaa', '')).toBe(false);
+    expect(isBuilderResultStale(write(true, ''), 'aaa', '?? x\n')).toBe(true);
+    const legacy = parsed(formatBuilderResult({ sha: 'aaa', gate: 'g', exit: 0, e2e: '', followups: [], clean: true }));
+    expect(isBuilderResultStale(legacy, 'aaa', '')).toBe(false);
+    expect(isBuilderResultStale(legacy, 'aaa', '?? x')).toBe(true);
+  });
+  it('the CLI writes a status hash that matches the live tree', () => {
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const root = mkdtempSync(join(resolve('.scratch'), 'br-stale-'));
+    try {
+      const env = { ...process.env, GIT_CEILING_DIRECTORIES: resolve('.scratch') };
+      const git = (args: string[]) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: root, encoding: 'utf8', env });
+      git(['init', '-q']);
+      git(['commit', '-q', '--allow-empty', '-m', 'x']);
+      writeFileSync(join(root, '.git', 'info', 'exclude'), '.scratch/\n'); // as in the real repo, where .scratch is gitignored
+      writeFileSync(join(root, 'f.txt'), 'x');
+      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0'], { cwd: root, encoding: 'utf8', env });
+      const r = parsed(readFileSync(join(root, RESULT_FILE), 'utf8'));
+      expect(r['worktree clean']).toBe('no');
+      expect(isBuilderResultStale(r, git(['rev-parse', 'HEAD']), git(['status', '--porcelain']))).toBe(false);
+      rmSync(join(root, 'f.txt'));
+      expect(isBuilderResultStale(r, git(['rev-parse', 'HEAD']), git(['status', '--porcelain']))).toBe(true);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
   it('rejects malformed text', () => {
     expect(parseBuilderResult('sha: x\n')).toBeNull();
