@@ -5,7 +5,7 @@
  * (origin is reached only by the 02:00 job). A no-op unless `.claude/red-main.on` exists. `--dry-run` prints argv and prompt only: no locks, spend, worktrees or status.
  * Exit: 0 ok/nothing, 6 locked, 10 needs-human, 11 stopped/not-run, 2 usage. Pure parts: redmain-fix-logic.ts.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadKnownRed } from './known-red';
@@ -18,17 +18,19 @@ import { lockDead, parseLockPid } from './nightly-lock';
 import { osOffsetMin } from './pc-gate-logic';
 import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
-import { bisectRedMain } from './redmain-bisect';
 import { addTriageNotice } from './red-notices';
-import { filesIdea, ideaText, triage, type Repro, type Suspect } from './red-triage';
+import { filesIdea, ideaText, triage, type Repro } from './red-triage';
 import {
-  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, inFixerWindow, isAutomationSubject, MAX_LAND_ATTEMPTS, mergeSubjectFor,
-  nextStep, noProgress, passOutcome, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
+  buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, inFixerWindow, MAX_LAND_ATTEMPTS, mergeSubjectFor,
+  nextStep, noProgress, passOutcome, normalizeDiff, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures,
   weakensTests, type RedmainState, type RedmainStatus,
 } from './redmain-fix-logic';
+import { bisect, readRedmainStatus, suspectsSince, writeRedmainStatus, type Git } from './redmain-fix-parts';
 import { osLocalMinutes } from './os-local-clock';
 import { localDate } from './local-date';
 import { acquireRedmain, decide, isKnownFailure, MAX_ROUNDS, redmainEnabled, revertArgvs, revertSubject, type Culprit } from './redmain-state';
+
+export { readRedmainStatus, writeRedmainStatus };
 
 export interface RedmainDeps extends Omit<LandDeps, 'run'> {
   run: (cmd: string, args: readonly string[], cwd: string, env: LandDeps['env'], timeoutMs?: number) => { code: number; stdout: string; stderr: string; signal?: string | undefined; timedOut?: boolean };
@@ -43,36 +45,6 @@ export interface RedmainDeps extends Omit<LandDeps, 'run'> {
 }
 export type TickResult = { code: number; state: RedmainState; reason: string };
 
-export const readRedmainStatus = (dir: string): RedmainStatus => {
-  const file = join(dir, STATUS_NAME);
-  let raw: string;
-  try {
-    raw = readFileSync(file, 'utf8');
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ...EMPTY_REDMAIN };
-    return unreadable(file, (e as Error).message);
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(raw);
-  } catch (e) {
-    return unreadable(file, (e as Error).message);
-  }
-  if (!parsed || typeof parsed !== 'object' || (parsed as { schema?: unknown }).schema !== 1) return unreadable(file, 'wrong schema');
-  return parseRedmainStatus(parsed);
-};
-/** A status that exists but cannot be read is NEVER idle round 0 (that bypassed the round cap): loud, needs-human, rounds at the cap. */
-const unreadable = (file: string, msg: string): RedmainStatus => {
-  const reason = `redmain-status.json unreadable: ${msg}`;
-  process.stderr.write(`RED redmain:fix ${reason} (${file})\n`);
-  return { ...EMPTY_REDMAIN, state: 'needs-human', rounds: MAX_ROUNDS, reason };
-};
-export function writeRedmainStatus(dir: string, s: RedmainStatus): void {
-  mkdirSync(dir, { recursive: true });
-  const tmp = join(dir, `${STATUS_NAME}.tmp`);
-  writeFileSync(tmp, `${JSON.stringify(s, null, 2)}\n`);
-  renameSync(tmp, join(dir, STATUS_NAME));
-}
 /** OS-minus-Node local shift from the injected OS local minutes (0 when none is injected). */
 const offsetOf = (localMinutes: number | undefined, now: Date): number => (localMinutes === undefined ? 0 : osOffsetMin(localMinutes, now));
 const offNow = (d: RedmainDeps): number => offsetOf(d.localMinutes?.(), d.now());
@@ -196,26 +168,10 @@ function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }
   }
 }
 
-type Git = (cwd: string, ...a: string[]) => { code: number; stdout: string; stderr: string };
-
-/** Commits lastGreen..sha with the files each touched (first-parent merges included). */
-function suspectsSince(d: RedmainDeps, lastGreen: string | null, sha: string, git: Git): Suspect[] {
-  if (!lastGreen || !sha) return [];
-  const out = git(d.repo, 'log', '--first-parent', '-m', '--name-only', '--format=@@%H%x09%s', `${lastGreen}..${sha}`).stdout;
-  const res: Suspect[] = [];
-  for (const l of out.split('\n').map((x) => x.trim()).filter(Boolean)) {
-    if (l.startsWith('@@')) {
-      const [h = '', ...subj] = l.slice(2).split('\t');
-      res.push({ sha: h, subject: subj.join('\t'), files: [] });
-    } else (res[res.length - 1]?.files as string[] | undefined)?.push(l);
-  }
-  return res;
-}
-
 /** Classify the red, add one notice line, and file an idea (env-only or regression only; never overwrites). Proposal only. */
 function noteTriage(d: RedmainDeps, pc: { sha: string | null; lastGreenSha?: string | null }, failed: readonly string[], macRepro: Repro, culprits: readonly Culprit[], git: Git): ReturnType<typeof triage> {
   const sha = pc.sha ?? '';
-  const suspects = suspectsSince(d, pc.lastGreenSha ?? null, sha, git);
+  const suspects = suspectsSince(d.repo, pc.lastGreenSha ?? null, sha, git);
   for (const c of culprits) if (!suspects.some((s) => s.sha === c.sha)) suspects.unshift({ sha: c.sha, subject: c.subject, files: c.paths });
   const t = triage({ sha, failed, known: loadKnownRed(d.repo), macRepro, pcRepro: 'fail', suspects });
   try { addTriageNotice(d.statusDir, { at: d.now(), sha, failed, triage: t }); } catch { /* a notice must never break the tick */ }
@@ -229,38 +185,6 @@ function noteTriage(d: RedmainDeps, pc: { sha: string | null; lastGreenSha?: str
   return t;
 }
 const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
-
-/** Culprit search; a string result is a reason to stop (`flaky...` or a needs-human reason). */
-function bisect(d: RedmainDeps, lastGreen: string, red: string, files: readonly string[], git: Git): Culprit | string {
-  if (!lastGreen) return 'no last-green sha to bisect from';
-  const probeEnv = noPushEnv(d.env);
-  const r = bisectRedMain({
-    repo: d.repo, worktree: join(d.repo, '.claude', 'worktrees', 'redmain-bisect'), lastGreen, red, failingFiles: files,
-    run: (args, cwd) => {
-      const x = d.run('git', ['--no-optional-locks', ...args], cwd, d.env);
-      return { code: x.code, stdout: x.stdout };
-    },
-    probe: (_sha, wtp) => {
-      d.run('corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], wtp, probeEnv, RERUN_TIMEOUT_MS);
-      let any: 'pass' | 'fail' | 'skip' = 'pass';
-      for (const f of files) {
-        const p = probeArgv(f);
-        if (!p) return 'skip';
-        const x = d.run(p.argv[0] ?? '', p.argv.slice(1), wtp, { ...probeEnv, ...p.env }, RERUN_TIMEOUT_MS);
-        if (x.code === 1) any = 'fail';
-        else if (x.code !== 0) return 'skip';
-      }
-      return any;
-    },
-  });
-  if (r.kind === 'flaky') return `flaky: ${r.reason}`;
-  if (r.kind === 'inconclusive') return `bisect inconclusive: ${r.reason}`;
-  const mt = git(d.repo, 'merge-tree', '--write-tree', `--merge-base=${r.culprit}`, red, `${r.culprit}^1`);
-  return {
-    sha: r.culprit, subject: r.subject, paths: r.paths, isRevert: /^Revert /.test(r.subject), fromAutomation: isAutomationSubject(r.subject),
-    singleMerge: r.singleMerge, interacting: r.interacting, revertApplies: mt.code === 0,
-  };
-}
 
 type RoundCtx = {
   rm: RedmainStatus; T: string; fixable: string[]; startMs: number; wt: string; git: Git; step: string;
