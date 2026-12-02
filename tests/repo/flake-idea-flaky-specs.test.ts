@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flakySpecs, type Night, type Nights } from '../../tools/ci/flake-idea';
+import { flakySpecs, realRedSpecs, type Night, type Nights } from '../../tools/ci/flake-idea';
 
 const n = (date: string, passes: number, runs = 20): Night => ({ date, runs, passes });
 const three = (passes: number): Night[] => [n('d1', passes), n('d2', passes), n('d3', passes)];
@@ -14,9 +14,13 @@ describe('flakySpecs', () => {
     expect(flakySpecs({ 'a.spec.ts': three(10) }).map((r) => r.spec)).toEqual(['a.spec.ts']);
   });
 
-  // KNOWN-BUG:flaky-specs-real-red-labelled-flaky
-  it.fails('a spec that failed every run is a real red, not flaky', () => {
+  it('a spec that failed every run is a real red, not flaky', () => {
     expect(flakySpecs({ 'red.spec.ts': three(0) })).toEqual([]);
+  });
+
+  it('lists all-fail specs as real reds, not flaky ones', () => {
+    const nights: Nights = { 'red.spec.ts': three(0), 'flaky.spec.ts': three(10) };
+    expect(realRedSpecs(nights)).toEqual(['red.spec.ts']);
   });
 
   it('excludes passed-only specs and the 90% boundary', () => {

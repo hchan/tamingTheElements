@@ -31,14 +31,25 @@ export function recordNight(nights: Nights, stats: readonly SpecStat[], date: st
   return out;
 }
 
-/** Specs whose last STREAK nights are each under MIN_RATE. */
+/** Specs whose last STREAK nights are each under MIN_RATE, with at least one pass in the window (0 passes is a real red, see realRedSpecs). */
 export function flakySpecs(nights: Nights): { spec: string; last: Night[] }[] {
   const res: { spec: string; last: Night[] }[] = [];
   for (const [spec, list] of Object.entries(nights)) {
     const last = list.slice(-STREAK);
-    if (last.length === STREAK && last.every((n) => n.runs > 0 && n.passes / n.runs < MIN_RATE)) res.push({ spec, last });
+    if (last.length !== STREAK || !last.every((n) => n.runs > 0 && n.passes / n.runs < MIN_RATE)) continue;
+    if (last.some((n) => n.passes > 0)) res.push({ spec, last });
   }
   return res.sort((a, b) => (a.spec < b.spec ? -1 : 1));
+}
+
+/** Specs that failed every run on each of their last STREAK nights: a real red, not a flake; callers may log them. */
+export function realRedSpecs(nights: Nights): string[] {
+  const res: string[] = [];
+  for (const [spec, list] of Object.entries(nights)) {
+    const last = list.slice(-STREAK);
+    if (last.length === STREAK && last.every((n) => n.runs > 0 && n.passes === 0)) res.push(spec);
+  }
+  return res.sort();
 }
 
 /** `tests/e2e/foo.spec.ts` -> `tests-e2e-foo-spec-ts`. */

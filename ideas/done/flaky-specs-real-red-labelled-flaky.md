@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no (tools/ci/flake-idea.ts)
 ---
