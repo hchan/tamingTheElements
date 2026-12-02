@@ -18,7 +18,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { collect, readStatus, statusPath } from './nightly-e2e';
+import { COLLECT_CORRUPT_STATUS, collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { ensureFixStatus, installExitGuard } from './nightly-fix-exit';
@@ -102,7 +102,8 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
 function collectWithRetry(d: FixDeps, start: Date): void {
   for (;;) {
     const prev = readStatus(d.statusDir);
-    collect(d);
+    // A corrupt status is a failure, not "nothing to collect": throw so the job records an early exit and a needs-human fix status.
+    if (collect(d) === COLLECT_CORRUPT_STATUS) throw new Error('nightly-status.json is corrupt; collect refused');
     const now = readStatus(d.statusDir);
     // Only a collect that really attached (the status was pending) can be retried; a not-run status from a failed submit has no job to wait for.
     if (prev?.state !== 'pending' || !prev.rawId) return;
