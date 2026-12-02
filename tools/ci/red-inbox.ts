@@ -14,17 +14,28 @@ export function inboxPath(cwd: string = process.cwd()): string {
   return join(common, 'tte-gate', 'red-inbox.jsonl');
 }
 
-export function readInbox(file: string): InboxRow[] {
-  if (!existsSync(file)) return [];
+export function readInboxCounted(file: string): { rows: InboxRow[]; torn: number } {
+  if (!existsSync(file)) return { rows: [], torn: 0 };
   const rows: InboxRow[] = [];
+  let torn = 0;
   for (const line of readFileSync(file, 'utf8').split('\n')) {
     if (!line.trim()) continue;
     try {
-      const r = JSON.parse(line) as InboxRow;
-      if (typeof r.key === 'string') rows.push(r);
-    } catch { /* skip a torn line */ }
+      const r = JSON.parse(line) as InboxRow | null;
+      if (r && typeof r.key === 'string') rows.push(r);
+      else torn++;
+    } catch { torn++; }
   }
-  return rows;
+  return { rows, torn };
+}
+
+export function readInbox(file: string): InboxRow[] {
+  return readInboxCounted(file).rows;
+}
+
+/** Lines that were torn or had no key (skipped by openKeys). */
+export function tornCount(file: string = inboxPath()): number {
+  return readInboxCounted(file).torn;
 }
 
 /** Open rows, newest first. A key closed and detected again opens a fresh row. */

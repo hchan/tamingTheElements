@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync,
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { writeE2eResult } from '../../tools/ci/e2e-route';
+import { inboxListing } from '../../tools/ci/red-inbox-cli';
 import { readE2eRedInbox } from '../../tools/ci/e2e-red-inbox';
 
 describe('e2e red inbox (e2e-red-inbox)', () => {
@@ -56,5 +57,16 @@ describe('e2e red inbox (e2e-red-inbox)', () => {
       writeE2eResult(root, 1, { machine: 'pc', lane: 'short' });
     }).not.toThrow();
     expect(existsSync(join(root, '.scratch', 'e2e-result.json'))).toBe(true);
+  });
+
+  it('red inbox listing counts torn and keyless lines and shows them', () => {
+    const f = join(root, 'torn-inbox.jsonl');
+    writeFileSync(f, '{"key":"a","firstAt":"t","lastAt":"t","detail":"d"}\n{"key":"b","fir\n{"nokey":1}\n');
+    const out = inboxListing(f);
+    expect(out).toContain('a  since t');
+    expect(out).toContain('2 unreadable inbox line(s)');
+    writeFileSync(f, '{"key":"a","firstAt":"t","lastAt":"t","detail":""}\n');
+    expect(inboxListing(f)).toBe('a  since t');
+    expect(inboxListing(join(root, 'none.jsonl'))).toBe('red inbox: empty');
   });
 });
