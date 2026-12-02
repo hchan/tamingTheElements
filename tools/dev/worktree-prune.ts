@@ -14,33 +14,15 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
-import { DEFAULT_SALVAGE_DAYS, expireSalvage } from './worktree-salvage-expire';
+import { expireSalvage } from './worktree-salvage-expire';
 import {
   DEFAULT_MIN_AGE_MIN, LARGE_UNTRACKED_BYTES, MB, classify, firstReflogEntryMs, harvestIdeas, lastReflogEntryMs, orphanRemovable,
   queuedBranches, reflogHasNoCommits, splitStatus, totalsByClass, type PruneFacts, type Verdict,
 } from './worktree-classify';
+import { DEFAULT_MAX, parseArgs, parseWorktreeList, underPath, type PruneOptions, type WorktreeEntry } from './worktree-prune-parse';
 
-export { DEFAULT_MIN_AGE_MIN };
-
-export interface WorktreeEntry {
-  path: string;
-  branch: string | null;
-  locked: boolean;
-  lockReason: string;
-  prunable: boolean;
-  bare: boolean;
-  detached: boolean;
-}
-
-export interface PruneOptions {
-  apply: boolean;
-  minAge: number;
-  max: number;
-  salvage: boolean;
-  classes: boolean;
-  /** Expire-only mode: refs/salvage older than this many days. */
-  expireSalvage?: number;
-}
+export { DEFAULT_MIN_AGE_MIN, DEFAULT_MAX, parseArgs, parseWorktreeList };
+export type { PruneOptions, WorktreeEntry };
 
 export interface PruneEnv {
   /** Main checkout (cwd for repo-wide git calls). */
@@ -50,52 +32,6 @@ export interface PruneEnv {
   /** Optional queue.md path (default: <git-common-dir>/tte-gate/coord/queue.md). */
   queueFile?: string;
   log: (s: string) => void;
-}
-
-export const DEFAULT_MAX = 25;
-
-/** Parse `git worktree list --porcelain` output. */
-export function parseWorktreeList(text: string): WorktreeEntry[] {
-  const out: WorktreeEntry[] = [];
-  for (const block of text.split(/\n\s*\n/)) {
-    const lines = block.split('\n').map((l) => l.trimEnd()).filter(Boolean);
-    const first = lines[0];
-    if (first === undefined || !first.startsWith('worktree ')) continue;
-    const e: WorktreeEntry = {
-      path: first.slice('worktree '.length), branch: null, locked: false, lockReason: '', prunable: false, bare: false, detached: false,
-    };
-    for (const l of lines.slice(1)) {
-      if (l.startsWith('branch ')) e.branch = l.slice('branch '.length).replace(/^refs\/heads\//, '');
-      else if (l === 'locked' || l.startsWith('locked ')) { e.locked = true; e.lockReason = l.slice(7); }
-      else if (l === 'prunable' || l.startsWith('prunable ')) e.prunable = true;
-      else if (l === 'bare') e.bare = true;
-      else if (l === 'detached') e.detached = true;
-    }
-    out.push(e);
-  }
-  return out;
-}
-
-export function parseArgs(argv: string[]): PruneOptions {
-  const o: PruneOptions = { apply: false, minAge: DEFAULT_MIN_AGE_MIN, max: DEFAULT_MAX, salvage: false, classes: false };
-  const num = (flag: string, s: string | undefined): number => {
-    const x = Number(s);
-    if (s === undefined || !Number.isFinite(x) || x < 0) throw new Error(`${flag} needs a number >= 0`);
-    return x;
-  };
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--apply') o.apply = true;
-    else if (a === '--salvage') o.salvage = true;
-    else if (a === '--classes') o.classes = true;
-    else if (a === '--expire-salvage') {
-      const nx = argv[i + 1];
-      if (nx !== undefined && !nx.startsWith('--')) { o.expireSalvage = num('--expire-salvage', nx); i++; } else o.expireSalvage = DEFAULT_SALVAGE_DAYS;
-    } else if (a === '--min-age') o.minAge = num('--min-age', argv[++i]);
-    else if (a === '--max') o.max = num('--max', argv[++i]);
-    else throw new Error(`Unknown argument: ${a}`);
-  }
-  return o;
 }
 
 function git(args: string[], cwd: string, env?: NodeJS.ProcessEnv): string {
@@ -117,14 +53,6 @@ function pidAlive(reason: string): boolean {
   const m = /pid[ =:]*(\d+)/i.exec(reason);
   if (m?.[1] === undefined) return false;
   try { process.kill(Number(m[1]), 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; }
-}
-
-function underPath(text: string, p: string): boolean {
-  for (let i = text.indexOf(p); i >= 0; i = text.indexOf(p, i + 1)) {
-    const c = text[i + p.length];
-    if (c === undefined || c === '/' || c === ' ' || c === '\n' || c === ':') return true;
-  }
-  return false;
 }
 
 /** One lsof + ps snapshot: the cwd of every process and every command line. */
