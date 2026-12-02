@@ -8,42 +8,25 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { setPriority } from 'node:os';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:net';
+import { pickPort, portFree, portHolders } from './browser-slot-port';
+import { headedFlag, parseCommand, positiveMs } from './browser-slot-args';
 import { basename, dirname, join, resolve } from 'node:path';
 import { type Lease, acquireLease, releaseLease } from './lease';
 import { defaultE2ePort } from './e2e-port';
+
+export { portFree, portHolders, pickPort, parseCommand, headedFlag, positiveMs };
 
 export const EXIT_SLOT_TIMEOUT = 75;
 export const EXIT_PORT_BUSY = 2;
 export const STALE_AGE_MS = 4 * 3600_000;
 export const POLL_MS = 10_000;
 export const WAIT_TIMEOUT_MS = 45 * 60_000;
-const PORT_TRIES = 20;
-
-type Env = Readonly<Record<string, string | undefined>>;
 
 export interface Owner {
   pid: number;
   startedAt: number;
   cwd: string;
   cmd: string;
-}
-
-/**
- * The command after the first `--` (or all args when there is none). Further bare `--` tokens are dropped: pnpm
- * forwards the `--` of `pnpm e2e -- --list` literally, and Playwright would then read `--list` as a test filter
- * and run the whole suite.
- */
-export function parseCommand(argv: readonly string[]): string[] {
-  const i = argv.indexOf('--');
-  const cmd = i < 0 ? [...argv] : argv.slice(i + 1);
-  return cmd.filter((a, j) => j === 0 || a !== '--');
-}
-
-/** Headed/UI/debug modes need a display and pile up on a busy machine; refuse unless TTE_ALLOW_HEADED=1. */
-export function headedFlag(cmd: readonly string[], env: Env = process.env): string | undefined {
-  if (env['TTE_ALLOW_HEADED'] === '1') return undefined;
-  return cmd.find((a) => a === '--headed' || a === '--ui' || a === '--debug' || a.startsWith('--ui-') || a.startsWith('--headed='));
 }
 
 export function pidAlive(pid: number): boolean {
@@ -149,12 +132,6 @@ export function release(dir: string, pid: number = process.pid): void {
   } catch { /* no lease (legacy dir) or already gone */ }
 }
 
-/** Parse an env millisecond value; NaN, empty, zero or negative falls back (NaN made the timeout check never true). */
-export function positiveMs(raw: string | undefined, fallback: number): number {
-  const n = raw === undefined || raw.trim() === '' ? NaN : Number(raw);
-  return Number.isFinite(n) && n > 0 ? n : fallback;
-}
-
 export interface WaitOptions {
   pollMs?: number;
   timeoutMs?: number;
@@ -184,40 +161,6 @@ export async function acquireAny(dirs: readonly string[], owner: Owner, opts: Wa
     if (t - start >= timeoutMs) return undefined;
     await sleep(pollMs);
   }
-}
-
-/** True when nothing listens on `port` at 127.0.0.1 and ::1 (an unavailable ::1 counts as free). */
-export function portFree(port: number): Promise<boolean> {
-  const probe = (host: string): Promise<boolean> =>
-    new Promise((res) => {
-      const s = createServer();
-      s.once('error', (e: NodeJS.ErrnoException) => res(e.code !== 'EADDRINUSE'));
-      s.listen(port, host, () => s.close(() => res(true)));
-    });
-  return Promise.all([probe('127.0.0.1'), probe('::1')]).then(([a, b]) => a && b);
-}
-
-/** Who listens on `port` (`pid N (command)` per listener, via lsof), or a note when unknown. Best effort, never throws. */
-export function portHolders(port: number, run: (args: string[]) => string = lsofRun): string {
-  const out = run(['-nP', `-iTCP:${String(port)}`, '-sTCP:LISTEN', '-Fpc']);
-  const found: string[] = [];
-  let pid = '';
-  for (const line of out.split('\n')) {
-    if (line.startsWith('p')) pid = line.slice(1);
-    else if (line.startsWith('c') && pid) found.push(`pid ${pid} (${line.slice(1)})`);
-  }
-  return found.length > 0 ? found.join(', ') : 'holder unknown (lsof found no listener or is missing)';
-}
-
-function lsofRun(args: string[]): string {
-  const r = spawnSync('lsof', args, { encoding: 'utf8' });
-  return r.status === 0 ? r.stdout : '';
-}
-
-/** First free port from `start` (up to `tries` ports), or undefined. */
-export async function pickPort(start: number, tries = PORT_TRIES, free: (p: number) => Promise<boolean> = portFree): Promise<number | undefined> {
-  for (let p = start; p < start + tries; p++) if (await free(p)) return p;
-  return undefined;
 }
 
 function gitDir(cwd: string, flag: '--git-dir' | '--git-common-dir'): string {
