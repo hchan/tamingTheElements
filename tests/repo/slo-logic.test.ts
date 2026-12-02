@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { updateLaneState, type QueueStatus } from '../../tools/ci/pc-probe-queue';
+import { INTERVAL_S } from '../../tools/ci/detect-tick';
 import { lastNightlyPassMs } from '../../tools/ci/slo-check';
 import { applyAcks, evaluate, exitCodeFor, gateMisses, isAcked, type Finding, type SloFacts, type SloTable } from '../../tools/ci/slo-logic';
 
@@ -155,5 +156,22 @@ describe('slo table and acks', () => {
     expect(exitCodeFor(applyAcks([g], acks))).toBe(0);
     const g3 = gate(facts('2026-12-01T13:05'));
     expect(exitCodeFor(applyAcks([g3], acks))).toBe(32);
+  });
+});
+
+describe('slo detect stage', () => {
+  const now = '2026-12-01T12:00';
+  const detect = (d: SloFacts['detect']): Finding => pick(facts(now, { detect: d }), 'detect');
+  const maxAgeMs = 2 * INTERVAL_S * 1000;
+  it('no detect-runs.json is a detect miss', () => {
+    const f = detect({ lastRunMs: undefined, maxAgeMs });
+    expect(f.level).toBe('breach');
+    expect(f.cause).toContain('no detect-runs.json');
+  });
+  it('a run older than 2x INTERVAL_S is a miss', () => {
+    expect(detect({ lastRunMs: ms(now) - maxAgeMs - 1000, maxAgeMs }).level).toBe('breach');
+  });
+  it('a fresh run is ok', () => {
+    expect(detect({ lastRunMs: ms(now) - 60_000, maxAgeMs }).level).toBe('ok');
   });
 });

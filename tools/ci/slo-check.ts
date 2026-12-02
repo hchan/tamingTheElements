@@ -16,6 +16,7 @@ import { LANE_STATE_FILE, type LaneState } from './pc-probe-queue';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { ledgerVerdicts, normVerdict, readMainLog } from './gate-miss';
+import { ASLEEP_GAP_MS } from './detect-tick';
 import { foldRuns, readRuns } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
 import { tierOf } from './nightly-status';
@@ -79,6 +80,13 @@ function laneFacts(dir: string): SloFacts['lanes'] {
   return { stuck: Object.entries(st.lanes).map(([lane, v]) => ({ lane, sinceMs: v.sinceMs, reason: v.reason })), gatePlaceSinceMs: st.gate?.sinceMs };
 }
 
+/** Newest ISO run time in detect-runs.json; undefined when the file is missing, unreadable or empty. */
+export function detectLastRunMs(dir: string): number | undefined {
+  const j = readJson<{ runs?: unknown }>(join(dir, 'detect-runs.json'));
+  const runs = Array.isArray(j?.runs) ? j.runs.filter((x): x is string => typeof x === 'string').map((x) => Date.parse(x)).filter(Number.isFinite) : [];
+  return runs.length > 0 ? Math.max(...runs) : undefined;
+}
+
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date): SloFacts {
   const folded = foldRuns(readRuns(dir));
   const fromRuns = folded.flatMap((r) =>
@@ -106,6 +114,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
     lanes: laneFacts(dir),
+    detect: { lastRunMs: detectLastRunMs(dir), maxAgeMs: ASLEEP_GAP_MS },
   };
 }
 
