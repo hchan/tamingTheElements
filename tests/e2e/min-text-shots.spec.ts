@@ -171,8 +171,7 @@ test('c) first-run hint at 900x500 is at least 14px and overlaps no visible cont
   await page.evaluate('window.__TTE__.arena.step(160)');
   const card = page.locator('#firstRunHint');
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await page.evaluate(`window.__TTE__.settled()`);
-  await page.screenshot({ path: `${SHOT_DIR}/c-first-run-hint-900x500.png` });
+  // The card fades by itself after about 2.5 s and a screenshot is slower than that, so measure at once, then swap in a still copy to shoot.
   const r = await page.evaluate<{ fontSize: number; hits: string[] }>(`(() => {
     const hint = document.getElementById('firstRunHint');
     const h = hint.getBoundingClientRect();
@@ -184,8 +183,15 @@ test('c) first-run hint at 900x500 is at least 14px and overlaps no visible cont
       if (b.width === 0 || b.height === 0 || cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) === 0) continue;
       if (b.left < h.right && b.right > h.left && b.top < h.bottom && b.bottom > h.top) hits.push((c.id || c.className || c.tagName) + '');
     }
-    return { fontSize: parseFloat(getComputedStyle(hint).fontSize), hits };
+    const fontSize = parseFloat(getComputedStyle(hint).fontSize);
+    const still = hint.cloneNode(true);
+    still.classList.remove('firstRunFade');
+    hint.after(still);
+    hint.remove();
+    return { fontSize, hits };
   })()`);
+  await page.evaluate(`window.__TTE__.settled()`);
+  await page.screenshot({ path: `${SHOT_DIR}/c-first-run-hint-900x500.png` });
   expect(r.fontSize, 'first-run hint font size').toBeGreaterThanOrEqual(MIN_PX);
   expect(r.hits, 'controls the hint overlaps').toEqual([]);
   expect(errors).toEqual([]);
