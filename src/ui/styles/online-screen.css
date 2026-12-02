@@ -18,7 +18,7 @@
 }
 #menu .onlineScreen button.onlineBig::after {
   content: attr(data-sub);
-  font-size: 0.72em;
+  font-size: max(14px, 0.72em);
   font-weight: normal;
   opacity: 0.9;
 }
