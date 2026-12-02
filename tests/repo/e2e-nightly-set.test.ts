@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { cheapOpenRed, importantFiles, loadInputs, restFiles, totalSec, type Inputs } from '../../tools/ci/e2e-nightly-set';
+import { missingDurationsWarning as touchedWarning } from '../../tools/ci/touched-specs';
+import { DEFAULT_SPEC_SEC, cheapOpenRed, missingDurationsWarning, secOf, importantFiles, loadInputs, restFiles, totalSec, type Inputs } from '../../tools/ci/e2e-nightly-set';
 
 const i = loadInputs();
 const important = importantFiles(i);
@@ -63,5 +64,17 @@ describe('nightly e2e set', () => {
       expect(importantFiles(inj(['costlyp1.spec.ts']))).toEqual(['cheap.spec.ts', 'costlyp1.spec.ts']);
       expect(restFiles(inj(['costlyp1.spec.ts']))).toEqual(['costly.spec.ts']);
     });
+  });
+});
+
+describe('spec with no e2e-durations entry', () => {
+  const d = { specs: { 'a.spec.ts': { sec: 5 } } };
+  it('costs the default and a warning names it', () => {
+    expect(secOf(d, 'tests/e2e/new.spec.ts')).toBe(DEFAULT_SPEC_SEC);
+    expect(missingDurationsWarning(d, ['a.spec.ts', 'new.spec.ts'])).toMatch(/^warning: .*new\.spec\.ts/);
+    expect(missingDurationsWarning(d, ['a.spec.ts'])).toBe('');
+  });
+  it('touched-specs warns about it too', () => {
+    expect(touchedWarning(['x.spec.ts'], { specs: {} } as never)).toContain('x.spec.ts');
   });
 });

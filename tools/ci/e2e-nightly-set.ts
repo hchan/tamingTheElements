@@ -45,6 +45,18 @@ export function secOf(durations: DurationsData, file: string): number {
   return durations.specs[base(file)]?.sec ?? DEFAULT_SPEC_SEC;
 }
 
+/** Basenames in `files` with no entry in e2e-durations.json (they are costed at DEFAULT_SPEC_SEC). */
+export function missingDurations(durations: DurationsData, files: readonly string[]): string[] {
+  return files.filter((f) => durations.specs[base(f)] === undefined);
+}
+
+/** One warning line naming each spec costed at the default, or '' when none. */
+export function missingDurationsWarning(durations: DurationsData, files: readonly string[]): string {
+  const m = missingDurations(durations, files);
+  if (m.length === 0) return '';
+  return `warning: no e2e-durations.json entry for ${m.join(', ')}; assuming ${String(DEFAULT_SPEC_SEC)} s each (refresh with tools/ci/e2e-durations.ts)\n`;
+}
+
 /** Open e2e known-red rows whose spec exists and costs at most redMaxSec. */
 export function cheapOpenRed(i: Inputs): string[] {
   const out: string[] = [];
@@ -106,6 +118,7 @@ export function main(argv: readonly string[]): number {
   }
   const i = loadInputs();
   const names = which === 'important' ? importantFiles(i) : restFiles(i);
+  process.stderr.write(missingDurationsWarning(i.durations, names));
   const files = names.map((f) => `tests/e2e/${f}`);
   const out = argv.includes('--json') ? `${JSON.stringify({ set: which, sec: totalSec(i.durations, names), files })}\n` : `${files.join('\n')}\n`;
   process.stdout.write(out);
