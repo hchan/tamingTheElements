@@ -200,7 +200,7 @@ for (const { w, h } of SIZES) {
 interface Rect { x: number; y: number; w: number; h: number }
 type HudBars = { life: Rect; super: Rect | null }[];
 /** True when the two rects share area (touching edges do not count). */
-export const rectsIntersect = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const rectsIntersect = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
   { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
