@@ -504,7 +504,14 @@ export function staleIdeasLine(slugs: readonly string[]): string | undefined {
   return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
 }
 
-/** `--next` print order: the stale-ideas summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
-export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string }): string[] {
-  return [...(g.stale ? [g.stale] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
+/** Held-done summary: ideas whose done file sits on an unmerged branch (`<slug>` + the branch name), one line printed after the stale-ideas line; undefined when none. */
+export function heldDoneLine(held: readonly { slug: string; branch: string }[]): string | undefined {
+  if (held.length === 0) return undefined;
+  const short = (b: string): string => (b.startsWith('worktree-agent-') ? b.slice('worktree-agent-'.length, 'worktree-agent-'.length + 8) : b);
+  return `held-done ${String(held.length)}: ${held.map((h) => `${h.slug} (${short(h.branch)})`).join(', ')}`;
+}
+
+/** `--next` print order: the stale-ideas summary (when any), the held-done summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string; held?: string }): string[] {
+  return [...(g.stale ? [g.stale] : []), ...(g.held ? [g.held] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
 }
