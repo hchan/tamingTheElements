@@ -27,11 +27,10 @@ const stripLine = (f: string): string => norm(f).replace(/:\d+(:\d+)?$/, '');
 /** `path/x.test.ts` and `path/x.ts` both -> `x`. */
 const stem = (f: string): string => (stripLine(f).split('/').pop() ?? f).replace(/\.(test|spec)\.[a-z]+$/, '').replace(/\.[a-z]+$/, '');
 
-/** How many touched files of a suspect overlap the failing files (same path, or same stem for a test and its source). */
+/** How many touched files of a suspect overlap the failing files. Matching is by stem only: it covers the same path and a test with its source (`x.test.ts` and `x.ts`). */
 export function overlapScore(s: Suspect, failing: readonly string[]): number {
-  const paths = failing.map(stripLine);
   const stems = failing.map(stem);
-  return s.files.filter((f) => paths.includes(norm(f)) || stems.includes(stem(f))).length;
+  return s.files.filter((f) => stems.includes(stem(f))).length;
 }
 
 /** Suspects ranked by overlap with the failing files (stable: equal scores keep the given order). */
