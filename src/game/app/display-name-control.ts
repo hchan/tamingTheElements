@@ -23,14 +23,18 @@ export function createDisplayNameControl(storage: NameStorage | undefined, curre
   input.value = current;
   const msg = document.createElement('span');
   msg.className = 'display-name-msg';
+  msg.id = 'displayNameMsg';
   msg.setAttribute('role', 'status');
+  input.setAttribute('aria-describedby', msg.id);
   input.addEventListener('change', () => {
     const c = checkDisplayName(input.value);
     if (!c.ok) {
       msg.textContent = MESSAGES[c.reason];
+      input.setAttribute('aria-invalid', 'true');
       return;
     }
     msg.textContent = '';
+    input.removeAttribute('aria-invalid');
     saveDisplayName(storage, c.name);
     input.value = c.name;
     onSaved(c.name);
