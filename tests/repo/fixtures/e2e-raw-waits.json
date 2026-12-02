@@ -225,7 +225,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 19
+    "expects": 10
   },
   "floor-backgrounds.spec.ts": {
     "poll": 0,
@@ -249,7 +249,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 8
+    "expects": 5
   },
   "hero-portrait-shot.spec.ts": {
     "poll": 0,
