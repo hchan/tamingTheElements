@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 # pc-gate readNightly reads a corrupt nightly-status.json as idle
