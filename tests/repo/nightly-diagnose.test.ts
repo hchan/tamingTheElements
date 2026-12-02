@@ -191,6 +191,26 @@ describe('nightly:diagnose DST', () => {
   });
 });
 
+describe('nightly:diagnose unreadable status', () => {
+  const stale = { originMovedAt: new Date(2026, 10, 29, 12, 0, 0) };
+  it('a corrupt status file is named with its parse error in the cause, exit stays 20', () => {
+    const unreadable = [{ file: 'nightly-fix-status.json', error: 'Unexpected end of JSON input' }];
+    const d = diagnose({ ...base, ...stale, unreadable });
+    expect(d.needsFix).toBe(true);
+    expect(d.cause).toContain('unreadable');
+    expect(d.cause).toContain('nightly-fix-status.json');
+    expect(d.cause).toContain('Unexpected end of JSON input');
+    expect(d.cause).not.toContain('no nightly status');
+    expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+  });
+  it('a missing file keeps the "no nightly status" cause', () => {
+    const d = diagnose({ ...base, ...stale });
+    expect(d.cause).toContain('no nightly status');
+    expect(d.cause).not.toContain('unreadable');
+    expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+  });
+});
+
 describe('nightly:diagnose CLI main()', () => {
   const root = join(process.cwd(), '.scratch', 'nightly-diagnose-cli');
   const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = { ...process.env, TTE_LOCAL_OFFSET_MIN: '0' }): { code: number | null; out: string; err: string } => {
