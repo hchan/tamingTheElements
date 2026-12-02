@@ -86,6 +86,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   progress(results, tails, [...CONCURRENT]);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
     shown.push({ name: step, out: r.out, code: r.code });
+    if (r.clock) log(r.clock);
   }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log), stepLogger(cwd, live));
   for (const r of pair) {
     const s = shown.find((x) => x.name === r.name);
@@ -122,6 +123,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
       log(`gate:commit: ${s} ...`);
       progress(results, tails, [s]);
       const r = runStep(cwd, s, a.hook);
+      if (r.clock) log(r.clock);
       results.push({ name: s, sec: r.sec, code: r.code });
       tails[s] = r.tail;
       if (r.code !== 0) {
