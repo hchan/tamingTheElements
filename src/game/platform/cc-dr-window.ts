@@ -1,5 +1,6 @@
 /**
- * Repeat-stun ward window in sim ticks: re-exported from the core barrel so src/ui (Help copy) and src/game/hud
- * (tracker) share the sim's own constant.
+ * Repeat-stun ward window in sim ticks: a copy of `CC_DR_RESET_TICKS` (src/core/data/arcade.ts). Never re-export it
+ * from the `@core` barrel: that pulls the sim chunk into the menu entry (size:check fails). Lives here so both src/ui (Help copy) and src/game/hud (tracker) may import it;
+ * tests/repo/cc-dr-tracker-drift.test.ts pins it to the sim.
  */
-export { CC_DR_RESET_TICKS } from '../../core';
+export const CC_DR_RESET_TICKS = 200;
