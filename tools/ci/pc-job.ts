@@ -260,12 +260,14 @@ PENDING=$BASE/locks/unit.gate-pending; PENDING_MINE=0
 mkdir -p "$OUT/test-results" "$OUT/fetch" "$BASE/locks"
 echo $$ > "$JOB/pgid"; cp "$JOB/pgid" "$JOB/pid"
 T0=$SECONDS; TQ=0; TS=0; TR=0; SAMPLER=0; HOLDING=0
+# The commit actually checked out in the lane clone (git rev-parse HEAD after the checkout); status.json carries it, or why it is unknown.
+TESTED_SHA=""; SHA_REASON="job ended before the checkout"
 ${gate ? '' : 'export TTE_E2E_LOCAL=1\n'}export TMPDIR=$BASE/${lane.tmp}
 
 status() { # state rc result
   local maxload; maxload=$(awk -F, 'NR>1 && $2>m {m=$2} END {print m+0}' "$JOB/health.csv" 2>/dev/null)
-  printf '{"state":"%s","rc":%s,"result":"%s","queueSec":%s,"syncSec":%s,"runSec":%s,"maxLoad":%s}\\n' \\
-    "$1" "$2" "$3" "$TQ" "$TS" "$TR" "\${maxload:-0}" > "$JOB/status.json.tmp" && mv "$JOB/status.json.tmp" "$JOB/status.json"
+  printf '{"state":"%s","rc":%s,"result":"%s","queueSec":%s,"syncSec":%s,"runSec":%s,"maxLoad":%s,"sha":"%s","shaReason":"%s"}\\n' \\
+    "$1" "$2" "$3" "$TQ" "$TS" "$TR" "\${maxload:-0}" "$TESTED_SHA" "$SHA_REASON" > "$JOB/status.json.tmp" && mv "$JOB/status.json.tmp" "$JOB/status.json"
 }
 finish() { # rc: record status, stop helpers, kill stray browsers and children
   local rc=$1 res=error
@@ -327,7 +329,9 @@ TQ=$((SECONDS - T0)); T1=$SECONDS; status syncing 0 pending
 cd "$CLONE" || { echo "lane clone missing: ${lane.clone}"; fail 97; }
 git fetch -q origin
 ${fetchSource.join('\n')}
-git checkout -q --detach ${shellQuote(source.sha)} || { echo "commit unknown on the PC"; fail 98; }
+git checkout -q --detach ${shellQuote(source.sha)} || { SHA_REASON="commit unknown on the PC"; echo "commit unknown on the PC"; fail 98; }
+TESTED_SHA=$(git rev-parse HEAD 2>/dev/null); if [ -n "$TESTED_SHA" ]; then SHA_REASON=""; else SHA_REASON="git rev-parse HEAD failed after checkout"; fi
+echo "tested sha: \${TESTED_SHA:-unknown ($SHA_REASON)}"
 ${source.ref ? `git update-ref -d ${shellQuote(source.ref)} 2>/dev/null` : ':'}
 git clean -fdq -e node_modules
 # Pin Node to the checked-out .nvmrc (exit 99 when that version is not installed on the PC).

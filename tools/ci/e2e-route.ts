@@ -179,7 +179,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
   }
   if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
   if (note.id) warnHead(d, cwd, note.ran);
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -295,7 +295,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
     warnHead(d, cwd, note.ran);
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
+    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
