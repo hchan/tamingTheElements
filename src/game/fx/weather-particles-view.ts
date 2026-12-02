@@ -58,6 +58,13 @@ export function emitterConfig(l: WeatherLayer, w: number, viewW?: number): Phase
   return cfg;
 }
 
+/** Re-aims emitter `e` of layer `l` at the camera window: moved to the scroll, x band resized to the visible width (zoom-safe). */
+export function applyWindow(e: Phaser.GameObjects.Particles.ParticleEmitter, l: WeatherLayer, w: number, cam: CameraWindow): void {
+  const band = spawnBandX(l, w, { scrollX: 0, viewW: cam.viewW });
+  e.setPosition(cam.scrollX, 0);
+  e.particleX = { min: band.min, max: band.max };
+}
+
 /** Soft blur on a haze emitter via the Phaser 4 filter list; silently skipped when the renderer has no filter support (Canvas). */
 export function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, strength: number): void {
   if (strength <= 0) return;
@@ -88,6 +95,9 @@ export interface WeatherParticles {
 
 export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
   let emitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  let layersOf: readonly WeatherLayer[] = [];
+  let width = 0;
+  let viewW: number | undefined;
   let current = 0;
   let fade = 1;
   let frozen = false;
@@ -95,6 +105,7 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
   const clear = (): void => {
     for (const e of emitters) e.destroy();
     emitters = [];
+    layersOf = [];
   };
   return {
     set(kind, reduced, w, cam): void {
@@ -103,6 +114,8 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
       if (want === current) return;
       current = want;
       scrollX = cam ? cam.scrollX : 0;
+      width = w;
+      viewW = cam?.viewW;
       clear();
       if (want === 0) return;
       ensureTextures(scene);
@@ -113,11 +126,16 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
         if (frozen) e.pause();
         emitters.push(e);
       }
+      layersOf = layers;
     },
     setWindow(cam): void {
-      if (cam.scrollX === scrollX) return;
+      if (cam.scrollX === scrollX && cam.viewW === viewW) return;
       scrollX = cam.scrollX;
-      for (const e of emitters) e.setPosition(scrollX, 0);
+      viewW = cam.viewW;
+      emitters.forEach((e, i) => {
+        const l = layersOf[i];
+        if (l) applyWindow(e, l, width, cam);
+      });
     },
     setFade(f): void {
       if (f === fade) return;

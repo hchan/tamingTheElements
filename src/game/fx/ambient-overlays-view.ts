@@ -4,7 +4,7 @@ import { LOGICAL_HEIGHT } from '../boot/viewport';
 import type { AmbientState } from './ambient-weather';
 import { Lightning, overlayLayers } from './ambient-overlays';
 import { emittersFrozen, WEATHER_TEXTURES, texturePixels, TEX_SIZE, type WeatherLayer, type WeatherTex } from './weather-particles';
-import { emitterConfig, softenHaze } from './weather-particles-view';
+import { applyWindow, emitterConfig, softenHaze } from './weather-particles-view';
 
 /**
  * Phaser side of the ambient sky overlays (weather-d2-overlays-view; pure rules in `ambient-overlays.ts`). The Arena mounts
@@ -64,6 +64,8 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
   let state: AmbientState = 'clear';
   let reduced = false;
   let emitters: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
+  let layersOf: readonly WeatherLayer[] = [];
+  let win = { scrollX: 0, viewW: w };
   let wash: Phaser.GameObjects.Rectangle | undefined;
   let flash = 0;
   let lastTick = view.tick;
@@ -73,14 +75,21 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
   const clear = (): void => {
     for (const e of emitters) e.destroy();
     emitters = [];
+    layersOf = [];
+  };
+  const camWindow = (): { scrollX: number; viewW: number } => {
+    const v = scene.cameras.main.worldView;
+    return { scrollX: v.x, viewW: v.width };
   };
   const rebuild = (): void => {
     clear();
     const layers: readonly WeatherLayer[] = overlayLayers(state, reduced);
     if (layers.length === 0) return;
     ensureTextures(scene);
+    win = camWindow();
+    layersOf = layers;
     for (const l of layers) {
-      const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w)).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH);
+      const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w, win.viewW)).setPosition(win.scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH);
       if (l.depth === 'back') softenHaze(e, 1);
       e.start(l.advance);
       if (frozen) e.pause();
@@ -93,6 +102,14 @@ export function mountAmbientOverlays(scene: Phaser.Scene, view: RenderView, seed
     if (now !== reduced) {
       reduced = now;
       rebuild();
+    }
+    const cam = camWindow();
+    if (cam.scrollX !== win.scrollX || cam.viewW !== win.viewW) {
+      win = cam;
+      emitters.forEach((e, i) => {
+        const l = layersOf[i];
+        if (l) applyWindow(e, l, w, cam);
+      });
     }
     const tick = view.tick;
     stalledMs = tick === lastTick ? Math.min(stalledMs + scene.game.loop.delta, 1000) : 0;
