@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { writeGateResult } from '../../tools/ci/gate-result';
+import { writeGateResult, type GateResult } from '../../tools/ci/gate-result';
 
 const dirs: string[] = [];
 /** A throwaway repo under the worktree .scratch (writeGateResult takes cwd, so the real gate location is never touched). */
@@ -40,11 +40,20 @@ describe('writeGateResult', () => {
     expect(read(d)).toMatchObject({ gate: 'commit', exit: 3, sha: head(d), dirty: true, startedAt: '1970-01-01T00:00:01.000Z' });
   });
 
-  // KNOWN-BUG:gate-result-no-red-detail
-  it.fails('records the failing file:line or detail on red', () => {
+  it('records the failing file:line or detail on red when given', () => {
+    const d = mk();
+    writeGateResult(d, 'fast', 1, 0, 'src/x.ts:12 lint');
+    expect(read(d)).toMatchObject({ exit: 1, detail: 'src/x.ts:12 lint' });
+  });
+
+  it('writes no detail key when none is given, and an old file without detail still parses', () => {
     const d = mk();
     writeGateResult(d, 'fast', 1, 0);
-    expect(Object.keys(read(d))).toContain('detail');
+    expect(Object.keys(read(d))).not.toContain('detail');
+    const old = '{"gate":"fast","sha":"abc","exit":0,"startedAt":"a","finishedAt":"b","dirty":false}';
+    const r = JSON.parse(old) as GateResult;
+    expect(r.detail).toBeUndefined();
+    expect(r.exit).toBe(0);
   });
 
   it('a second write replaces the first and leaves no temp files', () => {
@@ -64,8 +73,7 @@ describe('writeGateResult', () => {
     expect(existsSync(file(d))).toBe(false);
   });
 
-  // KNOWN-BUG:gate-result-write-silent
-  it.fails('surfaces an unwritable directory instead of succeeding silently', () => {
+  it('surfaces an unwritable directory instead of succeeding silently', () => {
     const d = mk();
     writeFileSync(join(d, '.scratch'), 'a file where the dir should be');
     const writes: string[] = [];
@@ -79,6 +87,7 @@ describe('writeGateResult', () => {
     } finally {
       process.stderr.write = orig;
     }
-    expect(writes.length).toBeGreaterThan(0);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatch(/^gate-result: could not write \.scratch\/gate-result\.json: .+\n$/);
   });
 });

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 # gate-result.json carries no failing file:line or detail on red
