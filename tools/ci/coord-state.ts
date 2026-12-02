@@ -15,7 +15,7 @@ import { parseWorktrees, unfinishedText } from './coord-worktrees';
 import { queueReadyText, realQueueReadyIo } from './coord-queue-ready';
 import { LEDGER_PATH, rollUp, specOf, type Ledger } from './flake-ledger';
 import { formatStalled, parseBuilderWorktrees, stalledBuilders, type WtGit } from './stalled-builders';
-import { lockHolder } from './gate-locks';
+import { lockHolder, lockPath } from './gate-locks';
 import { lockHolderSummary, lockRootFor, MERGE_LOCK } from './merge-queue-pure';
 import { claimAgeText, readClaims, SIM_CLAIM_MAX_MS, type Claim } from './pool-check';
 import { liveNoticesText } from './red-superseded';
@@ -124,12 +124,14 @@ export function cpuSlotText(common: string, nowMs: number, alive: (pid: number) 
 export function mergeRunnerText(common: string, nowMs: number, alive: (pid: number) => boolean = pidAlive): string {
   let now = '(none)';
   try {
+    const owner = join(lockPath(lockRootFor(common), MERGE_LOCK), 'owner.json');
+    try { JSON.parse(readFileSync(owner, 'utf8')); } catch (e) { if ((e as { code?: string } | null)?.code !== 'ENOENT') throw e; }
     const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
     if (h && alive(h.pid)) {
       const branch = /^merge:queue (\S+)/.exec(h.cmd)?.[1];
       now = `${branch ?? h.cmd} (pid ${String(h.pid)}, ${(lockHolderSummary(h, nowMs) ?? '').replace(/^.*? held /, 'held ')})`;
     }
-  } catch { /* unreadable lock = idle */ }
+  } catch { now = '(lock unreadable)'; }
   const waiting = parseQueue(readCoord(coordDir(common), 'queue.md')).filter((r) => !r.done).map((r) => r.branch);
   return `merging: ${now}\nqueued: ${waiting.length ? waiting.join(', ') : '(none)'}`;
 }
@@ -254,12 +256,15 @@ export function pcOverdueText(common: string, nowMs: number, localMinutes: numbe
   try {
     let mainMovedMs: number | undefined;
     let mainCommitsMs: number[] = [];
+    let unknownMain = false;
     try {
       const cts = execFileSync('git', ['--git-dir', common, 'log', '-n', '100', '--format=%ct', 'main'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n').map(Number).filter((n) => Number.isFinite(n) && n > 0);
       mainCommitsMs = cts.map((n) => n * 1000);
       mainMovedMs = mainCommitsMs[0];
-    } catch { /* main time unknown: gate rule skipped */ }
-    return overdueText({ nowMs, ...(localMinutes === undefined ? {} : { localMinutes }), mainMovedMs, mainCommitsMs, runs: readLedger(ledgerPath(common)) }) || '(on time)';
+    } catch { unknownMain = true; }
+    const text = overdueText({ nowMs, ...(localMinutes === undefined ? {} : { localMinutes }), mainMovedMs, mainCommitsMs, runs: readLedger(ledgerPath(common)) });
+    if (unknownMain) return [text, '(main time unknown: gate overdue rule skipped)'].filter(Boolean).join('\n');
+    return text || '(on time)';
   } catch { return '(unavailable)'; }
 }
 
