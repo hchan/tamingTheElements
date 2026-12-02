@@ -7,7 +7,7 @@
 
 import { CC_DR_RESET_TICKS } from '../platform/cc-dr-window';
 
-/** Copy of core `CC_DR_RESET_TICKS`, shared with src/ui via platform; tests/repo/cc-dr-tracker-drift.test.ts pins it. */
+/** Core `CC_DR_RESET_TICKS` (barrel re-export via platform/cc-dr-window, shared with src/ui). */
 export { CC_DR_RESET_TICKS };
 /** Copies of `SimEventKind.ccStarted` and `.ccResisted` (src/core/sim/events.ts), pinned by the same drift test. */
 export const CC_STARTED_KIND = 79;
