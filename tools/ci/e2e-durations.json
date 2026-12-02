@@ -165,6 +165,7 @@
     "training-live.spec.ts": { "sec": 8, "tests": 1, "srcTests": 2 },
     "training-panel.spec.ts": { "sec": 6, "tests": 1, "srcTests": 3 },
     "trap-art.spec.ts": { "sec": 95, "tests": 7, "srcTests": 3 },
+    "tutorial-hint-contrast-shot.spec.ts": { "sec": 20, "tests": 2, "srcTests": 2 },
     "tutorial-hero-drill.spec.ts": { "sec": 40, "tests": 4, "srcTests": 4 },
     "tutorial.spec.ts": { "sec": 31, "tests": 4, "srcTests": 6 },
     "versus-desktop-grid.spec.ts": { "sec": 3, "tests": 2, "srcTests": 1 },
