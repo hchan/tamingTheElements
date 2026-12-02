@@ -1,7 +1,7 @@
 /** readRetryState / writeRetryState (tools/ci/nightly-precheck-retry.ts): the counter file behind the 00:15/01:15 precheck retries. State lives under the worktree .scratch/ only. */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readRetryState, writeRetryState, type RetryState } from '../../tools/ci/nightly-precheck-retry';
 
 const dir = join(process.cwd(), '.scratch', 'nightly-precheck-retry-state-test', 'state');
@@ -49,5 +49,44 @@ describe('retry state file', () => {
     expect(readRetryState(dir)).toBeUndefined();
     writeFileSync(file, 'null');
     expect(readRetryState(dir)).toBeUndefined();
+  });
+});
+
+describe('corrupt state is logged', () => {
+  let written: string[] = [];
+  beforeEach(() => {
+    written = [];
+    vi.spyOn(process.stderr, 'write').mockImplementation((chunk: string | Uint8Array) => {
+      written.push(String(chunk));
+      return true;
+    });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+  const lines = (): string[] => written.filter((l) => l.startsWith('nightly-precheck-retry:'));
+
+  it('a missing file logs nothing', () => {
+    expect(readRetryState(dir)).toBeUndefined();
+    expect(lines()).toEqual([]);
+  });
+
+  it('a valid file logs nothing', () => {
+    writeRetryState(dir, sample);
+    readRetryState(dir);
+    expect(lines()).toEqual([]);
+  });
+
+  it.each([
+    ['torn', '{"failedSha":"abc1234","count":1,"last'],
+    ['empty', ''],
+    ['mistyped', JSON.stringify({ failedSha: 'abc', count: '2', lastStartMs: 1 })],
+    ['null', 'null'],
+  ])('a %s file logs one corrupt line and still returns undefined', (_n, body) => {
+    writeFileSync(file, body);
+    expect(readRetryState(dir)).toBeUndefined();
+    const l = lines();
+    expect(l).toHaveLength(1);
+    expect(l[0]).toContain(`nightly-precheck-retry: corrupt retry state at ${file}: `);
   });
 });
