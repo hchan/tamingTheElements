@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // lobby-11: `?lobbyDemo=1#online` shows the open-games panel with canned rows and no network (dev and test builds only).
 // Real-game headless shot goes to .scratch/lobby-11-lobby-demo/. Run: corepack pnpm e2e -- tests/e2e/online-lobby-demo.spec.ts
 
-const SHOT_DIR = '.scratch/lobby-11-lobby-demo';
+const SHOT_DIR = process.env['SHOT_DIR'] ?? '.scratch/lobby-11-lobby-demo';
 
 test('lobbyDemo shows the open-games list with Host and a Join per row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
