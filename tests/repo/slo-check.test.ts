@@ -2,13 +2,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
+import { ACKS_FILE, main, parseLaunchdReds, STATUS_FILE } from '../../tools/ci/slo-check';
 
 /** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
 const NOW = new Date(2026, 11, 1, 12, 0);
 let repo = '';
 let gateDir = '';
-const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes());
+let launchd: string[] | undefined = [];
+const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => launchd);
 const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number; cause: string }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
@@ -128,5 +129,29 @@ describe('slo-check torn JSONL lines and missing history', () => {
     rmSync(join(gateDir, 'nightly-history.jsonl'));
     expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
     expect(causes()).toEqual(['slo-inputs: nightly-history.jsonl missing (nightly never recorded)']);
+  });
+});
+
+describe('slo-check launchd jobs', () => {
+  const causes = (): string[] => status().findings.filter((f) => f.stage === 'launchd').map((f) => f.cause);
+  afterEach(() => { launchd = []; });
+  it('quiet when every job is loaded and current', () => {
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    expect(causes()).toEqual([]);
+  });
+  it('warns when redmain-fix-tick is not loaded', () => {
+    launchd = ['dev.tte.redmain-fix-tick not loaded'];
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    expect(causes()).toEqual(['launchd: dev.tte.redmain-fix-tick not loaded']);
+  });
+  it('warns on a stale plist and on an unreadable probe', () => {
+    launchd = ['dev.tte.pc-gate-tick stale'];
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    launchd = undefined;
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    expect(causes()[0]).toContain('unknown');
+  });
+  it('parses RED lines from nightly:install --check', () => {
+    expect(parseLaunchdReds('RED nightly-install: dev.tte.a not loaded\nRED nightly-install: dev.tte.b stale\n1 of 9 defined jobs\n')).toEqual(['dev.tte.a not loaded', 'dev.tte.b stale']);
   });
 });

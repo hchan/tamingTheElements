@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 
@@ -21,5 +21,5 @@ Fact (`pnpm -s pc:greens --json`, local 2026-12-01): 12 consecutive PC gate runs
 
 - DONE slice A: red-streak line in stalledAlarms (tools/ci/pc-gate-notify.ts), test in tests/repo/pc-gate-early-alarm.test.ts.
 - DONE slice B (tick line): `nightly:install --check` prints `RED nightly-install: <label> not loaded|stale` and exits 3 (tools/ci/nightly-install.ts:119-140, 4af384d2a); `coord:tick` now runs it (STEPS.install) and shows each RED line (tools/ci/coord-tick.ts); test `shows a launchd job that is not loaded in the tick output` in tests/repo/coord-tick.test.ts fails without the change (confirmed by revert).
-- OPEN slice B (SLO finding): `slo:check` does not report an unloaded launchd job (tools/ci/slo-check.ts held by another builder; not edited here). Add a finding that runs/reads `nightly:install --check` exit 3.
+- DONE slice B (SLO finding): slo:check adds a `launchd` warn finding from `nightly:install --check` (injectable reader; tools/ci/slo-check.ts, tests/repo/slo-check.test.ts). Item (b) readMainLogChecked: slo-check already uses tryReadMainLog (git failure = slo-inputs warn).
 - DONE slice C: redmain:fix ends every pass with a status outcome (`green`, `waiting:..`, `cannot-act:..` plus a `RED redmain:fix cannot act` line): tools/ci/redmain-fix.ts:91-100, passOutcome in tools/ci/redmain-fix-logic.ts:208-212, test tests/repo/redmain-fix-status.test.ts (26a4d1f34).
