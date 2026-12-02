@@ -19,23 +19,32 @@ function readObj(path: string): Record<string, unknown> | undefined {
   } catch { return undefined; }
 }
 
-function historyRows(path: string): Record<string, unknown>[] {
-  const out: Record<string, unknown>[] = [];
+/** Object rows of a jsonl file plus the count of non-blank lines that are not valid JSON (torn). */
+export function readJsonl(path: string): { rows: Record<string, unknown>[]; torn: number } {
+  const rows: Record<string, unknown>[] = [];
+  let torn = 0;
   for (const l of readFileSync(path, 'utf8').split('\n')) {
+    if (!l.trim()) continue;
     try {
       const v: unknown = JSON.parse(l);
-      if (typeof v === 'object' && v !== null) out.push(v as Record<string, unknown>);
-    } catch { /* blank or torn line */ }
+      if (typeof v === 'object' && v !== null) rows.push(v as Record<string, unknown>);
+    } catch { torn++; }
   }
-  return out;
+  return { rows, torn };
 }
+
+/** The skip line for a source with torn lines, or undefined when it has none. */
+export const tornLine = (file: string, n: number): string | undefined => (n > 0 ? `${file}: ${String(n)} torn line(s)` : undefined);
 
 function checkGateHistory(dir: string, runs: readonly FoldedRun[], from: string, r: FileCheck): void {
   const file = 'pc-gate-history.jsonl';
   const path = join(dir, file);
   if (!existsSync(path)) { r.skips.push(`${file}: missing, skipped`); return; }
   const proj = new Map(gateHistory(runs).map((p) => [str(p.jobId), p]));
-  for (const o of historyRows(path)) {
+  const { rows, torn } = readJsonl(path);
+  const t = tornLine(file, torn);
+  if (t) r.skips.push(t);
+  for (const o of rows) {
     const id = str(o.jobId);
     if (!id || str(o.updatedAt) < from) continue;
     const p = proj.get(id);
