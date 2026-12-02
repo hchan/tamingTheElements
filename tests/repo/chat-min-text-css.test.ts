@@ -9,7 +9,7 @@ const css = readFileSync(resolve(root, 'src/ui/styles/online-chat.css'), 'utf8')
 function minPx(value: string): number {
   const toPx = (v: string): number => (v.endsWith('rem') ? parseFloat(v) * 16 : parseFloat(v));
   const mx = /^max\((.+)\)$/.exec(value.trim());
-  if (mx) return Math.max(...mx[1].split(',').map((p) => toPx(p.trim())));
+  if (mx) return Math.max(...(mx[1] ?? '').split(',').map((p) => toPx(p.trim())));
   return toPx(value.trim());
 }
 
@@ -17,7 +17,7 @@ function fontSize(selector: string): string {
   const esc = selector.replace('.', '\\.');
   const m = new RegExp(`${esc}\\s*(?:\\{|\\{[^}]*?)font-size:\\s*([^;]+);`).exec(css);
   expect(m, selector).not.toBeNull();
-  return m![1];
+  return m?.[1] ?? '';
 }
 
 describe('online chat badge and counter text stays at least 14 px on desktop', () => {
