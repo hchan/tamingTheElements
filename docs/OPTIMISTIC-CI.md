@@ -3,7 +3,7 @@
 Diagrams of the whole flow: [PROCESS-FLOW.md](PROCESS-FLOW.md).
 
 Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate hourly and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
-is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed, so the coordinator tick runs the PC gate (see "Known gaps"). A missed slot is counted by the [SLO](#slo).
+is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd job for metrics is not installed; `dev.tte.pc-gate-tick` (every 300 s) and `dev.tte.redmain-fix-tick` (every 600 s, `redmain-fix.ts tick`, daytime-only guard inside) are installed by `pnpm nightly:install` (see "Known gaps"). A missed slot is counted by the [SLO](#slo).
 
 The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
@@ -154,7 +154,7 @@ Start a fresh coordinator session once a day, suggested at 07:00 after the night
 - `pnpm pool:check --next`, `--report` and `pnpm pool:log` are built.
 - `pc:gate` has run live against the PC: the canary passed and a job is submitted for each new main sha.
 - The switch files `agent-pool`, `always5-metrics`, `pc-gate`, `optimistic-merge` and `red-main` (`.claude/*.on`) exist on the owner's Mac. Optimistic merge is in use; its cheap check is typecheck + depcruise + eslint of changed files.
-- The launchd plist for metrics is NOT installed, and `dev.tte.pc-gate-tick` (defined in `tools/ci/nightly-install.ts` as `PC_GATE_JOB`, installed by default) is uninstalled on this machine; both were removed at the owner's request because of macOS background-activity banners. The coordinator tick runs the PC gate; `pnpm nightly:install` would re-add the gate job. The nightly jobs are installed.
+- The launchd plist for metrics is NOT installed (removed at the owner's request because of macOS background-activity banners). `dev.tte.pc-gate-tick` (`PC_GATE_JOB`, every 300 s) is installed and runs `pc:gate tick`; `dev.tte.redmain-fix-tick` (`REDMAIN_JOB` in `tools/ci/nightly-install.ts`, every 600 s) runs one `redmain:fix tick` pass and is installed by `pnpm nightly:install` (the coordinator runs the installer). The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
 - Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" (cpu-fallback) result never counts as the full check; the hourly PC `gate:commit` is the full check (coordinator-loop rule 9).

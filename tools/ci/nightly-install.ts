@@ -42,11 +42,15 @@ export const PC_GATE_JOB: Job = { label: 'dev.tte.pc-gate-tick', script: 'tools/
 export const PC_GATE_INTERVAL_SEC = 300;
 export const PC_GATE_TMPL = 'tools/ci/launchd/dev.tte.pc-gate.plist.tmpl';
 
+/** Red-main fixer tick (redmain-fix.ts, one bounded pass) every 10 min. Installed by default; interval job, no Hour key. The pass is itself a no-op outside daytime, without `.claude/red-main.on`, or when main is not red. Reuses the pc-gate plist template. */
+export const REDMAIN_JOB: Job = { label: 'dev.tte.redmain-fix-tick', script: 'tools/ci/redmain-fix.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const REDMAIN_INTERVAL_SEC = 600;
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
-const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -95,7 +99,7 @@ export function main(argv: readonly string[]): number {
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
@@ -107,7 +111,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === PC_GATE_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(job === PC_GATE_JOB || job === REDMAIN_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
