@@ -18,6 +18,10 @@ describe('e2e failure detail wiring', () => {
     expect(s).toContain('expect(locator).toBeVisible()');
     expect(summaryFromJsonText('not json')).toBe('');
     expect(summaryFromJsonText('{"suites":[]}')).toBe('');
+    const skipped = (tags: string[]): string => JSON.stringify({ suites: [{ file: 'a.spec.ts', specs: [{ title: 'boots', tags, tests: [{ status: 'skipped' }] }] }] });
+    expect(summaryFromJsonText(skipped(['smoke']))).toContain('skipped @smoke: a.spec.ts > boots');
+    expect(summaryFromJsonText(skipped(['smoke']))).toContain('e2e failures: 1 (1 skipped @smoke)');
+    expect(summaryFromJsonText(skipped([]))).toBe('');
   });
 
   it('printFailureSummary prints on a red exit only', () => {

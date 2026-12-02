@@ -4,9 +4,9 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { failuresFromJson, renderFailureSummary } from './e2e-report';
+import { failuresFromJson, renderFailureSummary, skippedSmokeFromJson } from './e2e-report';
 
-/** Pure: the summary text for a Playwright JSON report text; '' when it is unparseable or holds no failed or flaky test. */
+/** Pure: the summary text for a Playwright JSON report text; '' when it is unparseable or holds no failed or flaky test and no skipped @smoke test. */
 export function summaryFromJsonText(text: string, opts: { readonly ranOn?: string } = {}): string {
   let json: unknown;
   try {
@@ -16,7 +16,8 @@ export function summaryFromJsonText(text: string, opts: { readonly ranOn?: strin
   }
   if (typeof json !== 'object' || json === null) return '';
   const details = failuresFromJson(json as Parameters<typeof failuresFromJson>[0]);
-  return details.length === 0 ? '' : renderFailureSummary(details, opts);
+  const skippedSmoke = skippedSmokeFromJson(json as Parameters<typeof skippedSmokeFromJson>[0]);
+  return details.length === 0 && skippedSmoke.length === 0 ? '' : renderFailureSummary(details, { ...opts, skippedSmoke });
 }
 
 /** Candidate result files: the env override, then fetched PC results (`.scratch/remote-e2e/<id>/results.json`) newer than `sinceMs`. */
