@@ -143,6 +143,25 @@ describe('createLobbyView render', () => {
     v.root.remove();
   });
 
+  it('keeps focus on the same Join row across a refresh, and wraps from the refreshed last row', () => {
+    const v = createLobbyView(handlers());
+    document.body.append(v.root);
+    const rows = [row('AAAA', 0, 3), row('BBBB', 3, 20)];
+    v.render(live({ rows }));
+    v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]')?.focus();
+    v.render(live({ rows: [...rows] }));
+    const again = v.root.querySelector<HTMLButtonElement>('button[data-code="BBBB"]');
+    expect(document.activeElement).toBe(again);
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+    expect(document.activeElement).toBe(v.root.querySelector('#lobbyHost'));
+    // The focused row vanishes: focus moves to a live stop in the panel instead of dropping to the page.
+    v.root.querySelector<HTMLButtonElement>('button[data-code="AAAA"]')?.focus();
+    v.render(live({ rows: [row('BBBB', 3, 20)] }));
+    expect(v.root.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).not.toBe(document.body);
+    v.root.remove();
+  });
+
   it('embedded beside Back: order is Host, rows, Back and the panel leaves the wrap to the screen', () => {
     const v = createLobbyView(handlers());
     const back = document.createElement('button');
