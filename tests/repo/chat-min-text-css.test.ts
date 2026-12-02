@@ -27,4 +27,7 @@ describe('online chat badge and counter text stays at least 14 px on desktop', (
   it('character counter', () => {
     expect(minPx(fontSize('.chat-count'))).toBeGreaterThanOrEqual(14);
   });
+  it('note line', () => {
+    expect(minPx(fontSize('.chat-note'))).toBeGreaterThanOrEqual(14);
+  });
 });
