@@ -36,7 +36,7 @@ describe('runPc against the fake ssh', () => {
       expect(await runRouted(P('smoke'), {}, root, deps(okBody, sink(), err), io)).toBe(0);
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
-      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane\) -> exit 0$/);
+      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
     });
 
     it('explicit spec files (<= 150 tests) stay in the short lane even when it is busy and the full lane idle', async () => {

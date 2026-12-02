@@ -14,7 +14,8 @@
  * --pc-status --pc-fallback <p> --pc-only. PC only is the default (owner 2026-12-01; `--pc-only` or TTE_E2E_PC_ONLY=1 say it explicitly; only TTE_ALLOW_MAC_E2E=1 lifts it): never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
- * configured): `e2e ran on: PC (job <id>, <lane> lane) -> exit N` or `e2e ran on: Mac (fallback: <reason>) -> exit N`.
+ * configured): `e2e ran on: PC (job <id>, <lane> lane, sha <7>, <local ISO time>) -> exit N` or `e2e ran on: Mac (fallback: <reason>, sha <7>, <time>) -> exit N`;
+ * a WARN line precedes it when the tested sha is not the worktree HEAD (unless the tree is the same).
  * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
  * Output is redacted (addresses, user@host, home paths). Plan: ~/claudetmp/plans/pc-first-fallback-plan.md (F3).
  */
@@ -37,6 +38,7 @@ import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from 
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
+import { headWarn, ranOnTail } from './e2e-run-sha';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { appendE2eRed } from './e2e-red-inbox';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
@@ -106,6 +108,20 @@ function noteLocal(cwd: string): void {
   if (g.status === 0) appendFileSync(resolve(cwd, g.stdout.trim(), 'tte-e2e-local.log'), `${new Date().toISOString()} load ${load} ${cwd.split('/').pop() ?? ''}\n`);
 }
 
+const git1 = (cwd: string, ...a: string[]): string | undefined => {
+  const g = spawnSync('git', a, { cwd, encoding: 'utf8' });
+  return g.status === 0 ? g.stdout.trim() : undefined;
+};
+const headOf = (cwd: string): string | undefined => git1(cwd, 'rev-parse', 'HEAD');
+
+/** Prints the WARN when the tested sha is not the worktree HEAD (a snapshot of the same tree is fine). */
+function warnHead(d: Deps, cwd: string, ran: string | undefined): void {
+  const head = headOf(cwd);
+  const treeRan = ran ? (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd) : undefined;
+  const w = headWarn(ran, head, treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}'));
+  if (w) d.err.write(`${w}\n`);
+}
+
 /** Everything the decide loop touches outside the PC transport; tests replace it. */
 export interface Io {
   /** `fresh` skips the cache. */
@@ -162,7 +178,8 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     code = e instanceof PcError ? e.code : 2;
   }
   if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  if (note.id) warnHead(d, cwd, note.ran);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -251,7 +268,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     }
     if (step.do === 'mac') {
       h.macAttempts++;
-      ranOn = `Mac (fallback: ${redact(step.reason)})`;
+      ranOn = `Mac (fallback: ${redact(step.reason)}, ${ranOnTail(headOf(cwd))})`;
       info.machine = 'mac';
       code = await io.local(p, step.reason, load);
       h.last = { where: 'mac', exit: code };
@@ -277,7 +294,8 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.machine = 'pc';
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane)${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
+    warnHead(d, cwd, note.ran);
+    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
