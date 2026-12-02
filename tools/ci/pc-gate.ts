@@ -14,7 +14,8 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { CtlError } from '../gpu-queue/client';
-import { acquireLease, releaseLease } from './lease';
+import { releaseLease } from './lease';
+import { acquireTickLease } from './tick-lock';
 import { newId } from './e2e-route-remote';
 import { git, realPrepare, realQueue, NOT_RUN_UNREACHABLE, POLL_TIMEOUT_MS, SUMMARY_FETCH, GATE_LOGS_FETCH, type GateQueue } from './pc-gate-real';
 import { logFallback, type FallbackEntry } from './fallback-log';
@@ -415,7 +416,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
     d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
     return 0;
   }
-  const held = acquireLease(join(d.dir, 'locks'), LOCK, { ttlHard: TICK_LEASE_TTL_MS, heartbeatMs: TICK_LEASE_TTL_MS / 3, log: (l) => d.out(`pc-gate: ${l}\n`) });
+  const held = acquireTickLease(join(d.dir, 'locks'), LOCK, { ttlHard: TICK_LEASE_TTL_MS, heartbeatMs: TICK_LEASE_TTL_MS / 3, log: (l) => d.out(`pc-gate: ${l}\n`) });
   if (!held) {
     d.out('pc-gate: another tick holds the lock, skipping\n');
     return 0;
