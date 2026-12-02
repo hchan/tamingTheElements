@@ -108,6 +108,28 @@ export function readGateLog(path: string | undefined, read: (p: string) => strin
   }
 }
 
+/**
+ * Pure-ish: the gate log for a claimed gate. A skip has nothing to log, so no path, `none` or a missing file is fine and silent.
+ * Any other gate must name a readable log; otherwise `error` says so (main exits 1), so a claimed pass without a log cannot slip through.
+ */
+export function loadGateLog(gate: string, path: string | undefined, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): { text: string; error: string | null } {
+  const none = !path || path === 'none';
+  if (gate === 'skipped') {
+    if (none) return { text: '', error: null };
+    try {
+      return { text: read(path), error: null };
+    } catch {
+      return { text: '', error: null };
+    }
+  }
+  if (none) return { text: '', error: `error: --gate ${gate} needs --gate-log <path of the gate output> (only --gate skipped may omit it)` };
+  try {
+    return { text: read(path), error: null };
+  } catch {
+    return { text: '', error: `error: --gate ${gate} but the gate log is missing or unreadable: ${path}` };
+  }
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -117,10 +139,16 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const logPath = arg(argv, 'gate-log');
-  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', readGateLog(logPath), arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
+  const gateArg = arg(argv, 'gate') ?? '';
+  const log = loadGateLog(gateArg, logPath);
+  const gate = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   if (!gate || !Number.isInteger(exit)) {
-    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
+    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
+  }
+  if (log.error) {
+    console.error(log.error);
+    return 1;
   }
   const e2eResultPath = arg(argv, 'e2e-result');
   const e2e = e2eResultPath ? renderE2eResult(readFileSync(e2eResultPath, 'utf8')) : (arg(argv, 'e2e') ?? '');
