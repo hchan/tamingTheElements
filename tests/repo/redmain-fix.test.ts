@@ -164,6 +164,30 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(runTick(deps(), { dryRun: false }).state).toBe('not-run');
     expect(integrated).toEqual([]);
   });
+  it('red on the PC but green on the Mac is env-only: an idea file is written, nothing is fixed, merged or reverted', () => {
+    setStatus({ culprit: null });
+    probes = [0, 0];
+    const ideasDir = join(root, 'ideas');
+    const d = { ...deps(), ideasDir };
+    const inner = d.run;
+    d.run = (cmd, args, cwd, env, t) => {
+      const a = args.filter((x) => x !== '--no-optional-locks');
+      if (cmd === 'git' && a[0] === 'rev-list') return { code: 0, stdout: 'c1\n', stderr: '' };
+      if (cmd === 'git' && a[0] === 'log') return { code: 0, stdout: `@@${'c'.repeat(40)}\tMerge hud (WP-41)\nsrc/ui/x.ts\n`, stderr: '' };
+      return inner(cmd, args, cwd, env, t);
+    };
+    const r = runTick(d, { dryRun: false });
+    expect(r.state).toBe('needs-human');
+    expect(r.reason).toMatch(/^env-only:/);
+    const idea = readFileSync(join(ideasDir, `red-env-only-${T.slice(0, 7)}.md`), 'utf8');
+    expect(idea).toMatch(/^---\nstatus: idea/);
+    expect(idea).toContain('src/ui/x.test.ts');
+    expect(idea).toContain('Merge hud (WP-41)');
+    expect(idea).toContain('merge:queue --fix');
+    expect(calls.some((c) => c[0] === 'claude' || c.includes('push') || c.includes('revert'))).toBe(false);
+    expect(integrated).toEqual([]);
+    expect(readFileSync(join(root, 'tte-gate', 'red-notices.jsonl'), 'utf8')).toContain('triage env-only');
+  });
   it('a fenced failure goes to a human without claude', () => {
     writeFileSync(join(root, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ sha: T, state: 'red', firstRedSha: RED, lastGreenSha: 'g'.repeat(40), failed: ['src/core/x.test.ts'] }));
     expect(runTick(deps(), { dryRun: false }).state).toBe('needs-human');
