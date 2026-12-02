@@ -36,7 +36,15 @@ describe('runPc against the fake ssh', () => {
       expect(await runRouted(P('smoke'), {}, root, deps(okShaBody, sink(), err), io)).toBe(0);
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
+      expect(ranOn(err)).not.toMatch(/sha unknown/);
       expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
+    });
+
+    it('PC green but status.json carries no sha: pinned as `sha unknown` in the ran-on line (the regression okShaBody guards)', async () => {
+      const body = `${okBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > out/status.json`;
+      const err = sink();
+      expect(await runRouted(P('smoke'), {}, root, deps(body, sink(), err), fakeIo([UP]))).toBe(0);
+      expect(ranOn(err)).toMatch(/sha unknown/);
     });
 
     it('explicit spec files (<= 150 tests) stay in the short lane even when it is busy and the full lane idle', async () => {
