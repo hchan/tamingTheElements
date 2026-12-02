@@ -22,3 +22,5 @@ Add: per-hero SFX, announcer lines, per-arena music and a mix pass. Check licenc
 Status: slices 1-4 shipped (hit variety, volume buses, element sfx, ui sfx); remaining: per-hero SFX, announcer, per-arena music, mix pass (triaged 2026-11-27)
 
 Progress (2026-11-28, ideas hygiene): 0f0885619 shipped volume sliders, heartbeat, element cues. Remains: per-hero SFX, announcer, per-arena music, mix pass.
+
+Progress (2026-12-01): hero and race pickers tagged with data-element (hero tiles already were; stack-row buttons in roster-view and the race page plus its Back link now are), so the confirm sound follows the element. Remains: per-hero SFX, announcer, per-arena music, mix pass.

@@ -27,6 +27,7 @@ export const raceScreen: ScreenFactory = (param): Screen => {
     mount(container) {
       node = el('div', 'menuPage');
       const ch = findRace(param);
+      if (ch !== undefined) node.dataset['element'] = ch.element;
       if (ch === undefined) {
         node.append(el('h1', 'heading', 'Unknown race'));
       } else {
@@ -46,6 +47,7 @@ export const raceScreen: ScreenFactory = (param): Screen => {
       }
       const back = el('a', 'menuLink', 'Back');
       back.setAttribute('href', '#main');
+      if (ch !== undefined) back.dataset['element'] = ch.element;
       node.append(back);
       container.append(node);
     },
