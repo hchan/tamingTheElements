@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+The online lobby rows did not wrap cleanly when the panel sat in a narrow container.
 
 ## Proposed fix
 
-TODO
+Changed src/ui/styles/online-lobby.css so the rows wrap in a narrow container.
 
 ## Test
 
-TODO
+src/game/app/online-lobby-wrap.dom.test.ts (new).

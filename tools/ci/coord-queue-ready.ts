@@ -1,7 +1,7 @@
 /**
  * `== queue-ready ==` block of `pnpm coord:show`: `worktree-agent-*` branches that are ahead of main, have a clean worktree,
  * are not in the merge queue file and whose `(<slug>)` has no merge on main. Read-only; never queues or merges. Never throws.
- * gate column from `<worktree>/.scratch/gate-result.json` `{exit, sha}`: green (exit 0, sha = head), stale (sha differs), corrupt (unparseable, distinct from a missing file), else unknown.
+ * gate column from `<worktree>/.scratch/gate-result.json` `{exit, sha}`: green (exit 0, sha = head), stale (sha differs), else unknown; corrupt JSON (parse failure or non-object) is `corrupt`, shown as `gate UNREADABLE`.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,7 +47,7 @@ export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string
 }
 
 export const formatQueueReady = (rows: readonly QueueReadyRow[]): string =>
-  rows.length === 0 ? '(none)' : rows.map((r) => `${r.branch}  ${r.sha}  ${r.slug}  ${r.subject}  gate:${r.gate}`).join('\n');
+  rows.length === 0 ? '(none)' : rows.map((r) => `${r.branch}  ${r.sha}  ${r.slug}  ${r.subject}  ${r.gate === 'corrupt' ? 'gate UNREADABLE' : `gate:${r.gate}`}`).join('\n');
 
 export function queueReadyText(trees: readonly WorktreeInfo[], io: QueueReadyIo, queuePath = mqQueuePath()): string {
   try {

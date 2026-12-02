@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { agentBranchLines, collectAgentBranches } from '../../tools/ci/coord-tick-branches';
+import { agentBranchLines, collectAgentBranches, type AgentBranch, type GitRunner } from '../../tools/ci/coord-tick-branches';
 
 /** Runs git; stderr is captured and must stay empty. */
 const g = (cwd: string, ...a: string[]) => {
@@ -81,5 +81,20 @@ describe('collectAgentBranches', () => {
     const lines = agentBranchLines(out);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/^RED agent branches: git worktree list failed: .+/);
+  });
+
+  it('a failing call marks the branch needs-look with the command, never nothing-to-merge', () => {
+    const { repo, add } = setup();
+    add('flaky');
+    const real: GitRunner = (args, cwd) => {
+      const r = spawnSync('git', args, { encoding: 'utf8', cwd });
+      return { ok: r.status === 0, out: r.status === 0 ? r.stdout : '' };
+    };
+    const failing: GitRunner = (args, cwd) => (args[0] === 'rev-list' || args[0] === 'status' ? { ok: false, out: '' } : real(args, cwd));
+    const rows = collectAgentBranches(repo, failing) as AgentBranch[];
+    expect(rows[0]?.gitFailed).toContain('git status --porcelain');
+    const text = agentBranchLines(rows).join('\n');
+    expect(text).not.toContain('nothing to merge');
+    expect(text).toContain('needs look: worktree-agent-flaky (git failed: git status --porcelain');
   });
 });

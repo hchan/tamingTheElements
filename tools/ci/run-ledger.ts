@@ -6,6 +6,7 @@
  */
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseJsonl, warnTorn } from './jsonl-read';
 
 export interface RunCounts { total: number; passed: number; failed: number; flaky: number; skipped: number; knownRed: number; unrecorded: number }
 export interface RunNote { ack?: string; resolvedBy?: string; briefSlug?: string; taken?: string }
@@ -92,28 +93,34 @@ const isRow = (v: unknown): v is RunRow => {
     typeof r.kind === 'string' && typeof r.sha === 'string' && typeof r.startedAt === 'string';
 };
 
-function readFile(path: string): RunRow[] {
-  if (!existsSync(path)) return [];
-  const rows: RunRow[] = [];
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    if (line.trim() === '') continue;
-    try {
-      const v: unknown = JSON.parse(line);
-      if (isRow(v)) rows.push(v);
-    } catch { /* torn or corrupt line: skipped */ }
-  }
-  return rows;
+function readFileCounted(path: string): { rows: RunRow[]; torn: number } {
+  if (!existsSync(path)) return { rows: [], torn: 0 };
+  return parseJsonl(readFileSync(path, 'utf8'), (v) => (isRow(v) ? v : undefined));
 }
 
 const ARCHIVE_RE = /^runs-(\d{4}-\d{2})\.jsonl$/;
 
 /** Rows oldest first. `months: 2` reads the newest archive plus the current file; default is the current file only. */
 export function readRuns(dir: string, opts: { months?: number } = {}): RunRow[] {
+  return readRunsCounted(dir, opts).rows;
+}
+
+/** As readRuns, plus the count of torn (unparseable) lines across the files read; warns once per file on stderr. */
+export function readRunsCounted(dir: string, opts: { months?: number } = {}): { rows: RunRow[]; torn: number } {
   const months = opts.months ?? 1;
   const archives = existsSync(dir) && months > 1
     ? readdirSync(dir).filter((f) => ARCHIVE_RE.test(f)).sort().slice(-(months - 1))
     : [];
-  return [...archives.flatMap((f) => readFile(join(dir, f))), ...readFile(runsPath(dir))];
+  const files = [...archives.map((f) => join(dir, f)), runsPath(dir)];
+  const rows: RunRow[] = [];
+  let torn = 0;
+  for (const f of files) {
+    const r = readFileCounted(f);
+    warnTorn(f, r.torn);
+    rows.push(...r.rows);
+    torn += r.torn;
+  }
+  return { rows, torn };
 }
 
 const monthOf = (d: Date): string => d.toISOString().slice(0, 7);
@@ -122,7 +129,7 @@ const monthOf = (d: Date): string => d.toISOString().slice(0, 7);
 export function rotate(dir: string, now: Date): string | null {
   const p = runsPath(dir);
   if (!existsSync(p) || statSync(p).size === 0) return null;
-  const first = readFile(p)[0];
+  const first = readFileCounted(p).rows[0];
   const t = first ? new Date(first.startedAt) : statSync(p).mtime;
   const fileMonth = monthOf(Number.isNaN(t.getTime()) ? statSync(p).mtime : t);
   if (fileMonth === monthOf(now)) return null;

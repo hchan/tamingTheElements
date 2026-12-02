@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: nightly-four-nights-no-pass proposal 1
 sim: no

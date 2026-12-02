@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+`pool:check --next` could list ideas that `--claim` would reject as already done.
 
 ## Proposed fix
 
-TODO
+--next now uses the same claimDoneReason helper as --claim and labels blocked lines 'done on unmerged branch' (tools/ci/pool-check.ts, pool-check-next.ts).
 
 ## Test
 
-TODO
+tests/repo/pool-check-next-done-parity.test.ts (new).

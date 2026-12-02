@@ -7,12 +7,12 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+Tick-prompt, rule and OPTIMISTIC-CI pins still expected a fixed 15 builders after the pool size was tied to cpu slots, so tests were red, plus two lint errors.
 
 ## Proposed fix
 
-TODO
+The pins now read the poolTarget constants (.claude/tick-prompt.md, tests/repo/optimistic-ci-doc-exit-codes.test.ts, tests/repo/coord-state-lease.test.ts); the lint errors were fixed, one in src/game/app/training.ts.
 
 ## Test
 
-TODO
+tests/repo/tick-prompt.test.ts gained a pin; the other pin tests were updated.

@@ -7,12 +7,12 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+The PC job server could queue duplicate raw jobs and had no reaper or top-job admission rule.
 
 ## Proposed fix
 
-TODO
+tools/gpu-queue/ctl.py gained raw-dedupe, raw-reap and top-job admission.
 
 ## Test
 
-TODO
+tools/gpu-queue/test_ctl.py.

@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
+import { newCtx, type Ctx, type RoundPrefs } from './round-view-ctx';
 import { EntityFlag, ROUND_TIMER_TICKS, SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { ELEMENT_COLORS } from '../fx/element-colors';
-import { BANNER_BAND_ALPHA, BANNER_BAND_ALPHA_HC, bannerBandFor, bannerColorFor, bannerFrame, bannerSizeFor, cardColorFor, cardFrame, haloFor, isIntroBanner, type BandStrip, type CardFrame } from './round-cards';
+import { BANNER_BAND_ALPHA, BANNER_BAND_ALPHA_HC, bannerBandFor, bannerColorFor, bannerFrame, bannerSizeFor, cardColorFor, cardFrame, haloFor, isIntroBanner } from './round-cards';
 import { heroName } from './tag-fx';
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_WIDTH } from '../boot/viewport';
@@ -10,7 +11,7 @@ import { mountWeatherView } from '../fx/weather-view';
 import {
   FINAL_SECONDS_CUE, RoundAnnouncer, finalSecondsActive, timerPulse, TICK_MS, TIMER_X, bannerScale, timerStyle,
 } from './round-announcer';
-import { bannerDims, easeClear, fighterUnder, type Box } from './banner-clear';
+import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
 import { bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
 import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
@@ -33,11 +34,6 @@ const CARD_MARGIN = 64;
 /** Banner fade: in over the first 8 ticks, out over the last 12 (none with reduced motion). */
 const FADE_IN_TICKS = 4;
 const FADE_OUT_TICKS = 12;
-
-interface RoundPrefs {
-  readonly reduceMotion: boolean;
-  readonly highContrast: boolean;
-}
 
 /** Read-out for the test probe. */
 interface RoundState {
@@ -63,57 +59,6 @@ const states = new WeakMap<Phaser.Scene, () => RoundState>();
 /** The round HUD drawn in `hud` (test probe), or undefined before it is built or after teardown. */
 export function roundState(hud: Phaser.Scene): RoundState | undefined {
   return states.get(hud)?.();
-}
-
-interface Banner { main: string; sub: string; from: number; until: number; reduced: boolean; hc: boolean }
-
-/** Everything the round HUD draws from and remembers between frames (one per mounted view). */
-interface Ctx {
-  readonly arena: Phaser.Scene;
-  readonly hud: Phaser.Scene;
-  readonly view: RenderView;
-  readonly prefs: () => RoundPrefs;
-  readonly fighters: Fighters | undefined;
-  readonly results: ReturnType<typeof mountResultView>;
-  readonly banner: Banner;
-  parts: RoundParts | undefined;
-  /** The view tick the last round result card ends: an intro banner's clock (fade, scale-in, name cards) starts then, not under the card. */
-  cardEnd: number;
-  fightOverSent: boolean;
-  settleAt: number;
-  settledSent: boolean;
-  /** The start tick of the FIGHT! banner a super cut in on (qa-r43): it is dropped for good, not redrawn over the burst that outlives the cut-in. */
-  fightDropped: number;
-  /** Eased alpha multiplier that keeps FIGHT! / ROUND off the fighters (banner-clear.ts, QA r117). */
-  clear: number;
-  /** The live fighters' sprite boxes in logical screen px, reused each frame. */
-  readonly fighterBoxes: Box[];
-  readonly cardStrips: BandStrip[];
-  readonly cardBandKeys: [string, string];
-  readonly cardState: CardFrame;
-  readonly cardNames: [string, string];
-  readonly cardColors: [string, string];
-  shownHalo: number;
-  readonly strips: BandStrip[];
-  shownBand: string;
-  bandCore: number;
-  shownSize: number;
-  cardsFor: number;
-  shownTimer: string;
-  shownCue: string;
-  readonly shownWon: [number, number];
-  shownColor: string;
-  scale: number;
-}
-
-function newCtx(arena: Phaser.Scene, hud: Phaser.Scene, view: RenderView, prefs: () => RoundPrefs, fighters: Fighters | undefined, results: Ctx['results']): Ctx {
-  return {
-    arena, hud, view, prefs, fighters, results,
-    banner: { main: '', sub: '', from: 0, until: 0, reduced: false, hc: false },
-    parts: undefined, cardEnd: -1, fightOverSent: false, settleAt: -1, settledSent: false, fightDropped: -1, clear: 1, fighterBoxes: [],
-    cardStrips: [], cardBandKeys: ['', ''], cardState: { alpha: 0, offset: 0 }, cardNames: ['', ''], cardColors: ['#e8dcc0', '#e8dcc0'],
-    shownHalo: -1, strips: [], shownBand: '', bandCore: 0, shownSize: 1, cardsFor: -1, shownTimer: '', shownCue: '', shownWon: [-1, -1], shownColor: '', scale: 1,
-  };
 }
 
 /** When the banner's clock starts: its own start, or for an intro banner the end of the result card. */

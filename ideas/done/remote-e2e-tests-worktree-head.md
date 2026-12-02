@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+A green PC e2e run could have tested a different sha than the worktree HEAD without the router noticing (inferred from the fix).
 
 ## Proposed fix
 
-TODO
+tools/ci/e2e-route.ts exits 99 when a green PC e2e tested another sha than the worktree HEAD.
 
 ## Test
 
-TODO
+Added tests/repo/e2e-route-worktree-head.test.ts (with a small addition to tests/repo/e2e-route-testkit.ts).

@@ -81,6 +81,8 @@ function buildDock() {
   input.type = 'text';
   input.autocomplete = 'off';
   input.setAttribute('enterkeyhint', 'send');
+  input.setAttribute('aria-describedby', 'chatCount');
+  input.setAttribute('aria-invalid', 'false');
   label.htmlFor = 'chatInput';
   const send = el('button', 'chatSend', 'chat-send', 'Send');
   send.type = 'button';
@@ -146,6 +148,7 @@ export function createChatView(): ChatView {
     const n = bytesOf(input.value);
     count.textContent = `${String(n)}/${String(CHAT_MAX_BYTES)}`;
     count.classList.toggle('over', n > CHAT_MAX_BYTES);
+    input.setAttribute('aria-invalid', String(n > CHAT_MAX_BYTES));
     send.disabled = !enabled || n > CHAT_MAX_BYTES || input.value.trim() === '';
   };
   const setOpen = (next: boolean): void => {
