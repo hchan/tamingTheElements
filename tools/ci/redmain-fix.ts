@@ -23,7 +23,7 @@ import { addTriageNotice } from './red-notices';
 import { filesIdea, ideaText, triage, type Repro, type Suspect } from './red-triage';
 import {
   buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, inFixerWindow, isAutomationSubject, MAX_LAND_ATTEMPTS, mergeSubjectFor,
-  nextStep, noProgress, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
+  nextStep, noProgress, passOutcome, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
   weakensTests, type RedmainState, type RedmainStatus,
 } from './redmain-fix-logic';
 import { osLocalMinutes } from './os-local-clock';
@@ -70,7 +70,22 @@ const nightlyLockHeld = (dir: string, now: Date, localOffsetMin = 0): boolean =>
   }
 };
 
+/**
+ * One pass. A pass NEVER ends without a status (owner 2026-12-01: a red it could not act on looked like silence): when the inner pass saved
+ * nothing, the stored status gets an explicit outcome (`green`, `waiting:..`, or `cannot-act:..` plus a `RED redmain:fix cannot act` line).
+ */
 export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
+  const wrote = { v: false };
+  const r = tickInner(d, o, wrote);
+  if (o.dryRun || wrote.v) return r;
+  const { outcome, cannotAct } = passOutcome(readStored(d.statusDir).state, r.reason);
+  // Re-read: another pass (lock held) may have saved since; patch only the outcome fields.
+  writeRedmainStatus(d.statusDir, { ...readRedmainStatus(d.statusDir), outcome, reason: r.reason, updatedAt: d.now().toISOString() });
+  if (cannotAct) d.out(`RED redmain:fix cannot act: ${r.reason}\n`);
+  return r;
+}
+
+function tickInner(d: RedmainDeps, o: { dryRun: boolean }, wrote: { v: boolean }): TickResult {
   const startMs = d.now().getTime();
   const now = d.now();
   const localMinutes = d.localMinutes ? d.localMinutes() : undefined;
@@ -97,9 +112,12 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     return { code: 0, state: rm.state, reason: 'dry run' };
   }
   const save = (state: RedmainState, reason: string, patch: Partial<RedmainStatus> = {}): TickResult => {
-    rm = { ...rm, ...patch, state, reason, updatedAt: d.now().toISOString() };
+    const stuck = state === 'needs-human' || state === 'stopped' || state === 'not-run';
+    rm = { ...rm, ...patch, state, reason, outcome: stuck ? `cannot-act:${reason}` : 'acted', updatedAt: d.now().toISOString() };
+    wrote.v = true;
     writeRedmainStatus(d.statusDir, rm);
     d.out(`redmain:fix: ${state}: ${reason}\n`);
+    if (stuck) d.out(`RED redmain:fix cannot act: ${reason}\n`);
     return { code: EXIT[state], state, reason };
   };
   const quiet = (state: RedmainState, reason: string): TickResult => {
