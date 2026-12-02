@@ -29,6 +29,13 @@ describe('pc-job records the sha it tested', () => {
     expect(revParse).toBeLessThan(jobSh.indexOf('status running 0 pending'));
   });
 
+  it('turns a green exit without a tested sha into exit 98 before status.json is written', () => {
+    const guard = jobSh.indexOf('[ -z "$TESTED_SHA" ] && {');
+    expect(guard).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(jobSh.indexOf('status done "$rc" "$res"'));
+    expect(jobSh).toContain('rc=98');
+  });
+
   it('writes sha and shaReason into status.json, with a reason when the checkout failed', () => {
     expect(jobSh).toMatch(/"sha":"%s","shaReason":"%s"/);
     expect(jobSh).toContain('SHA_REASON="commit unknown on the PC"');

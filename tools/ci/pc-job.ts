@@ -276,6 +276,8 @@ finish() { # rc: record status, stop helpers, kill stray browsers and children
   trap '' TERM
   [ "$SAMPLER" -gt 0 ] && kill "$SAMPLER" 2>/dev/null
   [ -f "$JOB/killed-mem" ] && rc=93
+  # Invariant: a green job always names the sha it tested; a green with none (the checkout never ran) is red, never an anonymous pass.
+  [ "$rc" = 0 ] && [ -z "$TESTED_SHA" ] && { echo "job ended green without a tested sha"; rc=98; }
   case $rc in 0) res=ok ;; 1) res=fail ;; esac
   # Last line of the job log: a run that dies without a summary still says its exit, elapsed time, free RAM and disk.
   echo "job end rc=$rc after $((SECONDS - T0))s MemAvailable=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)MB disk_free=$(df -Pk "$HOME" 2>/dev/null | awk 'NR==2 {print int($4/1048576)}')GB"

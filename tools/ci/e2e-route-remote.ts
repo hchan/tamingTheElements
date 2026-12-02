@@ -167,6 +167,7 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
   note.ran = ran;
   const reason = ran ? undefined : shaReasonOf(dir);
   note.shaReason = reason;
+  note.noSha = !ran;
   // A deduped/reused job (jobKey hashes the tree) ran another snapshot commit of the same tree: that is not a mismatch.
   const sameTree = !!ran && shaMismatch(sha, ran) && !!note.tree && (d.treeOf ?? gitTreeOf)(ran, dir) === note.tree;
   w(sameTree && ran ? `e2e sha: requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)} (same tree, reused job)\n` : shaLine(sha, ran, reason));
@@ -209,6 +210,8 @@ export interface Note {
   shaMismatch?: string;
   /** Why the job recorded no sha (set only when `ran` is undefined). */
   shaReason?: string | undefined;
+  /** A finished job's results were reported and carried no sha (green with this set is exit 99). */
+  noSha?: boolean | undefined;
   /** The sha the job recorded as run (undefined when none). */
   ran?: string | undefined;
 }
