@@ -17,7 +17,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { ledgerVerdicts, normVerdict, tryReadMainLog } from './gate-miss';
 import { ASLEEP_GAP_MS } from './detect-tick';
-import { foldRuns, readRuns } from './run-ledger';
+import { foldRuns, readRuns, runsPath } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
 import { tierOf } from './nightly-status';
 import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
@@ -34,6 +34,18 @@ const readJsonChecked = <T>(p: string, bad: string[]): T | undefined => {
 const readLines = (p: string): string[] => {
   try { return readFileSync(p, 'utf8').split('\n').filter(Boolean); } catch { return []; }
 };
+/** Records every unparsable NON-final line of a JSONL file in `bad` as `<file> line N`; a torn final line (an append in flight) is normal and ignored. */
+export function checkJsonl(p: string, bad: string[]): void {
+  if (!existsSync(p)) return;
+  let lines: string[];
+  try { lines = readFileSync(p, 'utf8').split('\n'); } catch { return; }
+  while (lines.length > 0 && !(lines[lines.length - 1] ?? '').trim()) lines.pop();
+  lines.forEach((l, i) => {
+    if (i === lines.length - 1 || !l.trim()) return;
+    try { JSON.parse(l); } catch { bad.push(`${p.split('/').pop() ?? p} line ${String(i + 1)}`); }
+  });
+}
+const MISSING_HISTORY = 'nightly-history.jsonl missing';
 const writeAtomic = (p: string, text: string): void => {
   mkdirSync(dirname(p), { recursive: true });
   const tmp = `${p}.${String(process.pid)}.tmp`;
@@ -90,6 +102,10 @@ export function detectLastRunMs(dir: string, bad: string[] = []): number | undef
 }
 
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number): SloFacts {
+  checkJsonl(runsPath(dir), bad);
+  checkJsonl(ledgerPath(common), bad);
+  const histPath = join(dir, 'nightly-history.jsonl');
+  if (existsSync(histPath)) checkJsonl(histPath, bad); else bad.push(MISSING_HISTORY);
   const folded = foldRuns(readRuns(dir));
   const fromRuns = folded.flatMap((r) =>
     r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
@@ -131,8 +147,11 @@ export function main(argv: readonly string[], repo: string = process.cwd(), now:
   const table = loadTable();
   const drill = argv.includes('--drill');
   const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes), table);
-  for (const file of bad) console.error(`slo:check: unreadable input ${file}`);
-  for (const file of bad) raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file} unreadable`, next: `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
+  for (const file of bad) console.error(file === MISSING_HISTORY ? `slo:check: ${file} (nightly never recorded)` : `slo:check: unreadable input ${file}`);
+  for (const file of bad) {
+    const missing = file === MISSING_HISTORY;
+    raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file}${missing ? ' (nightly never recorded)' : ' unreadable'}`, next: missing ? 'run the nightly collect, then rerun pnpm slo:check' : `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
+  }
 
   const a = argv.indexOf('--ack');
   if (a >= 0) {

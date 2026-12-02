@@ -22,6 +22,7 @@ beforeEach(() => {
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
   writeFileSync(join(gateDir, 'rest', 'nightly-status.json'), JSON.stringify({ state: 'pass', startedAt: new Date(2026, 10, 29, 10, 5).toISOString() }));
+  writeFileSync(join(gateDir, 'nightly-history.jsonl'), '');
   // The red detector ran a minute ago, so the detect stage is ok unless a case removes the file.
   writeFileSync(join(gateDir, 'detect-runs.json'), JSON.stringify({ runs: [new Date(NOW.getTime() - 60_000).toISOString()] }));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -106,5 +107,26 @@ describe('slo-check unreadable inputs', () => {
     writeFileSync(join(gateDir, 'detect-runs.json'), '{torn');
     expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
     expect(inputs()).toEqual(['slo-inputs: tte-gate/detect-runs.json unreadable']);
+  });
+});
+
+describe('slo-check torn JSONL lines and missing history', () => {
+  const causes = (): string[] => status().findings.filter((f) => f.stage === 'slo-inputs').map((f) => f.cause);
+  it('a torn final line is ignored', () => {
+    writeFileSync(join(gateDir, 'runs.jsonl'), '{"a":1}\n{"b":');
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    expect(causes()).toEqual([]);
+  });
+  it('a torn middle line warns with its line number and a stderr line', () => {
+    writeFileSync(join(gateDir, 'runs.jsonl'), '{"a":1}\n{"b":\n{"c":1}\n');
+    writeFileSync(join(gateDir, 'nightly-history.jsonl'), 'oops\n{"x":1}\n');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(causes()).toEqual(['slo-inputs: runs.jsonl line 2 unreadable', 'slo-inputs: nightly-history.jsonl line 1 unreadable']);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('runs.jsonl line 2'));
+  });
+  it('a missing nightly-history.jsonl warns', () => {
+    rmSync(join(gateDir, 'nightly-history.jsonl'));
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(causes()).toEqual(['slo-inputs: nightly-history.jsonl missing (nightly never recorded)']);
   });
 });
