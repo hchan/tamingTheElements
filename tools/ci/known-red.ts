@@ -53,6 +53,18 @@ export function loadKnownRed(root: string): KnownRedEntry[] {
   }
 }
 
+/**
+ * Non-throwing sibling of `loadKnownRed` for status-writing callers: a corrupt file yields `list: []` plus `warning` (the same text
+ * the loader writes to stderr), so the caller can put it into its status output instead of treating the empty list as "no reds".
+ */
+export function loadKnownRedResult(root: string): { list: KnownRedEntry[]; warning?: string } {
+  try {
+    return { list: loadKnownRed(root) };
+  } catch (err) {
+    return { list: [], warning: err instanceof Error ? err.message : String(err) };
+  }
+}
+
 /** Is a failing unit/repo test recorded? Unit entries match the repo-relative path exactly (slashes normalised) and the title by substring; e2e entries never match. */
 export function isKnownUnitRed(entries: readonly KnownRedEntry[], file: string, title: string): boolean {
   const norm = (f: string): string => f.replace(/\\/g, '/').replace(/^\.\//, '');
