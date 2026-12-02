@@ -1,9 +1,8 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no
 size: S
-blocked-by: after the 02:00 push
 ---
 
 # nightly-diagnose-slot treats exit 22 as "nothing to do"
