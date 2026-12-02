@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ArenaLaunch } from '../scenes/launch';
 import { createTrainingPage } from './training';
 import { TrainingDummy } from './training-dummy';
+import { NO_COMMAND, rleEncode, type ReplayFile } from '../../core';
+import type { ReplayStore } from '../platform/storage/replay-store';
 
 const click = (page: ReturnType<typeof createTrainingPage>, row: string): void => {
   page.root.querySelector<HTMLButtonElement>(`[data-row=${row}]`)?.click();
@@ -18,6 +20,38 @@ const mountPage = (runner: Parameters<typeof createTrainingPage>[1]): ReturnType
 afterEach(() => {
   for (const p of pages.splice(0)) p.dispose();
   vi.useRealTimers();
+});
+
+const savedReplay = (p2: number[]): ReplayFile => ({ inputs: [rleEncode([0]), rleEncode(p2)] }) as unknown as ReplayFile;
+const storeWith = (n: number): Pick<ReplayStore, 'list'> => ({
+  list: () => Promise.resolve(Array.from({ length: n }, (_, i) => ({ id: n - i, savedAt: 1000 * (n - i), replay: savedReplay([n - i + 10]) })) as Awaited<ReturnType<ReplayStore['list']>>),
+});
+
+describe('training page ghost picker', () => {
+  it('choosing a saved replay makes the dummy that ghost; with none saved the dummy just stands', async () => {
+    const launches: ArenaLaunch[] = [];
+    const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: vi.fn() }), storeWith(2));
+    pages.push(page);
+    await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+    await vi.waitFor(() => { expect(page.root.querySelector<HTMLButtonElement>('[data-row=ghostReplay]')?.disabled).toBe(false); });
+    click(page, 'ghostReplay');
+    click(page, 'reset');
+    const agent = launches[launches.length - 1]?.enemy;
+    expect(agent?.observe({ self: { hp: 1 } } as never, 0)).toBe(11);
+  });
+
+  it('shows the empty state and keeps the standing dummy when no replay is saved', async () => {
+    const launches: ArenaLaunch[] = [];
+    const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: vi.fn() }), storeWith(0));
+    pages.push(page);
+    await vi.waitFor(() => { expect(launches).toHaveLength(1); });
+    const row = page.root.querySelector<HTMLButtonElement>('[data-row=ghostReplay]');
+    expect(row?.disabled).toBe(true);
+    click(page, 'ghostReplay');
+    click(page, 'reset');
+    expect(launches[launches.length - 1]?.enemy).toBeInstanceOf(TrainingDummy);
+    expect((launches[launches.length - 1]?.enemy as TrainingDummy).observe({ self: { hp: 1 } } as never, 0)).toBe(NO_COMMAND);
+  });
 });
 
 describe('training page live match', () => {

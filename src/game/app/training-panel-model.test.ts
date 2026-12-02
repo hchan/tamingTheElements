@@ -16,7 +16,7 @@ import {
 describe('training panel model', () => {
   it('lists reset, infinite meter, dummy in order', () => {
     const rows = trainingPanelRows(DEFAULT_TRAINING_PANEL);
-    expect(rows.map((r) => r.id)).toEqual(['reset', 'infiniteMeter', 'dummyMode', 'showHitboxes', 'showInputs', 'ghost']);
+    expect(rows.map((r) => r.id)).toEqual(['reset', 'infiniteMeter', 'dummyMode', 'showHitboxes', 'showInputs', 'ghost', 'ghostReplay']);
     expect(rows[2]).toMatchObject({ value: 'stand', valueLabel: 'Stand' });
   });
 
@@ -25,7 +25,7 @@ describe('training panel model', () => {
   });
 
   it('reset requests a reset and keeps options', () => {
-    const s = { dummyMode: 'guard', infiniteMeter: true, showHitboxes: false, showInputs: true, ghost: 'off', ghostAvailable: false } as const;
+    const s = { dummyMode: 'guard', infiniteMeter: true, showHitboxes: false, showInputs: true, ghost: 'off', ghostAvailable: false, ghostReplays: [], ghostReplayId: undefined } as const;
     expect(applyTrainingPanelAction(s, { type: 'reset' })).toEqual({
       state: s,
       resetRequested: true,
@@ -121,5 +121,26 @@ describe('dummy clip slot', () => {
     expect(s.ghost).toBe('off');
     s = applyTrainingPanelAction({ ...s, ghost: 'p2' }, { type: 'setGhostAvailable', available: false }).state;
     expect(s.ghost).toBe('off');
+  });
+
+  it('ghost replay row is disabled with a note when nothing is saved and cycling does nothing', () => {
+    const row = trainingPanelRows(DEFAULT_TRAINING_PANEL).find((r) => r.id === 'ghostReplay');
+    expect(row).toMatchObject({ valueLabel: 'None saved', disabled: true, note: GHOST_NONE_NOTE });
+    expect(applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'cycleGhostReplay' }).state).toBe(DEFAULT_TRAINING_PANEL);
+  });
+
+  it('ghost replay row picks saved replays in order, turns the ghost on and drops a pick that disappears', () => {
+    const replays = [{ id: 7, savedAt: 2_000_000_000_000 }, { id: 3, savedAt: 1_000_000_000_000 }];
+    let s = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'setGhostReplays', replays }).state;
+    expect(s).toMatchObject({ ghostAvailable: true, ghostReplayId: undefined, ghost: 'off' });
+    s = applyTrainingPanelAction(s, { type: 'cycleGhostReplay' }).state;
+    expect(s).toMatchObject({ ghostReplayId: 3, ghost: 'p2' });
+    expect(trainingPanelRows(s).find((r) => r.id === 'ghostReplay')).toMatchObject({ valueLabel: 'Replay 2 of 2 (2001-09-09)' });
+    s = applyTrainingPanelAction(s, { type: 'cycleGhostReplay' }).state;
+    expect(s.ghostReplayId).toBe(7);
+    s = applyTrainingPanelAction(s, { type: 'setGhostReplays', replays: [replays[1] as (typeof replays)[number]] }).state;
+    expect(s.ghostReplayId).toBeUndefined();
+    s = applyTrainingPanelAction(s, { type: 'setGhostReplays', replays: [] }).state;
+    expect(s).toMatchObject({ ghostAvailable: false, ghost: 'off' });
   });
 });
