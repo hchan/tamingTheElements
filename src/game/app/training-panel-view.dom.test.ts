@@ -119,11 +119,11 @@ describe('trainingPanel', () => {
     onChange.mockClear();
     expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Off');
     btn(p.root, 'ghost').click();
-    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Newest (1970-01-01) P1');
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Newest (1970‑01‑01) P1');
     btn(p.root, 'ghost').click();
     btn(p.root, 'ghost').click();
     expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p1' });
-    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Replay 2 of 2 (1970-01-01) P1');
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Replay 2 of 2 (1970‑01‑01) P1');
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 });
