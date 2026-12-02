@@ -1,9 +1,22 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { beatsDir, readBeat, type Beat } from '../../tools/ci/beats';
+
+// Never the real .git/tte-gate/beats: that folder feeds the detector (a stray dashx.json came from here).
+const scratch = join(process.cwd(), '.scratch', `tte-run-test-${String(process.pid)}`);
+const prevDir = process.env.TTE_BEATS_DIR;
+beforeAll(() => {
+  mkdirSync(scratch, { recursive: true });
+  process.env.TTE_BEATS_DIR = scratch;
+});
+afterAll(() => {
+  if (prevDir === undefined) delete process.env.TTE_BEATS_DIR;
+  else process.env.TTE_BEATS_DIR = prevDir;
+  rmSync(scratch, { recursive: true, force: true });
+});
 
 const script = join(process.cwd(), 'tools/ci/launchd/tte-run.sh');
 const labels: string[] = [];

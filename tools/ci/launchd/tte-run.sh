@@ -16,8 +16,12 @@ if [ -z "$label" ] || [ -z "$timeout" ] || [ $# -eq 0 ]; then
 fi
 case "$label" in *[!A-Za-z0-9._-]*) echo "tte-run.sh: bad label" >&2; exit 2 ;; esac
 
-common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 2
-dir="$common/tte-gate/beats"
+if [ -n "${TTE_BEATS_DIR:-}" ]; then
+  dir="$TTE_BEATS_DIR"
+else
+  common=$(git rev-parse --path-format=absolute --git-common-dir) || exit 2
+  dir="$common/tte-gate/beats"
+fi
 mkdir -p "$dir" || exit 2
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 started=$(now)
