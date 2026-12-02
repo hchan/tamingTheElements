@@ -26,7 +26,6 @@ describe('trainingPanel', () => {
       'Hitboxes: Off',
       'Input display: On',
       'Ghost: Play a match first to save a replay',
-      'Ghost replay: Play a match first to save a replay',
     ]);
   });
   it('toggle flips state, label and aria-pressed', () => {
@@ -112,15 +111,19 @@ describe('trainingPanel', () => {
     expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 
-  it('ghost replay row is disabled with no replays and picks one by click when some exist', () => {
+  it('one ghost row is disabled with no replays and walks Off, P1, P2 of each replay by click', () => {
     const { p, onChange } = make();
-    expect(btn(p.root, 'ghostReplay').disabled).toBe(true);
+    expect(btn(p.root, 'ghost').disabled).toBe(true);
+    expect(p.root.querySelector('[data-row=ghostReplay]')).toBeNull();
     p.dispatch({ type: 'setGhostReplays', replays: [{ id: 5, savedAt: 0 }, { id: 4, savedAt: 0 }] });
     onChange.mockClear();
-    expect(btn(p.root, 'ghostReplay').textContent).toBe('Ghost replay: Newest (1970-01-01)');
-    btn(p.root, 'ghostReplay').click();
-    expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p2' });
-    expect(btn(p.root, 'ghostReplay').textContent).toBe('Ghost replay: Replay 2 of 2 (1970-01-01)');
-    expect(onChange).toHaveBeenCalledOnce();
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Off');
+    btn(p.root, 'ghost').click();
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Newest (1970-01-01) P1');
+    btn(p.root, 'ghost').click();
+    btn(p.root, 'ghost').click();
+    expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p1' });
+    expect(btn(p.root, 'ghost').textContent).toBe('Ghost: Replay 2 of 2 (1970-01-01) P1');
+    expect(onChange).toHaveBeenCalledTimes(3);
   });
 });

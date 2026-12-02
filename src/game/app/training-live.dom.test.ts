@@ -33,8 +33,8 @@ describe('training page ghost picker', () => {
     const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: vi.fn() }), storeWith(2));
     pages.push(page);
     await vi.waitFor(() => { expect(launches).toHaveLength(1); });
-    await vi.waitFor(() => { expect(page.root.querySelector<HTMLButtonElement>('[data-row=ghostReplay]')?.disabled).toBe(false); });
-    click(page, 'ghostReplay');
+    await vi.waitFor(() => { expect(page.root.querySelector<HTMLButtonElement>('[data-row=ghost]')?.disabled).toBe(false); });
+    for (let i = 0; i < 4; i++) click(page, 'ghost'); // Newest P1, Newest P2, Replay 2 P1, Replay 2 P2
     click(page, 'reset');
     const agent = launches[launches.length - 1]?.enemy;
     expect(agent?.observe({ self: { hp: 1 } } as never, 0)).toBe(11);
@@ -45,9 +45,9 @@ describe('training page ghost picker', () => {
     const page = createTrainingPage(document, () => ({ run: (l) => { launches.push(l); }, stop: vi.fn() }), storeWith(0));
     pages.push(page);
     await vi.waitFor(() => { expect(launches).toHaveLength(1); });
-    const row = page.root.querySelector<HTMLButtonElement>('[data-row=ghostReplay]');
+    const row = page.root.querySelector<HTMLButtonElement>('[data-row=ghost]');
     expect(row?.disabled).toBe(true);
-    click(page, 'ghostReplay');
+    click(page, 'ghost');
     click(page, 'reset');
     expect(launches[launches.length - 1]?.enemy).toBeInstanceOf(TrainingDummy);
     expect((launches[launches.length - 1]?.enemy as TrainingDummy).observe({ self: { hp: 1 } } as never, 0)).toBe(NO_COMMAND);

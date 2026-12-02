@@ -38,10 +38,10 @@ export interface TrainingPanelOptions {
 }
 
 const pressAction = (row: TrainingPanelRow): TrainingPanelAction =>
-  row.kind === 'action' ? { type: 'reset' } : row.kind === 'toggle' ? { type: row.id === 'showHitboxes' ? 'toggleShowHitboxes' : row.id === 'showInputs' ? 'toggleShowInputs' : 'toggleInfiniteMeter' } : row.kind === 'ghost' ? { type: 'cycleGhost' } : row.kind === 'ghostReplay' ? { type: 'cycleGhostReplay' } : { type: 'cycleDummyMode' };
+  row.kind === 'action' ? { type: 'reset' } : row.kind === 'toggle' ? { type: row.id === 'showHitboxes' ? 'toggleShowHitboxes' : row.id === 'showInputs' ? 'toggleShowInputs' : 'toggleInfiniteMeter' } : row.kind === 'ghost' ? { type: 'cycleGhost' } : { type: 'cycleDummyMode' };
 
 const rowText = (row: TrainingPanelRow): string =>
-  row.kind === 'action' ? row.label : row.kind === 'toggle' ? `${row.label}: ${row.on ? 'On' : 'Off'}` : (row.kind === 'ghost' || row.kind === 'ghostReplay') && row.note ? `${row.label}: ${row.note}` : `${row.label}: ${row.valueLabel}`;
+  row.kind === 'action' ? row.label : row.kind === 'toggle' ? `${row.label}: ${row.on ? 'On' : 'Off'}` : row.kind === 'ghost' && row.note ? `${row.label}: ${row.note}` : `${row.label}: ${row.valueLabel}`;
 
 /** DOM view of the training panel model: one button per row, re-labelled after each press. */
 export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
@@ -83,7 +83,7 @@ export function trainingPanel(o: TrainingPanelOptions): TrainingPanelHandle {
         b.type = 'button';
         b.dataset.row = row.id;
         if (row.kind === 'toggle') b.setAttribute('aria-pressed', String(row.on));
-        if ((row.kind === 'ghost' || row.kind === 'ghostReplay') && row.disabled) {
+        if (row.kind === 'ghost' && row.disabled) {
           b.disabled = true;
           if (row.note) b.title = row.note;
         }
