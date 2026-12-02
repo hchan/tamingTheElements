@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_KINDS, DECOR_ALPHA, DECOR_EDGE, decorAlpha, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
+import { DECOR_KEEPOUT, EARTH_CLEAR_BAND, DECOR_KINDS, DECOR_ALPHA, DECOR_EDGE, decorAlpha, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -126,13 +126,13 @@ describe('decoration variety', () => {
     }
   });
 
-  it('fills roughly 8-12% of cells, drawn above the tile detail alpha', () => {
+  it('fills roughly 8-12% of cells (earth 5-7%), drawn above the tile detail alpha', () => {
     for (let stage = 1; stage <= 4; stage++) {
       let placed = 0;
       for (let seed = 1; seed <= 10; seed++) placed += decorGrid(stage, seed, COLS, ROWS).filter((v) => v >= 0).length;
       const pct = (placed * 100) / (10 * COLS * ROWS);
-      expect(pct).toBeGreaterThanOrEqual(8);
-      expect(pct).toBeLessThanOrEqual(12);
+      expect(pct).toBeGreaterThanOrEqual(stage === 3 ? 5 : 8); // earth: its central band is clear, about 40 % fewer props
+      expect(pct).toBeLessThanOrEqual(stage === 3 ? 7 : 12);
       expect(decorAlpha(stage)).toBeGreaterThanOrEqual(tileDetailAlpha(stage));
       expect(DECOR_ALPHA[stage - 1]).toBeGreaterThanOrEqual(0.8);
     }
@@ -153,6 +153,43 @@ describe('decoration variety', () => {
     const g = decorGrid(3, 9, COLS, ROWS, half);
     expect(g.every((v, i) => !half[i] || v === -1)).toBe(true);
     expect(g.some((v) => v >= 0)).toBe(true);
+  });
+
+  it('keeps earth\'s central 40 % band clear of props, point-symmetric', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const g = decorGrid(3, seed, COLS, ROWS);
+      for (let i = 0; i < g.length; i++) {
+        if (Math.abs(((i % COLS) + 0.5) / COLS - 0.5) < EARTH_CLEAR_BAND / 2) expect(g[i]).toBe(-1);
+      }
+      expect(g.filter((v) => v >= 0).length).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps every prop at least 24 px from a hazard plate rect', () => {
+    expect(DECOR_KEEPOUT).toBe(24);
+    const T = 32;
+    const rects = [540, 460, 64, 64, 470, 330, 96, 48, 1000, 200, 120, 120];
+    for (let stage = 1; stage <= 4; stage++) {
+      for (let seed = 1; seed <= 10; seed++) {
+        const g = decorGrid(stage, seed, COLS, ROWS, patchCover(rects, 3, COLS, ROWS, 0, T, DECOR_KEEPOUT));
+        g.forEach((v, i) => {
+          if (v < 0) return;
+          const x0 = (i % COLS) * T;
+          const y0 = Math.floor(i / COLS) * T;
+          for (let r = 0; r < 3; r++) {
+            const [rx, ry, rw, rh] = [rects[r * 4] ?? 0, rects[r * 4 + 1] ?? 0, rects[r * 4 + 2] ?? 0, rects[r * 4 + 3] ?? 0];
+            const dx = Math.max(rx - (x0 + T), x0 - (rx + rw), 0);
+            const dy = Math.max(ry - (y0 + T), y0 - (ry + rh), 0);
+            expect(Math.max(dx, dy), `stage ${String(stage)} cell ${String(i)} vs plate ${String(r)}`).toBeGreaterThanOrEqual(DECOR_KEEPOUT);
+          }
+        });
+      }
+    }
+  });
+
+  it('patchCover grows a rect by its margin on every side', () => {
+    expect(patchCover([64, 64, 32, 32], 1, 6, 6, 0, 32).reduce((a, b) => a + b, 0)).toBe(1);
+    expect(patchCover([64, 64, 32, 32], 1, 6, 6, 0, 32, 24).reduce((a, b) => a + b, 0)).toBe(9);
   });
 
   it('is pinned: a fixed seed gives a fixed grid (same on every engine)', () => {
