@@ -220,6 +220,9 @@ function originInfo(common: string): { sha: string; movedMs: number; contains: (
 function rawNightlyLine(common: string, nowMs: number): string {
   const gate = join(common, 'tte-gate');
   try { JSON.parse(readFileSync(join(gate, 'nightly-status.json'), 'utf8')); } catch (e) { const u = unreadableMsg(e); if (u) return `${u} (nightly-status.json)`; }
+  for (const f of ['nightly-push-status.json', 'nightly-fix-status.json']) {
+    try { JSON.parse(readFileSync(join(gate, f), 'utf8')); } catch (e) { const u = unreadableMsg(e); if (u) return `${u} (${f})`; }
+  }
   const read = (f: string): unknown => { try { return JSON.parse(readFileSync(join(gate, f), 'utf8')) as unknown; } catch { return undefined; } };
   const st = validateStatus(read('nightly-status.json'));
   if (!st) return '(no nightly status)';
@@ -275,7 +278,10 @@ export function sloText(common: string): string {
     const bad = (st.findings ?? []).filter((f) => f.level !== 'ok');
     if (bad.length === 0) return `(ok, checked ${st.at ?? '?'})`;
     return bad.map((f) => `SLO ${f.level.toUpperCase()} ${f.stage} x${String(f.missed)}${f.acked ? ' (acked)' : ''}: ${f.cause}; next: ${f.next}`).join('\n');
-  } catch { return '(no slo status: run pnpm slo:check)'; }
+  } catch (e) {
+    const u = unreadableMsg(e);
+    return u ? `${u} (slo-status.json)` : '(no slo status: run pnpm slo:check)';
+  }
 }
 
 function flakeText(ledgerPath: string): string {
