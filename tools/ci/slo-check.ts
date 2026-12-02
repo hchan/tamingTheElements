@@ -15,7 +15,7 @@ import { ledgerPath, readLedger } from './pc-run-ledger';
 import { LANE_STATE_FILE, type LaneState } from './pc-probe-queue';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
-import { ledgerVerdicts, normVerdict, readMainLog } from './gate-miss';
+import { ledgerVerdicts, normVerdict, tryReadMainLog } from './gate-miss';
 import { ASLEEP_GAP_MS } from './detect-tick';
 import { foldRuns, readRuns } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
@@ -28,6 +28,11 @@ const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
 const readJson = <T>(p: string): T | undefined => {
   try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { return undefined; }
+};
+/** Like readJson, but a file that exists and does not parse is recorded in `bad` (a missing file stays quiet). */
+const readJsonChecked = <T>(p: string, bad: string[]): T | undefined => {
+  if (!existsSync(p)) return undefined;
+  try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { bad.push(p.split('/').slice(-2).join('/')); return undefined; }
 };
 const readLines = (p: string): string[] => {
   try { return readFileSync(p, 'utf8').split('\n').filter(Boolean); } catch { return []; }
@@ -74,8 +79,8 @@ export function lastNightlyPassMs(lines: readonly string[]): number | undefined 
   return Number.isFinite(ms) ? ms : undefined;
 }
 
-function laneFacts(dir: string): SloFacts['lanes'] {
-  const st = readJson<LaneState>(join(dir, LANE_STATE_FILE));
+function laneFacts(dir: string, bad: string[]): SloFacts['lanes'] {
+  const st = readJsonChecked<LaneState>(join(dir, LANE_STATE_FILE), bad);
   if (!st) return undefined;
   return { stuck: Object.entries(st.lanes).map(([lane, v]) => ({ lane, sinceMs: v.sinceMs, reason: v.reason })), gatePlaceSinceMs: st.gate?.sinceMs };
 }
@@ -87,24 +92,26 @@ export function detectLastRunMs(dir: string): number | undefined {
   return runs.length > 0 ? Math.max(...runs) : undefined;
 }
 
-function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date): SloFacts {
+function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[]): SloFacts {
   const folded = foldRuns(readRuns(dir));
   const fromRuns = folded.flatMap((r) =>
     r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
   const fromLedger = ledgerVerdicts(readLedger(ledgerPath(common)));
   const verdicts = [...fromRuns, ...fromLedger];
-  const ns = readJson<{ state?: string; startedAt?: string }>(join(dir, 'nightly-status.json'));
-  const rs = readJson<{ state?: string; startedAt?: string }>(join(dir, 'rest', 'nightly-status.json'));
+  const ns = readJsonChecked<{ state?: string; startedAt?: string }>(join(dir, 'nightly-status.json'), bad);
+  const rs = readJsonChecked<{ state?: string; startedAt?: string }>(join(dir, 'rest', 'nightly-status.json'), bad);
   let held: number | undefined;
   try {
     const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
     if (h && pidAlive(h.pid)) held = now.getTime() - h.startedAt;
-  } catch { /* unreadable lock = free */ }
+  } catch { bad.push('merge lock'); }
+  const mainLog = tryReadMainLog(repo);
+  if (!mainLog) bad.push('git log main');
   const dx = diagnoseExit(repo, argv);
   return {
     nowMs: now.getTime(),
     localOffsetMin: osOffsetMin(osLocalMinutes(), now),
-    mainLog: readMainLog(repo),
+    mainLog: mainLog ?? [],
     verdicts,
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
     rest: rs?.state && rs.startedAt ? { state: rs.state, startedMs: Date.parse(rs.startedAt) } : undefined,
@@ -113,7 +120,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     diagnoseExit: dx,
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
-    lanes: laneFacts(dir),
+    lanes: laneFacts(dir, bad),
     detect: { lastRunMs: detectLastRunMs(dir), maxAgeMs: ASLEEP_GAP_MS },
   };
 }
@@ -124,7 +131,9 @@ export function main(argv: readonly string[], repo: string = process.cwd(), now:
   const acks = readJson<Record<string, Ack>>(join(dir, ACKS_FILE)) ?? {};
   const table = loadTable();
   const drill = argv.includes('--drill');
-  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now), table);
+  const bad: string[] = [];
+  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad), table);
+  for (const file of bad) raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file} unreadable`, next: `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
 
   const a = argv.indexOf('--ack');
   if (a >= 0) {

@@ -9,14 +9,15 @@ const NOW = new Date(2026, 11, 1, 12, 0);
 let repo = '';
 let gateDir = '';
 const run = (...argv: string[]): number => main([...argv], repo, NOW);
-const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number }[] } =>
+const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number; cause: string }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
 beforeEach(() => {
   const scratch = resolve(import.meta.dirname, '../../.scratch');
   mkdirSync(scratch, { recursive: true });
   repo = mkdtempSync(join(scratch, 'slo-check-'));
-  execFileSync('git', ['init', '-q'], { cwd: repo });
+  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
   gateDir = join(repo, '.git', 'tte-gate');
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
@@ -76,5 +77,23 @@ describe('slo-check --ack', () => {
     expect(run('--diagnose-exit', '0', '--ack', 'nightly')).toBe(2);
     expect(run('--diagnose-exit', '0', '--ack', 'nope', 'x')).toBe(2);
     expect(() => readFileSync(join(gateDir, ACKS_FILE), 'utf8')).toThrow();
+  });
+});
+
+describe('slo-check unreadable inputs', () => {
+  const inputs = (): string[] => status().findings.filter((f) => f.stage === 'slo-inputs').map((f) => f.cause);
+  it('quiet when every input is readable or missing', () => {
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    expect(inputs()).toEqual([]);
+  });
+  it('warns when git cannot read main', () => {
+    execFileSync('git', ['update-ref', '-d', 'refs/heads/main'], { cwd: repo });
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: git log main unreadable']);
+  });
+  it('warns on a corrupt nightly-status.json', () => {
+    writeFileSync(join(gateDir, 'nightly-status.json'), '{not json');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: tte-gate/nightly-status.json unreadable']);
   });
 });
