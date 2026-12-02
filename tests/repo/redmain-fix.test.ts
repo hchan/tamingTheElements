@@ -122,6 +122,17 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(calls.some((c) => c.includes('push'))).toBe(false);
     expect(ran('worktree add -B redmain-fix/')).toBe(true);
   });
+  it('a corrupt status file reads as needs-human at the round cap, never idle round 0; a missing one stays idle', () => {
+    const dir = join(root, 'tte-gate');
+    expect(readRedmainStatus(dir).state).toBe('idle');
+    writeFileSync(join(dir, 'redmain-status.json'), '{not json');
+    const st = readRedmainStatus(dir);
+    expect(st.state).toBe('needs-human');
+    expect(st.reason).toContain('unreadable');
+    expect(st.rounds).toBeGreaterThan(0);
+    writeFileSync(join(dir, 'redmain-status.json'), '{"schema":2}');
+    expect(readRedmainStatus(dir).state).toBe('needs-human');
+  });
   it('uses the injected OS local clock (+60 min vs Node) for the 22:00 stop', () => {
     // Node says 20:50 (70 min left) but the OS says 21:50 (10 min left): too close to start a round.
     const d = deps(20);
