@@ -85,14 +85,14 @@ load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac
 [ "$load" -ge 27 ] && exit 0
 batt="${TTE_POOL_BATTERY:-}"
-if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
-  b=$(pmset -g batt 2>/dev/null)
+if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then # portable-ok: command -v guard
+  b=$(pmset -g batt 2>/dev/null) # portable-ok: inside command -v guard
   case "$b" in *"AC Power"*) ;; *) batt=$(printf '%s' "$b" | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1);; esac
 fi
 case "$batt" in ''|*[!0-9]*) ;; *) [ "$batt" -lt 10 ] && exit 0;; esac
 # Battery floor (pool-battery.ts BATTERY_FLOOR_PCT, owner 2026-11-29): at or below 20% launches are off, even on AC; says so once per low spell.
 bp="${TTE_POOL_BATTERY:-}"
-if [ -z "$bp" ] && command -v pmset >/dev/null 2>&1; then bp=$(pmset -g batt 2>/dev/null | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1); fi
+if [ -z "$bp" ] && command -v pmset >/dev/null 2>&1; then bp=$(pmset -g batt 2>/dev/null | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1); fi # portable-ok: command -v guard
 case "$bp" in ''|*[!0-9]*) ;; *)
   if [ "$bp" -le 20 ]; then
     bf="$root/tte-battery-said-$sid"
