@@ -15,15 +15,19 @@ export interface RedNotice { id: string; at: string; sha: string; failed: string
 export const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
 const key = (failed: readonly string[]): string => [...failed].sort().join('|');
 
-export function readNotices(dir: string): RedNotice[] {
-  if (!existsSync(noticeFile(dir))) return [];
-  const out: RedNotice[] = [];
+/** Notices plus the count of lines that were not valid JSON (a torn line must stay visible). */
+export function readNoticesWithTorn(dir: string): { notices: RedNotice[]; torn: number } {
+  const notices: RedNotice[] = [];
+  let torn = 0;
+  if (!existsSync(noticeFile(dir))) return { notices, torn };
   for (const l of readFileSync(noticeFile(dir), 'utf8').split('\n')) {
     if (!l.trim()) continue;
-    try { out.push(JSON.parse(l) as RedNotice); } catch { /* skip a torn line */ }
+    try { notices.push(JSON.parse(l) as RedNotice); } catch { torn++; }
   }
-  return out;
+  return { notices, torn };
 }
+
+export const readNotices = (dir: string): RedNotice[] => readNoticesWithTorn(dir).notices;
 
 /** Append a notice unless the newest notice has the same failure set (no repeats). Returns it, or null. */
 export function addNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; redmain: boolean; detail?: readonly string[] }): RedNotice | null {

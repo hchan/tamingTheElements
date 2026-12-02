@@ -5,7 +5,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { briefLine, readNotices, type RedNotice } from './red-notices';
+import { briefLine, readNoticesWithTorn, type RedNotice } from './red-notices';
 
 /** process.env without GIT_* (GIT_DIR, GIT_INDEX_FILE, ... set by hooks or the gate would redirect git to another repo). */
 export function cleanGitEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
@@ -29,7 +29,7 @@ export function liveNoticesBlock(notices: readonly RedNotice[], isOlder: (sha: s
 
 /** Reads lastGreenSha from `<gateDir>/pc-gate-status.json` and ancestry from the repo; any failure shows every open notice. */
 export function liveNoticesText(gateDir: string): string {
-  const notices = readNotices(gateDir);
+  const { notices, torn } = readNoticesWithTorn(gateDir);
   let green = '';
   try { green = String((JSON.parse(readFileSync(join(gateDir, 'pc-gate-status.json'), 'utf8')) as { lastGreenSha?: string }).lastGreenSha ?? ''); } catch { /* no status */ }
   const isOlder = (sha: string): boolean => {
@@ -40,5 +40,8 @@ export function liveNoticesText(gateDir: string): string {
       return true;
     } catch { return false; }
   };
-  return liveNoticesBlock(notices, isOlder, green);
+  const block = liveNoticesBlock(notices, isOlder, green);
+  if (torn === 0) return block;
+  const note = `(${String(torn)} unreadable red-notice line(s))`;
+  return block === '(none)' ? note : `${block}\n${note}`;
 }

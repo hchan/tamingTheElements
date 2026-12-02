@@ -22,6 +22,18 @@ describe('red-superseded', () => {
     const out = cleanGitEnv({ GIT_DIR: '/x', GIT_INDEX_FILE: 'i', PATH: '/bin', HOME: '/h' });
     expect(out).toEqual({ PATH: '/bin', HOME: '/h' });
   });
+  it('shows torn red-notice lines instead of dropping them', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    const gate = mkdtempSync(join(process.cwd(), '.scratch', 'rt-'));
+    writeFileSync(join(gate, 'red-notices.jsonl'), '{"torn":\n');
+    const only = liveNoticesText(gate);
+    expect(only).not.toBe('(none)');
+    expect(only).toContain('1 unreadable');
+    addNotice(gate, { at: new Date(0), sha: 'abcdef1', failed: ['zz-live'], redmain: false });
+    const text = liveNoticesText(gate);
+    expect(text).toContain('zz-live');
+    expect(text).toContain('1 unreadable red-notice line(s)');
+  });
   it('reads lastGreenSha and git ancestry from a real gate dir', () => {
     mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
     const root = mkdtempSync(join(process.cwd(), '.scratch', 'rs-'));
