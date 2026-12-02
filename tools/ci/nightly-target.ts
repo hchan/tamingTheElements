@@ -17,6 +17,8 @@ export interface TargetInput {
   isAncestor?: boolean;
   /** Sha the previous night's finished full e2e tested (pass or red), when known. */
   prevNightSha?: string;
+  /** Sha the PC gate is currently red at (pc-gate-status.json state 'red'), when it is. A red gate lifts the age limit on lastGreen (owner-delegated 2026-12-01: tip + Mac precheck failed two nights running and nothing ran). */
+  gateRedSha?: string;
   /** 'tip' = opt-out (see TARGET_ENV). */
   mode?: string;
 }
@@ -39,12 +41,17 @@ export function chooseTarget(i: TargetInput): Target {
   let reason: string;
   if (!g) reason = 'no PC-gate green sha';
   else if (i.isAncestor !== true) reason = 'lastGreen is not an ancestor of main';
-  else if (i.lastGreenAgeMs === undefined || i.lastGreenAgeMs > LAST_GREEN_MAX_AGE_MS) reason = 'lastGreen is stale or its age is unknown';
+  else if (i.gateRedSha && i.lastGreenAgeMs !== undefined) {
+    sha = g;
+    source = 'last-green';
+    reason = `last PC green ${g.slice(0, 7)} (age ${(i.lastGreenAgeMs / 3_600_000).toFixed(1)} h) because gate red at ${i.gateRedSha.slice(0, 7)}`;
+  } else if (i.lastGreenAgeMs === undefined || i.lastGreenAgeMs > LAST_GREEN_MAX_AGE_MS) reason = 'lastGreen is stale or its age is unknown';
   else {
     sha = g;
     source = 'last-green';
     reason = `newest PC-gate green, fresh (${i.commitsBehind ?? '?'} behind)`;
   }
+  if (source === 'tip' && i.gateRedSha) reason += ` (gate red at ${i.gateRedSha.slice(0, 7)}, no usable PC green on main: tip with precheck)`;
   const skip = i.prevNightSha !== undefined && i.prevNightSha === sha;
   return { sha, source, precheck: source === 'tip', skip, reason };
 }
