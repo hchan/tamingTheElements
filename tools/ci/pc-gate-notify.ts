@@ -1,5 +1,5 @@
 /** Pure formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). No IO. */
-import type { FailureInfo, PcGateStatus } from './pc-gate-logic';
+import { hourStartMs, inNightlyWindow, type FailureInfo, type PcGateStatus } from './pc-gate-logic';
 import { classify, type E2eResult } from './e2e-result';
 import { classLabel, type RedClass } from './pc-gate-fallbacks';
 
@@ -92,7 +92,36 @@ export function missedLine(now: Date, missed: number, mainSha: string | null, la
   return `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED ${String(missed)} slots (hourly gate:commit not submitted), main=${(mainSha ?? '?').slice(0, 7)} last submit ${last}`;
 }
 
-export type SloFindingLite = { stage: string; missed: number; level: string; cause?: string; acked?: boolean };
+/** Early alarms (owner 2026-12-01: the gate went silent for hours): thresholds of the `stage=stalled` line. */
+export const STALLED_STREAK = 2;
+export const STALLED_PENDING_MIN = 50;
+export const STALLED_SLOT_MINUTE = 45;
+export type StalledInput = {
+  now: Date; localOffsetMin: number; mainSha: string | null;
+  status: Pick<PcGateStatus, 'state' | 'sha' | 'notRunStreak' | 'pendingSince' | 'lastSubmitAt'>;
+};
+/** Conditions that make the gate stalled right now, each with a key unique per (slot, condition) so a slot writes each line once. Empty in the nightly window. */
+export function stalledAlarms(i: StalledInput): { key: string; reason: string }[] {
+  if (inNightlyWindow(i.now, i.localOffsetMin)) return [];
+  const slot = hourStartMs(i.now, i.localOffsetMin);
+  const s = i.status;
+  const out: { key: string; reason: string }[] = [];
+  if (s.notRunStreak >= STALLED_STREAK) out.push({ key: `${String(slot)}:streak`, reason: `${String(s.notRunStreak)} gate runs in a row did not run (notRunStreak)` });
+  if (s.state === 'pending' && s.pendingSince != null) {
+    const min = Math.floor((i.now.getTime() - s.pendingSince) / 60_000);
+    if (min >= STALLED_PENDING_MIN) out.push({ key: `${String(slot)}:pending`, reason: `gate job pending ${String(min)} min (limit ${String(STALLED_PENDING_MIN)})` });
+  }
+  const minute = Math.floor((i.now.getTime() - slot) / 60_000);
+  const tested = s.state === 'pass' && s.sha !== null && s.sha === i.mainSha;
+  if (minute >= STALLED_SLOT_MINUTE && !tested && (s.lastSubmitAt ?? 0) < slot) out.push({ key: `${String(slot)}:nosubmit`, reason: `no gate submitted this slot by :${String(minute)}` });
+  return out;
+}
+/** `RED stage=stalled <reason>` line. */
+export const stalledLine = (now: Date, mainSha: string | null, reason: string): string => `${now.toISOString()} pc-gate RED sha=${(mainSha ?? '?').slice(0, 7)} stage=stalled ${reason}`;
+/** `RED stage=watchdog` line for a tick that exited by the watchdog. */
+export const watchdogLine = (now: Date, ms: number): string => `${now.toISOString()} pc-gate RED stage=watchdog tick exited by the watchdog after ${String(ms)} ms (hung PC or queue call)`;
+
+export type SloFindingLite ={ stage: string; missed: number; level: string; cause?: string; acked?: boolean };
 /**
  * `pc-gate SLO BREACH <stage> missed=N` lines for unacked breach or escalate findings of slo-status.json, deduped on `stage:count`
  * against the keys already written. Returns the lines and the full current key list (stored so a fixed or acked breach can fire again).
