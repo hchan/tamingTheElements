@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { agentBranchLines, type AgentBranch } from '../../tools/ci/coord-tick-branches';
-import { STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
+import { countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
@@ -127,5 +127,24 @@ describe('coord:tick finished-agent branches', () => {
     expect(tick(deps())).toHaveLength(5);
     expect(tick({ ...deps(), agentBranches: () => [row('worktree-agent-z')] })).toContain('nothing to merge: worktree-agent-z');
     expect(tick({ ...deps(), agentBranches: () => [row('worktree-agent-z', { ahead: 1 })] }).join('\n')).not.toContain('nothing to merge');
+  });
+});
+
+describe('coord:tick silent failures', () => {
+  it('reports an unreadable stamp sha as unknown, not 0', () => {
+    const failing: Runner = () => ({ code: 128, out: 'fatal: bad revision' });
+    const m = countMerges(failing, 'abc1234');
+    expect(mergesLine(m)).toBe('merges: unknown (stamp abc1234 unreadable)');
+    expect(mergesLine(countMerges(failing, 'not a sha; rm'))).toContain('unknown');
+    expect(countMerges(() => ({ code: 0, out: '3\n' }), 'abc1234')).toBe(3);
+    const lines = tick({ ...deps(), mergesSinceLastTick: () => m });
+    expect(lines[2]).toBe('merges: unknown (stamp abc1234 unreadable)');
+  });
+  it('labels a timed-out step TIMEOUT with name and limit', () => {
+    expect(redLine('pc:probe', { code: 1, out: '', timedOut: true })).toBe('RED pc:probe TIMEOUT after 600 s (killed)');
+    const base = runner();
+    const lines = tick({ ...deps(), run: (c) => (c === STEPS.gate ? { code: 1, out: '', timedOut: true } : base(c)) });
+    expect(lines.join('\n')).toContain('RED pc:gate tick TIMEOUT after 600 s');
+    expect(lines.join('\n')).not.toContain('exit 1): (no output)');
   });
 });
