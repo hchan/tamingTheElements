@@ -118,3 +118,5 @@ Remaining, and why no builder slice was taken (each needs a shared file, a coord
 Progress 2026-11-28: moved back to brainstorm; planner dry run only, nothing built and no active branch.
 
 Progress (2026-11-28, ideas hygiene): d162b902b merged the efficiency plan only. Remains: the numbered Remaining items in the Plan section.
+
+Progress 2026-12-01 (efficiency-2026-11-23 builder, nothing built): item 9 done (tools/dev/quiet-agents.ts, `pnpm agents:quiet`, tests/repo/quiet-agents.test.ts; commits 3025445f7, 942c3ed49). Item 10 not confirmable as phone-only: tests/e2e/responsive.spec.ts already uses desktop viewports (800x600 and 1280x720, phone smoke retired), so deleting cases would drop desktop coverage; list only. Items 1, 7, 8 are `.claude/` text edits owned by the coordinator, not builder work. Idea stays in brainstorm.
