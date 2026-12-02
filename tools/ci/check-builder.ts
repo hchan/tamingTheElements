@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
+import { dataFileTests } from './data-file-tests';
 import { decidePlacement } from './check-builder-route';
 import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
@@ -31,6 +32,9 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const steps: string[][] = [];
   const tests = live.filter((p) => TESTABLE.test(p));
   if (tests.length) steps.push(['exec', 'vitest', 'related', '--run', '--passWithNoTests', ...tests]);
+  // JSON read at runtime is invisible to `related`: run the repo tests that name it (data-file-tests.ts).
+  const dataTests = dataFileTests(live);
+  if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
   // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
   steps.push(['typecheck']);
   const lint = live.filter((p) => LINTABLE.test(p));
