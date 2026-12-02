@@ -1,3 +1,4 @@
+// Which .scratch/<dir> folders a routed e2e spec writes screenshots to, so the router can fetch them back from the PC. Pure helpers.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { isStaleShots } from './pc-snapshot';

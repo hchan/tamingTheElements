@@ -1,3 +1,4 @@
+// Decides whether a lost nightly e2e run is automatically resubmitted (at most once per night, only when the PC is up). Pure logic.
 import { deadlineFor } from './nightly-fix-logic-schedule';
 import type { NightlyStatus } from './nightly-status';
 
