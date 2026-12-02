@@ -113,10 +113,12 @@ export type RedmainStatus = {
   schema: 1; redKey: string | null; tested: string | null; state: RedmainState; culprit: Culprit | null; rounds: number;
   fixerFailedRounds: number; sigs: RoundSig[]; branch: string | null; landedSha: string | null; specs: string[]; landAttempts: number;
   reason: string; updatedAt: string;
+  /** Explicit result of the last pass: `acted`, `green`, `cannot-act:<reason>` or `waiting:<reason>` ('' before the first pass). */
+  outcome: string;
 };
 export const EMPTY_REDMAIN: RedmainStatus = {
   schema: 1, redKey: null, tested: null, state: 'idle', culprit: null, rounds: 0, fixerFailedRounds: 0, sigs: [], branch: null,
-  landedSha: null, specs: [], landAttempts: 0, reason: '', updatedAt: '',
+  landedSha: null, specs: [], landAttempts: 0, reason: '', updatedAt: '', outcome: '',
 };
 export function parseRedmainStatus(v: unknown): RedmainStatus {
   const o = v as Partial<RedmainStatus> | null;
@@ -128,7 +130,7 @@ export function parseRedmainStatus(v: unknown): RedmainStatus {
     culprit: o.culprit && typeof o.culprit === 'object' ? o.culprit : null, rounds: num(o.rounds), fixerFailedRounds: num(o.fixerFailedRounds),
     sigs: Array.isArray(o.sigs) ? o.sigs : [], branch: str(o.branch), landedSha: str(o.landedSha),
     specs: Array.isArray(o.specs) ? o.specs.filter((s): s is string => typeof s === 'string') : [], landAttempts: num(o.landAttempts),
-    reason: str(o.reason) ?? '', updatedAt: str(o.updatedAt) ?? '',
+    reason: str(o.reason) ?? '', updatedAt: str(o.updatedAt) ?? '', outcome: str(o.outcome) ?? '',
   };
 }
 
@@ -200,4 +202,11 @@ export function dryRunLines(i: DryRunInput): string[] {
     '--- prompt (round 1) ---',
     i.prompt,
   ];
+}
+
+/** Outcome of a pass that wrote no status of its own: green, waiting on a gate, or a red it could not act on. */
+export function passOutcome(pcState: string | null | undefined, reason: string): { outcome: string; cannotAct: boolean } {
+  if (pcState === 'pass') return { outcome: 'green', cannotAct: false };
+  if (pcState === 'red') return { outcome: `cannot-act:${reason}`, cannotAct: true };
+  return { outcome: `waiting:${reason}`, cannotAct: false };
 }
