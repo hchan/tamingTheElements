@@ -21,3 +21,5 @@ Split in two work packages:
 2. Sim (queue after the balance retune merges, only one sim-changing agent at a time): earth armour +25% (damage taken x0.75 or the armour stat x1.25, decide from docs/FUN-DESIGN 2.15 and mitigation), expose it to the view, SIM_VERSION bump, goldens/baselines re-recorded with a stated reason, ability/terrain docs and the Guide updated.
 
 Status: WP1 view effects done (own-element-fx.ts); remaining: WP2 sim earth +25% armour rule (SIM_VERSION bump, goldens). (triaged 2026-11-27)
+
+Progress: slice "earth label" done (2026-12-01): OWN_LABELS/ownElementLabel in own-element-fx.ts give all 4 elements a screen-reader text and a shape text (view only; WP 2 earth armour still open).

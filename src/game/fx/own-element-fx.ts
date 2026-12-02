@@ -13,6 +13,19 @@ import { hash01 } from './grim-fx';
 
 /** Muted (grim) colour per element index 1 fire .. 4 air. */
 export const OWN_COLORS = [0xc8581a, 0x6f9aa6, 0xa89572, 0xaab4a8] as const;
+/** Per element index 1 fire .. 4 air: the screen-reader text and the shape text (what the part shapes depict) of its effect. */
+export const OWN_LABELS = [
+  { sr: 'Fire hero on a fire patch: flames lick up round its feet', shape: 'flames and embers' },
+  { sr: 'Water hero on a water patch: it heals over time', shape: 'rising motes, ripples and a heal plus' },
+  { sr: 'Earth hero on an earth patch: stone plates circle it', shape: 'stone plates and dust' },
+  { sr: 'Air hero on an air patch: wind swirls round it', shape: 'wind swirls and leaves' },
+] as const;
+
+/** The label of element `kind` (1 fire .. 4 air), undefined for 0 or out of range. */
+export function ownElementLabel(kind: number): { readonly sr: string; readonly shape: string } | undefined {
+  return OWN_LABELS[kind - 1];
+}
+
 /** A heal pulse (the plus) lives this many view ticks. */
 export const HEAL_PULSE_TICKS = 28;
 export const PART_MAX = 40;
