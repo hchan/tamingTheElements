@@ -122,6 +122,13 @@ export function costOf(spec: string, durations: Durations, opts: SelectOpts): { 
   return n > 0 ? { sec: UNKNOWN_SEC_PER_TEST * n, tests: n } : { sec: UNKNOWN_SEC, tests: 1 };
 }
 
+/** One warning line naming specs with no durations entry (costed by the unknown-spec default), or '' when none. */
+export function missingDurationsWarning(specs: readonly string[], durations: Durations): string {
+  const m = specs.filter((s) => durations.specs[s] === undefined);
+  if (m.length === 0) return '';
+  return `warning: no e2e-durations.json entry for ${m.join(', ')}; using the default estimate (refresh with tools/ci/e2e-durations.ts)\n`;
+}
+
 /** True when a changed file can affect e2e: not noE2e, or noE2e but also reached by an area glob (png-lite.ts). */
 export function isE2eRelevant(file: string, rules: Rules): boolean {
   return !matches(rules.noE2e, file) || matches(rules.areas.flatMap((a) => a.globs), file);
@@ -365,6 +372,7 @@ function main(argv: string[]): number {
   const maxTests = parsePositive('--max-tests', val('--max-tests') ?? rules.maxTests);
   const changed = changedFiles(val('--base'));
   const sel = selectSpecs(changed, rules, durations, allSpecs, { budgetSec, maxTests, importers: buildImporters(), testsIn: buildTestsIn() });
+  process.stderr.write(missingDurationsWarning([...sel.specs, ...sel.deferred], durations));
   const regex = grepFor(sel.noE2e ? [] : sel.specs);
   if (args.includes('--json')) {
     console.log(JSON.stringify({ changed, ...sel, grep: sel.noE2e ? null : regex }, null, 2));
