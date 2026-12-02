@@ -70,15 +70,17 @@ export const BORDER_TILES = 19;
 /** First corner index; corners run NE, SE, SW, NW. */
 export const BORDER_CORNER_BASE = 15;
 
-/** 1 for each `cols` x `rows` cell (tile size `tile`, top-left at (0, `originY`)) that a patch rect `[x, y, w, h]` overlaps. */
-export function patchCover(rects: readonly number[], count: number, cols: number, rows: number, originY: number, tile: number): Uint8Array {
+/** 1 for each `cols` x `rows` cell (tile size `tile`, top-left at (0, `originY`)) that a patch rect `[x, y, w, h]`, grown by `margin` px on every side, overlaps. */
+export function patchCover(rects: readonly number[], count: number, cols: number, rows: number, originY: number, tile: number, margin = 0): Uint8Array {
   const out = new Uint8Array(cols * rows);
   for (let i = 0; i < count; i++) {
-    const x = rects[i * 4] ?? 0;
-    const y = (rects[i * 4 + 1] ?? 0) - originY;
-    const w = rects[i * 4 + 2] ?? 0;
-    const h = rects[i * 4 + 3] ?? 0;
-    if (w <= 0 || h <= 0) continue;
+    const w0 = rects[i * 4 + 2] ?? 0;
+    const h0 = rects[i * 4 + 3] ?? 0;
+    if (w0 <= 0 || h0 <= 0) continue;
+    const x = (rects[i * 4] ?? 0) - margin;
+    const y = (rects[i * 4 + 1] ?? 0) - originY - margin;
+    const w = w0 + 2 * margin;
+    const h = h0 + 2 * margin;
     const c0 = Math.max(0, Math.floor(x / tile));
     const c1 = Math.min(cols - 1, Math.ceil((x + w) / tile) - 1);
     const r0 = Math.max(0, Math.floor(y / tile));
@@ -115,6 +117,10 @@ export function borderGrid(cover: Uint8Array, cols: number, rows: number): numbe
 export const DECOR_KINDS = 6;
 /** Chance per cell (percent) that a decoration is placed. */
 export const DECOR_PERCENT = 10;
+/** Keep-out margin (px) around every hazard plate rect: no decoration cell comes closer (pass it to patchCover as `margin`). */
+export const DECOR_KEEPOUT = 24;
+/** Earth keeps the middle 40 % of its columns (the crystal's band) free of decoration, so its count falls by about 40 %. */
+export const EARTH_CLEAR_BAND = 0.4;
 /** Per-stage decor layer alpha (index = stage - 1): at least the tile detail alpha (air's 0.45 hid its props) so props read, still muted (air stays fainter). */
 export const DECOR_ALPHA: readonly number[] = [1, 1, 1, 0.8];
 export const decorAlpha = (stage: number): number => DECOR_ALPHA[stage - 1] ?? 1;
@@ -123,7 +129,7 @@ export const DECOR_NAMES: readonly (readonly string[])[] = [
   ['ember', 'ash', 'cinder', 'crack', 'scorch', 'charwood'],
   ['pebble', 'shell', 'puddle', 'reed', 'foam', 'driftwood'],
   ['rock', 'tuft', 'root', 'pebbles', 'moss', 'sprout'],
-  ['feather', 'wisp', 'swirl', 'dust', 'mote', 'cloudlet'],
+  ['feather', 'stones', 'frostgrass', 'dust', 'mote', 'cloudlet'],
 ];
 
 /** The `cols` x `rows` decoration grid for `stage` (1..4), row-major; each cell -1 or 0..DECOR_KINDS-1. `cover` (optional) blocks cells. */
@@ -136,7 +142,11 @@ export function decorGrid(stage: number, seed: number, cols: number, rows: numbe
     const place = rng.int(100) < DECOR_PERCENT;
     const kind = rng.int(DECOR_KINDS);
     if (!place) continue;
-    for (const j of [i, n - 1 - i]) if (!cover?.[j]) out[j] = kind;
+    for (const j of [i, n - 1 - i]) {
+      const c = j % cols;
+      const inBand = stage === 3 && Math.abs((c + 0.5) / cols - 0.5) < EARTH_CLEAR_BAND / 2;
+      if (!cover?.[j] && !inBand) out[j] = kind;
+    }
   }
   return out;
 }
@@ -159,7 +169,7 @@ const EDGE = DECOR_EDGE;
 const DECOR_INK: readonly { shade: string; body: string; light: string; accent: string; edge: string }[] = [
   { shade: 'rgba(14,8,6,0.72)', body: 'rgba(58,40,32,0.85)', light: 'rgba(120,96,80,0.7)', accent: 'rgba(255,128,40,0.85)', edge: EDGE },
   { shade: 'rgba(8,24,32,0.62)', body: 'rgba(70,92,102,0.85)', light: 'rgba(170,196,206,0.75)', accent: 'rgba(120,170,190,0.7)', edge: EDGE },
-  { shade: 'rgba(24,16,8,0.68)', body: 'rgba(92,74,52,0.9)', light: 'rgba(150,128,96,0.75)', accent: 'rgba(86,118,54,0.88)', edge: EDGE },
+  { shade: 'rgba(24,16,8,0.68)', body: 'rgba(92,74,52,0.9)', light: 'rgba(150,128,96,0.75)', accent: 'rgba(96,100,68,0.82)', edge: EDGE },
   { shade: 'rgba(34,42,70,0.55)', body: 'rgba(104,116,150,0.9)', light: 'rgba(240,244,252,0.92)', accent: 'rgba(72,88,132,0.85)', edge: EDGE },
 ];
 
@@ -242,8 +252,16 @@ function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: n
     }
   };
   /** n jittered blobs along a low band, alternating two colours. */
-  const cluster = (n: number, a: string, b: string, size: number): void => {
-    for (let i = 0; i < n; i++) blob(cx + (j(i * 2, 21) - 10) * u, cy + (j(i * 2 + 1, 9) - 3) * u, (size + j(i + 20, 3)) * u, (size * 0.8 + j(i + 30, 2)) * u, 0, i % 2 ? a : b);
+  const cluster = (n: number, a: string, b: string, size: number, drop = 0): void => {
+    for (let i = 0; i < n; i++) {
+      const x = cx + (j(i * 2, 21) - 10) * u;
+      const y = cy + (j(i * 2 + 1, 9) - 3) * u;
+      const rx = (size + j(i + 20, 3)) * u;
+      const ry = (size * 0.8 + j(i + 30, 2)) * u;
+      if (drop > 0) blob(x + 0.6 * u, y + drop * u, rx, ry, 0, ink.shade); // soft drop shadow so a flat pad sits on the water
+      blob(x, y, rx, ry, 0, i % 2 ? a : b);
+      if (drop > 0) blob(x - 0.3 * u, y - 0.4 * u, rx * 0.55, ry * 0.4, 0, 'rgba(12,28,36,0.35)'); // dim mottle on the pad
+    }
   };
   ctx.save();
   ctx.beginPath();
@@ -261,21 +279,21 @@ function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: n
     // Water: wet stones, shell, pools, reeds, foam, driftwood.
     case 6: blob(cx - 4 * u, cy + 2 * u, 6 * u, 4.5 * u, 0.2, ink.body); blob(cx + 5 * u, cy + 3 * u, 4.5 * u, 3.5 * u, -0.2, ink.body); blob(cx - 5 * u, cy, 2.6 * u, 1.6 * u, 0.2, ink.light); blob(cx + 4 * u, cy + 1.6 * u, 2 * u, 1.2 * u, 0, ink.light); break;
     case 7: for (let i = -2; i <= 2; i++) line([[0, 8], [i * 4.5, -4 + (i < 0 ? -i : i) * 2]], ink.light, 2.4); poly([[-4, 8], [0, 5], [4, 8]], ink.body); line([[-9, 2], [-5, -3], [0, -5], [5, -3], [9, 2]], ink.body, 1.4); break;
-    case 8: blob(cx, cy + 2 * u, 12 * u, 6 * u, 0, ink.shade); blob(cx, cy + 2 * u, 9.5 * u, 4.5 * u, 0, 'rgba(30,60,74,0.8)'); blob(cx - 3 * u, cy + u, 4 * u, 1.6 * u, 0, ink.accent); ring(4, 1.8, 3, 3, ink.light); break;
+    case 8: blob(cx, cy + 2 * u, 12 * u, 6 * u, 0, ink.shade); blob(cx, cy + 2 * u, 9.5 * u, 4.5 * u, 0, 'rgba(30,60,74,0.8)'); blob(cx - 3 * u, cy + u, 4 * u, 1.6 * u, 0, ink.accent); ring(4, 1.8, 3, 3, ink.light); blob(cx + 3 * u, cy + 3.6 * u, 3.4 * u, 1.2 * u, 0, ink.shade); specks(6, 8, 3, 'rgba(12,28,36,0.5)', 0.7, 40); break;
     case 9: curve(-6, 8, -8, -2, -4, -12, ink.accent, 1.6); curve(0, 8, 1, -4, 3, -14, ink.body, 1.8); curve(5, 8, 9, 0, 8, -9, ink.accent, 1.6); blob(cx - 4 * u, cy - 12 * u, 1.2 * u, 2.6 * u, 0.3, ink.body); blob(cx + 3 * u, cy - 14 * u, 1.2 * u, 2.8 * u, 0, ink.light); break;
-    case 10: cluster(7, ink.light, ink.accent, 2.2); break;
+    case 10: cluster(7, ink.light, ink.accent, 2.2, 1.4); break;
     case 11: line([[-12, 4], [12, -2]], ink.body, 5); line([[-12, 4], [12, -2]], ink.light, 1.4); line([[-6, 2], [-5, -2]], ink.shade, 1); line([[3, 0], [4, 4]], ink.shade, 1); blob(cx + 12 * u, cy - 2 * u, 2 * u, 2.5 * u, 0.4, ink.shade); break;
     // Earth: stone, grass, roots, pebbles, moss, sprout.
     case 12: poly([[-10, 7], [-8, -2], [-2, -9], [5, -7], [10, 0], [8, 7]], ink.body); poly([[-8, -2], [-2, -9], [1, -3], [-4, 2]], ink.light); poly([[1, -3], [5, -7], [10, 0], [4, 1]], 'rgba(40,30,20,0.35)'); line([[-3, 3], [0, 6]], ink.shade, 1); break;
-    case 13: for (let i = -3; i <= 3; i++) curve(i * 2, 8, i * 2.6, -2, i * 4.4, -10 + (i < 0 ? -i : i) * 1.6, i % 2 ? ink.accent : 'rgba(58,82,36,0.9)', 1.5); break;
+    case 13: for (let i = -3; i <= 3; i++) curve(i * 2, 8, i * 2.6, -2, i * 4.4, -10 + (i < 0 ? -i : i) * 1.6, i % 2 ? ink.accent : 'rgba(68,74,50,0.9)', 1.5); break;
     case 14: curve(-12, 5, -6, -8, 0, 0, ink.body, 2.8); curve(0, 0, 5, 8, 12, -4, ink.body, 2.4); curve(-4, -3, -8, -9, -12, -8, ink.light, 1.2); curve(5, 4, 8, 2, 11, 6, ink.light, 1.2); break;
     case 15: for (let i = 0; i < 6; i++) { const px = cx + (j(i * 2, 19) - 9) * u; const py = cy + (j(i * 2 + 1, 11) - 4) * u; blob(px, py, (1.8 + j(i + 9, 3)) * u, (1.4 + j(i + 12, 2)) * u, 0.3, ink.body); blob(px - 0.5 * u, py - 0.5 * u, 0.8 * u, 0.6 * u, 0, ink.light); } break;
-    case 16: blob(cx, cy + 2 * u, 12 * u, 6 * u, 0, 'rgba(34,40,20,0.7)'); cluster(8, ink.accent, 'rgba(120,146,70,0.8)', 2); break;
-    case 17: curve(0, 8, 1, 0, 0, -8, 'rgba(70,98,44,0.95)', 1.8); poly([[0, -3], [-8, -7], [-6, -2]], ink.accent); poly([[0, -6], [8, -11], [7, -5]], 'rgba(110,140,66,0.9)'); break;
+    case 16: blob(cx, cy + 2 * u, 12 * u, 6 * u, 0, 'rgba(34,40,20,0.7)'); cluster(8, ink.accent, 'rgba(108,112,78,0.8)', 2); break;
+    case 17: curve(0, 8, 1, 0, 0, -8, 'rgba(80,84,58,0.92)', 1.8); poly([[0, -3], [-8, -7], [-6, -2]], ink.accent); poly([[0, -6], [8, -11], [7, -5]], 'rgba(104,108,74,0.85)'); break;
     // Air: drifting, pale, low-contrast.
     case 18: curve(-3, 9, -2, -2, 3, -11, ink.light, 1.8); line([[-2, 5], [-8, 3]], ink.accent, 1); line([[-1, 1], [-8, -2]], ink.accent, 1); line([[0, -3], [-7, -7]], ink.accent, 1); line([[0, 2], [6, 0]], ink.accent, 1); line([[1, -3], [6, -6]], ink.accent, 1); break;
-    case 19: curve(-12, 2, -6, -8, 0, -1, ink.light, 1.6); curve(0, -1, 6, 6, 12, -3, ink.light, 1.6); curve(-8, 8, -2, 3, 6, 6, ink.accent, 1); break;
-    case 20: ring(3, 3, 0, 0, ink.light); ring(6, 5, 1, 0, ink.light); ring(9, 7, 1, 1, ink.accent); break;
+    case 19: ctx.globalAlpha = 0.7; blob(cx - 5 * u, cy + 2 * u, 6 * u, 3.6 * u, 0.1, ink.body); blob(cx + 5 * u, cy + 3 * u, 4.5 * u, 3 * u, -0.1, ink.body); blob(cx - 6 * u, cy, 2.8 * u, 1.2 * u, 0.1, ink.light); blob(cx + 4 * u, cy + 1.8 * u, 2 * u, 0.9 * u, 0, ink.light); line([[-12, 7], [-3, 6]], ink.accent, 1); break; // wind-scoured stones
+    case 20: ctx.globalAlpha = 0.7; for (let i = -3; i <= 3; i++) curve(i * 2, 8, i * 2.8, -2, i * 4.2, -9 + (i < 0 ? -i : i) * 1.8, i % 2 ? ink.light : ink.body, 1.8); blob(cx - 8 * u, cy + 6 * u, 3 * u, 1.4 * u, 0, ink.light); blob(cx + 7 * u, cy + 6.5 * u, 2.4 * u, 1.2 * u, 0, ink.light); break; // frost grass and snow tufts
     case 21: specks(26, 12, 7, ink.body, 0.8); specks(12, 10, 5, ink.light, 0.7, 60); break;
     case 22: for (let i = 0; i < 4; i++) { const px = cx + (j(i * 2, 21) - 10) * u; const py = cy + (j(i * 2 + 1, 15) - 7) * u; blob(px, py, 3.6 * u, 3.6 * u, 0, ink.accent); blob(px, py, 1.4 * u, 1.4 * u, 0, ink.light); } break;
     default: blob(cx - 6 * u, cy + 2 * u, 6 * u, 4.5 * u, 0, ink.body); blob(cx + u, cy - u, 8 * u, 6 * u, 0, ink.body); blob(cx + 8 * u, cy + 2 * u, 5 * u, 4 * u, 0, ink.body); blob(cx, cy - 3 * u, 5 * u, 2.4 * u, 0, ink.light); break;
