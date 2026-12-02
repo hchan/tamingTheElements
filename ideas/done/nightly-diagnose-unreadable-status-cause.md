@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 # nightly:diagnose: name an unreadable status file in the cause
