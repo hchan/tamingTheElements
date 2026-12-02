@@ -1,7 +1,7 @@
 /**
  * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00 with --tier important; weekly rest tier Sunday 10:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
- * `pnpm nightly:install --check` is read-only: it names each defined label missing from `launchctl list` (exit 2). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
+ * `pnpm nightly:install --check` is read-only: it prints `RED nightly-install: <label> not loaded|stale` per job (stale = installed plist differs from the rendered template) and exits 3 if any (2 = corepack not found, 1 = bootstrap failed). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -106,21 +106,69 @@ export function parseLaunchctlList(out: string): Set<string> {
   return new Set(out.split('\n').map((l) => l.trim().split(/\s+/)[2]).filter((l): l is string => !!l && l !== 'Label'));
 }
 
-/** Read-only: names each defined label that is not loaded. Exit 2 if any is missing, else 0. Never loads or unloads. */
-export function checkLoaded(labels: readonly string[], list: () => string, out: (s: string) => void): number {
+/** Template text for a job (each job kind has its own template). */
+export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string }): string {
+  return job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+}
+
+export const CHECK_RED_EXIT = 3;
+
+/**
+ * Read-only: one `RED nightly-install: <label> not loaded|stale` line per defined job that is not loaded, or whose installed plist
+ * (`installed(label)`, undefined when absent) differs from `expected(label)`. Exit 3 if any RED, else 0. Never loads or unloads.
+ */
+export function checkLoaded(
+  labels: readonly string[],
+  list: () => string,
+  out: (s: string) => void,
+  plist?: { expected: (label: string) => string; installed: (label: string) => string | undefined },
+): number {
   const loaded = parseLaunchctlList(list());
-  const missing = labels.filter((l) => !loaded.has(l));
-  for (const l of missing) out(`not loaded: ${l}\n`);
-  out(missing.length ? `${String(missing.length)} of ${String(labels.length)} defined jobs not loaded (run pnpm nightly:install)\n` : `all ${String(labels.length)} defined jobs loaded\n`);
-  return missing.length ? 2 : 0;
+  let red = 0;
+  for (const l of labels) {
+    const state = !loaded.has(l) ? 'not loaded' : plist && plist.installed(l) !== plist.expected(l) ? 'stale' : '';
+    if (!state) continue;
+    red++;
+    out(`RED nightly-install: ${l} ${state}\n`);
+  }
+  out(red ? `${String(red)} of ${String(labels.length)} defined jobs not loaded or stale (run pnpm nightly:install)\n` : `all ${String(labels.length)} defined jobs loaded and current\n`);
+  return red ? CHECK_RED_EXIT : 0;
 }
 
 function sh(cmd: string): string {
   return spawnSync('/bin/sh', ['-c', cmd], { encoding: 'utf8' }).stdout.trim();
 }
 
+function runCheck(argv: readonly string[]): number {
+  const repo = resolve(import.meta.dirname, '../..');
+  const home = homedir();
+  const rd = (f: string): string => readFileSync(join(repo, f), 'utf8');
+  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL) };
+  const corepack = sh('command -v corepack');
+  const jobs = plannedJobs(argv);
+  const byLabel = new Map(jobs.map((j) => [j.label, j]));
+  return checkLoaded(
+    jobs.map((j) => j.label),
+    () => spawnSync('launchctl', ['list'], { encoding: 'utf8' }).stdout,
+    (x) => process.stdout.write(x),
+    {
+      expected: (l) => {
+        const job = byLabel.get(l) as Job;
+        return render(templateFor(job, t), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(home, 'Library', 'Logs', `${l}.log`) }));
+      },
+      installed: (l) => {
+        try {
+          return readFileSync(join(home, 'Library', 'LaunchAgents', `${l}.plist`), 'utf8');
+        } catch {
+          return undefined;
+        }
+      },
+    },
+  );
+}
+
 export function main(argv: readonly string[]): number {
-  if (argv.includes('--check')) return checkLoaded(plannedJobs(argv).map((j) => j.label), () => spawnSync('launchctl', ['list'], { encoding: 'utf8' }).stdout, (t) => process.stdout.write(t));
+  if (argv.includes('--check')) return runCheck(argv);
   const uninstall = argv.includes('--uninstall');
   const dry = argv.includes('--dry-run');
   const repo = resolve(import.meta.dirname, '../..');
@@ -149,7 +197,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === DISK_GUARD_JOB ? diskTmpl : job === PC_GATE_JOB || job === REDMAIN_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
