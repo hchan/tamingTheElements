@@ -54,6 +54,21 @@ const writeAtomic = (p: string, text: string): void => {
 };
 const git = (repo: string, args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
+/**
+ * Launchd jobs `nightly:install --check` reports as not loaded or stale (`<label> not loaded|stale`); undefined when the probe cannot run
+ * (unknown, never ok). Injectable in `main` so tests never touch the real launchctl.
+ */
+export function launchdReds(repo: string): string[] | undefined {
+  const bin = join(repo, 'node_modules', '.bin', 'tsx');
+  if (!existsSync(bin)) return undefined;
+  const r = spawnSync(bin, [join(TOOLS_DIR, 'nightly-install.ts'), '--check'], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
+  if (r.status !== 0 && r.status !== 3) return undefined;
+  return parseLaunchdReds(r.stdout);
+}
+
+export const parseLaunchdReds = (out: string): string[] =>
+  out.split('\n').flatMap((l) => { const m = /^RED nightly-install: (\S+ (?:not loaded|stale))$/.exec(l.trim()); return m?.[1] ? [m[1]] : []; });
+
 export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR, 'slo.json'), 'utf8')) as SloTable;
 
 function diagnoseExit(repo: string, argv: readonly string[]): number {
@@ -138,8 +153,8 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   };
 }
 
-/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock. */
-export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes()): number {
+/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock; so is `launchd` (the unloaded/stale job reader). */
+export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
   const bad: string[] = [];
@@ -152,6 +167,10 @@ export function main(argv: readonly string[], repo: string = process.cwd(), now:
     const missing = file === MISSING_HISTORY;
     raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file}${missing ? ' (nightly never recorded)' : ' unreadable'}`, next: missing ? 'run the nightly collect, then rerun pnpm slo:check' : `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
   }
+
+  const reds = drill ? [] : launchd(repo);
+  if (!reds) raw.push({ stage: 'launchd', missed: 1, level: 'warn', cause: 'launchd: job state unknown (nightly:install --check could not run)', next: 'run pnpm nightly:install --check', acked: false });
+  else if (reds.length > 0) raw.push({ stage: 'launchd', missed: reds.length, level: 'warn', cause: `launchd: ${reds.join(', ')}`, next: 'run pnpm nightly:install, then pnpm slo:check', acked: false });
 
   const a = argv.indexOf('--ack');
   if (a >= 0) {
