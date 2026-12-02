@@ -89,6 +89,7 @@
     "check:builder": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/check-builder.ts",
     "cpu:slot": "tsx tools/ci/cpu-slot.ts --",
     "merge:queue": "tsx tools/ci/merge-queue.ts",
+    "merge:batch": "tsx tools/ci/merge-batch.ts",
     "pool:check": "tsx tools/ci/pool-check.ts",
     "scout:check": "tsx tools/ci/scout-brief-check.ts",
     "wt:sync": "tsx tools/ci/wt-sync.ts",
