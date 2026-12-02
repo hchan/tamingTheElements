@@ -318,6 +318,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
     }
     const M = git(wt, 'rev-parse', 'HEAD').stdout.trim();
     const gate = d.run('corepack', ['pnpm', 'gate:fast'], wt, env, GATE_TIMEOUT_MS);
+    if (gate.code === 3) return x.fin('needs-human', 'NOT VERIFIED: gate:fast skipped itself (exit 3, no-laptop-gates); the merge was not checked');
     if (gate.code !== 0) return x.fin('fixing', `gate:fast red on the merge: ${lines(`${gate.stdout}\n${gate.stderr}`).slice(-3).join(' | ')}`, { fixerFailedRounds: c.rm.fixerFailedRounds + 1 });
     if (git(d.repo, 'rev-parse', 'refs/heads/main').stdout.trim() !== O) continue; // main moved while gating: rebuild M
     const r = (d.integrate ?? integrateMain)(d, M, T, localDay(d.now(), offNow(d)), c.startMs);
