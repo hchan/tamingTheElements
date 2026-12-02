@@ -94,9 +94,13 @@ export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 /** Streams `tar dir` into the remote command; past `timeoutMs` the ssh and tar children are killed and the result is EXIT.ssh (never hangs). */
 export async function uploadTar(c: Ctx, dir: string, cmd: string[], token: string, timeoutMs: number = UPLOAD_TIMEOUT_MS): Promise<{ raw: Raw; tcode: number }> {
   const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));
+  // 'exit', not 'close': after the ssh child dies tar.stdout is unpiped and left paused with buffered data, so it never ends and tar's 'close' never fires (the 240 s PC hang).
+  const tarDone = new Promise<number>((res) => {
+    tar.on('error', () => res(1));
+    tar.on('exit', (code) => res(code ?? 1));
+  });
   const signal = AbortSignal.timeout(timeoutMs);
-  signal.addEventListener('abort', () => tar.kill('SIGKILL'), { once: true });
+  signal.addEventListener('abort', () => { tar.kill('SIGKILL'); tar.stdout.destroy(); }, { once: true });
   const raw = await callRemote(c, cmd, token, tar.stdout, undefined, signal);
   return { raw, tcode: await tarDone };
 }
