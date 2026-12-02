@@ -94,6 +94,23 @@ export function appendE2eRed(cwd: string, code: number, info: { machine: string;
   }
 }
 
+export const TITLE_MAX = 80;
+
+/** First failing test title, cut to TITLE_MAX chars with an ellipsis; '' when the row has none (older rows). */
+export function firstTitle(row: RedRow): string {
+  const t = (row.titles?.[0] ?? '').replace(/\s+/g, ' ').trim();
+  return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 3)}...` : t;
+}
+
+/** One human line per row: `<at> <lane>/<machine> exit N <file:line> "<title>" (+N more)`. Rows without titles print as before. */
+export function redRowLine(row: RedRow): string {
+  const files = row.files;
+  const title = firstTitle(row);
+  const first = files[0] ?? '(no failing spec found)';
+  const more = files.length > 1 ? ` (+${String(files.length - 1)} more)` : '';
+  return `${row.at} ${row.lane}/${row.machine} exit ${String(row.code)} ${first}${title ? ` "${title}"` : ''}${more}`;
+}
+
 /** Read the inbox rows, oldest first; [] when absent or unreadable. */
 export function readE2eRedInbox(cwd: string, env: Env = process.env): RedRow[] {
   try {
@@ -110,4 +127,11 @@ export function readE2eRedInbox(cwd: string, env: Env = process.env): RedRow[] {
   } catch {
     return [];
   }
+}
+
+export const e2eRedInboxLines = (cwd: string, env: Env = process.env): string[] => readE2eRedInbox(cwd, env).map(redRowLine);
+
+if (process.argv[1]?.endsWith("e2e-red-inbox.ts")) {
+  const lines = e2eRedInboxLines(process.cwd());
+  console.log(lines.length === 0 ? "e2e red inbox: empty" : lines.join("\n"));
 }
