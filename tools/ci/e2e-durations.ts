@@ -1,7 +1,8 @@
 /**
  * Rewrites `tools/ci/e2e-durations.json` (seconds and test count per spec) from a Playwright `results.json`.
  *   corepack pnpm e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
- * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json.
+ * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
+ * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
@@ -87,11 +88,20 @@ export function diffDurations(oldD: Durations, newD: Durations): DurationsDiff {
 }
 
 /** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
-export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number): Durations {
+export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number, allSpecs: string[] = []): Durations {
   const specs: Durations['specs'] = {};
   for (const [k, v] of Object.entries(d.specs)) specs[k] = { ...v, srcTests: srcTestsOf(k) };
+  const missing = missingSpecs(d, allSpecs);
+  if (missing.length) {
+    const secs = Object.values(d.specs).map((v) => v.sec).sort((a, b) => a - b);
+    const sec = secs.length ? (secs[Math.floor(secs.length / 2)] as number) : 10;
+    for (const k of missing) specs[k] = { sec, tests: srcTestsOf(k), srcTests: srcTestsOf(k) };
+  }
   return { ...d, specs };
 }
+
+/** Specs on disk with no entry in the durations file; `--sync-src` adds them with an estimated `sec` (the median). */
+export const missingSpecs = (d: Durations, allSpecs: string[]): string[] => allSpecs.filter((s) => !d.specs[s]);
 
 /** Specs whose recorded `srcTests` differs from the current static count (or is absent). */
 export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number): { spec: string; recorded: number | undefined; actual: number }[] {
@@ -108,7 +118,9 @@ function main(argv: string[]): number {
   };
   if (args.includes('--sync-src')) {
     const cur = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
-    const next = syncSrcTests(cur, buildTestsIn());
+    const all = listSpecs();
+    const next = syncSrcTests(cur, buildTestsIn(), all);
+    for (const a of missingSpecs(cur, all)) console.log(`added ${a} (sec estimated)`);
     for (const r of staleSrcTests(cur, buildTestsIn())) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
     if (args.includes('--write')) {
       writeFileSync(durationsPath, renderDurations(next));
