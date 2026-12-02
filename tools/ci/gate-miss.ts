@@ -23,15 +23,30 @@ export const ledgerVerdicts = (rows: readonly PcRun[]): GateVerdict[] =>
 export const loadSloTable = (): SloTable =>
   JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'slo.json'), 'utf8')) as SloTable;
 
-/** First-parent commits of main with commit time, newest first; empty when git fails. */
-export function readMainLog(repo: string): MainCommit[] {
+export type MainLogResult = { ok: true; log: MainCommit[] } | { ok: false; error: string };
+
+/** First-parent commits of main with commit time, newest first; `ok:false` when git fails (the log is unknown, not empty). */
+export function readMainLogChecked(repo: string): MainLogResult {
   try {
-    const out = execFileSync('git', ['log', '--first-parent', '--format=%H %ct', '-n', '600', 'main'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
-    return out.split('\n').flatMap((l) => {
+    const out = execFileSync('git', ['log', '--first-parent', '--format=%H %ct', '-n', '600', 'main'], { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+    const log = out.split('\n').flatMap((l) => {
       const [sha, ct] = l.split(' ');
       return sha && ct ? [{ sha, ms: Number(ct) * 1000 }] : [];
     });
-  } catch { return []; }
+    return { ok: true, log };
+  } catch (e) {
+    const err = e as { stderr?: unknown; message?: string };
+    const text = (typeof err.stderr === 'string' && err.stderr.trim()) || err.message || 'unknown error';
+    return { ok: false, error: text.split('\n')[0] ?? text };
+  }
+}
+
+/** Same log, empty on git failure; the failure is never silent: one RED line on stderr (callers that can, use readMainLogChecked). */
+export function readMainLog(repo: string): MainCommit[] {
+  const r = readMainLogChecked(repo);
+  if (r.ok) return r.log;
+  process.stderr.write(`RED gate-miss: git log failed: ${r.error}\n`);
+  return [];
 }
 
 /** Consecutive missed gate slots, newest first. */
