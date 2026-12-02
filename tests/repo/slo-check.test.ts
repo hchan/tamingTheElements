@@ -37,6 +37,10 @@ describe('slo-check main exit codes', () => {
   });
   it('31 breach: drill', () => { expect(run('--drill')).toBe(31); });
   it('30 warn: diagnose exit 22 (unknown, as a timeout reports) is never ok', () => { expect(run('--diagnose-exit', '22')).toBe(30); });
+  it('push stage is warn or worse when node_modules/.bin/tsx is missing (never fails open)', () => {
+    expect(run()).toBeGreaterThanOrEqual(30);
+    expect(['warn', 'breach', 'escalate']).toContain(status().findings.find((f) => f.stage === 'push')?.level);
+  });
   it('32 escalate: nightly pending three days', () => {
     pendingNightly(3);
     expect(run('--diagnose-exit', '0')).toBe(32);
