@@ -1,6 +1,6 @@
 // Loads tools/ci/known-red.json and matches failing e2e tests against recorded known reds.
 import { spawnSync } from 'node:child_process';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -105,14 +105,20 @@ export function proposeClose(root: string, statusDir: string, pass: PassRecord, 
 
 /** Full green runs from nightly-history.jsonl lines: state `pass` with a 40-hex sha and a finish time; corrupt lines skipped. */
 export function greenRunsFromHistory(lines: readonly string[]): PassRecord[] {
+  return greenRunsWithCorrupt(lines).passes;
+}
+
+/** As `greenRunsFromHistory`, plus the count of lines that are not valid JSON (blank lines included). */
+export function greenRunsWithCorrupt(lines: readonly string[]): { passes: PassRecord[]; corrupt: number } {
   const out: PassRecord[] = [];
+  let corrupt = 0;
   for (const l of lines) {
     try {
       const s = JSON.parse(l) as { state?: unknown; sha?: unknown; finishedAt?: unknown };
       if (s.state === 'pass' && typeof s.sha === 'string' && /^[0-9a-f]{40}$/.test(s.sha) && typeof s.finishedAt === 'string' && s.finishedAt !== '') out.push({ sha: s.sha, finishedAt: s.finishedAt });
-    } catch { /* skip */ }
+    } catch { corrupt += 1; }
   }
-  return out;
+  return { passes: out, corrupt };
 }
 
 /** `git merge-base --is-ancestor red pass` and not equal: the pass sha is strictly newer than the red sha. */
@@ -121,17 +127,29 @@ export function gitIsAfter(root: string): (passSha: string, redSha: string) => b
 }
 
 /** `close [--rerun <spec> <sha> <iso-time>]`: close entries that the newest green nightly in the shared tte-gate history (or a recorded rerun) passed after their red. */
-function main(argv: readonly string[]): void {
-  const root = process.cwd();
+export function main(argv: readonly string[], root = process.cwd()): void {
   if (argv[0] !== 'close') {
     console.error('usage: known-red.ts close [--rerun <spec> <sha> <iso-time>]');
     process.exitCode = 2;
     return;
   }
   const common = (spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).stdout ?? '').trim();
+  const histPath = join(common, 'tte-gate', 'nightly-history.jsonl');
   let lines: string[] = [];
-  try { lines = readFileSync(join(common, 'tte-gate', 'nightly-history.jsonl'), 'utf8').split('\n').filter(Boolean); } catch { /* no history yet */ }
-  const passes = greenRunsFromHistory(lines).reverse();
+  if (existsSync(histPath)) {
+    try { lines = readFileSync(histPath, 'utf8').split('\n').filter(Boolean); } catch {
+      console.error('known-red: history unreadable');
+      process.exitCode = 1;
+      return;
+    }
+  }
+  const hist = greenRunsWithCorrupt(lines);
+  if (hist.corrupt > 0) console.error(`known-red: ${String(hist.corrupt)} corrupt history line(s)`);
+  if (hist.corrupt > 0 && hist.passes.length === 0) {
+    process.exitCode = 1;
+    return;
+  }
+  const passes = hist.passes.reverse();
   if (argv[1] === '--rerun' && argv[2] && argv[3] && argv[4]) passes.unshift({ spec: argv[2].replace(/\\/g, '/').replace(/^\.\//, ''), sha: argv[3], finishedAt: argv[4] });
   const closed = applyClose(root, passes, gitIsAfter(root));
   for (const e of closed) console.log(`closed\t${e.file}\t${e.titleIncludes}\tby ${e.closedBy ?? ''}`);
