@@ -11,7 +11,7 @@ A builder's own `gate:fast` was routed to the PC (job raw-20261201-203053-unit-b
 
 ## Proposed fix
 
-Pointer only: an Opus planner is designing the fix. Related ideas: `gate-fast-builder-cpu-slot.md`, `gate-fast-cpu-when-pc-busy.md`.
+Pointer only: an Opus planner is designing the fix. Related ideas: [gate-fast-builder-cpu-slot](../done/gate-fast-builder-cpu-slot.md), [gate-fast-cpu-when-pc-busy](../done/gate-fast-cpu-when-pc-busy.md) (both shipped).
 
 ## Test
 
