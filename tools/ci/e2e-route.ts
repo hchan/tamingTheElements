@@ -35,7 +35,7 @@ import { queueClient } from '../gpu-queue/client';
 import { ciSet, LINE_FILTER_EXIT, LineFilterError, parseArgs, route, UsageError, type Env, type Parsed } from './e2e-route-args';
 import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from './e2e-route-lanes';
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
-import { viaQueue, queueEnabled, runQueued, QueueBusy } from './e2e-route-remote';
+import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
@@ -141,12 +141,16 @@ const FINAL_EXITS = [0, 1, 2, 124, 130];
  * The queue branch of runRouted: no probe, no wait, no Mac for the full lane. The short lane with a Mac allowed (`maxWaitSec`)
  * cancels its own job when the lane stays busy and returns 'busy' so the decide loop can fall back.
  */
-async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep'], info?: RunInfo): Promise<number | 'busy'> {
+async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, lane: 'short' | 'full' = 'full', maxWaitSec?: number, sleep?: Io['sleep'], info?: RunInfo): Promise<number | 'busy' | 'direct'> {
   const note: Note = {};
   let code: number;
   try {
     code = await runQueued(p, env, cwd, d, note, signal, { lane, ...(maxWaitSec === undefined ? {} : { maxWaitSec }), ...(sleep ? { sleep: (s: number) => sleep(s, signal) } : {}) });
   } catch (e) {
+    if (e instanceof QueueUnavailable) {
+      d.err.write(`${redact(e.message)}; using the direct path\n`);
+      return 'direct';
+    }
     if (e instanceof QueueBusy) {
       d.err.write(`${redact(e.message)}\n`);
       return 'busy';
@@ -188,11 +192,12 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   info.lane = lane;
   const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach;
   let queueBusy = false;
-  if (viaQueue(env, lane)) {
+  // The short lane needs a queue client (the real main builds one by default); without it the direct path runs as before.
+  if (viaQueue(env, lane) && (lane === 'full' || d.queue)) {
     const short = lane === 'short';
     const r = await routeQueued(p, env, cwd, d, signal, short ? 'short' : 'full', short && macFallback ? limits.pcBusyWaitSec : undefined, io.sleep, info);
-    if (r !== 'busy') return r;
-    queueBusy = true;
+    if (r === 'busy') queueBusy = true;
+    else if (r !== 'direct') return r;
   }
   const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly: p.pcOnly === true || env['TTE_E2E_PC_ONLY'] === '1' };
   const macOk = policy === 'mac' && macEligible(ask, limits);

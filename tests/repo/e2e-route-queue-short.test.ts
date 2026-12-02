@@ -58,11 +58,11 @@ describe('queue short lane (TTE_E2E_VIA_QUEUE=short)', () => {
     return { code, io, err };
   };
 
-  it('viaQueue: short opt-in covers only the short lane; =1 only the full lane', () => {
+  it('viaQueue: =short covers only the short lane; =1 only the full lane; default is on', () => {
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: 'short' }, 'short')).toBe(true);
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: 'short' }, 'full')).toBe(false);
     expect(viaQueue({ TTE_E2E_VIA_QUEUE: '1' }, 'short')).toBe(false);
-    expect(viaQueue({}, 'short')).toBe(false);
+    expect(viaQueue({}, 'short')).toBe(true);
   });
 
   it('free lane: runs in cpu-short on the PC, no Mac', async () => {

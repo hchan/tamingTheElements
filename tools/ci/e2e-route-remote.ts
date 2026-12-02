@@ -120,6 +120,7 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
   const spec: JobSpec = {
     id,
     lane,
+    ...(source.tree ? { tree: source.tree } : {}),
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
@@ -295,9 +296,12 @@ async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName,
 
 /** Queue opt-out: TTE_E2E_VIA_QUEUE=0 keeps the direct lock path (the fallback). */
 export const queueEnabled = (env: Env): boolean => env['TTE_E2E_VIA_QUEUE'] !== '0';
-/** Default queue path (owner flip 2026-11-28): full lane unless TTE_E2E_VIA_QUEUE=0 or =short; the short lane only with =short. */
+/** Default queue path: full lane unless TTE_E2E_VIA_QUEUE=0 or =short (owner flip 2026-11-28); the short lane too unless =0 or =1 (pc-load-t5: identical short runs dedupe by key). */
 export const viaQueue = (env: Env, lane: LaneName): boolean =>
-  lane === 'full' ? queueEnabled(env) && env['TTE_E2E_VIA_QUEUE'] !== 'short' : env['TTE_E2E_VIA_QUEUE'] === 'short';
+  lane === 'full' ? queueEnabled(env) && env['TTE_E2E_VIA_QUEUE'] !== 'short' : queueEnabled(env) && env['TTE_E2E_VIA_QUEUE'] !== '1';
+
+/** The short lane's server lacks the queue caps (raw-e2e, raw-dedupe); nothing was submitted, the caller uses the direct path. */
+export class QueueUnavailable extends Error {}
 
 /** The short lane's queue was still busy after the wait limit; our own job was cancelled and the caller may fall back. */
 export class QueueBusy extends Error {
@@ -325,7 +329,12 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   if (!q) throw new UsageError('queue client missing');
   refuseInteractive(p);
   if (!userToken(env)) throw new PcError('no job-server token: run pnpm gpu:setup or set TTE_JOBS_TOKEN', 97);
-  if (!(await q.caps())) throw new PcError('PC unreachable or job server too old (no raw-e2e): run pnpm gpu:setup', pc.EXIT.unreachable);
+  if (!(await q.caps())) {
+    if (o.lane === 'short') throw new QueueUnavailable('job server lacks raw-e2e');
+    throw new PcError('PC unreachable or job server too old (no raw-e2e): run pnpm gpu:setup', pc.EXIT.unreachable);
+  }
+  // Short lane: without raw-dedupe the queue gives nothing over the direct path, which stays the fallback.
+  if (o.lane === 'short' && q.hasCap && !(await q.hasCap('raw-dedupe'))) throw new QueueUnavailable('job server lacks raw-dedupe');
   const lane: LaneName = o.lane ?? 'full';
   const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
   const id = newId(lane);

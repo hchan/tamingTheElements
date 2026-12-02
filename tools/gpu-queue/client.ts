@@ -128,6 +128,8 @@ export function submitPlan(lane: RawLane, priority: RawPriority, caps: unknown):
 }
 export type QueueClient = {
   caps(): Promise<boolean>;
+  /** Optional: whether the server advertises this cap (one cached `version` call). */
+  hasCap?(cap: string): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
   submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority): Promise<string>;
   /** Single-flight per job id: a repeat call joins the one poll loop; it stops once every caller's `signal` has aborted (that caller rejects). */
@@ -169,7 +171,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       while (sub.live > 0) {
         let r: Reply;
         try {
-          r = await ask(c, ['log', rawName(rawId), '--offset', String(offset)]);
+          r = await ask(c, ['log', rawName(rawId), '--offset', String(offset), ...((await capList()).includes('raw-dedupe') ? ['--owner', c.owner] : [])]);
           fails = 0;
         } catch (e) {
           if (!(e instanceof CtlError) || e.code !== EXIT.unreachable || ++fails > 10) throw e;
@@ -185,6 +187,15 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       }
       throw new CtlError('wait aborted', 130);
     });
+  let capCache: Promise<string[]> | undefined;
+  const capList = (): Promise<string[]> =>
+    (capCache ??= call(c, ['version'], tokenLine(c)).then(
+      (raw) => {
+        const v = raw.code === 0 ? parseReply(raw)['caps'] : [];
+        return Array.isArray(v) ? v.map(String) : [];
+      },
+      () => [] as string[],
+    ));
   const waits = new Map<string, { live: number; p: Promise<number> }>();
   const joinWait = (rawId: string, signal?: AbortSignal): Promise<number> => {
     let sub = waits.get(rawId);
@@ -209,6 +220,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
     });
   };
   return {
+    hasCap: async (cap) => (await capList()).includes(cap),
     async caps() {
       try {
         const raw = await call(c, ['version'], tokenLine(c));
