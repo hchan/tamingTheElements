@@ -74,6 +74,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   const fromLedger = ledgerVerdicts(readLedger(ledgerPath(common)));
   const verdicts = [...fromRuns, ...fromLedger];
   const ns = readJson<{ state?: string; startedAt?: string }>(join(dir, 'nightly-status.json'));
+  const rs = readJson<{ state?: string; startedAt?: string }>(join(dir, 'rest', 'nightly-status.json'));
   let held: number | undefined;
   try {
     const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
@@ -86,6 +87,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     mainLog: readMainLog(repo),
     verdicts,
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
+    rest: rs?.state && rs.startedAt ? { state: rs.state, startedMs: Date.parse(rs.startedAt) } : undefined,
     nightlyNotRunStreak: notRunStreak(folded),
     diagnoseExit: dx,
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,

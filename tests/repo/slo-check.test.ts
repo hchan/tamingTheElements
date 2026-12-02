@@ -18,6 +18,9 @@ beforeEach(() => {
   repo = mkdtempSync(join(scratch, 'slo-check-'));
   execFileSync('git', ['init', '-q'], { cwd: repo });
   gateDir = join(repo, '.git', 'tte-gate');
+  // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
+  mkdirSync(join(gateDir, 'rest'), { recursive: true });
+  writeFileSync(join(gateDir, 'rest', 'nightly-status.json'), JSON.stringify({ state: 'pass', startedAt: new Date(2026, 10, 29, 10, 5).toISOString() }));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
