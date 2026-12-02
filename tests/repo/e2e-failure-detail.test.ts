@@ -122,3 +122,21 @@ describe('e2e failure detail wiring', () => {
     });
   });
 });
+
+describe('nightly status died tail printed once', () => {
+  const at = Date.parse('2026-11-29T02:00:00Z');
+  const prev = pendingStatus('a'.repeat(40), 'raw-1', '2026-11-29T00:00:00Z');
+  it('collect tail lines already in the died block are not repeated', () => {
+    const tail = ['boom one', 'boom two'];
+    const died = ['died before report: no Playwright JSON report was written', '  exit: 137', '  last 2 log lines:', ...tail.map((l) => `    ${l}`)];
+    const st = finishStatus(prev, 137, undefined, [], '2026-11-29T01:00:00Z', '', undefined, undefined, tail, died);
+    const text = describeStatus(st, at);
+    expect(text.filter((l) => l.trim() === 'boom one')).toHaveLength(1);
+    expect(text.filter((l) => l.trim() === 'boom two')).toHaveLength(1);
+    expect(text.join('\n')).not.toContain('collect stderr tail');
+  });
+  it('collect lines absent from the died block are still shown', () => {
+    const st = finishStatus(prev, 137, undefined, [], '2026-11-29T01:00:00Z', '', undefined, undefined, ['only collect'], ['died before report: x']);
+    expect(describeStatus(st, at).join('\n')).toContain('only collect');
+  });
+});

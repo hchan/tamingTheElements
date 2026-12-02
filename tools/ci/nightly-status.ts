@@ -395,9 +395,12 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
-  if (s.collectTail?.length) {
+  // The died block already prints the log tail; show only collect lines it did not.
+  const shown = new Set((s.diedBeforeReport ?? []).map((l) => l.trim()));
+  const tailOnce = (s.collectTail ?? []).filter((l) => !shown.has(l.trim()));
+  if (tailOnce.length) {
     out.push('  collect stderr tail:');
-    for (const l of s.collectTail) out.push(`    ${l}`);
+    for (const l of tailOnce) out.push(`    ${l}`);
   }
   if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);

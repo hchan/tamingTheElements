@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no | size: S | blocked-by: nightly-status-origin-push-age
 ---
