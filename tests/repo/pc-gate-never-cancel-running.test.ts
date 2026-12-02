@@ -15,7 +15,7 @@ const MIN = 60_000;
 const NOON = new Date(2026, 10, 27, 12, 0);
 
 /** Pending job on main itself, submitted `ageMin` ago; `queued` says whether it still waits behind others. */
-async function run(ageMin: number, queued: boolean): Promise<{ cancelled: string[]; submitted: number }> {
+async function run(ageMin: number, queued: boolean, server?: 'queued' | 'running' | 'final' | 'missing', runningSince?: number): Promise<{ cancelled: string[]; submitted: number }> {
   const cancelled: string[] = [];
   let submitted = 0;
   const q: GateQueue = {
@@ -23,10 +23,11 @@ async function run(ageMin: number, queued: boolean): Promise<{ cancelled: string
     submit: () => { submitted++; return Promise.resolve('raw-new'); },
     poll: () => Promise.resolve(undefined),
     queued: () => Promise.resolve(queued),
+    ...(server ? { state: () => Promise.resolve(server) } : {}),
     fetch: () => Promise.resolve(),
     cancel: (r) => { cancelled.push(r); return Promise.resolve(); },
   };
-  writeFileSync(statusFile(dir), JSON.stringify({ sha: 'aaa1111', state: 'pending', pendingSince: NOON.getTime() - ageMin * MIN, rawId: 'raw-old', jobId: 'oldid', lastGreenSha: 'g', failed: [], freeze: { on: false, reason: '' } }));
+  writeFileSync(statusFile(dir), JSON.stringify({ sha: 'aaa1111', state: 'pending', pendingSince: NOON.getTime() - ageMin * MIN, ...(runningSince === undefined ? {} : { runningSince: NOON.getTime() - runningSince * MIN }), rawId: 'raw-old', jobId: 'oldid', lastGreenSha: 'g', failed: [], freeze: { on: false, reason: '' } }));
   const d: Deps = { env: {}, repo: dir, dir, now: () => NOON, mainSha: () => 'aaa1111', prepare: () => undefined, queue: q, optIn: () => true, newId: () => 'id1', out: () => undefined };
   await tick(d);
   return { cancelled, submitted };
@@ -40,10 +41,24 @@ describe('pc-gate never cancels a running job', () => {
   it('the same job still queued at 61 min is cancelled', async () => {
     expect((await run(61, true)).cancelled).toEqual(['raw-old']);
   });
-  it('a running job at 121 min is cancelled', async () => {
-    expect((await run(121, false)).cancelled).toEqual(['raw-old']);
+  it('server says running after 70 min queued: left alone, cap counts from the start (the 2026-12-01 hung job)', async () => {
+    expect(await run(70, true, 'running')).toEqual({ cancelled: [], submitted: 0 });
+    expect(readStored(dir)).toMatchObject({ state: 'pending', rawId: 'raw-old', runningSince: NOON.getTime() });
   });
-  it('mayCancelPending pins the 120 min running limit', () => {
+  it('server running for over 45 min since its start is cancelled; under 45 is not', async () => {
+    expect((await run(200, false, 'running', 44)).cancelled).toEqual([]);
+    expect((await run(200, false, 'running', 46)).cancelled).toEqual(['raw-old']);
+  });
+  it('server queued is cancelled; server missing is recorded not-run without a cancel', async () => {
+    expect((await run(61, false, 'queued')).cancelled).toEqual(['raw-old']);
+    const r = await run(61, true, 'missing');
+    expect(r.cancelled).toEqual([]);
+    expect(r.submitted).toBe(1);
+  });
+  it('without a server state, a job submitted 121 min ago is not cancelled on its first running sighting', async () => {
+    expect((await run(121, false)).cancelled).toEqual([]);
+  });
+  it('mayCancelPending pins the 45 min running limit', () => {
     expect(mayCancelPending(false, RUNNING_CANCEL_MS)).toBe(false);
     expect(mayCancelPending(false, RUNNING_CANCEL_MS + 1)).toBe(true);
     expect(mayCancelPending(true, 0)).toBe(true);
