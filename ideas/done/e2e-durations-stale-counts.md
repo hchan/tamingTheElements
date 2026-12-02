@@ -1,5 +1,5 @@
 # e2e-durations.json test counts go stale when a spec is trimmed
-status: idea
+status: done
 added: 2026-12-01
 sim: no
 size: S
