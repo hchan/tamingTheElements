@@ -288,15 +288,21 @@ function flakeText(ledgerPath: string): string {
   try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch (e) { return unreadableMsg(e) ?? 'no flake data'; }
 }
 
+/** A non-idle redmain state not updated for this long is marked STALE (the fixer ticks every 10 min; same 4 h as slot ages). */
+export const REDMAIN_STALE_MS = 4 * 3600_000;
+
 /** `== redmain ==` body: state, tested sha, rounds, reason and age of tte-gate/redmain-status.json; `(none)` when missing, `UNREADABLE: <msg>` when corrupt. */
 export function redmainText(common: string, nowMs: number): string {
   let raw: string;
   try { raw = readFileSync(join(common, 'tte-gate', 'redmain-status.json'), 'utf8'); } catch (e) { return unreadableMsg(e) ?? '(none)'; }
   try {
-    const rm = parseRedmainStatus(JSON.parse(raw) as unknown);
+    const json = JSON.parse(raw) as unknown;
+    if (typeof json !== 'object' || json === null || Array.isArray(json) || (json as { schema?: unknown }).schema !== 1) return 'UNREADABLE: redmain-status.json has a missing or unknown schema';
+    const rm = parseRedmainStatus(json);
     const t = Date.parse(rm.updatedAt);
     const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 60_000)))}m ago` : 'age unknown';
-    return `${rm.state}${rm.tested ? ` tested ${rm.tested.slice(0, 7)}` : ''} rounds ${String(rm.rounds)}${rm.reason ? `: ${rm.reason}` : ''} (updated ${age})`;
+    const stale = rm.state !== 'idle' && Number.isFinite(t) && nowMs - t > REDMAIN_STALE_MS ? 'STALE ' : '';
+    return `${stale}${rm.state}${rm.tested ? ` tested ${rm.tested.slice(0, 7)}` : ''} rounds ${String(rm.rounds)}${rm.reason ? `: ${rm.reason}` : ''} (updated ${age})`;
   } catch (e) { return `UNREADABLE: ${e instanceof Error ? e.message : String(e)}`; }
 }
 
