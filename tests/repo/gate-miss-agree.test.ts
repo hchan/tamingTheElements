@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { ledgerVerdicts, loadSloTable, missedGateSlots } from '../../tools/ci/gate-miss';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { ledgerVerdicts, loadSloTable, missedGateSlots, readMainLog, readMainLogChecked } from '../../tools/ci/gate-miss';
 import { greensFrom } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 import { evaluate, type SloFacts } from '../../tools/ci/slo-logic';
@@ -25,5 +28,27 @@ describe('one missed-slot count for pc:greens, slo:check and the pc-gate alarm',
     const slo = evaluate(facts, loadSloTable()).find((f) => f.stage === 'gate');
     expect(slo?.missed).toBe(5);
     expect(greens.missedHours).toBe(slo?.missed);
+  });
+});
+
+describe('a git failure is visible, not a silent zero', () => {
+  const dir = join(process.cwd(), '.scratch', 'gate-miss-git-failure-repo');
+  it('readMainLog on a repo without main writes a RED stderr line; the checked variant says unknown', () => {
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    execFileSync('git', ['init', '-q'], { cwd: dir });
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(readMainLog(dir)).toEqual([]);
+      expect(write.mock.calls.map((c) => String(c[0])).join('')).toMatch(/^RED gate-miss: git log failed: /m);
+    } finally { write.mockRestore(); }
+    const r = readMainLogChecked(dir);
+    expect(r.ok).toBe(false);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  it('a real repo log is unchanged', () => {
+    const r = readMainLogChecked(process.cwd());
+    expect(r.ok).toBe(true);
+    expect(r.ok && r.log.length).toBeGreaterThan(0);
   });
 });
