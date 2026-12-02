@@ -41,7 +41,7 @@ import { withLogGrepCache } from './pool-git-cache';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
-import { EXIT_PACING, heldByWorktree, pacingVerdict } from './pool-pacing';
+import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
 import { orderNextLines, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
@@ -603,7 +603,8 @@ function main(seams: PoolCheckSeams = {}): number {
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) {
       seams.beforeClaimWrite?.();
-      writeClaims(root, p.brief, process.cwd(), Date.now());
+      // A re-claim keeps the original `since`, so it does not count again toward other slugs' pacing.
+      writeClaims(root, p.brief, process.cwd(), recentOwnClaim(p.brief.slug, readClaims(root, Date.now()), Date.now())?.since ?? Date.now());
     }
     return v;
   };

@@ -484,4 +484,14 @@ describe('NOT PUSHED sim hold lifts on a green PC gate newer than origin/main', 
     expect(pacingVerdict('s0', claimsAt(0), T0 + min).code).toBe(0);
     expect(pacingVerdict('n', new Map([['sim', { key: 'sim', slug: 'x', worktree: 'w', since: T0 }]]), T0 + min).code).toBe(0);
   });
+
+  it('pacingVerdict: re-claims of an already-claimed slug return 0 at once even in a burst; a fresh 6th slug is still refused', () => {
+    const claimsAt = (...ts: number[]): Map<string, import('../../tools/ci/pool-check').Claim> => new Map(ts.map((t, i) => [`slug:s${String(i)}`, { key: `slug:s${String(i)}`, slug: `s${String(i)}`, worktree: 'w', since: T0 + t }]));
+    const low = PACING_LOW_LOAD - 1;
+    const five = claimsAt(0, 1000, 2000, 3000, 4000, 5000);
+    for (const dt of [6000, 7000, 8000]) expect(pacingVerdict('s5', five, T0 + dt, low).code).toBe(0);
+    expect(pacingVerdict('s5', five, T0 + 8000).code).toBe(0);
+    expect(pacingVerdict('fresh', five, T0 + 8000, low).code).toBe(EXIT_PACING);
+    expect(pacingVerdict('s0', five, T0 + 11 * 60_000, low).code).toBe(0);
+  });
 });
