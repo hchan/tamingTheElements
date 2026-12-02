@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { agentBranchLines, type AgentBranch } from '../../tools/ci/coord-tick-branches';
 import { STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
@@ -88,5 +89,31 @@ describe('coord:tick starved pool', () => {
   it('documents the exit code', () => {
     expect(STARVED_EXIT).toBe(23);
     expect(read('docs/OPTIMISTIC-CI.md')).toContain('exits 23');
+  });
+});
+
+describe('coord:tick finished-agent branches', () => {
+  const row = (branch: string, over: Partial<AgentBranch> = {}): AgentBranch => ({ branch, worktreeExists: true, clean: true, ahead: 0, hasResult: false, ...over });
+  it('prints one nothing-to-merge line for clean 0-ahead worktrees and a ready line for committed ones', () => {
+    const lines = agentBranchLines([
+      row('worktree-agent-a'),
+      row('worktree-agent-b'),
+      row('worktree-agent-c', { ahead: 2, hasResult: true }),
+      row('worktree-agent-d', { ahead: 1 }),
+      row('worktree-agent-e', { worktreeExists: false }),
+      row('feature-x'),
+      row('worktree-agent-f', { clean: false }),
+    ]);
+    expect(lines).toEqual(['nothing to merge: worktree-agent-a, worktree-agent-b', 'ready to merge: worktree-agent-c (2 ahead)']);
+  });
+  it('truncates long lists and prints nothing when empty', () => {
+    const many = Array.from({ length: 7 }, (_, i) => row(`worktree-agent-${String(i)}`));
+    expect(agentBranchLines(many)).toEqual(['nothing to merge: worktree-agent-0, worktree-agent-1, worktree-agent-2, worktree-agent-3, +3 more']);
+    expect(agentBranchLines([])).toEqual([]);
+  });
+  it('tick adds the lines only when the dep is given', () => {
+    expect(tick(deps())).toHaveLength(5);
+    expect(tick({ ...deps(), agentBranches: () => [row('worktree-agent-z')] })).toContain('nothing to merge: worktree-agent-z');
+    expect(tick({ ...deps(), agentBranches: () => [row('worktree-agent-z', { ahead: 1 })] }).join('\n')).not.toContain('nothing to merge');
   });
 });
