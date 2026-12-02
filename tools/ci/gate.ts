@@ -157,7 +157,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
     return 0;
   }
   const dirty = dirtyPaths(cwd).filter((p) => !isT1Neutral(p));
-  const wall0 = Date.now();
+  const wall0 = performance.now();
   if (a.hook) {
     if (dirty.length > 0) {
       console.error(`no gate:commit stamp for HEAD and the tree is dirty (${dirty.slice(0, 5).join(', ')}); commit or stash these first`);
@@ -173,12 +173,12 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
   // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
   const progress: Progress = (res, tl, running) => {
-    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((Date.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
+    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
   };
   const { results, tails, failedTail } = await runT1Steps(a, cwd, log, progress);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
-  const totalSec = Math.round((Date.now() - wall0) / 1000);
+  const totalSec = Math.round((performance.now() - wall0) / 1000);
   try {
     writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
   } catch {
