@@ -1,12 +1,17 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
 import { diedBeforeReport, exitHint, namedKill,printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
 import { briefLine, describeStatus, finishStatus, parseResults, pendingStatus, validateStatus, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 import { morningReport } from '../../tools/ci/nightly-fix-logic-report';
 import { redact } from '../../tools/ci/redact';
 import { parseFailureDetail } from '../../tools/ci/pc-gate-logic';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+const fdDirs: string[] = [];
+const fdDir = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-fd-')); fdDirs.push(d); return d; };
+afterAll(() => { for (const d of fdDirs) rmSync(d, { recursive: true, force: true }); });
 
 const fixture = readFileSync(join(__dirname, '../fixtures/e2e/playwright-red.json'), 'utf8');
 const id = (s: string): string => s;
@@ -25,7 +30,7 @@ describe('e2e failure detail wiring', () => {
   });
 
   it('printFailureSummary prints on a red exit only', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+    const dir = fdDir();
     const f = join(dir, 'r.json');
     writeFileSync(f, fixture);
     let out = '';
@@ -36,7 +41,7 @@ describe('e2e failure detail wiring', () => {
   });
 
   it('printFailureSummary on exit 0 prints only skipped @smoke tests', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+    const dir = fdDir();
     const f = join(dir, 'r.json');
     const run = (json: string, code = 0): string => {
       writeFileSync(f, json);
@@ -104,7 +109,7 @@ describe('e2e failure detail wiring', () => {
     });
 
     it('printFailureSummary prints it on a red exit with no report', () => {
-      const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+      const dir = fdDir();
       let out = '';
       const err = { write: (x: string): void => { out += x; } };
       expect(printFailureSummary(137, {}, dir, 0, err, () => lines)).toBe(true);

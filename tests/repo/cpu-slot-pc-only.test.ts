@@ -1,13 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { main, pcOnlyFallbackRed } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-pconly-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'cpu-slot-pconly-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
 afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 
 const envFor = (fb: string): Record<string, string> => ({ TTE_CPU_SLOTS: '1', TTE_CPU_LOCK_ROOT: root, TTE_CPU_LOAD_CAP: '100000', TTE_CPU_SLOT_POLL_MS: '5', TTE_CPU_SLOT_TIMEOUT_MS: '30', TTE_CPU_FALLBACK_CMD: fb });

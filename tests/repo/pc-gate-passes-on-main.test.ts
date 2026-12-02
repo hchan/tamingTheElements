@@ -1,9 +1,11 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { emitMissedAlarm, main, passesOnMain, statusFile, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const FAIL = 'aaaaaaa1111111';
 const GREEN = 'ccccccc1111111';
@@ -13,7 +15,7 @@ const ORDER = [FAIL, GREEN, MAIN];
 const isAncestor = (a: string, b: string): boolean => ORDER.indexOf(a) !== -1 && ORDER.indexOf(a) <= ORDER.indexOf(b);
 
 const run = async (status: object, withDep = true): Promise<string> => {
-  const dir = mkdtempSync(join(tmpdir(), 'pc-gate-passes-'));
+  const dir = mkdtempSync(join(scratchRoot(), 'pc-gate-passes-'));
   try {
     writeFileSync(statusFile(dir), JSON.stringify(status));
     const lines: string[] = [];
@@ -82,7 +84,7 @@ describe('emitMissedAlarm (direct)', () => {
   const mainLog = [{ sha: 'main1', ms: at(6, 30).getTime() }, { sha: 'old', ms: at(5, 0).getTime() }];
   const verdicts = [{ sha: 'old', endedMs: at(6, 0).getTime(), verdict: 'pass' }];
   const go = (facts: boolean): string[] => {
-    const dir = mkdtempSync(join(tmpdir(), 'pc-gate-missed-'));
+    const dir = mkdtempSync(join(scratchRoot(), 'pc-gate-missed-'));
     try {
       const file = join(dir, 'notify.log');
       writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, rawId: null, jobId: null, failure: null, failed: [], updatedAt: '' }));

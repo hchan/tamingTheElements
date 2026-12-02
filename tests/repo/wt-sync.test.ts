@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { syncToMain } from '../../tools/ci/wt-sync';
 
 /** Runs git; stderr is captured and must stay empty (no "adding embedded git repository" hint). */
@@ -13,8 +12,12 @@ const g = (cwd: string, ...a: string[]) => {
   return r.stdout.trim();
 };
 
+const roots: string[] = [];
+afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+
 function setup() {
-  const root = mkdtempSync(join(tmpdir(), 'wtsync-'));
+  const root = mkdtempSync(join(resolve('.scratch'), 'wtsync-'));
+  roots.push(root);
   const repo = join(root, 'repo');
   mkdirSync(repo);
   g(repo, 'init', '-q', '-b', 'main');

@@ -39,7 +39,7 @@ describe('pool:check running-gate skip (CLI, fake gate state)', () => {
   const base = join(process.cwd(), '.scratch', 'pool-check-running-gate-test');
   mkdirSync(base, { recursive: true });
   const repo = mkdtempSync(join(base, 'repo-'));
-  afterAll(() => { rmSync(repo, { recursive: true, force: true }); });
+  afterAll(() => { rmSync(repo, { recursive: true, force: true }); rmSync(base, { recursive: true, force: true }); });
   const g = (...a: string[]): void => { const r = spawnSync('git', ['-C', repo, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8' }); if (r.status !== 0) throw new Error(r.stderr); };
   const put = (rel: string, text: string): void => { mkdirSync(join(repo, rel, '..'), { recursive: true }); writeFileSync(join(repo, rel), text); };
   const tsx = join(process.cwd(), 'node_modules/.bin/tsx');

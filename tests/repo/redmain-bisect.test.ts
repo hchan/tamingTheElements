@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bisectRedMain, blameCandidates, firstFailing, type Probe, type Run } from '../../tools/ci/redmain-bisect';
 
@@ -15,7 +14,7 @@ afterEach(() => { for (const d of dirs) rmSync(d, { recursive: true, force: true
 
 /** main with: base, merge m1 (adds a.txt), m2 (adds b.txt), m3 (adds c.txt). `bad` is the file whose presence makes the probe fail. */
 function makeRepo(): { dir: string; base: string; merges: string[] } {
-  const dir = mkdtempSync(join(tmpdir(), 'redmain-bisect-'));
+  const dir = mkdtempSync(join(resolve('.scratch'), 'redmain-bisect-'));
   dirs.push(dir);
   g(dir, 'init', '-q', '-b', 'main');
   g(dir, 'config', 'user.email', 't@t');

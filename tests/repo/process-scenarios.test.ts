@@ -3,9 +3,8 @@
  * optimistic-CI process with fakes, no network, no git. One describe per scenario; each asserts the notify line, exit code
  * or next action. Scenarios the modules hide are `it.todo` and listed in ideas/brainstorm/process-scenario-gaps.md.
  */
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CtlError } from '../../tools/gpu-queue/client';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
@@ -22,6 +21,9 @@ import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
 import { acquireLock, makeOwner } from '../../tools/ci/gate-locks';
 import { GATE_CPU_FALLBACK_NOT_FULL } from '../../tools/ci/mq-rc';
 
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+
 const NOON = new Date(2026, 10, 27, 12, 0);
 const MID = new Date(2026, 10, 27, 12, 40); // mid-hour: a pending job from this clock hour is collected (an earlier hour is a slot rollover, see pc-gate-never-miss-two-hours.test.ts)
 const MAIN = 'a'.repeat(40);
@@ -29,7 +31,7 @@ const OLD = 'b'.repeat(40);
 const min = (n: number): number => n * 60_000;
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'proc-scn-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'proc-scn-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 interface Calls { cancel: string[]; submit: string[]; polls: number }
@@ -115,9 +117,14 @@ describe('(c) first red freezes', () => {
   });
   it('isFrozen reads the status file freeze flag', () => {
     expect(isFrozen('/g', () => JSON.stringify({ freeze: { on: true } }))).toBe(true);
-    // A missing file is not frozen; an unreadable one fails closed (2c4b58d28).
-    expect(isFrozen('/g', () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); })).toBe(false);
-    expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(true);
+    const err = (code: string) => () => { throw Object.assign(new Error(code), { code }); };
+    const warn = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(isFrozen('/g', err('ENOENT'))).toBe(false);
+      // Fail closed (commit 2c4b58d28): an unreadable status file counts as frozen.
+      expect(isFrozen('/g', err('EACCES'))).toBe(true);
+      expect(isFrozen('/g', err('EISDIR'))).toBe(true);
+    } finally { warn.mockRestore(); }
   });
   it('only --fix merges land under a freeze: a non-fix merge is refused with its own rc', () => {
     expect(freezeRefusal({ frozen: true, fix: false })).toContain('only --fix merges land');

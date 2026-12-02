@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
@@ -9,7 +11,7 @@ import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, merg
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-coord-')); dirs.push(d); return d; };
+const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-coord-')); dirs.push(d); return d; };
 
 const q: QueueRow[] = [
   { done: false, branch: 'wt-a', id: 'S16', risk: 'normal', wt: '/w/a', head: 'abc123', gate: 'fast', added: '2026-11-27T10:00:00Z' },
@@ -221,7 +223,8 @@ describe('coord show: redmain and unreadable state files', () => {
 
 describe('nightlyLine with a corrupt or missing nightly-status.json', () => {
   it('names the corrupt file as UNREADABLE and keeps the missing-file text', () => {
-    const common = mkdtempSync(join(process.cwd(), '.scratch/coord-state-readjson-corrupt-visible/nl-'));
+    mkdirSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible'), { recursive: true });
+    const common = mkdtempSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible', 'nl-'));
     dirs.push(common);
     expect(nightlyLine(common, Date.now())).toBe('(no nightly status)');
     mkdirSync(join(common, 'tte-gate'), { recursive: true });
