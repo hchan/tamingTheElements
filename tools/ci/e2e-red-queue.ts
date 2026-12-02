@@ -7,7 +7,7 @@
  * CLI: `tsx tools/ci/e2e-red-queue.ts add <spec>@<sha>... | run | status`.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin, shiftLocal } from './pc-gate-logic';
@@ -141,11 +141,26 @@ export async function runOnce(s: QueueState, d: RunDeps): Promise<RunResult> {
 // ---- thin CLI ----
 export const stateFile = (dir: string): string => join(dir, 'e2e-red-queue.json');
 
+/** Missing file: quiet EMPTY. Existing but unreadable or unparsable: warn on stderr, keep a `.corrupt-<n>` copy, then EMPTY. */
 export function loadState(dir: string): QueueState {
+  const file = stateFile(dir);
+  let text: string;
   try {
-    const j = JSON.parse(readFileSync(stateFile(dir), 'utf8')) as Partial<QueueState>;
-    return { entries: j.entries ?? {}, lastSubmitAt: j.lastSubmitAt ?? null, lastHold: j.lastHold ?? null };
-  } catch {
+    text = readFileSync(file, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return EMPTY;
+    process.stderr.write(`e2e-red-queue: cannot read ${file}: ${String(e)}; starting empty\n`);
+    return EMPTY;
+  }
+  try {
+    const j = JSON.parse(text) as Partial<QueueState> | null;
+    return { entries: j?.entries ?? {}, lastSubmitAt: j?.lastSubmitAt ?? null, lastHold: j?.lastHold ?? null };
+  } catch (e) {
+    let n = 1;
+    while (existsSync(`${file}.corrupt-${String(n)}`)) n += 1;
+    const backup = `${file}.corrupt-${String(n)}`;
+    copyFileSync(file, backup);
+    process.stderr.write(`e2e-red-queue: state file ${file} does not parse (${String(e)}); backed up to ${backup}, starting empty\n`);
     return EMPTY;
   }
 }

@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import { addReds, decide, EMPTY, inQuietHours, keyOf, runOnce, type QueueState, type RunDeps } from '../../tools/ci/e2e-red-queue';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { addReds, decide, EMPTY, inQuietHours, keyOf, loadState, runOnce, stateFile, type QueueState, type RunDeps } from '../../tools/ci/e2e-red-queue';
 
 const at = (h: number, m = 0): Date => new Date(2026, 11, 2, h, m);
 const red = { spec: 'tests/e2e/a.spec.ts', sha: 'abc' };
@@ -78,5 +80,44 @@ describe('e2e red rerun queue', () => {
     const reds = [1, 2, 3].map((i) => ({ spec: `s${String(i)}.spec.ts`, sha: 'x', tests: 70 }));
     const d = decide(addReds(EMPTY, reds), at(10));
     expect(d.submit && d.specs.length).toBe(2);
+  });
+});
+
+describe('loadState corrupt file', () => {
+  const fresh = (name: string): string => {
+    const d = resolve(import.meta.dirname, '../../.scratch/e2e-red-queue-state-corrupt-silent', name);
+    rmSync(d, { recursive: true, force: true });
+    mkdirSync(d, { recursive: true });
+    return d;
+  };
+
+  it('warns and backs up an unparsable file, keeping its bytes', () => {
+    const d = fresh('corrupt');
+    const bytes = '{"entries": {"a@b": ';
+    writeFileSync(stateFile(d), bytes);
+    const w = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(loadState(d)).toEqual(EMPTY);
+      const msg = w.mock.calls.map((c) => String(c[0])).join('');
+      expect(msg).toContain(stateFile(d));
+      expect(msg).toContain('does not parse');
+    } finally {
+      w.mockRestore();
+    }
+    expect(readFileSync(`${stateFile(d)}.corrupt-1`, 'utf8')).toBe(bytes);
+    expect(readFileSync(stateFile(d), 'utf8')).toBe(bytes);
+  });
+
+  it('is quiet for a missing file', () => {
+    const d = fresh('missing');
+    const w = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(loadState(d)).toEqual(EMPTY);
+      expect(w).not.toHaveBeenCalled();
+    } finally {
+      w.mockRestore();
+    }
+    expect(existsSync(`${stateFile(d)}.corrupt-1`)).toBe(false);
+    expect(readdirSync(d)).toEqual([]);
   });
 });
