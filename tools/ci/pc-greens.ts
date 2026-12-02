@@ -1,4 +1,4 @@
-/** `pnpm pc:greens [--n 24] [--json] [--all]`: the last N green gate runs from the run ledger (read-only), newest first. */
+/** `pnpm pc:greens [--n 24] [--json] [--all] [--greens-only]`: the last N gate runs (any verdict; --greens-only: passes only) from the run ledger (read-only), newest first. */
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,9 +25,15 @@ export interface Green {
   behind: number | null;
   nightly: boolean;
   runId: string;
+  /** Ledger verdict (ok = pass). */
+  verdict: PcRun['verdict'];
+  /** Failing stage when recorded. */
+  stage: string | null;
+  /** Count of recorded failing tests (capped by the ledger), null when none recorded. */
+  failed: number | null;
 }
 
-export interface GreensReport { greens: Green[]; missedHours: number; missedSlots: string[]; newestAgeH: number | null }
+export interface GreensReport { greens: Green[]; /** Every gate run (any verdict), newest first; greens only counts passes. */ runs: Green[]; missedHours: number; missedSlots: string[]; newestAgeH: number | null }
 
 /** Lookups that need IO; the caller supplies them so greensFrom stays pure. */
 export interface GreenCtx {
@@ -68,8 +74,8 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
   const nightly = nightlyShas instanceof Set ? nightlyShas : new Set(nightlyShas);
   const nowMs = now.getTime();
   const fin = (r: PcRun): number => Date.parse(r.finishedAt);
-  const ok = rows.filter((r) => (all || r.machine === 'pc') && isGate(r) && r.verdict === 'ok' && Number.isFinite(fin(r)) && fin(r) <= nowMs).sort((a, b) => fin(b) - fin(a));
-  const greens: Green[] = ok.slice(0, Math.max(0, n)).map((r) => {
+  const gates = rows.filter((r) => (all || r.machine === 'pc') && isGate(r) && Number.isFinite(fin(r)) && fin(r) <= nowMs).sort((a, b) => fin(b) - fin(a));
+  const toGreen = (r: PcRun): Green => {
     const sec = ctx.summarySec?.(r.runId) ?? null;
     const submitted = submittedAtFromRunId(r.runId);
     const approx = sec === null || sec <= 0;
@@ -85,11 +91,17 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
       behind: ctx.behind?.(r.sha) ?? null,
       nightly: nightly.has(r.sha),
       runId: r.runId,
+      verdict: r.verdict,
+      stage: r.stage,
+      failed: r.failing.length > 0 ? r.failing.length : null,
     };
-  });
+  };
+  const cut = Math.max(0, n);
+  const greens = gates.filter((r) => r.verdict === 'ok').slice(0, cut).map(toGreen);
+  const runs = gates.slice(0, cut).map(toGreen);
   const slots = missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts);
   const newest = greens[0];
-  return { greens, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
+  return { greens, runs, missedHours: slots.length, missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
 }
 
 /** The newest green gate run (full sha) at or before now, from the shared ledger; null when none. No output. */
@@ -112,9 +124,11 @@ const pad = (n: number): string => String(n).padStart(2, '0');
 export const localStamp = (iso: string): string => { const d = new Date(iso); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad(s % 60)}s`;
 
-export function tableText(rep: GreensReport): string {
-  const head = ['#', 'commit', 'started', 'completed', 'duration', 'machine', 'behind', 'nightly'];
-  const body = rep.greens.map((g, i) => [String(i + 1), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '']);
+const verdictWord = (v: PcRun['verdict']): string => (v === 'ok' ? 'pass' : v === 'not-run' ? 'not-run' : v === 'red' ? 'red' : v === 'cancelled' || v === 'superseded' ? 'cancelled' : v);
+
+export function tableText(rep: GreensReport, greensOnly = false): string {
+  const head = ['#', 'verdict', 'commit', 'started', 'completed', 'duration', 'machine', 'behind', 'nightly', 'fail detail'];
+  const body = (greensOnly ? rep.greens : rep.runs).map((g, i) => [String(i + 1), verdictWord(g.verdict), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '', [g.stage ?? '', g.failed === null ? '' : `${String(g.failed)} failed`].filter((x) => x !== '').join(' ')]);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
   const foot = `missed gate slots: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
@@ -128,7 +142,7 @@ function git(cwd: string, args: string[]): string | null {
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
   const i = argv.indexOf('--n');
   const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
-  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all]\n'); return 2; }
+  if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: pc-greens.ts [--n 24] [--json] [--all] [--greens-only]\n'); return 2; }
   const common = commonDir(cwd);
   const rows = readLedger(ledgerPath(common));
   const nightly = new Set<string>();
@@ -156,7 +170,7 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
       } catch { return null; }
     },
   }, argv.includes('--all'));
-  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep)}\n`);
+  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, argv.includes('--greens-only'))}\n`);
   return 0;
 }
 

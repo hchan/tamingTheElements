@@ -72,6 +72,23 @@ describe('pc:greens', () => {
   });
 });
 
+describe('pc:greens failed runs', () => {
+  it('lists red and not-run rows newest first with stage and failed count; newestGreen stays pass only', () => {
+    const red = { ...row(2, new Date(2026, 11, 1, 9, 30), 'red'), stage: 'unit', failing: ['a.test.ts:1', 'b.test.ts:2'] };
+    const rows = [row(1, new Date(2026, 11, 1, 8, 30)), red, row(3, new Date(2026, 11, 1, 9, 45), 'not-run')];
+    const rep = greensFrom(rows, [], NOW);
+    expect(rep.runs.map((r) => r.verdict)).toEqual(['not-run', 'red', 'ok']);
+    expect(rep.runs[1]).toMatchObject({ stage: 'unit', failed: 2 });
+    expect(rep.greens).toHaveLength(1);
+    expect(newestGreen(NOW, rows)?.sha).toBe(sha(1));
+    const txt = tableText(rep);
+    expect(txt).toContain('verdict');
+    expect(txt).toContain('unit 2 failed');
+    expect(txt).toMatch(/red/);
+    expect(tableText(rep, true)).not.toMatch(/not-run/);
+  });
+});
+
 describe('pc:greens Mac rows', () => {
   const mac = (i: number, kind: PcRun['kind'], verdict: PcRun['verdict']): PcRun => ({ ...row(i, new Date(2026, 11, 1, 12, 0), verdict, kind), machine: 'mac' });
 
