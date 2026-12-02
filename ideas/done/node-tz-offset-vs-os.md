@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 # Node local time is 1 h behind macOS: PC-gate nightly window ends at 08:00
