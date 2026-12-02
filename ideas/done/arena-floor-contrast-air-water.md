@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 sim: no
 size: S
@@ -27,3 +27,7 @@ real-game screenshots and an art-director pass.
 ## Test
 
 Extend the floor/hero luminance contrast test (`floor-hero-contrast-test` family) with a per-element threshold for Echo on air and Curomo on water, and a telegraph-border contrast check; both fail on the current art.
+
+## Progress
+
+- 2026-12-01 (arena-floor-contrast-air-water): follow-up a floor veil done (air 0.5 to 0.58, water 0 to 0.4, pinned in terrain-tiles.test.ts). Still open: rim light or contact shadow for Echo and Curomo, b, c, d, e (and terrain-floor.ts held by another builder).

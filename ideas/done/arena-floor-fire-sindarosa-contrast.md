@@ -9,7 +9,7 @@ size: S
 
 ## Problem
 
-Art-director REVISE on the fire stage: Sindarosa does not separate enough from the floor. Related: [arena-floor-contrast-air-water](../brainstorm/arena-floor-contrast-air-water.md) (air and water).
+Art-director REVISE on the fire stage: Sindarosa does not separate enough from the floor. Related: [arena-floor-contrast-air-water](arena-floor-contrast-air-water.md) (air and water).
 
 ## Proposed fix
 
