@@ -2,6 +2,8 @@
  * `pnpm nightly:diagnose`: when the night is NOT PUSHED, print a ready-to-launch builder brief and exit 20 ("needs fix"); exit 0 when fine;
  * exit 21 when the night is NOT PUSHED but its brief was already launched (marker set), so later ticks do not relaunch it;
  * exit 22 (unavailable) when git itself failed: state unknown, treat as not run, report it, never as fine, launch no brief.
+ * Exit 22 also when any status file exists but is unreadable (corrupt JSON) and the verdict would otherwise be 0, at any hour: a silent
+ * unreadable status is a red (one `RED nightly:diagnose: status unreadable <file>: <error>` stderr line per file). 20/21 keep their code.
  * A night is pushed when ANY of its status files (fix or push) says pushed:true or has a pushedSha. Otherwise it is NOT PUSHED when a status
  * has pushed:false and there is something to push (main ahead of origin/main, or untestedLocal > 0), or when there is no status at all, it is
  * past MISSED_PUSH_CHECK_HOUR (05:00 local) and origin/main (reflog) has not moved since the 02:00 slot while main is ahead.
@@ -116,6 +118,11 @@ export function exitFor(d: Pick<Diagnosis, 'needsFix' | 'alreadyMarked'>, argv: 
   return d.alreadyMarked || argv.includes('--mark') ? EXIT_MARKED : EXIT_NEEDS_FIX;
 }
 
+/** Exit code once unreadable status files are considered: a would-be 0 becomes 22 (state unknown); 20/21 are kept. */
+export const exitWithUnreadable = (code: number, unreadable: readonly unknown[]): number => (code === 0 && unreadable.length > 0 ? EXIT_UNAVAILABLE : code);
+/** The stderr RED line for one unreadable status file. */
+export const unreadableLine = (u: { readonly file: string; readonly error: string }): string => `RED nightly:diagnose: status unreadable ${u.file}: ${u.error.replace(/\s+/g, ' ')}`;
+
 export function diagnose(i: DiagInput): Diagnosis {
   const off = i.localOffsetMin ?? 0;
   const night = nightKey(i.now, off);
@@ -227,8 +234,10 @@ export function main(argv: readonly string[]): number {
     marker: readJson<{ night?: string }>(markerPath)?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
   });
-  const code = exitFor(d, argv);
-  if (code === 0) process.stdout.write('nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n');
+  for (const u of unreadable) process.stderr.write(`${unreadableLine(u)}\n`);
+  const code = exitWithUnreadable(exitFor(d, argv), unreadable);
+  if (code === EXIT_UNAVAILABLE) process.stdout.write('nightly:diagnose: UNAVAILABLE, a status file is unreadable (see the RED line on stderr); state unknown, not fine\n');
+  else if (code === 0) process.stdout.write('nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n');
   else if (argv.includes('--mark')) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);
