@@ -56,3 +56,7 @@ Done: deleted `weather-d5-help.spec.ts` (Help Sky lesson text; now `help.dom.tes
 ## Progress (hero-scale slice, 2026-12-01)
 
 Done: the 18%-of-picture-height numeric floor (box x `arcadeHeroScale` x camera zoom / 720) moved to `src/game/views/hero-scale.test.ts` (uses `idealFraming` and `CAMERA_ZOOM_MIN`; also pins the scale constants). `hero-scale.spec.ts` keeps one 1280x720 real-game smoke (the 1920x1080 variant dropped) plus the two WALL-3a tests. Shown red by setting `ARCADE_HERO_SCALE` to 1.5 (4 tests fail), restored with `git checkout main -- src/game/views/hero-scale.ts`. `tools/ci/e2e-durations.json` still says 4 tests (a tools/ci slice).
+
+## Progress (test-pyramid-help-firstrun-dom, 2026-12-01)
+
+Done: dropped e2e duplicates from `first-run-hint.spec.ts` (super-cut drop, 1920 scale, 720 readable) and `help-controls.spec.ts` (3x2 chip grid, Ways to play -> Practice link); floors lowered in `e2e-raw-waits.json`. Dom replacements shown red by breaking source (super-cut listener in `first-run-hint.ts`: 3 failures; chip grid columns in `23-help-polish.css` and the `#tutorial` href in `help.ts`: 2 failures), all reverted. Kept in e2e: first-run show/dismiss/remembered smoke and the 720 slim-strip layout box; Help controls smoke, crest-orb ::before, page height, Back to top scroll (real layout). `e2e-durations.json` counts still stale (tools/ci slice).
