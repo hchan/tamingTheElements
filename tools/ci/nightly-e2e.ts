@@ -162,7 +162,7 @@ export function submit(d: Deps, tier: NightlyTier = 'full'): number {
  * `submit-retry` (launchd 00:15 and 01:15): when the 23:00 precheck failed, run the normal submit again if local main moved since the failed sha
  * (cap and 02:00 stop in nightly-precheck-retry.ts). One log line per decision. Never throws.
  */
-export function submitRetry(d: Deps, tier: NightlyTier = 'full'): number {
+export function submitRetry(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
   const st = readRetryState(d.statusDir);
   const same = st && prev && st.failedSha === prev.sha;
@@ -173,7 +173,7 @@ export function submitRetry(d: Deps, tier: NightlyTier = 'full'): number {
   mkdirSync(d.statusDir, { recursive: true });
   // Keyed by the failed sha the retry started from; a failed retry records a new sha, so the count is carried over.
   writeRetryState(d.statusDir, { failedSha: mainSha, count: (same ? st.count : 0) + 1, lastStartMs: d.now().getTime() });
-  const code = submit(d, tier);
+  const code = submit(d, tier ?? tierOf(prev)); // no explicit --tier: inherit the failed row's tier, never silently the full suite
   const after = readStatus(d.statusDir);
   const ok = after?.state === 'pending';
   d.out(`nightly: precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}\n`);
@@ -381,7 +381,7 @@ export function main(argv: readonly string[], d: Deps): number {
   }
   const tier = raw as NightlyTier;
   if (cmd === 'submit') return submit(d, tier);
-  if (cmd === 'submit-retry') return submitRetry(d, tier);
+  if (cmd === 'submit-retry') return submitRetry(d, ti < 0 ? undefined : tier);
   if (cmd === 'collect') return collect(d);
   if (cmd === 'status') return status(d);
   d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n');

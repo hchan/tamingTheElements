@@ -1,9 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { importantFiles, loadInputs, restFiles } from '../../tools/ci/e2e-nightly-set';
-import { main, readStatus, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
-import { pendingStatus, prevTotalFromHistory, tierOf, validateStatus } from '../../tools/ci/nightly-status';
+import { main, readStatus, submitRetry, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { notRunStatus, pendingStatus, prevTotalFromHistory, tierOf, validateStatus } from '../../tools/ci/nightly-status';
 
 const SHA = 'c'.repeat(40);
 let dir: string;
@@ -68,6 +68,27 @@ describe('nightly-e2e --tier', () => {
     expect(main(['submit', '--tier', 'nope'], deps())).toBe(2);
     expect(err).toMatch(/--tier is full, important or rest/);
     expect(calls).toEqual([]);
+  });
+});
+
+describe('nightly submit-retry tier', () => {
+  const failed = (tier?: 'important'): void => {
+    mkdirSync(join(dir, 'gate'), { recursive: true });
+    const st = notRunStatus('a'.repeat(40), new Date(2026, 10, 30, 23, 0).toISOString(), new Date(2026, 11, 1, 0, 0).toISOString(), 1, 'precheck failed at aaaaaaa; not submitted', '', tier);
+    writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify(st));
+  };
+  const retryDeps = (): Deps => ({ ...deps(), now: () => new Date(2026, 11, 1, 0, 15) });
+  it('no --tier inherits important from the failed status row', () => {
+    failed('important');
+    expect(submitRetry(retryDeps())).toBe(0);
+    const args = routerArgs();
+    expect(args.slice(args.indexOf('--pc-detach') + 1)).toEqual(importantFiles(loadInputs()).map((f) => `tests/e2e/${f}`));
+    expect(readStatus(join(dir, 'gate'))?.tier).toBe('important');
+  });
+  it('an explicit --tier wins over the failed row', () => {
+    failed('important');
+    expect(main(['submit-retry', '--tier', 'rest'], retryDeps())).toBe(0);
+    expect(readStatus(join(dir, 'gate'))?.tier).toBe('rest');
   });
 });
 
