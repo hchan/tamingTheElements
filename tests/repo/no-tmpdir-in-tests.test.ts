@@ -4,12 +4,10 @@ import { join } from 'node:path';
 
 /** Tests must not use os.tmpdir() (repo rule: no /tmp); fixtures go under the gitignored .scratch/. */
 const LEGACY_TMPDIR_USERS = [
-  'browser-slot-owner.test.ts', // gitDirOf test needs a dir outside any git checkout
   'gate.test.ts',
   'merge-queue-no-laptop-gates.test.ts',
   'merge-queue-optimistic.test.ts',
   'merge-queue-lock.test.ts',
-  'push-alarm-hook.test.ts', // the "non-repo folder" case needs a dir outside any git checkout
 ];
 
 describe('tests/repo tmpdir ban', () => {
