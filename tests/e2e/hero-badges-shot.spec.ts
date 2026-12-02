@@ -17,28 +17,28 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
   const done = tiles.filter({ hasText: 'Fiara' });
   await done.click();
   // Opening the block fires the real `toggle` handler that marks the lesson done (set `open` directly: the summary sits below the fold).
-  await page.locator('details.heroLesson').first().evaluate((d) => { (d as HTMLDetailsElement).open = true; });
+  await page.evaluate(`document.querySelector('details.heroLesson').open = true`);
   await expect(done.locator('.heroTileDone')).toBeVisible();
   // Locked: force the state on another tile in the same row so both badges are in one frame.
   const locked = tiles.filter({ hasText: 'Treenoc' });
-  await locked.evaluate((t) => { t.setAttribute('aria-disabled', 'true'); });
+  await locked.evaluate(`(t) => { t.setAttribute('aria-disabled', 'true'); }`);
   await locked.scrollIntoViewIfNeeded();
   const shots = process.env['VS_SHOTS'];
   await page.screenshot({ path: shots ? `${shots}/hero-badges-1280x720.png` : info.outputPath('hero-badges-1280x720.png') });
   await info.attach('hero-badges', { body: await page.screenshot(), contentType: 'image/png' });
 
   // The Locked pill is a pseudo-element: measure it from the tile's computed style (absolute, left/top offsets centred by translateX(-50%), font, text width).
-  const pill = await locked.evaluate((t): Box => {
+  const pill = await locked.evaluate<Box>(`(t) => {
     const cs = getComputedStyle(t, '::after');
     const r = t.getBoundingClientRect();
     const probe = document.createElement('span');
     probe.textContent = 'Locked';
-    probe.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${cs.font};padding:${cs.padding}`;
+    probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + cs.font + ';padding:' + cs.padding;
     t.append(probe);
     const pr = probe.getBoundingClientRect();
     probe.remove();
     return { x: r.left + parseFloat(cs.left) - pr.width / 2, y: r.top + parseFloat(cs.top), width: pr.width, height: pr.height };
-  });
+  }`);
   const lockedName = await locked.locator('.heroTileName').boundingBox();
   const chip = await done.locator('.heroTileDone').boundingBox();
   const doneName = await done.locator('.heroTileName').boundingBox();
