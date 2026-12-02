@@ -17,11 +17,11 @@
   font-weight: 700;
 }
 #tourStage .tourFactLabel {
-  font-size: 0.62em;
+  font-size: max(14px, 0.62em);
   font-weight: 400;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  opacity: 0.8;
+  opacity: 0.9;
 }
 #tourStage .tourFact[data-fact='opponent'] { grid-column: 1 / -1; }
 #tourStage .tourFact .tsPips { margin: 0.2em 0 0; }
