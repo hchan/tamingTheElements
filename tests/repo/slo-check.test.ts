@@ -8,7 +8,7 @@ import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
 const NOW = new Date(2026, 11, 1, 12, 0);
 let repo = '';
 let gateDir = '';
-const run = (...argv: string[]): number => main([...argv], repo, NOW);
+const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes());
 const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number; cause: string }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
