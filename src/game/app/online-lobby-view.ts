@@ -103,6 +103,9 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       note.textContent = noteFor(s);
       note.hidden = note.textContent === '';
       const rows = usable ? openGames(s) : [];
+      // Rebuilding the rows destroys a focused Join button; remember its code and hand focus to the new one.
+      const active = document.activeElement;
+      const focusedCode = active instanceof HTMLElement && list.contains(active) ? active.dataset['code'] : undefined;
       list.replaceChildren();
       list.setAttribute('aria-busy', String(s.joining !== undefined));
       for (const r of rows) {
@@ -134,6 +137,11 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const hadCancel = root.contains(document.activeElement) && document.activeElement === cancelBtn;
       cancelBtn.hidden = !hosting;
       hostBtn.hidden = !usable || hosting;
+      if (focusedCode !== undefined) {
+        const next = [...list.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.dataset['code'] === focusedCode && !b.disabled);
+        const fallback = [hostBtn, cancelBtn].find((b) => !b.hidden && !b.disabled);
+        (next ?? fallback)?.focus();
+      }
       if (hadHost && hostBtn.hidden && !cancelBtn.hidden) cancelBtn.focus();
       else if (hadCancel && cancelBtn.hidden && !hostBtn.hidden) hostBtn.focus();
     },
