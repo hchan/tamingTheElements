@@ -80,7 +80,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
   when fewer than the pool target (`TTE_POOL_TARGET`, else the one-integer gitignored file .claude/agent-pool.target (clamped to 20), default `poolTarget(TTE_CPU_SLOTS)` = slots + 5, so 7 at 2 slots, max 20) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
-  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check; exit codes
+  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check (run `--claim` with run_in_background; a final exit 19 means no claim recorded); exit codes
   (pinned by `tests/repo/optimistic-ci-doc-exit-codes.test.ts`):
 
   | Exit | Meaning |
@@ -98,7 +98,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   | 19 | `--claim` refused by launch pacing; retry after the printed time |
 
   Claims live in `<git common dir>/tte-locks/claims/`, expire
-  after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` BEFORE moving the idea to `ideas/done`
+  after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` with run_in_background or `sh tools/ci/wait-until.sh` (foreground Bash times out at 120 s; a final exit 19 means no claim recorded) BEFORE moving the idea to `ideas/done`
   (after that it exits 10 and records no claim); ideas in `ideas/brainstorm` use `status: idea`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
   each) and the PC gate status; the SessionStart hook prints it.
 - **Red-main fixer** (`tools/ci/redmain-state.ts`, `redmain-bisect.ts`, `redmain-fix.ts`, `redmain-fix-logic.ts`,
