@@ -1,8 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { addReds, decide, EMPTY, keyOf, runOnce, type QueueState, type RunDeps } from '../../tools/ci/e2e-red-queue';
+import { addReds, decide, EMPTY, inQuietHours, keyOf, runOnce, type QueueState, type RunDeps } from '../../tools/ci/e2e-red-queue';
 
 const at = (h: number, m = 0): Date => new Date(2026, 11, 2, h, m);
 const red = { spec: 'tests/e2e/a.spec.ts', sha: 'abc' };
+
+describe('e2e red queue quiet window follows the OS hour (node-tz-offset-vs-os)', () => {
+  it('a 60 min offset moves the 22:30 and 07:00 edges', () => {
+    const s = addReds(EMPTY, [red]);
+    // Node 06:30 is OS 07:30: out of quiet hours.
+    expect(decide(s, at(6, 30), 60).submit).toBe(true);
+    // Node 21:45 is OS 22:45: quiet.
+    expect(decide(s, at(21, 45), 60)).toEqual({ submit: false, reason: 'quiet-hours' });
+    // Node 07:30 is OS 06:30: quiet.
+    expect(decide(s, at(7, 30), -60)).toEqual({ submit: false, reason: 'quiet-hours' });
+    expect(inQuietHours(at(6, 30), 60)).toBe(false);
+  });
+});
 
 function deps(clock: { t: Date }, exits: number[], calls: string[][] = []): RunDeps {
   return {
