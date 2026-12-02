@@ -516,7 +516,11 @@ def watchdog_tick(ts=None):
             if group_paused((st.get("groups") or {}).get(g)):
                 pq("start", "--group", g, check=False)
     if not (p.get("thermal") or p["hot"] or (avail is not None and avail < RAM_LOW_KB)):
-        admit_top(st, ts)  # only thermal or the RAM floor hold a top (gate) job; the cpu_ram reservation/load hold does not
+        held = admit_top(st, ts)  # only thermal or the RAM floor hold a top (gate) job; the cpu_ram reservation/load hold does not
+        if held:
+            p["top_held"] = "; ".join(held.values())
+        else:
+            p.pop("top_held", None)
     reap_queued(st, ts)
     was = p.get("paused_by_us", False)
     blocked = bool(p.get("thermal") or p.get("ram") or p.get("admin"))
@@ -532,17 +536,42 @@ def watchdog_tick(ts=None):
     return p
 
 
+def top_floors_ok():
+    """Thermal and RAM-floor checks that hold a top job (the same ones watchdog_tick applies before admit_top)."""
+    temp = gpu_info()["temp"]
+    avail = mem_info()["avail_kb"]
+    return not ((temp is not None and temp > TEMP_HOLD_CPU) or (avail is not None and avail < RAM_LOW_KB))
+
+
 def admit_top(st, ts):
-    """Force-start (pueue start <tid>) the oldest queued top-priority raw job of each lane once it waited TOP_ADMIT_S, unless the lane runs a job."""
+    """Force-start (pueue start <tid>) the oldest queued top-priority raw job of each lane once it waited TOP_ADMIT_S, unless the lane runs a job.
+    Each start runs under queue_lock on a fresh pq_state and meta. Returns {lane: reason} for tops pueue refused to start."""
+    held = {}
     if not st:
-        return
+        return held
     busy = {t["group"] for t in st["tasks"].values() if t["kind"] == "Running"}
-    for m in sorted(all_meta(), key=lambda x: x.get("created") or 0):
-        t = st["tasks"].get(m.get("tid"))
-        if (m.get("kind") == "raw" and m.get("priority") == "top" and m["state"] == "queued" and t and t["kind"] == "Queued"
-                and m.get("lane") not in busy and ts - float(m.get("created") or ts) >= TOP_ADMIT_S):
-            pq("start", m["tid"], check=False)
+    for m0 in sorted(all_meta(), key=lambda x: x.get("created") or 0):
+        if not (m0.get("kind") == "raw" and m0.get("priority") == "top" and m0["state"] == "queued" and m0.get("lane") not in busy
+                and ts - float(m0.get("created") or ts) >= TOP_ADMIT_S):
+            continue
+        with queue_lock():
+            cur = pq_state()
+            m = read_meta(m0["id"])
+            t = cur["tasks"].get(m0.get("tid")) if cur else None
+            if not (m and m["state"] == "queued" and t and t["kind"] == "Queued"):
+                continue
+            if any(x["group"] == m["lane"] and x["kind"] == "Running" for x in cur["tasks"].values()):
+                busy.add(m["lane"])
+                continue
+            r = pq("start", m["tid"], check=False)
+            if r.returncode != 0:
+                say(f"admit_top: pueue start {m['tid']} failed rc={r.returncode}: {(r.stderr or '').strip()}")
+                held[m["lane"]] = f"top job {m['id']} held: pueue start rc={r.returncode}"
+                if group_paused((cur.get("groups") or {}).get(m["lane"])) and top_floors_ok():
+                    pq("start", "--group", m["lane"], check=False)  # paused group refuses a task start: resume the group only
+                    say(f"admit_top: resumed paused group {m['lane']} for top job {m['id']}")
             busy.add(m["lane"])
+    return held
 
 
 def cancel_queued(m, reason):
@@ -552,18 +581,24 @@ def cancel_queued(m, reason):
 
 
 def reap_queued(st, ts):
-    """Cancel queued non-top raw jobs that waited over STALE_QUEUED_H, or whose followers all stopped polling for FOLLOWER_IDLE_S."""
+    """Cancel queued non-top raw jobs that waited over STALE_QUEUED_H, or (not for --detach jobs, which have no poller) whose followers
+    all stopped polling for FOLLOWER_IDLE_S. Each cancel takes queue_lock, re-reads state and meta, and only removes a still-Queued task."""
     if not st:
         return
-    for m in all_meta():
-        t = st["tasks"].get(m.get("tid"))
-        if m.get("kind") != "raw" or m["state"] != "queued" or m.get("priority") == "top" or not t or t["kind"] != "Queued":
+    for m0 in all_meta():
+        if m0.get("kind") != "raw" or m0["state"] != "queued" or m0.get("priority") == "top":
             continue
-        fol = m.get("followers")
-        if ts - float(m.get("created") or ts) > STALE_QUEUED_H * 3600:
-            cancel_queued(m, f"reaped: queued over {STALE_QUEUED_H:g} h")
-        elif m.get("key") and fol and all(ts - float(v) > FOLLOWER_IDLE_S for v in fol.values()):
-            cancel_queued(m, "reaped: no follower polled for 15 min")
+        with queue_lock():
+            cur = pq_state()
+            m = read_meta(m0["id"])
+            t = cur["tasks"].get(m0.get("tid")) if cur else None
+            if not (m and m["state"] == "queued" and m.get("priority") != "top" and t and t["kind"] == "Queued"):
+                continue  # started, finished or re-prioritised since the snapshot: leave it (and its meta) alone
+            fol = m.get("followers")
+            if ts - float(m.get("created") or ts) > STALE_QUEUED_H * 3600:
+                cancel_queued(m, f"reaped: queued over {STALE_QUEUED_H:g} h")
+            elif m.get("key") and not m.get("detached") and fol and all(ts - float(v) > FOLLOWER_IDLE_S for v in fol.values()):
+                cancel_queued(m, "reaped: no follower polled for 15 min")
 
 
 def cmd_watchdog(args):
@@ -693,7 +728,7 @@ def cmd_submit_raw(args, stdin):
         st = pq_state() or {"tasks": {}, "groups": {}}
         lanes = lane_view(st)
         if key and not args.force:
-            hit = find_dup(key, time.time())
+            hit = find_dup(key, time.time(), reuse=args.kind != "flake")
             if hit:
                 shutil.rmtree(d, ignore_errors=True)
                 return join_dup(hit[0], hit[1], args, lanes)
@@ -711,7 +746,11 @@ def cmd_submit_raw(args, stdin):
         meta = {"id": "raw-" + args.id, "kind": "raw", "job": args.id, "owner": args.owner, "lane": args.lane, "tid": int(m.group()),
                 "state": "queued", "created": time.time(), "attempts": 0, "priority": args.priority}
         if key:
-            meta.update(key=key, followers={args.owner: meta["created"]})
+            meta.update(key=key, followers={args.owner: meta["created"]}, refs={args.owner: 1})
+        if args.detach:
+            meta["detached"] = True  # no poller: exempt from the follower-idle reap (the stale cap still applies)
+        if args.kind:
+            meta["job_kind"] = args.kind
         write_meta(meta)
         if args.priority in ("high", "top") and ahead:
             ahead -= jump_queue(meta)
@@ -732,24 +771,28 @@ def job_key(d):
     return None
 
 
-def find_dup(key, ts):
+def find_dup(key, ts, reuse=True):
     """(meta, "coalesced") for a queued/running job with this key, else (meta, "reused") for one that exited 0 within REUSE_H, else None."""
-    reuse = None
+    hit = None
     for m in all_meta():
         if m.get("kind") != "raw" or m.get("key") != key:
             continue
         if m["state"] in ("queued", "running", "retry-wait"):
             return m, "coalesced"
-        if (m["state"] == "done" and m.get("rc") == 0 and ts - float(m.get("finished") or 0) <= REUSE_H * 3600
+        if (reuse and m["state"] == "done" and m.get("rc") == 0 and ts - float(m.get("finished") or 0) <= REUSE_H * 3600
                 and os.path.isdir(os.path.join(offload_dir(m["job"]), "out"))):
-            reuse = reuse or (m, "reused")
-    return reuse
+            hit = hit or (m, "reused")
+    return hit
 
 
 def join_dup(m, how, args, lanes):
     """Answer a duplicate submit with the existing job's id. A coalesced caller becomes a follower and the job keeps the higher priority."""
     if how == "coalesced":
         m.setdefault("followers", {})[args.owner] = time.time()
+        refs = m.setdefault("refs", {})
+        refs[args.owner] = refs.get(args.owner, 1 if args.owner == m.get("owner") else 0) + 1
+        if args.detach:
+            m["detached"] = True
         raised = PRIO_RANK[args.priority] > PRIO_RANK.get(m.get("priority") or "normal", 0)
         if raised:
             m["priority"] = args.priority
@@ -968,8 +1011,17 @@ def cmd_cancel(args, is_admin):
         return 0
     if args.force and is_admin and m["owner"] != args.owner and args.owner not in fol:
         admin_cancel_log(m, args.owner)
+    refs = m.get("refs") or {}
+    if m.get("key") and not args.force and refs.get(args.owner, 1) > 1:  # another run of this owner still waits on the job
+        refs[args.owner] -= 1
+        m["refs"] = refs
+        write_meta(m)
+        emit({"id": m["id"], "state": m["state"], "detached": True, "followers": len(fol)})
+        return 0
     if m.get("key") and not args.force and len(set(fol) | {m["owner"]}) > 1:  # a follower (or the owner) leaves; the job runs for the rest
         fol.pop(args.owner, None)
+        refs.pop(args.owner, None)
+        m["refs"] = refs
         if m["owner"] == args.owner:
             m["owner"] = next(iter(fol))
         m["followers"] = fol
@@ -1011,6 +1063,7 @@ def cmd_status(args):
     emit({"time": fmt_dt(dt), "window_open": window_open(dt), "gpu": gpu_info(), **load_info(), "mem": mem_info(),
           "disk_free_gb": round(free_gb(), 1), "lanes": lane_view(st), "paused": {k: v for k, v in pause_state().items() if k in ("thermal", "ram", "admin")},
           "held": pause_state().get("cpu_ram_reason") if pause_state().get("cpu_ram") else None,
+          "top_held": pause_state().get("top_held"),
           "watchdog_age_s": int(time.time() - beat) if beat else None})
     return 0
 
@@ -1199,7 +1252,7 @@ def build_parser():
         sp.add_parser(v)
     w = sp.add_parser("watchdog"); w.add_argument("--once", action="store_true")
     s = sp.add_parser("submit"); s.add_argument("--owner", required=True); s.add_argument("--now", action="store_true")
-    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("--priority", choices=("normal", "high", "top"), default="normal"); r.add_argument("--force", action="store_true"); r.add_argument("id")
+    r = sp.add_parser("submit-raw"); r.add_argument("--owner", required=True); r.add_argument("--lane", required=True); r.add_argument("--priority", choices=("normal", "high", "top"), default="normal"); r.add_argument("--force", action="store_true"); r.add_argument("--detach", action="store_true"); r.add_argument("--kind"); r.add_argument("id")
     rr = sp.add_parser("run-raw"); rr.add_argument("id")
     g = sp.add_parser("run-gpu"); g.add_argument("id")
     c = sp.add_parser("cancel"); c.add_argument("--owner", required=True); c.add_argument("--force", action="store_true"); c.add_argument("id")

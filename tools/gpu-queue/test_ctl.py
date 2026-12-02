@@ -916,6 +916,126 @@ class RawDedupe(Base):
         ctl.watchdog_tick()
         self.assertEqual(self.meta("k1")["state"], "queued")
 
+    def sub(self, jid, owner="a", flags=(), key="ab12"):
+        tar = tar_bytes({"./job.sh": f"# tte-key: {key}\nexit 0\n".encode()})
+        return self.call(["submit-raw", "--owner", owner, "--lane", "cpu-full", *flags, jid], b"tok\n" + tar)
+
+    def test_detached_job_not_reaped_for_idle_followers_but_for_stale(self):
+        self.sub("d1", flags=["--detach"])
+        self.assertTrue(self.meta("d1")["detached"])
+        m = self.meta("d1")
+        m["followers"] = {"a": time.time() - 40 * 60}
+        ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertEqual(self.meta("d1")["state"], "queued")
+        m = self.meta("d1")
+        m["created"] = time.time() - 4 * 3600
+        ctl.write_meta(m)
+        ctl.watchdog_tick()
+        self.assertEqual(self.meta("d1")["state"], "cancelled")
+
+    def test_reap_skips_job_that_started_since_snapshot(self):
+        self.keyed("k1", owner="a")
+        m = self.meta("k1")
+        m["created"] = time.time() - 4 * 3600
+        ctl.write_meta(m)
+        st = ctl.pq_state()  # snapshot says Queued
+        self.set_status(m["tid"], "Running")  # then pueue starts it
+        ctl.reap_queued(st, time.time())
+        self.assertEqual(self.meta("k1")["state"], "queued")
+        self.assertNotIn(["remove", str(m["tid"])], self.pstate()["log"])
+
+    def test_reap_runs_under_queue_lock(self):
+        self.keyed("k1", owner="a")
+        m = self.meta("k1")
+        m["created"] = time.time() - 4 * 3600
+        ctl.write_meta(m)
+        depth = []
+        real = ctl.cancel_queued
+        inside = []
+        orig_lock = ctl.queue_lock
+
+        import contextlib
+
+        @contextlib.contextmanager
+        def tracked():
+            with orig_lock():
+                inside.append(1)
+                try:
+                    yield
+                finally:
+                    inside.pop()
+        with mock.patch.object(ctl, "queue_lock", tracked), mock.patch.object(ctl, "cancel_queued", lambda *a: (depth.append(len(inside)), real(*a))):
+            ctl.reap_queued(ctl.pq_state(), time.time())
+        self.assertEqual(depth, [1])
+
+    def test_flake_kind_never_reuses_green(self):
+        self.sub("f1")
+        self.run_raw("f1")
+        self.assertEqual(self.sub("f2", owner="b")[1]["deduped"], "reused")
+        self.assertEqual(self.sub("f3", owner="b", flags=["--kind", "flake"])[1]["id"], "raw-f3")
+
+    def test_force_skips_reuse(self):
+        self.sub("f1")
+        self.run_raw("f1")
+        self.assertEqual(self.sub("f2", flags=["--force"])[1]["id"], "raw-f2")
+
+    def test_same_owner_two_runs_one_cancel_keeps_job(self):
+        self.keyed("k1", owner="a")
+        self.keyed("k2", owner="a")  # second run of the same owner coalesces
+        self.assertEqual(self.meta("k1")["refs"]["a"], 2)
+        rc, o, _ = self.call(["cancel", "--owner", "a", "raw-k1"])
+        self.assertEqual((rc, o.get("detached")), (0, True))
+        self.assertEqual(self.meta("k1")["state"], "queued")
+        self.assertEqual(self.call(["cancel", "--owner", "a", "raw-k1"])[1]["state"], "cancelled")
+
+    def top_ready(self):
+        self.setproc(1024 * 1024)
+        self.raw("g1", prio="top")
+        self.setproc(5 * 1024 * 1024)
+        m = self.meta("g1")
+        m["created"] = time.time() - 120
+        ctl.write_meta(m)
+        return m
+
+    def test_admit_top_start_failure_is_logged_and_shown(self):
+        m = self.top_ready()
+        real = ctl.pq
+
+        def pq(*a, check=True):
+            if a[:1] == ("start",) and str(a[1]).isdigit():
+                return subprocess.CompletedProcess(a, 1, "", "task cannot start")
+            return real(*a, check=check)
+        with mock.patch.object(ctl, "pq", pq):
+            err = io.StringIO()
+            with redirect_stderr(err):
+                ctl.watchdog_tick()
+        self.assertIn("rc=1", err.getvalue())
+        self.assertIn("top job", ctl.pause_state()["top_held"])
+        self.assertIn("top job", self.call(["status"])[1]["top_held"])
+
+    def test_admit_top_resumes_paused_group_when_floors_ok(self):
+        m = self.top_ready()
+        real = ctl.pq
+
+        def pq(*a, check=True):
+            if a[:1] == ("start",) and str(a[1]).isdigit():
+                return subprocess.CompletedProcess(a, 1, "", "group paused")
+            return real(*a, check=check)
+        s = self.pstate()
+        s["groups"]["cpu-full"]["paused"] = True
+        self.save_pstate(s)
+        with mock.patch.object(ctl, "pq", pq):
+            ctl.admit_top(ctl.pq_state(), time.time())
+        self.assertIn(["start", "--group", "cpu-full"], self.pstate()["log"])
+        s = self.pstate()
+        s["groups"]["cpu-full"]["paused"] = True
+        self.save_pstate(s)
+        n = self.pstate()["log"].count(["start", "--group", "cpu-full"])
+        with mock.patch.object(ctl, "pq", pq), mock.patch.object(ctl, "top_floors_ok", lambda: False):
+            ctl.admit_top(ctl.pq_state(), time.time())
+        self.assertEqual(self.pstate()["log"].count(["start", "--group", "cpu-full"]), n)
+
     def test_top_job_started_under_cpu_ram_hold_after_60s(self):
         self.setproc(1024 * 1024)  # under the floor at submit: cpu groups paused, job held
         self.raw("g1", prio="top")
