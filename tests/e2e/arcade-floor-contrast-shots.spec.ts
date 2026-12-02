@@ -40,6 +40,29 @@ for (const [element, hero, stage] of CASES) {
     await shot('idle');
     await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setMeter(0, 1000); a.step(1, [${String(SUPER)}, 0]); a.step(15, [0, 0]); })()`);
     await shot('super');
+    if (element === 'earth') {
+      // Telegraph readability on the sand floor: lay a trap as trap-art.spec.ts does, then shoot it arming and armed.
+      type Laid = readonly { kind: number; label: string }[] | undefined;
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, 1700, 360, 4); })()`);
+      await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
+      await page.keyboard.down('KeyZ');
+      await page.evaluate('window.__TTE__.arena.stepLive(1)');
+      await page.keyboard.up('KeyZ');
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m] = a.characters(); a.place(m.id, 520, 560, 0); })()`);
+      await page.evaluate('window.__TTE__.arena.stepLive(14)');
+      await page.evaluate(FRAMES);
+      const arming = await page.evaluate<Laid>('window.__TTE__.arena.traps()');
+      expect(arming?.length).toBeGreaterThan(0); // a telegraph is in view before the shot
+      expect(arming?.[0]?.kind).toBe(stage);
+      expect(arming?.[0]?.label).toContain('arming');
+      await shot('trap-arming');
+      await page.evaluate('window.__TTE__.arena.stepLive(30)');
+      await page.evaluate(FRAMES);
+      const armed = await page.evaluate<Laid>('window.__TTE__.arena.traps()');
+      expect(armed?.length).toBeGreaterThan(0);
+      expect(armed?.[0]?.label).not.toContain('arming');
+      await shot('trap-armed');
+    }
     expect(errors).toEqual([]);
   });
 }
