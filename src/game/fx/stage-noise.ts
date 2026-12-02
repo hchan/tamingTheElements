@@ -35,13 +35,13 @@ interface NoiseObj {
 
 type Factory = (config: object, x: number, y: number, w: number, h: number) => NoiseObj;
 
-/** The noise factory when this renderer can draw it (WebGL, v4 `add.noiseSimplex2D`), else undefined. */
+/** The noise factory when this renderer can draw it (WebGL, v4 `add.noisesimplex2d`), else undefined. */
 function factoryOf(scene: Phaser.Scene): Factory | undefined {
   // Loosely typed: test scenes and odd hosts may lack sys.game.
   const renderer = (scene as { sys?: { game?: { renderer?: { type?: number } } } }).sys?.game?.renderer;
   if (renderer?.type !== 2) return undefined; // Phaser.WEBGL
-  const add = scene.add as unknown as { noiseSimplex2D?: Factory };
-  const f = add.noiseSimplex2D;
+  const add = scene.add as unknown as { noisesimplex2d?: Factory };
+  const f = add.noisesimplex2d;
   return typeof f === 'function' ? (c, x, y, w, h) => f.call(add, c, x, y, w, h) : undefined;
 }
 

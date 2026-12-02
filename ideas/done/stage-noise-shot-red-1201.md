@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 
@@ -16,3 +16,11 @@ Check whether the noise layer (`src/game/fx/stage-noise.ts`) is built on main or
 ## Test
 
 The four stage-noise-shot tests pass through the router.
+
+## Cause (found 2026-12-01)
+
+src/game/fx/stage-noise.ts looked up `scene.add.noiseSimplex2D`, but Phaser 4 registers the factory in lower case
+(`GameObjectFactory.register('noisesimplex2d'` in NoiseSimplex2DFactory.js). The lookup was always undefined, so the layer was
+marked broken and never made (probe `noise.made` false on all 4 stages). The unit test's fake scene used the same wrong name, so it
+passed. Fix: use `noisesimplex2d`; tests/repo/stage-noise-factory-name.test.ts pins the name against the Phaser source (fails without
+the fix). The e2e rerun is owed on the PC (down at commit time).
