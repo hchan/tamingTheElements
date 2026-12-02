@@ -54,6 +54,7 @@ guard). Only the pure wall-clock test in `tests/repo/sim-perf.test.ts` is skippe
 1. Verify the item still reproduces on current `main` (it may already be fixed by a merge).
 2. Rebase the worktree on `main` before the final gate.
 3. Run `pnpm check:pc` (the same checks as one PC unit-lane job, no Mac load; exit 94 means the PC is down: report it) or, on the Mac, `pnpm check:builder` (changed-file tests, tsc, eslint under the CPU slot; risk paths run `gate:fast` instead); the merger runs `gate:fast` (a builder's green `gate:fast --base main` lets the merge skip when main has not moved); which check runs when is the canonical [cadence table](OPTIMISTIC-CI.md#cadence).
+   Never pipe a check through `tail` (its exit code replaces the real one): run `corepack pnpm -s check:quick` (typecheck, depcruise, eslint of changed files, no pipe; real exits in `.scratch/check-quick/exit-<step>.txt`, one summary line).
 4. Check the caps in `tests/repo/file-size.test.ts`: split a file, never grow one past its cap.
 5. Copy the router's `e2e ran on:` line into the report; never force the Mac.
 
