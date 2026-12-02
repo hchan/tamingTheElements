@@ -6,6 +6,8 @@ import { waitForArena } from './support/wait';
 // I J K L / U / O / Y / N / B (src/game/input/local-two.ts). Both fighters are driven by real key presses (the arena reads the
 // keyboard on each live tick); `manual=1` starts the arena paused, so every tick is stepped. Page-side code is passed as strings.
 const INTRO = 91;
+/** Ticks past the intro that carry the FIGHT! banner to its end, when the key hint appears (it stays hidden under the banner). */
+const AFTER_BANNER = 200;
 const stepLive = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.stepLive(${String(n)})`);
 
 async function start(page: Page): Promise<{ p1: number; p2: number }> {
@@ -131,6 +133,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   const errors = collectErrors(page);
   await start(page);
   const hint = page.locator('#arcadeKeysHint');
+  await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
   await expect(hint).toBeVisible();
   const box = await hint.boundingBox();
   const canvas = await page.locator('#game canvas').boundingBox();
@@ -207,6 +210,11 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
     await page.evaluate(`window.__TTE__.arena.step(2)`);
     const hint = page.locator('#arcadeKeysHint');
+    if (w > 1100) {
+      // The banner is up (or has just ended): the hint is hidden until it is over, so it never covers "FIGHT!" at the Smallest size.
+      await expect(hint).toBeHidden();
+      await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
+    }
     if (w <= 1100) {
       // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
       await expect(hint).toBeHidden();
