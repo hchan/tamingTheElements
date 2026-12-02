@@ -1,4 +1,6 @@
-/** Pure formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). No IO. */
+/** Formatter + dedupe for the PC gate notification queue (one line per state change; the coordinator watches the file with a Monitor). Pure except `emitUnreadableStatus`. */
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { hourStartMs, inNightlyWindow, type FailureInfo, type PcGateStatus } from './pc-gate-logic';
 import { classify, type E2eResult } from './e2e-result';
 import { classLabel, type RedClass } from './pc-gate-fallbacks';
@@ -131,4 +133,39 @@ export function sloBreachLines(now: Date, findings: readonly SloFindingLite[], s
   const keys = live.map((f) => `${f.stage}:${String(f.missed)}`);
   const lines = live.filter((_, i) => !seen.includes(keys[i] ?? '')).map((f) => `${now.toISOString()} pc-gate SLO BREACH ${f.stage} missed=${String(f.missed)}${f.cause ? ` ${f.cause}` : ''}`.replace(/[\r\n]+/g, ' '));
   return { lines, keys };
+}
+
+/** `RED stage=unreadable` line: the gate status file is missing or does not parse, so no state line can be written from it. */
+export const unreadableLine = (now: Date, file: string, error: string): string => `${now.toISOString()} pc-gate RED unreadable status ${file}: ${error}`.replace(/[\r\n]+/g, ' ');
+
+/** Why `text` (the status file content, null when the read failed with `readError`) is not a usable status object; null when it is fine. */
+export function statusProblem(text: string | null, readError: string | null): string | null {
+  if (text === null) return readError ?? 'unreadable';
+  try {
+    const j: unknown = JSON.parse(text);
+    return j !== null && typeof j === 'object' && !Array.isArray(j) ? null : 'not a JSON object';
+  } catch (e) { return e instanceof Error ? e.message : String(e); }
+}
+
+/**
+ * Write one `RED unreadable status <file>: <error>` line to `notifyPath` per state change: the last written problem is kept in
+ * `<notifyPath>.unreadable` and removed once the status reads fine again, so a tick on a still-broken file stays silent. Never throws.
+ */
+export function emitUnreadableStatus(statusPath: string, notifyPath: string, now: Date): string | null {
+  try {
+    let text: string | null = null;
+    let readError: string | null = null;
+    // A file that does not exist yet is the normal never-run state (the heartbeat says so), not a corrupt one.
+    if (!existsSync(statusPath)) return null;
+    try { text = readFileSync(statusPath, 'utf8'); } catch (e) { readError = e instanceof Error ? e.message : String(e); }
+    const problem = statusProblem(text, readError);
+    const marker = `${notifyPath}.unreadable`;
+    if (problem === null) { rmSync(marker, { force: true }); return null; }
+    if (existsSync(marker) && readFileSync(marker, 'utf8') === problem) return null;
+    const line = unreadableLine(now, statusPath, problem);
+    mkdirSync(dirname(notifyPath), { recursive: true });
+    appendFileSync(notifyPath, `${line}\n`);
+    writeFileSync(marker, problem);
+    return line;
+  } catch { return null; }
 }

@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { HEARTBEAT_MIN, heartbeat, notice, notifyFile, NOTIFY_FILE_ENV, sloBreachLines } from '../../tools/ci/pc-gate-notify';
+import { emitUnreadableStatus, HEARTBEAT_MIN, heartbeat, notice, notifyFile, NOTIFY_FILE_ENV, sloBreachLines } from '../../tools/ci/pc-gate-notify';
 import { EMPTY_STATUS, type FailureInfo, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
 import { emitNotices, emitSloBreaches, readStored, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
 
@@ -99,5 +99,25 @@ describe('SLO breach lines (slo-t3b-gate-side)', () => {
     emitSloBreaches(d);
     emitSloBreaches(d);
     expect(readFileSync(file, 'utf8').trim().split('\n').filter((l) => l.includes('SLO BREACH gate missed=2'))).toHaveLength(1);
+  });
+});
+
+describe('unreadable status file', () => {
+  it('writes one RED unreadable line per state change, not per tick, and again after recovery', () => {
+    made = mkdtempSync(join(process.cwd(), '.scratch', 'pcgn-'));
+    const st = join(made, 'pc-gate-status.json');
+    const log = join(made, 'n.log');
+    const lines = (): string[] => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : []);
+    writeFileSync(st, '{not json');
+    expect(emitUnreadableStatus(st, log, now)).toContain(`pc-gate RED unreadable status ${st}: `);
+    expect(emitUnreadableStatus(st, log, now)).toBeNull();
+    expect(lines()).toHaveLength(1);
+    writeFileSync(st, '{}');
+    expect(emitUnreadableStatus(st, log, now)).toBeNull();
+    writeFileSync(st, '[1');
+    expect(emitUnreadableStatus(st, log, now)).not.toBeNull();
+    expect(lines()).toHaveLength(2);
+    rmSync(st);
+    expect(emitUnreadableStatus(st, log, now)).toBeNull();
   });
 });

@@ -28,7 +28,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { heartbeat, missedLine, notice, notifyFile, sloBreachLines, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
+import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -340,6 +340,7 @@ export function emitNotices(d: Deps, s: StoredStatus): void {
     const file = notifyFile(d.env);
     if (!file) return;
     const now = d.now();
+    emitUnreadableStatus(statusFile(d.dir), file, now);
     const id = s.jobId ?? s.failure?.rawId ?? null;
     const n = notice({ now, status: s, lastKey: s.notifiedKey ?? null, logPath: id ? join(d.dir, 'pc-gate', id, 'out', 'output.log') : null });
     const hb = heartbeat(now, s, s.heartbeatAt ?? null);
