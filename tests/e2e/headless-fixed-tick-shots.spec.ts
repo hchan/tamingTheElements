@@ -207,6 +207,7 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
       return { text: t.text, box, rect: rects.find((r) => box.x >= r.x - 1 && box.x <= r.x + r.w && box.y >= r.y - 1 && box.y <= r.y + r.h) };
     });
   };
+  const foeDazed = (): Promise<boolean> => page.evaluate<boolean>(`window.__TTE__.arena.ccFx().then((p) => p.heroes.some((h) => h.id === ${String(foeId)} && h.kind === 'dazed'))`);
   const cast = async (): Promise<void> => {
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
     for (let i = 0; i < 90; i++) {
@@ -232,7 +233,9 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
   expect(half.map((c) => c.text.replace(/^\S+ | \d+s$/g, ''))).toEqual(['DAZE HALF']);
   half.forEach(inRow);
   // The daze (about 50 ticks, halved nothing yet) wears off, then the second Tornado lands at DR level 1: a 25-tick daze and the IMMUNE chip.
-  await page.evaluate('window.__TTE__.arena.step(60)');
+  // Step until the foe no longer reads dazed (bounded), so the second cast starts a new daze rather than returning on the first.
+  for (let i = 0; i < 200 && (await foeDazed()); i++) await page.evaluate('window.__TTE__.arena.step(1)');
+  expect(await foeDazed(), 'the first daze wore off').toBe(false);
   await cast();
   await page.evaluate('window.__TTE__.arena.step(2)');
   const immune = await chips();
