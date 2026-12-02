@@ -20,6 +20,8 @@ import { chooseTarget, TARGET_ENV } from './nightly-target';
 import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin } from './pc-gate-logic';
 import { redact } from './redact';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
@@ -50,6 +52,8 @@ export interface Deps {
   spawnDetached?: (cmd: string, args: readonly string[], cwd: string, env: Env) => void;
   /** Writes an immediate RED line for the coordinator Monitor (nightly-alarm.ts). Optional: fakes write nothing. */
   alarm?: AlarmWriter;
+  /** OS-minus-Node local clock shift in minutes (`osOffsetMin`); the retry quiet hours read local hours. Absent in fakes: 0. */
+  localOffsetMin?: () => number;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -154,7 +158,7 @@ export function submitRetry(d: Deps): number {
   const st = readRetryState(d.statusDir);
   const same = st && prev && st.failedSha === prev.sha;
   const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
-  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
   d.out(`nightly: ${dec.line}\n`);
   if (dec.action !== 'retry' || !prev) return 0;
   mkdirSync(d.statusDir, { recursive: true });
@@ -379,6 +383,7 @@ function realDeps(): Deps {
     repo,
     statusDir: join(common, 'tte-gate'),
     now: () => new Date(),
+    localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     run,
     alarm: fileAlarmWriter(process.env),
     spawnDetached: (cmd, args, cwd, env) => {
