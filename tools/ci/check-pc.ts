@@ -117,9 +117,10 @@ export async function runCheckPc(d: CheckDeps): Promise<number> {
   }
 }
 
-const gitLines = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
+// `-z` output is NUL-separated and never quoted, so non-ASCII and odd names come back verbatim.
+const gitLines = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\0').filter(Boolean);
 export function changedFiles(base: string): string[] {
-  return [...new Set([...gitLines(['diff', '--no-renames', '--name-only', base]), ...gitLines(['ls-files', '--others', '--exclude-standard'])])];
+  return [...new Set([...gitLines(['diff', '--no-renames', '--name-only', '-z', base]), ...gitLines(['ls-files', '--others', '--exclude-standard', '-z'])])];
 }
 
 export function parseBase(argv: readonly string[]): string {
