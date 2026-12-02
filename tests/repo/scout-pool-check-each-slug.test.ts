@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { classedCandidates } from '../../tools/ci/pool-check';
 import { classLines, classifySlugs, scoutBriefProblems } from '../../tools/ci/scout-brief-check';
@@ -69,7 +68,7 @@ describe('planner prompt', () => {
 
 describe('classedCandidates tolerance', () => {
   it('does not throw when an idea file vanishes between listing and reading', () => {
-    const top = mkdtempSync(join(tmpdir(), 'pool-enoent-'));
+    const top = mkdtempSync(join(resolve('.scratch'), 'pool-enoent-'));
     try {
       const d = join(top, 'ideas/brainstorm');
       mkdirSync(d, { recursive: true });

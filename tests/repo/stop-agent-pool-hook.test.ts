@@ -1,6 +1,5 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
@@ -11,7 +10,7 @@ const dirs: string[] = [];
 function run(root: string, input: string, env: Record<string, string> = { TTE_AGENT_POOL: '1' }): number {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(tmpdir(), 'tte-no-claim-locks'), ...env },
+    env: { ...process.env, TTE_AGENT_POOL: '', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), ...env },
     encoding: 'utf8',
   });
   return r.status ?? -1;
@@ -22,14 +21,14 @@ const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(proc
 function runFull(root: string, input: string, env: Record<string, string> = {}): { status: number; stderr: string } {
   const r = spawnSync('bash', [hook], {
     input,
-    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(tmpdir(), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(tmpdir(), 'tte-no-cpu-locks'), ...env },
+    env: { ...cleanEnv(), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: root, TTE_AGENT_OUTPUT_ROOT: root, TTE_POOL_LOAD: '0', TTE_POOL_LOAD1: '', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '', TTE_POOL_FAKE_FREE_GB: '500', TTE_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-claim-locks'), TTE_CPU_LOCK_ROOT: join(resolve('.scratch'), 'tte-no-cpu-locks'), ...env },
     encoding: 'utf8',
   });
   return { status: r.status ?? -1, stderr: r.stderr };
 }
 
 function makeRoot(files: Array<{ session: string; name: string; ageSec: number }>): string {
-  const root = mkdtempSync(join(tmpdir(), 'tte-pool-'));
+  const root = mkdtempSync(join(resolve('.scratch'), 'tte-pool-'));
   dirs.push(root);
   for (const f of files) {
     const d = join(root, 'proj', f.session, 'tasks');
@@ -313,7 +312,7 @@ describe('stop-agent-pool hook', () => {
   it('appends the NOT PUSHED line at 0 builders only', () => {
     const outRoot = makeRoot([fresh('s1', 'agent-a.output')]);
     mkdirSync(join(outRoot, 'proj', 's1', 'tasks'), { recursive: true });
-    const repo = mkdtempSync(join(tmpdir(), 'tte-pool-repo-'));
+    const repo = mkdtempSync(join(resolve('.scratch'), 'tte-pool-repo-'));
     dirs.push(repo);
     const g = (...a: string[]) => spawnSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null', ...a], { env: cleanEnv() });
     g('init', '-q', '-b', 'main');

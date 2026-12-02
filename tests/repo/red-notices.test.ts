@@ -1,6 +1,5 @@
 import { mkdirSync, readdirSync, readFileSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { PcRun } from '../../tools/ci/pc-run';
 import { showCoord } from '../../tools/ci/coord-state';
@@ -9,7 +8,7 @@ import { ackNotice, addNotice, briefText, readNotices, runBriefText, writeIdea, 
 
 let common: string;
 let dir: string;
-beforeEach(() => { common = mkdtempSync(join(tmpdir(), 'red-notice-')); dir = join(common, 'tte-gate'); mkdirSync(dir, { recursive: true }); });
+beforeEach(() => { common = mkdtempSync(join(resolve('.scratch'), 'red-notice-')); dir = join(common, 'tte-gate'); mkdirSync(dir, { recursive: true }); });
 afterEach(() => { rmSync(common, { recursive: true, force: true }); });
 
 const NOON = new Date(2026, 10, 27, 12, 0);

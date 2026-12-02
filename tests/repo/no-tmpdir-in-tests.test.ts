@@ -39,15 +39,6 @@ const LEGACY_TMPDIR_USERS = [
   'pool-queue-depth.test.ts',
   'redmain-state.test.ts',
   'process-scenarios.test.ts',
-  'red-triage.test.ts',
-  'red-notices.test.ts',
-  'redmain-fix-real-git.test.ts',
-  'redmain-fix-status.test.ts',
-  'redmain-bisect.test.ts',
-  'redmain-fix.test.ts',
-  'scout-pool-check-each-slug.test.ts',
-  'stop-agent-pool-hook.test.ts',
-  'wt-sync.test.ts',
 ];
 
 describe('tests/repo tmpdir ban', () => {

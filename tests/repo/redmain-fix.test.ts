@@ -1,6 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runTick, readRedmainStatus, writeRedmainStatus, type RedmainDeps } from '../../tools/ci/redmain-fix';
 import { EMPTY_REDMAIN, type RedmainStatus } from '../../tools/ci/redmain-fix-logic';
@@ -51,7 +50,7 @@ describe('redmain:fix tick (fake deps)', () => {
   };
   const ran = (needle: string): boolean => calls.some((c) => c.join(' ').includes(needle));
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'redmain-fix-'));
+    root = mkdtempSync(join(resolve('.scratch'), 'redmain-fix-'));
     mkdirSync(join(root, 'repo', '.claude'), { recursive: true });
     mkdirSync(join(root, 'tte-gate'), { recursive: true });
     mkdirSync(join(root, 'locks'), { recursive: true });
