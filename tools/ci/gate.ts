@@ -15,7 +15,7 @@ import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
 import { buildImporters, buildTestsIn, changedFiles, isE2eRelevant, listSpecs, loadDurations, loadRules, selectSpecs, type Selection } from './touched-specs';
 import {
-  buildGateSummary, childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
+  buildGateSummary, childEnv, SKIPPED_EXIT, skipReason, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
@@ -112,6 +112,13 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   if (!pairFail || a.keepGoing) {
     for (const s of T1_STEPS) {
       if ((CONCURRENT as readonly string[]).includes(s)) continue;
+      const skip = skipReason(s, results);
+      if (skip) {
+        log(`gate:commit: ${s} ${skip}`);
+        results.push({ name: s, sec: 0, code: SKIPPED_EXIT });
+        tails[s] = skip;
+        continue;
+      }
       log(`gate:commit: ${s} ...`);
       progress(results, tails, [s]);
       const r = runStep(cwd, s, a.hook);

@@ -6,6 +6,13 @@ import { currentPlatform } from './platform';
 export type Env = Readonly<Record<string, string | undefined>>;
 
 export const T1_STEPS = ['lint', 'typecheck', 'depcruise', 'test', 'test:dom', 'test:legacy', 'build', 'size:check'] as const;
+/** Exit code recorded for a stage that did not run because a stage it needs failed (size:check needs build). */
+export const SKIPPED_EXIT = 90;
+export const SKIP_BUILD_FAILED = 'skipped: build failed';
+/** Why a stage must not run given the results so far: size:check measures the build output, so a red build skips it; null otherwise. */
+export function skipReason(step: string, results: readonly { name: string; code: number }[]): string | null {
+  return step === 'size:check' && results.some((r) => r.name === 'build' && r.code !== 0) ? SKIP_BUILD_FAILED : null;
+}
 export const NEUTRAL = ['tools/ci/long-gate-status.json', 'tools/ci/e2e-durations.json', 'ideas/brainstorm/long-gate-*.md', '.claude/agent-memory'];
 const KEEP = 200;
 export const WARN_SEC = 300;

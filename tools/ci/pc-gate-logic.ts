@@ -1,5 +1,6 @@
 /** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most once per clock hour). No IO, no clock reads: `now` is passed in (local time). */
 import { classify } from './risk-paths';
+import { SKIPPED_EXIT, SKIP_BUILD_FAILED } from './gate-pure';
 
 export const STALE_PENDING_MS = 60 * 60_000;
 /** A running job is never cancelled before it has run this long (ms since its start, first seen running; since submit when the server cannot say); only a job the server still shows `queued` is cancelled once stale. */
@@ -401,7 +402,7 @@ export function stageOutputTail(log: string, stage: string | null, redactFn: (s:
   return lines.length > 0 ? lines.slice(-n) : [NO_STAGE_OUTPUT];
 }
 
-const stageLine = (s: StageInfo): string => `${s.name} ${s.ok ? 'ok' : `FAIL exit ${String(s.exit)}`} ${String(s.sec)} s`;
+const stageLine = (s: StageInfo): string => (s.exit === SKIPPED_EXIT && !s.ok ? `${s.name} ${SKIP_BUILD_FAILED}` : `${s.name} ${s.ok ? 'ok' : `FAIL exit ${String(s.exit)}`} ${String(s.sec)} s`);
 
 /** Everything the status stores about a red job: parsed detail, last 40 log lines, a named cause, the stage, exit code and raw job id. */
 export function analyzeFailure(log: string, rc: number, stage: string | null, rawId: string | null, redactFn: (s: string) => string, summary: SummaryInfo | null = null): FailureInfo {
@@ -450,7 +451,11 @@ export function failureLines(info: FailureInfo | null): string[] {
   const head = `stage ${info.stage ?? '?'} exit ${String(info.exitCode)}${info.cause ? `: ${info.cause}` : ''}`;
   const out = [head];
   if (info.died) out.push(`  ${info.died}`);
-  if (info.stages && info.stages.length > 0) out.push(`  stages: ${info.stages.join('; ')}`);
+  if (info.stages && info.stages.length > 0) {
+    out.push(`  stages: ${info.stages.join('; ')}`);
+    const bad = info.stages.filter((l) => !/ ok \d+(?:\.\d+)? s$/.test(l)).map((l) => l.split(' ')[0] ?? l);
+    if (bad.length > 0) out.push(`  failed stages (${String(bad.length)}): ${bad.join(', ')}`);
+  }
   out.push(...info.detail.map((l) => `  ${l}`));
   if (info.noSummary) out.push(`  ${info.noSummary}`);
   if (info.detail.length === 0) {
