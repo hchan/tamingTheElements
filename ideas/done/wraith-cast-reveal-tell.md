@@ -11,5 +11,5 @@ Screenshot owed (status-fx.spec.ts veiled Echo) when the PC short lane is idle.
 
 ## Findings
 
-- 2026-11-30: code slice done (ghostAlpha, SHIMMER_REVEAL, character-view, test). Screenshot owed: see [wraith-veiled-echo-shot](../brainstorm/wraith-veiled-echo-shot.md).
+- 2026-11-30: code slice done (ghostAlpha, SHIMMER_REVEAL, character-view, test). Screenshot owed: see [wraith-veiled-echo-shot](wraith-veiled-echo-shot.md).
 - 2026-11-30: merged by b507dae7f.
