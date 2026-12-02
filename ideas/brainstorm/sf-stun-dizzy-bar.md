@@ -19,3 +19,7 @@ Files: src/core sim and data, src/game/app/stun-bar-model.ts, HUD. Size L. Sim-b
 ## Progress (sf-stun-dizzy-bar, 2026-11-30)
 
 Sim brief written: `docs/design/stun-meter.md` (state fields, rules, starting numbers, files, tests). Still sim-blocked; the sim builder and HUD step follow it.
+
+## Progress (design-doc-drift-tests, 2026-12-02)
+
+Pinned `docs/design/stun-meter.md` interface fields to `StunMeterReading` with tests/repo/stun-meter-doc.test.ts.
