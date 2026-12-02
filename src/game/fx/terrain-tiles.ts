@@ -149,29 +149,42 @@ function jitter(seed: number, n: number): number {
   return (x >>> 0) % n;
 }
 
+/** Props are drawn this much larger than the 32 px design grid (about 60-80 % of the tile; the cell clip still applies). */
+export const PROP_SCALE = 1.3;
+/** Dark ink outline every prop gets (alpha high enough to read on any floor). */
+export const DECOR_EDGE = 'rgba(12,8,6,0.88)';
+const EDGE = DECOR_EDGE;
+
 /** Per-stage ink: shade, body, light and accent colours (muted, textured, grim). Index = stage - 1 (fire, water, earth, air). */
-const DECOR_INK: readonly { shade: string; body: string; light: string; accent: string }[] = [
-  { shade: 'rgba(14,8,6,0.72)', body: 'rgba(58,40,32,0.85)', light: 'rgba(120,96,80,0.7)', accent: 'rgba(255,128,40,0.85)' },
-  { shade: 'rgba(8,24,32,0.62)', body: 'rgba(70,92,102,0.85)', light: 'rgba(170,196,206,0.75)', accent: 'rgba(120,170,190,0.7)' },
-  { shade: 'rgba(24,16,8,0.68)', body: 'rgba(92,74,52,0.9)', light: 'rgba(150,128,96,0.75)', accent: 'rgba(86,118,54,0.88)' },
-  { shade: 'rgba(60,68,92,0.4)', body: 'rgba(196,204,222,0.55)', light: 'rgba(240,244,252,0.7)', accent: 'rgba(160,176,210,0.6)' },
+const DECOR_INK: readonly { shade: string; body: string; light: string; accent: string; edge: string }[] = [
+  { shade: 'rgba(14,8,6,0.72)', body: 'rgba(58,40,32,0.85)', light: 'rgba(120,96,80,0.7)', accent: 'rgba(255,128,40,0.85)', edge: EDGE },
+  { shade: 'rgba(8,24,32,0.62)', body: 'rgba(70,92,102,0.85)', light: 'rgba(170,196,206,0.75)', accent: 'rgba(120,170,190,0.7)', edge: EDGE },
+  { shade: 'rgba(24,16,8,0.68)', body: 'rgba(92,74,52,0.9)', light: 'rgba(150,128,96,0.75)', accent: 'rgba(86,118,54,0.88)', edge: EDGE },
+  { shade: 'rgba(34,42,70,0.55)', body: 'rgba(104,116,150,0.9)', light: 'rgba(240,244,252,0.92)', accent: 'rgba(72,88,132,0.85)', edge: EDGE },
 ];
 
 type Pt = readonly [number, number];
 
 /** Draws one decoration into the square cell at (x0, y0), `t` px wide: natural props only (no buildings, ruins or pillars). */
 function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: number, y0: number, t: number): void {
-  const ink = DECOR_INK[row] ?? { shade: '', body: '', light: '', accent: '' };
+  const ink = DECOR_INK[row] ?? { shade: '', body: '', light: '', accent: '', edge: '' };
   const cx = x0 + t / 2;
   const cy = y0 + t / 2;
-  const u = t / 32;
+  const u = (t / 32) * PROP_SCALE;
   const salt = row * 16 + k;
   const j = (i: number, n: number): number => jitter(salt * 31 + i, n);
+  /** Strokes the current path in the stage's dark edge ink so the prop keeps its shape against the floor. */
+  const outline = (w: number): void => {
+    ctx.strokeStyle = ink.edge;
+    ctx.lineWidth = w;
+    ctx.stroke();
+  };
   const blob = (x: number, y: number, rx: number, ry: number, rot: number, fill: string): void => {
     ctx.fillStyle = fill;
     ctx.beginPath();
     ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
     ctx.fill();
+    if (rx >= 2 * u) outline(1.1 * u);
   };
   const path = (pts: readonly Pt[]): void => {
     ctx.beginPath();
@@ -185,31 +198,48 @@ function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: n
     path(pts);
     ctx.closePath();
     ctx.fill();
+    outline(1.1 * u);
   };
   const line = (pts: readonly Pt[], color: string, w: number): void => {
+    if (w >= 1.6) {
+      ctx.strokeStyle = ink.edge;
+      ctx.lineWidth = (w + 1.6) * u;
+      path(pts);
+      ctx.stroke();
+    }
     ctx.strokeStyle = color;
     ctx.lineWidth = w * u;
     path(pts);
     ctx.stroke();
   };
   const curve = (x1: number, y1: number, qx: number, qy: number, x2: number, y2: number, color: string, w: number): void => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = w * u;
-    ctx.beginPath();
-    ctx.moveTo(cx + x1 * u, cy + y1 * u);
-    ctx.quadraticCurveTo(cx + qx * u, cy + qy * u, cx + x2 * u, cy + y2 * u);
-    ctx.stroke();
+    for (const [c, lw] of [[ink.edge, w + 1.6], [color, w]] as const) {
+      if (c === ink.edge && w < 1.6) continue;
+      ctx.strokeStyle = c;
+      ctx.lineWidth = lw * u;
+      ctx.beginPath();
+      ctx.moveTo(cx + x1 * u, cy + y1 * u);
+      ctx.quadraticCurveTo(cx + qx * u, cy + qy * u, cx + x2 * u, cy + y2 * u);
+      ctx.stroke();
+    }
   };
   const ring = (rx: number, ry: number, ox: number, oy: number, color: string): void => {
-    ctx.strokeStyle = color;
-    ctx.lineWidth = u;
-    ctx.beginPath();
-    ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    for (const [c, lw] of [[ink.edge, 2.4], [color, 1.2]] as const) {
+      ctx.strokeStyle = c;
+      ctx.lineWidth = lw * u;
+      ctx.beginPath();
+      ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
   };
   /** n deterministic specks spread over a (2*sx) x (2*sy) box. */
   const specks = (n: number, sx: number, sy: number, color: string, size: number, at = 0): void => {
-    for (let i = 0; i < n; i++) blob(cx + (j(at + i * 2, 2 * sx + 1) - sx) * u, cy + (j(at + i * 2 + 1, 2 * sy + 1) - sy) * u, size * u, size * u * 0.8, 0, color);
+    for (let i = 0; i < n; i++) {
+      const x = cx + (j(at + i * 2, 2 * sx + 1) - sx) * u;
+      const y = cy + (j(at + i * 2 + 1, 2 * sy + 1) - sy) * u;
+      if (size < 2) blob(x, y, (size + 0.6) * u, (size + 0.6) * u * 0.8, 0, ink.edge); // dark halo so a speck reads on the floor
+      blob(x, y, size * u, size * u * 0.8, 0, color);
+    }
   };
   /** n jittered blobs along a low band, alternating two colours. */
   const cluster = (n: number, a: string, b: string, size: number): void => {
