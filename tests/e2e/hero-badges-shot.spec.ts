@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { START } from './parity/helpers';
 
 // hero-badges-overlap-shot: the hero tile "Locked" pill (CSS-only, `.heroTile[aria-disabled='true']::after`) and the "Done" chip (`.heroTileDone`,
-// added when the hero's "Learn this hero" block is opened) both sit in the tile's top-right corner at the 14 px floor. They must not cover the name.
+// added when the hero's "Learn this hero" block is opened) both sit at the 14 px floor, centred over the lower face. They must not cover the name, the weapon icon or the pick flags.
 // No production code sets aria-disabled on a hero tile today, so the Locked state is forced in the DOM here (a rendering check, no app backdoor).
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -27,7 +27,7 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
   await page.screenshot({ path: shots ? `${shots}/hero-badges-1280x720.png` : info.outputPath('hero-badges-1280x720.png') });
   await info.attach('hero-badges', { body: await page.screenshot(), contentType: 'image/png' });
 
-  // The Locked pill is a pseudo-element: measure it from the tile's computed style (absolute, right/top offsets, font, text width).
+  // The Locked pill is a pseudo-element: measure it from the tile's computed style (absolute, left/top offsets centred by translateX(-50%), font, text width).
   const pill = await locked.evaluate((t): Box => {
     const cs = getComputedStyle(t, '::after');
     const r = t.getBoundingClientRect();
@@ -37,7 +37,7 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
     t.append(probe);
     const pr = probe.getBoundingClientRect();
     probe.remove();
-    return { x: r.right - parseFloat(cs.right) - pr.width, y: r.top + parseFloat(cs.top), width: pr.width, height: pr.height };
+    return { x: r.left + parseFloat(cs.left) - pr.width / 2, y: r.top + parseFloat(cs.top), width: pr.width, height: pr.height };
   });
   const lockedName = await locked.locator('.heroTileName').boundingBox();
   const chip = await done.locator('.heroTileDone').boundingBox();
@@ -46,4 +46,13 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
   if (!lockedName || !chip || !doneName) return;
   expect(hit(pill, lockedName), `Locked pill ${JSON.stringify(pill)} vs name ${JSON.stringify(lockedName)}`).toBe(false);
   expect(hit(chip, doneName), `Done chip ${JSON.stringify(chip)} vs name ${JSON.stringify(doneName)}`).toBe(false);
+  // The weapon icon (both tiles) and the pick flags (Fiara is picked) sit in the top corners.
+  for (const [badge, tile] of [[pill, locked], [chip, done]] as const) {
+    const icon = await tile.locator('.heroStyle').boundingBox();
+    expect(icon).toBeTruthy();
+    if (icon) expect(hit(badge, icon), `badge ${JSON.stringify(badge)} vs weapon icon ${JSON.stringify(icon)}`).toBe(false);
+  }
+  const flags = await done.locator('.vsFlags').boundingBox();
+  expect(flags).toBeTruthy();
+  if (flags) expect(hit(chip, flags), `Done chip ${JSON.stringify(chip)} vs pick flags ${JSON.stringify(flags)}`).toBe(false);
 });
