@@ -44,11 +44,28 @@ export interface RedmainDeps extends Omit<LandDeps, 'run'> {
 export type TickResult = { code: number; state: RedmainState; reason: string };
 
 export const readRedmainStatus = (dir: string): RedmainStatus => {
+  const file = join(dir, STATUS_NAME);
+  let raw: string;
   try {
-    return parseRedmainStatus(JSON.parse(readFileSync(join(dir, STATUS_NAME), 'utf8')));
-  } catch {
-    return { ...EMPTY_REDMAIN };
+    raw = readFileSync(file, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ...EMPTY_REDMAIN };
+    return unreadable(file, (e as Error).message);
   }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (e) {
+    return unreadable(file, (e as Error).message);
+  }
+  if (!parsed || typeof parsed !== 'object' || (parsed as { schema?: unknown }).schema !== 1) return unreadable(file, 'wrong schema');
+  return parseRedmainStatus(parsed);
+};
+/** A status that exists but cannot be read is NEVER idle round 0 (that bypassed the round cap): loud, needs-human, rounds at the cap. */
+const unreadable = (file: string, msg: string): RedmainStatus => {
+  const reason = `redmain-status.json unreadable: ${msg}`;
+  process.stderr.write(`RED redmain:fix ${reason} (${file})\n`);
+  return { ...EMPTY_REDMAIN, state: 'needs-human', rounds: MAX_ROUNDS, reason };
 };
 export function writeRedmainStatus(dir: string, s: RedmainStatus): void {
   mkdirSync(dir, { recursive: true });
