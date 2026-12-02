@@ -6,7 +6,7 @@ import { runPc } from '../../tools/ci/e2e-route';
 import { ranOnTail, shaLine, shaReasonOf } from '../../tools/ci/e2e-run-sha';
 import type { Note } from '../../tools/ci/e2e-route-remote';
 import type { Remote } from '../../tools/ci/pc-remote';
-import { FAKE, makeDeps, okBody, P, sink } from './e2e-route-testkit';
+import { FAKE, makeDeps, okBody, okShaBody, P, sink } from './e2e-route-testkit';
 
 const spec: JobSpec = {
   id: '20261201-120000-short-sha',
@@ -69,8 +69,8 @@ describe('router names a reason when the sha is unknown', () => {
   });
 
   it('a job whose status.json has the tested sha prints it; one without prints the reason', async () => {
-    const inOut = okBody.replace('> status.json', '> out/status.json'); // the real fetch delivers status.json next to out/ content
-    const withSha = inOut.replace('"queueSec":4}', '"queueSec":4,"sha":"abcdef0123456","shaReason":""}');
+    const inOut = okShaBody; // status.json with the tested sha, next to the out/ content as the real fetch delivers it
+    const withSha = inOut.replace('"sha":"abcdef0123456789"', '"sha":"abcdef0123456"');
     const out = sink();
     const note: Note = {};
     await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, makeDeps(remote, withSha, out, sink()), undefined, { note });
@@ -79,9 +79,18 @@ describe('router names a reason when the sha is unknown', () => {
 
     const out2 = sink();
     const note2: Note = {};
-    const noSha = inOut.replace('"queueSec":4}', '"queueSec":4,"sha":"","shaReason":"git rev-parse HEAD failed after checkout"}');
+    const noSha = inOut.replace('"sha":"abcdef0123456789","shaReason":""', '"sha":"","shaReason":"git rev-parse HEAD failed after checkout"');
     await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, makeDeps(remote, noSha, out2, sink()), undefined, { note: note2 });
     expect(out2.text()).toContain('ran unknown (git rev-parse HEAD failed after checkout)');
     expect(note2.shaReason).toBe('git rev-parse HEAD failed after checkout');
+  });
+
+  it('a job that delivers no status.json prints `sha unknown (<reason>)`', async () => {
+    const noStatus = okBody.split('\n').filter((l) => !l.includes('status.json')).join('\n');
+    const out = sink();
+    const note: Note = {};
+    await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, makeDeps(remote, noStatus, out, sink()), undefined, { note });
+    expect(out.text()).toContain('ran unknown (no status.json was fetched from the job)');
+    expect(note.shaReason).toBe('no status.json was fetched from the job');
   });
 });

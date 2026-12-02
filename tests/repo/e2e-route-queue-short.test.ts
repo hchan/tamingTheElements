@@ -27,7 +27,7 @@ const fakeQueue = (o: { ahead?: number[]; rc?: number } = {}): FQ => {
     fetchRaw: (_id, dest) => {
       mkdirSync(dest, { recursive: true });
       writeFileSync(join(dest, 'results.json'), '{"stats":{"expected":5,"unexpected":0,"flaky":0,"skipped":0,"duration":2000},"suites":[]}');
-      writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3}`);
+      writeFileSync(join(dest, 'status.json'), `{"state":"done","rc":${String(o.rc ?? 0)},"queueSec":3,"sha":"abcdef0123456789","shaReason":""}`);
       return Promise.resolve();
     },
     cancelRaw: (id) => {

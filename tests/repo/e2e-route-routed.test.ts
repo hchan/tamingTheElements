@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRouted as runRoutedPolicy, type Deps } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
 import type { PcView } from '../../tools/ci/pc-decide';
-import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
+import { BUSY, DOWN, FAKE, failBody, fakeIo, makeDeps, okBody, okShaBody, P, ranOn, readdirIds, sink, UP } from './e2e-route-testkit';
 
 /** These tests cover the Mac fallback path; the router default is `wait` (owner 2026-11-30), so they ask for `mac` unless a test sets its own policy. */
 const runRouted: typeof runRoutedPolicy = (p, env, ...rest) => runRoutedPolicy(p, { TTE_E2E_FALLBACK: 'mac', ...env }, ...rest);
@@ -33,7 +33,7 @@ describe('runPc against the fake ssh', () => {
     it('PC up and green: runs on the PC, never the Mac, final line names the job', async () => {
       const io = fakeIo([UP]);
       const err = sink();
-      expect(await runRouted(P('smoke'), {}, root, deps(okBody, sink(), err), io)).toBe(0);
+      expect(await runRouted(P('smoke'), {}, root, deps(okShaBody, sink(), err), io)).toBe(0);
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
       expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
@@ -177,7 +177,8 @@ describe('runPc against the fake ssh', () => {
       expect(waits).toHaveLength(1);
       expect(io.noted).toEqual([255, 0]);
       expect(io.macRuns).toEqual([]);
-      const ids = [...err.text().matchAll(/PC job (\S+) /g)].map((m) => m[1]);
+      // Submission lines only: the reattach also prints a sha-mismatch WARNING naming the job (requested sha is a placeholder there).
+      const ids = [...err.text().matchAll(/^PC job (\S+) /gm)].map((m) => m[1]);
       expect(ids).toHaveLength(1);
       expect(readdirIds(root)).toEqual(ids);
     });

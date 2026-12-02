@@ -25,6 +25,8 @@ export const makeDeps = (remote: Remote, body: string, out = sink(), err = sink(
   follow: { caffeinate: false, backoffMs: 20 },
 });
 export const okBody = `echo hello > out/output.log\necho '{"stats":{"expected":2,"unexpected":0,"flaky":0,"skipped":0,"duration":1500},"suites":[]}' > out/results.json\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > status.json`;
+/** okBody plus a status.json that carries the tested sha (as a real PC job now writes it), delivered next to out/ as the fetch does. */
+export const okShaBody = `${okBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4,"sha":"abcdef0123456789","shaReason":""}' > out/status.json`;
 
 export const UP: PcView = { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
 export const BUSY: PcView = { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false };
