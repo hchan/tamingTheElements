@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 
@@ -16,3 +16,7 @@ TODO
 ## Test
 
 TODO
+
+## Closing
+
+Done: merged to main in ba32f4051 (Merge tte-run portable under dash on PC).

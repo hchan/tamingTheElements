@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 
@@ -16,3 +16,7 @@ TODO
 ## Test
 
 TODO
+
+## Closing
+
+Done: merged to main in 8cecefc6c (Merge PC gate runs every stage after a failure).
