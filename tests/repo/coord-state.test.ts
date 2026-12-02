@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -216,6 +216,19 @@ describe('coord show: redmain and unreadable state files', () => {
     mkdirSync(join(d, 'tte-gate'), { recursive: true });
     writeFileSync(join(d, 'tte-gate', 'redmain-status.json'), 'oops');
     expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== redmain ==\nUNREADABLE');
+  });
+});
+
+describe('nightlyLine with a corrupt or missing nightly-status.json', () => {
+  it('names the corrupt file as UNREADABLE and keeps the missing-file text', () => {
+    const common = mkdtempSync(join(process.cwd(), '.scratch/coord-state-readjson-corrupt-visible/nl-'));
+    dirs.push(common);
+    expect(nightlyLine(common, Date.now())).toBe('(no nightly status)');
+    mkdirSync(join(common, 'tte-gate'), { recursive: true });
+    writeFileSync(join(common, 'tte-gate', 'nightly-status.json'), '{not json');
+    const out = nightlyLine(common, Date.now());
+    expect(out).toContain('UNREADABLE');
+    expect(out).toContain('nightly-status.json');
   });
 });
 
