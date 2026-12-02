@@ -1,18 +1,27 @@
 ---
 status: idea
 added: 2026-12-02
+sim: no
+size: S
 ---
 
 # Tilemap decor props readable at game scale
 
 ## Problem
 
-TODO
+Decor props (6 kinds per element stage, painted at runtime by `paintDecorAtlas` in `src/game/fx/terrain-tiles.ts`,
+layer built in `terrain-floor.ts`) were judged too small and low-contrast at game scale. Fixes already on main:
+`f86162edb` (10 % density, own `DECOR_ALPHA`), `66e178daa` (props at 1.3x with dark ink outlines, air no longer faded),
+`f3bc1c8a8` (keep-out margin, earth thinning, natural air props, water pad shadow). `decor-props-reshoot-after-noise-fix`
+(done) judged all four stages readable after the noise-alpha fix. This stub's TODO is therefore a duplicate; what is
+left is only a fresh art-director look at the current shots.
 
 ## Proposed fix
 
-TODO
+No code change unless the art director rejects a stage in the current shots (`arcade-{fire,water,earth,air}.png` from
+`tests/e2e/arcade-stage-floors.spec.ts`). If so, tune the per-kind scale or ink in `paintDecorAtlas` and the
+`DECOR_ALPHA` entry for that stage only.
 
 ## Test
 
-TODO
+`src/game/fx/terrain-tiles.test.ts` already pins scale, outline and alpha parameters; extend it with any tuned value.
