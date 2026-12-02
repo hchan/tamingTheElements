@@ -102,6 +102,7 @@ describe('greenLine', () => {
     ['mac ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'mac')],
     ['non-gate kind ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'pc', 'e2e-nightly')],
     ['future-dated ok', run(A, 'ok', '2026-12-01T13:00:00Z')],
+    ['gate-fast ok (cheap gate only)', run(A, 'ok', '2026-12-01T11:00:00Z', 'pc', 'gate-fast')],
     ['unparseable time ok', run(A, 'ok', 'garbage')],
   ])('%s run is not a green', (_n, r) => {
     expect(footer([r])).toBe(NONE);
@@ -118,5 +119,14 @@ describe('greenLine', () => {
   });
   it('unknown distance behind main prints ?', () => {
     expect(footer([run(A, 'ok', '2026-12-01T10:00:00Z')], () => null)).toBe('newest PC green: aaaaaaa 2h old, ? behind main (nightly target: fresh)');
+  });
+});
+
+describe('gate:fast rows are not a PC green', () => {
+  it('shows fast-pass as its own verdict and keeps the older full green as newest', () => {
+    const rep = pipelineFrom([run(A, 'ok', '2026-12-01T08:00:00Z'), run(B, 'ok', '2026-12-01T11:00:00Z', 'pc', 'gate-fast')], [], [], NOW, 24, { behind: () => 0 });
+    expect(rep.rows.find((r) => r.sha === 'bbbbbbb')?.gate).toBe('fast-pass');
+    expect(rep.rows.find((r) => r.sha === 'aaaaaaa')?.gate).toBe('pass');
+    expect(rep.newestGreen?.sha).toBe('aaaaaaa');
   });
 });
