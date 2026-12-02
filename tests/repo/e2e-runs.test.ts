@@ -99,7 +99,7 @@ describe('e2e-runs torn history is visible as rows', () => {
     expect(r.consecutiveNonPass).toBe(1);
     expect(tableText(r)).toContain('unreadable');
   });
-  it('main names the history file on stderr for a torn line and for a missing file', () => {
+  it('main stays silent for a missing history file and names the file on stderr for a torn line', () => {
     const dir = join(process.cwd(), '.scratch', 'e2e-runs-torn-history-visible', 'fx');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
@@ -111,10 +111,10 @@ describe('e2e-runs torn history is visible as rows', () => {
     const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
     try {
       expect(main([], dir)).toBe(0);
-      expect(errs.join('')).toContain('nightly-history.jsonl');
-      errs.length = 0;
+      expect(errs.join('')).toBe('');
       writeFileSync(hist, `${a}\n{torn\n`);
-      expect(main([], dir)).toBe(0);
+      // the fixture repo has no commit `a`, so the git lookup fails and main exits 1 (2817566ce)
+      expect(main([], dir)).toBe(1);
       expect(errs.join('')).toMatch(/nightly-history\.jsonl.*line 2/);
     } finally { spy.mockRestore(); out.mockRestore(); }
   });
