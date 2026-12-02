@@ -12,7 +12,7 @@ export function blockedByValue(text: string): string | undefined {
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '');
   if (v === undefined) return undefined;
   const l = v.toLowerCase();
-  return l === '' || l === 'none' || l === 'null' || l === '-' ? undefined : v;
+  return l === '' || /^none\b/.test(l) || l === 'null' || l === '-' ? undefined : v;
 }
 
 const tokens = (value: string): string[] => value.replace(/\([^)]*\)/g, ' ').split(/[,;:\s]+/).filter((t) => t !== '' && t !== 'and');
