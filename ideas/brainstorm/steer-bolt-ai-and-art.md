@@ -1,5 +1,7 @@
 ---
 status: idea
+sim: yes
+blocked-by: steer-bolt-sim-system
 added: 2026-11-28
 ---
 

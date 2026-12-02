@@ -1,5 +1,6 @@
 ---
 status: idea
+blocked-by: open slices touch the frozen merge-queue and gate.ts
 added: 2026-11-30
 ---
 # Shared lease primitive for gate locks (re-architecture slice 2)
