@@ -98,6 +98,7 @@
     "manual-fx-age.spec.ts": { "sec": 35, "tests": 1, "srcTests": 1 },
     "match-end.spec.ts": { "sec": 52, "tests": 5, "srcTests": 4 },
     "menu-showcase.spec.ts": { "sec": 9, "tests": 4, "srcTests": 3 },
+    "min-text-shots.spec.ts": { "sec": 120, "tests": 4, "srcTests": 4 },
     "move-backward.spec.ts": { "sec": 199, "tests": 5, "srcTests": 2 },
     "move-wings-knees.spec.ts": { "sec": 56, "tests": 3, "srcTests": 2 },
     "nykra-void-rim.spec.ts": { "sec": 40, "tests": 4, "srcTests": 3 },
