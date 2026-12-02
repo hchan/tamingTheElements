@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,5 @@ Check both callers inject a real clock so rows carry wall time.
 ## Test
 
 A caller test asserts `at` is a plausible epoch ms.
+
+Finding (builder): both callers (nightly-push pushThroughPusher, nightly-fix-land pushMerged) inject a real wall clock; tests/repo/evidence-shadow-row-wallclock.test.ts pins row.at to d.now().getTime() for both. No source change needed.
