@@ -28,7 +28,7 @@ Member ideas, in suggested priority order (work them as separate small work pack
 - [hero-elemental-being-pax-treenoc-fiara](../done/hero-elemental-being-pax-treenoc-fiara.md) (in progress): Pax, Treenoc and Fiara as grim elemental beings. Redone via tools/assets/rig-gen/pax.py (dark granite boulder colossus, ember fissures, basalt shard ridge), treenoc.py (gnarled bark beast, root legs,
 - [hero-elemental-being-sindarosa-rokcore](../done/hero-elemental-being-sindarosa-rokcore.md) (in progress): Sindarosa and Rokcore as grim elemental beings. Redone via tools/assets/rig-gen/sindarosa.py and rokcore.py (charred horned flame beast, mossy rock golem with amber core), same part ids, sheet layou
 - [grim-wispera-lavax](../done/grim-wispera-lavax.md) (in progress): Grim Wispera and Lavax (non-humanoid). Owner: no person, limbs or clothes. Wispera (tools/assets/rig-gen/wispera.py) is a drifting cloud of pale mist, glowing motes, tattered vapour streame
-- [backward-walk-animation](../brainstorm/backward-walk-animation.md) (in progress): Backward-walk animation, per-elemental. Owner idea (2026-11-14): heroes need a real animation for walking backwards.
+- [backward-walk-animation](../done/backward-walk-animation.md) (in progress): Backward-walk animation, per-elemental. Owner idea (2026-11-14): heroes need a real animation for walking backwards.
 - [backward-walk-baked-rows](../done/backward-walk-baked-rows.md): Baked backward-walk rows (Phase 2 of backward-walk-animation). Phase 1 plays the existing walk row reversed plus a per-hero procedural gait.
 - [move-animation-wings-knees](../done/move-animation-wings-knees.md): Movement animation: wing flaps and bent knees. Owner request (2026-11-14):
 - [hero-expression-ko-victory-poses](../done/hero-expression-ko-victory-poses.md): Hero expression, KO and victory pose art. Goal: per-hero hurt, angry and smug expression variants for portraits, plus a KO pose and a victory pose for all 24 heroes, usable in the HUD, round-e
@@ -56,7 +56,7 @@ Groups of ideas that touch the same files, so one agent can take the whole bundl
 
 ### HA-3 Rig and walk-cycle rows
 
-- Members: [hero-rig-from-portraits](../brainstorm/hero-rig-from-portraits.md), [backward-walk-animation](../brainstorm/backward-walk-animation.md), [backward-walk-baked-rows](../done/backward-walk-baked-rows.md), [move-animation-wings-knees](../done/move-animation-wings-knees.md), [hero-expression-ko-victory-poses](../done/hero-expression-ko-victory-poses.md)
+- Members: [hero-rig-from-portraits](../brainstorm/hero-rig-from-portraits.md), [backward-walk-animation](../done/backward-walk-animation.md), [backward-walk-baked-rows](../done/backward-walk-baked-rows.md), [move-animation-wings-knees](../done/move-animation-wings-knees.md), [hero-expression-ko-victory-poses](../done/hero-expression-ko-victory-poses.md)
 - Size: L
 - Shared files: tools/rig-assist/*, pose-layer.ts, asset manifest
 - Flags: PC-offloadable, needs browser/e2e, owner art review

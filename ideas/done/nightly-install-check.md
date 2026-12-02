@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-See the commit: nightly-install --check (exit 2 names unloaded labels, read-only) and disk-guard rendered by the installer.
+A defined launchd job could be unloaded without anyone noticing.
 
 ## Proposed fix
 
-See the commit: nightly-install --check (exit 2 names unloaded labels, read-only) and disk-guard rendered by the installer.
+nightly-install --check exits 2 and names unloaded labels (read-only); the installer also renders disk-guard.
 
 ## Test
 
-See the commit: nightly-install --check (exit 2 names unloaded labels, read-only) and disk-guard rendered by the installer.
+Covered by the commit that added the check.
