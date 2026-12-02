@@ -179,3 +179,12 @@ describe('gate:fast base on the detached PC checkout', () => {
     expect(() => gateFastCommand('x; rm -rf /')).toThrow(/hex sha/);
   });
 });
+
+describe('renderJob swallowed steps', () => {
+  it('warns in the job log when the browser install or the result fetch fails, without changing rc', () => {
+    const { jobSh } = renderJob(base());
+    expect(jobSh).toContain('playwright install chromium >/dev/null 2>&1 || echo "WARN pc-job: playwright install exit $?"');
+    expect(jobSh).toContain('} || echo "WARN pc-job: result fetch exit $?"\nfinish "$RC"');
+    expect(jobSh).not.toMatch(/\|\| true\nfinish/);
+  });
+});

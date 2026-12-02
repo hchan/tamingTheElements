@@ -339,7 +339,7 @@ git clean -fdq -e node_modules
 # Pin Node to the checked-out .nvmrc (exit 99 when that version is not installed on the PC).
 if [ -f .nvmrc ]; then nvm use >/dev/null 2>&1 || { echo "node $(cat .nvmrc) from .nvmrc is not installed on the PC (nvm install it)"; fail 99; }; fi
 corepack pnpm install --frozen-lockfile >/dev/null 2>&1 || { echo "pnpm install failed"; fail 99; }
-${gate ? ':' : 'corepack pnpm exec playwright install chromium >/dev/null 2>&1 || true'}
+${gate ? ':' : 'corepack pnpm exec playwright install chromium >/dev/null 2>&1 || echo "WARN pc-job: playwright install exit $?"'}
 TS=$((SECONDS - T1))
 
 # 3. Environment (the PC-safe one) and per-lane temp.
@@ -363,7 +363,7 @@ RC=$?
 TR=$((SECONDS - T2))
 {
 ${fetchLines.length > 0 ? fetchLines.join('\n') : '  :'}
-} || true
+} || echo "WARN pc-job: result fetch exit $?"
 finish "$RC"
 `;
 
