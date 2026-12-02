@@ -140,7 +140,7 @@ async function main(): Promise<number> {
     prepare: (id, jobDir, command) => {
       const source = planSource(repo, id, { outDir: jobDir });
       const spec: JobSpec = {
-        id, lane: 'unit', kind: 'gate', checkCommand: command, command: [], env: {}, fetch: [], preflight: false,
+        id, lane: 'unit', kind: 'gate', ...(source.tree ? { tree: source.tree } : {}), checkCommand: command, command: [], env: {}, fetch: [], preflight: false,
         source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
       };
       const { jobSh, startSh } = renderJob(spec);
