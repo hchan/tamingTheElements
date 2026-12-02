@@ -223,7 +223,8 @@ describe('coord show: redmain and unreadable state files', () => {
 
 describe('nightlyLine with a corrupt or missing nightly-status.json', () => {
   it('names the corrupt file as UNREADABLE and keeps the missing-file text', () => {
-    const common = mkdtempSync(join(process.cwd(), '.scratch/coord-state-readjson-corrupt-visible/nl-'));
+    mkdirSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible'), { recursive: true });
+    const common = mkdtempSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible', 'nl-'));
     dirs.push(common);
     expect(nightlyLine(common, Date.now())).toBe('(no nightly status)');
     mkdirSync(join(common, 'tte-gate'), { recursive: true });
