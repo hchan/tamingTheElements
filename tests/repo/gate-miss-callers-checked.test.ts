@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitMissedAlarm, type Deps } from '../../tools/ci/pc-gate';
+import { gitInit } from './helpers/git-fixture';
 import { greensFrom, main, tableText } from '../../tools/ci/pc-greens';
 
 let dir: string;
@@ -28,7 +28,7 @@ describe('gate-miss callers treat a failed git log as unknown, not zero misses',
   });
 
   it('pc:greens main(): a repo without a main branch prints UNKNOWN, not 0', () => {
-    execFileSync('git', ['init', '-q', '-b', 'other', dir]);
+    gitInit(dir, ['-b', 'other']);
     const out: string[] = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
     expect(main([], dir)).toBe(0);
