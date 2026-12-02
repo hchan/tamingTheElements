@@ -100,7 +100,7 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
     return {
       sha: sha.slice(0, 7),
       subject: ctx.subject?.(sha) ?? '',
-      gate: a.gate ? `${a.gate.verdict === 'ok' ? 'pass' : a.gate.verdict}${a.gate.machine === 'mac' ? ' (mac)' : ''}` : '-',
+      gate: a.gate ? `${a.gate.verdict === 'ok' ? (a.gate.kind === 'gate-fast' ? 'fast-pass' : 'pass') : a.gate.verdict}${a.gate.machine === 'mac' ? ' (mac)' : ''}` : '-',
       e2e: a.e2e ? a.e2e.state : '-',
       failed: a.e2e?.failed ?? 0,
       flaky: a.e2e?.flaky ?? 0,
@@ -112,7 +112,8 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
   });
   const np = newestFirst.find((p) => p.unreadable !== true);
   const oat = ctx.originMainAt === undefined ? NaN : t(ctx.originMainAt);
-  const g = newestGreen(now, ledger);
+  // Only a full gate:commit counts as green; a cheap gate:fast pass is not (greenline-gate-fast-not-pc-green).
+  const g = newestGreen(now, ledger.filter((r) => r.kind === 'gate'));
   const gMs = g ? t(g.finishedAt) : NaN;
   const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / H) * 10) / 10 : NaN;
   return {
