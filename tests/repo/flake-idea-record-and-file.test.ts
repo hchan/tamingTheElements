@@ -2,8 +2,8 @@
 // Fixtures live under the worktree .scratch/ (root parameter), never the real ideas/ or tools/ci.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { NIGHTS_KEPT, NIGHTS_PATH, recordAndFile, slugOf } from '../../tools/ci/flake-idea';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NIGHTS_KEPT, NIGHTS_PATH, recordAndFile, slugOf, writeFileAtomic } from '../../tools/ci/flake-idea';
 import type { Nights } from '../../tools/ci/flake-idea';
 
 const SPEC = 'tests/e2e/foo.spec.ts';
@@ -75,5 +75,32 @@ describe('recordAndFile', () => {
     writeFileSync(resolve(root, NIGHTS_PATH), torn);
     expect(() => recordAndFile(stat(5), '2026-12-01T02:00:00Z', root)).toThrow();
     expect(readFileSync(resolve(root, NIGHTS_PATH), 'utf8')).toBe(torn);
+  });
+});
+
+describe('atomic history writes', () => {
+  it('a torn history file is reported on stderr, not silently', () => {
+    writeFileSync(resolve(root, NIGHTS_PATH), '{"a":[');
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(() => recordAndFile(stat(5), '2026-12-01T02:00:00Z', root)).toThrow();
+      expect(spy.mock.calls.map((c) => String(c[0])).join('')).toContain('NOT reset');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('a crash mid-write leaves the old file whole and no temp file behind', () => {
+    const file = resolve(root, NIGHTS_PATH);
+    writeFileSync(file, '{"old":[]}');
+    const crash = (p: string, d: string) => {
+      writeFileSync(p, d.slice(0, 3));
+      throw new Error('crash');
+    };
+    expect(() => {
+      writeFileAtomic(file, '{"new":[1,2,3]}', crash);
+    }).toThrow('crash');
+    expect(readFileSync(file, 'utf8')).toBe('{"old":[]}');
+    expect(readdirSync(resolve(root, 'tools/ci'))).toEqual(['flake-nights.json']);
   });
 });
