@@ -112,7 +112,7 @@ describe('unreadable status file', () => {
     expect(emitUnreadableStatus(st, log, now)).toContain(`pc-gate RED unreadable status ${st}: `);
     expect(emitUnreadableStatus(st, log, now)).toBeNull();
     expect(lines()).toHaveLength(1);
-    writeFileSync(st, '{}');
+    writeFileSync(st, '{"state":"GREEN"}'); // a status without `state` is a problem since status-problem-accepts-missing-state
     expect(emitUnreadableStatus(st, log, now)).toBeNull();
     writeFileSync(st, '[1');
     expect(emitUnreadableStatus(st, log, now)).not.toBeNull();
