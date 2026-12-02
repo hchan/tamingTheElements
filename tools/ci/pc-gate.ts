@@ -22,13 +22,13 @@ import { logFallback, type FallbackEntry } from './fallback-log';
 import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedClass, type Rerun } from './pc-gate-fallbacks';
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
-import { behindMainNote, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
+import { behindMainNote, hourStartMs, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
 import { ledgerVerdicts, missedGateSlots, readMainLog, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { heartbeat, missedLine, notice, notifyFile, sloBreachLines, type SloFindingLite } from './pc-gate-notify';
+import { heartbeat, missedLine, notice, notifyFile, sloBreachLines, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -53,6 +53,8 @@ export type StoredStatus = PcGateStatus & {
   sentPriority?: string | null; queuePlace?: 'queued' | 'running' | null;
   /** `stage:count` keys of the SLO breach lines already written (dedupe). */
   sloKeys?: string[];
+  /** Keys (`slot:condition`) of the stalled and watchdog alarm lines already written this slot (dedupe). */
+  stalledKeys?: string[];
 };
 
 export interface Deps {
@@ -390,6 +392,30 @@ export function emitSloBreaches(d: Deps): void {
   } catch (e) { d.out(`pc-gate: slo notify failed (${errText(e)})\n`); }
 }
 
+/**
+ * Early alarms: one `RED stage=stalled <reason>` line per condition per clock-hour slot (notRunStreak >= 2, job pending >= 50 min, past :45 with no submit)
+ * and one `RED stage=watchdog` line when the tick was killed by the watchdog. Deduped through stalledKeys (only the current slot's keys are kept). Never throws.
+ */
+export function emitStalledAlarms(d: Deps, watchdogMs?: number): void {
+  try {
+    const file = notifyFile(d.env);
+    if (!file) return;
+    const s = readStored(d.dir);
+    const now = d.now();
+    const off = d.localOffsetMin?.() ?? 0;
+    const main = d.mainSha();
+    const slot = String(hourStartMs(now, off));
+    const alarms = stalledAlarms({ now, localOffsetMin: off, mainSha: main, status: s }).map((a) => ({ key: a.key, line: stalledLine(now, main, a.reason) }));
+    if (watchdogMs !== undefined) alarms.push({ key: `${slot}:watchdog`, line: watchdogLine(now, watchdogMs) });
+    const seen = (s.stalledKeys ?? []).filter((k) => k.startsWith(`${slot}:`));
+    const fresh = alarms.filter((a) => !seen.includes(a.key));
+    if (fresh.length === 0) return;
+    mkdirSync(dirname(file), { recursive: true });
+    appendFileSync(file, `${redact(fresh.map((a) => a.line).join('\n'))}\n`);
+    writeStored(d.dir, { ...s, stalledKeys: [...seen, ...fresh.map((a) => a.key)] });
+  } catch (e) { d.out(`pc-gate: stalled alarm failed (${errText(e)})\n`); }
+}
+
 export interface TickOpts {
   force?: boolean;
 }
@@ -418,6 +444,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   }
   emitMissedAlarm(d);
   emitSloBreaches(d);
+  emitStalledAlarms(d);
   const load = d.load1?.();
   if (load !== undefined && load >= LOAD_SKIP && !gateDue(d)) {
     d.out(`${loadSkipLine(load)}\n`);
@@ -582,7 +609,7 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
     // The lease holder dies with the process, so the next tick reclaims a dead-pid lease at once.
     const ms = tickMaxMs(d.env);
     const timer = setTimeout(() => {
-      try { d.out(`pc-gate: WATCHDOG exit after ${ms} ms\n`); } finally { (d.exit ?? process.exit)(WATCHDOG_EXIT_CODE); }
+      try { d.out(`pc-gate: WATCHDOG exit after ${ms} ms\n`); emitStalledAlarms(d, ms); } finally { (d.exit ?? process.exit)(WATCHDOG_EXIT_CODE); }
     }, ms);
     timer.unref();
     try {

@@ -1,5 +1,6 @@
 ---
 status: idea
+blocked-by: epic parent, build its slices instead
 added: 2026-11-30
 size: M
 sim: no

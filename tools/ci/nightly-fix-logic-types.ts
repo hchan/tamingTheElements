@@ -3,7 +3,8 @@ import type { Tier } from './test-tiers';
 import type { TestRef } from './nightly-status';
 
 export type Outcome = 'fixed' | 'flaky' | 'p2-record' | 'needs-human' | 'unfixed';
-export type FixState = 'fixed-pushed' | 'needs-human' | 'red-unfixed';
+export type FixState = 'fixed-pushed' | 'needs-human' | 'red-unfixed' | 'nothing-to-fix';
+// nothing-to-fix: the nightly gave the loop no red to work on (not-run, stale, no unrecorded); blockers[0] is the nightly reason.
 
 export interface Failure extends TestRef {
   readonly message: string;

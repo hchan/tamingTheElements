@@ -75,6 +75,22 @@ describe('slo other stages', () => {
     expect(find(facts(now, { diagnoseExit: 20 }), 'push').missed).toBe(1);
     expect(find(facts(now, { diagnoseExit: 0 }), 'push').missed).toBe(0);
   });
+  it('push: every unpushed night counts (2 breach, 3 escalate), not capped at 1', () => {
+    expect(find(facts(now, { diagnoseExit: 20, unpushedNights: 2 }), 'push').level).toBe('breach');
+    const p = find(facts(now, { diagnoseExit: 21, unpushedNights: 3 }), 'push');
+    expect(p.missed).toBe(3);
+    expect(p.level).toBe('escalate');
+  });
+  it('nightly: a not-run night is a miss, 2 in a row is a breach', () => {
+    const ns = { state: 'not-run', startedMs: ms('2026-12-01T01:00') };
+    expect(find(facts(now, { nightly: ns }), 'nightly').level).toBe('warn');
+    const n = find(facts(now, { nightly: ns, nightlyNotRunStreak: 2 }), 'nightly');
+    expect(n.missed).toBe(2);
+    expect(n.level).toBe('breach');
+  });
+  it('push: diagnose exit 22 (unknown or timed out) is at least a warn, never ok', () => {
+    expect(find(facts(now, { diagnoseExit: 22 }), 'push').level).toBe('warn');
+  });
   it('merge lock held over 20 min is a breach', () => {
     const m = find(facts(now, { mergeLockHeldMs: 21 * 60_000 }), 'merge');
     expect(m.level).toBe('breach');

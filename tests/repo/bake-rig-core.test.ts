@@ -184,6 +184,27 @@ describe('rig bake (tools/assets/bake-rig.ts)', () => {
     expect(existsSync(resolve(FIXTURE, LOCK_NAME))).toBe(false);
   });
 
+  it('--check skips a rig whose inputs match the lock, yet still catches a tampered or missing output and a changed input', () => {
+    const a = bakeRigs(fixture());
+    const from = (res: { outputs: SourceFiles }) => (rel: string) => res.outputs.get(rel);
+    const s = bakeRigs(fixture(), a.lock);
+    expect([...s.skipped.keys()]).toEqual(['fiara']);
+    expect(s.outputs.size).toBe(0);
+    expect(s.lock).toBe(a.lock);
+    expect(staleFiles(s, a.lock, from(a))).toEqual([]);
+    const tampered = new Map(a.outputs).set('fiara/idle/SE/02.png', new Uint8Array([1]));
+    expect(staleFiles(s, a.lock, from({ outputs: tampered }))).toEqual(['fiara/idle/SE/02.png']);
+    const missing = new Map(a.outputs);
+    missing.delete('fiara/hurt/E/00.png');
+    expect(staleFiles(s, a.lock, from({ outputs: missing }))).toEqual(['fiara/hurt/E/00.png']);
+    // An edited input is re-baked (not skipped) and reported stale; a different baker version also re-bakes.
+    const changed = bakeRigs(withRig((r) => (r.actions.idle = { frames: 4, curves: { arm: { rot: [0, 20, 30, 15] } } })), a.lock);
+    expect(changed.skipped.size).toBe(0);
+    expect(staleFiles(changed, a.lock, from(a))[0]).toBe(LOCK_NAME);
+    const other = a.lock?.replace(/"version": \d+/, '"version": 9999');
+    expect(bakeRigs(fixture(), other).skipped.size).toBe(0);
+  });
+
   it('the shipped rigs are up to date: pnpm assets:bake --check passes', () => {
     const r = runBake({ check: true });
     expect(r.code).toBe(0);

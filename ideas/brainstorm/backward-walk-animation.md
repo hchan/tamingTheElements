@@ -37,3 +37,4 @@ Owner idea (2026-11-14): heroes need a real animation for walking backwards. Mov
 - Decision: no build in this pass, nothing small left to implement. Next step is an Opus planner for Phase 2 (rig/bake plan, sheet-spec change, manifest and budget impact).
 
 Status: phase 1 pose-layer BACK_GAIT shipped; phase 2 baked walk-back rows remain (large, needs Opus plan) (triaged 2026-11-27)
+- Progress 2026-12-01: added roster coverage test in src/game/views/locomotion.test.ts (every CHARACTERS sprite except dummyTarget has a BACK_GAIT entry; fails when an entry is removed). All 25 present, no locomotion.ts change.

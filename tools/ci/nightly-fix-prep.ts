@@ -52,6 +52,23 @@ export function prepOnlyFailure(s: Pick<FixStatus, 'results' | 'blockers' | 'pus
   return !s.pushed && s.results.length === 0 && s.blockers.length > 0 && s.blockers.every((b) => b.startsWith('could not prepare the fix worktree') || b.startsWith('blocked: disk'));
 }
 
+type NightSt = NonNullable<ReturnType<typeof readStatus>>;
+
+/** Why the nightly gave the fix loop nothing to work on, in one line (the blocker text and the NO VERDICT notify line). */
+export function nightlyReason(st: Pick<NightSt, 'state' | 'reason' | 'unrecorded'> | undefined, extra = ''): string {
+  if (!st) return 'nightly: no status recorded';
+  const why = st.reason || `${String(st.unrecorded.length)} unrecorded failure(s)`;
+  return `nightly ${st.state}: ${why}${extra ? ` (${extra})` : ''}`;
+}
+
+/** An early return of prepNight: write a fresh `nothing-to-fix` status carrying the nightly reason, so the push blocker is the real cause. A green night and a dry run write nothing. */
+function nothingToFix(d: FixDeps, dry: boolean, st: NightSt | undefined, results: FailureResult[], extra = '', notBefore?: string): number {
+  const prior = readFixStatus(d.statusDir);
+  if (notBefore !== undefined && prior && prior.finishedAt >= notBefore) return 0; // tonight's run already recorded its own reason
+  if (!dry && st?.state !== 'pass') writeFixStatus(d, st?.sha ?? '', results, false, [nightlyReason(st, extra)], 'nothing-to-fix');
+  return 0;
+}
+
 /** The dry run's plan printout: nothing is launched or pushed. */
 function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: string, fixWt: string, mergeWt: string): void {
     d.out(`nightly:fix dry run for ${sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
@@ -70,11 +87,11 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (!dry) for (const i of takeGateReds(d.statusDir, d.now().toISOString())) d.out(`nightly:fix: work item: ${gateRedLine(i)}\n`);
   if (!shouldRun(st) || !st) {
     d.out(`nightly:fix: nothing to do (${st ? `${st.state}, ${String(st.unrecorded.length)} unrecorded` : 'no status'})\n`);
-    return 0;
+    return nothingToFix(d, dry, st, results, '', opts.notBefore);
   }
   if (!statusUsable(st, d.now().getTime(), opts.notBefore)) {
     d.out('nightly:fix: the status is stale or was not collected by this run; nothing to do\n');
-    return 0;
+    return nothingToFix(d, dry, st, results, 'status is stale or was not collected by this run', opts.notBefore);
   }
   const prior = readFixStatus(d.statusDir);
   const resumable = opts.resumeNight === true && prior !== undefined && !prior.pushed && !prior.pushedSha && d.now().getTime() - new Date(prior.finishedAt).getTime() < LOCK_STALE_MS;

@@ -1,5 +1,6 @@
 ---
 status: idea
+class: art
 added: 2026-11-15
 ---
 
