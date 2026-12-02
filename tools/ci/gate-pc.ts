@@ -79,11 +79,17 @@ async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
     await d.queue.fetch(rawId, dest);
     const lg = join(dest, 'output.log');
     const text = existsSync(lg) ? readFileSync(lg, 'utf8') : undefined;
-    if (text === undefined) return;
+    if (text === undefined) {
+      d.out('PC job log tail unavailable: output.log missing after fetch (verdict unchanged)\n');
+      return;
+    }
     const sig = classifyInfraFailure(text);
     if (sig) d.out(`${infraFailureLine(sig)}\n`);
     d.out(logTailBlock(text));
-  } catch { /* log unavailable: no classification */ }
+  } catch (e) {
+    // log unavailable: no classification, but say why there is no tail (the verdict is unchanged)
+    d.out(`PC job log tail unavailable: fetch failed: ${(e instanceof Error ? e.message : String(e)).split('\n')[0] ?? ''}\n`);
+  }
 }
 
 export const LOG_TAIL_LINES = 40;
