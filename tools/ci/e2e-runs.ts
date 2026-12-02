@@ -15,6 +15,8 @@ export interface E2eRun {
   startedAt: string;
   finishedAt: string;
   durationSec: number | null;
+  /** true when durationSec is the recorded run time (durationMs); false when it is collect minus start (the collect time, not the run's end). */
+  durationRecorded: boolean;
   failed: number;
   flaky: number;
   unrecorded: number;
@@ -37,7 +39,7 @@ export interface RunCtx {
   pcGreens?: ReadonlySet<string>;
 }
 
-interface Raw { state: string; sha: string; rawId: string; startedAt: string; finishedAt: string; ranOn: string; failed: number; flaky: number; unrecorded: number; reason: string }
+interface Raw { state: string; sha: string; rawId: string; startedAt: string; finishedAt: string; durationMs: number | null; ranOn: string; failed: number; flaky: number; unrecorded: number; reason: string }
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 const len = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
@@ -50,7 +52,7 @@ export function parseHistory(lines: readonly string[]): Raw[] {
     try {
       const s = JSON.parse(l) as Record<string, unknown> | null;
       if (s === null || typeof s !== 'object' || Array.isArray(s)) continue;
-      const r: Raw = { state: str(s['state']) || '?', sha: str(s['sha']), rawId: str(s['rawId']), startedAt: str(s['startedAt']), finishedAt: str(s['finishedAt']), ranOn: str(s['ranOn']), failed: len(s['failed']), flaky: len(s['flaky']), unrecorded: len(s['unrecorded']), reason: str(s['reason']) };
+      const r: Raw = { state: str(s['state']) || '?', sha: str(s['sha']), rawId: str(s['rawId']), startedAt: str(s['startedAt']), finishedAt: str(s['finishedAt']), durationMs: typeof s['durationMs'] === 'number' && Number.isFinite(s['durationMs']) && s['durationMs'] >= 0 ? s['durationMs'] : null, ranOn: str(s['ranOn']), failed: len(s['failed']), flaky: len(s['flaky']), unrecorded: len(s['unrecorded']), reason: str(s['reason']) };
       const at = r.rawId === '' ? -1 : out.findIndex((o) => o.rawId === r.rawId);
       if (at >= 0) out[at] = r; else out.push(r);
     } catch { /* skip */ }
@@ -67,7 +69,8 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
     state: r.state,
     startedAt: r.startedAt,
     finishedAt: r.finishedAt,
-    durationSec: Number.isFinite(t(r.finishedAt)) ? Math.max(0, Math.round((t(r.finishedAt) - t(r.startedAt)) / 1000)) : null,
+    durationSec: r.durationMs !== null ? Math.round(r.durationMs / 1000) : Number.isFinite(t(r.finishedAt)) ? Math.max(0, Math.round((t(r.finishedAt) - t(r.startedAt)) / 1000)) : null,
+    durationRecorded: r.durationMs !== null,
     failed: r.failed,
     flaky: r.flaky,
     unrecorded: r.unrecorded,
@@ -94,11 +97,16 @@ export const localStamp = (iso: string): string => {
   if (!Number.isFinite(d.getTime())) return '-';
   return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
-const dur = (s: number | null): string => (s === null ? '-' : `${String(Math.floor(s / 60))}m${pad(s % 60)}s`);
+/** h:mm; a `~` prefix marks the fallback (collect time minus start), which is not the run time. */
+const dur = (s: number | null, recorded: boolean): string => {
+  if (s === null) return '-';
+  const m = Math.floor(s / 60);
+  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad(m % 60)}`;
+};
 
 export function tableText(rep: E2eReport): string {
   const head = ['#', 'commit', 'started', 'completed', 'duration', 'state', 'failed', 'flaky', 'unrec', 'machine', 'behind', 'pc green'];
-  const body = rep.runs.map((g, i) => [String(i + 1), `${g.sha === '' ? '?' : g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`.trimEnd(), localStamp(g.startedAt), localStamp(g.finishedAt), dur(g.durationSec), g.state, String(g.failed), String(g.flaky), String(g.unrecorded), g.machine, g.behind === null ? '?' : String(g.behind), g.pcGreen ? 'yes' : '']);
+  const body = rep.runs.map((g, i) => [String(i + 1), `${g.sha === '' ? '?' : g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`.trimEnd(), localStamp(g.startedAt), localStamp(g.finishedAt), dur(g.durationSec, g.durationRecorded), g.state, String(g.failed), String(g.flaky), String(g.unrecorded), g.machine, g.behind === null ? '?' : String(g.behind), g.pcGreen ? 'yes' : '']);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
   const foot = [
