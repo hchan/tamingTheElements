@@ -92,7 +92,7 @@ export function detectLastRunMs(dir: string): number | undefined {
   return runs.length > 0 ? Math.max(...runs) : undefined;
 }
 
-function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[]): SloFacts {
+function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number): SloFacts {
   const folded = foldRuns(readRuns(dir));
   const fromRuns = folded.flatMap((r) =>
     r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
@@ -110,7 +110,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   const dx = diagnoseExit(repo, argv);
   return {
     nowMs: now.getTime(),
-    localOffsetMin: osOffsetMin(osLocalMinutes(), now),
+    localOffsetMin: osOffsetMin(osMinutes, now),
     mainLog: mainLog ?? [],
     verdicts,
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
@@ -125,14 +125,15 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
   };
 }
 
-export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date()): number {
+/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock. */
+export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes()): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
   const acks = readJson<Record<string, Ack>>(join(dir, ACKS_FILE)) ?? {};
   const table = loadTable();
   const drill = argv.includes('--drill');
   const bad: string[] = [];
-  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad), table);
+  const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes), table);
   for (const file of bad) raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file} unreadable`, next: `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
 
   const a = argv.indexOf('--ack');

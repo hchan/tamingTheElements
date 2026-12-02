@@ -163,7 +163,7 @@
     "tour.spec.ts": { "sec": 32, "tests": 5, "srcTests": 5 },
     "training-clip.spec.ts": { "sec": 10, "tests": 1, "srcTests": 1 },
     "training-live.spec.ts": { "sec": 8, "tests": 1, "srcTests": 2 },
-    "training-panel.spec.ts": { "sec": 6, "tests": 1, "srcTests": 2 },
+    "training-panel.spec.ts": { "sec": 6, "tests": 1, "srcTests": 3 },
     "trap-art.spec.ts": { "sec": 95, "tests": 7, "srcTests": 3 },
     "tutorial-hero-drill.spec.ts": { "sec": 40, "tests": 4, "srcTests": 4 },
     "tutorial.spec.ts": { "sec": 31, "tests": 4, "srcTests": 6 },
