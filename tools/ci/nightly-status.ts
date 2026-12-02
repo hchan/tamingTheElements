@@ -292,18 +292,24 @@ export function prevTotalFromHistory(lines: readonly string[], tier: NightlyTier
   return undefined;
 }
 
-/** `N h old` from finishedAt (startedAt while unfinished); `age unknown` when unparseable. */
+/** `N h old` for an ISO time; `age unknown` when unparseable, `age unknown (timestamp in the future)` on clock skew (never reads as fresh). */
+export function ageOf(iso: string, nowMs: number): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return 'age unknown';
+  if (t > nowMs) return 'age unknown (timestamp in the future)';
+  return `${String(Math.round((nowMs - t) / 3600_000))} h old`;
+}
+
+/** Age of a status: from finishedAt (startedAt while unfinished). */
 export function ageText(s: NightlyStatus, nowMs: number): string {
-  const t = Date.parse(s.finishedAt || s.startedAt);
-  return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+  return ageOf(s.finishedAt || s.startedAt, nowMs);
 }
 
 /** One line telling a stale red from a live one; undefined when the sha is main HEAD (ahead 0). `ahead` undefined = unknown. */
 export function staleRedNote(sha: string, finishedAt: string, ahead: number | undefined, nowMs: number): string | undefined {
   if (ahead === 0) return undefined;
   const short = sha.slice(0, 7);
-  const t = Date.parse(finishedAt);
-  const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+  const age = ageOf(finishedAt, nowMs);
   const n = ahead === undefined ? '?' : String(ahead);
   return `  ${short} is ${age}, main is ${n} commit${ahead === 1 ? '' : 's'} ahead; ${short} is not main HEAD: rerun the failing files before treating this as live`;
 }
