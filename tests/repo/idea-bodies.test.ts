@@ -6,21 +6,6 @@ const DONE = join(__dirname, '..', '..', 'ideas', 'done');
 
 /** Done ideas that still hold a bare TODO line. This list may only shrink: fill the file, then delete its entry. */
 const ALLOWLIST: readonly string[] = [
-  'bake-rig-test-sleeps.md',
-  'builder-no-leftover-waits.md',
-  'builder-no-stash-revert-recipe.md',
-  'coord-tick-starved-pool.md',
-  'detect-tick-inbox.md',
-  'e2e-durations-refresh.md',
-  'e2e-route-tests-tested-sha-red.md',
-  'file-token-ideas-1201.md',
-  'fix-red-pool-target-pins.md',
-  'gate-fast-poll-env-lenient.md',
-  'gate-continue-after-first-failure.md',
-  'gate-fast-always-pin-tests.md',
-  'known-red-titles-exist.md',
-  'idea-scaffold-local-date.md',
-  'idle-look-proto-key.md',
   'lobby-panel-embedded-wrap.md',
   'mq-add-wait-min-bounds.md',
   'nightly-fix-loop-always-writes-status.md',

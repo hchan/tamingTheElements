@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+The bake-rig repo tests were suspected of slow fixed sleeps (efficiency-2026-11-22 item 11).
 
 ## Proposed fix
 
-TODO
+No code change: the finding is recorded in ideas/brainstorm/efficiency-2026-11-22.md and a follow-up was filed as ideas/brainstorm/bake-rig-check-cache.md. The tests contain no sleeps; the cost is the real bake of the shipped rig.
 
 ## Test
 
-TODO
+None added; the merge is a measurement and docs record (b6882ad67).
