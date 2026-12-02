@@ -43,7 +43,7 @@ for (const [element, hero, stage] of CASES) {
     if (element === 'earth') {
       // Telegraph readability on the sand floor: lay a trap as trap-art.spec.ts does, then shoot it arming and armed.
       type Laid = readonly { kind: number; label: string }[] | undefined;
-      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, 1700, 360, 4); })()`);
+      await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 700, 360, 0); a.place(f.id, 1700, 360, 4); a.step(120, [0, 0]); })()`); // let the super and its lockout end first
       await page.getByRole('button', { name: 'Got it' }).click({ timeout: 1000 }).catch(() => undefined);
       await page.keyboard.down('KeyZ');
       await page.evaluate('window.__TTE__.arena.stepLive(1)');
