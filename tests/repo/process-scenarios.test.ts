@@ -115,7 +115,9 @@ describe('(c) first red freezes', () => {
   });
   it('isFrozen reads the status file freeze flag', () => {
     expect(isFrozen('/g', () => JSON.stringify({ freeze: { on: true } }))).toBe(true);
-    expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(false);
+    // A missing file is not frozen; an unreadable one fails closed (2c4b58d28).
+    expect(isFrozen('/g', () => { throw Object.assign(new Error('missing'), { code: 'ENOENT' }); })).toBe(false);
+    expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(true);
   });
   it('only --fix merges land under a freeze: a non-fix merge is refused with its own rc', () => {
     expect(freezeRefusal({ frozen: true, fix: false })).toContain('only --fix merges land');
