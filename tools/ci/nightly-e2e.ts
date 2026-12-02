@@ -104,7 +104,8 @@ export function tierSpecs(tier: NightlyTier): string[] | undefined {
   return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
 }
 
-export function submit(d: Deps, tier: NightlyTier = 'full'): number {
+export function submit(d0: Deps, tier: NightlyTier = 'full'): number {
+  const d = tier === 'rest' ? restDeps(d0) : d0; // a rest run never touches the nightly status or starts its watcher
   for (const k of BLOCKING_ENV) {
     if (d.env[k]) {
       d.err(`nightly: refusing to run with ${k} set (the nightly is PC only)\n`);
@@ -164,6 +165,11 @@ export function submit(d: Deps, tier: NightlyTier = 'full'): number {
  * (cap and 02:00 stop in nightly-precheck-retry.ts). One log line per decision. Never throws.
  */
 export function submitRetry(d: Deps, tier?: NightlyTier): number {
+  if (tier === 'rest') return submitRetryOn(restDeps(d), tier);
+  return submitRetryOn(d, tier);
+}
+
+function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
   const st = readRetryState(d.statusDir);
   const same = st && prev && st.failedSha === prev.sha;
