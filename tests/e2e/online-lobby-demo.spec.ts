@@ -31,6 +31,15 @@ test('lobbyDemo shows the share code only for my own private game', async ({ pag
   await expect(page.locator('#lobbyCode')).toBeHidden();
   await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=private#online');
   await expect(page.locator('#lobbyCode')).toHaveText('Game code: ABC 234');
+  // The code line is left-aligned like the status line and Cancel button, not centred.
+  const left = async (sel: string): Promise<number> => {
+    const box = await page.locator(sel).boundingBox();
+    if (!box) throw new Error(`no box for ${sel}`);
+    return box.x;
+  };
+  const codeLeft = await left('#lobbyCode');
+  expect(Math.abs(codeLeft - (await left('#lobbyMine')))).toBeLessThanOrEqual(2);
+  expect(Math.abs(codeLeft - (await left('#lobbyCancel')))).toBeLessThanOrEqual(2);
   mkdirSync(SHOT_DIR, { recursive: true });
   await page.locator('#lobby').screenshot({ path: `${SHOT_DIR}/lobby-private-code.png` });
 });
