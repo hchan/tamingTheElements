@@ -51,19 +51,13 @@ describe('syncSrcTests', () => {
     expect(() => syncSrcTests(bad, buildTestsIn(root))).toThrow();
   });
 
+  // Not a silent skip: the specs to run come from the disk listing, never from the durations file.
+  // Guards: tools/ci/e2e-nightly-set.ts:98 (loadInputs lists tests/e2e), :87 (restFiles) and :44 (secOf falls back to
+  // DEFAULT_SPEC_SEC); tools/ci/touched-specs.ts:118 (costOf estimates unknown specs); tests/repo/touched-specs.test.ts:255
+  // (a gone spec in the file, or more than 10 missing ones, fails the repo test). So --sync-src only re-stamps srcTests.
   it('characterisation: a removed spec stays with srcTests 0, a new spec on disk is not added', () => {
     const out = syncSrcTests(base(), buildTestsIn(root));
     expect(out.specs['gone.spec.ts']?.srcTests).toBe(0);
     expect(out.specs['new.spec.ts']).toBeUndefined();
-  });
-
-  // KNOWN-BUG:e2e-durations-sync-src-drops-and-adds
-  it.fails('adds new specs found on disk', () => {
-    expect(syncSrcTests(base(), buildTestsIn(root)).specs['new.spec.ts']).toBeDefined();
-  });
-
-  // KNOWN-BUG:e2e-durations-sync-src-drops-and-adds
-  it.fails('drops specs removed from disk', () => {
-    expect(syncSrcTests(base(), buildTestsIn(root)).specs['gone.spec.ts']).toBeUndefined();
   });
 });
