@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 source: coordinator 0815
 sim: no
