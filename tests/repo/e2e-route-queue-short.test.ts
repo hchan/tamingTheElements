@@ -72,7 +72,7 @@ describe('queue short lane (TTE_E2E_VIA_QUEUE=short)', () => {
     expect(q.submits).toHaveLength(1);
     expect(q.submits[0]).toMatch(/^cpu-short:/);
     expect(io.macRuns).toEqual([]);
-    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0/);
+    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0/);
   });
 
   it('busy past the limit: cancels only our job and falls back to the Mac', async () => {
