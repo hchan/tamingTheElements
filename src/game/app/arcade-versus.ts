@@ -61,7 +61,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
   p.append(el('span', undefined, controlsHint('Player 1', getBindings(), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', P2_BINDINGS, true)));
   p.id = 'arcadeKeysHint';
   p.style.cssText =
-    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(14,12,32,.92);z-index:4;font-size:14px;line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
+    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
   // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
   // run out and fades `fadeMs` later. The event name is a literal (as in round-view.ts) to keep first-run-hint out of this chunk.
   p.style.visibility = 'hidden';
