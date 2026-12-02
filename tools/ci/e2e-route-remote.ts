@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { statfsSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
 import { PcError, type JobStatus, type Remote } from './pc-remote';
@@ -36,6 +36,8 @@ const freeBytesOf = (dir: string): number | undefined => {
 const FLAKE_SUMMARY = '.scratch/pc-flake-summary.json';
 /** Where specs write screenshots on the PC when the caller set SHOT_DIR; fetched into out/fetch and copied to the local SHOT_DIR. */
 export const PC_SHOT_DIR = '.scratch/pc-shots';
+/** Per-job shot dir on the PC: PC_SHOT_DIR accumulates across runs, so each job writes and fetches only its own subdir. */
+export const pcShotDir = (id: string): string => `${PC_SHOT_DIR}/${id}`;
 
 const TROUBLE = /EXITED|unresponsive|gave up|port in use|parent gone/;
 /** The preview-server log lines (tools/ci/e2e-server.ts) from this run that say the server itself had trouble: at most 10. */
@@ -127,8 +129,8 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
-    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
+    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: pcShotDir(id) } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
+    fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [pcShotDir(id)] : [])],
     preflight: true,
     direct: !flake,
   };
@@ -136,10 +138,10 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
   return spec;
 }
 
-/** Copy screenshots the job saved (fetched under fetch/<PC_SHOT_DIR>) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
+/** Copy screenshots THIS job saved (fetched under fetch/<PC_SHOT_DIR>/<job id>; the job dir's name is the id) into the caller's SHOT_DIR, relative to the worktree. Returns the count. */
 export function copyShots(dir: string, env: Env): number {
   const want = env['SHOT_DIR']?.trim();
-  const src = join(dir, 'fetch', PC_SHOT_DIR);
+  const src = join(dir, 'fetch', pcShotDir(basename(dir)));
   if (!want || !existsSync(src)) return 0;
   const dest = resolve(resolve(dir, '..', '..', '..'), want);
   mkdirSync(dest, { recursive: true });
@@ -190,7 +192,8 @@ function report(id: string, sha: string | undefined, lane: LaneName, workers: nu
     }
   } else w(`PC e2e ${id} ${sha.slice(0, 7)} ${lane} x${String(workers)}: no results.json (state ${st.state}, rc ${String(st.rc)})\n`);
   const shots = copyShots(dir, env);
-  if (shots > 0) w(`screenshots: ${String(shots)} copied to ${env['SHOT_DIR'] ?? ''}\n`);
+  if (shots > 0) w(`shots: ${String(shots)} copied from job ${id} to ${env['SHOT_DIR'] ?? ''}\n`);
+  else if (env['SHOT_DIR']?.trim()) w(`WARN: SHOT_DIR is set but job ${id} saved no screenshots (shots: 0 copied from job ${id})\n`);
   const named = writeNamedShots(dir);
   if (named.length > 0) w(`named screenshots: ${String(named.length)} in .scratch/remote-e2e/${id}/shots-named/\n`);
   const rp = join(dir, 'report.md');
