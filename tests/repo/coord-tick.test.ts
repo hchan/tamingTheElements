@@ -104,7 +104,19 @@ describe('coord:tick finished-agent branches', () => {
       row('feature-x'),
       row('worktree-agent-f', { clean: false }),
     ]);
-    expect(lines).toEqual(['nothing to merge: worktree-agent-a, worktree-agent-b', 'ready to merge: worktree-agent-c (2 ahead)']);
+    expect(lines).toEqual([
+      'nothing to merge: worktree-agent-a, worktree-agent-b',
+      'ready to merge: worktree-agent-c (2 ahead)',
+      'needs look: worktree-agent-d (1 ahead, no builder-result.txt)',
+      'needs look: worktree-agent-f (dirty)',
+    ]);
+  });
+  it('lists dirty and unreported worktrees as needs look, with both reasons and a cap', () => {
+    expect(agentBranchLines([row('worktree-agent-g', { clean: false, ahead: 3 })])).toEqual(['needs look: worktree-agent-g (dirty, 3 ahead, no builder-result.txt)']);
+    const dirty = Array.from({ length: 6 }, (_, i) => row(`worktree-agent-${String(i)}`, { clean: false }));
+    const lines = agentBranchLines(dirty);
+    expect(lines).toHaveLength(5);
+    expect(lines[4]).toBe('needs look: +2 more');
   });
   it('truncates long lists and prints nothing when empty', () => {
     const many = Array.from({ length: 7 }, (_, i) => row(`worktree-agent-${String(i)}`));

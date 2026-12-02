@@ -18,14 +18,23 @@ export const BRANCH_LIST_MAX = 4;
 const list = (items: string[]): string =>
   items.length <= BRANCH_LIST_MAX ? items.join(', ') : `${items.slice(0, BRANCH_LIST_MAX).join(', ')}, +${String(items.length - BRANCH_LIST_MAX)} more`;
 
-/** At most two lines: `nothing to merge: a, b` and `ready to merge: a (2 ahead), b (1 ahead)`; empty when neither applies. */
+/** Why a worktree needs a human look: dirty, or commits ahead of main with no builder result; empty when neither. */
+export function needsLookReason(b: AgentBranch): string {
+  const why = [...(!b.clean ? ['dirty'] : []), ...(b.ahead > 0 && !b.hasResult ? [`${String(b.ahead)} ahead, no builder-result.txt`] : [])];
+  return why.join(', ');
+}
+
+/** `nothing to merge: a, b`, `ready to merge: a (2 ahead)`, then one `needs look: <branch> (<reason>)` line per dirty or unreported worktree (first BRANCH_LIST_MAX, then a +N more line). */
 export function agentBranchLines(rows: AgentBranch[]): string[] {
   const agents = rows.filter((b) => b.branch.startsWith('worktree-agent-') && b.worktreeExists);
   const nothing = agents.filter((b) => b.clean && b.ahead === 0).map((b) => b.branch);
   const ready = agents.filter((b) => b.ahead > 0 && b.hasResult).map((b) => `${b.branch} (${String(b.ahead)} ahead)`);
+  const look = agents.filter((b) => needsLookReason(b) !== '').map((b) => `needs look: ${b.branch} (${needsLookReason(b)})`);
+  const lookLines = look.length <= BRANCH_LIST_MAX ? look : [...look.slice(0, BRANCH_LIST_MAX), `needs look: +${String(look.length - BRANCH_LIST_MAX)} more`];
   return [
     ...(nothing.length > 0 ? [`nothing to merge: ${list(nothing)}`] : []),
     ...(ready.length > 0 ? [`ready to merge: ${list(ready)}`] : []),
+    ...lookLines,
   ];
 }
 
