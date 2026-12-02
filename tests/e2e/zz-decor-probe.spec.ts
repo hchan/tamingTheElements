@@ -15,7 +15,7 @@ test('decor probe', async ({ page }, info) => {
     const out = [];
     for (const o of s.children.list) {
       if (o.depth > -0.5) continue;
-      out.push([o.type, o.texture && o.texture.key, o.frame && o.frame.name, +o.depth.toFixed(4), o.visible, +o.alpha.toFixed(3), o.x, o.y, o.width, o.height, o.displayWidth, o.displayHeight, o.blendMode, o.lighting, !!o.mask].join(' | '));
+      out.push([o.type, o.texture && o.texture.key, o.frame && o.frame.name, o.depth, o.visible, o.alpha, o.x, o.y, o.width, o.height, o.displayWidth, o.displayHeight, o.blendMode, o.lighting, !!o.mask].join(' | '));
     }
     const c = s.cameras.main;
     return JSON.stringify({ n: s.children.list.length, cams: s.cameras.cameras.length, zoom: c.zoom, scroll: [c.scrollX, c.scrollY], lights: s.lights && s.lights.active }) + '\\n' + out.join('\\n');
