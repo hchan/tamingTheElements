@@ -19,7 +19,7 @@
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
@@ -76,16 +76,30 @@ export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boole
 const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
 const claimsDir = (root: string): string => join(root, 'claims');
 
+const warnedCorrupt = new Set<string>();
+/** A corrupt claim file counts as HELD (safe direction): key from the file name when it names a shared file or `sim`, since from the file mtime. */
+function corruptClaim(file: string, mtimeMs: number): Claim & { key: string } {
+  const base = file.replace(/\.json$/, '');
+  const key = [...SHARED_FILES, 'sim'].find((k) => claimName(k) === base) ?? base;
+  return { key, slug: `corrupt:${base}`, worktree: '', since: mtimeMs };
+}
+
 export function readClaims(root: string, now: number): Map<string, Claim> {
   const out = new Map<string, Claim>();
   const dir = claimsDir(root);
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir)) {
+    let c: (Claim & { key: string }) | undefined;
     try {
-      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim & { key: string };
-      if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
-      else rmSync(join(dir, f), { force: true });
-    } catch { /* unreadable claim: ignore */ }
+      const parsed = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<Claim>;
+      if (typeof parsed.key === 'string' && typeof parsed.slug === 'string' && Number.isFinite(parsed.since)) c = parsed as Claim & { key: string };
+    } catch { /* corrupt: handled below */ }
+    if (!c) {
+      if (!warnedCorrupt.has(f)) { warnedCorrupt.add(f); console.error(`pool-check: corrupt claim file ${f} in ${dir}; treating it as held`); }
+      c = corruptClaim(f, statSync(join(dir, f)).mtimeMs);
+    }
+    if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
+    else rmSync(join(dir, f), { force: true });
   }
   return out;
 }
