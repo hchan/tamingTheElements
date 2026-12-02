@@ -64,6 +64,17 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     for (const e of made) expect(e['setPosition']).toHaveBeenLastCalledWith(900, 0);
   });
 
+  it('resizes the spawn band when the camera zoom changes the visible width', () => {
+    const { scene, made } = fakeScene();
+    const wp = createWeatherParticles(scene);
+    wp.set(1, false, 1920, { scrollX: 700, viewW: 640 });
+    wp.setWindow({ scrollX: 700, viewW: 1280 });
+    const wide = made.map((e) => e['particleX'] as unknown as { min: number; max: number });
+    for (const b of wide) expect(b.max - b.min).toBeGreaterThan(0);
+    wp.setWindow({ scrollX: 700, viewW: 640 });
+    made.forEach((e, i) => { expect((e['particleX'] as unknown as { max: number }).max).toBeLessThan((wide[i] as { max: number }).max); });
+  });
+
   it('makes nothing with reduced motion, and fade and freeze reach every emitter', () => {
     const { scene, made } = fakeScene();
     const wp = createWeatherParticles(scene);

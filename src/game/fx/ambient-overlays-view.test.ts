@@ -35,6 +35,8 @@ class Emitter {
 
 interface FakeEmitter {
   depth: number;
+  x: number;
+  particleX?: { min: number; max: number };
   started: boolean;
   paused: boolean;
   destroyed: boolean;
@@ -45,7 +47,8 @@ interface FakeWash {
   destroyed: boolean;
 }
 
-function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmitter[]; washes: FakeWash[]; loop: { delta: number } } {
+function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmitter[]; washes: FakeWash[]; loop: { delta: number }; view: { x: number; width: number } } {
+  const worldView = { x: 0, width: 1920 };
   const events = new Emitter();
   const emitters: FakeEmitter[] = [];
   const washes: FakeWash[] = [];
@@ -53,15 +56,18 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmit
   const scene = {
     events,
     game: { loop },
+    cameras: { main: { worldView } },
     textures: { exists: () => true },
     add: {
       particles: () => {
         const e: FakeEmitter & Record<string, unknown> = {
           depth: 0,
+          x: -1,
           started: false,
           paused: false,
           destroyed: false,
           setDepth(d: number) { e.depth = d; return e; },
+          setPosition(x: number) { e.x = x; return e; },
           start() { e.started = true; return e; },
           pause() { e.paused = true; return e; },
           resume() { e.paused = false; return e; },
@@ -87,7 +93,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; emitters: FakeEmit
       },
     },
   };
-  return { scene: scene as unknown as Phaser.Scene, events, emitters, washes, loop };
+  return { scene: scene as unknown as Phaser.Scene, events, emitters, washes, loop, view: worldView };
 }
 
 const viewAt = (tick: number): RenderView => ({ tick }) as unknown as RenderView;
@@ -97,6 +103,25 @@ function strikingSeed(): number {
   while (strikeTick(seed, 0) < 0) seed++;
   return seed;
 }
+
+describe('ambient overlays follow the camera', () => {
+  it('spawns at the camera scroll and re-aims the band on pan and zoom', () => {
+    const { scene, events, emitters, view } = fakeScene();
+    view.x = 600;
+    view.width = 640;
+    mountAmbientOverlays(scene, viewAt(0), 1, () => false);
+    setAmbientOverlay(scene, 'rain');
+    expect(emitters.length).toBeGreaterThan(0);
+    for (const e of emitters) expect(e.x).toBe(600);
+    view.x = 800;
+    events.emit('postupdate');
+    for (const e of emitters) expect(e.x).toBe(800);
+    const narrow = emitters.map((e) => e.particleX);
+    view.width = 1280;
+    events.emit('postupdate');
+    emitters.forEach((e, i) => { expect(e.particleX).not.toEqual(narrow[i]); });
+  });
+});
 
 describe('ambient overlays view handle', () => {
   it('has no handle before the view mounts', () => {
