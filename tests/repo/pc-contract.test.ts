@@ -40,7 +40,7 @@ const sink = (): { write(c: Buffer | string): void; text(): string } => {
 };
 const quiet = { err: sink(), caffeinate: false, backoffMs: 20 };
 
-function jobDir(id: string): string {
+function jobDir(id: string, recordSha = true): string {
   const spec: JobSpec = { id, lane: 'short', source: { sha: 'a'.repeat(40) }, command: ['true'], env: {}, fetch: [], preflight: false };
   const { jobSh, startSh } = renderJob(spec);
   const cut = jobSh.indexOf('# 1. Queue');
@@ -53,7 +53,7 @@ function jobDir(id: string): string {
   expect(prologue).not.toMatch(/kill -TERM -- "-\$PGID"/);
   const dir = join(root, `src-${id}`);
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, 'job.sh'), `${prologue}\necho hello-log\nexit 0\n`);
+  writeFileSync(join(dir, 'job.sh'), `${prologue}\n${recordSha ? `TESTED_SHA=${'a'.repeat(40)}; SHA_REASON=""\n` : ''}echo hello-log\nexit 0\n`);
   writeFileSync(join(dir, 'start.sh'), startSh.replace('setsid -f bash job.sh', 'set -m; bash job.sh').replace('< /dev/null', '< /dev/null &'));
   writeFileSync(join(dir, 'meta.json'), '{}');
   return dir;
@@ -108,6 +108,13 @@ describe('pc-job / pc-remote contract', () => {
     await fetchResults(remote, 'ct-1', dest);
     expect(readFileSync(join(dest, 'output.log'), 'utf8')).toContain('hello-log');
     expect(existsSync(join(dest, 'test-results'))).toBe(true);
+  });
+
+  it('a job that exits 0 without a recorded tested sha ends rc 98, never an anonymous green', async () => {
+    const dir = jobDir('ct-3', false);
+    expect(await submit(remote, 'ct-3', dir)).toEqual({ detached: true });
+    const st = await follow(remote, 'ct-3', sink(), quiet);
+    expect(st).toMatchObject({ state: 'done', rc: 98, result: 'error' });
   });
 
   it('foreground (young WSL): the streamed log is also written to out/output.log and fetched', async () => {
