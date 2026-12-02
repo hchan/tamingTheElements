@@ -710,6 +710,13 @@ class RawJobs(Base):
         self.assertEqual(self.run_raw(), 143)
         self.assertEqual(self.meta()["state"], "cancelled")
 
+    def test_sigterm_without_cancel_records_a_named_reason(self):
+        self.raw(script='kill -TERM $PPID\nsleep 5\n')
+        self.run_raw()
+        m = self.meta()
+        self.assertIn("killed: SIGTERM to run-raw", m["reason"])
+        self.assertIn("no cancel requested", m["reason"])
+
     def test_cancelling_while_running_ends_cancelled(self):
         self.raw(script='python3 - <<EOF\nimport json,os\np=os.path.join(os.environ["TTE_JOBS_HOME"],"jobs","raw-j1","meta.json")\nm=json.load(open(p));m["state"]="cancelling";json.dump(m,open(p,"w"))\nEOF\nexit 3\n')
         self.run_raw()

@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { diedBeforeReport, printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
+import { diedBeforeReport, namedKill,printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
 import { briefLine, describeStatus, finishStatus, parseResults, pendingStatus, validateStatus, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 import { morningReport } from '../../tools/ci/nightly-fix-logic-report';
 import { redact } from '../../tools/ci/redact';
@@ -63,6 +63,16 @@ describe('e2e failure detail wiring', () => {
       expect(t).toContain('Killed');
       expect(t).not.toContain('line 12');
       expect(t).not.toContain('10.1.2.3');
+    });
+
+    it('names who killed a PC job from its "job end" line (rc 143 with ample PC RAM is an outside SIGTERM, not RAM)', () => {
+      const end = (rc: number, mb: number): string => `x\njob end rc=${String(rc)} after 7757s MemAvailable=${String(mb)}MB disk_free=612GB`;
+      const t = diedBeforeReport({ exit: 93, logText: end(143, 21967), freeRamMb: 425, scrub: redact }).join('\n');
+      expect(t).toContain('killed: SIGTERM from outside the job after 7757s, PC MemAvailable 21967 MB');
+      expect(namedKill(end(143, 425))).toBe('killed: SIGTERM after 7757s with ram floor 425MB<4096MB on the PC');
+      expect(namedKill(end(124, 9000))).toContain('killed: wall-clock cap');
+      expect(namedKill(end(93, 500))).toContain('killed: ram sampler');
+      expect(namedKill('no end line')).toBeUndefined();
     });
 
     it('printFailureSummary prints it on a red exit with no report', () => {

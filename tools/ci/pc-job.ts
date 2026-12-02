@@ -45,7 +45,7 @@ export interface Lane {
 export const LANES: Record<LaneName, Lane> = {
   short: { clone: 'lanes/short/tamingTheElements', lock: 'locks/short.lock', port: 7970, tmp: 'tmp/short', workers: 1, waitSec: 45 * 60, hardSec: 40 * 60 },
   unit: { clone: 'lanes/unit/tamingTheElements', lock: 'locks/unit.lock', port: 7980, tmp: 'tmp/unit', workers: 1, waitSec: 10 * 60, hardSec: 25 * 60 },
-  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: 1, waitSec: 3 * 3600, hardSec: 4 * 3600 },
+  full: { clone: 'tamingTheElements', lock: 'locks/full.lock', port: 7960, tmp: 'tmp/full', workers: 1, waitSec: 3 * 3600, hardSec: 7 * 3600 },
 };
 
 /** 'e2e' (default): the command runs under browser-slot with the Playwright env. 'gate': the unit-lane gate, no browser. */
