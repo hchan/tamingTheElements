@@ -67,9 +67,10 @@ describe('pool target follows cpu-slot capacity', () => {
     expect(poolTarget(0)).toBe(20);
   });
   it('--target prints it from TTE_CPU_SLOTS (default 2 -> 7)', () => {
+    const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'TTE_POOL_TARGET'));
     const run = (slots?: string): string => spawnSync(resolve(import.meta.dirname, '../../node_modules/.bin/tsx'), ['tools/ci/pool-queue-depth.ts', '--target'], {
       cwd: resolve(import.meta.dirname, '../..'), encoding: 'utf8',
-      env: { ...process.env, TTE_CPU_SLOTS: slots ?? '' },
+      env: { ...base, TTE_CPU_SLOTS: slots ?? '', TTE_POOL_TARGET_FILE: join(tmp(), 'absent.target') },
     }).stdout.trim();
     expect(run()).toBe('7');
     expect(run('3')).toBe('8');
