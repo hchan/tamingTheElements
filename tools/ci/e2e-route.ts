@@ -11,7 +11,7 @@
  * a remote is configured unless TTE_ALLOW_MAC_E2E=1. Env: TTE_MAC_LOAD_MAX (14), TTE_MAC_LOAD_WAIT_SEC (900), TTE_PC_BUSY_WAIT_SEC
  * (600), TTE_E2E_RETRY_89_SEC (300, extra wait-and-retry before exit 89; 0 = off), TTE_PC_WAIT_SEC (0: a down PC is exit 94 at once; N waits up to N s), TTE_PC_PROBE_TTL_SEC (60). Router flags are exact tokens: --pc --local --smoke --full
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
- * --pc-status --pc-fallback <p> --pc-only. `--pc-only` or TTE_E2E_PC_ONLY=1 never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
+ * --pc-status --pc-fallback <p> --pc-only. PC only is the default (owner 2026-12-01; `--pc-only` or TTE_E2E_PC_ONLY=1 say it explicitly; only TTE_ALLOW_MAC_E2E=1 lifts it): never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
  * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane) -> exit N` or `e2e ran on: Mac (fallback: <reason>) -> exit N`.
@@ -192,7 +192,9 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   const tests = p.lane === 'full' || p.full ? undefined : testsOf(p, count);
   const lane = pickLane(p, count);
   info.lane = lane;
-  const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach;
+  // owner 2026-12-01: PC only by default for every lane; only the coordinator's TTE_ALLOW_MAC_E2E=1 lifts it.
+  const pcOnly = p.pcOnly === true || env['TTE_E2E_PC_ONLY'] === '1' || env['TTE_ALLOW_MAC_E2E'] !== '1';
+  const macFallback = policy === 'mac' && p.mode !== 'pc' && !p.detach && !pcOnly;
   let queueBusy = false;
   // The short lane needs a queue client (the real main builds one by default); without it the direct path runs as before.
   if (viaQueue(env, lane) && (lane === 'full' || d.queue)) {
@@ -201,7 +203,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     if (r === 'busy') queueBusy = true;
     else if (r !== 'direct') return r;
   }
-  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly: p.pcOnly === true || env['TTE_E2E_PC_ONLY'] === '1' };
+  const ask: Ask = { kind: p.kind, tests, lane, laneForced: forced, pc: p.mode === 'pc', detach: p.detach, policy, allowMac: env['TTE_ALLOW_MAC_E2E'] === '1', pcOnly };
   const macOk = policy === 'mac' && macEligible(ask, limits);
   const h: History = { pcAttempts: 0, macAttempts: 0 };
   let waited = queueBusy ? limits.pcBusyWaitSec : 0;

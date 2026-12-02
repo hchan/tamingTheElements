@@ -2,7 +2,7 @@
   "comment": "Where each heavy job runs. Placement policy: pc-first-fallback plan; validated by tests/repo/offload-routes.test.ts. Never put a host, IP, user or key here.",
   "placements": ["pc", "pc-first", "mac", "measure"],
   "routes": [
-    { "job": "e2e:short", "placement": "pc-first", "fallback": "mac", "note": "<= 150 tests; queue-first: submitted as a raw job to the cpu-short lane (identical runs dedupe by key), TTE_E2E_VIA_QUEUE=0 keeps the direct path; Mac fallback via browser slot and load guard" },
+    { "job": "e2e:short", "placement": "pc", "note": "<= 150 tests; PC only (owner 2026-12-01), no Mac fallback: waits for the PC or exits 94; queue-first: submitted as a raw job to the cpu-short lane (identical runs dedupe by key), TTE_E2E_VIA_QUEUE=0 keeps the direct path; only the coordinator's TTE_ALLOW_MAC_E2E=1 lifts it" },
     { "job": "e2e:full", "placement": "pc", "note": "PC only; via the gpu-queue cpu-full lane by default, TTE_E2E_VIA_QUEUE=0 keeps the direct lock path (see docs/TESTING.md)" },
     { "job": "e2e:flake", "placement": "pc", "note": "PC only" },
     { "job": "flake:hunt", "placement": "pc", "note": "PC only; slice from tools/ci/flake-ledger.json, runs through e2e:flake; refuses CI and the Mac" },

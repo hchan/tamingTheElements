@@ -23,8 +23,9 @@ describe('offload-routes.json', () => {
   });
   it('keeps long browser jobs PC only', () => {
     const by = new Map(data.routes.map((r) => [r.job, r]));
-    for (const j of ['e2e:full', 'e2e:flake', 'gate:long']) expect(by.get(j)?.placement).toBe('pc');
-    expect(by.get('e2e:short')?.placement).toBe('pc-first');
+    for (const j of ['e2e:full', 'e2e:flake', 'gate:long', 'e2e:short']) expect(by.get(j)?.placement).toBe('pc');
+    expect(by.get('e2e:short')?.placement).toBe('pc');
+    expect(by.get('e2e:short')?.fallback).toBeUndefined();
     expect(by.get('gate:push')?.placement).toBe('pc-first');
   });
   it('keeps the plan routing for GPU and Mac jobs', () => {
