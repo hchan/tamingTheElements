@@ -331,6 +331,7 @@ export function buildTestsIn(root = '.'): (spec: string) => number {
 }
 
 const git = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+const gitRaw = (args: string[]): string => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
 const gitOk = (args: string[]): string | undefined => {
   try {
     return git(args);
@@ -344,10 +345,11 @@ export function changedFiles(base?: string): string[] {
   const branch = gitOk(['branch', '--show-current']);
   const ref = base ?? (branch === 'main' && gitOk(['rev-parse', '--verify', 'origin/main']) ? 'origin/main' : 'main');
   const mb = gitOk(['merge-base', 'HEAD', ref]) ?? ref;
+  // -z: NUL-separated and unquoted, so non-ASCII paths are not C-quoted by git.
   const lines = [
-    ...git(['diff', '--no-renames', '--name-only', `${mb}...HEAD`]).split('\n'),
-    ...git(['diff', '--no-renames', '--name-only', 'HEAD']).split('\n'),
-    ...git(['ls-files', '--others', '--exclude-standard']).split('\n'),
+    ...gitRaw(['diff', '--no-renames', '--name-only', '-z', `${mb}...HEAD`]).split('\0'),
+    ...gitRaw(['diff', '--no-renames', '--name-only', '-z', 'HEAD']).split('\0'),
+    ...gitRaw(['ls-files', '--others', '--exclude-standard', '-z']).split('\0'),
   ];
   return [...new Set(lines.filter(Boolean))].sort();
 }
