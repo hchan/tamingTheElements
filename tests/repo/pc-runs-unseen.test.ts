@@ -24,11 +24,11 @@ describe('coord:show pc runs and unseen --ack', () => {
     upsert(file, run('r1'));
     upsert(file, run('r2'));
     const none = join(common, 'none.json');
-    const before = section(showCoord(common, Date.now(), none));
+    const before = section(showCoord(common, Date.now(), none, () => '(none)'));
     expect(before).toContain('r1');
     expect(before).toContain('r2');
     expect(unseenAck(file, true, '2026-11-30T01:00:00Z')).toHaveLength(2);
-    expect(section(showCoord(common, Date.now(), none))).toBe('(none)');
+    expect(section(showCoord(common, Date.now(), none, () => '(none)'))).toBe('(none)');
     expect(unseenAck(file, true, '2026-11-30T02:00:00Z')).toHaveLength(0);
   });
   it('without ack the rows stay unseen', () => {
