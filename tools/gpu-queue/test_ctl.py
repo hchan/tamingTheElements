@@ -1101,6 +1101,12 @@ class RamPeaks(Base):
         self.assertEqual(ctl.peak_summary(ms)["unit"]["max_mb"], 500)
 
 
+class RamNoSamples(Base):
+    def test_empty_summary_says_no_samples(self):
+        rc, o, _ = self.call(["ram-summary"])
+        self.assertEqual((rc, o["lanes"], o["note"]), (0, {}, "no samples"))
+
+
 class RawAndSelftest(Base):
     def test_selftest_ok(self):
         rc, o, _ = self.call(["selftest"])

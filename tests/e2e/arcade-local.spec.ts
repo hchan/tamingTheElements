@@ -147,6 +147,11 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
     const overlaps = box.x < left + r.size * k && box.x + box.width > left && box.y < top + r.size * k && box.y + box.height > top;
     expect(overlaps, `hint ${JSON.stringify(box)} vs slot ${JSON.stringify(r)}`).toBe(false);
   }
+  // The hint keeps the desktop 14 px text floor and sits on a dark plate (versus-keys-hint-min-text).
+  const look = await page.evaluate<{ size: number; bg: string }>(`(() => { const s = getComputedStyle(document.getElementById('arcadeKeysHint')); return { size: parseFloat(s.fontSize), bg: s.backgroundColor }; })()`);
+  expect(look.size, 'hint font-size px').toBeGreaterThanOrEqual(14);
+  expect(look.bg, 'hint backing plate').not.toBe('rgba(0, 0, 0, 0)');
+  await page.screenshot({ path: test.info().outputPath('versus-keys-hint.png') });
   await expect.poll(() => page.evaluate<string>(`getComputedStyle(document.getElementById('arcadeKeysHint')).opacity`), { timeout: 15_000, message: 'the arcade keys hint fades out' }).toBe('0');
   expect(errors).toEqual([]);
 });

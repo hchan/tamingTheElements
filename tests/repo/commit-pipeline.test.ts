@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pipelineFrom, pushLine, tableText } from '../../tools/ci/commit-pipeline';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pipelineFrom, pushLine, pushLineFromFile, tableText } from '../../tools/ci/commit-pipeline';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 const A = 'a'.repeat(40);
@@ -59,5 +61,29 @@ describe('pipelineFrom', () => {
     expect(bad?.pushed).toBe(false);
     expect(bad?.line).toContain('UNREADABLE');
     expect(pushLine(JSON.stringify({ pushed: true, sha: A }), 'push')?.line).toBe('pushed');
+  });
+});
+
+describe('pushLineFromFile', () => {
+  const dir = join(process.cwd(), '.scratch', 'commit-pipeline-read-eacces-gap', 'fixtures');
+  mkdirSync(dir, { recursive: true });
+
+  it('treats only ENOENT as missing', () => {
+    expect(pushLineFromFile(join(dir, 'absent.json'), 'push')).toBeUndefined();
+  });
+
+  it('reports a non-ENOENT read error (EISDIR) as unreadable, not missing', () => {
+    const asDir = join(dir, 'is-a-dir.json');
+    mkdirSync(asDir, { recursive: true });
+    const p = pushLineFromFile(asDir, 'fix');
+    expect(p?.unreadable).toBe(true);
+    expect(p?.line).toContain('EISDIR');
+    expect(p?.line).toContain(asDir);
+  });
+
+  it('still parses a readable file', () => {
+    const f = join(dir, 'ok.json');
+    writeFileSync(f, JSON.stringify({ pushed: true, sha: A }));
+    expect(pushLineFromFile(f, 'push')?.line).toBe('pushed');
   });
 });

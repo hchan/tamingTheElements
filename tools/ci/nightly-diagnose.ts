@@ -2,7 +2,7 @@
  * `pnpm nightly:diagnose`: when the night is NOT PUSHED, print a ready-to-launch builder brief and exit 20 ("needs fix"); exit 0 when fine;
  * exit 21 when the night is NOT PUSHED but its brief was already launched (marker set), so later ticks do not relaunch it;
  * exit 22 (unavailable) when git itself failed: state unknown, treat as not run, report it, never as fine, launch no brief.
- * Exit 22 also when any status file exists but is unreadable (corrupt JSON) and the verdict would otherwise be 0, at any hour: a silent
+ * Exit 22 also when any status file exists but is unreadable (corrupt JSON, or valid JSON of the wrong shape: null, array, no boolean `pushed`, no parseable `finishedAt`) and the verdict would otherwise be 0, at any hour: a silent
  * unreadable status is a red (one `RED nightly:diagnose: status unreadable <file>: <error>` stderr line per file). 20/21 keep their code.
  * A night is pushed when ANY of its status files (fix or push) says pushed:true or has a pushedSha. Otherwise it is NOT PUSHED when a status
  * has pushed:false and there is something to push (main ahead of origin/main, or untestedLocal > 0), or when there is no status at all, it is
@@ -179,6 +179,24 @@ function readJson<T>(p: string, bad?: { file: string; error: string }[]): T | un
     return undefined;
   }
 }
+/** Why a parsed status is unusable (not an object, `pushed` not boolean, `finishedAt` not a parseable date), else undefined. Such a file would be silently ignored as "not tonight's". */
+export function statusShapeError(v: unknown): string | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return `expected a JSON object, got ${v === null ? 'null' : Array.isArray(v) ? 'array' : typeof v}`;
+  const o = v as { pushed?: unknown; finishedAt?: unknown };
+  if (typeof o.pushed !== 'boolean') return 'missing or non-boolean "pushed"';
+  if (typeof o.finishedAt !== 'string' || Number.isNaN(new Date(o.finishedAt).getTime())) return 'missing or invalid "finishedAt"';
+  return undefined;
+}
+function readStatus(p: string, bad: { file: string; error: string }[]): StatusLite | undefined {
+  const v = readJson<unknown>(p, bad);
+  if (v === undefined) return undefined;
+  const err = statusShapeError(v);
+  if (err) {
+    bad.push({ file: basename(p), error: err });
+    return undefined;
+  }
+  return v as StatusLite;
+}
 function lockFacts(p: string): { mtime: number | undefined; pid: number | undefined } {
   try {
     return { mtime: statSync(p).mtimeMs, pid: parseLockPid(readFileSync(p, 'utf8')) };
@@ -187,7 +205,7 @@ function lockFacts(p: string): { mtime: number | undefined; pid: number | undefi
   }
 }
 /** git with every GIT_* variable stripped (a hook or worktree env would point it at the wrong repo); undefined when git fails. */
-function git(args: string[]): string | undefined {
+function gitRun(args: string[]): string | undefined {
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
   const r = spawnSync('git', args, { encoding: 'utf8', env });
   return r.status === 0 ? r.stdout.trim() : undefined;
@@ -196,13 +214,16 @@ function git(args: string[]): string | undefined {
 /** Stderr line when the missed-push check cannot run (empty reflog of refs/remotes/origin/main, as in a fresh clone, or no origin/main). */
 export const SKIP_NOTE = 'nightly:diagnose: WARNING origin/main reflog or origin/main..main unreadable (fresh clone or no origin/main); missed-push check skipped, status-file checks still run';
 
+/** Stderr line when origin/main exists but `git rev-list --count origin/main..main` fails (exit 22). */
+export const REVLIST_FAIL_NOTE = 'nightly:diagnose: git failed (rev-list --count origin/main..main) although origin/main exists; missed-push check cannot run, state unknown, not fine';
+
 /** Test-only override: `TTE_LOCAL_OFFSET_MIN` (integer minutes, OS-minus-Node local shift); anything else falls back to `os()`. */
 export function offsetFromEnv(env: NodeJS.ProcessEnv, os: () => number): number {
   const raw = env.TTE_LOCAL_OFFSET_MIN;
   return raw !== undefined && /^-?\d+$/.test(raw.trim()) ? Number(raw.trim()) : os();
 }
 
-export function main(argv: readonly string[]): number {
+export function main(argv: readonly string[], git: (args: string[]) => string | undefined = gitRun): number {
   const common = git(['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (!common) {
     process.stderr.write('nightly:diagnose: git failed (rev-parse --git-common-dir); cannot read the status files\n');
@@ -214,10 +235,15 @@ export function main(argv: readonly string[]): number {
   const count = git(['rev-list', '--count', 'origin/main..main']);
   // Decision (2026-11-30): an empty reflog (fresh clone) or a missing origin/main cannot show whether origin moved, and alerting there would
   // fire on every tick of a clone that never pushes, so the missed-push check is skipped (exit 0) with a loud stderr line; status-file checks still run.
+  // Owner rule: a silent check is red. When origin/main resolves but rev-list still fails, state is unknown: exit 22, not a skipped check.
+  if (count === undefined && git(['rev-parse', '--verify', '--quiet', 'origin/main']) !== undefined) {
+    process.stderr.write(`${REVLIST_FAIL_NOTE}\n`);
+    return EXIT_UNAVAILABLE;
+  }
   if (moved === undefined || count === undefined) process.stderr.write(`${SKIP_NOTE}\n`);
   const unreadable: { file: string; error: string }[] = [];
-  const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'), unreadable);
-  const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'), unreadable);
+  const fix = readStatus(join(dir, 'nightly-fix-status.json'), unreadable);
+  const push = readStatus(join(dir, 'nightly-push-status.json'), unreadable);
   const lock = lockFacts(join(dir, 'nightly-fix.lock'));
   const head = git(['rev-parse', 'main']) ?? '';
   const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));

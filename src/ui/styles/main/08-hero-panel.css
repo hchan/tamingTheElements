@@ -251,7 +251,7 @@
 }
 .heroSlotLabel {
   display: block;
-  font-size: 0.7em;
+  font-size: max(14px, 0.7em);
   opacity: 0.8;
 }
 .heroSlotName {
@@ -332,8 +332,13 @@
 }
 .heroTileDone {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  /* Centred over the lower face, clear of the weapon icon and the pick flags in the top corners and of the name below. */
+  left: 50%;
+  top: 21.8px;
+  line-height: 1;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
   padding: 0 0.4em;
   border: 1px solid #6f9a6f;
   border-radius: 0.8em;

@@ -234,6 +234,12 @@ function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): voi
       { ...(s.rawId ? { rawId: s.rawId } : {}), ...(s.redClass ? { redClass: s.redClass.verdict } : {}) });
   } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
 }
+/** Shadow evidence for a cancelled or superseded job (no verdict arrived): one `not-run` row when the status has a sha; never throws. */
+function recordNotRunEvidence(d: Deps, s: StoredStatus, runId: string): void {
+  const sha = s.sha;
+  if (!sha) return;
+  recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${runId}` }, () => d.treeOf?.(sha) ?? '');
+}
 /** A green clears the open red gate rows whose sha is the green's sha or an ancestor of it (d.isAncestor; absent: exact match only); never throws. */
 function resolveReds(d: Deps, greenRunId: string, greenSha: string | null): void {
   try {
@@ -570,6 +576,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           if (srv === 'missing') {
             s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
             recordRun(d, s, noJobId(s), dec.reason);
+            recordNotRunEvidence(d, s, noJobId(s));
             d.out(`pc-gate: ${dec.reason}: server no longer lists the job, recorded not-run\n`);
             writeStored(d.dir, s);
             o = { force: false };
@@ -604,6 +611,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         }
         s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
         recordRun(d, s, noJobId(s), dec.reason);
+        recordNotRunEvidence(d, s, noJobId(s));
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {

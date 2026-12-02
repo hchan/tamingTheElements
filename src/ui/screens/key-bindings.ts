@@ -265,6 +265,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
         stopCapture?.();
         s.capture = { action, slot };
         btn.textContent = 'Press a key...';
+        btn.setAttribute('aria-label', `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`);
         btn.classList.add('keyCapturing');
         status.textContent = `Press the new key for ${ACTION_LABELS[action]}. Escape cancels.`;
         const id = btn.id;

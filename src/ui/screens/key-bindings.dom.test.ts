@@ -129,6 +129,17 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(document.activeElement?.id).toBe('bind-dash-0');
   });
 
+  it('capture swaps the button aria-label to the capture prompt and Escape restores the normal label', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    const normal = btn('bind-dash-0').getAttribute('aria-label');
+    expect(normal).toContain('Activate to change.');
+    btn('bind-dash-0').click();
+    expect(btn('bind-dash-0').getAttribute('aria-label')).toMatch(/^Press the new key for .+\. Escape cancels\.$/);
+    press('Escape');
+    expect(btn('bind-dash-0').getAttribute('aria-label')).toBe(normal);
+  });
+
   it('a reserved key is refused and capture continues', () => {
     screen = keyBindingsScreen();
     screen.mount(root);

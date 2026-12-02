@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
+import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
 /** A live merge can wait up to 30 min for a gate and then run checks: the merge lock only counts as stale after 4 h (estimate; gate-locks DEFAULT_MAX_AGE_MS stays 30 min for cpu-slot). A dead pid is still reclaimed at once. */
@@ -179,6 +180,8 @@ export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[
 export function ratchetTestsFor(changed: readonly string[]): string[] {
   const out = new Set<string>();
   for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
+  // Data files read at runtime (durations.json -> e2e-p0.test.ts) that no import trace reaches.
+  for (const t of dataFileTests(changed)) out.add(t);
   return [...out];
 }
 
@@ -396,7 +399,7 @@ export function preexistingVerdict(i: { merged: readonly string[]; parent: reado
   return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
 }
 
-export { EXIT_DELETED_TESTS, EXIT_DONE_TWIN };
+export { EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED };
 
 const OPEN_IDEA_RE = /^ideas\/(?:brainstorm|in-progress)\/([^/]+)\.md$/;
 
@@ -408,6 +411,15 @@ export function doneTwinMessage(branch: string, added: readonly string[], doneEx
   const slugs = added.map((f) => OPEN_IDEA_RE.exec(f)?.[1]).filter((s): s is string => s !== undefined && doneExists(s));
   if (!slugs.length) return undefined;
   return `${branch} adds idea file(s) whose slug is already in ideas/done: ${[...new Set(slugs)].sort().join(', ')}; refusing. Delete the brainstorm/in-progress stub (or pick a new slug) and requeue.`;
+}
+/**
+ * Refusal text when the merge subject's WP id (the last `(<slug>)`) names a slug whose idea file is still in ideas/brainstorm on the
+ * branch tip (`brainstormOnTip(slug)`), i.e. the work is merged but the idea was never moved to done; else undefined.
+ */
+export function ideaNotMovedMessage(subject: string, brainstormOnTip: (slug: string) => boolean): string | undefined {
+  const slug = /\(([a-z0-9][a-z0-9-]*)\)\s*$/.exec(subject.trim())?.[1];
+  if (!slug || !brainstormOnTip(slug)) return undefined;
+  return `merge:queue: subject names WP ${slug} but ideas/brainstorm/${slug}.md is still on the branch; refusing. Fix: pnpm idea:move ${slug} done (commit it on the branch) and requeue.`;
 }
 const DELETE_OK = /split|delete|remove|drop|move/i;
 

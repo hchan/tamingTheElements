@@ -79,8 +79,8 @@ export function mote(stage: number, i: number, t: number, out: Mote): void {
     // Wind wisps race across; thin streaks, some faint motes.
     out.x = frac(bx / WORLD_W + t * (0.03 + hash01(i, s + 6) * 0.05)) * WORLD_W;
     out.y = by + Math.sin(t * 0.8 + i) * 6;
-    out.len = i % 3 === 0 ? 0 : 26 + hash01(i, s + 7) * 50;
-    out.a = fade * 0.28;
+    out.len = i % 3 === 0 ? 0 : WIND_STREAK_MIN + hash01(i, s + 7) * WIND_STREAK_SPAN;
+    out.a = fade * WIND_STREAK_ALPHA;
   }
 }
 
@@ -106,6 +106,13 @@ export type WaterProp =
 export const WATER_FLOES = 5;
 export const WATER_PUDDLES = 7;
 export const WATER_REEDS = 6;
+/** Puddle ellipse and sheen opacity (arena-decor-nits-2: 20 % fainter than 0.5 / 0.22). */
+export const PUDDLE_ALPHA = 0.4;
+export const PUDDLE_SHEEN_ALPHA = 0.176;
+/** Air wind streaks: length min + span in px and peak alpha (arena-decor-nits-2: were 26 + 50 and 0.28, so they crossed the plates). */
+export const WIND_STREAK_MIN = 14;
+export const WIND_STREAK_SPAN = 26;
+export const WIND_STREAK_ALPHA = 0.18;
 /** Depth of the water props: over the lift wash, under the patches (-0.7) and the heroes. */
 export const PROP_DEPTH = -0.76;
 
@@ -137,8 +144,8 @@ function paintWaterProps(g: Gfx, props: readonly WaterProp[]): void {
       g.fillStyle(0xaebfc8, 0.4).fillEllipse(p.x - p.w * 0.08, p.y - p.h * 0.12, p.w * 0.7, p.h * 0.55);
       g.lineStyle(1, 0x4a6272, 0.6).strokeEllipse(p.x, p.y, p.w, p.h);
     } else if (p.kind === 'puddle') {
-      g.fillStyle(0x1c3a4c, 0.5).fillEllipse(p.x, p.y, p.w, p.h);
-      g.fillStyle(0x6f93a8, 0.22).fillEllipse(p.x - p.w * 0.1, p.y - p.h * 0.12, p.w * 0.55, p.h * 0.4);
+      g.fillStyle(0x1c3a4c, PUDDLE_ALPHA).fillEllipse(p.x, p.y, p.w, p.h);
+      g.fillStyle(0x6f93a8, PUDDLE_SHEEN_ALPHA).fillEllipse(p.x - p.w * 0.1, p.y - p.h * 0.12, p.w * 0.55, p.h * 0.4);
     } else {
       g.fillStyle(0x0a141c, 0.3).fillEllipse(p.x, p.y, p.w, 8);
       for (let b = 0; b < p.blades; b++) {

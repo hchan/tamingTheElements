@@ -97,4 +97,13 @@ describe('gate:fast PC offload', () => {
     expect(dirtyWatched([' M src/a.ts', '?? tools/ci/n.ts', 'R  docs/a.md -> docs/b.md', '?? .claude/x.md', ' M tests/t.ts'])).toEqual(['src/a.ts', 'tools/ci/n.ts', 'docs/b.md', '.claude/x.md', 'tests/t.ts']);
     expect(dirtyWatched(['?? .scratch/a.txt', ' M package.json', '?? ideas/brainstorm/x.md'])).toEqual([]);
   });
+  it('a red PC result names why the log tail is unavailable (fetch failed, or output.log missing)', async () => {
+    const bad = mk({ rc: 1 });
+    bad.d.queue.fetch = () => Promise.reject(new Error('scp: connection refused'));
+    expect(await runOnPc(bad.d)).toBe(1);
+    expect(bad.lines.join('')).toContain('PC job log tail unavailable: fetch failed: scp: connection refused');
+    const none = mk({ rc: 1 });
+    expect(await runOnPc(none.d)).toBe(1);
+    expect(none.lines.join('')).toContain('PC job log tail unavailable: output.log missing');
+  });
 });

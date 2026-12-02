@@ -382,6 +382,27 @@ describe('push second chance: the last sha whose full run had no new reds', () =
       rmSync(dir, { recursive: true, force: true });
     }
   });
+  it('pushLastGreen: a last green run already inside origin/main is no target; the status names tonight sha (no fresh target)', () => {
+    const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-behind-'));
+    try {
+      const out: string[] = [];
+      const d: PushDeps = { env: {}, repo: dir, statusDir: dir, now: () => new Date(2026, 11, 2, 2, 0, 0), out: (l) => out.push(l), run: (_cmd, args) => {
+        const ok = (stdout = '', code = 0) => ({ code, stdout, stderr: '' });
+        // origin/main is not an ancestor of A, but A is an ancestor of origin/main (A already pushed).
+        if (args[0] === 'merge-base' && args[2] === 'origin/main') return ok('', 1);
+        return ok();
+      } };
+      writeFileSync(join(dir, 'nightly-history.jsonl'), `${green(A)}\n${newRed(B)}\n`);
+      expect(pushLastGreen(d, B, Date.now())).toBe(false);
+      const st = JSON.parse(readFileSync(join(dir, 'nightly-push-status.json'), 'utf8')) as { pushed: boolean; sha: string; verdict: string; blockers: string[] };
+      expect(st.pushed).toBe(false);
+      expect(st.sha).toBe(B);
+      expect(st.verdict).toBe('new-red');
+      expect(st.blockers.join(' ')).toContain('no fresh target');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
   it('pushLastGreen skips a last green run that origin/main does not descend from and asks for a fresh run', () => {
     const dir = mkdtempSync(join(resolve('.scratch'), 'nightly-stale-'));
     try {

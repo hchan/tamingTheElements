@@ -193,15 +193,18 @@ export function nightlyLine(common: string, nowMs: number): string {
   const line = rawNightlyLine(common, nowMs);
   if (!line.startsWith('NOT PUSHED')) return line;
   const o = originInfo(common);
-  const st = validateStatus(readJson(common, 'nightly-status.json'));
+  const raw = readJson(common, 'nightly-status.json');
+  if (raw instanceof Error) return `${raw.message} (nightly-status.json)`;
+  const st = validateStatus(raw);
   if (!o || !st) return line;
   const fin = Date.parse(st.finishedAt || st.startedAt);
   if (!(o.movedMs > fin) && !o.contains(st.sha)) return line;
   const night = st.state === 'pass' ? 'the nightly itself passed' : st.state === 'red' ? 'the nightly itself was red' : `the nightly was ${st.state}`;
   return `pushed since (${o.sha.slice(0, 7)}, ${new Date(o.movedMs).toISOString()}); status stale (${ageText(st, nowMs)}, ${night}); was: ${line}`;
 }
+/** Parsed JSON; undefined when the file is missing (ENOENT); an Error whose message is `UNREADABLE: ...` for any other failure (corrupt file). */
 function readJson(common: string, f: string): unknown {
-  try { return JSON.parse(readFileSync(join(common, 'tte-gate', f), 'utf8')) as unknown; } catch { return undefined; }
+  try { return JSON.parse(readFileSync(join(common, 'tte-gate', f), 'utf8')) as unknown; } catch (e) { const u = unreadableMsg(e); return u ? new Error(u) : undefined; }
 }
 /** Local origin/main only (never fetches): tip sha, last move time (reflog, else commit time), ancestry test. */
 function originInfo(common: string): { sha: string; movedMs: number; contains: (sha: string) => boolean } | undefined {

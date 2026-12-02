@@ -59,3 +59,21 @@ describe('mountShakeScroll', () => {
     expect(readHitFx(scene)).toMatchObject({ shakeX: 0, shakeY: 0 });
   });
 });
+
+describe('mountShakeScroll cleanup', () => {
+  for (const event of ['shutdown', 'destroy']) {
+    it(`removes the render listeners on '${event}'`, () => {
+      const l = new Map<string, Array<{ fn: Fn; once: boolean }>>();
+      const ev = {
+        on: (e: string, fn: Fn) => (l.set(e, [...(l.get(e) ?? []), { fn, once: false }]), ev),
+        once: (e: string, fn: Fn) => (l.set(e, [...(l.get(e) ?? []), { fn, once: true }]), ev),
+        off: (e: string, fn: Fn) => (l.set(e, (l.get(e) ?? []).filter((x) => x.fn !== fn)), ev),
+      };
+      const cam = { scrollX: 0, scrollY: 0, zoom: 1, shakeEffect: { isRunning: false, _offsetX: 0, _offsetY: 0, preRender: (): void => undefined } };
+      mountShakeScroll({ cameras: { main: cam }, events: ev } as unknown as Phaser.Scene);
+      expect(l.get('prerender')).toHaveLength(1);
+      for (const x of [...(l.get(event) ?? [])]) x.fn();
+      for (const e of ['prerender', 'postrender', 'shutdown', 'destroy']) expect(l.get(e) ?? [], e).toHaveLength(0);
+    });
+  }
+});

@@ -147,13 +147,12 @@ export function secondChancePick(lines: readonly string[], tonightSha: string, g
   if (last) {
     git.run('git', ['fetch', 'origin', 'main'], git.repo, git.env);
     // A last green run that origin/main does not descend from can never fast-forward: skip it and say a fresh run is needed.
-    // A run already contained in origin/main goes on: pushCleanNight (second chance) never pushes the tip, so it ends in the 'tested behind origin' blocker.
+    // A run already contained in origin/main (staleBehind) is not a target either: pushing it moves nothing, and pushCleanNight would then
+    // report that old sha as tonight's tested commit (2026-12-02: 396f450 named while tonight's red run was 2d88847). Both cases end as 'stale'.
     if (git.run('git', ['merge-base', '--is-ancestor', 'origin/main', last.sha], git.repo, git.env).code !== 0) {
       staleBehind = git.run('git', ['merge-base', '--is-ancestor', last.sha, 'origin/main'], git.repo, git.env).code === 0;
-      if (!staleBehind) {
-        stale = last;
-        last = undefined;
-      }
+      stale = last;
+      last = undefined;
     }
   }
   if (last) return { kind: 'last-green', sha: last.sha, run: last, ...ruleOnly };

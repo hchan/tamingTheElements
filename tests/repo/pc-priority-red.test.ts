@@ -47,6 +47,21 @@ describe('redSpecs (recorded reds that make a PC retry high priority)', () => {
   it('never throws on a malformed owed ledger and still returns known reds', () => {
     const root = repo({ entries: [redRow('tests/e2e/k.spec.ts')] }, { entries: [{ spec: 'tests/e2e/o.spec.ts' }] });
     expect(redSpecs(root)).toEqual(['tests/e2e/k.spec.ts']);
-    expect(redSpecs(repo('not json', 'not json'))).toEqual([]);
+    expect(redSpecs(repo('not json', 'not json'), () => undefined)).toEqual([]);
+  });
+  it('warns visibly naming the file on a corrupt or wrong-schema owed ledger', () => {
+    for (const bad of ['{"entries": [', { entries: [{ spec: 'x' }] }, { nope: 1 }]) {
+      const lines: string[] = [];
+      expect(redSpecs(repo(undefined, bad), (l) => lines.push(l))).toEqual([]);
+      expect(lines).toHaveLength(1);
+      expect(lines[0]).toContain('RED');
+      expect(lines[0]).toContain('tools/ci/owed-reruns.json');
+    }
+  });
+  it('stays silent when the owed ledger is missing or valid', () => {
+    const lines: string[] = [];
+    redSpecs(repo(), (l) => lines.push(l));
+    redSpecs(repo(undefined, { entries: [owedRow('tests/e2e/o.spec.ts', 'owed')] }), (l) => lines.push(l));
+    expect(lines).toEqual([]);
   });
 });

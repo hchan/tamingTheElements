@@ -17,11 +17,19 @@ export interface TestRef {
   /** Spec line and first error line of a failed test (from the JSON report); absent in older statuses. */
   readonly line?: number;
   readonly error?: string;
+  /** Distinct first-error lines of collapsed repeats that differ from `error` (dedupeByTitle); absent when all repeats agree. */
+  readonly otherErrors?: readonly string[];
+}
+
+/** ` (+N other errors: a; b)` for collapsed repeats whose errors differ; each clipped to 120 chars. */
+export function otherErrorsNote(t: TestRef): string {
+  const o = t.otherErrors ?? [];
+  return o.length ? ` (+${String(o.length)} other error${o.length > 1 ? 's' : ''}: ${o.map((e) => e.slice(0, 120)).join('; ')})` : '';
 }
 
 /** `file:line` plus the first error line, e.g. for "Do next" lines; just the file when no detail was recorded. */
 export function refWhere(t: TestRef): string {
-  return `${t.file}${t.line ? `:${String(t.line)}` : ''}${t.error ? ` ${t.error}` : ''}`;
+  return `${t.file}${t.line ? `:${String(t.line)}` : ''}${t.error ? ` ${t.error}` : ''}${otherErrorsNote(t)}`;
 }
 export interface Counts {
   readonly total: number;
@@ -144,14 +152,17 @@ export function unrecordedFailures(failed: readonly TestRef[], known: readonly K
 
 /** One entry per file+title; collapsed repeats are kept as `times` so the list still adds up to the raw counts. */
 export function dedupeByTitle<T extends TestRef>(refs: readonly T[]): T[] {
-  const byKey = new Map<string, { ref: T; n: number }>();
+  const byKey = new Map<string, { ref: T; n: number; others: string[] }>();
   for (const t of refs) {
     const k = `${t.file}\0${t.title}`;
     const e = byKey.get(k);
-    if (e) e.n += t.times ?? 1;
-    else byKey.set(k, { ref: t, n: t.times ?? 1 });
+    const errs = [...(t.error ? [t.error] : []), ...(t.otherErrors ?? [])];
+    if (e) {
+      e.n += t.times ?? 1;
+      for (const x of errs) if (x !== e.ref.error && !e.others.includes(x)) e.others.push(x);
+    } else byKey.set(k, { ref: t, n: t.times ?? 1, others: [...(t.otherErrors ?? [])] });
   }
-  return [...byKey.values()].map(({ ref, n }) => (n > 1 ? { ...ref, times: n } : ref));
+  return [...byKey.values()].map(({ ref, n, others }) => ({ ...ref, ...(n > 1 ? { times: n } : {}), ...(others.length ? { otherErrors: others } : {}) }));
 }
 
 /** Map a router exit code to a state. Only a completed run with results can be pass or red; everything else is not-run. */
@@ -292,18 +303,27 @@ export function prevTotalFromHistory(lines: readonly string[], tier: NightlyTier
   return undefined;
 }
 
-/** `N h old` from finishedAt (startedAt while unfinished); `age unknown` when unparseable. */
+/** Clock skew tolerated between the PC that writes a status and the Mac that reads it: up to this far in the future still reads as just written. */
+export const FUTURE_SKEW_TOLERANCE_MS = 120_000;
+
+/** `N h old` for an ISO time; `age unknown` when unparseable, `age unknown (timestamp in the future)` beyond FUTURE_SKEW_TOLERANCE_MS of skew (never reads as fresh); within it, `0 h old`. */
+export function ageOf(iso: string, nowMs: number): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return 'age unknown';
+  if (t - nowMs > FUTURE_SKEW_TOLERANCE_MS) return 'age unknown (timestamp in the future)';
+  return `${String(Math.round(Math.max(0, nowMs - t) / 3600_000))} h old`;
+}
+
+/** Age of a status: from finishedAt (startedAt while unfinished). */
 export function ageText(s: NightlyStatus, nowMs: number): string {
-  const t = Date.parse(s.finishedAt || s.startedAt);
-  return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+  return ageOf(s.finishedAt || s.startedAt, nowMs);
 }
 
 /** One line telling a stale red from a live one; undefined when the sha is main HEAD (ahead 0). `ahead` undefined = unknown. */
 export function staleRedNote(sha: string, finishedAt: string, ahead: number | undefined, nowMs: number): string | undefined {
   if (ahead === 0) return undefined;
   const short = sha.slice(0, 7);
-  const t = Date.parse(finishedAt);
-  const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
+  const age = ageOf(finishedAt, nowMs);
   const n = ahead === undefined ? '?' : String(ahead);
   return `  ${short} is ${age}, main is ${n} commit${ahead === 1 ? '' : 's'} ahead; ${short} is not main HEAD: rerun the failing files before treating this as live`;
 }
@@ -346,7 +366,7 @@ export function makeTouchedSince(git: (args: readonly string[]) => string, night
 /** One ready S-brief line for an unrecorded red: spec, title, exact rerun, and the commit that touched the spec since the nightly (when known). */
 export function briefLine(t: TestRef, since?: string): string {
   const path = t.file.startsWith('tests/') ? t.file : `tests/e2e/${t.file}`;
-  return `spec ${path}${t.line ? `:${String(t.line)}` : ''} | title "${t.title}"${t.error ? ` | first error: ${t.error}` : ''} | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
+  return `spec ${path}${t.line ? `:${String(t.line)}` : ''} | title "${t.title}"${t.error ? ` | first error: ${t.error}` : ''}${otherErrorsNote(t)} | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
 }
 
 /**

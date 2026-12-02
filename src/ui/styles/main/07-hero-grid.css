@@ -30,8 +30,12 @@
 .heroTile[aria-disabled='true']::after {
   content: 'Locked';
   position: absolute;
-  right: 4px;
-  top: 3px;
+  /* Centred over the lower face, between the top-right weapon icon / pick flags and the name (it used to cover the weapon icon). */
+  left: 50%;
+  top: 21px;
+  line-height: 1.1;
+  transform: translateX(-50%);
+  white-space: nowrap;
   padding: 0 0.5em;
   border-radius: 999px;
   background: rgba(255, 224, 140, 0.92);
@@ -117,12 +121,12 @@
 }
 .heroTile .heroStyle {
   position: absolute;
-  top: 2px;
+  top: 1px;
   right: 2px;
   padding: 1px;
   border-radius: 3px;
   background: rgba(14, 12, 24, 0.82);
-  font-size: 13px;
+  font-size: max(14px, 13px);
 }
 .heroKind .heroStyle {
   margin-left: 0.4em;
@@ -151,17 +155,4 @@
   border-color: #d9c27a;
   box-shadow: 0 0 0 2px #d9c27a;
   outline: 0;
-}
-.heroFlag {
-  position: absolute;
-  left: 0;
-  top: 0;
-  border-top-left-radius: 0;
-  padding: 0 0.4em;
-  border-radius: 999px;
-  background: #d9c27a;
-  color: #000;
-  font-size: 0.6em;
-  font-weight: bold;
-  white-space: nowrap;
 }

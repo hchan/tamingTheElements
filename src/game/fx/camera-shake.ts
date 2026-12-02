@@ -36,8 +36,10 @@ export function mountShakeScroll(scene: Phaser.Scene): void {
   };
   scene.events.on('prerender', before);
   scene.events.on('postrender', after);
-  scene.events.once('shutdown', () => {
-    scene.events.off('prerender', before);
-    scene.events.off('postrender', after);
-  });
+  // game.destroy emits 'destroy' on a running scene without 'shutdown', so both events clean up (idempotent).
+  const off = (): void => {
+    scene.events.off('prerender', before).off('postrender', after).off('shutdown', off).off('destroy', off);
+  };
+  scene.events.once('shutdown', off);
+  scene.events.once('destroy', off);
 }

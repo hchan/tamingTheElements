@@ -136,6 +136,12 @@ function arg(argv: string[], name: string): string | undefined {
   return i >= 0 ? argv[i + 1] : undefined;
 }
 
+/** Pure: the usage error; names each missing or invalid required flag and shows a one-line example. */
+export function usageMessage(badGate: boolean, badExit: boolean): string {
+  const missing = [badGate ? '--gate (a label, or --reason for skipped)' : '', badExit ? '--exit <n> (integer gate exit code)' : ''].filter(Boolean).join(' and ');
+  return `error: missing or invalid ${missing}\nexample: builder:result --gate gate:fast --exit 3\nusage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`;
+}
+
 function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
@@ -153,7 +159,7 @@ function main(): number {
   const label = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   const gate = label && noLog ? `${label} (${NO_GATE_LOG})` : label;
   if (!gate || !Number.isInteger(exit)) {
-    console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
+    console.error(usageMessage(gate === null, !Number.isInteger(exit)));
     return 2;
   }
   if (log.error) {

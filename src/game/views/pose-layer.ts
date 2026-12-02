@@ -13,21 +13,22 @@ import { idleLookOf } from '../platform/idle-look';
 import { ECHO_SPRITE } from '../fx/echo-afterimage';
 import { applyIdleMotif, echoGhostDue } from './idle-motif';
 import { FlashGate } from '../fx/flash-gate';
-import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf, settlePhase, WALK_FRAMES } from './locomotion';
+import { applyBackGait, applyLocomotion, backGaitOf, locomotionOf } from './locomotion';
 import type { CharacterView } from './character-view';
 import type { ProjectileView } from './projectile-view';
-import { MOVE_IN_TAU_MS, MOVE_OUT_TAU_MS, POSE_MS, PoseKind, STAND_SPEED, STRIDE_PX, TELEPORT_PX, applyPose, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
+import { PoseKind, STRIDE_PX, breathe, follow, headingOf, leanFor, resetPose, type Pose } from './pose-math';
 import { SLOTS, PoseClock, posePivot, type PoseState, type SheetDrawn } from './pose-layer-types';
 import { GhostPool } from './pose-ghosts';
 import { PoseProjectiles } from './pose-projectiles';
 import { ShakeDecay } from './pose-shake';
-import { abilityMotion, edgeSquash, type MotionInput } from './pose-motion';
+import { edgeSquash, type MotionInput } from './pose-motion';
 import { PoseSlots } from './pose-slots';
 import { PoseMelee } from './pose-melee';
 import { PoseDepthState } from './pose-depth-state';
 import { PoseCc } from './pose-cc';
 import { TurnFlip } from './turn-flip';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
+import { arcadePose, nearestCasterSlot, trackWalk, type WalkStep } from './pose-layer-steps';
 import { drawnCharacters } from './pose-probe';
 import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, HURRICANE_REPEAT_MS, LUNGE_HOLD_MS, SUPER_CHARGE_MS } from './pose-layer-consts';
 export type { PoseState, SheetDrawn };
@@ -80,11 +81,12 @@ export class PoseLayer {
   private readonly depth = new PoseDepthState(this.clk);
   /** Melee boxes and the per-character ability smoothing state (lunge, settle, squeeze, last Hurricane hit). */
   private readonly abil = new PoseMelee(this.clk, {
-    nearestCaster: (p) => this.nearestCaster(p),
+    nearestCaster: (p) => nearestCasterSlot(this.s, p),
     castFrom: (best, p) => { this.castFrom(best, p); },
     dustAt: (j) => { this.dustAt(j); },
   });
   private readonly turn = new TurnFlip();
+  private readonly walk: WalkStep = { dist: 0, ddx: 0, ddy: 0, walking: false, m: 0 };
   private readonly motion: MotionInput = { fxMs: 0, reduced: false, settleAt: 0, lunging: false, squeezeAt: 0, squeezeDir: 1, strikeAt: -1e9, strikeDir: 1 };
 
   constructor(private readonly deps: PoseLayerDeps) {
@@ -232,29 +234,10 @@ export class PoseLayer {
     const dx = c.x !== c.px ? img.x : c.x;
     const dy = c.y !== c.py ? img.y : c.y;
     if (this.clk.arcade) this.vfx.anchor(i, bx, by, bw, bh, this.s.elem[i] ?? 0);
-    let dist = 0;
-    if (this.s.have[i] === 1) {
-      dist = Math.hypot(dx - (this.s.lx[i] ?? dx), dy - (this.s.ly[i] ?? dy));
-      if (dist > TELEPORT_PX) dist = 0;
-    }
-    const ddx = dx - (this.s.lx[i] ?? dx);
-    const ddy = dy - (this.s.ly[i] ?? dy);
-    this.s.have[i] = 1;
-    this.s.lx[i] = dx;
-    this.s.ly[i] = dy;
+    const w = this.walk;
+    trackWalk(this.s, this.clk, i, dx, dy, w);
+    const { dist, ddx, ddy, walking, m } = w;
     const dt = this.clk.dt;
-    const walking = dt > 0 && (dist * 1000) / dt > STAND_SPEED;
-    const wasWalking = this.s.moving[i] === 1;
-    this.s.moving[i] = walking ? 1 : 0;
-    if (walking !== wasWalking) {
-      this.s.edge[i] = walking ? 1 : 2;
-      this.s.edgeAt[i] = this.clk.animMs;
-    }
-    const m = (this.s.move[i] ?? 0) + ((walking ? 1 : 0) - (this.s.move[i] ?? 0)) * follow(dt, walking ? MOVE_IN_TAU_MS : MOVE_OUT_TAU_MS);
-    this.s.move[i] = m;
-    // Stopped: ease the stride to the nearest cycle start (no mid-stride pop), then zero once the move cue has faded.
-    const ph = walking ? (this.s.phase[i] ?? 0) + dist : settlePhase(this.s.phase[i] ?? 0, dt, this.clk.reduced);
-    this.s.phase[i] = !walking && m < 0.05 && ph % (WALK_FRAMES * STRIDE_PX) === 0 ? 0 : ph;
     const ar = this.deps.view.arcade();
     const face = ar ? ar.aim(c.id) : c.dir;
     this.s.face[i] = face;
@@ -298,7 +281,7 @@ export class PoseLayer {
       const e = this.s.edge[i] ?? 0;
       if (e !== 0 && !edgeSquash(p, e, this.clk.animMs - (this.s.edgeAt[i] ?? 0))) this.s.edge[i] = 0;
     }
-    const lungeTrail = ar ? this.arcadePose(p, c, i, ar, dt, ddx, ddy, dist) : false;
+    const lungeTrail = ar ? arcadePose(this.s, this.clk, this.abil, this.fc, this.motion, p, c, i, ar, w) : false;
     // Crowd-control body look (cc-pose.ts): hold and release poses plus the frost tint, from the overlay's tracker.
     this.cc.apply(p, img, c, i, m, this.clk.reduced);
     // Portrait rigs (boxed frames, ADR-0020) bake their own weighty motion: no runtime squash and stretch on top (owner: no
@@ -330,32 +313,6 @@ export class PoseLayer {
     }
   }
 
-  /** Arcade-only pose layers: guard squash, event pose, victory and ability motion. True when a lunge should leave afterimages. */
-  private arcadePose(p: Pose, c: RenderCharacter, i: number, ar: NonNullable<ReturnType<PoseLayer['deps']['view']['arcade']>>, dt: number, ddx: number, ddy: number, dist: number): boolean {
-    const g = (this.s.guard[i] ?? 0) + ((ar.guarding(c.id) ? 1 : 0) - (this.s.guard[i] ?? 0)) * follow(dt, 70);
-    this.s.guard[i] = g;
-    if (!this.clk.reduced) {
-      p.sy *= 1 - 0.1 * g;
-      p.sx *= 1 + 0.04 * g;
-    }
-    const k = this.s.kind[i] ?? 0;
-    if (k !== 0) {
-      if (this.clk.animMs - (this.s.kindAt[i] ?? 0) >= (POSE_MS[k] ?? 0)) this.s.kind[i] = 0;
-      else applyPose(p, k, this.clk.animMs - (this.s.kindAt[i] ?? 0), this.s.kindDir[i] ?? 1, this.s.kindPower[i] ?? 0, this.clk.reduced, this.clk.fxMs - (this.s.kindFxAt[i] ?? 0));
-    }
-    if (this.fc.victoryTeam === c.team) applyPose(p, PoseKind.victory, this.clk.animMs - this.fc.victoryAt, 1, 0, this.clk.reduced);
-    const m = this.motion;
-    m.fxMs = this.clk.fxMs;
-    m.reduced = this.clk.reduced;
-    m.settleAt = this.abil.settleAt[i] ?? -1e9;
-    m.lunging = this.abil.lungeOn[i] === 1;
-    m.squeezeAt = this.abil.squeezeAt[i] ?? -1e9;
-    m.squeezeDir = this.abil.squeezeDir[i] ?? 1;
-    m.strikeAt = this.abil.strikeAt[i] ?? -1e9;
-    m.strikeDir = this.abil.strikeDir[i] ?? 1;
-    return abilityMotion(p, m, ddx, ddy, dist, dt);
-  }
-
   /** Applies `p` about the feet point (fx, fy) of the visual box the image was just fitted to. */
   private place(img: Phaser.GameObjects.Image, fx: number, fy: number, p: Pose): void {
     const still = Math.abs(p.sx - 1) + Math.abs(p.sy - 1) + Math.abs(p.rot) + Math.abs(p.ox) + Math.abs(p.oy) + Math.abs(1 - p.alpha);
@@ -367,21 +324,6 @@ export class PoseLayer {
     posePivot(img, fx, fy, p);
   }
 
-  /** The slot of the nearest same-team character to `p` (-1: none seen yet). */
-  private nearestCaster(p: RenderProjectile): number {
-    let best = -1;
-    let bestD = Infinity;
-    for (let j = 0; j < SLOTS; j++) {
-      if (this.s.have[j] !== 1 || this.s.team[j] !== p.team) continue;
-      const d = Math.abs((this.s.lx[j] ?? 0) - p.x) + Math.abs((this.s.ly[j] ?? 0) - p.y);
-      if (d < bestD) {
-        bestD = d;
-        best = j;
-      }
-    }
-    return best;
-  }
-
   /** The cast pose, depth pulse and release flare for the caster `best` of `p`. */
   private castFrom(best: number, p: RenderProjectile): void {
     if (this.clk.fxMs - (this.depth.castAt[best] ?? -1e9) >= PROJ_CAST_GAP_MS) this.depth.castPulse(best, PROJ_CAST_Z);
@@ -391,7 +333,7 @@ export class PoseLayer {
 
   /** A projectile first seen: the nearest same-team character just cast it. Returns that caster's element index (-1: none seen yet). */
   private casterOf(p: RenderProjectile): number {
-    const best = this.nearestCaster(p);
+    const best = nearestCasterSlot(this.s, p);
     if (best < 0) return -1;
     this.castFrom(best, p);
     return this.s.elem[best] ?? 0;

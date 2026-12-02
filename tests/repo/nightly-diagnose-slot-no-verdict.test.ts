@@ -30,3 +30,41 @@ describe('05:00 slot on a night with no full run', () => {
     expect(mk('red').calls).toEqual(['fix']);
   });
 });
+
+describe('05:00 slot on diagnose exit codes 22 and 0', () => {
+  const run = (diagnose: number) => {
+    const calls: string[] = [];
+    const alarms: string[] = [];
+    const marks: Record<string, unknown>[] = [];
+    const code = runSlot({
+      now: () => new Date('2026-12-01T05:00:00.000Z'),
+      diagnose: () => diagnose,
+      fix: () => (calls.push('fix'), 1),
+      readFix: () => undefined,
+      notify: () => undefined,
+      alarm: (l) => alarms.push(l),
+      mark: (s) => marks.push(s),
+      fixLog: '/log',
+    });
+    return { calls, alarms, marks, code };
+  };
+  it('22: NIGHT STATE UNKNOWN alarm, status names exit 22, fix not called', () => {
+    const r = run(22);
+    expect(r.alarms).toHaveLength(1);
+    expect(r.alarms[0]).toContain('NIGHT STATE UNKNOWN');
+    expect(r.marks[0]).toMatchObject({ diagnoseExit: 22, state: 'unknown', resolved: false });
+    expect(r.calls).toEqual([]);
+    expect(r.code).toBe(22);
+  });
+  it('0: no alarm, no mark, no fix', () => {
+    const r = run(0);
+    expect(r.alarms).toEqual([]);
+    expect(r.marks).toEqual([]);
+    expect(r.calls).toEqual([]);
+  });
+  it('20: fix called, no alarm', () => {
+    const r = run(20);
+    expect(r.calls).toEqual(['fix']);
+    expect(r.alarms).toEqual([]);
+  });
+});

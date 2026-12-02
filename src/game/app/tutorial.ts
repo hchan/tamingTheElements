@@ -112,7 +112,7 @@ export function mountTutorial(container: HTMLElement): void {
   let timer: number | undefined, canvasHost: HTMLElement | undefined;
   let registry: Registry | undefined;
 
-  const reduced = (): boolean => getPrefs().reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced = (): boolean => getPrefs().reduceMotion;
 
   const refresh = (): void => {
     overlay?.setLesson(currentStep(progress) ?? null, progress.index, steps.length);

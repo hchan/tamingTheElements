@@ -50,13 +50,30 @@ export function decidePrecheckRetry(i: RetryInput): RetryDecision {
 export interface RetryState { readonly failedSha: string; readonly count: number; readonly lastStartMs: number }
 const file = (dir: string): string => join(dir, 'nightly-precheck-retry.json');
 
+/** A missing file is the normal first run and stays silent; an existing file that does not read, parse or validate logs one stderr line (a silent reset of the retry cap counts as red). The return value is unchanged. */
 export function readRetryState(dir: string): RetryState | undefined {
+  const path = file(dir);
+  let raw: string;
   try {
-    const v = JSON.parse(readFileSync(file(dir), 'utf8')) as Partial<RetryState>;
-    return typeof v.failedSha === 'string' && typeof v.count === 'number' && typeof v.lastStartMs === 'number' ? (v as RetryState) : undefined;
-  } catch {
+    raw = readFileSync(path, 'utf8');
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') corrupt(path, e instanceof Error ? e.message : String(e));
     return undefined;
   }
+  let v: Partial<RetryState> | null;
+  try {
+    v = JSON.parse(raw) as Partial<RetryState> | null;
+  } catch (e) {
+    corrupt(path, e instanceof Error ? e.message : String(e));
+    return undefined;
+  }
+  if (v !== null && typeof v === 'object' && typeof v.failedSha === 'string' && typeof v.count === 'number' && typeof v.lastStartMs === 'number') return v as RetryState;
+  corrupt(path, 'wrong shape (want failedSha string, count number, lastStartMs number)');
+  return undefined;
+}
+
+function corrupt(path: string, reason: string): void {
+  process.stderr.write(`nightly-precheck-retry: corrupt retry state at ${path}: ${reason}\n`);
 }
 
 export function writeRetryState(dir: string, s: RetryState): void {

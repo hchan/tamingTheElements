@@ -91,6 +91,11 @@ function run(cmd: string[], cwd?: string): void {
 }
 
 /** Enforced: refuse unless HEAD differs from lastGood only by gate-neutral paths. Shadow mode (enforce false): warn only. */
+/** Paths that differ between `good` and HEAD, listed NUL-separated so non-ASCII and spaced names stay raw. */
+export function pathsChangedSince(good: string, cwd?: string): string[] {
+  return git(['diff', '-z', '--name-only', good, 'HEAD'], cwd).split('\0');
+}
+
 function checkLongGate(opts: Options): void {
   if (opts.ignoreLongGate === true) return void console.warn('warning: --ignore-long-gate set, skipping the long gate check.');
   let status: { enforce?: unknown; lastGood?: { sha?: unknown } } = {};
@@ -104,7 +109,7 @@ function checkLongGate(opts: Options): void {
   let problem = '';
   if (typeof good !== 'string' || !/^[0-9a-f]{40}$/.test(good)) problem = 'the long gate has no lastGood recorded';
   else {
-    const beyond = pathsBeyondLongGate(git(['diff', '--name-only', good, 'HEAD']).split('\n'));
+    const beyond = pathsBeyondLongGate(pathsChangedSince(good));
     if (beyond.length > 0) problem = `HEAD differs from the long-gate-passed commit ${good.slice(0, 7)} in ${beyond.length} file(s), e.g. ${beyond[0] ?? ''}`;
   }
   if (problem === '') return;

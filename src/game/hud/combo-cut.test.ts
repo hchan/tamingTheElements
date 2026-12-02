@@ -10,6 +10,10 @@ describe('comboCutFade', () => {
     expect(comboCutFade(band, 100, 150)).toBe(1);
     expect(comboCutFade(band, 280, 320)).toBe(1);
   });
+  it('keeps a chip whose bottom ends exactly at band.top visible, and hides it one unit lower', () => {
+    expect(comboCutFade(band, 150, 200)).toBe(1);
+    expect(comboCutFade(band, 150, 201)).toBe(0);
+  });
   it('is 1 with no band', () => {
     expect(comboCutFade(undefined, 200, 240)).toBe(1);
   });

@@ -11,6 +11,13 @@ export const HAZARD_LIGHTS: readonly number[] = [0xffffff, 0xf0c8a0, 0xbfe4f2, 0
 /** Muted element colour per hazard kind (index 0 unused): fire, water, earth, air. */
 export const HAZARD_COLORS: readonly number[] = [0xffffff, 0xc4481c, 0x2f7394, 0x7d5c38, 0xa3bcc2].map((c, i) => (i === 0 ? c : mute(c, 0.7, 0.95)));
 
+/**
+ * Air (gale, kind 4) warning look, air-scoped (arena-floor-air-echo-contrast): the art director found Echo and the telegraph reading
+ * poorly on the air floor. The lane fill and the outline stroke are firmer (fill 0.3 -> 0.4, outline 0.3 -> 0.6 alpha, 2 -> 3 px) and
+ * the gust streak chevrons are halved (0.32 -> 0.16) so they stop cutting across the fighters.
+ */
+export const GALE_WARN = { fillAlpha: 0.4, edgeAlpha: 0.6, edgeWidth: 3, chevronAlpha: 0.16 } as const;
+
 export interface HazardMarker {
   readonly kind: number;
   /** 'warn' before the strike, 'active' after it. */

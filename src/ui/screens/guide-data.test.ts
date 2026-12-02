@@ -1,8 +1,8 @@
-import { BEATS, WEATHER_ELEMENTS } from '@core/index';
+import { BEATS, TRAP_DESCRIPTIONS, TRAP_NAMES, WEATHER_ELEMENTS } from '@core/index';
 import { WEATHER_PM } from '@core/lazy-index';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS } from '../../game/platform/input/bindings';
-import { commonAbilities, damageFactor, elementalAbilities, multText, weatherCards, wheelArrows } from './guide-data';
+import { commonAbilities, damageFactor, elementalAbilities, multText, trapVariants, weatherCards, wheelArrows } from './guide-data';
 import { COMMON_EFFECT, elementalEffect } from '../../game/platform/ability-text';
 import { ICON_NAMES } from './guide-icons';
 
@@ -55,6 +55,26 @@ describe('guide data', () => {
   it('never uses the banned player-facing words', () => {
     const all = JSON.stringify([commonAbilities(DEFAULT_BINDINGS), elementalAbilities(DEFAULT_BINDINGS), weatherCards()]);
     expect(all).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+});
+
+describe('trapVariants', () => {
+  const variants = trapVariants();
+
+  it('lists one variant per trap element (fire, water, earth, air)', () => {
+    expect(variants.map((v) => v.element)).toEqual(['fire', 'water', 'earth', 'air']);
+  });
+
+  it('has no empty name or effect', () => {
+    for (const v of variants) {
+      expect(v.name, v.element).not.toBe('');
+      expect(v.effect, v.element).not.toBe('');
+    }
+  });
+
+  it('starts at TrapKind 1, skipping the none entry', () => {
+    expect(variants[0]?.name).toBe(TRAP_NAMES[1]);
+    expect(variants[0]?.effect).toBe(TRAP_DESCRIPTIONS[1]);
   });
 });
 

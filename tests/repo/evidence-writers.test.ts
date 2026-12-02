@@ -85,6 +85,11 @@ describe('recordEvidence', () => {
     recordEvidence(join(dir, 'gate'), row, () => '');
     expect(ledger()).toEqual([]);
   });
+  it('never throws when the ledger path is unwritable (a directory)', () => {
+    const row = { sha: SHA, check: 'gate-commit' as const, verdict: 'ok' as const, coverage: 'full' as const, ranOn: 'x', at: 'now', logRef: 'l' };
+    mkdirSync(join(dir, 'gate', 'evidence.jsonl'), { recursive: true });
+    expect(() => { recordEvidence(join(dir, 'gate'), row, () => TREE); }).not.toThrow();
+  });
 });
 
 describe('pc-gate collect evidence', () => {
@@ -105,5 +110,16 @@ describe('pc-gate collect evidence', () => {
     await tick(pd(q(1)));
     await tick(pd(q(1)));
     expect(readEvidence(join(dir, 'gate', 'evidence.jsonl')).map((r) => r.verdict)).toEqual(['red']);
+  });
+  it('writes a not-run row for a stale pending job that is cancelled', async () => {
+    const pending: GateQueue = { ...q(0), poll: () => Promise.resolve(undefined), queued: () => Promise.resolve(true) };
+    let at = new Date(2026, 10, 27, 12, 0);
+    let main = 'aaa1111';
+    const d: PcDeps = { ...pd(pending), now: () => at, mainSha: () => main };
+    await tick(d);
+    at = new Date(2026, 10, 27, 12, 40);
+    main = 'bbb2222';
+    await tick(d);
+    expect(readEvidence(join(dir, 'gate', 'evidence.jsonl'))).toEqual([expect.objectContaining({ sha: 'aaa1111', tree: TREE, check: 'gate-commit', verdict: 'not-run', ranOn: 'pc' })]);
   });
 });

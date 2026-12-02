@@ -17,7 +17,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { ledgerVerdicts, normVerdict, tryReadMainLog } from './gate-miss';
 import { ASLEEP_GAP_MS } from './detect-tick';
-import { foldRuns, readRuns } from './run-ledger';
+import { foldRuns, readRuns, runsPath } from './run-ledger';
 import { lastCleanRun } from './nightly-push-history';
 import { tierOf } from './nightly-status';
 import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
@@ -26,10 +26,7 @@ export const STATUS_FILE = 'slo-status.json';
 export const ACKS_FILE = 'slo-acks.json';
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
-const readJson = <T>(p: string): T | undefined => {
-  try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { return undefined; }
-};
-/** Like readJson, but a file that exists and does not parse is recorded in `bad` (a missing file stays quiet). */
+/** Reads JSON; a file that exists and does not parse is recorded in `bad` (a missing file stays quiet). */
 const readJsonChecked = <T>(p: string, bad: string[]): T | undefined => {
   if (!existsSync(p)) return undefined;
   try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { bad.push(p.split('/').slice(-2).join('/')); return undefined; }
@@ -37,6 +34,18 @@ const readJsonChecked = <T>(p: string, bad: string[]): T | undefined => {
 const readLines = (p: string): string[] => {
   try { return readFileSync(p, 'utf8').split('\n').filter(Boolean); } catch { return []; }
 };
+/** Records every unparsable NON-final line of a JSONL file in `bad` as `<file> line N`; a torn final line (an append in flight) is normal and ignored. */
+export function checkJsonl(p: string, bad: string[]): void {
+  if (!existsSync(p)) return;
+  let lines: string[];
+  try { lines = readFileSync(p, 'utf8').split('\n'); } catch { return; }
+  while (lines.length > 0 && !(lines[lines.length - 1] ?? '').trim()) lines.pop();
+  lines.forEach((l, i) => {
+    if (i === lines.length - 1 || !l.trim()) return;
+    try { JSON.parse(l); } catch { bad.push(`${p.split('/').pop() ?? p} line ${String(i + 1)}`); }
+  });
+}
+const MISSING_HISTORY = 'nightly-history.jsonl missing';
 const writeAtomic = (p: string, text: string): void => {
   mkdirSync(dirname(p), { recursive: true });
   const tmp = `${p}.${String(process.pid)}.tmp`;
@@ -44,6 +53,21 @@ const writeAtomic = (p: string, text: string): void => {
   renameSync(tmp, p);
 };
 const git = (repo: string, args: string[]): string => execFileSync('git', args, { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+
+/**
+ * Launchd jobs `nightly:install --check` reports as not loaded or stale (`<label> not loaded|stale`); undefined when the probe cannot run
+ * (unknown, never ok). Injectable in `main` so tests never touch the real launchctl.
+ */
+export function launchdReds(repo: string): string[] | undefined {
+  const bin = join(repo, 'node_modules', '.bin', 'tsx');
+  if (!existsSync(bin)) return undefined;
+  const r = spawnSync(bin, [join(TOOLS_DIR, 'nightly-install.ts'), '--check'], { cwd: repo, encoding: 'utf8', timeout: 60_000 });
+  if (r.status !== 0 && r.status !== 3) return undefined;
+  return parseLaunchdReds(r.stdout);
+}
+
+export const parseLaunchdReds = (out: string): string[] =>
+  out.split('\n').flatMap((l) => { const m = /^RED nightly-install: (\S+ (?:not loaded|stale))$/.exec(l.trim()); return m?.[1] ? [m[1]] : []; });
 
 export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR, 'slo.json'), 'utf8')) as SloTable;
 
@@ -86,13 +110,17 @@ function laneFacts(dir: string, bad: string[]): SloFacts['lanes'] {
 }
 
 /** Newest ISO run time in detect-runs.json; undefined when the file is missing, unreadable or empty. */
-export function detectLastRunMs(dir: string): number | undefined {
-  const j = readJson<{ runs?: unknown }>(join(dir, 'detect-runs.json'));
+export function detectLastRunMs(dir: string, bad: string[] = []): number | undefined {
+  const j = readJsonChecked<{ runs?: unknown }>(join(dir, 'detect-runs.json'), bad);
   const runs = Array.isArray(j?.runs) ? j.runs.filter((x): x is string => typeof x === 'string').map((x) => Date.parse(x)).filter(Number.isFinite) : [];
   return runs.length > 0 ? Math.max(...runs) : undefined;
 }
 
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date, bad: string[], osMinutes: number): SloFacts {
+  checkJsonl(runsPath(dir), bad);
+  checkJsonl(ledgerPath(common), bad);
+  const histPath = join(dir, 'nightly-history.jsonl');
+  if (existsSync(histPath)) checkJsonl(histPath, bad); else bad.push(MISSING_HISTORY);
   const folded = foldRuns(readRuns(dir));
   const fromRuns = folded.flatMap((r) =>
     r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
@@ -121,20 +149,28 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
     lanes: laneFacts(dir, bad),
-    detect: { lastRunMs: detectLastRunMs(dir), maxAgeMs: ASLEEP_GAP_MS },
+    detect: { lastRunMs: detectLastRunMs(dir, bad), maxAgeMs: ASLEEP_GAP_MS },
   };
 }
 
-/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock. */
-export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes()): number {
+/** `osMinutes` (OS local minutes since midnight) is injectable so a fixed `now` does not mix with the real wall clock; so is `launchd` (the unloaded/stale job reader). */
+export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes(), launchd: (repo: string) => string[] | undefined = launchdReds): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
-  const acks = readJson<Record<string, Ack>>(join(dir, ACKS_FILE)) ?? {};
+  const bad: string[] = [];
+  const acks = readJsonChecked<Record<string, Ack>>(join(dir, ACKS_FILE), bad) ?? {};
   const table = loadTable();
   const drill = argv.includes('--drill');
-  const bad: string[] = [];
   const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes), table);
-  for (const file of bad) raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file} unreadable`, next: `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
+  for (const file of bad) console.error(file === MISSING_HISTORY ? `slo:check: ${file} (nightly never recorded)` : `slo:check: unreadable input ${file}`);
+  for (const file of bad) {
+    const missing = file === MISSING_HISTORY;
+    raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file}${missing ? ' (nightly never recorded)' : ' unreadable'}`, next: missing ? 'run the nightly collect, then rerun pnpm slo:check' : `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
+  }
+
+  const reds = drill ? [] : launchd(repo);
+  if (!reds) raw.push({ stage: 'launchd', missed: 1, level: 'warn', cause: 'launchd: job state unknown (nightly:install --check could not run)', next: 'run pnpm nightly:install --check', acked: false });
+  else if (reds.length > 0) raw.push({ stage: 'launchd', missed: reds.length, level: 'warn', cause: `launchd: ${reds.join(', ')}`, next: 'run pnpm nightly:install, then pnpm slo:check', acked: false });
 
   const a = argv.indexOf('--ack');
   if (a >= 0) {

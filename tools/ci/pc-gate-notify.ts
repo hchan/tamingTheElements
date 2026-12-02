@@ -171,9 +171,16 @@ export function emitUnreadableStatus(statusPath: string, notifyPath: string, now
     if (problem === null) { rmSync(marker, { force: true }); return null; }
     if (existsSync(marker) && readFileSync(marker, 'utf8') === problem) return null;
     const line = unreadableLine(now, statusPath, problem);
-    mkdirSync(dirname(notifyPath), { recursive: true });
-    appendFileSync(notifyPath, `${line}\n`);
-    writeFileSync(marker, problem);
+    try {
+      mkdirSync(dirname(notifyPath), { recursive: true });
+      appendFileSync(notifyPath, `${line}\n`);
+      writeFileSync(marker, problem);
+    } catch (e) {
+      // The alert must not vanish with the failed write: say so on stderr, with the error code.
+      const code = (e as { code?: unknown } | null)?.code;
+      process.stderr.write(`${line} (notify write failed: ${typeof code === 'string' ? code : e instanceof Error ? e.message : String(e)})\n`);
+      return null;
+    }
     return line;
   } catch { return null; }
 }

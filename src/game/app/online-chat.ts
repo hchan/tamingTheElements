@@ -97,6 +97,8 @@ function mountReportButton(view: ChatView, report: () => boolean): void {
   b.className = 'chat-mute';
   b.type = 'button';
   b.textContent = 'Report';
+  b.setAttribute('aria-label', 'Report opponent chat');
+  b.setAttribute('aria-describedby', 'chatNote');
   b.addEventListener('click', () => { view.setNote(report() ? CHAT_TEXT.reported : CHAT_TEXT.nothingToReport); });
   view.root.querySelector('.chat-head')?.append(b);
 }

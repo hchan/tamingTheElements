@@ -105,7 +105,11 @@ function fillDetail(d: HTMLElement, row: StackRow): void {
   }
   d.append(el('span', 'tsName', hero.name));
   if (row.state === 'suggested') d.append(el('span', 'tsTag', 'Suggested'));
-  if (hero.stats) d.append(el('span', 'tsStats', hero.stats));
+  if (hero.stats) {
+    const stats = el('span', 'tsStats', hero.stats);
+    stats.title = hero.stats;
+    d.append(stats);
+  }
   if (hero.abilities && hero.abilities.length > 0) {
     const abil = el('span', 'vsAbilities');
     if (hero.abilitiesTitle) abil.title = hero.abilitiesTitle;
