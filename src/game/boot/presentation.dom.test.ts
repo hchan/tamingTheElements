@@ -34,4 +34,17 @@ describe('installPresentation', () => {
     expect(document.getElementById('fullscreenToggle')).toBeNull();
     expect(document.getElementById('rotateOverlay')).toBeNull();
   });
+  it('ignores the F key typed in an input, textarea, select or contenteditable element', () => {
+    const g = fakeGame(true);
+    installPresentation(g.game, document.body);
+    const ce = document.createElement('div');
+    ce.setAttribute('contenteditable', 'true');
+    for (const el of [document.createElement('input'), document.createElement('textarea'), document.createElement('select'), ce]) {
+      document.body.append(el);
+      el.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', bubbles: true }));
+    }
+    expect(g.toggle).not.toHaveBeenCalled();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', bubbles: true }));
+    expect(g.toggle).toHaveBeenCalledTimes(1);
+  });
 });
