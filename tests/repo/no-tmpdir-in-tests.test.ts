@@ -9,16 +9,7 @@ const LEGACY_TMPDIR_USERS = [
   'merge-queue-no-laptop-gates.test.ts',
   'merge-queue-optimistic.test.ts',
   'merge-queue-lock.test.ts',
-  'pool-check-next-inflight.test.ts',
-  'pool-check-sim-inference.test.ts',
-  'pool-next.test.ts',
-  'push-alarm-hook.test.ts',
-  'pool-check.test.ts',
-  'pool-claim-release-on-merge.test.ts',
-  'pool-check-next-done-parity.test.ts',
-  'pool-queue-depth.test.ts',
-  'redmain-state.test.ts',
-  'process-scenarios.test.ts',
+  'push-alarm-hook.test.ts', // the "non-repo folder" case needs a dir outside any git checkout
 ];
 
 describe('tests/repo tmpdir ban', () => {

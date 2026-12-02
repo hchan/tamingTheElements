@@ -1,11 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { KnownRedEntry } from '../../tools/ci/known-red';
 import {
   acquireRedmain, decide, type Culprit, type DecideInput, isKnownFailure, neverRevert, redmainEnabled, revertArgvs, revertSubject,
 } from '../../tools/ci/redmain-state';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const DAY = new Date(2026, 10, 27, 12, 0);
 const NIGHT = new Date(2026, 10, 27, 23, 0);
@@ -73,7 +75,7 @@ describe('redmain helpers', () => {
     expect(revertArgvs('abc', 's')).toEqual([['revert', '-m', '1', '--no-commit', 'abc'], ['commit', '-m', 's']]);
   });
   it('is off without the opt-in file, and the lock is exclusive', () => {
-    const d = mkdtempSync(join(tmpdir(), 'redmain-'));
+    const d = mkdtempSync(join(scratchRoot(), 'redmain-'));
     try {
       expect(redmainEnabled(d)).toBe(false);
       const rel = acquireRedmain(d, 'test');

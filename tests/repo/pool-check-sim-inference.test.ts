@@ -1,12 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classedCandidates } from '../../tools/ci/pool-check';
 import { inferSim } from '../../tools/ci/pool-check-sim';
 
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-check-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-check-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 describe('pool-check sim inference', () => {
