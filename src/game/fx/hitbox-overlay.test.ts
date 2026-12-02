@@ -30,10 +30,10 @@ describe('mountHitboxOverlay lifecycle', () => {
     ({ add, sys: { settings: { status } }, events: { on: () => { throw new Error('listened'); }, once: () => { throw new Error('listened'); } } }) as unknown as Phaser.Scene;
 
   it('does nothing on a destroyed scene (add is null)', () => {
-    expect(() => mountHitboxOverlay(stub(null, 9), view([]), () => 0, () => true)).not.toThrow();
+    expect(() => { mountHitboxOverlay(stub(null, 9), view([]), () => 0, () => true); }).not.toThrow();
   });
   it('does nothing on a shut-down scene', () => {
     const add = { graphics: () => { throw new Error('graphics'); } };
-    expect(() => mountHitboxOverlay(stub(add, 8), view([]), () => 0, () => true)).not.toThrow();
+    expect(() => { mountHitboxOverlay(stub(add, 8), view([]), () => 0, () => true); }).not.toThrow();
   });
 });
