@@ -36,13 +36,24 @@ export function resultFiles(env: Readonly<Record<string, string | undefined>>, c
   return out;
 }
 
-/** After a failed router run: print the failure summary to `err` (exit 0 prints nothing). Never throws. Returns whether it printed. */
+/** Pure: the summary of skipped @smoke tests only, for a green run; '' when there are none or the text is unparseable. */
+export function greenSkippedSmoke(text: string): string {
+  try {
+    const skipped = skippedSmokeFromJson(JSON.parse(text) as Parameters<typeof skippedSmokeFromJson>[0]);
+    return skipped.length === 0 ? '' : renderFailureSummary([], { skippedSmoke: skipped });
+  } catch {
+    return '';
+  }
+}
+
+/** After a router run (a green exit prints only skipped @smoke tests): print the failure summary to `err` (exit 0 prints nothing). Never throws. Returns whether it printed. */
 export function printFailureSummary(code: number, env: Readonly<Record<string, string | undefined>>, cwd: string, sinceMs: number, err: { write(s: string): unknown }, died?: () => string[]): boolean {
-  if (code === 0) return false;
   try {
     for (const f of resultFiles(env, cwd, sinceMs)) {
       if (!existsSync(f)) continue;
-      const s = summaryFromJsonText(readFileSync(f, 'utf8'));
+      const text = readFileSync(f, 'utf8');
+      // Exit 0: stay silent unless a @smoke test was skipped (Playwright exits 0 on skips); the exit code is never changed.
+      const s = code === 0 ? greenSkippedSmoke(text) : summaryFromJsonText(text);
       if (s) {
         err.write(`${s}\n`);
         return true;
@@ -51,6 +62,7 @@ export function printFailureSummary(code: number, env: Readonly<Record<string, s
   } catch {
     /* the summary is a courtesy; the exit code stays the router's */
   }
+  if (code === 0) return false;
   try {
     const d = died?.();
     if (d && d.length > 0) {

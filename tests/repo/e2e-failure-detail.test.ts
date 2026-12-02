@@ -35,6 +35,21 @@ describe('e2e failure detail wiring', () => {
     expect(out).toContain('menu.spec.ts:42');
   });
 
+  it('printFailureSummary on exit 0 prints only skipped @smoke tests', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+    const f = join(dir, 'r.json');
+    const run = (json: string, code = 0): string => {
+      writeFileSync(f, json);
+      let out = '';
+      printFailureSummary(code, { PLAYWRIGHT_JSON_OUTPUT_FILE: f }, dir, 0, { write: (x: string): void => { out += x; } });
+      return out;
+    };
+    const skipped = (tags: string[]): string => JSON.stringify({ suites: [{ file: 'a.spec.ts', specs: [{ title: 'boots', tags, tests: [{ status: 'skipped' }] }] }] });
+    expect(run(skipped(['smoke']))).toContain('skipped @smoke: a.spec.ts > boots');
+    expect(run(skipped([]))).toBe('');
+    expect(run('{"suites":[]}')).toBe('');
+  });
+
   it('parseResults keeps line and first error; Do next lines carry them', () => {
     const r = parseResults(JSON.parse(fixture));
     expect(r.failed[0]).toMatchObject({ file: 'menu.spec.ts', line: 42 });
