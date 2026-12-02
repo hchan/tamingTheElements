@@ -96,4 +96,15 @@ describe('slo-check unreadable inputs', () => {
     expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
     expect(inputs()).toEqual(['slo-inputs: tte-gate/nightly-status.json unreadable']);
   });
+  it('warns on a corrupt slo-acks.json and names it on stderr', () => {
+    writeFileSync(join(gateDir, ACKS_FILE), '{torn');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: tte-gate/slo-acks.json unreadable']);
+    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('slo-acks.json');
+  });
+  it('warns on a corrupt detect-runs.json', () => {
+    writeFileSync(join(gateDir, 'detect-runs.json'), '{torn');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: tte-gate/detect-runs.json unreadable']);
+  });
 });
