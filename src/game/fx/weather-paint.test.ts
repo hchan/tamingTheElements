@@ -119,16 +119,16 @@ function stub(): Record<string, unknown> {
 }
 
 describe('createWeatherPaint view object', () => {
-  const make = (): { v: ReturnType<typeof createWeatherPaint>; p: WeatherParts; wp: { set: ReturnType<typeof vi.fn> } } => {
+  const make = (): { v: ReturnType<typeof createWeatherPaint>; p: WeatherParts; wp: { set: ReturnType<typeof vi.fn>; setWindow: ReturnType<typeof vi.fn> } } => {
     const store = new Map<string, unknown>();
     const hud = { registry: { get: (k: string) => store.get(k), set: (k: string, x: unknown) => void store.set(k, x) } } as unknown as Phaser.Scene;
-    const wp = { set: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
+    const wp = { set: vi.fn(), setWindow: vi.fn(), setFade: vi.fn(), setFrozen: vi.fn() };
     const parts = Object.fromEntries(['sky', 'fall', 'badge', 'label', 'call', 'bar', 'chip', 'sbadge', 'slabel'].map((k) => {
       const o = stub();
       o.self = o;
       return [k, o];
     })) as unknown as WeatherParts;
-    const v = createWeatherPaint({} as Phaser.Scene, hud, wp as never, () => undefined, { reduced: false, highContrast: false });
+    const v = createWeatherPaint({ cameras: { main: { worldView: { x: 700, width: 640 } } } } as unknown as Phaser.Scene, hud, wp as never, () => undefined, { reduced: false, highContrast: false });
     return { v, p: parts, wp };
   };
 
@@ -145,6 +145,13 @@ describe('createWeatherPaint view object', () => {
     expect(v.drawn.chargeFill).toBeLessThan(CHARGE_BAR_W);
   });
 
+  it('hands the arena camera window to the textured particles (they follow the pan camera)', () => {
+    const { v, p, wp } = make();
+    v.drawWeather(p, 2, 10, 150, 0, 0);
+    expect(wp.set.mock.calls[0]?.[3]).toEqual({ scrollX: 700, viewW: 640 });
+    expect(wp.setWindow).toHaveBeenCalledWith({ scrollX: 700, viewW: 640 });
+  });
+
   it('drawBadge records the label, fill and box; drawWeather sets the kind, tint and particles', () => {
     const { v, p, wp } = make();
     v.drawWeather(p, 2, 10, 150, 0, 0);
@@ -153,7 +160,7 @@ describe('createWeatherPaint view object', () => {
     expect(v.drawn.tint).toBeGreaterThan(0);
     expect(v.drawn.particles).toBeGreaterThan(0);
     expect(v.badgeBox.w).toBeGreaterThan(0);
-    expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number));
+    expect(wp.set).toHaveBeenCalledWith(2, false, expect.any(Number), { scrollX: 700, viewW: 640 });
   });
 
   it('reduced motion draws no particles, and drawCall hides a finished line', () => {

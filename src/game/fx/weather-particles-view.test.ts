@@ -32,7 +32,7 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     const made: Array<Record<string, ReturnType<typeof vi.fn>>> = [];
     const make = (): Record<string, ReturnType<typeof vi.fn>> => {
       const e: Record<string, ReturnType<typeof vi.fn>> = {};
-      for (const k of ['setDepth', 'setAlpha']) e[k] = vi.fn(() => e);
+      for (const k of ['setDepth', 'setAlpha', 'setPosition']) e[k] = vi.fn(() => e);
       for (const k of ['start', 'pause', 'resume', 'destroy']) e[k] = vi.fn();
       made.push(e);
       return e;
@@ -53,6 +53,15 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     wp.set(0, false, 960);
     expect(wp.count()).toBe(0);
     for (const e of made) expect(e['destroy']).toHaveBeenCalled();
+  });
+
+  it('puts emitters at the camera scroll and follows it as the camera pans', () => {
+    const { scene, made } = fakeScene();
+    const wp = createWeatherParticles(scene);
+    wp.set(1, false, 1920, { scrollX: 700, viewW: 640 });
+    for (const e of made) expect(e['setPosition']).toHaveBeenLastCalledWith(700, 0);
+    wp.setWindow({ scrollX: 900, viewW: 640 });
+    for (const e of made) expect(e['setPosition']).toHaveBeenLastCalledWith(900, 0);
   });
 
   it('makes nothing with reduced motion, and fade and freeze reach every emitter', () => {
@@ -89,5 +98,9 @@ describe('emitterConfig', () => {
     expect(c.tint).toEqual([0x112233, 0x445566]);
     expect(c.tint).not.toBe(layer.tint);
     expect(c.scale).toEqual({ start: 2, end: 1 });
+  });
+
+  it('spans only the camera view when given its width (the emitter carries the scroll)', () => {
+    expect(emitterConfig(layer, 1920, 640).x).toEqual({ min: -64, max: 320 });
   });
 });

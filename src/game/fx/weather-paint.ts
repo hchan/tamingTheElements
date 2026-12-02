@@ -376,7 +376,9 @@ export function createWeatherPaint(
       const n = flags.reduced ? 0 : Math.min(MAX_PARTICLES, PARTICLE_COUNTS[kind - 1] ?? 0);
       const color = WEATHER_COLORS[kind - 1] ?? 0xffffff;
       const fade = drawn.tint / tint[1];
-      wp.set(kind, flags.reduced, arcadePlayfield().w);
+      const cam = { scrollX: arena.cameras.main.worldView.x, viewW: arena.cameras.main.worldView.width };
+      wp.set(kind, flags.reduced, arcadePlayfield().w, cam);
+      wp.setWindow(cam);
       wp.setFade(fade);
       wp.setFrozen(emittersFrozen(sub, TICK_MS));
       for (let i = 0; i < n; i++) {

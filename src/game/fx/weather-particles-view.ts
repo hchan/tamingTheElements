@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { WEATHER_TEXTURES, activeLayers, hazeFilterStrength, texturePixels, TEX_SIZE, type Range, type WeatherLayer, type WeatherTex } from './weather-particles';
+import { WEATHER_TEXTURES, activeLayers, spawnBandX, type CameraWindow, hazeFilterStrength, texturePixels, TEX_SIZE, type Range, type WeatherLayer, type WeatherTex } from './weather-particles';
 
 /**
  * Phaser side of the weather particle art pass (view only; pure rules and tables in `weather-particles.ts`): per element
@@ -33,10 +33,14 @@ function ensureTextures(scene: Phaser.Scene): void {
 
 const mid = (r: Range): number => (r.min + r.max) / 2;
 
-/** The Phaser emitter config for `l` over a playfield `w` px wide. */
-export function emitterConfig(l: WeatherLayer, w: number): Phaser.Types.GameObjects.Particles.ParticleEmitterConfig {
+/**
+ * The Phaser emitter config for `l` over a playfield `w` px wide. With `viewW` (the camera's visible width, narrower than
+ * `w` on the pan camera) the x band spans that view and is relative to the emitter, which `setWindow` moves with the scroll.
+ */
+export function emitterConfig(l: WeatherLayer, w: number, viewW?: number): Phaser.Types.GameObjects.Particles.ParticleEmitterConfig {
+  const band = spawnBandX(l, w, viewW === undefined ? undefined : { scrollX: 0, viewW });
   const cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig = {
-    x: { min: l.x.min * w, max: l.x.max * w },
+    x: { min: band.min, max: band.max },
     y: { min: l.y.min * ARENA_H, max: l.y.max * ARENA_H },
     lifespan: { min: l.lifespan.min, max: l.lifespan.max },
     speedX: { min: l.speedX.min, max: l.speedX.max },
@@ -70,7 +74,9 @@ export function softenHaze(e: Phaser.GameObjects.Particles.ParticleEmitter, stre
 
 export interface WeatherParticles {
   /** Runs the emitters for weather `kind` (0 none) at once, or stops and clears them; no-op when `kind` is unchanged. */
-  set(kind: number, reduced: boolean, playfieldW: number): void;
+  set(kind: number, reduced: boolean, playfieldW: number, cam?: CameraWindow): void;
+  /** Moves every emitter's spawn band to the camera's scroll (call each frame; cheap, no-op when unchanged). */
+  setWindow(cam: CameraWindow): void;
   /** The sky-tint fade, 0..1, applied to every emitter's alpha. */
   setFade(fade: number): void;
   /** Freezes (true) or resumes (false) every emitter, e.g. while the sim is paused; a freeze also holds emitters made later. */
@@ -85,26 +91,33 @@ export function createWeatherParticles(scene: Phaser.Scene): WeatherParticles {
   let current = 0;
   let fade = 1;
   let frozen = false;
+  let scrollX = 0;
   const clear = (): void => {
     for (const e of emitters) e.destroy();
     emitters = [];
   };
   return {
-    set(kind, reduced, w): void {
+    set(kind, reduced, w, cam): void {
       const layers = activeLayers(kind, reduced);
       const want = layers.length === 0 ? 0 : kind;
       if (want === current) return;
       current = want;
+      scrollX = cam ? cam.scrollX : 0;
       clear();
       if (want === 0) return;
       ensureTextures(scene);
       for (const l of layers) {
-        const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w)).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
+        const e = scene.add.particles(0, 0, texKey(l.tex), emitterConfig(l, w, cam?.viewW)).setPosition(scrollX, 0).setDepth(l.depth === 'back' ? BACK_DEPTH : FRONT_DEPTH).setAlpha(fade);
         if (l.depth === 'back') softenHaze(e, hazeFilterStrength(kind, reduced));
         e.start(l.advance);
         if (frozen) e.pause();
         emitters.push(e);
       }
+    },
+    setWindow(cam): void {
+      if (cam.scrollX === scrollX) return;
+      scrollX = cam.scrollX;
+      for (const e of emitters) e.setPosition(scrollX, 0);
     },
     setFade(f): void {
       if (f === fade) return;
