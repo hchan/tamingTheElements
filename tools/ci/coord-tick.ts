@@ -73,6 +73,9 @@ export function countMerges(run: Runner, prev: string): MergeCount {
   return res.code === 0 && /^\d+$/.test(t) ? Number(t) : { unknown: prev };
 }
 
+const STALE_RE = /^stale-ideas \d+:/;
+/** The `stale-ideas N: ...` line `pool:check --next` prints first, if any. */
+export const staleIdeasOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => STALE_RE.test(l));
 const first = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? '(no output)';
 const last = (s: string): string =>
   s
@@ -129,11 +132,11 @@ export function tick(deps: TickDeps): string[] {
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
-    `launchable (pool:check --next): ${first(next.out)}`,
+    `launchable (pool:check --next): ${first(next.out.split('\n').filter((l) => !STALE_RE.test(l.trim())).join('\n'))}`,
   ];
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...agents, ...details];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {

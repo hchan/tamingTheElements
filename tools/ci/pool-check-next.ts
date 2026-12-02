@@ -498,7 +498,13 @@ export function untestedLines(paths: readonly string[], all = false): string[] {
   return out;
 }
 
-/** `--next` print order: candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
-export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[] }): string[] {
-  return [g.candidates, ...g.blocked, ...g.summary, ...g.rest];
+/** Stale-ideas summary: one line for the merged-but-unmoved ideas, printed first by `--next`; undefined when there are none. */
+export function staleIdeasLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
+}
+
+/** `--next` print order: the stale-ideas summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string }): string[] {
+  return [...(g.stale ? [g.stale] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
 }
