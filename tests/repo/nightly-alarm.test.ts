@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { lostAlarm, notRunAlarm } from '../../tools/ci/nightly-alarm';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { fileAlarmWriter, lostAlarm, notRunAlarm } from '../../tools/ci/nightly-alarm';
 import { collect, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 
 const SHA = 'd'.repeat(40);
@@ -70,5 +70,27 @@ describe('nightly alarms', () => {
       return ok();
     }));
     expect(lines).toEqual([]);
+  });
+  it('fileAlarmWriter copies the line to stderr when there is no notify file', () => {
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      fileAlarmWriter({})('X RED stage=nightly lost');
+      expect(spy.mock.calls.map((c) => String(c[0])).join('')).toContain('nightly-alarm: undelivered: X RED stage=nightly lost');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+  it('fileAlarmWriter prints the write error and the line when the notify path is unwritable', () => {
+    const blocker = join(dir, 'blocker');
+    writeFileSync(blocker, 'file');
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      fileAlarmWriter({ TTE_GATE_NOTIFY_FILE: join(blocker, 'sub', 'n.log'), HOME: dir })('Y RED lost');
+      const out = spy.mock.calls.map((c) => String(c[0])).join('');
+      expect(out).toContain('nightly-alarm: undelivered: Y RED lost');
+      expect(out).toContain('write failed:');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
