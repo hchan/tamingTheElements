@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -17,3 +17,6 @@ intersect the name box. If they overlap, adjust tile padding or badge position i
 
 ## Test
 New small e2e spec (picker screenshot plus DOM bounding-box assertion), run via `pnpm e2e -- <spec>` on the PC.
+
+## Findings (done)
+Verdict: badges did not cover the name, but both covered the top-right weapon icon and the Done chip collided with the "You 1" pick flag. Fixed in 07-hero-grid.css / 08-hero-panel.css (centred over lower face). `.heroFlag` is styled (07-hero-grid.css, picker-min-text.css) but no TS creates it: dead CSS, left in place. No TS sets aria-disabled on a hero tile, so the Locked pill is unreachable in the app today.
