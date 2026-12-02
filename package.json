@@ -83,7 +83,7 @@
     "builder:result": "tsx tools/ci/builder-result.ts",
     "gate:commit": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate.ts commit",
     "gate:push": "tsx tools/ci/gate.ts push",
-    "base:check": "tsx tools/ci/base-check.ts",
+    "base:check": "sh tools/ci/base-check.sh",
     "gate:fast": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/gate-fast.ts",
     "check:pc": "tsx tools/ci/check-pc.ts",
     "check:builder": "tsx tools/ci/cpu-slot.ts -- tsx tools/ci/check-builder.ts",
