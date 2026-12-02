@@ -36,12 +36,19 @@ const attach = (code: number, results: unknown) => (cmd: string): RunResult => {
 };
 const runs = (): ReturnType<typeof foldRuns> => foldRuns(readRuns(join(dir, 'gate')));
 
+const realPlatform = Object.getOwnPropertyDescriptor(process, 'platform');
+/** The ledger writer is Mac-only (appendRun refuses off darwin); pin the platform so the tests are hermetic on the Linux PC. */
+const pinDarwin = (): void => { Object.defineProperty(process, 'platform', { value: 'darwin', configurable: true }); };
+const restorePlatform = (): void => { if (realPlatform) Object.defineProperty(process, 'platform', realPlatform); };
+
 beforeEach(() => {
+  pinDarwin();
   mkdirSync(resolve('.scratch'), { recursive: true });
   dir = mkdtempSync(join(resolve('.scratch'), 'nightly-rl-'));
   mkdirSync(join(dir, 'repo', '.scratch', 'nightly-wt'), { recursive: true });
 });
 afterEach(() => {
+  restorePlatform();
   rmSync(dir, { recursive: true, force: true });
 });
 
