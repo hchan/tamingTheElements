@@ -276,8 +276,15 @@ describe('daytime nightly retry blocks at most one slot (slo-t3b-gate-side)', ()
   const noon = at(12);
   it('nightly pending 3 h+ by day does not skip; 1 h still skips', () => {
     expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: noon.getTime() - 3 * h - 1 }).action).toBe('run');
-    expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: noon.getTime() - h })).toMatchObject({ action: 'skip', reason: 'nightly run pending' });
     expect(decide({ ...base, now: noon, nightly: 'pending', nightlyStartedAt: null }).action).toBe('skip');
+  });
+  it('a nightly submitted after 07:00 never blocks (pending since 10:44, now 11:05 -> run)', () => {
+    expect(decide({ ...base, now: at(11, 5), nightly: 'pending', nightlyStartedAt: at(10, 44).getTime() }).action).toBe('run');
+  });
+  it('an overnight nightly blocks for at most 60 min after 07:00', () => {
+    const started = at(5, 30).getTime();
+    expect(decide({ ...base, now: at(7, 30), nightly: 'pending', nightlyStartedAt: started })).toMatchObject({ action: 'skip', reason: 'nightly run pending' });
+    expect(decide({ ...base, now: at(8, 1), nightly: 'pending', nightlyStartedAt: started }).action).toBe('run');
   });
   it('by night the window skip is unchanged however old the nightly is', () => {
     expect(decide({ ...base, now: at(23), nightly: 'pending', nightlyStartedAt: at(23).getTime() - 5 * h })).toMatchObject({ action: 'skip', reason: (expect.stringContaining('window') as string) });
