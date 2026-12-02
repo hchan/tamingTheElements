@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { join, resolve } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALLOW_STALE_ENV, checkStaleBase } from '../../tools/ci/gate-stale-base';
 import { MAX_FORK_BEHIND } from '../../tools/ci/merge-queue-pure';
 
@@ -23,6 +23,7 @@ const repo = (ahead: number, mainBranch = 'main'): string => {
   return dir;
 };
 afterEach(() => {
+  vi.unstubAllEnvs();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -43,16 +44,16 @@ describe('checkStaleBase (git wrapper)', () => {
     expect(v.refuse).toBe(false);
     expect(v.message).toMatch(/^WARNING/);
   });
-  // KNOWN-BUG:gate-stale-base-test: any git failure (no main ref, not a repo) is swallowed as "0 behind", a silent pass.
-  it.fails('a missing main ref must surface, not pass', () => {
+  it('a missing main ref must surface, not pass', () => {
     const v = checkStaleBase(repo(0, 'trunk'), {});
     expect(v.refuse || v.message !== undefined).toBe(true);
   });
-  // KNOWN-BUG:gate-stale-base-test
-  it.fails('a directory that is not a git repo must surface, not pass', () => {
+  it('a directory that is not a git repo must surface, not pass', () => {
     mkdirSync('.scratch', { recursive: true });
     const dir = mkdtempSync(join('.scratch', 'stale-nogit-'));
     dirs.push(dir);
+    // .scratch sits inside the worktree repo: stop git's upward search there so the directory really is not a repo.
+    vi.stubEnv('GIT_CEILING_DIRECTORIES', resolve('.scratch'));
     const v = checkStaleBase(dir, {});
     expect(v.refuse || v.message !== undefined).toBe(true);
   });
