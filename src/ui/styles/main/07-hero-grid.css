@@ -126,7 +126,7 @@
   padding: 1px;
   border-radius: 3px;
   background: rgba(14, 12, 24, 0.82);
-  font-size: 13px;
+  font-size: max(14px, 13px);
 }
 .heroKind .heroStyle {
   margin-left: 0.4em;
