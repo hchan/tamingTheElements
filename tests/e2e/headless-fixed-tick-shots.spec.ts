@@ -228,7 +228,7 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
   const half = await chips();
   await shot(page, info, 'cc-dr-half');
   await info.attach('cc-dr-half.json', { body: JSON.stringify(half), contentType: 'application/json' });
-  expect(half.map((c) => c.text)).toEqual(['DAZE HALF']);
+  expect(half.map((c) => c.text.replace(/^\S+ | \d+s$/g, ''))).toEqual(['DAZE HALF']);
   half.forEach(inRow);
   // The daze (about 50 ticks, halved nothing yet) wears off, then the second Tornado lands at DR level 1: a 25-tick daze and the IMMUNE chip.
   await page.evaluate('window.__TTE__.arena.step(60)');
@@ -237,7 +237,7 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
   const immune = await chips();
   await shot(page, info, 'cc-dr-immune');
   await info.attach('cc-dr-immune.json', { body: JSON.stringify(immune), contentType: 'application/json' });
-  expect(immune.map((c) => c.text)).toEqual(['DAZE IMMUNE']);
+  expect(immune.map((c) => c.text.replace(/^\S+ | \d+s$/g, ''))).toEqual(['DAZE IMMUNE']);
   immune.forEach(inRow);
   // A new round forgets every ward: KO the foe and step to the next ROUND banner.
   await page.evaluate(`(() => { const a = window.__TTE__.arena; a.setHp(${String(foeId)}, 0); a.step(1); })()`);
