@@ -11,6 +11,7 @@ import { HudChrome } from '../hud/hud-chrome';
 import { newHudFlags } from '../hud/hud-ctx';
 import { HudNumbers } from '../hud/hud-numbers';
 import { HudCombo } from '../hud/hud-combo';
+import { hudBarRects } from '../hud/hud-bar-rects';
 import { HudBarPainter } from '../hud/hud-bar-painter';
 import { HudPortraits } from '../hud/hud-portraits';
 import { HudStatusChips } from '../hud/hud-status-chips';
@@ -97,6 +98,7 @@ export class Hud extends Phaser.Scene {
       if (hook) {
         hook.benchSupport = (raw) => { this.portraitView.setSupportEvents(raw); };
         hook.benchSupportLabels = () => this.portraitView.labelTexts();
+        hook.hudBars = () => hudBarRects(!!this.arcade);
       }
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -110,7 +112,7 @@ export class Hud extends Phaser.Scene {
       this.chrome.destroy();
       this.portraitView.destroy();
       if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; }
+        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; delete window.__TTE__.hudBars; }
       }
       this.lifeRow.destroy();
       this.classicRow.destroy();
