@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-30
 ---
 
@@ -20,3 +20,9 @@ Worktree on main 3dd72ab. `SHOT_DIR=.scratch/shots corepack pnpm e2e -- tests/e2
 `e2e ran on: PC (job 20261201-203413-full-115409, full lane) -> exit 3`. No Mac fallback by rule, no rerun. Verdict on `echo-veiled-a`, `echo-veiled-b`, `echo-unveiled`: none, shots do not exist. Idea stays in brainstorm.
 
 - OPEN slice: rerun when `pnpm pc:probe` shows lanes idle (it showed load 13.7, short lane busy, router queue 4 queued). Also check why a one-spec `-g` run was routed to the full lane.
+
+## Run 2026-12-01 (wraith-veiled-echo-shot, third attempt): verified
+
+`SHOT_DIR=.scratch/shots corepack pnpm e2e -- tests/e2e/status-fx.spec.ts -g "veiled Echo"`: 1 passed (job raw-20261202-004235-short-14a93b, short lane).
+`e2e ran on: PC (queue job raw-20261202-004235-short-14a93b, short lane) -> exit 0`. Shots: `.scratch/shots/echo-veiled-a.png`, `echo-veiled-b.png`, `echo-unveiled.png` (1280x720, Echo vs Rokcore).
+Verdict: the veil reads, but subtly. In `echo-veiled-a` the tornado is soft and slightly washed out, a faint ring and sparkle around the body, the FADE 1s chip is in the HUD. In `echo-veiled-b` (a later frame) the ring is gone and the body is a little brighter, so the shimmer visibly pulses between frames. In `echo-unveiled` a clear pale shell ring with sparkles surrounds the tornado (the end-of-veil flash), clearly stronger than either veiled frame. Not mistaken for a hit flash. Possible polish (not needed): a bit more contrast on the veiled state against the dark background.
