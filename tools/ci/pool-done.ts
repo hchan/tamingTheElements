@@ -77,13 +77,34 @@ export function parseTrees(raw: string, ids: readonly string[]): Map<string, str
   return res;
 }
 
-/** Lazy, cached form for loops over many slugs (`--next`): the branch index is built on the first call only. */
+/**
+ * Slug -> first unmerged `worktree-agent-*` branch with a non-merge, non-filing commit whose subject ends `(<slug>)`: a builder that
+ * committed the work but did not move the idea to ideas/done (so queuedDoneIndex cannot see it). ONE `git log --source` call.
+ */
+export function builtOnBranchIndex(own: string, git: Git): Map<string, string> {
+  const out = new Map<string, string>();
+  let raw = '';
+  try { raw = git(['log', '--branches=worktree-agent-*', '--not', 'main', '--no-merges', '--source', '--format=%S%x00%s']); } catch { return out; }
+  for (const line of raw.split('\n')) {
+    const [b, subj] = line.split('\0');
+    const slug = subj ? /\(([a-z0-9][a-z0-9-]*)\)$/.exec(subj.trimEnd())?.[1] : undefined;
+    if (!b || !slug || b === own || isFilingSubject(subj ?? '') || out.has(slug)) continue;
+    out.set(slug, b);
+  }
+  return out;
+}
+
+/** Lazy, cached form for loops over many slugs (`--next`): the branch indexes are built on the first call only. */
 export function queuedDoneChecker(own: string, git: Git): (slug: string) => string | undefined {
   let idx: Map<string, string> | undefined;
+  let built: Map<string, string> | undefined;
   return (slug) => {
     idx ??= queuedDoneIndex(own, git);
     const b = idx.get(slug);
-    return b ? `done on unmerged branch ${b} (awaiting merge)` : undefined;
+    if (b) return `done on unmerged branch ${b} (awaiting merge)`;
+    built ??= builtOnBranchIndex(own, git);
+    const c = built.get(slug);
+    return c ? `built on unmerged branch ${c} (idea not moved)` : undefined;
   };
 }
 
