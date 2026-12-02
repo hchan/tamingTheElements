@@ -4,7 +4,7 @@ import { FRIENDLY_COLOR, HC_FRIENDLY_COLOR, HC_HOSTILE_COLOR, HOSTILE_COLOR } fr
 import { mainBar, sideOffset } from './bars';
 import { hudFrame } from './arcade-hud';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, TRAP_PUDDLE_LINGER_TICKS } from '@core/index';
-import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, fitChipFont, secsLeft, weatherEffect } from './status-icons';
+import { CC_ICONS, CHIP_FONT, DR_WORD, STATUS_WORD, WEATHER_WORD, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, fitChipFont, secsLeft, weatherEffect } from './status-icons';
 
 interface Opts {
   tick?: number;
@@ -306,5 +306,33 @@ describe('fitChipFont', () => {
     expect(text.length * fit * perChar).toBeLessThanOrEqual(CHIP_W - 4);
     expect(fitChipFont(px, 40, CHIP_W - 4)).toBe(px);
     expect(fitChipFont(px, 4000, CHIP_W - 4)).toBe(8);
+  });
+});
+
+describe('every chip label fits CHIP_W', () => {
+  const PER_CHAR = 0.6; // estimated glyph width per px of font, as in the fitChipFont test
+  const AVAIL = CHIP_W - 4;
+  const overflows = (text: string): boolean => {
+    const font = fitChipFont(CHIP_FONT, text.length * CHIP_FONT * PER_CHAR, AVAIL);
+    return font < 8 || text.length * font * PER_CHAR > AVAIL;
+  };
+  const labels = (): string[] => {
+    const words = [
+      ...Object.values(STATUS_WORD),
+      ...WEATHER_WORD.flatMap((w) => [`${w} -17%`, `${w} +20%`]),
+      'ECLIP -17%', 'ECLIP +20%', 'SNAGGED', 'NO SNAG', 'STUN', 'MIRED', 'GUARD', 'SAFE',
+      ...[1, 2].flatMap((level) => ccDrRaws(DR_WORD.map(() => ({ level, ticksLeft: 0 }) as never)).map((r) => r.label)),
+    ];
+    return words.flatMap((w) => [chipText(w, true, 99), chipText(w, false, 99)]);
+  };
+  it('covers the CC icons, status words and DR buckets', () => {
+    expect(Object.keys(CC_ICONS).length).toBeGreaterThan(0);
+    expect(labels().length).toBeGreaterThan(40);
+  });
+  it('fits every label (worst-case seconds) within CHIP_W - 4 at a font of 8 or more', () => {
+    expect(labels().filter(overflows)).toEqual([]);
+  });
+  it('flags a deliberately long label', () => {
+    expect(overflows(chipText('AN ABSURDLY LONG STATUS LABEL', true, 99))).toBe(true);
   });
 });
