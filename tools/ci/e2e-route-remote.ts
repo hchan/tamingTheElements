@@ -164,6 +164,7 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
   const jsonPath = join(dir, 'results.json');
   const w = (s: string): unknown => d.out.write(redact(s));
   const ran = ranShaOf(dir);
+  note.ran = ran;
   // A deduped/reused job (jobKey hashes the tree) ran another snapshot commit of the same tree: that is not a mismatch.
   const sameTree = !!ran && shaMismatch(sha, ran) && !!note.tree && (d.treeOf ?? gitTreeOf)(ran, dir) === note.tree;
   w(sameTree && ran ? `e2e sha: requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)} (same tree, reused job)\n` : shaLine(sha, ran));
@@ -204,6 +205,8 @@ export interface Note {
   tree?: string;
   /** Set when the job ran a different sha than requested: `requested X, ran Y`. */
   shaMismatch?: string;
+  /** The sha the job recorded as run (undefined when none). */
+  ran?: string | undefined;
 }
 export interface RemoteOpts {
   /** Lane chosen by the router (default: pickLane). */

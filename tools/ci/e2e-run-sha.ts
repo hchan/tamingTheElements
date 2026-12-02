@@ -25,3 +25,19 @@ export function shaLine(requested: string, ran: string | undefined): string {
   if (ran === undefined) return `e2e sha: requested ${r}, ran unknown (job recorded no sha)\n`;
   return shaMismatch(requested, ran) ? `e2e sha: requested ${r}, ran ${ran.slice(0, 7)} -- sha mismatch: this run is NOT proof for ${r}\n` : `e2e sha: requested ${r}, ran ${ran.slice(0, 7)}\n`;
 }
+
+/** Local ISO time to the minute with the UTC offset, e.g. `2026-12-01T19:30-07:00` (dates the `e2e ran on:` line; Mac fallbacks were undatable). */
+export function localStamp(d: Date): string {
+  const p = (n: number): string => String(Math.abs(n)).padStart(2, '0');
+  const off = -d.getTimezoneOffset();
+  return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}${off < 0 ? '-' : '+'}${p(Math.trunc(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`;
+}
+
+/** The `sha X, <time>` tail of the `e2e ran on:` parentheses; `sha unknown` when the job recorded none. */
+export const ranOnTail = (sha: string | undefined, now: Date = new Date()): string => `sha ${sha ? sha.slice(0, 7) : 'unknown'}, ${localStamp(now)}`;
+
+/** WARN text when the tested sha is not the worktree HEAD (and not the same tree); undefined when they agree or either is unknown. */
+export function headWarn(ran: string | undefined, head: string | undefined, sameTree = false): string | undefined {
+  if (!ran || !head || sameTree || !shaMismatch(head, ran)) return undefined;
+  return `WARN: e2e tested sha ${ran.slice(0, 7)} but the worktree HEAD is ${head.slice(0, 7)}; this run is NOT proof for HEAD`;
+}
