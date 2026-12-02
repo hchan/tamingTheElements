@@ -320,6 +320,42 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
+/** A claim held from the main checkout is stale after this long (owner brief 2026-12-01). */
+export const MAIN_CHECKOUT_CLAIM_MAX_MS = 6 * 3_600_000;
+/** A claim whose branch is merged is only stale after this grace, so a fresh builder (branch still at an older main) is not released. */
+export const MERGED_CLAIM_GRACE_MS = 30 * 60_000;
+
+export interface StaleClaimProbe {
+  exists: (path: string) => boolean;
+  /** True when the worktree HEAD is an ancestor of main (nothing ahead of main). */
+  mergedIntoMain: (worktree: string) => boolean;
+  mainCheckout: string;
+}
+
+/** Why a claim is stale (worktree gone, branch merged with nothing ahead, or old main-checkout claim), or undefined when live. */
+export function staleClaimReason(c: { worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
+  if (!probe.exists(c.worktree)) return 'worktree path missing';
+  const age = now - c.since;
+  if (c.worktree === probe.mainCheckout) return age > MAIN_CHECKOUT_CLAIM_MAX_MS ? `held from the main checkout for over ${String(MAIN_CHECKOUT_CLAIM_MAX_MS / 3_600_000)} h` : undefined;
+  if (age > MERGED_CLAIM_GRACE_MS && probe.mergedIntoMain(c.worktree)) return 'branch merged into main, no commits ahead';
+  return undefined;
+}
+
+/** Splits claims into live ones and `stale-claim <slug>: <reason>` lines (one per slug). */
+export function splitStaleClaims<C extends { slug: string; worktree: string; since: number }>(
+  claims: ReadonlyMap<string, C>, probe: StaleClaimProbe, now: number,
+): { live: Map<string, C>; lines: string[] } {
+  const live = new Map<string, C>();
+  const stale = new Map<string, string>();
+  const merged = new Map<string, boolean>();
+  const memo: StaleClaimProbe = { ...probe, mergedIntoMain: (w) => { const m = merged.get(w) ?? probe.mergedIntoMain(w); merged.set(w, m); return m; } };
+  for (const [key, c] of claims) {
+    const why = staleClaimReason(c, memo, now);
+    if (why) stale.set(c.slug, why); else live.set(key, c);
+  }
+  return { live, lines: [...stale].sort(([a], [b]) => a.localeCompare(b)).map(([slug, why]) => `stale-claim ${slug}: ${why}`) };
+}
+
 export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
 const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
 
