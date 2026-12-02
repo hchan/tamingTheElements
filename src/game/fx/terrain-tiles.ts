@@ -114,7 +114,10 @@ export function borderGrid(cover: Uint8Array, cols: number, rows: number): numbe
  */
 export const DECOR_KINDS = 6;
 /** Chance per cell (percent) that a decoration is placed. */
-export const DECOR_PERCENT = 4;
+export const DECOR_PERCENT = 10;
+/** Per-stage decor layer alpha (index = stage - 1): at least the tile detail alpha (air's 0.45 hid its props) so props read, still muted (air stays fainter). */
+export const DECOR_ALPHA: readonly number[] = [1, 1, 1, 0.8];
+export const decorAlpha = (stage: number): number => DECOR_ALPHA[stage - 1] ?? 1;
 /** Names per stage, index = stage - 1 (fire, water, earth, air); the atlas painter draws one shape per column. */
 export const DECOR_NAMES: readonly (readonly string[])[] = [
   ['ember', 'ash', 'cinder', 'crack', 'scorch', 'charwood'],

@@ -4,7 +4,7 @@ import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
 import { PATCH_COLORS } from './terrain-fx';
 import {
   BORDER_CORNER_BASE, BORDER_E, BORDER_FADE, BORDER_STRENGTH, BORDER_N, BORDER_S, BORDER_TILES, BORDER_W, TILE_COLUMNS, TILE_SIZE, TILE_TEXTURE, TILE_URL,
-  DECOR_KINDS, borderGrid, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
+  DECOR_KINDS, borderGrid, decorAlpha, decorGrid, floorVeilAlpha, paintDecorAtlas, patchCover, tileDetailAlpha, tileGrid, type TerrainTune,
 } from './terrain-tiles';
 
 /**
@@ -199,7 +199,7 @@ export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, 
       if (stage > 0 && !paint && scene.textures.exists(PAINT_TEXTURE)) buildPaint();
       if (stage > 0 && patches && count !== undefined) buildBorder(stage, patches, count);
       if (stage > 0 && patches && count !== undefined) buildDecor(stage, patches, count);
-      decorLayer?.setAlpha(alpha * tileDetailAlpha(stage)).setVisible(stage > 0);
+      decorLayer?.setAlpha(alpha * decorAlpha(stage)).setVisible(stage > 0);
       borderLayer?.setAlpha(alpha).setVisible(stage > 0 && tune()?.border !== false);
       layer?.setAlpha(alpha * FLOOR_ALPHA * tileDetailAlpha(stage)).setVisible(stage > 0);
       if (paint && stage > 0 && stage !== painted) {
