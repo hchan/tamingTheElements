@@ -21,6 +21,7 @@ import { LEDGER_FILE, readLedger, upsert } from './pc-run-ledger';
 import { newestGreen } from './pc-greens';
 import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { redact } from './redact';
+import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
@@ -47,6 +48,8 @@ export interface Deps {
   err: (s: string) => void;
   /** Start a long-lived child that outlives this process (the result watcher). Optional so older fakes keep working. */
   spawnDetached?: (cmd: string, args: readonly string[], cwd: string, env: Env) => void;
+  /** Writes an immediate RED line for the coordinator Monitor (nightly-alarm.ts). Optional: fakes write nothing. */
+  alarm?: AlarmWriter;
 }
 
 export const WT_REL = join('.scratch', 'nightly-wt');
@@ -127,7 +130,10 @@ export function submit(d: Deps): number {
     const now = git('rev-parse', 'main').stdout.trim();
     const moved = now !== '' && now !== sha && d.run('git', ['checkout', '--detach', '--force', now], wt, d.env).code === 0;
     if (moved) sha = now;
-    if (!moved || precheck(d, wt, sha) === 'fail') return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+    if (!moved || precheck(d, wt, sha) === 'fail') {
+      d.alarm?.(notRunAlarm(d.now(), `precheck failed at ${sha.slice(0, 7)}; not submitted`));
+      return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
+    }
   }
   const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
@@ -275,7 +281,9 @@ export function collect(d: Deps): number {
   const logs = existsSync(logDir) ? readdirSync(logDir).filter((f) => /^e2e-server.*\.log$/.test(f)).map((f) => readFileSync(join(logDir, f), 'utf8')) : [];
   const hp = historyPath(d.statusDir);
   const hist = existsSync(hp) ? readFileSync(hp, 'utf8').split('\n').filter(Boolean) : [];
-  const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...freeResources(d.repo), scrub: redact });
+  const res = freeResources(d.repo);
+  const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...res, scrub: redact });
+  if (died.length > 0) d.alarm?.(lostAlarm(d.now(), r.code, `no report; free RAM ${String(Math.round(res.freeRamMb))} MB`));
   const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
@@ -367,6 +375,7 @@ function realDeps(): Deps {
     statusDir: join(common, 'tte-gate'),
     now: () => new Date(),
     run,
+    alarm: fileAlarmWriter(process.env),
     spawnDetached: (cmd, args, cwd, env) => {
       const log = openSync(join(common, 'tte-gate', 'nightly-watch.log'), 'a');
       spawn(cmd, [...args], { cwd, env: env as NodeJS.ProcessEnv, detached: true, stdio: ['ignore', log, log] }).unref();
