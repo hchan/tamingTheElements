@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { withLogGrepCache } from '../../tools/ci/pool-git-cache';
-import { queuedDoneChecker, queuedDoneIndex } from '../../tools/ci/pool-done';
+import { QueuedDoneUnknown, queuedDoneChecker, queuedDoneIndex } from '../../tools/ci/pool-done';
 import type { Git } from '../../tools/ci/pool-done';
 
 /** A tree object as `git cat-file --batch` prints it (latin1): `<mode> <name>\0<20 raw bytes>` per entry. */
@@ -49,10 +49,15 @@ describe('pool:check --next batching (pool-check-next-slow)', () => {
     expect(idx.size).toBe(1);
   });
 
-  it('queuedDoneIndex: a git failure (every call throws) yields an empty index, never an exception', () => {
-    const boom: Git = () => { throw new Error('fatal: Not a valid object name worktree-agent-x'); };
-    expect(queuedDoneIndex('own', boom).size).toBe(0);
-    expect(queuedDoneChecker('own', boom)('s')).toBeUndefined();
+  it('queuedDoneIndex: a git failure throws QueuedDoneUnknown, never a silent empty map; the checker warns once', () => {
+    const boom: Git = () => { throw new Error('git broke'); };
+    expect(() => queuedDoneIndex('own', boom)).toThrow(QueuedDoneUnknown);
+    const warns: string[] = [];
+    const check = queuedDoneChecker('own', boom, (m) => warns.push(m));
+    expect(check('s')).toBeUndefined();
+    expect(check('t')).toBeUndefined();
+    expect(warns).toHaveLength(1);
+    expect(warns[0]).toMatch(/UNKNOWN.*"s"/);
   });
 
   it('queuedDoneIndex: the own branch is ignored', () => {
