@@ -188,3 +188,26 @@ describe('coord:show slo section', () => {
     expect(sloText(tmp())).toContain('no slo status');
   });
 });
+
+describe('coord show: redmain and unreadable state files', () => {
+  it('prints redmain state and flags corrupt flake and nightly files as UNREADABLE', () => {
+    const common = tmp();
+    mkdirSync(join(common, 'tte-gate'), { recursive: true });
+    const ledger = join(common, 'flake.json');
+    writeFileSync(ledger, '{not json');
+    writeFileSync(join(common, 'tte-gate', 'nightly-status.json'), '{not json');
+    writeFileSync(join(common, 'tte-gate', 'redmain-status.json'), JSON.stringify({ schema: 1, state: 'needs-human', tested: 'abcdef1234567', rounds: 3, reason: 'fixer failed', updatedAt: '2026-12-01T10:00:00Z' }));
+    const out = showCoord(common, Date.parse('2026-12-01T10:30:00Z'), ledger);
+    expect(out.match(/UNREADABLE/g)).toHaveLength(2);
+    expect(out).toContain('== redmain ==\nneeds-human tested abcdef1 rounds 3: fixer failed (updated 30m ago)');
+  });
+  it('keeps the missing-file texts and flags a corrupt redmain file', () => {
+    const d = tmp();
+    const out = showCoord(d, Date.now(), join(d, 'none.json'));
+    expect(out).toContain('== redmain ==\n(none)');
+    expect(out).not.toContain('UNREADABLE');
+    mkdirSync(join(d, 'tte-gate'), { recursive: true });
+    writeFileSync(join(d, 'tte-gate', 'redmain-status.json'), 'oops');
+    expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== redmain ==\nUNREADABLE');
+  });
+});
