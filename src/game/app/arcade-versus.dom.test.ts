@@ -215,7 +215,7 @@ describe('arcade versus screen', () => {
 
   it('the key hint is compact: one short line per player, core keys only, so it stays small at the Smallest display size', () => {
     const p = keysHint(5000);
-    const lines = [...p.querySelectorAll('span')].map((s) => s.textContent ?? '');
+    const lines = [...p.querySelectorAll('span')].map((s) => s.textContent);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatch(/^Player 1: /);
     expect(lines[1]).toMatch(/^Player 2: I J K L move, U attack/);
