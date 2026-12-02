@@ -63,7 +63,8 @@ export function readStamp(cwd: string, name: string): Stamp | undefined {
   const p = join(stampDir(cwd), name);
   if (!existsSync(p)) return undefined;
   try {
-    return JSON.parse(readFileSync(p, 'utf8')) as Stamp;
+    const v: unknown = JSON.parse(readFileSync(p, 'utf8'));
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Stamp) : undefined;
   } catch {
     return undefined;
   }
