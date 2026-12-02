@@ -63,3 +63,5 @@ files: tests/e2e/a11y.spec.ts, tests/e2e/arcade-tag.spec.ts, tests/e2e/arena-smo
 goal: five specs failed only in the 11-28 evening run (8057dd3); rerun at main HEAD, fix or record whichever is still red
 test: corepack pnpm e2e -- tests/e2e/a11y.spec.ts tests/e2e/arcade-tag.spec.ts tests/e2e/arena-smoke.spec.ts tests/e2e/battle-teardown.spec.ts tests/e2e/parity/golden-paths.spec.ts
 acceptance: all green on the PC or each red has a known-red record
+
+OPEN: fix proposals 1 (name failing test files in the precheck-failed not-run reason, tools/ci/nightly-e2e.ts) and 2 (resubmit once when a PC job is lost and the PC returns) are not built and have no idea files of their own; the merge 55e4c600c only delivered the diagnosis. The per-spec rerun briefs are also unlaunched.
