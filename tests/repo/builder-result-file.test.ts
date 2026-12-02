@@ -70,11 +70,11 @@ describe('builder result file', () => {
       git(['init', '-q']);
       git(['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'x']);
       mkdirSync(join(root, 'sub', 'deep'), { recursive: true });
-      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'gate:fast', '--exit', '0'], {
+      execFileSync(resolve('node_modules/.bin/tsx'), [resolve('tools/ci/builder-result.ts'), '--gate', 'skipped', '--reason', 'test', '--exit', '0'], {
         cwd: join(root, 'sub', 'deep'),
         encoding: 'utf8',
       });
-      expect(parseBuilderResult(readFileSync(join(root, RESULT_FILE), 'utf8'))?.gate).toBe('gate:fast | exit 0');
+      expect(parseBuilderResult(readFileSync(join(root, RESULT_FILE), 'utf8'))?.gate).toBe('skipped (test) | exit 0');
       expect(existsSync(join(root, 'sub', 'deep', '.scratch'))).toBe(false);
     } finally {
       rmSync(root, { recursive: true, force: true });
