@@ -700,8 +700,9 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
 }
 
 
-function realDeps(): Deps {
-  const repo = resolve(import.meta.dirname, '../..');
+/** `repoOverride` is a test seam (a fixture repo); production passes nothing. */
+export function realDeps(repoOverride?: string): Deps {
+  const repo = repoOverride ?? resolve(import.meta.dirname, '../..');
   const common = git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const dir = join(common, 'tte-gate');
   const log = join(dir, 'pc-gate.log');
