@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HINT_STYLE } from './hint-style';
+import { HINT_CSS, HINT_STYLE } from './hint-style';
 
 // arena-tutorial-hint-text-contrast: the Snag line over the bar sat on an 88% plate with tan text and no outline; on the warm fire and
 // earth floors it washed out. Pin an opaque plate, >= 7:1 text, and a text stroke.
@@ -19,5 +19,13 @@ describe('hint style', () => {
   it('outlines the text', () => {
     expect(HINT_STYLE.stroke).toBe('#000000');
     expect(HINT_STYLE.strokeThickness).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('hint css (DOM "Press to join in" line)', () => {
+  it('carries the same plate, text colour and an outline', () => {
+    expect(HINT_CSS).toContain(`color:${HINT_STYLE.color}`);
+    expect(HINT_CSS).toContain(`background:${HINT_STYLE.backgroundColor.slice(0, 7)}`);
+    expect(HINT_CSS).toContain('text-shadow:');
   });
 });
