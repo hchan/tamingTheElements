@@ -362,7 +362,7 @@ html[data-high-contrast='true'] #tourStage.tsGrim h1.heading { color: #fff; }
 
 /* QA r66: the first-run Controls fact is key chips in two short rows across the whole panel, not a 7-line sentence in one column. */
 #tourStage .tsInfo p.tourFact[data-fact='controls'] { grid-column: 1 / -1; font-size: 0.8em; font-weight: 600; line-height: 1.3; }
-#tourStage .tsInfo p.tourFact[data-fact='controls'] .tourFactLabel { font-size: 0.89em; } /* same size as the other labels (0.62 x 1.15 / 0.8) */
+#tourStage .tsInfo p.tourFact[data-fact='controls'] .tourFactLabel { font-size: max(14px, 0.89em); } /* same size as the other labels (0.62 x 1.15 / 0.8) */
 #tourStage .tourKeyRow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2em 0.9em; }
 #tourStage .tourKey { display: inline-flex; align-items: center; gap: 0.25em; white-space: nowrap; }
 #tourStage .tourKey kbd {

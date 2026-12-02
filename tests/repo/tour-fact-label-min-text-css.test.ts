@@ -15,3 +15,11 @@ describe('World Tour stage fact label is readable on desktop', () => {
     expect(Number(o?.[1])).toBeGreaterThanOrEqual(0.9);
   });
 });
+
+describe('World Tour stage Controls label matches the other labels', () => {
+  const sel = readFileSync(resolve(root, 'public/assets/css/tour-select.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const rule = /p\.tourFact\[data-fact='controls'\] \.tourFactLabel \{([^}]*)\}/.exec(sel)?.[1] ?? '';
+  it('floors the Controls label at 14 px', () => {
+    expect(rule).toMatch(/font-size:\s*max\(14px,\s*0\.89em\)/);
+  });
+});
