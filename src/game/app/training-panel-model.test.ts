@@ -10,6 +10,7 @@ import {
   effectiveDummyMode,
   frameDataText,
   GHOST_NONE_NOTE,
+  ghostReplayLabel,
   trainingPanelRows,
 } from './training-panel-model';
 
@@ -133,15 +134,22 @@ describe('dummy clip slot', () => {
       s = applyTrainingPanelAction(s, { type: 'cycleGhost' }).state;
       seen.push((trainingPanelRows(s)[5] as { valueLabel: string }).valueLabel);
     }
-    expect(seen).toEqual(['Newest (2033-05-18) P1', 'Newest (2033-05-18) P2', 'Replay 2 of 2 (2001-09-09) P1', 'Replay 2 of 2 (2001-09-09) P2', 'Off']);
+    expect(seen).toEqual(['Newest (2033‑05‑18) P1', 'Newest (2033‑05‑18) P2', 'Replay 2 of 2 (2001‑09‑09) P1', 'Replay 2 of 2 (2001‑09‑09) P2', 'Off']);
     expect(s).toMatchObject({ ghost: 'off', ghostReplayId: undefined });
+  });
+
+  it('the ghost label date uses non-breaking hyphens so it cannot wrap mid-date', () => {
+    const label = ghostReplayLabel([{ id: 7, savedAt: 2_000_000_000_000 }], undefined);
+    const date = /\(([^)]*)\)/.exec(label)?.[1] ?? '';
+    expect(date).toBe('2033\u201105\u201118');
+    expect(date).not.toContain('-');
   });
 
   it('a picked replay overrides the default and a pick that disappears falls back to the newest', () => {
     const replays = [{ id: 7, savedAt: 2_000_000_000_000 }, { id: 3, savedAt: 1_000_000_000_000 }];
     let s = applyTrainingPanelAction(DEFAULT_TRAINING_PANEL, { type: 'setGhostReplays', replays }).state;
     s = { ...s, ghost: 'p2', ghostReplayId: 3 };
-    expect(trainingPanelRows(s)[5]).toMatchObject({ valueLabel: 'Replay 2 of 2 (2001-09-09) P2', disabled: false });
+    expect(trainingPanelRows(s)[5]).toMatchObject({ valueLabel: 'Replay 2 of 2 (2001‑09‑09) P2', disabled: false });
     s = applyTrainingPanelAction(s, { type: 'setGhostReplays', replays: [replays[0] as (typeof replays)[number]] }).state;
     expect(s.ghostReplayId).toBeUndefined();
     s = applyTrainingPanelAction(s, { type: 'setGhostReplays', replays: [] }).state;

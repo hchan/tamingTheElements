@@ -45,7 +45,9 @@ export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | 
   const i = id === undefined ? 0 : replays.findIndex((r) => r.id === id);
   const hit = replays[i < 0 ? 0 : i];
   if (!hit) return '';
-  return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${new Date(hit.savedAt).toISOString().slice(0, 10)})`;
+  // U+2011 non-breaking hyphens keep the date whole when the panel button wraps.
+  const date = new Date(hit.savedAt).toISOString().slice(0, 10).replace(/-/g, '‑');
+  return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${date})`;
 }
 
 /** The one Ghost row's value: Off, or the picked replay (default newest) and the side it replays. */
