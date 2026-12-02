@@ -1,8 +1,8 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readLedger, readLedgerDetailed, tornText } from '../../tools/ci/pc-run-ledger';
-
+import { ack, readLedger, readLedgerDetailed, tornText, upsert } from '../../tools/ci/pc-run-ledger';
+import { macRun } from '../../tools/ci/pc-run';
 const good = JSON.stringify({ runId: 'a', kind: 'gate', verdict: 'red', code: 1, failing: [], sha: 'abc', finishedAt: 'x' });
 let dir = '';
 let file = '';
@@ -28,5 +28,22 @@ describe('pc-run-ledger torn lines are visible', () => {
     expect(out).toContain(file);
     expect(out).toContain('line 2');
     expect(out).toContain('line 3');
+  });
+});
+
+describe('pc-run-ledger rewrites keep torn lines', () => {
+  const run = macRun({ kind: 'gate', sha: 'def', verdict: 'ok', code: 0, finishedAt: 'y', runId: 'c' });
+  it('upsert and ack leave the torn lines in the file and the read still reports them', () => {
+    vi.spyOn(process.stderr, 'write').mockReturnValue(true);
+    upsert(file, run, undefined, { noMirror: true });
+    expect(readFileSync(file, 'utf8')).toContain('{"runId":"b","kind":"ga');
+    expect(readLedgerDetailed(file).torn).toHaveLength(2);
+    expect(ack(file, ['a'], 'z')).toBe(1);
+    expect(readFileSync(file, 'utf8')).toContain('{"nope":1}');
+    const r = readLedgerDetailed(file);
+    expect(r.rows.map((x) => x.runId)).toEqual(['a', 'c']);
+    expect(r.torn).toHaveLength(2);
+    upsert(file, { ...run, code: 1 }, undefined, { noMirror: true });
+    expect(readLedgerDetailed(file).torn).toHaveLength(2);
   });
 });

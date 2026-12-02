@@ -86,11 +86,24 @@ export function readLedger(file: string): PcRun[] {
   return rows;
 }
 
-/** Atomic: write a sibling temp file, then rename over the ledger. */
+/** Raw text of every torn (unparsable, or no string runId) line, in file order. */
+function tornLines(file: string): string[] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').filter((line) => {
+    if (!line.trim()) return false;
+    try { return typeof (JSON.parse(line) as PcRun).runId !== 'string'; } catch { return true; }
+  });
+}
+
+/**
+ * Atomic: write a sibling temp file, then rename over the ledger. Torn lines of the file being replaced are kept verbatim,
+ * appended after the parsed rows (their original position is not preserved), so the evidence stays visible on the next read.
+ */
 export function writeLedger(file: string, rows: readonly PcRun[]): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.${String(process.pid)}.tmp`;
-  writeFileSync(tmp, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+  const lines = [...rows.map((r) => JSON.stringify(r)), ...tornLines(file)];
+  writeFileSync(tmp, lines.join('\n') + (lines.length ? '\n' : ''));
   renameSync(tmp, file);
 }
 
