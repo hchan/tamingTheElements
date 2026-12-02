@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
@@ -234,6 +234,22 @@ describe('nightly:diagnose CLI main()', () => {
     const r = run(root, [], { ...process.env, TTE_LOCAL_OFFSET_MIN: '0', PATH: '/nonexistent' });
     expect(r.code).toBe(22);
     expect(r.err).toContain('git failed (rev-parse --git-common-dir)');
+  });
+
+  it('corrupt status alone (nothing else wrong, any hour): RED line on stderr and exit 22, not 0', () => {
+    const dir = mkRepo('corrupt');
+    const gate = join(dir, '.git', 'tte-gate');
+    mkdirSync(gate, { recursive: true });
+    writeFileSync(join(gate, 'nightly-push-status.json'), '{ not json');
+    const r = run(dir, []);
+    expect(r.code).toBe(22);
+    expect(r.err).toMatch(/RED nightly:diagnose: status unreadable nightly-push-status\.json: .+/);
+    expect(r.out).not.toContain('night is fine');
+  });
+
+  it('exitWithUnreadable: only a would-be 0 turns into 22', () => {
+    const u = [{ file: 'x', error: 'e' }];
+    expect([exitWithUnreadable(0, u), exitWithUnreadable(20, u), exitWithUnreadable(21, u), exitWithUnreadable(0, [])]).toEqual([22, 20, 21, 0]);
   });
 
   it('fresh clone: SKIP_NOTE on stderr, fine on stdout, exit 0', () => {
