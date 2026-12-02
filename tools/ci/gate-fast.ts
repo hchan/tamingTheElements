@@ -6,7 +6,7 @@
  */
 import { registerBgjob } from './e2e-bgjob';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { cpus, loadavg } from 'node:os';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
@@ -19,6 +19,7 @@ import { buildGateSummary } from './gate-pure';
 import { writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
+import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -187,7 +188,18 @@ if (process.argv[1]?.endsWith('gate-fast.ts')) {
 }
 if (process.argv[1]?.endsWith('gate-fast.ts')) {
   const startedMs = Date.now();
+  // tee stdout into .scratch/gate-fast.log (overwritten per run, final line has the exit code)
+  let captured = '';
+  const realWrite = process.stdout.write.bind(process.stdout) as (...a: unknown[]) => boolean;
+  process.stdout.write = ((chunk: unknown, ...rest: unknown[]): boolean => {
+    captured += typeof chunk === 'string' ? chunk : Buffer.from(chunk as Uint8Array).toString();
+    return realWrite(chunk, ...rest);
+  }) as typeof process.stdout.write;
   void main().then((c) => {
+    try {
+      mkdirSync(resolve(process.cwd(), '.scratch'), { recursive: true });
+      writeFileSync(resolve(process.cwd(), GATE_FAST_LOG), gateFastLogText(captured, c));
+    } catch { /* evidence only */ }
     if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
     process.exit(c);
   });

@@ -4,10 +4,11 @@
  * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { E2eResult } from './e2e-result';
+import { NO_GATE_LOG, defaultGateLog } from './gate-fast-log';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
@@ -138,10 +139,19 @@ function arg(argv: string[], name: string): string | undefined {
 function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
-  const logPath = arg(argv, 'gate-log');
   const gateArg = arg(argv, 'gate') ?? '';
-  const log = loadGateLog(gateArg, logPath);
-  const gate = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
+  const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
+  const given = arg(argv, 'gate-log');
+  let logPath = given;
+  let noLog = false;
+  if (gateArg === 'gate:fast' && (!given || given === 'none')) {
+    const mtime = (p: string): number | undefined => { try { return statSync(p).mtimeMs; } catch { return undefined; } };
+    logPath = defaultGateLog(gateArg, given, git(['rev-parse', '--show-toplevel']).trim(), Number(git(['log', '-1', '--format=%ct']).trim()) * 1000, mtime);
+    noLog = !logPath;
+  }
+  const log = noLog ? { text: '', error: null } : loadGateLog(gateArg, logPath);
+  const label = resolveGateLabel(gateArg, log.text, arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
+  const gate = label && noLog ? `${label} (${NO_GATE_LOG})` : label;
   if (!gate || !Number.isInteger(exit)) {
     console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>, required unless skipped] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
@@ -156,7 +166,6 @@ function main(): number {
     console.error(`--e2e-result ${e2eResultPath}: not a typed e2e result JSON`);
     return 2;
   }
-  const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const root = git(['rev-parse', '--show-toplevel']).trim();
   const text = formatBuilderResult({
     sha: git(['rev-parse', 'HEAD']).trim(),
