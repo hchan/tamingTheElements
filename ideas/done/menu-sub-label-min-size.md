@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 # Main-menu button sub-labels under the 14 px floor

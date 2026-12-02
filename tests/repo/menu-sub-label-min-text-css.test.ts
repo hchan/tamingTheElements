@@ -9,8 +9,8 @@ describe('main-menu button sub-labels keep the 14 px floor', () => {
     expect(rules.length).toBeGreaterThanOrEqual(2);
   });
   it('every sub-label font-size is max(14px, ...)', () => {
-    for (const [, sel, body] of rules) {
-      const sizes = [...body.matchAll(/font-size:\s*([^;]+);/g)].map((m) => m[1].trim());
+    for (const [, sel = '', body = ''] of rules) {
+      const sizes = [...body.matchAll(/font-size:\s*([^;]+);/g)].map((m) => (m[1] ?? '').trim());
       for (const s of sizes) expect(s, sel.trim()).toMatch(/^max\(14px,\s*[\d.]+em\)$/);
     }
   });
