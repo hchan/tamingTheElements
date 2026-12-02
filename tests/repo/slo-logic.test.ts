@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { updateLaneState, type QueueStatus } from '../../tools/ci/pc-probe-queue';
+import { lastNightlyPassMs } from '../../tools/ci/slo-check';
 import { applyAcks, evaluate, exitCodeFor, gateMisses, isAcked, type Finding, type SloFacts, type SloTable } from '../../tools/ci/slo-logic';
 
 const table = JSON.parse(readFileSync('tools/ci/slo.json', 'utf8')) as SloTable;
@@ -87,6 +88,25 @@ describe('slo other stages', () => {
     const n = find(facts(now, { nightly: ns, nightlyNotRunStreak: 2 }), 'nightly');
     expect(n.missed).toBe(2);
     expect(n.level).toBe('breach');
+  });
+  it('nightly: nights since the last passing run count, reds and a not-run night included', () => {
+    const u = (iso: string): number => Date.parse(`${iso}Z`);
+    const f = facts('2026-12-02T03:40', { nowMs: u('2026-12-02T03:40'), nightly: { state: 'not-run', startedMs: u('2026-12-01T17:44') }, lastNightlyPassMs: u('2026-11-27T16:46') });
+    const n = find(f, 'nightly');
+    expect(n.missed).toBe(4);
+    expect(n.level).toBe('escalate');
+    expect(n.cause).toContain('without a passing run (last pass 2026-11-27)');
+    expect(find(facts('2026-12-02T03:40', { nowMs: u('2026-12-02T03:40'), lastNightlyPassMs: u('2026-12-01T20:00') }), 'nightly').missed).toBe(0);
+  });
+  it('lastNightlyPassMs: pass or known-red-only, important tier counts, rest tier and new reds do not', () => {
+    const sha = (c: string): string => c.repeat(40);
+    const row = (c: string, state: string, at: string, extra: Record<string, unknown> = {}): string =>
+      JSON.stringify({ schema: 1, state, sha: sha(c), rawId: c, startedAt: at, finishedAt: at, exit: 0, ranOn: '', failed: [], flaky: [], unrecorded: [], reason: '', ...extra });
+    const red = { failed: [{ file: 'a.spec.ts', title: 't' }], unrecorded: [{ file: 'a.spec.ts', title: 't' }] };
+    const lines = [row('a', 'pass', '2026-11-27T16:00:00.000Z'), row('b', 'red', '2026-11-28T09:00:00.000Z', red), row('c', 'pass', '2026-11-29T09:00:00.000Z', { tier: 'rest' })];
+    expect(lastNightlyPassMs(lines)).toBe(Date.parse('2026-11-27T16:00:00.000Z'));
+    expect(lastNightlyPassMs([...lines, row('d', 'pass', '2026-11-30T09:00:00.000Z', { tier: 'important' })])).toBe(Date.parse('2026-11-30T09:00:00.000Z'));
+    expect(lastNightlyPassMs([...lines, row('e', 'red', '2026-11-30T09:00:00.000Z', { failed: red.failed })])).toBe(Date.parse('2026-11-30T09:00:00.000Z'));
   });
   it('push: diagnose exit 22 (unknown or timed out) is at least a warn, never ok', () => {
     expect(find(facts(now, { diagnoseExit: 22 }), 'push').level).toBe('warn');

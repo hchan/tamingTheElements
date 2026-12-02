@@ -17,6 +17,8 @@ import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { ledgerVerdicts, normVerdict, readMainLog } from './gate-miss';
 import { foldRuns, readRuns } from './run-ledger';
+import { lastCleanRun } from './nightly-push-history';
+import { tierOf } from './nightly-status';
 import { applyAcks, drillFinding, evaluate, exitCodeFor, type Ack, type Finding, type SloFacts, type SloTable } from './slo-logic';
 
 export const STATUS_FILE = 'slo-status.json';
@@ -25,6 +27,9 @@ const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
 const readJson = <T>(p: string): T | undefined => {
   try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { return undefined; }
+};
+const readLines = (p: string): string[] => {
+  try { return readFileSync(p, 'utf8').split('\n').filter(Boolean); } catch { return []; }
 };
 const writeAtomic = (p: string, text: string): void => {
   mkdirSync(dirname(p), { recursive: true });
@@ -61,6 +66,13 @@ function notRunStreak(runs: ReturnType<typeof foldRuns>): number {
   return i < 0 ? ended.length : i;
 }
 
+/** Finish time of the newest passing nightly in nightly-history.jsonl lines: pass or known-red-only, full or important tier (a rest run never counts). */
+export function lastNightlyPassMs(lines: readonly string[]): number | undefined {
+  const r = lastCleanRun(lines, '', (x) => tierOf(x) !== 'rest');
+  const ms = r ? Date.parse(r.finishedAt) : NaN;
+  return Number.isFinite(ms) ? ms : undefined;
+}
+
 function laneFacts(dir: string): SloFacts['lanes'] {
   const st = readJson<LaneState>(join(dir, LANE_STATE_FILE));
   if (!st) return undefined;
@@ -89,6 +101,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
     rest: rs?.state && rs.startedAt ? { state: rs.state, startedMs: Date.parse(rs.startedAt) } : undefined,
     nightlyNotRunStreak: notRunStreak(folded),
+    lastNightlyPassMs: lastNightlyPassMs(readLines(join(dir, 'nightly-history.jsonl'))),
     diagnoseExit: dx,
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
