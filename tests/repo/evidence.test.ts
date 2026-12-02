@@ -1,6 +1,6 @@
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appendEvidence, explain, explainPush, pushable, readEvidence, type EvidenceRow } from '../../tools/ci/evidence';
 import { isProof, result } from '../../tools/ci/result';
 
@@ -75,6 +75,22 @@ describe('ledger io', () => {
     const rows = readEvidence(p);
     expect(rows[rows.length - 1]?.verdict).toBe('red');
     expect(pushable(rc, rows, true)).toBe(false);
+  });
+  it('an unparsable row in the middle makes the ledger NOT pushable and is reported with file:line', () => {
+    mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+    dir = mkdtempSync(join(process.cwd(), '.scratch', 'evidence-'));
+    const p = join(dir, 'evidence.jsonl');
+    appendEvidence(gate, p);
+    appendEvidence(e2e, p);
+    appendFileSync(p, '{"sha":"torn red"\n');
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    let rows: ReturnType<typeof readEvidence>;
+    let written: string[];
+    try { rows = readEvidence(p); written = err.mock.calls.map((c) => String(c[0])); } finally { err.mockRestore(); }
+    expect(rows.length).toBe(2);
+    expect(written.join('')).toContain(`${p}:3`);
+    expect(pushable(rc, rows, true)).toBe(false);
+    expect(explainPush(rc, rows, true).join(' ')).toContain(`unreadable: ${p}:3`);
   });
 });
 
