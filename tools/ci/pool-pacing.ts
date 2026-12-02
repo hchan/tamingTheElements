@@ -28,3 +28,6 @@ export function pacingVerdict(slug: string, claims: ReadonlyMap<string, Claim>, 
   if (ages.length >= maxIn) return { code: EXIT_PACING, busy: `launch pacing: ${String(ages.length)} claims in the last 10 min, retry in ${mins(PACING_WINDOW_MS - (ages[maxIn - 1] as number))} min` };
   return { code: 0 };
 }
+
+/** True when the `slug:<slug>` claim is already held by `worktree`: a re-claim by the same builder is not a new launch and is never paced. */
+export const heldByWorktree = (slug: string, claims: ReadonlyMap<string, Claim>, worktree: string): boolean => claims.get(`slug:${slug}`)?.worktree === worktree;
