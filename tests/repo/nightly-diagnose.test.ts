@@ -247,6 +247,20 @@ describe('nightly:diagnose CLI main()', () => {
     expect(r.out).not.toContain('night is fine');
   });
 
+  it.each([['null', 'null'], ['empty object', '{}'], ['array', '[]'], ['no finishedAt', '{"pushed":true}'], ['bad finishedAt', '{"pushed":true,"finishedAt":"soon"}'], ['empty file', '']])(
+    'well-formed but unusable status (%s): RED line and exit 22, not 0',
+    (name, body) => {
+      const dir = mkRepo(`shape-${name.replace(/\W/g, '')}`);
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), body);
+      const r = run(dir, []);
+      expect(r.code).toBe(22);
+      expect(r.err).toMatch(/RED nightly:diagnose: status unreadable nightly-fix-status\.json: .+/);
+      expect(r.out).not.toContain('night is fine');
+    },
+  );
+
   it('exitWithUnreadable: only a would-be 0 turns into 22', () => {
     const u = [{ file: 'x', error: 'e' }];
     expect([exitWithUnreadable(0, u), exitWithUnreadable(20, u), exitWithUnreadable(21, u), exitWithUnreadable(0, [])]).toEqual([22, 20, 21, 0]);
