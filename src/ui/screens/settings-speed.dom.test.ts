@@ -29,4 +29,12 @@ describe('gameSpeedControls', () => {
     fast.dispatchEvent(new Event('change'));
     expect(store.getItem(GAME_SPEED_KEY)).toBe('fast');
   });
+  it('describes the fieldset with the online-speed hint', () => {
+    const root = gameSpeedControls(memStore());
+    document.body.append(root);
+    const id = root.getAttribute('aria-describedby');
+    expect(id).toBeTruthy();
+    expect(document.getElementById(id ?? '')?.textContent).toContain('Online matches always use Normal');
+    root.remove();
+  });
 });
