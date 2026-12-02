@@ -9,12 +9,16 @@ import { agentBranchLines, collectAgentBranches, type AgentBranch } from './coor
 export interface StepResult {
   code: number;
   out: string;
+  /** True when the step was killed by its time limit (shell() sets it); code is then 1. */
+  timedOut?: boolean;
 }
+/** Merge count since the last tick, or the stamp sha that could not be read. */
+export type MergeCount = number | { unknown: string };
 export type Runner = (cmd: string) => StepResult;
 export interface TickDeps {
   run: Runner;
   load1: () => number;
-  mergesSinceLastTick: () => number;
+  mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
   agentBranches?: () => AgentBranch[];
 }
@@ -29,6 +33,14 @@ export const STEPS = {
   slo: 'corepack pnpm -s slo:check --diagnose-exit',
   next: 'corepack pnpm -s pool:check --next',
 } as const;
+
+export const STEP_TIMEOUT_MS = 600000;
+
+/** One RED detail line; a timed-out step is labelled TIMEOUT with its name and limit, not exit 1. */
+export function redLine(name: string, s: StepResult): string | undefined {
+  if (s.timedOut) return `RED ${name} TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`;
+  return s.code !== 0 ? `RED ${name} (exit ${String(s.code)}): ${last(s.out)}` : undefined;
+}
 
 export const STARVED_EXIT = 23;
 export const STARVED_MAX = 2;
@@ -46,6 +58,18 @@ export function starvedLine(nextOut: string): string | undefined {
   const n = countCandidates(nextOut);
   if (n === null || n > STARVED_MAX) return undefined;
   return `pool STARVED: ${String(n)} candidates; run rule 8 (scout: nightly Do next, known-red, follow-ups, split sim-held ideas)`;
+}
+
+export function mergesLine(m: MergeCount): string {
+  return typeof m === 'number' ? `merges since last tick: ${String(m)}` : `merges: unknown (stamp ${m.unknown} unreadable)`;
+}
+
+/** Merge commits in prev..main; unknown when the stamp is not a sha or rev-list fails (gc, rewritten history). */
+export function countMerges(run: Runner, prev: string): MergeCount {
+  if (!/^[0-9a-f]{4,40}$/.test(prev)) return { unknown: prev === '' ? '(empty)' : prev };
+  const res = run(`git rev-list --count --merges ${prev}..main`);
+  const t = res.out.trim();
+  return res.code === 0 && /^\d+$/.test(t) ? Number(t) : { unknown: prev };
 }
 
 const first = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? '(no output)';
@@ -76,7 +100,8 @@ export function tick(deps: TickDeps): string[] {
   const next = r('next');
   const details: string[] = [];
   const red = (name: string, s: StepResult): void => {
-    if (s.code !== 0) details.push(`RED ${name} (exit ${String(s.code)}): ${last(s.out)}`);
+    const l = redLine(name, s);
+    if (l) details.push(l);
   };
   red('disk-guard', disk);
   red('pc:probe', probe);
@@ -85,7 +110,8 @@ export function tick(deps: TickDeps): string[] {
   red('pc-run ledger', ledger);
   red('pool:check --next', next);
   const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
-  if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
+  if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`);
+  else if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
   const sloBad = slo.out.split('\n').filter((l) => /^SLO /.test(l.trim()) && !/ \(acked\)/.test(l));
   for (const l of sloBad) details.push(`ACTION ${l.trim()}`);
   if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
@@ -96,7 +122,7 @@ export function tick(deps: TickDeps): string[] {
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
-    `merges since last tick: ${String(deps.mergesSinceLastTick())}`,
+    mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
     `launchable (pool:check --next): ${first(next.out)}`,
   ];
@@ -106,18 +132,16 @@ export function tick(deps: TickDeps): string[] {
 }
 
 function shell(cmd: string): StepResult {
-  const p = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: 600000 });
-  return { code: p.status ?? 1, out: `${p.stdout}${p.stderr}` };
+  const p = spawnSync('sh', ['-c', cmd], { encoding: 'utf8', timeout: STEP_TIMEOUT_MS });
+  const timedOut = p.status === null && (p.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT';
+  return { code: p.status ?? 1, out: `${p.stdout}${p.stderr}`, ...(timedOut ? { timedOut } : {}) };
 }
 
-function realMerges(): number {
+function realMerges(): MergeCount {
   const stamp = '.scratch/coord-tick-last-sha';
   const head = shell('git rev-parse main').out.trim();
-  let n = 0;
-  if (existsSync(stamp)) {
-    const prev = readFileSync(stamp, 'utf8').trim();
-    n = Number(shell(`git rev-list --count --merges ${prev}..main`).out.trim()) || 0;
-  }
+  let n: MergeCount = 0;
+  if (existsSync(stamp)) n = countMerges(shell, readFileSync(stamp, 'utf8').trim());
   mkdirSync('.scratch', { recursive: true });
   writeFileSync(stamp, head + '\n');
   return n;
