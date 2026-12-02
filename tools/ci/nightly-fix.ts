@@ -21,6 +21,7 @@ import { join, resolve } from 'node:path';
 import { collect, readStatus, statusPath } from './nightly-e2e';
 import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightly-collect-precheck';
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
+import { ensureFixStatus, installExitGuard } from './nightly-fix-exit';
 import { fixInner } from './nightly-fix-loop';
 import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
 import { osLocalMinutes } from './os-local-clock';
@@ -39,6 +40,7 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
   for (const k of BLOCKING_ENV) {
     if (d.env[k]) {
       d.err(`nightly:fix: refusing to run with ${k} set (PC only)\n`);
+      if (!dry) ensureFixStatus(d, d.now().toISOString(), `refused to run: ${k} is set (PC only)`);
       return 2;
     }
   }
@@ -47,10 +49,14 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
     d.out('nightly:fix: another run holds the lock; nothing to do\n');
     return 0;
   }
+  const since = d.now().toISOString();
   const results: FailureResult[] = [];
   const life: Life = { prepared: false, mergePrepared: false, keep: false, threw: false, branch: '', tip: '' };
   try {
-    return fixInner(d, false, opts, results, life);
+    const rc = fixInner(d, false, opts, results, life);
+    // Every return of the loop leaves a status; this catches an early return that forgot to write one.
+    ensureFixStatus(d, since, `fix loop returned ${String(rc)} without recording a status`);
+    return rc;
   } catch (e) {
     life.threw = true;
     const st = readStatus(d.statusDir);
@@ -201,5 +207,7 @@ export function realDeps(): FixDeps {
 if (process.argv[1]?.endsWith('nightly-fix.ts')) {
   const d = realDeps();
   mkdirSync(d.statusDir, { recursive: true });
+  const sub = process.argv.slice(2).filter((a) => a !== '--');
+  if (!sub.includes('--dry-run') && (sub[0] === 'run' || sub[0] === undefined || sub[0].startsWith('--'))) installExitGuard(d); // signals and crashes still leave a status
   process.exit(existsSync(d.repo) ? main(process.argv.slice(2), d) : 2);
 }
