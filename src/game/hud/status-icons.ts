@@ -98,7 +98,7 @@ export const CC_ICONS: Readonly<Record<string, readonly number[]>> = {
 };
 
 /** Short word per timed status; the debuffs (Tornado, Ice Blast, tidal slow) match `isHostile` in buffs.ts. */
-const STATUS_WORD: Readonly<Record<number, string>> = {
+export const STATUS_WORD: Readonly<Record<number, string>> = {
   [StatusId.adrenaline]: 'ADREN',
   [StatusId.fireDance]: 'DANCE',
   [StatusId.rockArmour]: 'STONE',
@@ -123,7 +123,7 @@ const STATUS_WORD: Readonly<Record<number, string>> = {
 };
 
 /** DR bucket words, in cc-dr-tracker bucket order (disorient, incapacitate, stun, silence); they reuse the CC chip words. */
-const DR_WORD: readonly string[] = ['DAZE', 'ICE', 'DOWN', 'SILENCE'];
+export const DR_WORD: readonly string[] = ['DAZE', 'ICE', 'DOWN', 'MUTE'];
 
 /** One friendly-shaped chip per bucket at DR level 1 (`HALF`) or 2 (`IMMUNE`); level 0 shows nothing. Word plus glyph, never colour alone. */
 export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
@@ -137,7 +137,7 @@ export function ccDrRaws(dr: readonly CcDrState[]): Raw[] {
 }
 
 /** By `Weather` kind - 1: the word on the chip. */
-const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
+export const WEATHER_WORD: readonly string[] = ['SUN', 'RAIN', 'SAND', 'GALE', 'ECLIPSE'];
 
 /** Seconds left for `ticks` game ticks, rounded up so a running effect never shows 0s. */
 export function secsLeft(ticks: number): number {
