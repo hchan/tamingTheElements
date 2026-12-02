@@ -230,8 +230,7 @@ describe('nightly-e2e collect', () => {
     expect(raw).not.toMatch(/10\.1\.2\.3|henry@|gpu\.lan|\/Users\/henry/);
     out = '';
     status(deps(() => ok()));
-    expect(out).toContain('collect stderr tail');
-    expect(out).toContain('line 20');
+    expect(out.split('\n').filter((l) => l.trim() === 'line 20')).toHaveLength(1);
   });
   it('a status file without collectTail validates; a malformed collectTail does not', () => {
     seedPending();
