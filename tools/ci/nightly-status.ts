@@ -32,8 +32,13 @@ export interface Counts {
   /** Failed entries matching tools/ci/known-red.json. */
   readonly knownRed: number;
 }
+/** Which spec set a nightly ran: the whole suite, or the important / rest half (e2e-nightly-set.ts). */
+export type NightlyTier = 'full' | 'important' | 'rest';
+export const NIGHTLY_TIERS: readonly NightlyTier[] = ['full', 'important', 'rest'];
 export interface NightlyStatus {
   readonly schema: 1;
+  /** Absent in rows written before tiers existed: those read as `full` (see tierOf). */
+  readonly tier?: NightlyTier;
   readonly state: NightlyState;
   readonly sha: string;
   readonly rawId: string;
@@ -198,6 +203,7 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (ct !== undefined && !(Array.isArray(ct) && ct.every((l) => typeof l === 'string'))) return undefined;
   const dbr = o['diedBeforeReport'];
   if (dbr !== undefined && !(Array.isArray(dbr) && dbr.every((l) => typeof l === 'string'))) return undefined;
+  if (o['tier'] !== undefined && !NIGHTLY_TIERS.includes(o['tier'] as NightlyTier)) return undefined;
   for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
@@ -207,8 +213,11 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
 /** The PC is the only e2e host, so a status that records no router line still ran there. */
 export const NIGHTLY_HOST = 'pc';
 
-export function pendingStatus(sha: string, rawId: string, startedAt: string, reason = 'submitted, not collected yet'): NightlyStatus {
-  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason };
+/** The tier a row ran; rows without one are full runs. */
+export const tierOf = (s: { readonly tier?: NightlyTier }): NightlyTier => s.tier ?? 'full';
+
+export function pendingStatus(sha: string, rawId: string, startedAt: string, reason = 'submitted, not collected yet', tier?: NightlyTier): NightlyStatus {
+  return { schema: 1, ...(tier ? { tier } : {}), state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason };
 }
 
 /** Router exits of an attach that mean the PC was busy or unreachable, not that the job ended (94 unreachable, 95 busy). */
@@ -222,11 +231,11 @@ const STILL_RUNNING_EXITS: readonly number[] = [94, 95];
 export function stillRunningStatus(prev: NightlyStatus, after: NightlyStatus | undefined, at: string): NightlyStatus | undefined {
   if (prev.state !== 'pending' || prev.rawId === '' || !after) return undefined;
   const open = after.state === 'pending' || (after.state === 'not-run' && after.exit !== null && STILL_RUNNING_EXITS.includes(after.exit));
-  return open ? pendingStatus(prev.sha, prev.rawId, prev.startedAt, `still running at ${at}: not collected yet (job ${prev.rawId} is not cancelled; collect again later)`) : undefined;
+  return open ? pendingStatus(prev.sha, prev.rawId, prev.startedAt, `still running at ${at}: not collected yet (job ${prev.rawId} is not cancelled; collect again later)`, prev.tier) : undefined;
 }
 
-export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = ''): NightlyStatus {
-  return { schema: 1, state: 'not-run', sha, rawId, startedAt, finishedAt, exit, ranOn: '', failed: [], flaky: [], unrecorded: [], reason };
+export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = '', tier?: NightlyTier): NightlyStatus {
+  return { schema: 1, ...(tier ? { tier } : {}), state: 'not-run', sha, rawId, startedAt, finishedAt, exit, ranOn: '', failed: [], flaky: [], unrecorded: [], reason };
 }
 
 /** Status after collecting a finished job. */
@@ -265,14 +274,16 @@ export function summaryLine(s: NightlyStatus): string | undefined {
   if (!c) return undefined;
   const dur = s.durationMs !== undefined ? `${formatDuration(s.durationMs)}, ` : '';
   const prev = s.prevTotal !== undefined ? ` (prev ${String(s.prevTotal)})` : '';
-  return `full e2e: ${dur}${String(c.total)} tests: ${String(c.passed)} passed, ${String(c.failed)} failed (${String(c.knownRed)} known-red), ${String(c.flaky)} flaky, ${String(c.skipped)} skipped${prev}`;
+  return `${tierOf(s)} e2e: ${dur}${String(c.total)} tests: ${String(c.passed)} passed, ${String(c.failed)} failed (${String(c.knownRed)} known-red), ${String(c.flaky)} flaky, ${String(c.skipped)} skipped${prev}`;
 }
 
 /** Total specs of the newest history line that has counts (history is newest-last JSONL). */
-export function prevTotalFromHistory(lines: readonly string[]): number | undefined {
+export function prevTotalFromHistory(lines: readonly string[], tier: NightlyTier = 'full'): number | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
-      const t = (JSON.parse(lines[i] ?? '') as { counts?: { total?: unknown } }).counts?.total;
+      const row = JSON.parse(lines[i] ?? '') as { tier?: NightlyTier; counts?: { total?: unknown } };
+      if (tierOf(row) !== tier) continue; // a tiered run is only compared with the same tier
+      const t = row.counts?.total;
       if (typeof t === 'number') return t;
     } catch {
       /* skip corrupt line */

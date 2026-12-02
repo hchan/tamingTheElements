@@ -23,6 +23,7 @@ import { gitIsAfter, loadKnownRed, proposeClose } from './known-red';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import { redact } from './redact';
+import { importantFiles, loadInputs, restFiles } from './e2e-nightly-set';
 import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nightly-alarm';
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
@@ -30,7 +31,7 @@ import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, re
 import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
-import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
+import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
 export interface RunResult {
@@ -95,7 +96,14 @@ function ranOnLine(text: string): string {
   return (lines[lines.length - 1] ?? '').slice('e2e ran on:'.length).trim();
 }
 
-export function submit(d: Deps): number {
+/** Spec paths of a tier for the router; undefined for the full suite. */
+export function tierSpecs(tier: NightlyTier): string[] | undefined {
+  if (tier === 'full') return undefined;
+  const i = loadInputs();
+  return (tier === 'important' ? importantFiles(i) : restFiles(i)).map((f) => `tests/e2e/${f}`);
+}
+
+export function submit(d: Deps, tier: NightlyTier = 'full'): number {
   for (const k of BLOCKING_ENV) {
     if (d.env[k]) {
       d.err(`nightly: refusing to run with ${k} set (the nightly is PC only)\n`);
@@ -106,7 +114,7 @@ export function submit(d: Deps): number {
   const git = (...a: string[]): RunResult => d.run('git', a, d.repo, d.env);
   const fail = (sha: string, exit: number | null, reason: string): number => {
     const ended = d.now().toISOString();
-    writeStatus(d.statusDir, notRunStatus(sha, started, ended, exit, reason));
+    writeStatus(d.statusDir, notRunStatus(sha, started, ended, exit, reason, '', tier === 'full' ? undefined : tier));
     e2eNotRun(d.statusDir, sha, started, ended, exit, reason);
     d.err(`nightly: not-run (${reason})\n`);
     return 0;
@@ -139,12 +147,13 @@ export function submit(d: Deps): number {
       return fail(sha, null, `precheck failed at ${sha.slice(0, 7)}; not submitted`);
     }
   }
-  const r = routerCmd(d, wt, ['--full', '--pc-detach'], {});
+  // A tier hands the router explicit spec files: --full keeps the full lane (hardSec 7 h), the files narrow the Playwright run.
+  const r = routerCmd(d, wt, ['--full', '--pc-detach', ...(tierSpecs(tier) ?? [])], {});
   const rawId = parseRawId(`${r.stdout}\n${r.stderr}`);
   if (r.code !== 0 || !rawId) return fail(sha, r.code === 0 ? null : r.code, rawId ? 'submit failed' : 'no job id from the router');
-  writeStatus(d.statusDir, pendingStatus(sha, rawId, started));
+  writeStatus(d.statusDir, pendingStatus(sha, rawId, started, undefined, tier === 'full' ? undefined : tier));
   e2eStart(d.statusDir, sha, rawId, started);
-  d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}\n`);
+  d.out(`nightly: submitted ${rawId} for ${sha.slice(0, 7)}${tier === 'full' ? '' : ` (tier ${tier})`}\n`);
   startWatcher(d);
   return 0;
 }
@@ -153,7 +162,7 @@ export function submit(d: Deps): number {
  * `submit-retry` (launchd 00:15 and 01:15): when the 23:00 precheck failed, run the normal submit again if local main moved since the failed sha
  * (cap and 02:00 stop in nightly-precheck-retry.ts). One log line per decision. Never throws.
  */
-export function submitRetry(d: Deps): number {
+export function submitRetry(d: Deps, tier: NightlyTier = 'full'): number {
   const prev = readStatus(d.statusDir);
   const st = readRetryState(d.statusDir);
   const same = st && prev && st.failedSha === prev.sha;
@@ -164,7 +173,7 @@ export function submitRetry(d: Deps): number {
   mkdirSync(d.statusDir, { recursive: true });
   // Keyed by the failed sha the retry started from; a failed retry records a new sha, so the count is carried over.
   writeRetryState(d.statusDir, { failedSha: mainSha, count: (same ? st.count : 0) + 1, lastStartMs: d.now().getTime() });
-  const code = submit(d);
+  const code = submit(d, tier);
   const after = readStatus(d.statusDir);
   const ok = after?.state === 'pending';
   d.out(`nightly: precheck retry at ${mainSha.slice(0, 7)}: ${ok ? 'pass' : 'FAIL'}\n`);
@@ -293,7 +302,7 @@ export function collect(d: Deps): number {
   const res = freeResources(d.repo);
   const died = results ? [] : diedBeforeReport({ exit: r.code, logText: `${r.stdout}\n${r.stderr}`, ...res, scrub: redact });
   if (died.length > 0) d.alarm?.(lostAlarm(d.now(), r.code, `no report; free RAM ${String(Math.round(res.freeRamMb))} MB`));
-  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
+  const next = finishStatus(prev, r.code, results, loadKnownRed(d.repo), d.now().toISOString(), ranOnLine(`${r.stdout}\n${r.stderr}`), prevTotalFromHistory(hist, tierOf(prev)), countPreviewExited(logs), results ? undefined : tailLines(r.stderr, redact), died);
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
@@ -362,12 +371,20 @@ export function status(d: Deps): number {
 }
 
 export function main(argv: readonly string[], d: Deps): number {
-  const cmd = argv.filter((a) => a !== '--')[0];
-  if (cmd === 'submit') return submit(d);
-  if (cmd === 'submit-retry') return submitRetry(d);
+  const args = argv.filter((a) => a !== '--');
+  const cmd = args[0];
+  const ti = args.findIndex((a) => a === '--tier' || a.startsWith('--tier='));
+  const raw = ti < 0 ? 'full' : (args[ti] as string).startsWith('--tier=') ? (args[ti] as string).slice(7) : args[ti + 1];
+  if (!NIGHTLY_TIERS.includes(raw as NightlyTier)) {
+    d.err('nightly: --tier is full, important or rest\n');
+    return 2;
+  }
+  const tier = raw as NightlyTier;
+  if (cmd === 'submit') return submit(d, tier);
+  if (cmd === 'submit-retry') return submitRetry(d, tier);
   if (cmd === 'collect') return collect(d);
   if (cmd === 'status') return status(d);
-  d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status>\n');
+  d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n');
   return 2;
 }
 
