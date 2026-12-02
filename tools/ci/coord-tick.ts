@@ -32,6 +32,7 @@ export const STEPS = {
   diagnose: 'corepack pnpm -s nightly:diagnose',
   slo: 'corepack pnpm -s slo:check --diagnose-exit',
   next: 'corepack pnpm -s pool:check --next',
+  install: 'corepack pnpm -s nightly:install --check',
 } as const;
 
 export const STEP_TIMEOUT_MS = 600000;
@@ -98,6 +99,7 @@ export function tick(deps: TickDeps): string[] {
   const diag = r('diagnose');
   const slo = deps.run(`${STEPS.slo} ${String(diag.code)}`);
   const next = r('next');
+  const install = r('install');
   const details: string[] = [];
   const red = (name: string, s: StepResult): void => {
     const l = redLine(name, s);
@@ -109,6 +111,9 @@ export function tick(deps: TickDeps): string[] {
   red('coord:show', show);
   red('pc-run ledger', ledger);
   red('pool:check --next', next);
+  // Exit 3 = a defined launchd job is not loaded or stale (a merged schedule never installed): one line per job, same tick.
+  if (install.code === 3) for (const l of install.out.split('\n').filter((x) => /^RED nightly-install: /.test(x.trim()))) details.push(l.trim());
+  else red('nightly:install --check', install);
   const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
   if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`);
   else if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
