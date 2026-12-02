@@ -242,3 +242,9 @@ export function collectStatusChips(view: RenderView, team: number, id: number, e
   }
   return out;
 }
+
+/** The font size (px) at which a label measured `width` px wide at `px` fits `avail` px: never larger than `px`, never below 8. */
+export function fitChipFont(px: number, width: number, avail: number): number {
+  if (width <= avail || width <= 0) return px;
+  return Math.max(8, Math.floor((px * avail) / width));
+}
