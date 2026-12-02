@@ -62,3 +62,18 @@ describe('e2e-runs', () => {
     expect(tableText(runsFrom([rec], now))).not.toContain('estimated from collect time');
   });
 });
+
+describe('e2e-runs corrupt history lines', () => {
+  const bad = [row({}), '{torn', '[]', ''];
+  it('counts unreadable lines (torn JSON, non-object) in the report and the footer', () => {
+    const r = runsFrom(bad, now);
+    expect(r.corrupt).toBe(2);
+    expect(r.runs).toHaveLength(1);
+    expect(tableText(r)).toContain('2 unreadable history line(s)');
+  });
+  it('leaves output unchanged when no line is corrupt', () => {
+    const r = runsFrom([row({})], now);
+    expect(r.corrupt).toBe(0);
+    expect(tableText(r)).not.toContain('unreadable');
+  });
+});

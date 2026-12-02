@@ -32,6 +32,8 @@ export interface E2eReport {
   newestAgeH: number | null;
   consecutiveNonPass: number;
   newestNotRunReason: string | null;
+  /** history lines skipped as torn JSON or non-object; never silently zero. */
+  corrupt: number;
 }
 
 export interface RunCtx {
@@ -47,23 +49,30 @@ const len = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
 
 /** Parse history lines; corrupt or non-object lines are skipped. A later line with the same non-empty rawId replaces the earlier one. */
 export function parseHistory(lines: readonly string[]): Raw[] {
+  return parseHistoryCounted(lines).rows;
+}
+
+/** Like parseHistory, and also counts the skipped (torn or non-object) lines; blank lines are not corrupt. */
+export function parseHistoryCounted(lines: readonly string[]): { rows: Raw[]; corrupt: number } {
   const out: Raw[] = [];
+  let corrupt = 0;
   for (const l of lines) {
     if (l.trim() === '') continue;
     try {
       const s = JSON.parse(l) as Record<string, unknown> | null;
-      if (s === null || typeof s !== 'object' || Array.isArray(s)) continue;
+      if (s === null || typeof s !== 'object' || Array.isArray(s)) { corrupt++; continue; }
       const r: Raw = { state: str(s['state']) || '?', sha: str(s['sha']), rawId: str(s['rawId']), startedAt: str(s['startedAt']), finishedAt: str(s['finishedAt']), durationMs: typeof s['durationMs'] === 'number' && Number.isFinite(s['durationMs']) && s['durationMs'] >= 0 ? s['durationMs'] : null, ranOn: str(s['ranOn']), failed: len(s['failed']), flaky: len(s['flaky']), unrecorded: len(s['unrecorded']), reason: str(s['reason']) };
       const at = r.rawId === '' ? -1 : out.findIndex((o) => o.rawId === r.rawId);
       if (at >= 0) out[at] = r; else out.push(r);
-    } catch { /* skip */ }
+    } catch { corrupt++; }
   }
-  return out;
+  return { rows: out, corrupt };
 }
 
 export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAULT_N, ctx: RunCtx = {}): E2eReport {
   const t = (s: string): number => Date.parse(s);
-  const all = parseHistory(lines).filter((r) => Number.isFinite(t(r.startedAt))).sort((a, b) => t(b.startedAt) - t(a.startedAt));
+  const parsed = parseHistoryCounted(lines);
+  const all = parsed.rows.filter((r) => Number.isFinite(t(r.startedAt))).sort((a, b) => t(b.startedAt) - t(a.startedAt));
   const runs: E2eRun[] = all.slice(0, Math.max(0, n)).map((r) => ({
     sha: r.sha.slice(0, 7),
     subject: r.sha === '' ? '' : (ctx.subject?.(r.sha) ?? ''),
@@ -89,6 +98,7 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
     newestAgeH: newest ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
     consecutiveNonPass: consecutive,
     newestNotRunReason: nr ? nr.reason : null,
+    corrupt: parsed.corrupt,
   };
 }
 
@@ -111,6 +121,7 @@ export function tableText(rep: E2eReport, offsetMin = 0): string {
     `newest run age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`}`,
     `consecutive non-pass nights: ${String(rep.consecutiveNonPass)}`,
     `newest not-run reason: ${rep.newestNotRunReason ?? 'none'}`,
+    ...(rep.corrupt > 0 ? [`${String(rep.corrupt)} unreadable history line(s)`] : []),
     ...(rep.runs.some((g) => g.durationSec !== null && !g.durationRecorded) ? ['~ = estimated from collect time (no recorded duration)'] : []),
   ];
   return [line(head), ...body.map(line), ...foot].join('\n');
