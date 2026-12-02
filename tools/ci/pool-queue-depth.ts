@@ -1,6 +1,6 @@
 /**
  * cpu-slot queue depth for refill decisions: gates waiting for a slot (live `cpu-wait-<pid>` tickets) are invisible to load1.
- * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget; `--at-cap` exits 0 silently at or over QUEUE_DEPTH_CAP, else 1) and `pnpm coord:show` (depthLine).
+ * Used by .claude/hooks/stop-agent-pool.sh (`--want N` prints JSON; `--target` prints the pool target, poolTarget; `--at-cap` exits 0 silently at or over QUEUE_DEPTH_CAP, else 1; an unreadable dir is depth -1, exit 1, stderr WARN; `--want` prints depth -1, which the hook's digit-only parse skips) and `pnpm coord:show` (depthLine).
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -41,17 +41,25 @@ export function readTargetFile(env: NodeJS.ProcessEnv = process.env): string | u
   try { return readFileSync(f, 'utf8'); } catch { return undefined; }
 }
 
-/** Live waiters under <lock root>; a missing dir is 0. Never throws. */
+/** Depth value meaning "could not be read" (never an empty queue). */
+export const DEPTH_UNKNOWN = -1;
+
+/** Live waiters under <lock root>; a missing dir (ENOENT) is 0, any other error is DEPTH_UNKNOWN with a stderr WARN. Never throws. */
 export function queueDepth(root: string): number {
-  try { return queuePosition(root, 0).total; } catch { return 0; }
+  try { return queuePosition(root, 0).total; } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+    process.stderr.write(`WARN pool-queue-depth: unreadable ${root}: ${e instanceof Error ? e.message : String(e)}\n`);
+    return DEPTH_UNKNOWN;
+  }
 }
 
 /** Pure: how many builders to launch given the wanted number and the queue depth. */
 export function launchCap(want: number, depth: number): number {
-  return depth >= QUEUE_DEPTH_CAP ? Math.min(want, QUEUE_DEPTH_MAX_LAUNCH) : want;
+  return depth >= QUEUE_DEPTH_CAP || depth < 0 ? Math.min(want, QUEUE_DEPTH_MAX_LAUNCH) : want;
 }
 
 export function depthLine(depth: number, load1: number): string {
+  if (depth < 0) return `load1 ${load1.toFixed(1)}, cpu-slot queue depth UNKNOWN (cap ${String(QUEUE_DEPTH_CAP)})`;
   return `load1 ${load1.toFixed(1)}, cpu-slot queue depth ${String(depth)} (cap ${String(QUEUE_DEPTH_CAP)})`;
 }
 
@@ -62,7 +70,7 @@ export function lockRoot(env: NodeJS.ProcessEnv = process.env): string {
   return join(resolve(g), 'tte-cpu-slots');
 }
 
-/** Pure: the queue is at or over the cap, so another launch only deepens it (the stop hook stays quiet). */
+/** Pure: the queue is at or over the cap, so another launch only deepens it (the stop hook stays quiet). Unknown (negative) is NOT at cap: --at-cap exits 1 and the hook keeps ordering launches (launchCap limits them to one). */
 export function atCap(depth: number): boolean {
   return depth >= QUEUE_DEPTH_CAP;
 }

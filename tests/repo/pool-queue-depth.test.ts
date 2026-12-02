@@ -2,9 +2,9 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
-import { depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { atCap, depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
 
 const dirs: string[] = [];
 const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
@@ -34,6 +34,20 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(queueDepth(join(root, 'none'))).toBe(0);
     waiter(root, 1);
     expect(queueDepth(root)).toBe(1);
+  });
+  it('an unreadable root (a regular file) is -1 with a stderr WARN, not 0', () => {
+    const f = join(tmp(), 'file');
+    writeFileSync(f, 'x');
+    const w = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(queueDepth(f)).toBe(-1);
+      expect(String(w.mock.calls[0]?.[0])).toContain(`WARN pool-queue-depth: unreadable ${f}:`);
+    } finally { w.mockRestore(); }
+  });
+  it('unknown depth: UNKNOWN line, not at cap, one launch at most', () => {
+    expect(depthLine(-1, 3)).toContain('UNKNOWN');
+    expect(atCap(-1)).toBe(false);
+    expect(launchCap(5, -1)).toBe(1);
   });
   it('launchCap limits launches at the cap only', () => {
     expect(launchCap(5, QUEUE_DEPTH_CAP - 1)).toBe(5);
