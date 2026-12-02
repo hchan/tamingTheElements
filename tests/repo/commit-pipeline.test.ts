@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { pipelineFrom, pushLine, pushLineFromFile, tableText } from '../../tools/ci/commit-pipeline';
+import { greenLine, pipelineFrom, pushLine, pushLineFromFile, tableText } from '../../tools/ci/commit-pipeline';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 const A = 'a'.repeat(40);
@@ -85,5 +85,38 @@ describe('pushLineFromFile', () => {
     const f = join(dir, 'ok.json');
     writeFileSync(f, JSON.stringify({ pushed: true, sha: A }));
     expect(pushLineFromFile(f, 'push')?.line).toBe('pushed');
+  });
+});
+
+describe('greenLine', () => {
+  const footer = (ledger: PcRun[], behind: () => number | null = () => 0): string => greenLine(pipelineFrom(ledger, [], [], NOW, 24, { behind }).newestGreen);
+  const NONE = 'newest PC green: none (nightly target: STALE >6h)';
+  it('no green prints none and STALE, never fresh', () => {
+    expect(greenLine(null)).toBe(NONE);
+    expect(greenLine(null)).not.toContain('fresh');
+  });
+  it.each([
+    ['red', run(A, 'red', '2026-12-01T11:00:00Z')],
+    ['not-run', run(A, 'not-run', '2026-12-01T11:00:00Z')],
+    ['cancelled stage', { ...run(A, 'not-run', '2026-12-01T11:00:00Z'), stage: 'cancelled' }],
+    ['mac ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'mac')],
+    ['non-gate kind ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'pc', 'e2e-nightly')],
+    ['future-dated ok', run(A, 'ok', '2026-12-01T13:00:00Z')],
+    ['unparseable time ok', run(A, 'ok', 'garbage')],
+  ])('%s run is not a green', (_n, r) => {
+    expect(footer([r])).toBe(NONE);
+  });
+  it('a newer red does not replace the older green, which is named with its age', () => {
+    const l = footer([run(A, 'ok', '2026-12-01T08:00:00Z'), run(B, 'red', '2026-12-01T11:00:00Z')], () => 2);
+    expect(l).toBe('newest PC green: aaaaaaa 4h old, 2 behind main (nightly target: fresh)');
+    expect(l).not.toContain('bbbbbbb');
+  });
+  it('a stale green is labelled STALE, at the 6 h boundary and beyond', () => {
+    expect(footer([run(A, 'ok', '2026-12-01T06:00:00Z')])).toContain('6h old, 0 behind main (nightly target: STALE >6h)');
+    expect(footer([run(A, 'ok', '2026-11-30T12:00:00Z')])).toContain('24h old, 0 behind main (nightly target: STALE >6h)');
+    expect(footer([run(A, 'ok', '2026-12-01T06:06:00Z')])).toContain('fresh');
+  });
+  it('unknown distance behind main prints ?', () => {
+    expect(footer([run(A, 'ok', '2026-12-01T10:00:00Z')], () => null)).toBe('newest PC green: aaaaaaa 2h old, ? behind main (nightly target: fresh)');
   });
 });
