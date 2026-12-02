@@ -23,6 +23,6 @@ describe('World Tour stage Controls label matches the other labels', () => {
     expect(rule).toMatch(/font-size:\s*max\(14px,\s*0\.89em\)/);
   });
   it('keeps the floor in the 501-800 px height band, where the row shrinks to 0.64em', () => {
-    expect(sel).toMatch(/\n  #tourStage \.tsInfo p\.tourFact\[data-fact='controls'\] \.tourFactLabel \{ font-size: max\(14px,\s*1\.11em\)/);
+    expect(sel).toMatch(/\n {2}#tourStage \.tsInfo p\.tourFact\[data-fact='controls'\] \.tourFactLabel \{ font-size: max\(14px,\s*1\.11em\)/);
   });
 });
