@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { collectAgentBranches } from '../../tools/ci/coord-tick-branches';
 
 /** Runs git; stderr is captured and must stay empty. */
@@ -19,8 +18,13 @@ const commit = (dir: string, file: string) => {
   g(dir, 'commit', '-qm', file);
 };
 
+const roots: string[] = [];
+afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+
 function setup() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'collect-branches-')));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const root = realpathSync(mkdtempSync(join(resolve('.scratch'), 'collect-branches-')));
+  roots.push(root);
   const repo = join(root, 'repo');
   mkdirSync(repo);
   g(repo, 'init', '-q', '-b', 'main');
