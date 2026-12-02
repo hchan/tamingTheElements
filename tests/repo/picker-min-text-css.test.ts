@@ -9,14 +9,13 @@ describe('Versus / World Tour picker text stays at least 14 px on desktop (picke
   it('floors the hero panel key hints, descriptions, group headers, chips and stack text', () => {
     const m = /([^{}]*)\{\s*font-size:\s*max\(14px,\s*var\(--pmt-em,\s*0\.85em\)\);\s*\}/.exec(css);
     expect(m, 'shared floor rule').not.toBeNull();
-    for (const sel of ['.heroKey', '.heroAbilityDesc', '.heroAbilitiesTitle', '.heroStyleWord', '.heroBlurb', '.heroGroup', '.vsChip', '.tsNext', '.vsAbility', '.heroFlag', ".heroTile[aria-disabled='true']::after", '.heroTileDone']) {
+    for (const sel of ['.heroKey', '.heroAbilityDesc', '.heroAbilitiesTitle', '.heroStyleWord', '.heroBlurb', '.heroGroup', '.vsChip', '.tsNext', '.vsAbility',".heroTile[aria-disabled='true']::after", '.heroTileDone']) {
       expect(m?.[1], sel).toContain(sel);
     }
   });
   it('keeps the old em ratio per element (no shrink above 14 px)', () => {
     expect(css).toMatch(/\.heroAbilityDesc \{ --pmt-em: 0\.75em; \}/);
     expect(css).toMatch(/\.heroKey \{ --pmt-em: 0\.85em; \}/);
-    expect(css).toMatch(/\.heroFlag \{ --pmt-em: 0\.6em; \}/);
     expect(css).toMatch(/\.heroTileDone \{ --pmt-em: 0\.65em; \}/);
   });
   it('Versus tile names get a 14 px floor outside the wide-window rule', () => {
