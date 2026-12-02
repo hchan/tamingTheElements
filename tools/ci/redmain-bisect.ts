@@ -69,7 +69,7 @@ export function bisectRedMain(i: BisectInput): BisectResult {
       if (r === 'skip') return { kind: 'inconclusive', reason: 'probe skipped on the red sha' };
     }
     const changed = new Map<string, string[]>();
-    for (const sha of chain) changed.set(sha, lines(git(['diff', '--name-only', `${sha}^1`, sha])));
+    for (const sha of chain) changed.set(sha, git(['diff', '-z', '--name-only', `${sha}^1`, sha]).stdout.split('\0').filter(Boolean));
     const blamed = blameCandidates(changed, i.failingFiles);
     let culprit: string;
     let confidence: 'blame' | 'bisect';
