@@ -54,6 +54,7 @@ export function tileDoneChip(): HTMLElement {
 export function practiseButton(id: CharacterId): HTMLButtonElement {
   const b = el('button', 'heroPractise', 'Practise');
   b.type = 'button';
+  b.setAttribute('aria-label', `Practise ${heroProfile(id).name}`);
   b.addEventListener('click', () => {
     navigateHash(`tutorial?hero=${id}`);
   });
