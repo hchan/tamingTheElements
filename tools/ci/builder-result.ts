@@ -97,6 +97,17 @@ export function renderE2eResult(text: string): string | null {
   return `${r.verdict === 'ok' ? 'pass' : r.verdict} ${r.code} ${failing} run ${r.runSha.slice(0, 7)} ${r.machine ?? '?'}${tags} next: ${r.next ?? 'none'}`.replace(/\s+/g, ' ');
 }
 
+/** Reads the gate log; a missing or unreadable path is a one-line warning and an empty log (the result is still written), never a crash. */
+export function readGateLog(path: string | undefined, read: (p: string) => string = (p) => readFileSync(p, 'utf8'), warn: (m: string) => void = console.error): string {
+  if (!path) return '';
+  try {
+    return read(path);
+  } catch {
+    warn(`warning: gate log missing or unreadable: ${path} (result written without it)`);
+    return '';
+  }
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -106,7 +117,7 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const logPath = arg(argv, 'gate-log');
-  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', logPath ? readFileSync(logPath, 'utf8') : '', arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
+  const gate = resolveGateLabel(arg(argv, 'gate') ?? '', readGateLog(logPath), arg(argv, 'reason') ?? arg(argv, 'skip-reason') ?? '');
   if (!gate || !Number.isInteger(exit)) {
     console.error(`usage: tsx tools/ci/builder-result.ts --gate <${GATE_LABELS.join('|')}> [--gate-log <path>] [--reason <why>, required for skipped] --exit <n> [--e2e <line>] [--followups a,b]`);
     return 2;
