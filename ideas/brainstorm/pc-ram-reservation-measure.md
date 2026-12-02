@@ -18,3 +18,8 @@ Have the watchdog sample available RAM per running job and record each job's pea
 ## Test
 
 Python or vitest test with a fake meminfo sequence: the recorded peak equals the largest drop in available RAM; the summary prints per-lane max. Plus one real run per lane with the numbers pasted in the idea's Progress.
+
+## Progress
+
+- 2026-12-01 (builder): watchdog_tick now samples available RAM per running job (`sample_peaks` in tools/gpu-queue/ctl.py) and records `peak_mb` and `peak_kind` in the job meta (lane is already there). New verb `ctl.py ram-summary [--last N]` prints per-lane n, p50 and max. Tests: `RamPeaks` in test_ctl.py (fail without the change).
+- Owed (coordinator): deploy (gpu:setup), one real run per lane with the numbers pasted here, then set the LANE_RESERVE_MB values from them with headroom and record in docs. A TS wrapper was not added.
