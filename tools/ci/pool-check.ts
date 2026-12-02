@@ -14,7 +14,7 @@
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
  * 23 `--claim --files <glob,...>` overlaps another live claim's files/globs (holder named; claims without --files never overlap),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
- * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
+ * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim; a done file only on the caller's own branch/worktree counts as present, a done file on main stays exit 10), 14 `--claim` of an idea whose Sim-blocked section says yes
  * (or a sim brief) while the sim hold is on, 20 the idea's `blocked-by` names an idea not yet done on main (pool-check-deps.ts), 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
@@ -313,7 +313,8 @@ export const firstReader = (...readers: ((rel: string) => string | undefined)[])
 
 /** Pure claim gate: `read` returns the idea text on main or in the claiming worktree (undefined when absent). Undefined result = allowed. */
 export function ideaGate(slug: string, sim: boolean, simHold: boolean, read: (rel: string) => string | undefined): { code: number; reason: string } | undefined {
-  const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`);
+  // A builder that already moved its idea to ideas/done on its own branch still claims (a done file on main never reaches here: exit 10 first).
+  const text = read(`ideas/in-progress/${slug}.md`) ?? read(`ideas/brainstorm/${slug}.md`) ?? read(`ideas/done/${slug}.md`);
   if (text === undefined) return { code: EXIT_NO_IDEA, reason: `no idea file for slug "${slug}" on main or in this worktree (searched ideas/in-progress/${slug}.md and ideas/brainstorm/${slug}.md)` };
   if (!sim && isSimBlocked(text)) return { code: EXIT_SIM_BLOCKED, reason: 'idea is Sim-blocked: it is a sim brief, rerun with --sim yes' };
   if (simHold && (sim || isSimBlocked(text))) return { code: EXIT_SIM_BLOCKED, reason: 'sim-blocked idea while the sim hold is on' };
@@ -586,7 +587,7 @@ function main(seams: PoolCheckSeams = {}): number {
     : !done && !p.force && !p.claim && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
       ? ideaGate(p.brief.slug, false, false, () => undefined)
     : !done && p.claim ? ideaGate(p.brief.slug, isSimBrief(p.brief), simHoldActive(resolve(git(['rev-parse', '--show-toplevel']).trim())), readIdea) : undefined;
-  const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? '';
+  const ideaText = readIdea(`ideas/in-progress/${p.brief.slug}.md`) ?? readIdea(`ideas/brainstorm/${p.brief.slug}.md`) ?? (p.claim ? readIdea(`ideas/done/${p.brief.slug}.md`) : undefined) ?? '';
   const dep = !done && !p.force && !gate ? unmergedDeps(ideaText, doneOnMain, isIdeaOnMain).join(', ') : '';
   const bbValue = blockedByValue(ideaText);
   const freeText = !done && !p.force && !gate && dep === '' && bbValue !== undefined && blockerDeps(ideaText, isIdeaOnMain).length === 0 ? bbValue : undefined;

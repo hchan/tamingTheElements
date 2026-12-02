@@ -90,6 +90,9 @@ describe('pool-check', () => {
     expect(ideaGate('mine', false, false, firstReader(main, tree))).toBeUndefined();
     expect(ideaGate('nowhere', false, false, firstReader(main, tree))?.code).toBe(EXIT_NO_IDEA);
     expect(firstReader(() => 'main text', tree)('ideas/brainstorm/mine.md')).toBe('main text');
+    // an idea moved to ideas/done on the caller's own branch is accepted, not a ghost (exit 13)
+    const doneTree = (p: string): string | undefined => (p === 'ideas/done/mine.md' ? '# mine\n' : undefined);
+    expect(ideaGate('mine', false, false, firstReader(main, doneTree))).toBeUndefined();
     // 3) refusals say which protection caused them
     writeClaims(root, brief('holder', { shared: ['package.json'] }), '/w2', T0);
     writeClaims(root, brief('simmer', { sim: true }), '/w3', T0);
