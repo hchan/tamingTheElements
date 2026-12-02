@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
@@ -21,6 +21,8 @@ beforeEach(() => {
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
   writeFileSync(join(gateDir, 'rest', 'nightly-status.json'), JSON.stringify({ state: 'pass', startedAt: new Date(2026, 10, 29, 10, 5).toISOString() }));
+  // The red detector ran a minute ago, so the detect stage is ok unless a case removes the file.
+  writeFileSync(join(gateDir, 'detect-runs.json'), JSON.stringify({ runs: [new Date(NOW.getTime() - 60_000).toISOString()] }));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -37,6 +39,11 @@ describe('slo-check main exit codes', () => {
   it('30 warn: diagnose exit 20 (push missed once)', () => {
     expect(run('--diagnose-exit', '20')).toBe(30);
     expect(status().findings.find((f) => f.stage === 'push')?.level).toBe('warn');
+  });
+  it('31 breach: no detect-runs.json (the detector never ran)', () => {
+    rmSync(join(gateDir, 'detect-runs.json'));
+    expect(run('--diagnose-exit', '0')).toBe(31);
+    expect(status().findings.find((f) => f.stage === 'detect')?.level).toBe('breach');
   });
   it('31 breach: drill', () => { expect(run('--drill')).toBe(31); });
   it('30 warn: diagnose exit 22 (unknown, as a timeout reports) is never ok', () => { expect(run('--diagnose-exit', '22')).toBe(30); });
