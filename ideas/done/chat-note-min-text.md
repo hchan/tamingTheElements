@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 sim: no
 size: S
 ---
