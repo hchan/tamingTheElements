@@ -121,15 +121,16 @@ function commonDir(cwd: string): string {
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-export const localStamp = (iso: string): string => { const d = new Date(iso); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+/** OS-local `YYYY-MM-DD HH:MM`: Node's local time plus `offsetMin` (OS minus Node clock, `osOffsetMin`), since Node's tz data can lag the OS by an hour. */
+export const localStamp = (iso: string, offsetMin = 0): string => { const d = new Date(new Date(iso).getTime() + offsetMin * 60_000); return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 const dur = (s: number): string => `${String(Math.floor(s / 60))}m${pad(s % 60)}s`;
 
 /** pass/red/not-run/cancelled for the table; the ledger has no cancelled verdict, a cancelled or superseded job is a not-run row whose stage says so. */
 const verdictWord = (g: Pick<Green, 'verdict' | 'stage'>): string => (g.verdict === 'ok' ? 'pass' : g.verdict === 'not-run' && /cancel|supersed/i.test(g.stage ?? '') ? 'cancelled' : g.verdict);
 
-export function tableText(rep: GreensReport, greensOnly = false): string {
+export function tableText(rep: GreensReport, greensOnly = false, offsetMin = 0): string {
   const head = ['#', 'verdict', 'commit', 'started', 'completed', 'duration', 'machine', 'behind', 'nightly', 'fail detail'];
-  const body = (greensOnly ? rep.greens : rep.runs).map((g, i) => [String(i + 1), verdictWord(g), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '', [g.stage ?? '', g.failed === null ? '' : `${String(g.failed)} failed`].filter((x) => x !== '').join(' ')]);
+  const body = (greensOnly ? rep.greens : rep.runs).map((g, i) => [String(i + 1), verdictWord(g), `${g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`, `${localStamp(g.startedAt, offsetMin)}${g.startedApprox ? '~' : ''}`, localStamp(g.finishedAt, offsetMin), `${g.startedApprox ? '~' : ''}${dur(g.durationSec)}`, g.machine, g.behind === null ? '?' : String(g.behind), g.nightly ? 'yes' : '', [g.stage ?? '', g.failed === null ? '' : `${String(g.failed)} failed`].filter((x) => x !== '').join(' ')]);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
   const foot = `missed gate slots: ${String(rep.missedHours)}; newest green age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`} (~ = approximate, from the run id)`;
@@ -171,7 +172,7 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
       } catch { return null; }
     },
   }, argv.includes('--all'));
-  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, argv.includes('--greens-only'))}\n`);
+  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, argv.includes('--greens-only'), osOffsetMin(new Date()))}\n`);
   return 0;
 }
 

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 
@@ -18,3 +18,6 @@ Find the formatter in the pc:greens tool, name the field and zone it uses, and p
 ## Test
 
 Unit test with a fixed completion timestamp and a non-UTC TZ asserting the printed time and the age agree.
+
+## Finding (2026-12-01)
+Column used Node's local zone (Date getters); Node ICU can lag the OS tz by 1 h (see os-local-clock.ts) while the age footer is zone-free. Fixed: localStamp takes osOffsetMin.
