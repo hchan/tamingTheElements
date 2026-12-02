@@ -33,12 +33,10 @@ describe('redmainText', () => {
   it('shows an unparseable updatedAt as age unknown', () => {
     expect(redmainText(common(status({ state: 'fixing', updatedAt: 'garbage' })), NOW)).toContain('age unknown');
   });
-  // KNOWN-BUG:redmain-text-silent-green
-  it.fails('flags JSON with the wrong schema instead of printing idle', () => {
+  it('flags JSON with the wrong schema instead of printing idle', () => {
     for (const raw of ['{}', 'null', '[]', '{"schema":2,"state":"needs-human"}']) expect(redmainText(common(raw), NOW)).toMatch(/UNREADABLE|schema/);
   });
-  // KNOWN-BUG:redmain-text-silent-green
-  it.fails('marks a days-old non-idle state as stale', () => {
+  it('marks a days-old non-idle state as stale', () => {
     expect(redmainText(common(status({ state: 'fixing', updatedAt: '2026-11-28T00:00:00Z' })), NOW)).toMatch(/STALE/i);
   });
 });
