@@ -9,6 +9,7 @@ const PORT = e2ePort(process.cwd());
 export default defineConfig({
   testDir: 'tests/e2e',
   workers: 1,
+  forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   timeout: 60_000, // software-rendered CI runners are slower than a local GPU
   // CI only: one retry, with a trace. A pass-after-retry is reported as flaky by Playwright; never hide it (docs/TESTING.md).
   // TTE_E2E_RETRIES overrides it (the router sets 1 for the PC short lane); a flaky pass is still listed as flaky.

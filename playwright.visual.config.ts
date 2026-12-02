@@ -19,6 +19,7 @@ export default defineConfig({
   // Linux baselines are the source of truth for CI. Other platforms have their own (git-ignored) folders.
   snapshotPathTemplate: '{testDir}/__baselines__/{platform}/{projectName}/{arg}{ext}',
   workers: 1,
+  forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   fullyParallel: false,
   retries: 0,
   timeout: 90_000,

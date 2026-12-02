@@ -10,6 +10,7 @@ const PORT = e2ePagesPort(process.cwd());
 export default defineConfig({
   testDir: 'tests/e2e-pages',
   workers: 1,
+  forbidOnly: true, // a committed test.only fails the run instead of silently running one test
   timeout: 60_000,
   retries: process.env.CI ? 1 : 0, // CI only; a pass-after-retry is reported as flaky, never hidden
   expect: { timeout: 10_000 },
