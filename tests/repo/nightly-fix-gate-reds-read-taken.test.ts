@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { GATE_REDS_FILE, readTaken, takeGateReds } from '../../tools/ci/nightly-fix-gate-reds';
@@ -36,18 +36,19 @@ describe('readTaken', () => {
     writeFileSync(join(sd, GATE_REDS_FILE), '{"runId":"a"}');
     expect(readTaken(sd)).toEqual([]);
   });
-  // KNOWN-BUG:gate-reds-taken-corrupt-silent
-  it.fails('a corrupt file is visible on stderr', () => {
+  it('a corrupt file is visible on stderr', () => {
     writeFileSync(join(sd, GATE_REDS_FILE), '[{"runId":"a",');
     readTaken(sd);
     expect(err).toHaveBeenCalled();
   });
-  // KNOWN-BUG:gate-reds-taken-corrupt-silent
-  it.fails('a corrupt taken file is not overwritten, so old reds are not re-picked', () => {
+  it('a corrupt taken file is kept aside before the rewrite', () => {
     writeFileSync(join(sd, GATE_REDS_FILE), '[{"runId":"old",');
     upsert(join(sd, LEDGER_FILE), red('old'));
     takeGateReds(sd, 'now', { TTE_PUSH_READ_LEGACY: '1' });
     const raw = readFileSync(join(sd, GATE_REDS_FILE), 'utf8');
-    expect(existsSync(join(sd, `${GATE_REDS_FILE}.corrupt`)) || raw === '[{"runId":"old",').toBe(true);
+    const aside = readdirSync(sd).filter((n) => n.startsWith(`${GATE_REDS_FILE}.corrupt-`));
+    expect(aside).toHaveLength(1);
+    expect(readFileSync(join(sd, aside[0] ?? ''), 'utf8')).toBe('[{"runId":"old",');
+    expect(raw).toContain('old');
   });
 });
