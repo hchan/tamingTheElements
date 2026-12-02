@@ -1,6 +1,6 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] [--locks]`
- * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 90 s in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
@@ -28,7 +28,7 @@ import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { localDate } from './local-date';
-import { claimWithWait, HEARTBEAT_MS, randomJitterMs } from './pool-claim-wait';
+import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
 import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
 import { lockRootFor } from './merge-queue-pure';
@@ -622,6 +622,7 @@ function main(seams: PoolCheckSeams = {}): number {
     }
   };
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
+  if (v.code === EXIT_PACING && p.claim && p.wait) console.error(`launch pacing: still refused after waiting ${String(Math.round(((v as { waitedMs?: number }).waitedMs ?? 0) / 1000))} s (cap ${String(WAIT_CAP_MS / 1000)} s); claim NOT recorded, exit 19`);
   console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief) || isSimBlocked(ideaText), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
