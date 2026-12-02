@@ -125,8 +125,9 @@ for (const reduced of [false, true]) {
     await frames(page);
     const noise = await pixelDiff(page, none.get(right) ?? Buffer.alloc(0), await shot(page, `none-later-${mode}`, right));
     // The sprite's own idle animation is not part of the ring, and one 5-tick window can land on a still stretch of it (idle-noise 0 on the PC in reduced motion) while the tide window lands on a frame change. So the reduced-motion bound uses the worst 5-tick window over a short sweep.
+    // Only the reduced-motion bound reads worstNoise, so the normal-motion variant skips the 10-shot sweep (about 2 min on the PC) and keeps the single window.
     const sweep: Buffer[] = [];
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < (reduced ? 10 : 0); k++) {
       await page.evaluate(`window.__TTE__.arena.step(1)`);
       await frames(page);
       sweep.push(await shot(page, `none-sweep${String(k)}-${mode}`, right));
