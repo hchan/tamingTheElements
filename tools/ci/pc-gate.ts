@@ -442,12 +442,14 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         }
       } else if (dec.action === 'cancel-stale') {
         if (s.rawId) {
-          // Never cancel a job that is executing or already finished: collect a finished one, leave a running one alone until RUNNING_CANCEL_MS after submit.
+          // Never cancel a job that is executing or already finished: collect a finished one, leave a running one alone until RUNNING_CANCEL_MS after it started.
           let rc: number | undefined;
-          let isQueued = false;
+          let isQueued = false; // set from the server state below
+          let srv: 'queued' | 'running' | 'final' | 'missing' | undefined;
           try {
             rc = await d.queue.poll(s.rawId);
-            if (rc === undefined) isQueued = (await d.queue.queued?.(s.rawId)) === true;
+            if (rc === undefined && d.queue.state) srv = await d.queue.state(s.rawId);
+            else if (rc === undefined) srv = (await d.queue.queued?.(s.rawId)) === true ? 'queued' : 'running';
           } catch (e) {
             d.out(`pc-gate: superseded check failed, job stays pending (${errText(e)})\n`);
             break;
@@ -458,7 +460,30 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
             o = { force: false };
             continue;
           }
-          if (!mayCancelPending(isQueued, d.now().getTime() - (s.pendingSince ?? 0))) {
+          // Trust the server state: only `queued` is cancelled at once; `running` counts its cap from its first sighting; a job the server no longer lists is not cancelled, just recorded not-run.
+          let runMs = d.now().getTime() - (s.pendingSince ?? 0);
+          if (srv === 'queued') isQueued = true;
+          else if (srv === 'running') {
+            const since = s.runningSince ?? d.now().getTime();
+            s = { ...s, runningSince: since };
+            writeStored(d.dir, s);
+            runMs = d.now().getTime() - since;
+          }
+          if (srv === 'final') {
+            s = await collect(d, s);
+            writeStored(d.dir, s);
+            o = { force: false };
+            continue;
+          }
+          if (srv === 'missing') {
+            s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
+            recordRun(d, s, noJobId(s), dec.reason);
+            d.out(`pc-gate: ${dec.reason}: server no longer lists the job, recorded not-run\n`);
+            writeStored(d.dir, s);
+            o = { force: false };
+            continue;
+          }
+          if (!mayCancelPending(isQueued, runMs)) {
             d.out(`pc-gate: pending job is already executing: left to finish (cancelled only past ${String(RUNNING_CANCEL_MS / 60_000)} min)\n`);
             break;
           }
@@ -477,7 +502,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           writeStored(d.dir, s);
           break; // the PC is down: do not submit another job this tick
         }
-        s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, updatedAt: d.now().toISOString() };
+        s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
         recordRun(d, s, noJobId(s), dec.reason);
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);

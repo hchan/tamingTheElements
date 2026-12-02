@@ -2,8 +2,8 @@
 import { classify } from './risk-paths';
 
 export const STALE_PENDING_MS = 60 * 60_000;
-/** A running job is never cancelled before this age (ms since submit); only a still-queued one is cancelled once stale. */
-export const RUNNING_CANCEL_MS = 120 * 60_000;
+/** A running job is never cancelled before it has run this long (ms since its start, first seen running; since submit when the server cannot say); only a job the server still shows `queued` is cancelled once stale. */
+export const RUNNING_CANCEL_MS = 45 * 60_000;
 /** Whether a stale or superseded pending job may be cancelled: a queued one always, a running one only past RUNNING_CANCEL_MS. */
 export const mayCancelPending = (queued: boolean, ageMs: number): boolean => queued || ageMs > RUNNING_CANCEL_MS;
 /** A pending job whose sha is no longer main is superseded (cancelled, fresh run on main) once this old. */
@@ -28,6 +28,8 @@ export type PcGateStatus = {
   sha: string | null; // last submitted / tested sha
   state: GateState | null;
   pendingSince: number | null; // epoch ms the pending job was submitted
+  /** Epoch ms a tick first saw the pending job `running` on the server; the running cap counts from here, not from the submit. */
+  runningSince?: number | null;
   failed: string[]; // failing files (or steps) of the last red
   lastGreenSha: string | null;
   firstRedSha: string | null;
@@ -103,7 +105,7 @@ export function behindMainNote(status: PcGateStatus, mainSha: string, now: Date)
   const age = status.pendingSince === null ? 0 : now.getTime() - status.pendingSince;
   const left = Math.max(0, Math.ceil((SUPERSEDE_PENDING_MS - age) / 60_000));
   const when = left > 0 ? `a still-queued job is cancelled and resubmitted on main in ${String(left)} min` : 'a still-queued job is cancelled and resubmitted on main now';
-  return `pc-gate: pending job is on ${status.sha.slice(0, 7)}, main is ${mainSha.slice(0, 7)}: ${when}; a job already executing is never cancelled (120 min limit)\n`;
+  return `pc-gate: pending job is on ${status.sha.slice(0, 7)}, main is ${mainSha.slice(0, 7)}: ${when}; a job already executing is never cancelled (45 min run limit)\n`;
 }
 
 export type DecideInput = {
@@ -177,7 +179,7 @@ function freezeFor(s: { state: GateState }): PcGateStatus['freeze'] {
 /** Fold a finished job into the status. Red -> green sets lastGreenSha; not-run keeps the verdict and bumps the streak. */
 export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
   const nowMs = f.now.getTime();
-  const base = { ...prev, sha: f.sha, pendingSince: null, unreachableSince: null, unreachableJob: null };
+  const base = { ...prev, sha: f.sha, pendingSince: null, runningSince: null, unreachableSince: null, unreachableJob: null };
   if (f.rc !== 0 && f.rc !== 1) {
     // `submitted` leaves state 'pending': derive the verdict being kept from redSince / lastGreenSha, as expireStale does.
     const kept = prev.state === 'red' || (prev.state === 'pending' && prev.redSince !== null) ? 'red' : prev.state === 'pass' || (prev.state === 'pending' && prev.lastGreenSha) ? 'pass' : null;
@@ -203,7 +205,7 @@ export function finish(prev: PcGateStatus, f: FinishInput): PcGateStatus {
 
 /** Mark a new submission pending. */
 export function submitted(prev: PcGateStatus, sha: string, now: Date): PcGateStatus {
-  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), lastSubmitAt: now.getTime() };
+  return { ...prev, sha, state: 'pending', pendingSince: now.getTime(), runningSince: null, lastSubmitAt: now.getTime() };
 }
 
 /** A stale pending job was cancelled: record not-run (no verdict). */
