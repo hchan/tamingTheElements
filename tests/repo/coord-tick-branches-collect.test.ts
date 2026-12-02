@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { collectAgentBranches } from '../../tools/ci/coord-tick-branches';
+import { agentBranchLines, collectAgentBranches } from '../../tools/ci/coord-tick-branches';
 
 /** Runs git; stderr is captured and must stay empty. */
 const g = (cwd: string, ...a: string[]) => {
@@ -46,12 +46,27 @@ describe('collectAgentBranches', () => {
     writeFileSync(join(done, '.scratch', 'builder-result.txt'), 'ok');
     g(repo, 'branch', 'other'); // not a worktree-agent branch: ignored
 
-    const by = Object.fromEntries(collectAgentBranches(repo).map((r) => [r.branch, r]));
+    const found = collectAgentBranches(repo);
+    if (!Array.isArray(found)) throw new Error(found.error);
+    const by = Object.fromEntries(found.map((r) => [r.branch, r]));
     expect(Object.keys(by).sort()).toEqual(['worktree-agent-clean', 'worktree-agent-dirty', 'worktree-agent-done', 'worktree-agent-noresult']);
     expect(by['worktree-agent-clean']).toMatchObject({ worktreeExists: true, clean: true, ahead: 0, hasResult: false });
     expect(by['worktree-agent-dirty']).toMatchObject({ worktreeExists: true, clean: false, ahead: 0, hasResult: false });
     expect(by['worktree-agent-noresult']).toMatchObject({ clean: true, ahead: 1, hasResult: false });
     // The untracked .scratch dir makes `done` read dirty here (real worktrees gitignore it); ahead and hasResult are the point.
     expect(by['worktree-agent-done']).toMatchObject({ ahead: 2, hasResult: true });
+  });
+
+  it('returns an empty list when git succeeds with no agent worktrees', () => {
+    expect(collectAgentBranches(setup().repo)).toEqual([]);
+  });
+
+  it('returns an error marker, not an empty list, when git worktree list fails', () => {
+    const notRepo = realpathSync(mkdtempSync(join(tmpdir(), 'collect-branches-nogit-')));
+    const out = collectAgentBranches(notRepo);
+    expect(Array.isArray(out)).toBe(false);
+    const lines = agentBranchLines(out);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^RED agent branches: git worktree list failed: .+/);
   });
 });

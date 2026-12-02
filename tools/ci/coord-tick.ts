@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { agentBranchLines, collectAgentBranches, type AgentBranch } from './coord-tick-branches';
+import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
   code: number;
@@ -20,7 +20,7 @@ export interface TickDeps {
   load1: () => number;
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
-  agentBranches?: () => AgentBranch[];
+  agentBranches?: () => AgentBranch[] | AgentBranchError;
 }
 
 export const STEPS = {
