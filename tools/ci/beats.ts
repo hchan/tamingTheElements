@@ -12,6 +12,8 @@ export interface Beat {
 }
 
 export function beatsDir(cwd: string = process.cwd()): string {
+  const override = process.env.TTE_BEATS_DIR;
+  if (override) return override;
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
   return join(common, 'tte-gate', 'beats');
 }
