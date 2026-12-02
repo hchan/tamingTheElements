@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 ---
 # pool:check without --claim misses work done on an unmerged branch
 

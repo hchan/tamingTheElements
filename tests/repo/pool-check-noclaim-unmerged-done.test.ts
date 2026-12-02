@@ -25,6 +25,7 @@ describe('pool:check without --claim', () => {
     g('add', '-A');
     g('commit', '-qm', 'done (queued)');
     g('checkout', '-q', 'main');
+    put('.claude/agent-pool.on', ''); // untracked opt-in flag, else pool:check is a no-op
     const r = spawnSync(TSX, [SCRIPT, 'queued', '--sim', 'no'], { cwd: repo, encoding: 'utf8' });
     expect(r.stdout).toContain('done on unmerged branch builder-1');
     expect(r.status).toBe(10);
