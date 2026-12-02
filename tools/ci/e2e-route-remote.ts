@@ -1,6 +1,7 @@
 /** The PC (remote) path of the e2e router: job spec, upload, follow, report, queue path, admin commands; split out of e2e-route.ts. */
 import { randomBytes } from 'node:crypto';
 import { statfsSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { LANES, summarizeHealth, type JobSpec, type LaneName } from './pc-job';
 import * as pc from './pc-remote';
@@ -105,6 +106,8 @@ export interface Deps {
   fetchResults?: typeof pc.fetchResults;
   /** Fetch retry on ssh 255 (attempts counts retries; default 3 retries, 2000 ms apart); tests inject a no-wait sleep. */
   fetchRetry?: { retries?: number; delayMs?: number; sleep?: (ms: number) => Promise<void> };
+  /** Git tree of a commit (default: `git rev-parse <sha>^{tree}` from the job dir); undefined when unknown. Tests inject one. */
+  treeOf?: (sha: string, cwd: string) => string | undefined;
   /** Job dir cap in MB for the queue path (default 1024, the server's RAW_CAP). */
   rawCapMb?: number;
 }
@@ -149,12 +152,22 @@ export function copyShots(dir: string, env: Env): number {
   return n;
 }
 
+function gitTreeOf(sha: string, cwd: string): string | undefined {
+  try {
+    return execFileSync('git', ['rev-parse', `${sha}^{tree}`], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
 function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env, note: Note): void {
   const jsonPath = join(dir, 'results.json');
   const w = (s: string): unknown => d.out.write(redact(s));
   const ran = ranShaOf(dir);
-  w(shaLine(sha, ran));
-  if (ran && shaMismatch(sha, ran)) {
+  // A deduped/reused job (jobKey hashes the tree) ran another snapshot commit of the same tree: that is not a mismatch.
+  const sameTree = !!ran && shaMismatch(sha, ran) && !!note.tree && (d.treeOf ?? gitTreeOf)(ran, dir) === note.tree;
+  w(sameTree && ran ? `e2e sha: requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)} (same tree, reused job)\n` : shaLine(sha, ran));
+  if (ran && !sameTree && shaMismatch(sha, ran)) {
     note.shaMismatch = `requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)}`;
     d.err.write(`WARNING: sha mismatch, PC job ${id} ran ${ran.slice(0, 7)} but ${sha.slice(0, 7)} was requested\n`);
   }
@@ -187,6 +200,8 @@ export interface Note {
   id?: string;
   lane?: LaneName;
   stage?: 'upload' | 'fetch' | 'memory';
+  /** Git tree of the requested source; a reused job that ran the same tree under another sha is not a mismatch. */
+  tree?: string;
   /** Set when the job ran a different sha than requested: `requested X, ran Y`. */
   shaMismatch?: string;
 }
@@ -249,6 +264,7 @@ export async function runRemote(p: Parsed, env: Env, cwd: string, d: Deps, signa
   note.id = id;
   note.lane = lane;
   const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec, !!env['SHOT_DIR']?.trim());
+  if (source.tree) note.tree = source.tree;
   note.stage = 'upload';
   const sub = await pc.submit(d.remote, id, jobDir);
   delete note.stage;
@@ -340,6 +356,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   const id = newId(lane);
   note.lane = lane;
   const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim());
+  if (source.tree) note.tree = source.tree;
   const mb = dirBytes(jobDir) / 1048576;
   const cap = d.rawCapMb ?? 1024;
   if (mb > cap) throw new UsageError(`job dir is ${mb.toFixed(0)} MB, over the ${String(cap)} MB cap`);

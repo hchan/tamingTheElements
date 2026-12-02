@@ -186,6 +186,24 @@ echo started
 }
 
 /**
+ * Sort only the spec-file positionals of the args after `--`; `--opt value` pairs and `--opt=value` stay in order. A token is positional when it
+ * does not start with `-` and does not follow an option without `=` (that is its value). Positionals fill their own slots, sorted.
+ */
+export function sortSpecArgs(args: readonly string[]): string[] {
+  const slots: number[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i] as string;
+    if (a.startsWith('-')) {
+      if (!a.includes('=') && i + 1 < args.length && !(args[i + 1] as string).startsWith('-')) i++; // its value
+    } else slots.push(i);
+  }
+  const specs = slots.map((i) => args[i] as string).sort();
+  const out = [...args];
+  slots.forEach((i, k) => (out[i] = specs[k] as string));
+  return out;
+}
+
+/**
  * Stable job key: sha256 of JSON [kind, lane, tree, runLine, env, workers]. Two jobs that run the same command on the same
  * tree share it whatever their id or snapshot commit; e2e spec args (after the first `--`) are sorted.
  */
@@ -193,7 +211,7 @@ export function jobKey(spec: JobSpec, runLine: string, workers: number): string 
   let line = runLine;
   if (spec.kind !== 'gate') {
     const at = spec.command.indexOf('--');
-    const sorted = at < 0 ? [...spec.command] : [...spec.command.slice(0, at + 1), ...spec.command.slice(at + 1).sort()];
+    const sorted = at < 0 ? [...spec.command] : [...spec.command.slice(0, at + 1), ...sortSpecArgs(spec.command.slice(at + 1))];
     line = sorted.map(shellQuote).join(' ');
   }
   const env = Object.entries(spec.env).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
