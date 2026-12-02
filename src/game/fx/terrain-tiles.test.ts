@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_ALPHA, DECOR_KINDS, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid, decorAlpha } from './terrain-tiles';
+import { DECOR_KINDS, DECOR_ALPHA, DECOR_EDGE, decorAlpha, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -194,6 +194,35 @@ describe('paintDecorAtlas', () => {
     expect(cells.size).toBe(4 * DECOR_KINDS);
     for (const c of cells.values()) expect(c.paints).toBeGreaterThanOrEqual(4);
     expect(new Set([...cells.values()].map((c) => c.ops.join('|'))).size).toBe(4 * DECOR_KINDS);
+  });
+
+  it('draws props large (about 60-80 % of the tile) with a dark outline, on every stage', () => {
+    const { ctx } = record();
+    const box = new Map<number, { x0: number; y0: number; x1: number; y1: number }>();
+    const strokes = new Map<number, Set<string>>();
+    const grow = (k: number, x: number, y: number): void => {
+      const b = box.get(k) ?? { x0: 1e9, y0: 1e9, x1: -1e9, y1: -1e9 };
+      box.set(k, { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x), y1: Math.max(b.y1, y) });
+    };
+    const state = ctx as unknown as Record<string, unknown>;
+    const spy = new Proxy(state, {
+      get: (t, name: string) => {
+        if (name === 'ellipse') return (x: number, y: number, rx: number, ry: number) => { cellOf(x, y); if (!shadow.has(cur)) { grow(cur, x - rx, y - ry); grow(cur, x + rx, y + ry); } shadow.add(cur); (t.ellipse as (...a: number[]) => void)(x, y, rx, ry); };
+        if (name === 'moveTo' || name === 'lineTo') return (x: number, y: number) => { cellOf(x, y); grow(cur, x, y); (t[name] as (...a: number[]) => void)(x, y); };
+        if (name === 'stroke') return () => { const s = strokes.get(cur) ?? new Set<string>(); s.add(String(t.strokeStyle)); strokes.set(cur, s); (t.stroke as () => void)(); };
+        return t[name];
+      },
+      set: (t, name: string, v) => ((t[name] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    let cur = -1;
+    const shadow = new Set<number>(); // the first ellipse of a cell is its contact shadow, not part of the prop
+    const cellOf = (x: number, y: number): void => { cur = Math.floor(y / TILE) * 100 + Math.floor(x / TILE); };
+    paintDecorAtlas(spy, TILE);
+    expect(box.size).toBe(4 * DECOR_KINDS);
+    for (const [k, b] of box) {
+      expect(Math.max(b.x1 - b.x0, b.y1 - b.y0), `cell ${String(k)} longest side`).toBeGreaterThanOrEqual(TILE * 0.6);
+      expect(strokes.get(k)?.has(DECOR_EDGE), `cell ${String(k)} outline`).toBe(true);
+    }
   });
 
   it('is deterministic', () => {
