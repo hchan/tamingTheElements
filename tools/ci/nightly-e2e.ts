@@ -177,6 +177,11 @@ function targetInput(d: Deps, tip: string): Parameters<typeof chooseTarget>[0] {
   const prev = readStatus(d.statusDir);
   if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) out.prevNightSha = prev.sha;
   try {
+    // A red PC gate: chooseTarget prefers the last PC green over the red tip (both lookups below leave it set).
+    const g = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { state?: string | null; sha?: string | null };
+    if (g.state === 'red' && g.sha && SHA_RE.test(g.sha)) out.gateRedSha = g.sha;
+  } catch { /* no PC-gate status: no red fact */ }
+  try {
     // The run ledger (the pc:greens table) first: it keeps rows the status history rotates out. Ledger rows are PC runs only (PcRun.machine is always 'pc').
     const row = newestGreen(d.now(), readLedger(join(d.statusDir, LEDGER_FILE)));
     if (row && SHA_RE.test(row.sha)) {
