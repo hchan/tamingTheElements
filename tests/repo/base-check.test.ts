@@ -52,6 +52,6 @@ describe('base-check', () => {
   });
   it('package.json has the base:check script', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> };
-    expect(pkg.scripts['base:check']).toBe('tsx tools/ci/base-check.ts');
+    expect(pkg.scripts['base:check']).toBe('sh tools/ci/base-check.sh');
   });
 });
