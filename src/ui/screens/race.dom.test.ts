@@ -64,4 +64,13 @@ describe('raceScreen', () => {
     s.unmount();
     expect(host.children).toHaveLength(0);
   });
+
+  it('the race page and its Back link carry the race element (confirm sound follows it)', () => {
+    for (const ch of CHARACTERS) {
+      const host = document.createElement('div');
+      raceScreen(ch.id).mount(host);
+      expect(host.querySelector('.menuPage')?.getAttribute('data-element')).toBe(ch.element);
+      expect(host.querySelector('a.menuLink')?.getAttribute('data-element')).toBe(ch.element);
+    }
+  });
 });

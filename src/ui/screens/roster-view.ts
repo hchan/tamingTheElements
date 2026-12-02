@@ -190,10 +190,25 @@ function renderTiles(c: Ctx): void {
   });
 }
 
+/** Each filled stack row carries its hero's element (the confirm sound follows it); an empty row carries none. */
+function tagRows(c: Ctx): void {
+  for (const s of SIDES) {
+    c.o.sides[s].forEach((name, i) => {
+      const id = c.o.rowId?.(name) ?? `roster-${name}`;
+      const btn = c.stacks[s].el.querySelector<HTMLElement>(`[id="${id}"]`);
+      const hero = c.teams[s].slots[i]?.hero;
+      if (!btn) return;
+      if (hero) btn.dataset['element'] = getCharacter(hero as CharacterId).element;
+      else delete btn.dataset['element'];
+    });
+  }
+}
+
 function refresh(c: Ctx): void {
   syncSizes(c);
   if (!isLocal(c) && c.aim === 1 && model.allMine(c.teams[1])) c.aim = 0;
   for (const s of SIDES) c.stacks[s].update(stackProps(c, s));
+  tagRows(c);
   renderTiles(c);
   // The hero panel waits for the player's first own pick (suggested heroes do not count), so the screen has one primary action.
   if (c.o.panelAfterPick === true) c.panel.node.hidden = !c.teams.some((t) => t.slots.some((x) => x?.mine === true));
