@@ -1,11 +1,13 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { lockVerdict, mergedOnMain, readClaims, releaseMergedClaims, writeClaims } from '../../tools/ci/pool-check';
 
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-merged-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-merged-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 it('a claim whose slug merged to main no longer holds its shared files or the sim slot', () => {

@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BATTERY_FLOOR_PCT, EXIT_BATTERY_LOW, batteryPct, batteryVerdict, parseBatteryPct } from '../../tools/ci/pool-battery';
 import { hasOpenSlice, slicesFinished, REASON_SLICES_DONE, REASON_STATUS_DONE, blockerLines, classifyIdea, greenGateLiftsNotPushed, simHoldFor } from '../../tools/ci/pool-check-next';
@@ -10,8 +9,11 @@ import {
   type Brief,
 } from '../../tools/ci/pool-check';
 
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-check-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-check-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const T0 = 1_000_000_000;

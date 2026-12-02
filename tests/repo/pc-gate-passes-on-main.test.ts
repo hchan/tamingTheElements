@@ -1,8 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { main, statusFile, type Deps } from '../../tools/ci/pc-gate';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const FAIL = 'aaaaaaa1111111';
 const GREEN = 'ccccccc1111111';
@@ -12,7 +14,7 @@ const ORDER = [FAIL, GREEN, MAIN];
 const isAncestor = (a: string, b: string): boolean => ORDER.indexOf(a) !== -1 && ORDER.indexOf(a) <= ORDER.indexOf(b);
 
 const run = async (status: object, withDep = true): Promise<string> => {
-  const dir = mkdtempSync(join(tmpdir(), 'pc-gate-passes-'));
+  const dir = mkdtempSync(join(scratchRoot(), 'pc-gate-passes-'));
   try {
     writeFileSync(statusFile(dir), JSON.stringify(status));
     const lines: string[] = [];

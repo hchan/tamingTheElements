@@ -1,8 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { agentBranchLines, collectAgentBranches } from '../../tools/ci/coord-tick-branches';
 
 /** Runs git; stderr is captured and must stay empty. */
@@ -19,8 +18,13 @@ const commit = (dir: string, file: string) => {
   g(dir, 'commit', '-qm', file);
 };
 
+const roots: string[] = [];
+afterEach(() => { for (const r of roots.splice(0)) rmSync(r, { recursive: true, force: true }); });
+
 function setup() {
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'collect-branches-')));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const root = realpathSync(mkdtempSync(join(resolve('.scratch'), 'collect-branches-')));
+  roots.push(root);
   const repo = join(root, 'repo');
   mkdirSync(repo);
   g(repo, 'init', '-q', '-b', 'main');
@@ -62,8 +66,17 @@ describe('collectAgentBranches', () => {
   });
 
   it('returns an error marker, not an empty list, when git worktree list fails', () => {
-    const notRepo = realpathSync(mkdtempSync(join(tmpdir(), 'collect-branches-nogit-')));
-    const out = collectAgentBranches(notRepo);
+    // .scratch sits inside the parent checkout: stop git's upward search at the fixture's parent.
+    mkdirSync(resolve('.scratch'), { recursive: true });
+    const notRepo = realpathSync(mkdtempSync(join(resolve('.scratch'), 'collect-branches-nogit-')));
+    roots.push(notRepo);
+    const prev = process.env.GIT_CEILING_DIRECTORIES;
+    process.env.GIT_CEILING_DIRECTORIES = dirname(notRepo);
+    let out;
+    try { out = collectAgentBranches(notRepo); } finally {
+      if (prev === undefined) delete process.env.GIT_CEILING_DIRECTORIES;
+      else process.env.GIT_CEILING_DIRECTORIES = prev;
+    }
     expect(Array.isArray(out)).toBe(false);
     const lines = agentBranchLines(out);
     expect(lines).toHaveLength(1);

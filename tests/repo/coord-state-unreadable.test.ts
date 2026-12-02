@@ -1,6 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { nightlyLine, sloText } from '../../tools/ci/coord-state';
@@ -8,7 +7,8 @@ import { nightlyLine, sloText } from '../../tools/ci/coord-state';
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 const tmp = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-coord-unr-'));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const d = mkdtempSync(join(resolve('.scratch'), 'tte-coord-unr-'));
   dirs.push(d);
   mkdirSync(join(d, 'tte-gate'));
   return d;

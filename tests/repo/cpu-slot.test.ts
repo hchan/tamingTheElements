@@ -1,6 +1,8 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
@@ -14,7 +16,7 @@ import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/
 let root: string;
 let t = Date.now();
 // Hermetic: the real probe reads this checkout's branch (merged or stale branches would cancel the main() tests).
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'cpu-slot-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'cpu-slot-')); vi.spyOn(cancelMod, 'makeCancelProbe').mockReturnValue(() => undefined); });
 afterEach(() => { vi.restoreAllMocks(); rmSync(root, { recursive: true, force: true }); });
 
 const wait = (over: Partial<SlotWait> = {}): SlotWait => {

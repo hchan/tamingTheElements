@@ -1,7 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { integrateMain } from '../../tools/ci/nightly-fix-land';
 import { mergeSubjectFor } from '../../tools/ci/redmain-fix-logic';
@@ -47,7 +46,7 @@ const buildM = (extra?: [string, string]): string => {
 
 describe('redmain-fix landing against a real repo', () => {
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'redmain-real-'));
+    root = mkdtempSync(join(resolve('.scratch'), 'redmain-real-'));
     repo = join(root, 'repo');
     wt = join(root, 'wt');
     const origin = join(root, 'origin.git');

@@ -1,6 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { KnownRedEntry } from '../../tools/ci/known-red';
 import { addTriageNotice, readNotices } from '../../tools/ci/red-notices';
@@ -40,7 +39,7 @@ describe('red triage (pure)', () => {
     expect(rankSuspects([a, b], ['x.test.ts'])).toEqual([a, b]);
   });
   it('red-notices gets one line per triage result', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'red-triage-'));
+    const dir = mkdtempSync(join(resolve('.scratch'), 'red-triage-'));
     try {
       const t = triage({ ...base, macRepro: 'pass', pcRepro: 'fail', suspects: [sus('c', ['tests/repo/x.ts'])] });
       addTriageNotice(dir, { at: new Date(2026, 11, 1), sha, failed: base.failed, triage: t });
