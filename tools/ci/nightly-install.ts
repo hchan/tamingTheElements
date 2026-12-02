@@ -1,5 +1,5 @@
 /**
- * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
+ * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00 with --tier important; weekly rest tier Sunday 10:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
  * `pnpm nightly:install --check` is read-only: it names each defined label missing from `launchctl list` (exit 2). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
@@ -14,14 +14,21 @@ export interface Job {
   readonly subcommand: 'submit' | 'submit-retry' | 'collect' | 'collect-and-fix' | 'report' | 'run' | 'sample' | 'tick' | 'watch' | 'diagnose';
   readonly hour: number;
   readonly minute: number;
+  /** Extra CLI arguments after the subcommand (rendered as ProgramArguments strings). */
+  readonly args?: readonly string[];
+  /** launchd Weekday (0 = Sunday); omitted = every day. */
+  readonly weekday?: number;
 }
 /** Default install set. The 05:00 diagnose slot is deliberately NOT opt-in (decided 2026-11-30): it is the second pusher (runs the fix loop before the 07:00 stop) and coordinator-loop rules 1, 7 and 8 depend on it; a machine that must not run it removes it with `--uninstall`. */
 export const JOBS: readonly Job[] = [
-  { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0 },
+  { label: 'dev.tte.nightly-e2e-submit', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 23, minute: 0, args: ['--tier', 'important'] },
   { label: 'dev.tte.nightly-e2e-collect', script: 'tools/ci/nightly-fix.ts', subcommand: 'collect-and-fix', hour: 2, minute: 0 },
   { label: 'dev.tte.nightly-diagnose', script: 'tools/ci/nightly-diagnose-slot.ts', subcommand: 'diagnose', hour: 5, minute: 0 },
   { label: 'dev.tte.nightly-e2e-report', script: 'tools/ci/nightly-fix.ts', subcommand: 'report', hour: 9, minute: 0 },
 ];
+
+/** Weekly run of the rest tier (owner 2026-12-01: nightly = important tier, about 3200 s; rest, about 4500 s, weekly). Sunday 10:00, not 03:00: 03:00 sits inside the 02:00 collect retry window (until 04:30) and 05:00 is the diagnose slot, and both read the one nightly status file; 10:00 follows the 09:00 report and is outside the 22:30-07:00 PC lane reserved for the nightly. Not in JOBS (which pins the nightly slots). */
+export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
 
 /** Retries of a failed 23:00 precheck (nightly-precheck-retry.ts): a no-op unless that precheck failed and local main moved. Installed by default, not in JOBS (which pins the nightly slots). */
 export const PRECHECK_RETRY_JOBS: readonly Job[] = [
@@ -60,9 +67,9 @@ const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-/** Fill `{{KEY}}` placeholders (XML-escaped); throws on a placeholder left unfilled. */
+/** Fill `{{KEY}}` placeholders (XML-escaped, except keys ending `_XML`, which are trusted markup built here); throws on a placeholder left unfilled. */
 export function render(tmpl: string, vars: Readonly<Record<string, string>>): string {
-  const out = tmpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => (k in vars ? esc(vars[k] as string) : m));
+  const out = tmpl.replace(/\{\{([A-Z_]+)\}\}/g, (m, k: string) => (k in vars ? (k.endsWith('_XML') ? (vars[k] as string) : esc(vars[k] as string)) : m));
   const left = /\{\{[A-Z_]+\}\}/.exec(out);
   if (left) throw new Error(`unfilled placeholder ${left[0]}`);
   return out;
@@ -76,6 +83,8 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     HOUR: String(job.hour),
     INTERVAL: String(intervalSec(job)),
     MINUTE: String(job.minute),
+    ARGS_XML: (job.args ?? []).map((a) => `\n    <string>${esc(a)}</string>`).join(''),
+    WEEKDAY_XML: job.weekday === undefined ? '' : `\n    <key>Weekday</key>\n    <integer>${String(job.weekday)}</integer>`,
     REPO: o.repo,
     COREPACK: o.corepack,
     PATH: o.path,
@@ -86,7 +95,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */

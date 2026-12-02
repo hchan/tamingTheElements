@@ -415,6 +415,8 @@ A red 23:00 precheck (`gate:commit`) records its failing test names (vitest FAIL
 
 ### Nightly runbook (diagnose and fix)
 
+**Tiers (owner, 2026-12-01).** The scheduled 23:00 nightly runs the important tier (`nightly-e2e.ts submit --tier important`: P0/P1 specs plus cheap open reds, budget 4800 s; set in `tools/ci/e2e-nightly-set.ts`). The rest tier (`--tier rest`, the remaining files) runs weekly as LaunchAgent `dev.tte.nightly-e2e-weekly-rest`, Sunday 10:00 local (03:00 would sit inside the 02:00 collect retry window until 04:30 and next to the 05:00 diagnose slot; both read the single nightly status file). To run the full suite by hand: `pnpm nightly:submit` with no `--tier` (default `full`), or `pnpm e2e` through the router.
+
 **How it runs.** Two LaunchAgents, `dev.tte.nightly-e2e-submit` (23:00, runs `nightly-e2e.ts submit`) and `dev.tte.nightly-e2e-collect` (02:00, runs `nightly-fix.ts collect-and-fix`, plus `dev.tte.nightly-e2e-report` at 09:00), installed by `pnpm nightly:install` from `tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl` into `~/Library/LaunchAgents/<label>.plist`. Submit works in the detached worktree `.scratch/nightly-wt` (created on first use, then `git checkout --detach --force <sha>`); collect only reads the PC job.
 
 **Where state lives**
