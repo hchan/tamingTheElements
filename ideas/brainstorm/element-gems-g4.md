@@ -13,3 +13,4 @@ Progress 2026-11-30: shipped the pure HUD model `src/game/hud/gem-buff-model.ts`
 
 Sim-blocked: no
 Size: M. Depends on: G1 (event and view fields); may run parallel to G2 and G3 once G1 lands
+Progress 2026-12-02: shipped pure burst geometry src/game/fx/gem-burst.ts (+ test), pickup and fizzle per element, not mounted (gem-burst-geometry). Still open: painter/mount, Giant ring, audio, screenshot e2e.
