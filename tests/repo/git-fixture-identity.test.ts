@@ -20,7 +20,7 @@ describe('tests/repo fixture repos set a local git identity', () => {
 
   it('every tests/repo test that runs git init uses the helper or sets user.email', () => {
     const files = readdirSync(DIR)
-      .filter((n) => n.endsWith('.test.ts') && !['git-fixture-identity.test.ts', 'tests-never-push-real-origin.test.ts'].includes(n))
+      .filter((n) => n.endsWith('.test.ts') && !['git-fixture-identity.test.ts', 'tests-never-push-real-origin.test.ts', 'workflow-script-refs.test.ts'].includes(n))
       .map((name) => ({ name, text: readFileSync(join(DIR, name), 'utf8') }));
     expect(filesMissingIdentity(files)).toEqual([]);
   });

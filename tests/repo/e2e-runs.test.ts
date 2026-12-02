@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { main, runsFrom, tableText } from '../../tools/ci/e2e-runs';
+import { gitInit } from './helpers/git-fixture';
 
 const sha = (c: string): string => c.repeat(40);
 const row = (o: Record<string, unknown>): string => JSON.stringify({ schema: 1, state: 'pass', sha: sha('a'), rawId: '', startedAt: '2026-11-28T06:00:00.000Z', finishedAt: '2026-11-28T07:00:00.000Z', ranOn: 'pc', failed: [], flaky: [], unrecorded: [], ...o });
@@ -103,7 +103,7 @@ describe('e2e-runs torn history is visible as rows', () => {
     const dir = join(process.cwd(), '.scratch', 'e2e-runs-torn-history-visible', 'fx');
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    execFileSync('git', ['init', '-q', dir]);
+    gitInit(dir);
     mkdirSync(join(dir, '.git', 'tte-gate'), { recursive: true });
     const hist = join(dir, '.git', 'tte-gate', 'nightly-history.jsonl');
     const errs: string[] = [];

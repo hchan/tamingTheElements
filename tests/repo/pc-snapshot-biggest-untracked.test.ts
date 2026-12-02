@@ -1,8 +1,8 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { biggestUntracked, cleanGitEnv } from '../../tools/ci/pc-snapshot';
+import { gitInit } from './helpers/git-fixture';
 
 let root: string;
 
@@ -14,7 +14,7 @@ const put = (name: string, bytes: number): void => {
 beforeEach(() => {
   mkdirSync('.scratch', { recursive: true });
   root = resolve(mkdtempSync(join('.scratch', 'biggest-')));
-  execFileSync('git', ['init', '-q'], { cwd: root, env: cleanGitEnv({}) });
+  gitInit(root, [], cleanGitEnv({}));
 });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
