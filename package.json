@@ -38,6 +38,7 @@
     "agents:quiet": "tsx tools/dev/quiet-agents.ts",
     "gpu:submit": "tsx tools/gpu-queue/jobs.ts submit",
     "gpu:status": "tsx tools/gpu-queue/jobs.ts status",
+    "gpu:ram-summary": "tsx tools/gpu-queue/jobs.ts ram-summary",
     "gpu:list": "tsx tools/gpu-queue/jobs.ts list",
     "gpu:cancel": "tsx tools/gpu-queue/jobs.ts cancel",
     "gpu:log": "tsx tools/gpu-queue/jobs.ts log",
