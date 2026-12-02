@@ -82,6 +82,18 @@ export function callRemote(c: Ctx, cmd: string[], tokenLine: string | undefined,
   });
 }
 
+/** Hard bound on one tar-over-ssh upload (owner 2026-12-01: a drain-less remote hung a tick for 4 h 38 min). */
+export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+/** Streams `tar dir` into the remote command; past `timeoutMs` the ssh and tar children are killed and the result is EXIT.ssh (never hangs). */
+export async function uploadTar(c: Ctx, dir: string, cmd: string[], token: string, timeoutMs: number = UPLOAD_TIMEOUT_MS): Promise<{ raw: Raw; tcode: number }> {
+  const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));
+  const signal = AbortSignal.timeout(timeoutMs);
+  signal.addEventListener('abort', () => tar.kill('SIGKILL'), { once: true });
+  const raw = await callRemote(c, cmd, token, tar.stdout, undefined, signal);
+  return { raw, tcode: await tarDone };
+}
+
 export const tokenLine = (c: Ctx, admin = false): string => (admin && c.admin ? `${c.token} ${c.admin}` : c.token);
 
 export class CtlError extends Error {
@@ -229,10 +241,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           more = plan.flags;
           useLane = plan.lane;
         }
-        const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
-        const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));
-        const raw = await call(c, ['submit-raw', '--owner', c.owner, '--lane', useLane, ...more, rawName(id)], tokenLine(c), tar.stdout);
-        const tcode = await tarDone;
+        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, rawName(id)], tokenLine(c));
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);
