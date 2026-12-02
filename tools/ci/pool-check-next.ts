@@ -5,6 +5,7 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReadyRow } from './coord-state';
+import { frozenPath } from './pool-frozen';
 
 export const POOL_LOG = 'pool-log.jsonl';
 export const REPORT_WINDOW_MS = 24 * 3600_000;
@@ -155,7 +156,7 @@ export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim
 export function hasBlockedBy(text: string): boolean {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
-  return v !== undefined && v !== '' && v !== 'none' && v !== 'null' && v !== '-';
+  return v !== undefined && v !== '' && !/^none\b/.test(v) && v !== 'null' && v !== '-';
 }
 export interface NextPartition { shown: { slug: string; cls: IdeaClass; sim?: 'yes' | 'no' | 'unknown' }[]; hidden: Record<HideReason, number> }
 
@@ -366,7 +367,7 @@ export function simMismatch(text: string): boolean {
   return sim !== undefined && blocked !== undefined && sim !== blocked;
 }
 
-export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
+export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend' | `frozen (${string})`;
 const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
 
 /** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
@@ -377,6 +378,8 @@ export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean 
   if (ctx.running.has(i.slug)) return 'running';
   if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
   if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';
+  const fz = frozenPath(i.text);
+  if (fz) return `frozen (${fz})`;
   if (isSimBlocked(i.text) || (ctx.simHold && TOUCHES_SIM.test(i.text) && !/^sim:\s*no\b/m.test(i.text))) return 'sim-held';
   if (BACKEND_RE.test(i.text)) return 'backend';
   if (blockerKind(i.text, i.slug) === 'art') return 'art';

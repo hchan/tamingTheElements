@@ -33,6 +33,7 @@ import { lockRootFor } from './merge-queue-pure';
 import { cacheFile, readCache } from './pc-probe';
 import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
+import { frozenPath } from './pool-frozen';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker } from './pool-done';
@@ -494,7 +495,7 @@ function main(seams: PoolCheckSeams = {}): number {
       || unmoved(slug) !== undefined
       || queuedDone(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
-      (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain) !== undefined, process.argv.includes('--all'),
+      (slug) => blockedByReason(readTop(`ideas/brainstorm/${slug}.md`) ?? '', mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain) !== undefined || frozenPath(readTop(`ideas/brainstorm/${slug}.md`) ?? '') !== undefined, process.argv.includes('--all'),
       (slug) => hasSimYes(readTop(`ideas/brainstorm/${slug}.md`) ?? ''));
     let pcState: string | undefined;
     try { pcState = readCache(cacheFile(top), Date.now(), 600)?.state; } catch { /* no probe: hide nothing */ }
