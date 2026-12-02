@@ -7,14 +7,14 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+The tour-opening-damage CLI args were not parsed strictly.
 
 ## Proposed fix
 
-TODO
+Added tools/sim/tour-opening-args.ts and used it in tools/sim/tour-opening-damage-cli.ts.
 
 ## Test
 
-TODO
+Added tests/repo/tour-opening-cli-args.test.ts.
 
 Done: 2026-12-01. `parseTourOpeningArgs(argv)` exported from tools/sim/tour-opening-damage-cli.ts accepts digits-only positive integers (defaults 12 and 6); a bad value prints a usage error naming the argument and exits 2. CLI body is in `main()` behind an entry-point guard. Test: tests/repo/tour-opening-cli-args.test.ts.

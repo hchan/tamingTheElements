@@ -4,28 +4,6 @@ import { describe, expect, it } from 'vitest';
 
 const DONE = join(__dirname, '..', '..', 'ideas', 'done');
 
-/** Done ideas that still hold a bare TODO line. This list may only shrink: fill the file, then delete its entry. */
-const ALLOWLIST: readonly string[] = [
-  'remote-e2e-tests-worktree-head.md',
-  'repo-tests-embedded-git-noise.md',
-  'sim-cli-seeds-strict-2.md',
-  'slo-check-tests.md',
-  'sim-mts-args-strict.md',
-  'smoke-swiftshader-no-skip.md',
-  'touched-specs-budget-nan.md',
-  'tick-lock-upload-timeout-hang.md',
-  'unexport-app-1201r-5.md',
-  'unexport-ui-bench-1201u.md',
-  'tour-opening-cli-args-strict.md',
-  'tte-run-test-red-pc.md',
-  'unexport-app-1201r-3.md',
-  'unexport-app-1201r-4.md',
-  'unexport-app-1201r-1.md',
-  'unexport-app-1201r-6.md',
-  'unexport-views-1201t.md',
-  'weather-band-zoom-and-ambient.md',
-];
-
 function offenders(): string[] {
   return readdirSync(DONE)
     .filter((f) => f.endsWith('.md'))
@@ -34,11 +12,7 @@ function offenders(): string[] {
 }
 
 describe('ideas/done bodies', () => {
-  it('bare TODO lines occur only in allowlisted files (the list can only shrink)', () => {
-    const extra = offenders().filter((f) => !ALLOWLIST.includes(f));
-    expect(extra, 'fill these ideas instead of leaving TODO, or finish them with real text').toEqual([]);
-  });
-  it('slo-fail-closed.md has no bare TODO line', () => {
-    expect(offenders()).not.toContain('slo-fail-closed.md');
+  it('no done idea has a bare TODO line', () => {
+    expect(offenders(), 'fill these ideas with real text instead of leaving TODO').toEqual([]);
   });
 });
