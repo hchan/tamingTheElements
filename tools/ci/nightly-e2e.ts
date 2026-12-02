@@ -122,7 +122,7 @@ export function submit(d: Deps, tier: NightlyTier = 'full'): number {
   const f = git('fetch', 'origin', 'main');
   if (f.code !== 0) return fail('', f.code, 'git fetch failed');
   const tip = git('rev-parse', 'main').stdout.trim();
-  const target = chooseTarget(targetInput(d, tip));
+  const target = chooseTarget(targetInput(d, tip, tier));
   let sha = target.sha;
   if (target.skip) {
     const prev = readStatus(d.statusDir);
@@ -185,10 +185,10 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 }
 
 /** Facts for chooseTarget: PC-gate lastGreenSha (pc-gate-status.json, read only), its age, distance and ancestry, and the previous finished night's sha. A failed lookup leaves the field out (falls back to tip). */
-function targetInput(d: Deps, tip: string): Parameters<typeof chooseTarget>[0] {
-  const out: Parameters<typeof chooseTarget>[0] = { tip, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
+function targetInput(d: Deps, tip: string, tier: NightlyTier = 'full'): Parameters<typeof chooseTarget>[0] {
+  const out: Parameters<typeof chooseTarget>[0] = { tip, tier, ...(d.env[TARGET_ENV] ? { mode: d.env[TARGET_ENV] } : {}) };
   const prev = readStatus(d.statusDir);
-  if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) out.prevNightSha = prev.sha;
+  if (prev && (prev.state === 'pass' || prev.state === 'red') && SHA_RE.test(prev.sha)) { out.prevNightSha = prev.sha; out.prevNightTier = tierOf(prev); }
   try {
     // A red PC gate: chooseTarget prefers the last PC green over the red tip (both lookups below leave it set).
     const g = JSON.parse(readFileSync(join(d.statusDir, 'pc-gate-status.json'), 'utf8')) as { state?: string | null; sha?: string | null };
