@@ -107,14 +107,17 @@ function upsertLocked(file: string, run: PcRun): PcRun[] {
   return kept;
 }
 
-/** Appends one Mac gate row for the repo at cwd; the ledger is advisory, so a failure is swallowed. Fallback rows are never green ('not-run'). */
+/** Appends one Mac gate row for the repo at cwd; the ledger is advisory, so a failure returns null after one stderr WARN line. Fallback rows are never green ('not-run'). */
 export function recordMacRun(cwd: string, i: { kind: 'gate' | 'gate-fast'; verdict: 'ok' | 'red' | 'not-run'; code: number; sha?: string; now?: Date; stage?: string }): PcRun | null {
   try {
     const git = (a: string[]): string => execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     const run = macRun({ kind: i.kind, sha: i.sha ?? git(['rev-parse', 'HEAD']), verdict: i.verdict, code: i.code, finishedAt: (i.now ?? new Date()).toISOString(), ...(i.stage ? { stage: i.stage } : {}) });
     upsert(ledgerPath(git(['rev-parse', '--path-format=absolute', '--git-common-dir'])), run);
     return run;
-  } catch { return null; }
+  } catch (e) {
+    process.stderr.write(`WARN pc-run-ledger: Mac run not recorded: ${e instanceof Error ? e.message : String(e)}\n`);
+    return null;
+  }
 }
 
 export const unseen = (file: string): PcRun[] => readLedger(file).filter((r) => !r.seenAt);
