@@ -1,13 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitMissedAlarm, type Deps } from '../../tools/ci/pc-gate';
 import { greensFrom, main, tableText } from '../../tools/ci/pc-greens';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-miss-checked-')); });
+beforeEach(() => { dir = mkdtempSync(join(resolve('.scratch'), 'gate-miss-checked-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
 describe('gate-miss callers treat a failed git log as unknown, not zero misses', () => {
