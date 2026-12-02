@@ -4,13 +4,10 @@ import { describe, expect, it } from 'vitest';
 
 const NEEDLE = 'prefers-reduced-motion';
 
-/** path -> why the string may appear. Code sites must combine getPrefs().reduceMotion with the OS query. */
+/** path -> why the string may appear. Code sites use getPrefs().reduceMotion (Settings choice, else the OS, resolved in prefs.ts), never the raw query. */
 const ALLOW: Record<string, string> = {
   'src/game/platform/a11y/prefs.ts': 'the prefs module (reads the OS query once)',
   'src/game/app/main.ts': 'OS media-query change listener feeding the prefs module',
-  'src/game/app/tutorial.ts': 'combines getPrefs().reduceMotion with the OS query',
-  'src/game/scenes/Arena.ts': 'combines getPrefs().reduceMotion with the OS query',
-  'src/game/scenes/Cinematic.ts': 'combines getPrefs().reduceMotion with the OS query',
   'src/core/save/v1.ts': 'comment only',
   'src/ui/screens/portal-fx.ts': 'comment only',
 };

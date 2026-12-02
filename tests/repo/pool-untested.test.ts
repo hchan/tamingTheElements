@@ -26,7 +26,7 @@ describe('pool-untested (split from pool-check-next)', () => {
     const files = new Map([
       ['src/ui/used.ts', 'export const a = 1;'],
       ['src/ui/gap.ts', 'export const b = 2;'],
-      ['tests/x.test.ts', "import { a } from '../src/ui/used';"],
+      ['tests/x.test.ts', 'import { a } from "../src/ui/used";'],
     ]);
     expect(untestedModules(files)).toEqual(['src/ui/gap.ts']);
   });
