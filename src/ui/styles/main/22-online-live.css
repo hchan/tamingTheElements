@@ -137,3 +137,14 @@ button.touchBtn#arcadeRun[aria-label$=', on'] {
   outline-offset: -3px;
 }
 
+
+/* A storage notice ("Your save was changed in another tab", shown after a result saves in the other page) is a block above #menu; in a match or on the finished arena it
+   pushed the arena down 39 px (PC e2e 2026-12-02, online-result spec sibling dump: DIV#storeNotice height 39 above #menu). Pin it over the bottom edge there instead; it stays dismissible. */
+body:has(#menu .menuPage.onlineQuick.onlineLive) #storeNotice,
+body:has(#menu .menuPage.onlineQuick.onlineEnded > #game:not(:empty)) #storeNotice {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+}
