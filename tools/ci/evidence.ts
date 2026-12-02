@@ -54,7 +54,7 @@ const isRow = (v: unknown): v is EvidenceRow => {
   if (typeof v !== 'object' || v === null) return false;
   const r = v as Record<string, unknown>;
   return typeof r.sha === 'string' && typeof r.tree === 'string' && typeof r.check === 'string' && CHECKS.includes(r.check) &&
-    typeof r.verdict === 'string' && VERDICTS.includes(r.verdict) && (r.coverage === 'full' || r.coverage === 'partial') &&
+    typeof r.verdict === 'string' && VERDICTS.includes(r.verdict) && (r.coverage === 'full' || r.coverage === 'partial' || r.coverage === 'important' || r.coverage === 'rest') &&
     typeof r.ranOn === 'string' && typeof r.at === 'string' && typeof r.logRef === 'string';
 };
 
@@ -72,14 +72,20 @@ export function readEvidence(path: string): EvidenceRow[] {
   return rows;
 }
 
+/**
+ * Owner request 2026-12-01 (important-only nightly): an `important`-tier e2e run is push proof for e2e-full, like a full run.
+ * A `rest`-only run is not. Every other check still needs `full`.
+ */
+const counts = (check: 'gate-commit' | 'e2e-full', c: Coverage): boolean => c === 'full' || (check === 'e2e-full' && c === 'important');
+
 /** Why the check does not count, or undefined when it does. The newest matching row wins (rows are appended in time order). */
 function problem(rc: ReleaseCandidate, ev: readonly EvidenceRow[], check: 'gate-commit' | 'e2e-full'): string | undefined {
   const rows = ev.filter((r) => r.sha === rc.sha && r.tree === rc.tree && r.check === check);
   const row = rows[rows.length - 1];
   if (row === undefined) return `${check}: no evidence for ${rc.sha.slice(0, 9)}`;
-  if (row.verdict === 'ok') return row.coverage === 'full' ? undefined : `${check}: ok but coverage is partial`;
+  if (row.verdict === 'ok') return counts(check, row.coverage) ? undefined : `${check}: ok but coverage is ${row.coverage}`;
   if (check === 'e2e-full' && row.verdict === 'red' && row.knownRed === true) {
-    return row.coverage === 'full' ? undefined : `${check}: known-red but coverage is partial`;
+    return counts(check, row.coverage) ? undefined : `${check}: known-red but coverage is ${row.coverage}`;
   }
   return `${check}: verdict ${row.verdict}`;
 }
