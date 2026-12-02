@@ -212,6 +212,8 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
     await page.evaluate(`window.__TTE__.arena.step(1, [${String(PRIMARY)}, 0])`);
     for (let i = 0; i < 90; i++) {
       await page.evaluate('window.__TTE__.arena.step(1)');
+      // ccFx reads the view, which only updates on a rendered frame; the second (halved) daze lasts 25 ticks, so without a frame per tick it can start and end between two renders and never read dazed (cc-dr-second-cast-round-variance).
+      await frames(page);
       if ((await page.evaluate<boolean>(`window.__TTE__.arena.ccFx().then((p) => p.heroes.some((h) => h.id === ${String(foeId)} && h.kind === 'dazed'))`))) return;
     }
     throw new Error(`the Tornado never dazed the foe: ${JSON.stringify(await page.evaluate('window.__TTE__.arena.characters()'))}`);
