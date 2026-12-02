@@ -910,6 +910,14 @@ def cmd_run_gpu(args):
     return rc
 
 
+def admin_cancel_log(m, who):
+    """One audit line per admin cancel of another owner's job (never the token): time, caller, job id, job owner, state."""
+    line = f"{fmt_dt(datetime.now())} admin-cancel by={who} id={m['id']} owner={m['owner']} state={m['state']}\n"
+    with open(os.path.join(home(), "admin-cancel.log"), "a") as f:
+        f.write(line)
+    say(line.strip())
+
+
 def cmd_cancel(args, is_admin):
     m = read_meta(args.id)
     if not m:
@@ -922,6 +930,8 @@ def cmd_cancel(args, is_admin):
     if m["state"] in FINAL:
         emit({"id": m["id"], "state": m["state"]})
         return 0
+    if args.force and is_admin and m["owner"] != args.owner and args.owner not in fol:
+        admin_cancel_log(m, args.owner)
     if m.get("key") and not args.force and len(set(fol) | {m["owner"]}) > 1:  # a follower (or the owner) leaves; the job runs for the rest
         fol.pop(args.owner, None)
         if m["owner"] == args.owner:
