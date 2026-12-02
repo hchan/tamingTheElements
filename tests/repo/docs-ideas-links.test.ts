@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '../..');
 const refRe = /ideas\/([a-z][a-z0-9-]*)\/([A-Za-z0-9._-]+\.md)/g;
 
-/** Real `ideas/` subfolders, from tracked files (brainstorm, in-progress, done, epics, ...). */
+/** Real `ideas/` subfolders, from tracked files (brainstorm, done, epics, ...; in-progress exists only while an idea is in it, the VCS does not track an empty folder). */
 function ideaFolders(): string[] {
   const out = execFileSync('git', ['ls-files', '-z', 'ideas'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
   const dirs = new Set<string>();
@@ -80,6 +80,6 @@ describe('docs ideas links', () => {
   });
 
   it('lists the real ideas subfolders', () => {
-    expect(ideaFolders()).toEqual(expect.arrayContaining(['brainstorm', 'done', 'epics', 'in-progress']));
+    expect(ideaFolders()).toEqual(expect.arrayContaining(['brainstorm', 'done', 'epics']));
   });
 });
