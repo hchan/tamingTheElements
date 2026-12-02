@@ -58,8 +58,8 @@ describe('roster-view picker buttons carry data-element', () => {
     expect(rows.length).toBeGreaterThan(0);
     const player = v.node.querySelector('#roster-player');
     const enemy = v.node.querySelector('#roster-enemy');
-    expect(player?.getAttribute('data-element')).toBe(getCharacter('sindarosa').element);
-    expect(enemy?.getAttribute('data-element')).toBe(getCharacter('rokcore').element);
+    expect(player?.getAttribute('data-element')).toBe(getCharacter('sindarosa' as CharacterId).element);
+    expect(enemy?.getAttribute('data-element')).toBe(getCharacter('rokcore' as CharacterId).element);
     document.body.replaceChildren();
   });
 });
