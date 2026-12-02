@@ -31,7 +31,8 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const steps: string[][] = [];
   const tests = live.filter((p) => TESTABLE.test(p));
   if (tests.length) steps.push(['exec', 'vitest', 'related', '--run', '--passWithNoTests', ...tests]);
-  steps.push(['exec', 'tsc', '-b']);
+  // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
+  steps.push(['typecheck']);
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint]);
   return { risky: false, reason: verdict.reason, steps };

@@ -5,18 +5,18 @@ import { parseBase, planBuilder } from '../../tools/ci/check-builder';
 const all = (): boolean => true;
 
 describe('check-builder planner', () => {
-  it('uses vitest related, tsc and eslint for safe changes, never a full project run', () => {
+  it('uses vitest related, typecheck and eslint for safe changes, never a full project run', () => {
     const p = planBuilder(['src/game/app/foo.ts', 'src/ui/bar.tsx'], all);
     expect(p.risky).toBe(false);
     expect(p.steps[0]).toEqual(['exec', 'vitest', 'related', '--run', '--passWithNoTests', 'src/game/app/foo.ts', 'src/ui/bar.tsx']);
-    expect(p.steps[1]).toEqual(['exec', 'tsc', '-b']);
+    expect(p.steps[1]).toEqual(['typecheck']);
     expect(p.steps[2]?.slice(0, 2)).toEqual(['exec', 'eslint']);
     expect(p.steps[2]).toContain('src/ui/bar.tsx');
     expect(p.steps.flat()).not.toContain('--project');
   });
   it('skips related and eslint for docs-only changes and drops deleted files', () => {
-    expect(planBuilder(['docs/X.md'], all).steps).toEqual([['exec', 'tsc', '-b']]);
-    expect(planBuilder(['src/gone.ts'], () => false).steps).toEqual([['exec', 'tsc', '-b']]);
+    expect(planBuilder(['docs/X.md'], all).steps).toEqual([['typecheck']]);
+    expect(planBuilder(['src/gone.ts'], () => false).steps).toEqual([['typecheck']]);
   });
   it('sends risk paths to gate:fast', () => {
     for (const f of ['src/core/sim.ts', 'package.json', 'tools/ci/gate.ts']) {
