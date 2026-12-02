@@ -12,6 +12,9 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { readFixStatus } from './nightly-fix-state';
 import type { FixStatus } from './nightly-fix-logic-types';
+import { nightlyReason } from './nightly-fix-prep';
+import { readStatus } from './nightly-e2e';
+import type { NightlyStatus } from './nightly-status';
 
 export const DIAGNOSE_BRIEF_NEEDED = 20;
 export const DIAGNOSE_ALREADY_MARKED = 21;
@@ -42,6 +45,8 @@ export interface SlotDeps {
   /** Runs the fix loop (nightly-fix.ts run) and returns its exit code. */
   readonly fix: () => number | null;
   readonly readFix: () => FixStatus | undefined;
+  /** The collected nightly e2e status (optional: absent = always run the fix loop). A not-run or pending night has no reds to fix. */
+  readonly readNightly?: () => Pick<NightlyStatus, 'state' | 'reason' | 'unrecorded'> | undefined;
   readonly notify: (line: string) => void;
   readonly mark: (status: Readonly<Record<string, unknown>>) => void;
   readonly fixLog: string;
@@ -63,6 +68,14 @@ export function runSlot(d: SlotDeps): number {
   // 21 = NOT PUSHED with the brief already launched (a tick ran --mark before 05:00): the slot still owns the fix loop, so it runs on 20 and 21.
   if (code !== DIAGNOSE_BRIEF_NEEDED && code !== DIAGNOSE_ALREADY_MARKED) return code ?? 1;
   const startedAt = at;
+  const night = d.readNightly?.();
+  if (night && (night.state === 'not-run' || night.state === 'pending')) {
+    // No full run happened: the fix loop would have nothing to classify, so skip it and say why instead of "fix loop ended without a status".
+    const reason = nightlyReason(night);
+    d.notify(`${at} nightly:diagnose 05:00 NO VERDICT ${reason}`);
+    d.mark({ schema: 1, startedAt, finishedAt: at, diagnoseExit: code, fixExit: null, resolved: false, state: 'no-verdict', blockers: [reason] });
+    return 1;
+  }
   const rc = d.fix();
   const fx = d.readFix();
   const finishedAt = d.now().toISOString();
@@ -105,6 +118,7 @@ export function main(): number {
     diagnose: () => spawnSync('corepack', ['pnpm', 'nightly:diagnose'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
     fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run', '--resume-night'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
     readFix: () => readFixStatus(statusDir),
+    readNightly: () => readStatus(statusDir),
     notify: (line) => {
       mkdirSync(dirname(file), { recursive: true });
       appendFileSync(file, `${line}\n`);

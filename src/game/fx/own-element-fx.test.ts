@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HEAL_PULSE_TICKS, PART_MAX, Shape, fillParts, healTick, ownElementKind, parts, pulseLook } from './own-element-fx';
+import { HEAL_PULSE_TICKS, PART_MAX, Shape, fillParts, healTick, ownElementKind, ownElementLabel, parts, pulseLook } from './own-element-fx';
 
 // One patch rect (x, y, w, h) = (100, 100, 200, 100).
 const patches = [100, 100, 200, 100];
@@ -74,5 +74,21 @@ describe('fillParts', () => {
   it('different heroes (salt) scatter differently', () => {
     const snap = (salt: number): string => JSON.stringify(parts.slice(0, fillParts(2, box, 20, false, salt)));
     expect(snap(1)).not.toBe(snap(2));
+  });
+});
+
+describe('ownElementLabel', () => {
+  it('all 4 elements have non-empty, distinct labels', () => {
+    const labels = [1, 2, 3, 4].map((k) => ownElementLabel(k));
+    for (const l of labels) {
+      expect(l?.sr.length ?? 0).toBeGreaterThan(0);
+      expect(l?.shape.length ?? 0).toBeGreaterThan(0);
+    }
+    expect(new Set(labels.map((l) => l?.sr)).size).toBe(4);
+    expect(new Set(labels.map((l) => l?.shape)).size).toBe(4);
+  });
+  it('has none for 0 or out of range', () => {
+    expect(ownElementLabel(0)).toBeUndefined();
+    expect(ownElementLabel(5)).toBeUndefined();
   });
 });

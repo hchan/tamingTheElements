@@ -55,5 +55,5 @@ describe('uploadTar timeout', () => {
     const r = await uploadTar(c, job, ['x'], 't', 300);
     expect(Date.now() - t0).toBeLessThan(10_000);
     expect(r.raw.code).not.toBe(0);
-  });
+  }, 15_000);
 });

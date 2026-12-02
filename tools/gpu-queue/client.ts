@@ -94,9 +94,13 @@ export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
 /** Streams `tar dir` into the remote command; past `timeoutMs` the ssh and tar children are killed and the result is EXIT.ssh (never hangs). */
 export async function uploadTar(c: Ctx, dir: string, cmd: string[], token: string, timeoutMs: number = UPLOAD_TIMEOUT_MS): Promise<{ raw: Raw; tcode: number }> {
   const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'] });
-  const tarDone = new Promise<number>((res) => tar.on('close', (code) => res(code ?? 1)));
+  // 'exit', not 'close': after the ssh child dies tar.stdout is unpiped and left paused with buffered data, so it never ends and tar's 'close' never fires (the 240 s PC hang).
+  const tarDone = new Promise<number>((res) => {
+    tar.on('error', () => res(1));
+    tar.on('exit', (code) => res(code ?? 1));
+  });
   const signal = AbortSignal.timeout(timeoutMs);
-  signal.addEventListener('abort', () => tar.kill('SIGKILL'), { once: true });
+  signal.addEventListener('abort', () => { tar.kill('SIGKILL'); tar.stdout.destroy(); }, { once: true });
   const raw = await callRemote(c, cmd, token, tar.stdout, undefined, signal);
   return { raw, tcode: await tarDone };
 }
@@ -170,8 +174,12 @@ export type AheadClient = QueueClient & {
   laneStatus(signal?: AbortSignal): Promise<Record<string, { running?: { owner?: unknown }[]; queued?: unknown[] } | undefined>>;
 };
 
+/** Injectable time source for the poll loop (tests drive a virtual clock; production uses Date.now and setTimeout). */
+export type Clock = { now(): number; sleep(ms: number): Promise<void> };
+const realClock: Clock = { now: () => Date.now(), sleep: (ms) => new Promise((res) => setTimeout(res, ms)) };
+
 /** Raw (cpu-lane) jobs: submit a job dir, follow it to its own exit code, fetch out/, cancel. Everything printed goes through redact(). */
-export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.WritableStream): AheadClient {
+export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.WritableStream, clock: Clock = realClock): AheadClient {
   const scrub = (s: string): string => redact(s.split(remote.alias).join('<pc>'));
   const quiet = { write: (s: string | Uint8Array): boolean => err.write(scrub(String(s))) } as NodeJS.WritableStream;
   const c: Ctx = { remote, owner: ownerId(env, cwd), token: userToken(env) ?? '', env, cwd, out: quiet, err: quiet };
@@ -187,7 +195,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
     if (!ID_RE.test(id)) throw new UsageError(`bad job id ${id}`);
     return id;
   };
-  const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
+  const sleep = (ms: number): Promise<void> => clock.sleep(ms);
   const pollLoop = (rawId: string, sub: { live: number }): Promise<number> =>
     guarded(async () => {
       const poll = pollMsOf(env);
@@ -203,8 +211,8 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           downSince = 0;
         } catch (e) {
           if (!(e instanceof CtlError) || e.code !== EXIT.unreachable) throw e;
-          downSince ||= Date.now();
-          if (Date.now() - downSince >= grace) {
+          downSince ||= clock.now();
+          if (clock.now() - downSince >= grace) {
             if (lastState === 'queued') c.err.write(`job ${rawId} may still be queued on the PC: attach later with pnpm gpu:wait ${rawId}, or cancel with pnpm gpu:cancel ${rawId}\n`);
             throw e;
           }

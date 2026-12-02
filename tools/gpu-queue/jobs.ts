@@ -1,7 +1,7 @@
 /**
  * Client for the shared GPU job server on the PC (tools/gpu-queue/ctl.py). One CLI, `pnpm gpu:<verb>`:
  *   gpu:submit <queue.json> [--with <path>]... [--now] [--wait]   upload and queue (--now is admin only)
- *   gpu:status | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
+ *   gpu:status | gpu:ram-summary [--last N] | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
  *   gpu:fetch <id> <dest-dir>      results (out/, meta.jsonl, progress.log)
  *   gpu:setup [--rotate]           upload ctl.py + gpu-queue.py, create tokens (the admin token is printed once, never stored)
  *   gpu:admin pause|resume|reorder <id> --before <id>     needs TTE_JOBS_ADMIN_TOKEN (coordinator session only)
@@ -20,7 +20,7 @@ import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_R
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
 
-type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string };
+type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string };
 export function parseArgs(argv: string[]): Flags {
   const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, follow: false, rotate: false, with: [] };
   for (let i = 0; i < argv.length; i++) {
@@ -32,10 +32,11 @@ export function parseArgs(argv: string[]): Flags {
     else if (a === '--force') f.force = true;
     else if (a === '--follow') f.follow = true;
     else if (a === '--rotate') f.rotate = true;
-    else if (a === '--with' || a === '--before') {
+    else if (a === '--with' || a === '--before' || a === '--last') {
       const v = argv[++i];
       if (!v) throw new UsageError(`${a} needs a value`);
       if (a === '--with') f.with.push(v);
+      else if (a === '--last') f.last = v;
       else f.before = v;
     } else if (a.startsWith('--')) throw new UsageError(`unknown flag ${a}`);
     else f.pos.push(a);
@@ -173,7 +174,7 @@ async function setup(c: Ctx, f: Flags): Promise<number> {
 
 export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.WritableStream, err: NodeJS.WritableStream): Promise<number> {
   const verb = argv[0];
-  if (!verb) throw new UsageError('usage: gpu:<submit|status|list|cancel|log|fetch|wait|setup|admin> ...');
+  if (!verb) throw new UsageError('usage: gpu:<submit|status|ram-summary|list|cancel|log|fetch|wait|setup|admin> ...');
   const f = parseArgs(argv.slice(1));
   const alias = remoteAlias(env, cwd);
   if (!alias) throw new UsageError('no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)');
@@ -213,6 +214,14 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       const lanes = r['lanes'] as Record<string, { running: unknown[]; queued: unknown[] }>;
       const laneText = Object.entries(lanes).map(([k, v]) => `${k} ${String(v.running.length)} running ${String(v.queued.length)} queued`).join(', ');
       print(c, f, r, `gpu ${String(g['temp'])} C util ${String(g['util'])}%, load ${JSON.stringify(r['load'])}, disk ${String(r['disk_free_gb'])} GB free, art window ${r['window_open'] ? 'open' : 'closed'}, ${laneText}`);
+      return 0;
+    }
+    case 'ram-summary': {
+      if (f.last !== undefined && !/^[1-9][0-9]{0,3}$/.test(f.last)) throw new UsageError('usage: gpu:ram-summary [--last N]');
+      const r = await ask(c, ['ram-summary', ...(f.last ? ['--last', f.last] : [])]);
+      const lanes = (r['lanes'] as Record<string, { n: number; p50_mb: number; max_mb: number }>) ?? {};
+      const rows = Object.entries(lanes).map(([k, v]) => `${k}  n ${String(v.n)}  p50 ${String(v.p50_mb)} MB  max ${String(v.max_mb)} MB`);
+      print(c, f, r, rows.length ? rows.join('\n') : 'no recorded peaks');
       return 0;
     }
     case 'admin': {

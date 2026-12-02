@@ -34,7 +34,7 @@ import { inferSim } from './pool-check-sim';
 import { mainIdeaLookup } from './pool-main-ideas';
 import { EXIT_BLOCKED_BY, blockedByReason, blockedByValue, blockerDeps, progressBlocked, unmergedDeps } from './pool-check-deps';
 import { withLogGrepCache } from './pool-git-cache';
-import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker, queuedDoneReason } from './pool-done';
+import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
 import { EXIT_PACING, pacingVerdict } from './pool-pacing';
@@ -230,6 +230,14 @@ export function slugDoneReason(slug: string, probes: readonly string[], git: Git
     return doneReason(slug, probes, git, exists, read) ?? (shippedDone === REASON_STATUS_DONE || shippedDone === REASON_SLICES_DONE ? shippedDone : undefined);
   }
   return readyDoneReason(slug, probes, git, exists, read) ?? shippedDone ?? directCommitDone(slug, git, exists);
+}
+
+/**
+ * The done verdict `--claim` applies (exit 10), shared with `--next` so a printed candidate is never one the claim rejects:
+ * slugDoneReason (ideas/done on main, status, probes, merges) or a done file on another unmerged branch (`queued`).
+ */
+export function claimDoneReason(slug: string, probes: readonly string[], git: Git, exists: (p: string) => boolean, read: ((rel: string) => string | undefined) | undefined, shippedDone: string | undefined, queued: (slug: string) => string | undefined): string | undefined {
+  return slugDoneReason(slug, probes, git, exists, read, shippedDone) ?? queued(slug);
 }
 
 const normSubject = (s: string): string => s.replace(/^(Merge )+/i, '').replace(/\s*\([\w.-]+\)\s*$/, '').trim().toLowerCase();
@@ -440,9 +448,14 @@ function main(seams: PoolCheckSeams = {}): number {
     const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
+    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
+    const mainFiles = new Set(git(['ls-tree', '-r', '--name-only', 'main', 'ideas/']).split('\n')); // one call; exists/read below hit git only for a listed file
+    const existsMain = (rel: string): boolean => mainFiles.has(rel);
+    const readMain = (rel: string): string | undefined => (mainFiles.has(rel) ? readOnMain(rel) : undefined);
     const next = pickNext(parseReady(readCoord(coordDir(common), 'ready.md')), (r) => {
       const b: Brief = { slug: r.slug, files: r.files, shared: r.shared, sim: r.sim };
-      return readyDoneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
+      return readyDoneReason(r.slug, r.probe, git, (p) => existsSync(join(topEarly, p)), readTopEarly)
+        || claimDoneReason(r.slug, r.probe, git, existsMain, readMain, undefined, queuedEarly) ? EXIT_DONE : lockVerdict(b, claims).code;
     });
     if (next) { console.log(next.slug); return 0; }
     const top = resolve(git(['rev-parse', '--show-toplevel']).trim());
@@ -457,7 +470,8 @@ function main(seams: PoolCheckSeams = {}): number {
     const shipped = (slug: string): string | undefined => shippedReason(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', subjects, git);
     const unmoved = (slug: string): string | undefined => mergedUnmoved(slug, readTop(`ideas/brainstorm/${slug}.md`) ?? '', git);
     const queuedDone = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
-    const part = partitionNext(all, (slug) => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
+    const claimDone = (slug: string): string | undefined => claimDoneReason(slug, [], git, existsMain, readMain, undefined, queuedDone);
+    const part = partitionNext(all, (slug) => claimDone(slug) !== undefined || doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined
       || unmoved(slug) !== undefined
       || queuedDone(slug) !== undefined
       || (shipped(slug) !== undefined && !isGatedFinish(shipped(slug))), hold, (slug) => isGatedFinish(shipped(slug)),
@@ -481,7 +495,12 @@ function main(seams: PoolCheckSeams = {}): number {
     const shown = new Set(part.shown.map((c) => c.slug));
     const running = new Set([...claims.values()].map((c) => c.slug));
     const claimants = new Map([...claims.values()].map((c) => [c.slug, basename(c.worktree)] as const));
-    const isDone = (slug: string, text: string): boolean => doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (shippedReason(slug, text, subjects, git) !== undefined && !isGatedFinish(shippedReason(slug, text, subjects, git)));
+    const isDone = (slug: string, text: string): boolean | 'unmerged' => {
+      const c = claimDone(slug);
+      if (c !== undefined) return c === queuedDone(slug) ? 'unmerged' : true;
+      const sh = shippedReason(slug, text, subjects, git);
+      return doneReason(slug, [], git, (p) => existsSync(join(top, p)), readTop) !== undefined || (sh !== undefined && !isGatedFinish(sh));
+    };
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold, claimants })) out.blocked.push(l);
     for (const i of ideas) { const r = blockedByReason(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) out.rest.push(l);
@@ -519,8 +538,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : slugDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done)
-    ?? (p.claim ? queuedDoneReason(p.brief.slug, ownBranch, git) : undefined);
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, p.claim ? queuedDoneChecker(ownBranch, git) : () => undefined);
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];

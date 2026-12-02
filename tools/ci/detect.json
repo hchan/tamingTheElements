@@ -1,0 +1,15 @@
+{
+  "jobs": {
+    "dev.tte.pc-gate-tick": 300,
+    "dev.tte.nightly-e2e-watch": 900,
+    "dev.tte.redmain-fix-tick": 600,
+    "dev.tte.disk-guard": 3600
+  },
+  "staleFactor": 2,
+  "gateAwakeMinutes": 60,
+  "daytimeFrom": "07:00",
+  "daytimeTo": "22:30",
+  "nightlyBy": "07:00",
+  "pushStaleHours": 26,
+  "fixloopBy": "05:30"
+}

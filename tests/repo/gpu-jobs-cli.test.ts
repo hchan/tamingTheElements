@@ -378,7 +378,8 @@ describe('raw-job queue client', () => {
     const logCalls = (): number => readFileSync(join(root, 'ssh.log'), 'utf8').split('\n').filter((l) => / log raw-x /.test(` ${l} `)).length;
     const settle = async (n: number): Promise<void> => {
       for (let i = 0; i < 200 && logCalls() < n; i++) await new Promise((r) => realSetTimeout(r, 20));
-      await new Promise((r) => realSetTimeout(r, 400)); // let the call finish and the next sleep register
+      // The call is finished once the loop has registered its next (fake) sleep: the only setTimeout the client uses.
+      for (let i = 0; i < 500 && vi.getTimerCount() < 1; i++) await new Promise((r) => realSetTimeout(r, 20));
     };
     vi.useFakeTimers({ toFake: ['setTimeout'] });
     try {

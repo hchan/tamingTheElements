@@ -320,12 +320,14 @@ export function inflightLines(claims: ReadonlyMap<string, { slug: string; worktr
   return [...by].sort(([a], [b]) => a.localeCompare(b)).map(([slug, e]) => `in-flight ${slug}: ${(e.keys.filter((k) => !k.startsWith('slug:')).sort().join(',') || 'slug-only')} (${e.worktree})`);
 }
 
-export type Blocker = 'done' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
+export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';
 const BACKEND_RE = /\b(blocked on|needs|waits? for|requires)\b[^\n]{0,40}\bbackend\b/i;
 
 /** Why a brainstorm idea is not launchable (first match), or undefined when nothing blocks it. */
-export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
-  if (ctx.isDone(i.slug) || /^status:\s*done\b/m.test(i.text)) return 'done';
+export function blockerOf(i: IdeaFile, ctx: { isDone: (slug: string) => boolean | 'unmerged'; running: ReadonlySet<string>; simHold: boolean }): Blocker | undefined {
+  const d = ctx.isDone(i.slug);
+  if (d === 'unmerged') return 'done on unmerged branch';
+  if (d || /^status:\s*done\b/m.test(i.text)) return 'done';
   if (ctx.running.has(i.slug)) return 'running';
   if (HELD_SLUG.test(i.slug) || HELD_STATUS.test(i.text) || OWNER_BLOCKED.test(i.text)) return 'owner';
   if (/\bitch\b/i.test(i.slug) || /^(blocked-by|status):[^\n]*\bitch\b/im.test(i.text)) return 'itch';

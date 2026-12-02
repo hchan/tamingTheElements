@@ -9,6 +9,8 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin, shiftLocal } from './pc-gate-logic';
 
 export const MAX_TESTS = 150;
 export const REPEAT_EACH = 3;
@@ -65,8 +67,9 @@ export function addReds(s: QueueState, reds: readonly Red[]): QueueState {
 }
 
 /** Local-clock quiet window 22:30-07:00. */
-export function inQuietHours(now: Date): boolean {
-  const m = now.getHours() * 60 + now.getMinutes();
+export function inQuietHours(now: Date, localOffsetMin = 0): boolean {
+  const l = shiftLocal(now, localOffsetMin);
+  const m = l.getHours() * 60 + l.getMinutes();
   return m >= 22 * 60 + 30 || m < 7 * 60;
 }
 
@@ -75,12 +78,12 @@ export type Decision =
   | { readonly submit: false; readonly reason: 'empty' | 'quiet-hours' | 'rate-limit' | 'inflight' | 'hold' };
 
 /** One batch of pending keys, up to MAX_TESTS tests (the first key always fits). */
-export function decide(s: QueueState, now: Date): Decision {
+export function decide(s: QueueState, now: Date, localOffsetMin = 0): Decision {
   const all = Object.entries(s.entries);
   if (all.some(([, e]) => e.state === 'inflight')) return { submit: false, reason: 'inflight' };
   const pending = all.filter(([, e]) => e.state === 'pending');
   if (pending.length === 0) return { submit: false, reason: 'empty' };
-  if (inQuietHours(now)) return { submit: false, reason: 'quiet-hours' };
+  if (inQuietHours(now, localOffsetMin)) return { submit: false, reason: 'quiet-hours' };
   const recent = (iso: string | null | undefined): boolean => iso != null && now.getTime() - Date.parse(iso) < MIN_GAP_MS;
   if (recent(s.lastSubmitAt)) return { submit: false, reason: 'rate-limit' };
   if (recent(s.lastHold?.at)) return { submit: false, reason: 'hold' };
@@ -108,6 +111,8 @@ function patch(s: QueueState, keys: readonly string[], f: (e: Entry) => Entry): 
 export type Submitter = (specs: readonly string[], repeatEach: number) => Promise<number>;
 export interface RunDeps {
   readonly now: () => Date;
+  /** OS-minus-Node local shift in minutes (default 0). */
+  readonly localOffsetMin?: number;
   readonly submit: Submitter;
   /** Persist state before the job starts (marks keys inflight so a second process does not queue them again). */
   readonly save: (s: QueueState) => void;
@@ -120,7 +125,7 @@ export interface RunResult {
 
 /** Decide, mark inflight, submit once, then record the outcome. A hold exit is not a round. */
 export async function runOnce(s: QueueState, d: RunDeps): Promise<RunResult> {
-  const decision = decide(s, d.now());
+  const decision = decide(s, d.now(), d.localOffsetMin ?? 0);
   if (!decision.submit) return { state: s, decision };
   const flying = patch(s, decision.keys, (e) => ({ ...e, state: 'inflight' }));
   d.save(flying);
@@ -170,7 +175,7 @@ async function main(argv: readonly string[]): Promise<number> {
     return 0;
   }
   if (cmd === 'run') {
-    const r = await runOnce(s, { now: () => new Date(), submit: routerSubmit, save: (x) => { saveState(dir, x); } });
+    const r = await runOnce(s, { now: () => new Date(), localOffsetMin: osOffsetMin(osLocalMinutes(), new Date()), submit: routerSubmit, save: (x) => { saveState(dir, x); } });
     process.stdout.write(`${JSON.stringify(r.decision)}${r.exit === undefined ? '' : ` exit=${String(r.exit)}`}\n`);
     return r.exit !== undefined && HOLD_EXITS.includes(r.exit) ? r.exit : 0;
   }

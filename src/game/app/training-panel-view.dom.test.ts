@@ -49,6 +49,17 @@ describe('trainingPanel', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(p.state()).toBe(DEFAULT_TRAINING_PANEL);
   });
+  it('keyboard reset shortcut calls onReset once and keeps focus on the Reset row', async () => {
+    const { p, onChange, onReset } = make();
+    document.body.append(p.root);
+    btn(p.root, 'reset').focus();
+    p.dispatch({ type: 'reset' });
+    await Promise.resolve();
+    expect(onReset).toHaveBeenCalledOnce();
+    expect(onChange).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(btn(p.root, 'reset'));
+    p.root.remove();
+  });
   it('shows the combo readout line', () => {
     const { p } = make();
     expect(btn(p.root, 'combo').textContent).toBe('Combo: none');

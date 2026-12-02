@@ -1,14 +1,14 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { queueClient } from '../../tools/gpu-queue/client';
+import { queueClient, type Clock } from '../../tools/gpu-queue/client';
 
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 /** Stub ssh running `body` (sh) with `$*` logged; stdin is drained first. `$0.n` is a per-stub marker path. */
-const setup = (body: string, env: Record<string, string> = {}) => {
+const setup = (body: string, env: Record<string, string> = {}, clock?: Clock) => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'rev-'));
   dirs.push(dir);
@@ -21,7 +21,7 @@ const setup = (body: string, env: Record<string, string> = {}) => {
   writeFileSync(join(job, 'job.sh'), 'exit 0\n');
   let errText = '';
   const sink = { write: (s: string) => ((errText += s), true) } as unknown as NodeJS.WritableStream;
-  const q = queueClient({ alias: 'pc-alias', distro: 'd', ssh }, { TTE_JOBS_OWNER: 'o1', TTE_JOBS_TOKEN: 'tok', TTE_JOBS_POLL_MS: '100', ...env }, dir, sink);
+  const q = queueClient({ alias: 'pc-alias', distro: 'd', ssh }, { TTE_JOBS_OWNER: 'o1', TTE_JOBS_TOKEN: 'tok', TTE_JOBS_POLL_MS: '100', ...env }, dir, sink, clock);
   const lines = (): string[] => readFileSync(log, 'utf8').split('\n').filter(Boolean);
   return { q, job, lines, err: () => errText };
 };
@@ -86,11 +86,13 @@ describe('capability cache', () => {
 
 describe('unreachable tolerance', () => {
   it('is time-based and hints at attach/cancel for a queued job (no host)', async () => {
-    const a = setup('exit 255', { TTE_JOBS_UNREACHABLE_MS: '700' });
-    const t0 = Date.now();
+    // Virtual clock: sleeping advances time at once, so the call count depends on the window and poll, never on ssh speed.
+    let t = 1000; // nonzero: the client treats a 0 timestamp as "not down yet"
+    const clock: Clock = { now: () => t, sleep: (ms) => Promise.resolve((t += ms, undefined)) };
+    const a = setup('exit 255', { TTE_JOBS_UNREACHABLE_MS: '700' }, clock);
     await expect(a.q.waitRaw('raw-x')).rejects.toMatchObject({ code: 94 });
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(650);
-    expect(a.lines().filter((l) => l.includes(' log ')).length).toBeGreaterThan(3);
+    expect(t).toBe(1700);
+    expect(a.lines().filter((l) => l.includes(' log ')).length).toBe(8);
     expect(a.err()).toContain('gpu:wait raw-x');
     expect(a.err()).toContain('gpu:cancel raw-x');
     expect(a.err()).not.toContain('pc-alias');
