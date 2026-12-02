@@ -207,8 +207,22 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
 /** The PC is the only e2e host, so a status that records no router line still ran there. */
 export const NIGHTLY_HOST = 'pc';
 
-export function pendingStatus(sha: string, rawId: string, startedAt: string): NightlyStatus {
-  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason: 'submitted, not collected yet' };
+export function pendingStatus(sha: string, rawId: string, startedAt: string, reason = 'submitted, not collected yet'): NightlyStatus {
+  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason };
+}
+
+/** Router exits of an attach that mean the PC was busy or unreachable, not that the job ended (94 unreachable, 95 busy). */
+const STILL_RUNNING_EXITS: readonly number[] = [94, 95];
+
+/**
+ * The status to keep when a collect gave up while the job may still be executing on the PC (retry cutoff reached, or the PC could not be
+ * asked): pending with the job id and an explicit "still running" reason, never not-run or lost, so a later collect (the 05:00 slot) attaches
+ * again. Undefined when the collect really ended (results, or job lost 93, or any other exit): that status stands.
+ */
+export function stillRunningStatus(prev: NightlyStatus, after: NightlyStatus | undefined, at: string): NightlyStatus | undefined {
+  if (prev.state !== 'pending' || prev.rawId === '' || !after) return undefined;
+  const open = after.state === 'pending' || (after.state === 'not-run' && after.exit !== null && STILL_RUNNING_EXITS.includes(after.exit));
+  return open ? pendingStatus(prev.sha, prev.rawId, prev.startedAt, `still running at ${at}: not collected yet (job ${prev.rawId} is not cancelled; collect again later)`) : undefined;
 }
 
 export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = ''): NightlyStatus {

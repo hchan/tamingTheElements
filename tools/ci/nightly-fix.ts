@@ -28,7 +28,7 @@ import { osOffsetMin } from './pc-gate-logic';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
 import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
-import { pendingStatus } from './nightly-status';
+import { pendingStatus, stillRunningStatus } from './nightly-status';
 import { redact } from './redact';
 
 // Split into nightly-fix-*.ts (pure move); the public names stay importable from here.
@@ -99,7 +99,13 @@ function collectWithRetry(d: FixDeps, start: Date): void {
     collect(d);
     const now = readStatus(d.statusDir);
     // Only a collect that really attached (the status was pending) can be retried; a not-run status from a failed submit has no job to wait for.
-    if (prev?.state !== 'pending' || !prev.rawId || !retryAllowed(now, start, d.now(), d.localOffsetMin?.() ?? 0)) return;
+    if (prev?.state !== 'pending' || !prev.rawId) return;
+    if (!retryAllowed(now, start, d.now(), d.localOffsetMin?.() ?? 0)) {
+      // Cutoff reached with the job possibly still on the PC: record "still running" (the job is left alone), not "PC unreachable"/not-run.
+      const keep = stillRunningStatus(prev, now, d.now().toISOString());
+      if (keep) writeFileSync(statusPath(d.statusDir), `${JSON.stringify(keep, null, 2)}\n`);
+      return;
+    }
     writeFileSync(statusPath(d.statusDir), `${JSON.stringify(pendingStatus(prev.sha, prev.rawId, prev.startedAt), null, 2)}\n`);
     d.out(`nightly:fix: the full run is not finished (${now?.reason ?? 'pending'}); retrying in ${String(RETRY_WAIT_MS / 60_000)} min (until 04:30)\n`);
     d.sleep(RETRY_WAIT_MS);

@@ -7,10 +7,13 @@
  * morning tick. The log is `$TTE_GATE_NOTIFY_FILE` when set, else `$HOME/claudetmp/nightly-diagnose.log`. No host, URL or key is written.
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { readFixStatus } from './nightly-fix-state';
+import { lockPath, readFixStatus } from './nightly-fix-state';
+import { lockDead, parseLockPid } from './nightly-lock';
+import { osLocalMinutes } from './os-local-clock';
+import { osOffsetMin } from './pc-gate-logic';
 import type { FixStatus } from './nightly-fix-logic-types';
 import { nightlyReason } from './nightly-fix-prep';
 import { readStatus } from './nightly-e2e';
@@ -18,6 +21,8 @@ import type { NightlyStatus } from './nightly-status';
 
 export const DIAGNOSE_BRIEF_NEEDED = 20;
 export const DIAGNOSE_ALREADY_MARKED = 21;
+/** How long the 05:00 slot waits for a still-running full run before leaving it pending (leaves about an hour of the 07:00 window for the fix loop). */
+export const COLLECT_WAIT_MS = 60 * 60_000;
 export const DIAGNOSE_STATUS_FILE = 'nightly-diagnose-status.json';
 
 export function notifyFile(env: Readonly<Record<string, string | undefined>>, home: string): string {
@@ -46,7 +51,11 @@ export interface SlotDeps {
   readonly fix: () => number | null;
   readonly readFix: () => FixStatus | undefined;
   /** The collected nightly e2e status (optional: absent = always run the fix loop). A not-run or pending night has no reds to fix. */
-  readonly readNightly?: () => Pick<NightlyStatus, 'state' | 'reason' | 'unrecorded'> | undefined;
+  readonly readNightly?: () => (Pick<NightlyStatus, 'state' | 'reason' | 'unrecorded'> & { readonly rawId?: string }) | undefined;
+  /** Attaches to the still-running full run (`nightly:collect`, bounded) and writes the status; never submits a job. Absent = no collect attempt. */
+  readonly collect?: () => void;
+  /** True while the 02:00 collect-and-fix job still holds the nightly-fix lock (it is attached to the run itself). */
+  readonly lockHeld?: () => boolean;
   readonly notify: (line: string) => void;
   readonly mark: (status: Readonly<Record<string, unknown>>) => void;
   readonly fixLog: string;
@@ -68,10 +77,19 @@ export function runSlot(d: SlotDeps): number {
   // 21 = NOT PUSHED with the brief already launched (a tick ran --mark before 05:00): the slot still owns the fix loop, so it runs on 20 and 21.
   if (code !== DIAGNOSE_BRIEF_NEEDED && code !== DIAGNOSE_ALREADY_MARKED) return code ?? 1;
   const startedAt = at;
-  const night = d.readNightly?.();
+  let night = d.readNightly?.();
+  if (night?.state === 'pending' && night.rawId) {
+    // The full run was still executing at 02:00 (hard cap 7 h): collect it now when it has finished, and never submit a second run.
+    if (d.lockHeld?.()) d.notify(`${at} nightly:diagnose 05:00 the 02:00 collect job is still attached to ${night.rawId}; not collecting twice`);
+    else if (d.collect) {
+      d.collect();
+      night = d.readNightly?.() ?? night;
+      d.notify(`${d.now().toISOString()} nightly:diagnose 05:00 collected ${night.rawId || 'the full run'}: nightly ${night.state}`);
+    }
+  }
   if (night && (night.state === 'not-run' || night.state === 'pending')) {
     // No full run happened: the fix loop would have nothing to classify, so skip it and say why instead of "fix loop ended without a status".
-    const reason = nightlyReason(night);
+    const reason = nightlyReason(night, night.state === 'pending' && night.rawId ? `full run ${night.rawId} still executing on the PC; no second run submitted, job not cancelled` : '');
     d.notify(`${at} nightly:diagnose 05:00 NO VERDICT ${reason}`);
     d.mark({ schema: 1, startedAt, finishedAt: at, diagnoseExit: code, fixExit: null, resolved: false, state: 'no-verdict', blockers: [reason] });
     return 1;
@@ -119,6 +137,13 @@ export function main(): number {
     fix: () => spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-fix.ts', 'run', '--resume-night'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'] }).status,
     readFix: () => readFixStatus(statusDir),
     readNightly: () => readStatus(statusDir),
+    // Bounded wait (SIGKILL leaves the PC job alone: only the router's abort signal cancels). A killed collect writes nothing, so the status stays pending.
+    collect: () => void spawnSync('corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/nightly-e2e.ts', 'collect'], { cwd: repo, stdio: ['ignore', 'inherit', 'inherit'], timeout: COLLECT_WAIT_MS, killSignal: 'SIGKILL' }),
+    lockHeld: () => {
+      const p = lockPath(statusDir);
+      if (!existsSync(p)) return false;
+      return !lockDead({ startedMs: statSync(p).mtimeMs, nowMs: Date.now(), pid: parseLockPid(readFileSync(p, 'utf8')), localOffsetMin: osOffsetMin(osLocalMinutes(), new Date()) });
+    },
     notify: (line) => {
       mkdirSync(dirname(file), { recursive: true });
       appendFileSync(file, `${line}\n`);
