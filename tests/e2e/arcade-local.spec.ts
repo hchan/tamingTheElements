@@ -196,6 +196,7 @@ for (const { w, h } of SIZES) {
 // (the top 100 of the 720 logical px). The screenshots go to .scratch for a look.
 const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
+  { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
   { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
 ];
 for (const { w, h, fraction, name } of HINT_SIZES) {
@@ -206,6 +207,12 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
     await page.evaluate(`window.__TTE__.arena.step(2)`);
     const hint = page.locator('#arcadeKeysHint');
+    if (w <= 1100) {
+      // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
+      await expect(hint).toBeHidden();
+      await page.screenshot({ path: `.scratch/keys-hint-small-window-shot/${name}.png` });
+      return;
+    }
     await expect(hint).toBeVisible();
     const box = await hint.boundingBox();
     const canvas = await page.locator('#game canvas').boundingBox();
