@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { EXIT_MARKERS, markersSuffix, parseMarkerGrep, rcWithMarkers, scanMarkers } from '../../tools/ci/mq-markers';
+import { gitInit } from './helpers/git-fixture';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -13,7 +14,7 @@ function repoWith(content: string): string {
   mkdirSync('.scratch', { recursive: true });
   const d = mkdtempSync(join('.scratch', 'mq-markers-'));
   dirs.push(d);
-  spawnSync('git', ['init', '-q'], { cwd: d });
+  gitInit(d);
   writeFileSync(join(d, 'f.txt'), content);
   spawnSync('git', ['add', 'f.txt'], { cwd: d });
   return d;

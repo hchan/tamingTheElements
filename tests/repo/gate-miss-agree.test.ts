@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
@@ -6,6 +5,7 @@ import { ledgerVerdicts, loadSloTable, missedGateSlots, readMainLog, readMainLog
 import { greensFrom } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 import { evaluate, type SloFacts } from '../../tools/ci/slo-logic';
+import { gitInit } from './helpers/git-fixture';
 
 const sha = (i: number): string => i.toString(16).padStart(40, '0');
 const at = (h: number, m = 0): Date => new Date(2026, 11, 1, h, m);
@@ -36,7 +36,7 @@ describe('a git failure is visible, not a silent zero', () => {
   it('readMainLog on a repo without main writes a RED stderr line; the checked variant says unknown', () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
-    execFileSync('git', ['init', '-q'], { cwd: dir });
+    gitInit(dir);
     const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
       expect(readMainLog(dir)).toEqual([]);

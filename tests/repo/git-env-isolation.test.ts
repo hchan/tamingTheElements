@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { cleanGitEnv } from '../../tools/ci/pc-snapshot';
 import { stripAmbientGitEnv } from '../setup/git-env';
+import { gitInit } from './helpers/git-fixture';
 
 describe('git env isolation for repo tests', () => {
   it('stripAmbientGitEnv drops repo-selecting vars and blocks pushes to the real origin', () => {
@@ -41,7 +42,7 @@ describe('git env isolation for repo tests', () => {
     mkdirSync('.scratch', { recursive: true });
     const decoy = mkdtempSync(join(process.cwd(), '.scratch', 'decoy-'));
     try {
-      execFileSync('git', ['init', '-q', '-b', 'main', decoy], { env: cleanGitEnv() });
+      gitInit(decoy, ['-b', 'main'], cleanGitEnv());
       const gd = join(decoy, '.git');
       const env = { ...process.env, GIT_DIR: gd, GIT_WORK_TREE: decoy, GIT_INDEX_FILE: join(gd, 'index') };
       const r = execFileSync('corepack', ['pnpm', 'exec', 'vitest', 'run', '--project', 'repo', 'tests/repo/worktree-prune.test.ts', '-t', 'removes a merged clean worktree'], { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
