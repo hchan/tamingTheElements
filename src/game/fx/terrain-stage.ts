@@ -1,7 +1,8 @@
 import type Phaser from 'phaser';
 import {
   CROWD_FACTOR, CROWD_H, FAR_FACTOR, FAR_H, FLY_FACTOR, STAGE_TEXTURE, STAGE_URL, WALL_Y,
-  ROUSE_MS, atlasFrames, crowdFrame, crowdHop, crowdIndex, farFrame, flyFrame, flyIndex, flyOffset, layerX,
+  FG_BASE_Y, FG_COLORS, ROUSE_MS, atlasFrames, crowdFrame, crowdHop, crowdIndex, farFrame, flyFrame, flyIndex, flyOffset, foregroundTufts,
+  foregroundX, layerX,
   type RouseKind,
 } from './terrain-stage-layout';
 
@@ -21,6 +22,8 @@ const FLY_Y = [60, 82] as const;
 const FAR_DEPTH = -0.92;
 const FLY_DEPTH = -0.91;
 const CROWD_DEPTH = -0.9;
+/** The foreground tufts: over the fighters (0) but under the weather and the Hud, so a low strip at the arena's bottom edge only. */
+const FG_DEPTH = 0.4;
 
 export interface StageBackdrop {
   /** Draws stage `stage` (0 none) for a camera centred on world x `centerX`; `ms` is view time, `still` reduced motion. */
@@ -37,6 +40,8 @@ export function mountStageBackdrop(scene: Phaser.Scene, base: string): StageBack
   let far: Phaser.GameObjects.Image | undefined;
   let crowd: Phaser.GameObjects.Image | undefined;
   let flyers: Phaser.GameObjects.Image[] = [];
+  let fg: Phaser.GameObjects.Graphics | undefined;
+  let fgStage = 0;
   let framed = false;
   let shown = 0;
   let crowdNow = 0;
@@ -56,8 +61,23 @@ export function mountStageBackdrop(scene: Phaser.Scene, base: string): StageBack
     crowd = scene.add.image(0, WALL_Y - CROWD_H, STAGE_TEXTURE, crowdFrame(1, 0)).setOrigin(0, 0).setDepth(CROWD_DEPTH);
   };
 
+  /** Draws the foreground tufts of `stage` once (static: only its x follows the camera, so reduced motion needs nothing more). */
+  const paintForeground = (stage: number): void => {
+    fgStage = stage;
+    if (typeof scene.add.graphics !== 'function') return; // a stub scene without Graphics (the stage tests' fake)
+    fg ??= scene.add.graphics().setDepth(FG_DEPTH);
+    fg.clear();
+    const [base, lit] = FG_COLORS[stage - 1] ?? [0, 0];
+    for (const t of foregroundTufts(stage)) {
+      fg.fillStyle(t.tone === 1 ? lit : base, 1);
+      fg.fillTriangle(t.x, FG_BASE_Y, t.x + t.w, FG_BASE_Y, t.x + t.w / 2 + t.lean, FG_BASE_Y - t.h);
+    }
+  };
+
   return {
     update(stage, centerX, ms, still): void {
+      if (stage > 0 && stage !== fgStage) paintForeground(stage);
+      fg?.setVisible(stage > 0).setX(foregroundX(centerX));
       if (stage > 0 && !framed && scene.textures.exists(STAGE_TEXTURE)) build();
       const on = stage > 0 && framed;
       far?.setVisible(on);
@@ -88,8 +108,9 @@ export function mountStageBackdrop(scene: Phaser.Scene, base: string): StageBack
       return crowdNow;
     },
     destroy(): void {
-      for (const o of [far, crowd, ...flyers]) o?.destroy();
-      far = crowd = undefined;
+      for (const o of [far, crowd, fg, ...flyers]) o?.destroy();
+      far = crowd = fg = undefined;
+      fgStage = 0;
       flyers = [];
     },
   };
