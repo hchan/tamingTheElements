@@ -35,4 +35,11 @@ describe('nightly precheck retry decision', () => {
     expect(PRECHECK_RETRY_JOBS.map((j) => `${String(j.hour)}:${String(j.minute)}`)).toEqual(['0:15', '1:15']);
     expect(PRECHECK_RETRY_JOBS.every((j) => j.subcommand === 'submit-retry')).toBe(true);
   });
+  it('stop hour follows the OS hour via the injected offset (node-tz-offset-vs-os)', () => {
+    // Node says 01:30 but the OS says 02:30: past the stop hour.
+    expect(decidePrecheckRetry({ ...base, now: at(1, 30), localOffsetMin: 60 }).action).toBe('stop');
+    // Node says 02:30 but the OS says 01:30: still inside the window.
+    expect(decidePrecheckRetry({ ...base, now: at(2, 30), localOffsetMin: -60 }).action).toBe('retry');
+    expect(decidePrecheckRetry({ ...base, now: at(1, 30) }).action).toBe('retry');
+  });
 });

@@ -67,3 +67,7 @@ Progress (2026-11-28, ideas hygiene): a5d874708 shipped Hud/Arena pure-logic cov
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: Arena/Hud wiring specs, Firefox/WebKit e2e, coverage tooling decision (see its Remaining section).
+
+## Progress (2026-12-01, e2e-coverage-and-browsers)
+
+- Pinned HUD bar geometry (BAR_LINE, BENCH_* invariants) in src/game/hud/bars-pure.test.ts. REST_COLOR and collectSide are both referenced, so kept.

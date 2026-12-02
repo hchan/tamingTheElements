@@ -14,7 +14,7 @@ export const LIGHT_TEX_H = 180;
 export const MAX_FLOOR_LIGHTS = 4;
 /** Per stage (1 fire, 2 water, 3 earth, 4 air): sheet alpha (the cap on how bright the floor gets), ambient, light colour, radius, intensity. */
 export const STAGE_LIGHT = [
-  { alpha: 0.34, ambient: 0x1a0d08, color: 0xff8a4a, radius: 190, intensity: 0.9 },
+  { alpha: 0.26, ambient: 0x1a0d08, color: 0xff8a4a, radius: 150, intensity: 0.8 },
   { alpha: 0.3, ambient: 0x081018, color: 0x5fa4c8, radius: 200, intensity: 0.8 },
   { alpha: 0.28, ambient: 0x0f0b07, color: 0xc9a36a, radius: 170, intensity: 0.8 },
   { alpha: 0.26, ambient: 0x0c1015, color: 0xbfd2e0, radius: 210, intensity: 0.7 },

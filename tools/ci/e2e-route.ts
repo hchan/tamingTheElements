@@ -38,6 +38,7 @@ import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from '
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
 import { retryOn89, retryOpts } from './e2e-retry';
+import { appendE2eRed } from './e2e-red-inbox';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
 
 export type { Kind, Parsed, Route } from './e2e-route-args';
@@ -66,6 +67,7 @@ export function writeE2eResult(cwd: string, code: number, info: RunInfo): void {
     const r = e2eResult(ran ? RUN_SHA_MISMATCH : code, { runSha: ran ?? head, headSha: head, machine: info.machine, lane: info.lane });
     mkdirSync(resolve(cwd, '.scratch'), { recursive: true });
     writeFileSync(resolve(cwd, RESULT_FILE), `${JSON.stringify(r, null, 2)}\n`);
+    appendE2eRed(cwd, code, { machine: info.machine, lane: info.lane, sha: head });
   } catch {
     /* the result file is advisory; never change the exit code */
   }

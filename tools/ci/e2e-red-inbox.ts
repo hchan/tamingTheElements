@@ -1,0 +1,96 @@
+/**
+ * Red inbox for routed e2e runs (idea e2e-red-inbox): a short e2e red used to be visible only in the builder's worktree. Every
+ * non-zero router exit appends one JSON line to `<git common dir>/tte-gate/e2e-red-inbox.jsonl` (shared by all worktrees, no host data).
+ * `TTE_E2E_RED_INBOX` overrides the file (tests). Both helpers never throw; the router's exit code is not theirs to change.
+ */
+import { spawnSync } from 'node:child_process';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { failuresFromJson } from './e2e-report';
+import { resultFiles } from './e2e-failure-detail';
+
+export const INBOX_MAX_FILES = 10;
+export interface RedRow {
+  at: string;
+  sha: string;
+  branch: string;
+  lane: string;
+  machine: string;
+  code: number;
+  files: string[];
+  worktree: string;
+}
+
+type Env = Readonly<Record<string, string | undefined>>;
+
+const git = (cwd: string, args: string[]): string => {
+  const g = spawnSync('git', args, { cwd, encoding: 'utf8' });
+  return g.status === 0 ? g.stdout.trim() : '';
+};
+
+export function inboxPath(cwd: string, env: Env = process.env): string {
+  const o = env['TTE_E2E_RED_INBOX'];
+  if (o) return resolve(cwd, o);
+  const common = git(cwd, ['rev-parse', '--git-common-dir']) || '.git';
+  return join(isAbsolute(common) ? common : resolve(cwd, common), 'tte-gate', 'e2e-red-inbox.jsonl');
+}
+
+/** Failing `file:line` entries (max 10, flaky-passed excluded) from the report files the router reads. */
+export function failingFiles(cwd: string, env: Env, sinceMs: number): string[] {
+  const out: string[] = [];
+  for (const f of resultFiles(env, cwd, sinceMs)) {
+    if (!existsSync(f)) continue;
+    try {
+      const j = JSON.parse(readFileSync(f, 'utf8')) as Parameters<typeof failuresFromJson>[0];
+      for (const d of failuresFromJson(j)) {
+        const k = `${d.file}:${String(d.line)}`;
+        if (!d.passedOnRetry && !out.includes(k)) out.push(k);
+      }
+      if (out.length > 0) break;
+    } catch {
+      /* unreadable report: try the next one */
+    }
+  }
+  return out.slice(0, INBOX_MAX_FILES);
+}
+
+/** Append a row for a non-zero exit. Exit 0 appends nothing. Never throws: one warning line on failure. */
+export function appendE2eRed(cwd: string, code: number, info: { machine: string; lane: string; sha: string }, env: Env = process.env): void {
+  if (code === 0) return;
+  if (env['VITEST'] && !env['TTE_E2E_RED_INBOX']) return; // unit tests must not write the shared inbox
+  try {
+    const row: RedRow = {
+      at: new Date().toISOString(),
+      sha: info.sha,
+      branch: git(cwd, ['branch', '--show-current']),
+      lane: info.lane,
+      machine: info.machine,
+      code,
+      files: failingFiles(cwd, env, Date.now() - 2 * 3600_000),
+      worktree: cwd,
+    };
+    const f = inboxPath(cwd, env);
+    mkdirSync(dirname(f), { recursive: true });
+    appendFileSync(f, `${JSON.stringify(row)}\n`);
+  } catch (e) {
+    process.stderr.write(`e2e-red-inbox: not written (${e instanceof Error ? e.message : 'error'})\n`);
+  }
+}
+
+/** Read the inbox rows, oldest first; [] when absent or unreadable. */
+export function readE2eRedInbox(cwd: string, env: Env = process.env): RedRow[] {
+  try {
+    return readFileSync(inboxPath(cwd, env), 'utf8')
+      .split('\n')
+      .filter((l) => l.trim() !== '')
+      .flatMap((l) => {
+        try {
+          return [JSON.parse(l) as RedRow];
+        } catch {
+          return [];
+        }
+      });
+  } catch {
+    return [];
+  }
+}

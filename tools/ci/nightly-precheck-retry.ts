@@ -7,6 +7,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PRECHECK_TIMEOUT_MS } from './nightly-precheck';
+import { shiftLocal } from './pc-gate-logic';
 
 /** Retries after the failed 23:00 precheck. */
 export const PRECHECK_RETRY_MAX = 2;
@@ -25,6 +26,8 @@ export interface RetryInput {
   readonly retriesDone: number;
   /** Start time (ms) of the newest retry, when one ran. */
   readonly lastStartMs?: number;
+  /** OS-minus-Node local shift in minutes (default 0), see `osOffsetMin`/`shiftLocal` in pc-gate-logic. */
+  readonly localOffsetMin?: number;
 }
 export interface RetryDecision {
   readonly action: 'retry' | 'skip' | 'stop';
@@ -36,7 +39,8 @@ export function decidePrecheckRetry(i: RetryInput): RetryDecision {
   if (!s || s.state !== 'not-run' || !s.reason.startsWith('precheck failed')) return { action: 'skip', line: 'precheck retry: no failed precheck recorded, skip' };
   const age = i.now.getTime() - Date.parse(s.finishedAt);
   if (!Number.isFinite(age) || age > PRECHECK_RETRY_MAX_AGE_MS) return { action: 'stop', line: 'precheck retry: failed record is stale, stop' };
-  if (i.now.getHours() >= PRECHECK_RETRY_STOP_HOUR && i.now.getHours() < 12) return { action: 'stop', line: `precheck retry: past ${String(PRECHECK_RETRY_STOP_HOUR).padStart(2, '0')}:00, stop` };
+  const hour = shiftLocal(i.now, i.localOffsetMin ?? 0).getHours();
+  if (hour >= PRECHECK_RETRY_STOP_HOUR && hour < 12) return { action: 'stop', line: `precheck retry: past ${String(PRECHECK_RETRY_STOP_HOUR).padStart(2, '0')}:00, stop` };
   if (i.retriesDone >= PRECHECK_RETRY_MAX) return { action: 'stop', line: `precheck retry: cap of ${String(PRECHECK_RETRY_MAX)} retries reached, stop` };
   if (i.lastStartMs !== undefined && i.now.getTime() - i.lastStartMs < PRECHECK_TIMEOUT_MS) return { action: 'skip', line: 'precheck retry: previous retry still running, skip' };
   if (i.mainSha === '' || i.mainSha === s.sha) return { action: 'skip', line: 'precheck retry: main unchanged, skip' };

@@ -19,6 +19,8 @@ import { osOffsetMin } from './pc-gate-logic';
 import { lockPath, readSpent, TRAILER, writeSpent } from './nightly-fix-state';
 import { readStored } from './pc-gate';
 import { bisectRedMain } from './redmain-bisect';
+import { addTriageNotice } from './red-notices';
+import { filesIdea, ideaText, triage, type Repro, type Suspect } from './red-triage';
 import {
   buildRedmainPrompt, dryRunLines, EMPTY_REDMAIN, errorSig, failKind, fixBranch, FIX_WT, inFixerWindow, isAutomationSubject, MAX_LAND_ATTEMPTS, mergeSubjectFor,
   nextStep, noProgress, normalizeDiff, parseRedmainStatus, parseTriage, probeArgv, redmainClaudeArgv, redmainForbidden, roundVerdict, spendStop, splitFailures, STATUS_NAME,
@@ -35,6 +37,8 @@ export interface RedmainDeps extends Omit<LandDeps, 'run'> {
   integrate?: typeof integrateMain;
   /** OS-clock minutes since local midnight (real deps only); absent in tests, which use `now`. */
   localMinutes?: () => number;
+  /** Where triage idea files go (default `<repo>/ideas/brainstorm`). */
+  ideasDir?: string;
 }
 export type TickResult = { code: number; state: RedmainState; reason: string };
 
@@ -127,8 +131,14 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
     let decision = dec(rm.culprit ?? undefined);
     if (decision.action === 'bisect') {
       const c = bisect(d, pc.lastGreenSha ?? '', T, fixable, git);
-      if (typeof c === 'string') return c.startsWith('flaky') ? save('flaky', `${c}; propose a known-red entry (the coordinator acks it)`) : save('needs-human', c);
+      if (typeof c === 'string') {
+        if (!c.startsWith('flaky')) return save('needs-human', c);
+        // Red on the PC gate but green on the Mac at the same sha: env-only, not flaky. File a brief, never dismiss it.
+        const t = noteTriage(d, pc, unknown, 'pass', [], git);
+        return save('needs-human', `${t.class}: ${c}; ${t.ideaSlug} filed under ideas/brainstorm (proposal only, nothing merged or reverted)`);
+      }
       rm = { ...rm, culprit: c };
+      noteTriage(d, pc, unknown, 'fail', [c], git);
       decision = dec(c);
     }
     if (decision.action === 'revert') {
@@ -151,6 +161,37 @@ export function runTick(d: RedmainDeps, o: { dryRun: boolean }): TickResult {
 }
 
 type Git = (cwd: string, ...a: string[]) => { code: number; stdout: string; stderr: string };
+
+/** Commits lastGreen..sha with the files each touched (first-parent merges included). */
+function suspectsSince(d: RedmainDeps, lastGreen: string | null, sha: string, git: Git): Suspect[] {
+  if (!lastGreen || !sha) return [];
+  const out = git(d.repo, 'log', '--first-parent', '-m', '--name-only', '--format=@@%H%x09%s', `${lastGreen}..${sha}`).stdout;
+  const res: Suspect[] = [];
+  for (const l of out.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    if (l.startsWith('@@')) {
+      const [h = '', ...subj] = l.slice(2).split('\t');
+      res.push({ sha: h, subject: subj.join('\t'), files: [] });
+    } else (res[res.length - 1]?.files as string[] | undefined)?.push(l);
+  }
+  return res;
+}
+
+/** Classify the red, add one notice line, and file an idea (env-only or regression only; never overwrites). Proposal only. */
+function noteTriage(d: RedmainDeps, pc: { sha: string | null; lastGreenSha?: string | null }, failed: readonly string[], macRepro: Repro, culprits: readonly Culprit[], git: Git): ReturnType<typeof triage> {
+  const sha = pc.sha ?? '';
+  const suspects = suspectsSince(d, pc.lastGreenSha ?? null, sha, git);
+  for (const c of culprits) if (!suspects.some((s) => s.sha === c.sha)) suspects.unshift({ sha: c.sha, subject: c.subject, files: c.paths });
+  const t = triage({ sha, failed, known: loadKnownRed(d.repo), macRepro, pcRepro: 'fail', suspects });
+  try { addTriageNotice(d.statusDir, { at: d.now(), sha, failed, triage: t }); } catch { /* a notice must never break the tick */ }
+  if (filesIdea(t.class)) {
+    const dir = d.ideasDir ?? join(d.repo, 'ideas', 'brainstorm');
+    try {
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, `${t.ideaSlug}.md`), ideaText(t, sha, d.now().toISOString().slice(0, 10)), { flag: 'wx' });
+    } catch { /* already filed for this sha */ }
+  }
+  return t;
+}
 const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
 
 /** Culprit search; a string result is a reason to stop (`flaky...` or a needs-human reason). */
@@ -277,6 +318,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
     }
     const M = git(wt, 'rev-parse', 'HEAD').stdout.trim();
     const gate = d.run('corepack', ['pnpm', 'gate:fast'], wt, env, GATE_TIMEOUT_MS);
+    if (gate.code === 3) return x.fin('needs-human', 'NOT VERIFIED: gate:fast skipped itself (exit 3, no-laptop-gates); the merge was not checked');
     if (gate.code !== 0) return x.fin('fixing', `gate:fast red on the merge: ${lines(`${gate.stdout}\n${gate.stderr}`).slice(-3).join(' | ')}`, { fixerFailedRounds: c.rm.fixerFailedRounds + 1 });
     if (git(d.repo, 'rev-parse', 'refs/heads/main').stdout.trim() !== O) continue; // main moved while gating: rebuild M
     const r = (d.integrate ?? integrateMain)(d, M, T, localDay(d.now(), offNow(d)), c.startMs);

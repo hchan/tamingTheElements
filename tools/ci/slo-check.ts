@@ -42,7 +42,23 @@ function diagnoseExit(repo: string, argv: readonly string[]): number | undefined
   const bin = join(repo, 'node_modules', '.bin', 'tsx');
   if (!existsSync(bin)) return undefined;
   const r = spawnSync(bin, [join(TOOLS_DIR, 'nightly-diagnose.ts')], { cwd: repo, stdio: 'ignore', timeout: 60_000 });
-  return r.status ?? undefined;
+  return r.status ?? 22; // timeout, signal or spawn failure: unknown (22), never ok
+}
+
+/** Nights since origin/main last moved (>= 1); 1 when origin/main is unreadable. */
+function unpushedNights(repo: string, now: Date): number {
+  try {
+    const ct = Number(git(repo, ['log', '-1', '--format=%ct', 'origin/main']));
+    return Number.isFinite(ct) && ct > 0 ? Math.max(1, Math.floor((now.getTime() - ct * 1000) / 86_400_000)) : 1;
+  } catch { return 1; }
+}
+
+/** Newest-first consecutive not-run endings of the full nightly e2e runs. */
+function notRunStreak(runs: ReturnType<typeof foldRuns>): number {
+  const ended = runs.filter((r) => r.kind === 'e2e' && r.lane === 'full' && r.endedAt && r.verdict)
+    .sort((a, b) => Date.parse(b.endedAt ?? '') - Date.parse(a.endedAt ?? ''));
+  const i = ended.findIndex((r) => r.verdict !== 'not-run');
+  return i < 0 ? ended.length : i;
 }
 
 function laneFacts(dir: string): SloFacts['lanes'] {
@@ -52,7 +68,8 @@ function laneFacts(dir: string): SloFacts['lanes'] {
 }
 
 function collectFacts(repo: string, dir: string, common: string, argv: readonly string[], now: Date): SloFacts {
-  const fromRuns = foldRuns(readRuns(dir)).flatMap((r) =>
+  const folded = foldRuns(readRuns(dir));
+  const fromRuns = folded.flatMap((r) =>
     r.kind === 'gate' && r.lane === 'commit' && r.endedAt && r.verdict ? [{ sha: r.sha, endedMs: Date.parse(r.endedAt), verdict: normVerdict(r.verdict) }] : []);
   const fromLedger = ledgerVerdicts(readLedger(ledgerPath(common)));
   const verdicts = [...fromRuns, ...fromLedger];
@@ -62,13 +79,16 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     const h = lockHolder({ root: lockRootFor(common) }, MERGE_LOCK);
     if (h && pidAlive(h.pid)) held = now.getTime() - h.startedAt;
   } catch { /* unreadable lock = free */ }
+  const dx = diagnoseExit(repo, argv);
   return {
     nowMs: now.getTime(),
     localOffsetMin: osOffsetMin(osLocalMinutes(), now),
     mainLog: readMainLog(repo),
     verdicts,
     nightly: ns?.state && ns.startedAt ? { state: ns.state, startedMs: Date.parse(ns.startedAt) } : undefined,
-    diagnoseExit: diagnoseExit(repo, argv),
+    nightlyNotRunStreak: notRunStreak(folded),
+    diagnoseExit: dx,
+    unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
     lanes: laneFacts(dir),
   };

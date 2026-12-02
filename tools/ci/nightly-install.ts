@@ -1,7 +1,7 @@
 /**
  * Install or remove the launchd LaunchAgents of the nightly e2e (submit 23:00; 02:00 collect with retries until 04:30, then the fix and full re-run cycles via nightly-fix.ts collect-and-fix; 09:00 read-only report). Paths (repo, corepack, PATH,
  * HOME) are filled into tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl here, at install time; nothing machine-specific is committed.
- * `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
+ * `pnpm nightly:install --check` is read-only: it names each defined label missing from `launchctl list` (exit 2). `pnpm nightly:install [--dry-run] [--uninstall] [--with-flake] [--with-metrics]`. launchd runs a missed calendar job once on wake.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -46,11 +46,16 @@ export const PC_GATE_TMPL = 'tools/ci/launchd/dev.tte.pc-gate.plist.tmpl';
 export const REDMAIN_JOB: Job = { label: 'dev.tte.redmain-fix-tick', script: 'tools/ci/redmain-fix.ts', subcommand: 'tick', hour: 0, minute: 0 };
 export const REDMAIN_INTERVAL_SEC = 600;
 
+/** Disk guard (disk-guard-90pct.sh) every 30 min. Installed by default; its own template (REPO and HOME only), so it is rendered apart from the nightly jobs. */
+export const DISK_GUARD_JOB: Job = { label: 'dev.tte.disk-guard', script: 'tools/ci/disk-guard-90pct.sh', subcommand: 'run', hour: 0, minute: 0 };
+export const DISK_GUARD_INTERVAL_SEC = 1800;
+export const DISK_GUARD_TMPL = 'tools/ci/launchd/dev.tte.disk-guard.plist.template';
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
-const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -79,11 +84,31 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
   };
 }
 
+/** Every job a plain install (plus the given opt-ins) defines. */
+export function plannedJobs(argv: readonly string[]): Job[] {
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+}
+
+/** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
+export function parseLaunchctlList(out: string): Set<string> {
+  return new Set(out.split('\n').map((l) => l.trim().split(/\s+/)[2]).filter((l): l is string => !!l && l !== 'Label'));
+}
+
+/** Read-only: names each defined label that is not loaded. Exit 2 if any is missing, else 0. Never loads or unloads. */
+export function checkLoaded(labels: readonly string[], list: () => string, out: (s: string) => void): number {
+  const loaded = parseLaunchctlList(list());
+  const missing = labels.filter((l) => !loaded.has(l));
+  for (const l of missing) out(`not loaded: ${l}\n`);
+  out(missing.length ? `${String(missing.length)} of ${String(labels.length)} defined jobs not loaded (run pnpm nightly:install)\n` : `all ${String(labels.length)} defined jobs loaded\n`);
+  return missing.length ? 2 : 0;
+}
+
 function sh(cmd: string): string {
   return spawnSync('/bin/sh', ['-c', cmd], { encoding: 'utf8' }).stdout.trim();
 }
 
 export function main(argv: readonly string[]): number {
+  if (argv.includes('--check')) return checkLoaded(plannedJobs(argv).map((j) => j.label), () => spawnSync('launchctl', ['list'], { encoding: 'utf8' }).stdout, (t) => process.stdout.write(t));
   const uninstall = argv.includes('--uninstall');
   const dry = argv.includes('--dry-run');
   const repo = resolve(import.meta.dirname, '../..');
@@ -99,7 +124,8 @@ export function main(argv: readonly string[]): number {
   }
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
-  const jobs = [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  const diskTmpl = readFileSync(join(repo, DISK_GUARD_TMPL), 'utf8');
+  const jobs = plannedJobs(argv);
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
     const target = `gui/${uid}/${job.label}`;
@@ -111,7 +137,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(job === PC_GATE_JOB || job === REDMAIN_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(job === DISK_GUARD_JOB ? diskTmpl : job === PC_GATE_JOB || job === REDMAIN_JOB ? pcGateTmpl : job === METRICS_JOB || job === WATCH_JOB ? metricsTmpl : tmpl, varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;

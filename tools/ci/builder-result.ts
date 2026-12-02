@@ -12,7 +12,7 @@ import type { E2eResult } from './e2e-result';
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
-export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'fallback', 'skipped'] as const;
+export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;
 export const FALLBACK_LABEL = 'NOT a full gate:commit (fallback)';
 
 export const SKIP_REASON_MAX = 200;

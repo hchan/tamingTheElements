@@ -3,7 +3,7 @@ import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEDGER_FILE, readLedger, recordMacRun } from '../../tools/ci/pc-run-ledger';
-import { greensFrom, missedSlots, newestGreen, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
+import { greensFrom, missedSlots, newestGreen, localStamp, osOffsetMin, submittedAtFromRunId, tableText } from '../../tools/ci/pc-greens';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 const sha = (i: number): string => i.toString(16).padStart(40, '0');
@@ -69,6 +69,23 @@ describe('pc:greens', () => {
     expect(txt).toContain('machine');
     expect(txt).toMatch(/\bPC\b/);
     expect(txt).toContain('Merge x');
+  });
+});
+
+describe('pc:greens completed column zone', () => {
+  it('prints OS-local completion time (Node + offset) consistent with newestAgeH', () => {
+    const fin = new Date('2026-12-01T10:47:00.000Z'); // 16:47 on a clock whose offset is 0 from Node
+    const now = new Date(fin.getTime() + 6 * 60_000); // 0.1 h later
+    const rep = greensFrom([row(1, fin)], [], now);
+    expect(rep.newestAgeH).toBe(0.1);
+    const g = rep.greens[0];
+    const nodeLocal = localStamp(g?.finishedAt ?? '');
+    // OS clock 1 h ahead of Node (the 2026-12-01 Vancouver case): column must read 1 h later than Node's
+    const osLocal = localStamp(g?.finishedAt ?? '', 60);
+    expect(Date.parse(osLocal.replace(' ', 'T') + ':00') - Date.parse(nodeLocal.replace(' ', 'T') + ':00')).toBe(3_600_000);
+    expect(tableText(rep, false, 60)).toContain(osLocal);
+    expect(tableText(rep, false, 60)).not.toContain(`${nodeLocal}  `);
+    expect(tableText(rep, false, 60)).toContain('newest green age: 0.1 h');
   });
 });
 
