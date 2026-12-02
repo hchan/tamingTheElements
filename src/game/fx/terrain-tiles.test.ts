@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_KINDS, DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
+import { DECOR_KINDS, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -144,5 +144,50 @@ describe('decoration variety', () => {
 
   it('is pinned: a fixed seed gives a fixed grid (same on every engine)', () => {
     expect(decorGrid(2, 3, 20, 10).map((v) => (v < 0 ? '.' : String(v))).join('')).toMatchInlineSnapshot(`".................................0......4.1................................0................................................0................................1.4......0................................."`);
+  });
+});
+
+describe('paintDecorAtlas', () => {
+  const TILE = 32;
+  type Cell = { ops: string[]; paints: number };
+  /** Records every drawing call with the atlas cell it landed in (each cell starts with a clip rect). */
+  function record(): { cells: Map<number, Cell>; ctx: CanvasRenderingContext2D } {
+    const cells = new Map<number, Cell>();
+    let key = -1;
+    const state: Record<string, unknown> = {};
+    const ctx = new Proxy(state, {
+      get: (t, name: string) => {
+        if (name in t) return t[name];
+        return (...a: number[]) => {
+          if (name === 'rect') {
+            key = ((a[1] ?? 0) / TILE) * 100 + (a[0] ?? 0) / TILE;
+            cells.set(key, { ops: [], paints: 0 });
+          } else if (name !== 'save' && name !== 'restore' && name !== 'clip') {
+            const c = cells.get(key);
+            if (!c) return; // the clip's own beginPath, before its rect
+            c.ops.push(`${name}:${a.map((v) => v.toFixed(2)).join(',')}:${String(t.fillStyle)}:${String(t.strokeStyle)}`);
+            if (name === 'fill' || name === 'stroke') c.paints++;
+          }
+        };
+      },
+      set: (t, name: string, v) => ((t[name] = v), true),
+    }) as unknown as CanvasRenderingContext2D;
+    return { cells, ctx };
+  }
+
+  it('draws a textured prop (several shapes) in every one of the 4 x DECOR_KINDS cells, each different', () => {
+    const { cells, ctx } = record();
+    paintDecorAtlas(ctx, TILE);
+    expect(cells.size).toBe(4 * DECOR_KINDS);
+    for (const c of cells.values()) expect(c.paints).toBeGreaterThanOrEqual(4);
+    expect(new Set([...cells.values()].map((c) => c.ops.join('|'))).size).toBe(4 * DECOR_KINDS);
+  });
+
+  it('is deterministic', () => {
+    const a = record();
+    const b = record();
+    paintDecorAtlas(a.ctx, TILE);
+    paintDecorAtlas(b.ctx, TILE);
+    expect([...a.cells.entries()]).toEqual([...b.cells.entries()]);
   });
 });
