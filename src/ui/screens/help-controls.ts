@@ -1,3 +1,4 @@
+import { getPadOverrides, padButtonFor, padButtonLabel, type PadOverrides } from '../../game/platform/input/pad-bindings';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
 interface ControlRow {
@@ -59,22 +60,50 @@ export function player1Rows(b: Bindings): readonly ControlRow[] {
   return [{ action: 'Move (up, left, down, right)', keys: move }, ...rows];
 }
 
-export const GAMEPAD_ROWS: readonly ControlRow[] = [
-  { action: 'Move', keys: 'Left stick or d-pad' },
-  { action: 'Attack', keys: 'A' },
-  { action: 'Second attack', keys: 'B' },
-  { action: 'Dash', keys: 'Right bumper' },
-  { action: 'Guard (hold)', keys: 'Left trigger' },
-  { action: 'Weather', keys: 'X' },
-  { action: 'Charge', keys: 'Press the right stick' },
-  { action: 'Super', keys: 'Right trigger' },
-  { action: 'Trap', keys: 'Y' },
-  { action: 'Element', keys: 'Press the left stick' },
-  { action: 'Cleanse', keys: 'Back' },
-  { action: 'Tag', keys: 'Left bumper' },
-  { action: 'Run Away / Run Towards', keys: 'Home (the guide button)' },
-  { action: 'Pause', keys: 'Start' },
+/** Player-facing words for a standard-mapping button (the Settings names are short codes such as LB or L3). */
+const PAD_WORDS: Readonly<Record<number, string>> = {
+  4: 'Left bumper',
+  5: 'Right bumper',
+  6: 'Left trigger',
+  7: 'Right trigger',
+  8: 'Back',
+  10: 'Press the left stick',
+  11: 'Press the right stick',
+  16: 'Home (the guide button)',
+};
+const padWords = (i: number): string => PAD_WORDS[i] ?? padButtonLabel(i);
+
+/** Help action to the Settings pad row that drives it (Snag shares its button with Trap, Tag 2 with Dash, as in Settings). */
+const PAD_HELP_ROWS: readonly (readonly [string, string])[] = [
+  ['Attack', 'primary'],
+  ['Second attack', 'secondary'],
+  ['Snag (some heroes)', 'capture'],
+  ['Dash', 'swap2'],
+  ['Guard (hold)', 'swap3'],
+  ['Weather', 'weather'],
+  ['Charge', 'charge'],
+  ['Super', 'swap4'],
+  ['Trap', 'capture'],
+  ['Element', 'elemental'],
+  ['Cleanse', 'cleanse'],
+  ['Tag', 'swap1'],
+  ['Tag 2', 'swap2'],
+  ['Run Away / Run Towards', 'run'],
+  ['Pause', 'pause'],
 ];
+
+/** The gamepad controls, read from the live pad overrides so rebinds in Settings show. */
+export function gamepadRows(o: PadOverrides = getPadOverrides()): readonly ControlRow[] {
+  const dirs = ['up', 'down', 'left', 'right'].map((id) => padButtonFor(o, id));
+  const moved = dirs.some((b, i) => b !== 12 + i);
+  const move = moved ? `Left stick or ${dirs.map(padButtonLabel).join(', ')}` : 'Left stick or d-pad';
+  return [
+    { action: 'Move', keys: move },
+    ...PAD_HELP_ROWS.map(([action, id]) => ({ action, keys: padWords(padButtonFor(o, id)) })),
+  ];
+}
+
+export const GAMEPAD_ROWS: readonly ControlRow[] = gamepadRows({});
 
 export const SYSTEM_ROWS: readonly ControlRow[] = [
   { action: 'Pause', keys: 'Shift-P' },
@@ -87,7 +116,7 @@ export function controlSections(b: Bindings): readonly ControlSection[] {
   return [
     { title: 'Keyboard, Player 1', rows: player1Rows(b) },
     { title: 'Keyboard, Player 2 (two players on one keyboard)', rows: P2_KEYS },
-    { title: 'Gamepad', rows: GAMEPAD_ROWS },
+    { title: 'Gamepad', rows: gamepadRows() },
     { title: 'Anywhere', rows: SYSTEM_ROWS },
   ];
 }
