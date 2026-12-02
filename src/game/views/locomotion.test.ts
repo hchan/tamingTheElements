@@ -238,6 +238,19 @@ describe('backward gait per hero', () => {
   }
 });
 
+describe('backward gait roster coverage', () => {
+  /** Sprite ids come from the roster (core CHARACTERS), never from BACK_GAIT; only the training dummy is exempt (no transform by design). */
+  const NO_GAIT_EXEMPT = new Set(['dummyTarget']);
+  it('every roster sprite has a BACK_GAIT entry (the dummy is exempt)', async () => {
+    const { CHARACTERS } = await import('@core/index');
+    const { BACK_GAIT } = await import('./locomotion');
+    const sprites = CHARACTERS.map((c) => c.sprite).filter((s) => !NO_GAIT_EXEMPT.has(s));
+    expect(sprites.length).toBeGreaterThanOrEqual(25);
+    const missing = sprites.filter((s) => !Object.hasOwn(BACK_GAIT, s));
+    expect(missing).toEqual([]);
+  });
+});
+
 describe('foot-slide check', () => {
   it('has no gait whose cycle steps much faster or slower than the ground covered', async () => {
     const { BACK_GAIT, gaitSlideRatio, SLIDE_RATIO_MAX, SLIDE_RATIO_MIN } = await import('./locomotion');
