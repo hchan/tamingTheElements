@@ -176,7 +176,7 @@ describe('runPc against the fake ssh', () => {
       remote.ssh = wrap;
       const waits: (number | undefined)[] = [];
       const d = busyDeps(waits);
-      d.render = ((r) => (waits.push(0), deps(`${okBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4,"sha":"0000000abcdef","shaReason":""}' > out/status.json`).render(r)));
+      d.render = ((r) => (waits.push(0), deps(`${okBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4,"sha":"abcdef0123456789","shaReason":""}' > out/status.json`).render(r)));
       d.follow = { caffeinate: false, backoffMs: 20, budgetMs: 0 };
       const io = fakeIo([UP], [0]);
       const err = sink();
@@ -185,7 +185,8 @@ describe('runPc against the fake ssh', () => {
       expect(waits).toHaveLength(1);
       expect(io.noted).toEqual([255, 0]);
       expect(io.macRuns).toEqual([]);
-      // Submission lines only: the reattach also prints a sha-mismatch WARNING naming the job (requested sha is a placeholder there).
+      // Submission lines only.
+      expect(err.text()).not.toMatch(/sha mismatch/);
       const ids = [...err.text().matchAll(/^PC job (\S+) /gm)].map((m) => m[1]);
       expect(ids).toHaveLength(1);
       expect(readdirIds(root)).toEqual(ids);
