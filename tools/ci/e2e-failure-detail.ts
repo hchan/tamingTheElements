@@ -88,12 +88,37 @@ export interface DiedInput {
   readonly scrub: (s: string) => string;
 }
 
+/** PC job-script RAM sampler threshold (tools/ci/pc-job.ts: kills the job when MemAvailable stays under it twice, exit 93). */
+export const PC_SAMPLER_RAM_MB = 1024;
+/** PC watchdog RAM floor (tools/gpu-queue/ctl.py RAM_FLOOR_MB). */
+export const PC_RAM_FLOOR_MB = 4096;
+
+/**
+ * Pure: names who ended a PC job from its last line `job end rc=<rc> after <s>s MemAvailable=<mb>MB` (written by job.sh's finish()).
+ * The PC's MemAvailable is the one in that line; the "free RAM" of the died block is the Mac's own, never the PC's.
+ */
+export function namedKill(logText: string): string | undefined {
+  const all = [...logText.matchAll(/job end rc=(\d+) after (\d+)s MemAvailable=(\d+)MB/g)];
+  const m = all[all.length - 1];
+  if (!m) return undefined;
+  const rc = Number(m[1]);
+  const secs = m[2] ?? '0';
+  const mem = Number(m[3]);
+  if (rc === 93) return `killed: ram sampler, PC MemAvailable under ${String(PC_SAMPLER_RAM_MB)} MB twice, after ${secs}s`;
+  if (rc === 124) return `killed: wall-clock cap (timeout(1) hardSec) after ${secs}s`;
+  if (rc !== 143) return undefined;
+  if (mem < PC_RAM_FLOOR_MB) return `killed: SIGTERM after ${secs}s with ram floor ${String(mem)}MB<${String(PC_RAM_FLOOR_MB)}MB on the PC`;
+  return `killed: SIGTERM from outside the job after ${secs}s, PC MemAvailable ${String(mem)} MB (not the RAM sampler, which exits 93, and not the wall-clock cap, which exits 124): a cancel, pueue stop or WSL restart`;
+}
+
 /** Pure: the "died before report" cause lines: headline, exit hint, free RAM and disk, then the last 20 redacted log lines. */
 export function diedBeforeReport(i: DiedInput): string[] {
   const num = (v: number | undefined, unit: string): string => (v === undefined ? 'unknown' : `${String(Math.round(v))} ${unit}`);
   const tail = i.logText.split('\n').map((l) => l.trimEnd()).filter(Boolean).slice(-DIED_LOG_LINES).map((l) => i.scrub(l));
+  const killed = namedKill(i.logText);
   return [
     'died before report: no Playwright JSON report was written',
+    ...(killed ? [`  ${i.scrub(killed)}`] : []),
     `  exit: ${exitHint(i.exit)}`,
     `  free RAM: ${num(i.freeRamMb, 'MB')}, free disk: ${num(i.freeDiskGb, 'GB')}`,
     tail.length > 0 ? `  last ${String(tail.length)} log lines:` : '  log: empty',

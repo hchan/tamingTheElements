@@ -265,7 +265,7 @@ def reconcile(st=None, metas=None):
             if m["state"] == "cancelling":
                 m["state"] = "cancelled"
             else:
-                m.update(state="lost", reason="task ended without a result")
+                m.update(state="lost", reason=m.get("reason") or "task ended without a result")
             write_meta(m)
     return st
 
@@ -916,6 +916,13 @@ def cmd_run_raw(args):
     kill_at = []
 
     def on_term(*_):
+        cur = read_meta(mid) or m
+        if cur["state"] not in ("cancelling", "cancelled") and not cur.get("reason"):
+            avail = mem_info()["avail_kb"]
+            ram = f"{avail // 1024} MB" if avail is not None else "unknown"
+            cur.update(reason=f"killed: SIGTERM to run-raw after {int(time.time() - m['started'])}s, no cancel requested "
+                              f"(pueue kill/stop or WSL restart); free RAM {ram}, floor {RAM_FLOOR_MB} MB")
+            write_meta(cur)
         kill_session(sid, signal.SIGTERM)
         if not kill_at:
             kill_at.append(time.time() + float(os.environ.get("TTE_JOBS_RAW_GRACE", "20")))
@@ -943,7 +950,7 @@ def cmd_run_raw(args):
     elif rc == 0:
         m["state"] = "done"
     else:
-        m.update(state="failed", reason=f"job rc {rc}")
+        m.update(state="failed", reason=m.get("reason") or f"job rc {rc}")
     write_meta(m)
     return rc
 
