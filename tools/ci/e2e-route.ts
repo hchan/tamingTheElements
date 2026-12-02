@@ -13,7 +13,7 @@
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
  * --pc-status --pc-fallback <p> --pc-only. PC only is the default (owner 2026-12-01; `--pc-only` or TTE_E2E_PC_ONLY=1 say it explicitly; only TTE_ALLOW_MAC_E2E=1 lifts it): never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
- * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 124 hard timeout, 255 ssh given up. Last line on stderr (remote
+ * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 99 a green PC run tested another sha than the worktree HEAD (not proof), 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane, sha <7>, <local ISO time>) -> exit N` or `e2e ran on: Mac (fallback: <reason>, sha <7>, <time>) -> exit N`;
  * a WARN line precedes it when the tested sha is not the worktree HEAD (unless the tree is the same).
  * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
@@ -57,6 +57,8 @@ export interface RunInfo {
   lane: string;
   /** 'requested X, ran Y' from the PC job, when the shas differed. */
   shaMismatch?: string | undefined;
+  /** The job tested a sha that is neither the worktree HEAD nor its tree (or the job reported another sha than requested): a green exit becomes 99. */
+  badSha?: boolean;
 }
 export const RESULT_FILE = '.scratch/e2e-result.json';
 
@@ -115,12 +117,16 @@ const git1 = (cwd: string, ...a: string[]): string | undefined => {
 const headOf = (cwd: string): string | undefined => git1(cwd, 'rev-parse', 'HEAD');
 
 /** Prints the WARN when the tested sha is not the worktree HEAD (a snapshot of the same tree is fine). */
-function warnHead(d: Deps, cwd: string, ran: string | undefined): void {
+function warnHead(d: Deps, cwd: string, ran: string | undefined): boolean {
   const head = headOf(cwd);
   const treeRan = ran ? (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd) : undefined;
   const w = headWarn(ran, head, treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}'));
   if (w) d.err.write(`${w}\n`);
+  return w !== undefined;
 }
+
+/** A green PC run that tested another sha than the worktree HEAD is exit 99 (RUN_SHA_MISMATCH), never a pass (idea remote-e2e-tests-worktree-head). Non-zero codes stay. */
+const shaGate = (code: number, bad: boolean | undefined): number => (code === 0 && bad ? RUN_SHA_MISMATCH : code);
 
 /** Everything the decide loop touches outside the PC transport; tests replace it. */
 export interface Io {
@@ -178,7 +184,10 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     code = e instanceof PcError ? e.code : 2;
   }
   if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
-  if (note.id) warnHead(d, cwd, note.ran);
+  if (note.id && info) {
+    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch;
+    code = shaGate(code, info.badSha);
+  }
   d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
@@ -294,13 +303,14 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.machine = 'pc';
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
-    warnHead(d, cwd, note.ran);
+    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch;
     ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
     fresh = true;
   }
+  code = shaGate(code, info.badSha);
   d.err.write(`e2e ran on: ${ranOn} -> exit ${String(code)}\n`);
   return code;
 }
