@@ -57,9 +57,10 @@ describe('secondChancePick (pick chain of pushLastGreen)', () => {
     expect(p.rule).toBeUndefined();
   });
 
-  it('last-green: a clean run already contained in origin/main still goes on (it ends in the behind blocker later)', () => {
+  it('stale: a clean run already contained in origin/main is no target (no fresh target)', () => {
     const p = secondChancePick([st(G, 'pass'), st(T, 'red', RED)], T, gitOf([`${G}>origin/main`]));
-    expect(p.kind).toBe('last-green');
+    expect(p.kind).toBe('stale');
+    expect(p.staleBehind).toBe(true);
     expect(p.sha).toBe(G);
   });
 

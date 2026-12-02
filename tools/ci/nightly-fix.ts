@@ -27,7 +27,7 @@ import { acquireLock, fixStatusProblem, FIX_WT, lockPath, MERGE_WT, readFixStatu
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
-import { pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
+import { pendingBlocker, pushCleanNight, pushLastGreen, pushRoute, readPushStatus, recordEarlyExit } from './nightly-push';
 import { appendStages, collectResult, precheckResult, pushResult, stageLine } from './nightly-stage';
 import { pendingStatus, stillRunningStatus } from './nightly-status';
 import { redact } from './redact';
@@ -171,7 +171,7 @@ export function main(argv: readonly string[], d: FixDeps): number {
       const fx = readFixStatus(d.statusDir);
       if (st && pushRoute({ st, usable: false, fx }) === 'second-chance') pushLastGreen(d, st.sha, start.getTime());
       const fxNow = fx && fx.finishedAt >= notBefore ? fx : undefined; // a fix status from an earlier night says nothing about tonight
-      if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
+      if (!(fxNow?.pushed || fxNow?.pushedSha)) recordEarlyExit(d, st?.sha ?? '', pendingBlocker(st) ?? fxNow?.blockers[0] ?? `fix loop ended ${fxNow?.state ?? 'without a status'} and no clean run could be pushed`, notBefore);
       recordPrecheckBlockers(d, st?.sha ?? '', pre, notBefore);
       return rc;
     } catch (e) {
