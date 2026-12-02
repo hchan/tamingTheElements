@@ -12,6 +12,7 @@
  * `--next`: slug of the first ready.md entry that is not done and not blocked (exit 0); else `candidate <slug> [sim|art|epic|small]` lines for launchable brainstorm ideas (done, ghost and sim-blocked ones skipped) (exit 0); else `none` (exit 1). `--report`: last-24 h pool log summary (see pool-check-next.ts).
  * Pre-launch check for an agent-pool brief. Opt-in: without `.claude/agent-pool.on` (cwd or main checkout) it is a no-op, exit 0.
  * Exit codes: 0 launchable, 10 already done (ideas/done file, Merge commit for the slug, a probe symbol found by git log -S, or with --claim/--next an idea file saying done or whose H1 title equals a commit subject on main),
+ * 23 `--claim --files <glob,...>` overlaps another live claim's files/globs (holder named; claims without --files never overlap),
  * 11 a shared file is claimed by another slug, 12 the single `sim` claim is held (src/core, goldens, baselines, or `--sim yes`),
  * 13 `--claim` with no ideas/{brainstorm,in-progress}/<slug>.md on main or in the claiming worktree (ghost claim), 14 `--claim` of an idea whose Sim-blocked section says yes
  * (or a sim brief) while the sim hold is on, 20 the idea's `blocked-by` names an idea not yet done on main (pool-check-deps.ts), 19 `--claim` refused by launch pacing (another builder's claim under 5 min old, or two other claims already in the last 10 min; at load1 under 20: 30 s and 5 claims; see pacingVerdict), 16 `--sim no --claim` whose `--files` are under src/core, goldens, baselines or sim fixtures, 2 usage. `--claim` records claims (<git common dir>/tte-locks/claims/<name>.json); merge:queue releases them; claims older
@@ -54,6 +55,8 @@ export const EXIT_SIM_BLOCKED = 14;
 export const EXIT_SIM_NO_LIE = 16;
 /** `--claim` on an owner/soak/verify-only gated idea (not done: it waits for something). */
 export const EXIT_GATED = 17;
+/** `--claim --files` whose globs overlap another live claim's recorded `--files` (names the holder; 20-22 are taken). */
+export const EXIT_FILES_OVERLAP = 23;
 export const CLAIM_STALE_MS = 6 * 3600_000;
 /** Wall-clock limit for the single sim claim; past it coord:show flags the claim and exit 12 says so. */
 export const SIM_CLAIM_MAX_MS = 2 * 3600_000;
@@ -112,14 +115,28 @@ export function lockVerdict(b: Brief, claims: ReadonlyMap<string, Claim>, now?: 
 const briefsDir = (root: string): string => join(root, 'briefs');
 const normFile = (f: string): string => f.replace(/^\.\//, '');
 
-/** Pure: warning lines for other live briefs sharing any listed file (not only shared files) with `b`. Never refuses. */
-export function overlapWarnings(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
-  const mine = new Set(b.files.map(normFile));
+const hasGlob = (f: string): boolean => /[*?]/.test(f);
+const globRe = (g: string): RegExp => new RegExp(`^${g.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/?/g, '@@GS@@').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]').replace(/@@GS@@/g, '(?:.*/)?')}$`);
+const literalPrefix = (g: string): string => g.slice(0, g.search(/[*?]/));
+/** Pure: do two file paths or globs (`*`, `**`, `?`) cover a common path? Glob pairs are compared by literal prefix (conservative). */
+export function filesOverlap(a: string, b: string): boolean {
+  const x = normFile(a);
+  const y = normFile(b);
+  if (x === y) return true;
+  if (!hasGlob(x) && !hasGlob(y)) return false;
+  if (hasGlob(x) && globRe(x).test(y)) return true;
+  if (hasGlob(y) && globRe(y).test(x)) return true;
+  if (hasGlob(x) && hasGlob(y)) { const px = literalPrefix(x); const py = literalPrefix(y); return px.startsWith(py) || py.startsWith(px); }
+  return false;
+}
+
+/** Pure: one line per other live claim whose recorded files/globs overlap `b.files` (exit 23); empty without --files. */
+export function overlapHolders(b: Brief, others: readonly { slug: string; files: readonly string[]; since: number }[], now: number): string[] {
   const out: string[] = [];
   for (const o of others) {
     if (o.slug === b.slug || now - o.since > CLAIM_STALE_MS) continue;
-    const hit = o.files.map(normFile).filter((f) => mine.has(f));
-    if (hit.length) out.push(`warning: files overlap with running claim ${o.slug}: ${hit.join(', ')}`);
+    const hit = b.files.filter((f) => o.files.some((g) => filesOverlap(f, g)));
+    if (hit.length) out.push(`files overlap with running claim ${o.slug}: ${hit.map(normFile).join(', ')}`);
   }
   return out;
 }
@@ -580,8 +597,9 @@ function main(seams: PoolCheckSeams = {}): number {
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
     const held = lock.code === 0 && p.claim && heldByWorktree(p.brief.slug, readClaims(root, Date.now()), process.cwd());
     if (held) return { code: 0, busy: 'already held by you' };
+    const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
+    if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
-    if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
     if (v.code === 0 && p.claim) {
       seams.beforeClaimWrite?.();
       writeClaims(root, p.brief, process.cwd(), Date.now());
