@@ -34,11 +34,9 @@ test('lobbyDemo shows the share code only for my own private game', async ({ pag
   // The code line is left-aligned like the status line and Cancel button, not centred. The <p> is a full-width block, so measure
   // where its text starts (a Range over the contents), not the box edge.
   const textLeft = (sel: string): Promise<number> =>
-    page.locator(sel).evaluate((el) => {
-      const r = document.createRange();
-      r.selectNodeContents(el);
-      return r.getBoundingClientRect().left;
-    });
+    page.evaluate<number>(
+      `(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector(${JSON.stringify(sel)})); return r.getBoundingClientRect().left; })()`,
+    );
   const codeLeft = await textLeft('#lobbyCode');
   const cancelBox = await page.locator('#lobbyCancel').boundingBox();
   if (!cancelBox) throw new Error('no box for #lobbyCancel');
