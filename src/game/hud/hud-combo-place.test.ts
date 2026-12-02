@@ -4,6 +4,7 @@ import { HudCombo, type HudComboDeps } from './hud-combo';
 import type { ArcadeHudModel, ComboShown } from './arcade-hud';
 import type { HudFlags } from './hud-ctx';
 import { HUD_WIDTH } from './bars';
+import { CHIP_RECTS_KEY, COMBO_RECTS_KEY } from './arcade-hud';
 
 /** Left margin of the combo counters in HUD px (the module's COMBO_MARGIN). */
 const MARGIN = 24;
@@ -24,7 +25,7 @@ function fakeText(): Record<string, unknown> & { x: number; y: number; alpha: nu
     setScale(s: number) { t.scaleX = s; return t; },
     setAlpha(a: number) { t.alpha = a; return t; },
     setVisible(v: boolean) { t.visible = v; return t; },
-    destroy() { /* no-op */ },
+    destroy: vi.fn(),
   };
   return t;
 }
@@ -176,5 +177,67 @@ describe('HudCombo.placeComboText (anchored mode)', () => {
     expect(t?.originX).toBe(0);
     expect(t?.x).toBe(MARGIN);
     expect(t?.alpha).toBeGreaterThan(0.9);
+  });
+});
+
+describe('HudCombo anchored follow, ceiling, published rects and cleanup', () => {
+  const from = { x: 0, y: 0, w: 1280, h: 720 };
+  const none = combo({ hits: 0, damage: 0 });
+  const place = (hud: HudCombo, c0: ReturnType<typeof combo>, c1: ReturnType<typeof combo> = none): void => { hud.placeAll(model(c0, c1), from, FRAME, undefined, 1, false); };
+
+  it('follows its anchor and stays inside the screen at both edges', () => {
+    const at = (ax: number): { x: number; w: number } => {
+      const { scene } = fakeScene();
+      const hud = new HudCombo(scene, flags, deps());
+      place(hud, combo({ anchored: true, ax, ay: 400 }));
+      return { x: hud.texts[0]?.x ?? NaN, w: hud.texts[0]?.displayWidth ?? 0 };
+    };
+    expect(at(900).x).toBeGreaterThan(at(300).x);
+    const left = at(2);
+    const right = at(1278);
+    expect(left.x - left.w / 2).toBeGreaterThanOrEqual(0);
+    expect(right.x + right.w / 2).toBeLessThanOrEqual(1280);
+  });
+
+  it('publishes one origin-corrected rect per visible counter and truncates when they hide', () => {
+    const { scene } = fakeScene();
+    const hud = new HudCombo(scene, flags, deps());
+    place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
+    hud.publishRects();
+    const t = hud.texts[0];
+    const rects = scene.registry.get(COMBO_RECTS_KEY) as { x: number; y: number; w: number; h: number }[];
+    expect(rects).toEqual([{ x: (t?.x ?? 0) - 30, y: (t?.y ?? 0) - 40, w: 60, h: 40 }]);
+    place(hud, none);
+    hud.publishRects();
+    expect(scene.registry.get(COMBO_RECTS_KEY)).toHaveLength(0);
+  });
+
+  it('keeps an anchored counter off a status chip published to the ceiling', () => {
+    const run = (chip: boolean): { y: number; h: number } => {
+      const { scene } = fakeScene();
+      if (chip) scene.registry.set(CHIP_RECTS_KEY, [[{ x: 0, y: 0, w: 1280, h: 330 }]]);
+      const hud = new HudCombo(scene, flags, deps());
+      hud.buildCeil();
+      place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
+      return { y: hud.texts[0]?.y ?? NaN, h: hud.texts[0]?.displayHeight ?? 0 };
+    };
+    const free = run(false);
+    const capped = run(true);
+    expect(free.y - free.h).toBeLessThan(330);
+    expect(capped.y - capped.h).toBeGreaterThanOrEqual(330);
+  });
+
+  it('destroy destroys both texts, removes the published rects and forgets the placement', () => {
+    const { scene, made } = fakeScene();
+    const hud = new HudCombo(scene, flags, deps());
+    place(hud, combo({ anchored: true, ax: 640, ay: 400 }), combo());
+    hud.publishRects();
+    expect(made).toHaveLength(2);
+    hud.destroy();
+    for (const t of made) expect(t.destroy).toHaveBeenCalledTimes(1);
+    expect(hud.texts).toEqual([]);
+    expect(scene.registry.get(COMBO_RECTS_KEY)).toBeUndefined();
+    place(hud, combo({ anchored: true, ax: 640, ay: 400 }));
+    expect(made).toHaveLength(3);
   });
 });
