@@ -143,9 +143,9 @@ export class Arena extends Phaser.Scene {
     this.ended = false;
   }
 
-  /** One reduced-motion decision (Settings toggle, else the OS query) for every scene wipe and stage fade. */
+  /** One reduced-motion decision (the resolved pref: Settings choice, else the OS) for every scene wipe and stage fade. */
   private wipeIsReduced(): boolean {
-    return wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    return wipeReduced(getPrefs().reduceMotion);
   }
 
   create(): void {

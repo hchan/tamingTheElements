@@ -15,4 +15,9 @@ describe('scene wipe reduced-motion rule', () => {
       /private wipeIsReduced\(\): boolean \{\s*return wipeReduced\(/.test(src);
     expect(direct || viaHelper).toBe(true);
   });
+  it('no scene or the tutorial ORs the OS media query into reduced motion (explicit off must win)', () => {
+    for (const f of ['src/game/app/tutorial.ts', 'src/game/scenes/Arena.ts', 'src/game/scenes/Cinematic.ts']) {
+      expect(readFileSync(f, 'utf8'), f).not.toContain('prefers-reduced-motion');
+    }
+  });
 });

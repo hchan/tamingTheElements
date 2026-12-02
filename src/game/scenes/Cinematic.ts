@@ -48,7 +48,7 @@ export class Cinematic extends Phaser.Scene {
 
   create(): void {
     fitScene(this);
-    playSceneWipe(this.cameras.main, wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches));
+    playSceneWipe(this.cameras.main, wipeReduced(getPrefs().reduceMotion));
     const width = LOGICAL_WIDTH;
     const height = LOGICAL_HEIGHT;
     this.header = this.add.text(width / 2, 80, '', crisp(this, { ...TEXT_STYLE, fontSize: '56px' })).setOrigin(0.5).setDepth(10);
