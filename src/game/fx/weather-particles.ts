@@ -138,6 +138,21 @@ export function emittersFrozen(stalledMs: number, tickMs: number): boolean {
   return stalledMs >= tickMs - 1;
 }
 
+/** The part of the playfield the camera shows, in world px: where it starts and how wide it is. */
+export interface CameraWindow { readonly scrollX: number; readonly viewW: number }
+
+/**
+ * Spawn band of `l` along x in world px. A layer's `x` fractions span the visible window, not the whole playfield, so on the
+ * narrow-view pan camera (view much narrower than the world) the particles stay on screen and follow the camera scroll
+ * instead of thinning out across the full world width. With no window, or one as wide as the playfield, it is the old
+ * `fraction * playfieldW` band. The window is clamped into the playfield.
+ */
+export function spawnBandX(l: WeatherLayer, playfieldW: number, cam?: CameraWindow): Range {
+  const viewW = cam ? Math.min(Math.max(cam.viewW, 1), playfieldW) : playfieldW;
+  const scrollX = cam ? Math.min(Math.max(cam.scrollX, 0), playfieldW - viewW) : 0;
+  return { min: scrollX + l.x.min * viewW, max: scrollX + l.x.max * viewW };
+}
+
 /** Cheap deterministic hash noise in 0..1 from integer coordinates and a seed (texture grain only). */
 export function hash2(x: number, y: number, seed: number): number {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263) + Math.imul(seed | 0, 2147483647)) | 0;

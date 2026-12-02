@@ -80,6 +80,7 @@ function fakeScene(): { scene: Phaser.Scene; events: Emitter; made: Fake[] } {
     events,
     registry: { get: (k: string) => reg.get(k), set: (k: string, v: unknown) => void reg.set(k, v) },
     scale: { width: 1280, displaySize: { width: 1280 } },
+    cameras: { main: { worldView: { x: 0, width: 1280 } } },
     sys: { isActive: () => true },
     textures: { exists: () => true },
     // Particle emitters are not counted with the Graphics and Texts (see weather-particles.test.ts for their rules).

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, emittersFrozen, hash2, hazeFilterStrength, kindBudget, steadyCount, texturePixels } from './weather-particles';
+import { LAYERS, TEX_SIZE, WEATHER_TEXTURES, activeLayers, emitterFade, emittersFrozen, hash2, hazeFilterStrength, kindBudget, spawnBandX, steadyCount, texturePixels, type WeatherLayer } from './weather-particles';
 
 const sat = (c: number): number => {
   const r = (c >> 16) & 255;
@@ -100,5 +100,26 @@ describe('hazeFilterStrength', () => {
   });
   it('is a small positive strength for every kind with layers', () => {
     LAYERS.forEach((l, k) => { if (k > 0 && l.length > 0) expect(hazeFilterStrength(k, false)).toBeGreaterThan(0); });
+  });
+});
+
+describe('weather spawn band on the pan camera', () => {
+  const l = LAYERS.flat().find((x) => x.id === 'ash') as WeatherLayer; // x -0.05..1.05
+  it('is the old full-width band with no camera window or a full-width one', () => {
+    expect(spawnBandX(l, 1920)).toEqual({ min: -0.05 * 1920, max: 1.05 * 1920 });
+    expect(spawnBandX(l, 1920, { scrollX: 0, viewW: 1920 })).toEqual(spawnBandX(l, 1920));
+  });
+
+  it('follows the camera scroll on a narrow view', () => {
+    const b = spawnBandX(l, 1920, { scrollX: 700, viewW: 640 });
+    expect(b.min).toBeCloseTo(700 - 0.05 * 640);
+    expect(b.max).toBeCloseTo(700 + 1.05 * 640);
+    expect(b.max - b.min).toBeLessThan(1920 / 2);
+  });
+
+  it('clamps the window into the playfield', () => {
+    expect(spawnBandX(l, 1920, { scrollX: -500, viewW: 640 }).min).toBeCloseTo(-0.05 * 640);
+    expect(spawnBandX(l, 1920, { scrollX: 9999, viewW: 640 }).min).toBeCloseTo(1280 - 0.05 * 640);
+    expect(spawnBandX(l, 1920, { scrollX: 0, viewW: 9999 })).toEqual(spawnBandX(l, 1920));
   });
 });
