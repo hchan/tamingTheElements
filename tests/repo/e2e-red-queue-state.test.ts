@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addReds, EMPTY, loadState, saveState, stateFile } from '../../tools/ci/e2e-red-queue';
@@ -47,16 +47,13 @@ describe('e2e red queue state file', () => {
     expect(loadState(dir)).toEqual(s);
   });
 
-  // KNOWN-BUG:e2e-red-queue-corrupt-state-silent
-  it.fails('corrupt JSON is reported, not silently treated as an empty queue', () => {
+  it('corrupt JSON is reported and copied aside, then an empty queue is used', () => {
     const err = vi.spyOn(process.stderr, 'write').mockReturnValue(true);
     writeFileSync(stateFile(dir), '{"entries": {"a.spec.ts@abc": {"spec":');
-    let threw = false;
-    try {
-      loadState(dir);
-    } catch {
-      threw = true;
-    }
-    expect(threw || err.mock.calls.length > 0 || existsSync(`${stateFile(dir)}.corrupt`)).toBe(true);
+    expect(loadState(dir)).toEqual(EMPTY);
+    expect(String(err.mock.calls[0]?.[0])).toContain(stateFile(dir));
+    const copies = readdirSync(dir).filter((f) => f.startsWith('e2e-red-queue.json.corrupt-'));
+    expect(copies).toHaveLength(1);
+    expect(readFileSync(join(dir, copies[0] ?? ''), 'utf8')).toBe('{"entries": {"a.spec.ts@abc": {"spec":');
   });
 });
