@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 
 export const DEFAULT_N = 24;
@@ -92,11 +93,8 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
 }
 
 const pad = (n: number): string => String(n).padStart(2, '0');
-export const localStamp = (iso: string): string => {
-  const d = new Date(iso);
-  if (!Number.isFinite(d.getTime())) return '-';
-  return `${String(d.getFullYear())}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+/** OS-local stamp (`offsetMin` = OS minus Node clock, `osOffsetMin`); '-' for an unparsable time. */
+export const localStamp = (iso: string, offsetMin = 0): string => (Number.isFinite(new Date(iso).getTime()) ? osStamp(iso, offsetMin) : '-');
 /** h:mm; a `~` prefix marks the fallback (collect time minus start), which is not the run time. */
 const dur = (s: number | null, recorded: boolean): string => {
   if (s === null) return '-';
@@ -104,9 +102,9 @@ const dur = (s: number | null, recorded: boolean): string => {
   return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad(m % 60)}`;
 };
 
-export function tableText(rep: E2eReport): string {
+export function tableText(rep: E2eReport, offsetMin = 0): string {
   const head = ['#', 'commit', 'started', 'completed', 'duration', 'state', 'failed', 'flaky', 'unrec', 'machine', 'behind', 'pc green'];
-  const body = rep.runs.map((g, i) => [String(i + 1), `${g.sha === '' ? '?' : g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`.trimEnd(), localStamp(g.startedAt), localStamp(g.finishedAt), dur(g.durationSec, g.durationRecorded), g.state, String(g.failed), String(g.flaky), String(g.unrecorded), g.machine, g.behind === null ? '?' : String(g.behind), g.pcGreen ? 'yes' : '']);
+  const body = rep.runs.map((g, i) => [String(i + 1), `${g.sha === '' ? '?' : g.sha} ${g.subject.length > 50 ? `${g.subject.slice(0, 49)}~` : g.subject}`.trimEnd(), localStamp(g.startedAt, offsetMin), localStamp(g.finishedAt, offsetMin), dur(g.durationSec, g.durationRecorded), g.state, String(g.failed), String(g.flaky), String(g.unrecorded), g.machine, g.behind === null ? '?' : String(g.behind), g.pcGreen ? 'yes' : '']);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
   const foot = [
@@ -136,7 +134,7 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
     pcGreens,
   });
-  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep)}\n`);
+  process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, osOffsetMin(new Date()))}\n`);
   return 0;
 }
 
