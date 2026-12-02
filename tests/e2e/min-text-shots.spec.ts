@@ -144,7 +144,15 @@ function expectSubLabelsOk(labels: SubLabel[], min: number): void {
   }
 }
 
-test('a) main menu sub-labels are at least 14px and inside their buttons at 1280x720', async ({ page }) => {
+/** Smallest desktop case: 960x540 with the Smallest display-size scale (1, as applyUiScale sets it). Old 0.72em of ~15.8px is ~11px there. */
+const SMALL = { width: 960, height: 540 };
+async function setSmallest(page: Page): Promise<void> {
+  await page.setViewportSize(SMALL);
+  await page.evaluate(`document.documentElement.style.setProperty('--ui-scale', '1')`);
+  await page.evaluate(`window.__TTE__.settled()`);
+}
+
+test('a) main menu sub-labels are at least 14px and inside their buttons at 1280x720 and 960x540 (Smallest)', async ({ page }) => {
   const errors = collectErrors(page);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(`${START}#main`);
@@ -152,14 +160,20 @@ test('a) main menu sub-labels are at least 14px and inside their buttons at 1280
   await page.evaluate(`window.__TTE__.settled()`);
   expectSubLabelsOk(await subLabels(page, '#menu .mainMenuList li button'), 3);
   await page.screenshot({ path: `${SHOT_DIR}/a-main-menu-1280x720.png` });
+  await setSmallest(page);
+  expectSubLabelsOk(await subLabels(page, '#menu .mainMenuList li button'), 3);
+  await page.screenshot({ path: `${SHOT_DIR}/a-main-menu-960x540-smallest.png` });
   expect(errors).toEqual([]);
 });
 
-test('b) Online screen big-button sub-labels are at least 14px and inside their buttons at 1280x720', async ({ browser }) => {
+test('b) Online screen big-button sub-labels are at least 14px and inside their buttons at 1280x720 and 960x540 (Smallest)', async ({ browser }) => {
   const page = await player(browser, 'a', makeRelay(), '?seed=7');
   await page.evaluate(`window.__TTE__.settled()`);
   expectSubLabelsOk(await subLabels(page, '#menu .onlineScreen button.onlineBig'), 1);
   await page.screenshot({ path: `${SHOT_DIR}/b-online-screen-1280x720.png` });
+  await setSmallest(page);
+  expectSubLabelsOk(await subLabels(page, '#menu .onlineScreen button.onlineBig'), 1);
+  await page.screenshot({ path: `${SHOT_DIR}/b-online-screen-960x540-smallest.png` });
 });
 
 test('c) first-run hint at 900x500 is at least 14px and overlaps no visible control', async ({ page }) => {
@@ -215,7 +229,7 @@ test('d) chat dock closed with an unread message: the badge is at least 14px and
     await expect(p.locator('#quickMenu')).toBeVisible({ timeout: 30_000 });
     await expect(p.locator('canvas').first()).toBeVisible({ timeout: 30_000 });
   }
-  // A sends two emotes at once: B's dock stays closed and collects unread; A's second send may be refused as too fast and set the note line.
+  // A sends two emotes at once: B's dock stays closed and collects unread; A's note line is filled by the Report button below (nothing to report).
   await a.locator('#chatToggle').click();
   const emote = a.locator('#chatDock .chat-emote').first();
   await expect(emote).toBeVisible();
@@ -234,6 +248,8 @@ test('d) chat dock closed with an unread message: the badge is at least 14px and
   expect(badge.fits, `unread badge "${badge.text}" fits its box`).toBe(true);
 
   // Count and note lines on A (panel open).
+  await a.locator('#chatReport').click();
+  await expect(a.locator('#chatNote')).not.toBeEmpty();
   const lines = await a.evaluate<{ count: { fontSize: number; fits: boolean }; note: { fontSize: number; fits: boolean; text: string } }>(`(() => {
     const m = (id) => { const e = document.getElementById(id); return { fontSize: parseFloat(getComputedStyle(e).fontSize), fits: e.scrollWidth <= e.clientWidth, text: e.textContent }; };
     return { count: m('chatCount'), note: m('chatNote') };
@@ -241,7 +257,6 @@ test('d) chat dock closed with an unread message: the badge is at least 14px and
   expect(lines.count.fontSize, 'chat count font size').toBeGreaterThanOrEqual(MIN_PX);
   expect(lines.count.fits, 'chat count fits').toBe(true);
   expect(lines.note.fontSize, 'chat note font size').toBeGreaterThanOrEqual(MIN_PX);
-  // The note is empty unless the relay refused the second emote; when it is filled, its text must fit.
-  if (lines.note.text !== '') expect(lines.note.fits, `chat note "${lines.note.text}" fits`).toBe(true);
+  expect(lines.note.fits, `chat note "${lines.note.text}" fits`).toBe(true);
   await a.locator('#chatDock').screenshot({ path: `${SHOT_DIR}/d-chat-count-note-open-dock.png` });
 });
