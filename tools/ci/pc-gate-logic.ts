@@ -49,6 +49,17 @@ export type PcGateStatus = {
 export type NightlyState = 'pending' | 'idle';
 /** By day a nightly run pending longer than this (slo.json maxRunH) no longer makes the gate skip: a daytime nightly retry blocks at most one slot (owner 2026-12-01). */
 export const NIGHTLY_MAX_RUN_MS = 3 * 3_600_000;
+/** An overnight nightly still pending after 07:00 blocks the hourly gate for at most this long after 07:00 (owner 2026-12-01: the hourly gate comes first by day). */
+export const NIGHTLY_DAY_GRACE_MS = 60 * 60_000;
+
+/** True when a pending nightly still blocks the (daytime) hourly gate: only an overnight one (started before today's 07:00 local), and only until 07:00 + NIGHTLY_DAY_GRACE_MS; one started after 07:00 never blocks. Unknown start blocks (cannot tell). */
+export function nightlyBlocksDay(now: Date, startedAt: number | null | undefined, localOffsetMin = 0): boolean {
+  if (startedAt == null) return true;
+  const l = shiftLocal(now, localOffsetMin);
+  const dayEnd = new Date(l.getFullYear(), l.getMonth(), l.getDate(), WINDOW_END_MIN / 60).getTime() - localOffsetMin * 60_000;
+  if (startedAt >= dayEnd) return false;
+  return now.getTime() < dayEnd + NIGHTLY_DAY_GRACE_MS;
+}
 export type Decision =
   /** `priority: 'high'` marks a re-gate after main moved past an open red (idea pc-gate-regate-after-fix). */
   | { action: 'run'; reason: string; risk?: 'risky' | 'safe'; priority?: 'high' }
@@ -143,7 +154,7 @@ export function decide(i: DecideInput): Decision {
     return { action: 'collect', reason: 'job in flight: collect, do not submit another' };
   }
   if (inNightlyWindow(i.now, i.localOffsetMin ?? 0)) return { action: 'skip', reason: 'nightly window 22:30-07:00' };
-  if (i.nightly === 'pending' && !(i.nightlyStartedAt != null && nowMs - i.nightlyStartedAt > NIGHTLY_MAX_RUN_MS)) return { action: 'skip', reason: 'nightly run pending' };
+  if (i.nightly === 'pending' && nightlyBlocksDay(i.now, i.nightlyStartedAt, i.localOffsetMin ?? 0) && !(i.nightlyStartedAt != null && nowMs - i.nightlyStartedAt > NIGHTLY_MAX_RUN_MS)) return { action: 'skip', reason: 'nightly run pending' };
   if (status.sha === i.mainSha && status.state !== 'not-run' && status.state !== 'unreachable') return { action: 'skip', reason: 'main sha already tested' };
   // Open red and main moved past the last tested sha: re-gate now at high priority, once per new main sha (the unchanged-sha skip above), ignoring the hourly gap.
   if (hasOpenRed(status) && status.sha !== i.mainSha) {
