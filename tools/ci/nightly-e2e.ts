@@ -2,7 +2,7 @@
  * Nightly full e2e on the GPU PC, in two phases so a sleeping Mac cannot lose a run:
  *   submit   fetch origin (so the bundle base is current), check out the tip of LOCAL main (pushed or not: the router bundles unpushed commits), in a detached worktree (.scratch/nightly-wt) and queue the full suite on the PC via the
  *            router (`--pc-detach`); records `pending` with the raw job id.
- *   collect  follow the pending job (`--pc-attach`), read its results.json and record pass | red | not-run.
+ *   collect  follow the pending job (`--pc-attach`), read its results.json and record pass | red | not-run. Exit 5 (COLLECT_CORRUPT_STATUS): the status file exists but is unparseable; left untouched.
  *   status   print the recorded status (exit 0 always: stale or not-run only warns).
  * Status: `<git common dir>/tte-gate/nightly-status.json` (+ nightly-history.jsonl). The PC is never bypassed: no Mac fallback.
  * After queuing, submit also runs `gate:commit` on that tip (nightly-precheck.ts; result in tte-gate/nightly-precheck.json, shown by status; never affects the exit code).
@@ -77,6 +77,20 @@ export function readStatus(dir: string): NightlyStatus | undefined {
     return reconcileStatus(st, results);
   } catch {
     return undefined;
+  }
+}
+
+/** Exit code of `collect` when nightly-status.json exists but cannot be parsed or fails validation (distinct from 0 = nothing to collect and 2 = usage; a pending PC run may be lost). */
+export const COLLECT_CORRUPT_STATUS = 5;
+
+/** Why the status file is unusable ('' when it is missing or fine). A missing file is "no status", not corruption. */
+export function statusProblem(dir: string): string {
+  const p = statusPath(dir);
+  if (!existsSync(p)) return '';
+  try {
+    return validateStatus(JSON.parse(readFileSync(p, 'utf8')) as unknown) ? '' : 'not a valid nightly status';
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
   }
 }
 
@@ -286,6 +300,12 @@ function freeResources(repo: string): { freeRamMb: number; freeDiskGb?: number }
 
 export function collect(d: Deps): number {
   const prev = readStatus(d.statusDir);
+  const bad = prev ? '' : statusProblem(d.statusDir);
+  if (bad) {
+    // Never overwrite the file: it may be the only record of a pending PC job.
+    d.err(`nightly: corrupt status ${statusPath(d.statusDir)}: ${bad.slice(0, 200)}; not collecting (exit ${String(COLLECT_CORRUPT_STATUS)})\n`);
+    return COLLECT_CORRUPT_STATUS;
+  }
   if (!prev || prev.state !== 'pending') {
     d.out(`nightly: nothing to collect (${prev ? prev.state : 'no status'})\n`);
     return 0;
