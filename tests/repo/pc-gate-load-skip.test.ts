@@ -26,7 +26,21 @@ describe('pc-gate tick under load', () => {
     writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ sha: 'a'.repeat(40), state: 'green' }));
     expect(await tick(mk(LOAD_SKIP, calls, lines))).toBe(0);
     expect(calls.filter((c) => c !== 'mainSha')).toEqual([]);
-    expect(lines.join('')).toContain('skipped, Mac load1 28.0 >= 28');
+    expect(lines.join('')).toContain('Mac load1 28.0 >= 28: collect-only');
+  });
+  it('at load1 32.6 a pending finished job is collected and nothing is submitted', async () => {
+    const calls: string[] = [];
+    const lines: string[] = [];
+    // Main's sha is already tested elsewhere and a job for another sha is pending: not a due submit, but a collect.
+    writeFileSync(join(dir, 'pc-gate-status.json'), JSON.stringify({ sha: 'b'.repeat(40), state: 'pending', rawId: 'raw1', jobId: 'job1', pendingSince: new Date(2026, 10, 27, 11, 55).getTime(), updatedAt: new Date(2026, 10, 27, 11, 55).toISOString() }));
+    const d = mk(32.6, calls, lines);
+    d.queue.poll = (id) => { calls.push('poll'); return Promise.resolve(id === 'raw1' ? 0 : undefined); };
+    await tick(d).catch(() => undefined);
+    const out = lines.join('');
+    expect(out).toContain('load1 32.6 >= 28: collect-only');
+    expect(calls).toContain('poll');
+    expect(calls).not.toContain('submit');
+    expect(calls).not.toContain('cancel');
   });
   it('a due gate submit runs at load1 30', async () => {
     const calls: string[] = [];
