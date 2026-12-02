@@ -601,7 +601,7 @@ function main(seams: PoolCheckSeams = {}): number {
     }
   };
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
-  console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
+  console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief) || isSimBlocked(ideaText), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
 

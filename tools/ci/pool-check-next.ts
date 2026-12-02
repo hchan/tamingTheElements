@@ -151,7 +151,7 @@ const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
 /** Front matter or body `sim: yes` line (also `... | sim: yes | ...`): a sim-bound brief, hidden from `--next` unless `--all`. */
-export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text);
+export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text) || /^Sim-blocked:\s*yes\b/im.test(text);
 export function hasBlockedBy(text: string): boolean {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
