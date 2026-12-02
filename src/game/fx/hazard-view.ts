@@ -3,7 +3,7 @@ import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
   earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker, type Mut,
 } from './hazard-look';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -12,7 +12,7 @@ import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arca
 // Constants and pure helpers live in hazard-look.ts; re-exported so imports of this module stay unchanged.
 export { DUST_TICKS, HAZARD_WORDS } from './hazard-look';
 export {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
   dustLook, earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker,
 };
 
@@ -41,6 +41,18 @@ export function chipClearX(cx: number, cy: number, w: number, h: number, rects: 
   const hit = (c: number): boolean => rects.some((r) => c + w / 2 > r.x && c - w / 2 < r.x + r.w && cy + h / 2 > r.y && cy - h / 2 < r.y + r.h);
   const cands = rects.flatMap((r) => [r.x - w / 2 - 6, r.x + r.w + w / 2 + 6]).sort((p, q) => Math.abs(p - cx) - Math.abs(q - cx));
   return hit(cx) ? (cands.find((c) => c >= minX && c <= maxX && !hit(c)) ?? cx) : cx;
+}
+
+/**
+ * Lifts a chip (centre `cx`, size `w` by `h` at `cy`) above any fighter rect it covers, so the label never hides a head; when the lift would pass `minY`
+ * (the HUD strip) it drops below the fighters instead, within `maxY`; keeps `cy` if neither fits. Pure.
+ */
+export function chipClearY(cx: number, cy: number, w: number, h: number, rects: readonly { x: number; y: number; w: number; h: number }[], minY: number, maxY: number): number {
+  const hit = (c: number): boolean => rects.some((r) => cx + w / 2 > r.x && cx - w / 2 < r.x + r.w && c + h / 2 > r.y && c - h / 2 < r.y + r.h);
+  if (!hit(cy)) return cy;
+  const gap = 6;
+  const cands = rects.flatMap((r) => [r.y - h / 2 - gap, r.y + r.h + h / 2 + gap]).sort((p, q) => Math.abs(p - cy) - Math.abs(q - cy));
+  return cands.find((c) => c >= minY && c <= maxY && !hit(c)) ?? cy;
 }
 
 /** The hazard box and the frame facts the per-phase drawers share. */
@@ -239,10 +251,11 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const zoom = (arena.cameras.main.zoom || 1) / (resolutionOf(arena) || 1);
     const cy = Math.min(v.y + v.height - 24, Math.max(v.y + CHIP_MIN_SCREEN_Y / zoom, y - 24));
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
-    view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x, y: c.y, w: c.w, h: c.h }); });
-    const cxFree = chipClearX(cx, cy, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
-    text.setPosition(cxFree, cy);
-    avoid(chipAvoidRect(cxFree, cy, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
+    view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x - CHIP_FOE_PAD, y: c.y - CHIP_FOE_LIFT, w: c.w + 2 * CHIP_FOE_PAD, h: c.h + CHIP_FOE_LIFT }); });
+    const cyFree = chipClearY(cx, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
+    const cxFree = chipClearX(cx, cyFree, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
+    text.setPosition(cxFree, cyFree);
+    avoid(chipAvoidRect(cxFree, cyFree, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
 
   const draw = (): void => {
