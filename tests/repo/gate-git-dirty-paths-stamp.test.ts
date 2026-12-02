@@ -97,12 +97,13 @@ describe('readStamp', () => {
     expect(readStamp(base, 'commit-empty.json')).toBeUndefined();
     expect(readStamp(base, 'commit-junk.json')).toBeUndefined();
   });
-  // KNOWN-BUG:read-stamp-non-object: valid JSON that is not an object passes as a Stamp (fix needs tools/ci/gate-git.ts, frozen here).
-  it.fails('does not read JSON null or a bare number as a stamp', () => {
+  it('does not read JSON null or a bare number or array as a stamp', () => {
     plant('commit-null.json', 'null');
     plant('commit-num.json', '42');
+    plant('commit-arr.json', '[1]');
     expect(readStamp(base, 'commit-null.json')).toBeUndefined();
     expect(readStamp(base, 'commit-num.json')).toBeUndefined();
+    expect(readStamp(base, 'commit-arr.json')).toBeUndefined();
   });
   it('creates the stamp dir inside the repo git dir, never outside', () => {
     readStamp(base, 'commit-x.json');
