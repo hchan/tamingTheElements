@@ -61,11 +61,16 @@ export const DISK_GUARD_JOB: Job = { label: 'dev.tte.disk-guard', script: 'tools
 export const DISK_GUARD_INTERVAL_SEC = 1800;
 export const DISK_GUARD_TMPL = 'tools/ci/launchd/dev.tte.disk-guard.plist.template';
 
+/** Red detector tick (detect-tick.ts) every 5 min (its own INTERVAL_S; the asleep gap is twice that), run through tte-run.sh so it writes the beat `detect-tick`. Installed by default; its own template (no SUBCOMMAND), interval job, no Hour key. */
+export const DETECT_JOB: Job = { label: 'dev.tte.detect-tick', script: 'tools/ci/detect-tick.ts', subcommand: 'tick', hour: 0, minute: 0 };
+export const DETECT_INTERVAL_SEC = 300;
+export const DETECT_TMPL = 'tools/ci/launchd/dev.tte.detect-tick.plist.tmpl';
+
 export const METRICS_JOB: Job = { label: 'dev.tte.always5-metrics', script: 'tools/ci/always5-metrics.ts', subcommand: 'sample', hour: 0, minute: 0 };
 export const METRICS_INTERVAL_SEC = 300;
 export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl';
 
-const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
+const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [DETECT_JOB, DETECT_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -98,7 +103,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, DETECT_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */
@@ -107,8 +112,8 @@ export function parseLaunchctlList(out: string): Set<string> {
 }
 
 /** Template text for a job (each job kind has its own template). */
-export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string }): string {
-  return job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
+export function templateFor(job: Job, t: { nightly: string; metrics: string; pcGate: string; disk: string; detect: string }): string {
+  return job === DETECT_JOB ? t.detect : job === DISK_GUARD_JOB ? t.disk : job === PC_GATE_JOB || job === REDMAIN_JOB ? t.pcGate : job === METRICS_JOB || job === WATCH_JOB ? t.metrics : t.nightly;
 }
 
 export const CHECK_RED_EXIT = 3;
@@ -143,7 +148,7 @@ function runCheck(argv: readonly string[]): number {
   const repo = resolve(import.meta.dirname, '../..');
   const home = homedir();
   const rd = (f: string): string => readFileSync(join(repo, f), 'utf8');
-  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL) };
+  const t = { nightly: rd('tools/ci/launchd/dev.tte.nightly-e2e.plist.tmpl'), metrics: rd(METRICS_TMPL), pcGate: rd(PC_GATE_TMPL), disk: rd(DISK_GUARD_TMPL), detect: rd(DETECT_TMPL) };
   const corepack = sh('command -v corepack');
   const jobs = plannedJobs(argv);
   const byLabel = new Map(jobs.map((j) => [j.label, j]));
@@ -185,6 +190,7 @@ export function main(argv: readonly string[]): number {
   const metricsTmpl = readFileSync(join(repo, METRICS_TMPL), 'utf8');
   const pcGateTmpl = readFileSync(join(repo, PC_GATE_TMPL), 'utf8');
   const diskTmpl = readFileSync(join(repo, DISK_GUARD_TMPL), 'utf8');
+  const detectTmpl = readFileSync(join(repo, DETECT_TMPL), 'utf8');
   const jobs = plannedJobs(argv);
   for (const job of jobs) {
     const file = join(agents, `${job.label}.plist`);
@@ -197,7 +203,7 @@ export function main(argv: readonly string[]): number {
       }
       continue;
     }
-    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
+    const text = render(templateFor(job, { nightly: tmpl, metrics: metricsTmpl, pcGate: pcGateTmpl, disk: diskTmpl, detect: detectTmpl }), varsFor(job, { repo, corepack, path: process.env['PATH'] ?? '/usr/bin:/bin', home, log: join(logs, `${job.label}.log`) }));
     if (dry) {
       process.stdout.write(`--- ${file}\n${text}\n`);
       continue;
