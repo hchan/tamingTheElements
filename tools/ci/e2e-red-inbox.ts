@@ -19,6 +19,8 @@ export interface RedRow {
   code: number;
   files: string[];
   worktree: string;
+  /** Set only when report files existed and every one was unreadable: `files: []` then does not mean "no reds". */
+  unreadable?: number;
 }
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -37,7 +39,14 @@ export function inboxPath(cwd: string, env: Env = process.env): string {
 
 /** Failing `file:line` entries (max 10, flaky-passed excluded) from the report files the router reads. */
 export function failingFiles(cwd: string, env: Env, sinceMs: number): string[] {
+  return failingReport(cwd, env, sinceMs).files;
+}
+
+/** As `failingFiles`, plus how many existing reports were unreadable (each also warns on stderr) and how many were read. */
+export function failingReport(cwd: string, env: Env, sinceMs: number): { files: string[]; unreadable: number; readable: number } {
   const out: string[] = [];
+  let unreadable = 0;
+  let readable = 0;
   for (const f of resultFiles(env, cwd, sinceMs)) {
     if (!existsSync(f)) continue;
     try {
@@ -46,12 +55,14 @@ export function failingFiles(cwd: string, env: Env, sinceMs: number): string[] {
         const k = `${d.file}:${String(d.line)}`;
         if (!d.passedOnRetry && !out.includes(k)) out.push(k);
       }
+      readable++;
       if (out.length > 0) break;
-    } catch {
-      /* unreadable report: try the next one */
+    } catch (e) {
+      unreadable++;
+      process.stderr.write(`e2e-red-inbox: unreadable report ${f} (${e instanceof Error ? e.message : 'error'})\n`);
     }
   }
-  return out.slice(0, INBOX_MAX_FILES);
+  return { files: out.slice(0, INBOX_MAX_FILES), unreadable, readable };
 }
 
 /** Append a row for a non-zero exit. Exit 0 appends nothing. Never throws: one warning line on failure. */
@@ -59,6 +70,7 @@ export function appendE2eRed(cwd: string, code: number, info: { machine: string;
   if (code === 0) return;
   if (env['VITEST'] && !env['TTE_E2E_RED_INBOX']) return; // unit tests must not write the shared inbox
   try {
+    const rep = failingReport(cwd, env, Date.now() - 2 * 3600_000);
     const row: RedRow = {
       at: new Date().toISOString(),
       sha: info.sha,
@@ -66,8 +78,9 @@ export function appendE2eRed(cwd: string, code: number, info: { machine: string;
       lane: info.lane,
       machine: info.machine,
       code,
-      files: failingFiles(cwd, env, Date.now() - 2 * 3600_000),
+      files: rep.files,
       worktree: cwd,
+      ...(rep.unreadable > 0 && rep.readable === 0 ? { unreadable: rep.unreadable } : {}),
     };
     const f = inboxPath(cwd, env);
     mkdirSync(dirname(f), { recursive: true });
