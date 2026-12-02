@@ -97,4 +97,18 @@ describe('verifyFiles: pc-gate-history.jsonl', () => {
     history(d, ['{"jobId":"j1","sta', '', '42', JSON.stringify(row({ jobId: 'old', updatedAt: '2026-11-01T00:00:00Z' })), JSON.stringify(row())]);
     expect(only(d, [gate()])).toEqual([]);
   });
+
+  it('reports torn lines as a skip entry and counts only invalid JSON', () => {
+    const d = tmp();
+    history(d, ['{"jobId":"j1","sta', '{"x', '', '42', JSON.stringify(row())]);
+    const r = verifyFiles(d, [gate()], FROM);
+    expect(r.skips).toContain('pc-gate-history.jsonl: 2 torn line(s)');
+    expect(only(d, [gate()])).toEqual([]);
+  });
+
+  it('adds no torn entry for a clean history file', () => {
+    const d = tmp();
+    history(d, [JSON.stringify(row())]);
+    expect(verifyFiles(d, [gate()], FROM).skips.some((s) => s.includes('torn'))).toBe(false);
+  });
 });
