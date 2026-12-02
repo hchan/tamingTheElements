@@ -1,5 +1,6 @@
 /**
- * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] [--locks]`
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
+ * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
@@ -398,7 +399,7 @@ const readIdea = firstReader(readOnMain, readOnHead, readInTree);
 const doneOnMain = (slug: string): boolean => readOnMain(`ideas/done/${slug}.md`) !== undefined;
 const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'done'].some((d) => readOnMain(`ideas/${d}/${slug}.md`) !== undefined);
 
-export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; launched?: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   /** Values of a list flag: one comma list, or several space-separated values up to the next `--flag`. */
@@ -409,7 +410,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     return { vals: list(raw.join(',')), next: j - 1 };
   };
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, force: false, filesGiven: false, scaffold: undefined as string | undefined };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -421,13 +422,14 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
     else if (a === '--no-wait') o.wait = false;
+    else if (a === '--launched') o.launched = true;
     else if (a === '--force') o.force = true;
     else if (a === '--scaffold-idea') { const v = argv[++i]; if (v === undefined || v.startsWith('--')) return undefined; o.scaffold = v; }
     else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !isValidSlug(slug)) return undefined;
-  return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, force: o.force, filesGiven: o.filesGiven };
+  return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
@@ -622,7 +624,10 @@ function main(seams: PoolCheckSeams = {}): number {
     if (held) return { code: 0, busy: 'already held by you' };
     const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
-    const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
+    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
+    const v = p.launched && pv.code === EXIT_PACING ? { code: 0 } : pv;
     if (v.code === 0 && p.claim) {
       seams.beforeClaimWrite?.();
       // A re-claim keeps the original `since`, so it does not count again toward other slugs' pacing.
