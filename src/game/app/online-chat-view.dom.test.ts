@@ -113,11 +113,14 @@ describe('online chat view', () => {
     input.dispatchEvent(new Event('input'));
     expect(q('chatCount').textContent).toBe('120/120');
     expect(send.disabled).toBe(false);
+    expect(input.getAttribute('aria-describedby')).toBe('chatCount');
+    expect(input.getAttribute('aria-invalid')).toBe('false');
     input.value = 'a'.repeat(119) + 'é';
     input.dispatchEvent(new Event('input'));
     expect(q('chatCount').textContent).toBe('121/120');
     expect(send.disabled).toBe(true);
     expect(q('chatCount').classList.contains('over')).toBe(true);
+    expect(input.getAttribute('aria-invalid')).toBe('true');
     expect(CHAT_MAX_BYTES).toBe(120);
   });
 
