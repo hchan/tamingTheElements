@@ -21,7 +21,7 @@ function deadIdeaRefs(file: string, text: string, exists: (p: string) => boolean
       if (exists(path)) continue;
       const slug = m[2] ?? '';
       const now = FOLDERS.find((d) => exists(`ideas/${d}/${slug}`));
-      dead.push(`${file}:${i + 1} ${path} (${now ? `now in ideas/${now}/` : 'not found'})`);
+      dead.push(`${file}:${String(i + 1)} ${path} (${now ? `now in ideas/${now}/` : 'not found'})`);
     }
   });
   return dead;
