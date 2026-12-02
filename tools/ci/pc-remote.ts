@@ -60,18 +60,39 @@ const checkId = (id: string): void => {
 };
 const ctlCmd = (sub: string, ...args: (string | number)[]): string[] => ['bash', 'tte-offload/ctl.sh', sub, ...args.map(String)];
 
-const run = (r: Remote, cmd: string[], input?: string | Readable): Promise<Ran> =>
+/** Hard bound on one upload over ssh (owner 2026-12-01: a hung transfer held the PC gate tick lock for hours). Env override for tests. */
+export const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+const uploadTimeoutMs = (): number => {
+  const v = Number(process.env['TTE_PC_UPLOAD_TIMEOUT_MS']);
+  return Number.isFinite(v) && v > 0 ? v : UPLOAD_TIMEOUT_MS;
+};
+
+/** `timeoutMs`: past it the ssh child is SIGKILLed and the result is EXIT.ssh with `timedOut` set (callers never hang). */
+const run = (r: Remote, cmd: string[], input?: string | Readable, timeoutMs?: number): Promise<Ran & { timedOut?: boolean }> =>
   new Promise((resolve) => {
     const p = spawn(r.ssh, sshArgs(r, cmd), { stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
     let stdout = '';
     let stderr = '';
+    let timedOut = false;
+    const timer =
+      timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            timedOut = true;
+            p.kill('SIGKILL');
+          }, timeoutMs);
+    const done = (code: number): void => {
+      if (timer) clearTimeout(timer);
+      resolve(timedOut ? { code: EXIT.ssh, stdout, stderr, timedOut } : { code, stdout, stderr });
+    };
     p.stderr?.on('data', (d: Buffer) => {
       stderr += d.toString('utf8');
       process.stderr.write(d);
     });
     p.stdout?.on('data', (d: Buffer) => (stdout += d.toString('utf8')));
-    p.on('error', () => resolve({ code: EXIT.ssh, stdout, stderr }));
-    p.on('close', (code) => resolve({ code: code ?? EXIT.ssh, stdout, stderr }));
+    p.on('error', () => done(EXIT.ssh));
+    p.on('close', (code) => done(code ?? EXIT.ssh));
+    p.stdin?.on('error', () => undefined);
     if (typeof input === 'string') p.stdin?.end(input);
     else if (input) input.pipe(p.stdin!);
   });
@@ -160,7 +181,8 @@ async function ensureCtl(r: Remote, extraDirs: string[] = []): Promise<void> {
   const mk = await run(r, ['mkdir', '-p', 'tte-offload/jobs', ...extraDirs]);
   if (mk.code === EXIT.ssh) throw new PcError('PC unreachable (ssh failed)', EXIT.unreachable);
   if (mk.code !== 0) throw new PcError(`remote mkdir failed (${mk.code})`, EXIT.upload);
-  const up = await run(r, ['tee', 'tte-offload/ctl.sh'], CTL);
+  const up = await run(r, ['tee', 'tte-offload/ctl.sh'], CTL, uploadTimeoutMs());
+  if (up.timedOut) throw new PcError(`ctl upload timed out after ${String(uploadTimeoutMs())} ms`, EXIT.upload);
   if (up.code !== 0) throw new PcError(`ctl upload failed (${up.code})`, EXIT.upload);
   ctlReady.add(key);
 }
@@ -183,8 +205,10 @@ export async function submit(r: Remote, id: string, dir: string): Promise<{ deta
   const detached = Number.isFinite(age) && age > PID1_MIN_AGE_SEC;
   const tar = spawn('tar', ['-cf', '-', '-C', dir, '.'], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, COPYFILE_DISABLE: '1' } });
   const tarDone = once(tar, 'close');
-  const up = await run(r, ['tar', '-C', `tte-offload/jobs/${id}`, '-xf', '-'], tar.stdout);
+  const up = await run(r, ['tar', '-C', `tte-offload/jobs/${id}`, '-xf', '-'], tar.stdout, uploadTimeoutMs());
+  if (up.timedOut) tar.kill('SIGKILL');
   const [tarCode] = (await tarDone) as [number | null];
+  if (up.timedOut) throw new PcError(`upload timed out after ${String(uploadTimeoutMs())} ms (ssh killed)`, EXIT.upload);
   if (up.code !== 0 || tarCode !== 0) throw new PcError(`upload failed (ssh ${up.code}, tar ${tarCode})`, EXIT.upload);
   if (detached) {
     const st = await launchWithRetry(() => run(r, ['bash', `tte-offload/jobs/${id}/start.sh`]), { onRetry: (n, max) => process.stderr.write(`launch failed with ssh 255 (handshake reset); retry ${n}/${max}\n`) });
