@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { gitIsAfter, loadKnownRed } from '../../tools/ci/known-red';
+import { gitIsAfter, loadKnownRed, loadKnownRedResult } from '../../tools/ci/known-red';
 
 const scratch = resolve(__dirname, '../../.scratch/known-red-load-test');
 mkdirSync(scratch, { recursive: true });
@@ -43,6 +43,17 @@ describe('loadKnownRed', () => {
       null,
     ] }));
     expect(loadKnownRed(root).map((e) => e.file)).toEqual(['ok.spec.ts']);
+  });
+});
+
+describe('loadKnownRedResult', () => {
+  it('returns the list and no warning for a good file', () => {
+    expect(loadKnownRedResult(fakeRoot(JSON.stringify({ entries: [{ file: 'a.spec.ts', titleIncludes: 'x' }] })))).toEqual({ list: [{ file: 'a.spec.ts', titleIncludes: 'x' }] });
+  });
+  it('returns an empty list plus the warning text for a corrupt file', () => {
+    const r = loadKnownRedResult(fakeRoot('{"entries": [{"file'));
+    expect(r.list).toEqual([]);
+    expect(r.warning).toContain('known-red.json');
   });
 });
 
