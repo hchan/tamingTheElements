@@ -41,6 +41,12 @@ export function readMainLogChecked(repo: string): MainLogResult {
   }
 }
 
+/** The log, or undefined when git fails (the log is unknown, not empty); slo:check turns that into a warn finding. */
+export const tryReadMainLog = (repo: string): MainCommit[] | undefined => {
+  const r = readMainLogChecked(repo);
+  return r.ok ? r.log : undefined;
+};
+
 /** Same log, empty on git failure; the failure is never silent: one RED line on stderr (callers that can, use readMainLogChecked). */
 export function readMainLog(repo: string): MainCommit[] {
   const r = readMainLogChecked(repo);
