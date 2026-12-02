@@ -25,6 +25,8 @@ The hourly PC gate is always submitted `--priority high` (ahead of queued builde
 
 The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant. Quiet window 22:30-07:00: the nightly owns the PC.
 
+PC load rules (4060 load plan T1-T5): builders send no PC unit work (`gate:fast` in a linked worktree stays on the Mac; `check:builder` goes to the PC only for risk rows); the hourly gate is the reserved path (RAM floor wait before it takes the unit lane lock, a pending marker that keeps other unit jobs off the lane, job key from the git tree so an unchanged tree dedupes); short e2e goes through the cpu-short queue by default (`TTE_E2E_VIA_QUEUE=0` for the direct path); the job server dedupes by `# tte-key:`, reuses a green of the same key for 12 h (`TTE_JOBS_REUSE_H`) and reaps non-top jobs queued over 3 h (`TTE_JOBS_STALE_QUEUED_H`). Details: [.claude/rules/gpu-pc.md](../.claude/rules/gpu-pc.md).
+
 ## SLO (canonical)
 <a id="slo"></a>
 
@@ -140,7 +142,7 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
 | `pnpm check:pc [--base <ref>]` | builder targeted check on the PC unit lane (default for builders; PC only, exit 94 when the PC is down; live-verified 2026-11-30, `firstFailure` parsed tsc and vitest reds) |
-| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
+| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
 
 ## Fresh coordinator session daily
