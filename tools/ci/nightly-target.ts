@@ -15,6 +15,9 @@ export interface TargetInput {
   commitsBehind?: number;
   /** Is lastGreen an ancestor of main? */
   isAncestor?: boolean;
+  /** Tier of that previous run (absent = full) and the tier being submitted now (absent = full). A skip needs the same tier, or a previous full run. */
+  prevNightTier?: string;
+  tier?: string;
   /** Sha the previous night's finished full e2e tested (pass or red), when known. */
   prevNightSha?: string;
   /** Sha the PC gate is currently red at (pc-gate-status.json state 'red'), when it is. A red gate lifts the age limit on lastGreen (owner-delegated 2026-12-01: tip + Mac precheck failed two nights running and nothing ran). */
@@ -52,6 +55,7 @@ export function chooseTarget(i: TargetInput): Target {
     reason = `newest PC-gate green, fresh (${i.commitsBehind ?? '?'} behind)`;
   }
   if (source === 'tip' && i.gateRedSha) reason += ` (gate red at ${i.gateRedSha.slice(0, 7)}, no usable PC green on main: tip with precheck)`;
-  const skip = i.prevNightSha !== undefined && i.prevNightSha === sha;
+  const prevTier = i.prevNightTier ?? 'full';
+  const skip = i.prevNightSha !== undefined && i.prevNightSha === sha && (prevTier === 'full' || prevTier === (i.tier ?? 'full'));
   return { sha, source, precheck: source === 'tip', skip, reason };
 }
