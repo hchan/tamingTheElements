@@ -7,6 +7,7 @@ import { lessonsFor } from './ability-lessons';
 import { DEFAULT_BINDINGS, rebind, setBindings } from '../../game/platform/input/bindings';
 import { heroLessonBlock } from './hero-lesson';
 import { heroGrid, heroPanel } from './hero-panel';
+import { heroProfile } from './hero-info';
 
 beforeEach(() => {
   localStorage.clear();
@@ -78,6 +79,7 @@ describe('heroLessonBlock', () => {
     document.body.append(b);
     const btn = b.querySelector<HTMLButtonElement>('.heroPractise');
     expect(btn?.textContent).toBe('Practise');
+    expect(btn?.getAttribute('aria-label')).toBe(`Practise ${heroProfile(FIARA).name}`);
     btn?.click();
     expect(window.location.hash).toBe(`#tutorial?hero=${FIARA}`);
   });
