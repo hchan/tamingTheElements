@@ -55,3 +55,7 @@ Done: DOM order in online-lobby-view.ts is now heading, note, chip, Host / Cance
 ## Progress (2026-12-01, branch worktree-agent-ad87726b83bb67215, tab wrap and refresh focus)
 
 Done: Tab wrap both ways was already pinned (standalone only); added focus kept across a rows refresh (the focused Join button is rebuilt, so focus is handed to the new button with the same code, or to Host / Cancel when the row is gone). dom test fails without the change. Still open: private-game share code. Idea stays in brainstorm.
+
+## Progress (2026-12-01, branch worktree-agent-ad3dda8593bafabb8, remaining-items check)
+
+Checked every "Not done" item against main: the demo flag, Playwright spec, Tab order/wrap, refresh focus, joining state and stale rows are all shipped. The only open item, share code for private games only, cannot be built without a live relay: the panel (online-lobby-view.ts) renders no code at all and `LobbyState.hosted` has no public/private flag, so the "public host also shows its code" premise no longer holds. It needs the lobby-07 private-room wiring first. No code changed. Idea stays in brainstorm.
