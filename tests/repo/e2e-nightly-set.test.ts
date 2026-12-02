@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cheapOpenRed, importantFiles, loadInputs, restFiles, totalSec } from '../../tools/ci/e2e-nightly-set';
+import { cheapOpenRed, importantFiles, loadInputs, restFiles, totalSec, type Inputs } from '../../tools/ci/e2e-nightly-set';
 
 const i = loadInputs();
 const important = importantFiles(i);
@@ -41,5 +41,27 @@ describe('nightly e2e set', () => {
     for (const f of cheap) expect(important).toContain(f);
     expect(important).not.toContain('roster24-shot.spec.ts');
     expect(rest).toContain('roster24-shot.spec.ts');
+  });
+
+  describe('redMaxSec rule (injected inputs)', () => {
+    const inj = (p1: string[] = []): Inputs => ({
+      specs: ['cheap.spec.ts', 'costly.spec.ts', 'costlyp1.spec.ts'],
+      smokeFiles: [],
+      tiers: {
+        schema: 1,
+        defaultTier: 'P2',
+        files: Object.fromEntries(p1.map((f) => [f, 'P1' as const])),
+        overrides: [],
+        titleRules: [],
+      },
+      red: ['cheap', 'costly', 'costlyp1'].map((n) => ({ file: `tests/e2e/${n}.spec.ts`, status: 'open', kind: 'e2e' })),
+      durations: { specs: { 'cheap.spec.ts': { sec: 100 }, 'costly.spec.ts': { sec: 428 }, 'costlyp1.spec.ts': { sec: 428 } } },
+      config: { budgetSec: 4800, redMaxSec: 120, extra: [], exclude: [] },
+    });
+
+    it('keeps an open red spec over redMaxSec out unless it is P0/P1; one under it is in', () => {
+      expect(importantFiles(inj(['costlyp1.spec.ts']))).toEqual(['cheap.spec.ts', 'costlyp1.spec.ts']);
+      expect(restFiles(inj(['costlyp1.spec.ts']))).toEqual(['costly.spec.ts']);
+    });
   });
 });
