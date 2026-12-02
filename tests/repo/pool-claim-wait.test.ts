@@ -31,13 +31,24 @@ describe('pool-claim-wait', () => {
     expect(slept).toEqual([60_000]);
     expect(r.waitedMs).toBe(60_000);
   });
-  it('caps the wait at 90 s by default and returns exit 19', () => {
+  it('waits 4 min of pacing (several retries) on a fake clock, then claims with exit 0', () => {
+    let clock = 0; let claimed = 0; const slept: number[] = [];
+    const attempt = () => {
+      if (clock < 240_000) return { code: EXIT_PACING, busy: `launch pacing: x, retry in ${String(Math.ceil((240_000 - clock) / 60_000))} min` };
+      claimed++; return { code: 0 };
+    };
+    const r = claimWithWait(attempt, (ms) => { slept.push(ms); clock += ms; }, EXIT_PACING);
+    expect(r.code).toBe(0);
+    expect(claimed).toBe(1);
+    expect(r.waitedMs).toBe(240_000);
+  });
+  it('caps the wait at 10 min by default and returns exit 19 when pacing never clears', () => {
     const slept: number[] = [];
-    const r = claimWithWait(() => ({ code: EXIT_PACING, busy: 'launch pacing: x, retry in 9 min' }), (ms) => slept.push(ms), EXIT_PACING);
+    const r = claimWithWait(() => ({ code: EXIT_PACING, busy: 'launch pacing: x, retry in 4 min' }), (ms) => slept.push(ms), EXIT_PACING);
     expect(r.code).toBe(EXIT_PACING);
-    expect(slept).toEqual([90_000]);
-    expect(r.waitedMs).toBe(90_000);
-    expect(WAIT_CAP_MS).toBe(90_000);
+    expect(r.waitedMs).toBe(600_000);
+    expect(slept.reduce((a, b) => a + b, 0)).toBe(600_000);
+    expect(WAIT_CAP_MS).toBe(600_000);
     expect(HEARTBEAT_MS).toBe(30_000);
   });
   it('does not wait on other refusals', () => {
