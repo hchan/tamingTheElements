@@ -6,6 +6,7 @@
  */
 import { registerBgjob } from './e2e-bgjob';
 import { withGateResult } from './gate-result';
+import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -349,7 +350,9 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     if (stale.message) console.log(stale.message);
     if (stale.refuse) return EXIT_GATE_STALE_BASE;
   }
-  return a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : runPush(a, cwd, env);
+  const code = a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : await runPush(a, cwd, env);
+  if (!a.dryRun && !a.verify) recordGateEvidence(cwd, a.kind === 'commit' ? 'gate-commit' : 'e2e-specs', code);
+  return code;
 }
 
 if (process.argv[1]?.endsWith('gate.ts')) {
