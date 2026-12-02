@@ -1,21 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { syncToMain } from '../../tools/ci/wt-sync';
 
-const g = (cwd: string, ...a: string[]) =>
-  execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' }).trim();
+/** Runs git; stderr is captured and must stay empty (no "adding embedded git repository" hint). */
+const g = (cwd: string, ...a: string[]) => {
+  const r = spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  expect(r.stderr, `git ${a.join(' ')}`).toBe('');
+  expect(r.status, `git ${a.join(' ')}`).toBe(0);
+  return r.stdout.trim();
+};
 
 function setup() {
-  mkdirSync('.scratch', { recursive: true });
-  const repo = mkdtempSync(join('.scratch', 'wtsync-'));
+  const root = mkdtempSync(join(tmpdir(), 'wtsync-'));
+  const repo = join(root, 'repo');
+  mkdirSync(repo);
   g(repo, 'init', '-q', '-b', 'main');
   writeFileSync(join(repo, 'a'), '1');
   g(repo, 'add', '.');
   g(repo, 'commit', '-qm', 'one');
-  const wt = join(repo, 'wt');
-  g(repo, 'worktree', 'add', '-q', 'wt', '-b', 'agent');
+  const wt = join(root, 'wt');
+  g(repo, 'worktree', 'add', '-q', wt, '-b', 'agent');
   writeFileSync(join(repo, 'b'), '2');
   g(repo, 'add', '.');
   g(repo, 'commit', '-qm', 'two');
