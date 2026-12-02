@@ -89,7 +89,7 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   expect(errors).toEqual([]);
 });
 
-test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results with both heroes; 0 listeners after', async ({ page }) => {
+test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ page }) => {
   const errors = collectErrors(page);
   await fight2v2(page);
   await expect(page.locator('#arcadeTag')).toBeVisible();
@@ -142,6 +142,13 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
   await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+  expect(errors).toEqual([]);
+});
+
+// Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
+test('2v2: two rounds won, results with both heroes; 0 listeners after', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fight2v2(page);
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {
