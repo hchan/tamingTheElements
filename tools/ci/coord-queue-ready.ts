@@ -27,7 +27,7 @@ export function gateState(text: string | undefined, head: string): GateState {
   } catch { return 'unknown'; }
 }
 
-export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string, queueText: string, io: QueueReadyIo): QueueReadyRow[] {
+export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string, queueText: string, io: QueueReadyIo, unreadable: string[] = []): QueueReadyRow[] {
   const out: QueueReadyRow[] = [];
   for (const t of trees) {
     if (!t.branch.startsWith('worktree-agent-')) continue;
@@ -40,7 +40,7 @@ export function queueReady(trees: readonly WorktreeInfo[], mergeSubjects: string
       const slug = /\(([^()\s]+)\)\s*$/.exec(subject)?.[1] ?? '';
       if (slug && mergeSubjects.includes(`(${slug})`)) continue;
       out.push({ branch: t.branch, sha: sha.slice(0, 9), slug: slug || '-', subject, gate: gateState(io.read(join(t.path, '.scratch', 'gate-result.json')), sha) });
-    } catch { /* skip unreadable worktree */ }
+    } catch { unreadable.push(t.branch); }
   }
   return out;
 }
@@ -51,7 +51,9 @@ export const formatQueueReady = (rows: readonly QueueReadyRow[]): string =>
 export function queueReadyText(trees: readonly WorktreeInfo[], io: QueueReadyIo, queuePath = mqQueuePath()): string {
   try {
     const subjects = io.git(trees[0]?.path ?? '.', ['log', 'main', '--merges', '-n', '3000', '--format=%s']);
-    return formatQueueReady(queueReady(trees, subjects, io.read(queuePath) ?? '', io));
+    const unreadable: string[] = [];
+    const text = formatQueueReady(queueReady(trees, subjects, io.read(queuePath) ?? '', io, unreadable));
+    return unreadable.length === 0 ? text : `${text}\nunreadable: ${unreadable.join(', ')}`;
   } catch { return '(unavailable)'; }
 }
 
