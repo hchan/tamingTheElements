@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ageText, staleRedNote, dedupeByTitle, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
+import { ageText, FUTURE_SKEW_TOLERANCE_MS, staleRedNote, dedupeByTitle, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 
 const NOW = Date.parse('2026-12-02T12:00:00Z');
 const st = (finishedAt: string, startedAt = ''): NightlyStatus => ({ finishedAt, startedAt }) as unknown as NightlyStatus;
@@ -51,6 +51,12 @@ describe('ageText', () => {
   });
   it('shows a future timestamp as unknown, never as fresh', () => {
     expect(ageText(st('2026-12-03T12:00:00Z'), NOW)).toBe('age unknown (timestamp in the future)');
+  });
+  it('tolerates small PC/Mac clock skew: at the limit reads 0 h old, 1 s beyond reads unknown', () => {
+    const at = (ms: number) => new Date(NOW + ms).toISOString();
+    expect(ageText(st(at(5_000)), NOW)).toBe('0 h old');
+    expect(ageText(st(at(FUTURE_SKEW_TOLERANCE_MS)), NOW)).toBe('0 h old');
+    expect(ageText(st(at(FUTURE_SKEW_TOLERANCE_MS + 1_000)), NOW)).toBe('age unknown (timestamp in the future)');
   });
   it('staleRedNote shares the age logic (future and invalid never read as fresh)', () => {
     expect(staleRedNote('abcdef0123', '2026-12-03T12:00:00Z', 2, NOW)).toContain('abcdef0 is age unknown (timestamp in the future), main is 2 commits');

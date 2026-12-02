@@ -303,12 +303,15 @@ export function prevTotalFromHistory(lines: readonly string[], tier: NightlyTier
   return undefined;
 }
 
-/** `N h old` for an ISO time; `age unknown` when unparseable, `age unknown (timestamp in the future)` on clock skew (never reads as fresh). */
+/** Clock skew tolerated between the PC that writes a status and the Mac that reads it: up to this far in the future still reads as just written. */
+export const FUTURE_SKEW_TOLERANCE_MS = 120_000;
+
+/** `N h old` for an ISO time; `age unknown` when unparseable, `age unknown (timestamp in the future)` beyond FUTURE_SKEW_TOLERANCE_MS of skew (never reads as fresh); within it, `0 h old`. */
 export function ageOf(iso: string, nowMs: number): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) return 'age unknown';
-  if (t > nowMs) return 'age unknown (timestamp in the future)';
-  return `${String(Math.round((nowMs - t) / 3600_000))} h old`;
+  if (t - nowMs > FUTURE_SKEW_TOLERANCE_MS) return 'age unknown (timestamp in the future)';
+  return `${String(Math.round(Math.max(0, nowMs - t) / 3600_000))} h old`;
 }
 
 /** Age of a status: from finishedAt (startedAt while unfinished). */
