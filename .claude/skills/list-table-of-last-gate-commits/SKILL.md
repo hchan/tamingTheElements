@@ -22,7 +22,7 @@ Read-only. Always answer in TABLE form (the owner requires it). Run from the mai
    - behind main: commits between that sha and main (`?` when unknown).
    - nightly used: `yes` for the sha the nightly e2e used, else blank.
    - A start time marked `~` is approximate (taken from the run id); keep the `~` and say so.
-3. Under the table, two lines from the report: missed daytime hours (`missedHours`) and the newest green age (`newestAgeH`, hours).
+3. Under the table, two lines from the report: missed daytime hours (`missedHours`) and the newest green age (`newestAgeH`, hours). When `missedHours` is null (the report also carries a `missedUnknown` string: the log of main could not be read), print `missed daytime hours: UNKNOWN (RED: <missedUnknown>)` and treat it as a red, never as 0.
 4. Add one line: the nightly e2e targets only the newest PC green younger than 6 h (`newestGreen` counts PC rows only, even with `--all`; see the cadence section in `docs/OPTIMISTIC-CI.md` and `tools/ci/nightly-target.ts`), so a stale newest green means a stale nightly target.
 
 Never edit files, commit or push. Do not print URLs or hosts.

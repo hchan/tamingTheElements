@@ -19,4 +19,9 @@ describe('list-table-of-last-gate-commits skill matches pc-greens flags', () => 
     expect(skill).toMatch(/only PC greens/i);
     expect(skill).toMatch(/6 h/);
   });
+  it('skill prints UNKNOWN as a red when missedHours is null', () => {
+    expect(skill).toContain('missedUnknown');
+    expect(skill).toContain('missed daytime hours: UNKNOWN (RED: <missedUnknown>)');
+    expect(skill).toMatch(/never as 0/);
+  });
 });
