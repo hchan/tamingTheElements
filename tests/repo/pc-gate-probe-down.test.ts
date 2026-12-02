@@ -1,12 +1,14 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { statusFile, status, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
 
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
+
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-down-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-down-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const DOWN = 'PC down (unreachable): not running; do not fall back to the Mac (owner rule); retry later';
