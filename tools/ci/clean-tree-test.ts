@@ -56,7 +56,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
     console.log('test:clean-tree: uncommitted tracked changes; commit first (the clean tree is HEAD)');
     return 2;
   }
-  const changed = git(['diff', '--no-renames', '--name-only', base]).split('\n').filter(Boolean);
+  const changed = git(['diff', '-z', '--no-renames', '--name-only', base]).split('\0').filter(Boolean);
   if (!needsCleanTree(changed)) { console.log('test:clean-tree: no tools/ci or tests/repo change; skipped'); return 0; }
   const args = vitestArgs(changed, (p) => existsSync(join(root, p)));
   return withCleanWorktree(root, (dir, home) => {

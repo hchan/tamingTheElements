@@ -238,7 +238,7 @@ export function writeStatusFile(b: string, text: string, dir: string = process.e
 const real: MqDeps = {
   lint: (files) => spawnSync('corepack', ['pnpm', 'exec', 'eslint', '--no-warn-ignored', ...files], { stdio: 'inherit' }).status ?? 1,
   pnpm: (args) => spawnSync('corepack', ['pnpm', ...args], { stdio: 'inherit' }).status ?? 1,
-  diff: (b) => spawnSync('git', ['diff', '--name-only', '--diff-filter=d', `main...${b}`], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean),
+  diff: (b) => spawnSync('git', ['diff', '-z', '--name-only', '--diff-filter=d', `main...${b}`], { encoding: 'utf8' }).stdout.split('\0').filter(Boolean),
   ahead: (b) => {
     const r = spawnSync('git', ['rev-list', '--count', `main..${b}`], { encoding: 'utf8' });
     return r.status === 0 ? Number(r.stdout.trim()) : 0;

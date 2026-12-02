@@ -104,7 +104,7 @@ function checkLongGate(opts: Options): void {
   let problem = '';
   if (typeof good !== 'string' || !/^[0-9a-f]{40}$/.test(good)) problem = 'the long gate has no lastGood recorded';
   else {
-    const beyond = pathsBeyondLongGate(git(['diff', '--name-only', good, 'HEAD']).split('\n'));
+    const beyond = pathsBeyondLongGate(git(['diff', '-z', '--name-only', good, 'HEAD']).split('\0'));
     if (beyond.length > 0) problem = `HEAD differs from the long-gate-passed commit ${good.slice(0, 7)} in ${beyond.length} file(s), e.g. ${beyond[0] ?? ''}`;
   }
   if (problem === '') return;
