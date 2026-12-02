@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { diedBeforeReport, namedKill,printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
+import { diedBeforeReport, exitHint, namedKill,printFailureSummary, summaryFromJsonText } from '../../tools/ci/e2e-failure-detail';
 import { briefLine, describeStatus, finishStatus, parseResults, pendingStatus, validateStatus, refWhere, type NightlyStatus, type TestRef } from '../../tools/ci/nightly-status';
 import { morningReport } from '../../tools/ci/nightly-fix-logic-report';
 import { redact } from '../../tools/ci/redact';
@@ -77,11 +77,20 @@ describe('e2e failure detail wiring', () => {
       const t = lines.join('\n');
       expect(lines[0]).toContain('died before report');
       expect(t).toContain('SIGKILL');
-      expect(t).toContain('free RAM: 812 MB, free disk: 3 GB');
+      expect(t).toContain('Mac free RAM: 812 MB, free disk: 3 GB');
       expect(lines.filter((l) => l.startsWith('    '))).toHaveLength(20);
       expect(t).toContain('Killed');
       expect(t).not.toContain('line 12');
       expect(t).not.toContain('10.1.2.3');
+    });
+
+    it('knows the PC job exit codes and labels the RAM line as the Mac\'s', () => {
+      expect(exitHint(93)).not.toContain('unrecognised');
+      expect(exitHint(93)).toContain('job lost');
+      for (const c of [92, 95, 96, 97, 98, 99]) expect(exitHint(c)).not.toContain('unrecognised');
+      expect(exitHint(95)).toContain('busy');
+      expect(exitHint(42)).toBe('42 = unrecognised, see the log tail');
+      expect(lines.join('\n')).toContain('Mac free RAM');
     });
 
     it('names who killed a PC job from its "job end" line (rc 143 with ample PC RAM is an outside SIGTERM, not RAM)', () => {

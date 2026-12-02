@@ -87,6 +87,13 @@ export function exitHint(code: number | null): string {
   if (code === 130) return '130 = SIGINT, interrupted';
   if (code === 127) return '127 = command not found';
   if (code === 126) return '126 = command not executable';
+  if (code === 92) return '92 = bundle rejected on the PC (verify, sha256 or fetch failed; check the build output and the PC clone)';
+  if (code === 93) return `93 = job lost: killed by the PC RAM sampler (MemAvailable under ${String(PC_SAMPLER_RAM_MB)} MB twice) or the PC job vanished; treat the run as lost`;
+  if (code === 95) return '95 = PC busy: the lane lock, load or RAM wait timed out';
+  if (code === 96) return '96 = PC frame preflight failed: the compositor is not producing frames';
+  if (code === 97) return '97 = PC needs setup: lane clone missing or under 10 GB free disk';
+  if (code === 98) return '98 = commit unknown on the PC (or a line filter was rejected by the router)';
+  if (code === 99) return '99 = PC install failed (pnpm install or the .nvmrc Node version missing), or the run tested another sha than HEAD';
   if (code === 1) return '1 = the runner failed before Playwright wrote results (config, build, server start)';
   return `${String(code)} = unrecognised, see the log tail`;
 }
@@ -133,7 +140,7 @@ export function diedBeforeReport(i: DiedInput): string[] {
     'died before report: no Playwright JSON report was written',
     ...(killed ? [`  ${i.scrub(killed)}`] : []),
     `  exit: ${exitHint(i.exit)}`,
-    `  free RAM: ${num(i.freeRamMb, 'MB')}, free disk: ${num(i.freeDiskGb, 'GB')}`,
+    `  Mac free RAM: ${num(i.freeRamMb, 'MB')}, free disk: ${num(i.freeDiskGb, 'GB')}`,
     tail.length > 0 ? `  last ${String(tail.length)} log lines:` : '  log: empty',
     ...tail.map((l) => `    ${l}`),
   ];
