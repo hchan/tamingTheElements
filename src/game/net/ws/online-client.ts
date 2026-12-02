@@ -6,34 +6,23 @@ import { ResultPoll } from './result-poll';
 import { WebSocketTransport } from './transport';
 import { DEFAULT_RESTING_SEC, type OnlineDeps, type OnlineEvent, type OnlineFailure, type OnlineResult, type WsLike } from './online-types';
 import { decodeLobby, type Lobby } from './lobby-codec';
+import { BACKOFF_MAX_MS, BACKOFF_MS, IDLE_GRACE_MS, MATCH_GRACE_MS, PING_MS, chatFrameFor, chatLineIn, classifyInbound, jitteredMs, nextChatSeq, redialIsFinal, type ChatIn, type ChatRefused } from './online-client-parts';
 import { gatewayEvent, inboundBytes } from './inbound';
 import { HELLO_TIMEOUT_MS, handshake, type Dialled } from './online-client-handshake';
 import { encodeText } from './text-codec';
-import { decodeFrame } from './wire';
-import { REMATCH_NO_REMATCH } from './rematch-protocol';
-import { CHAT_CAP_BIT, CHAT_MAX_BYTES, CHAT_TYPE, validateChatText } from './chat-rules';
-import { chatErrorSeq, decodeChat, encodeChat } from './chat-wire';
+import { CHAT_CAP_BIT, CHAT_TYPE } from './chat-rules';
 
 /** Client of the relay service (docs/ONLINE-PROTOCOL.md section 3, 5, 7; docs/ONLINE-CLIENT.md). Network and clock are injected; nothing here throws. */
 export { PROTOCOL_VERSION, RESTING_CODE, SESSION_SKEW_MS };
-export const PING_MS = 2000;
+export { PING_MS, MATCH_GRACE_MS, IDLE_GRACE_MS, BACKOFF_MS, BACKOFF_MAX_MS };
+export type { ChatIn, ChatRefused };
 export { HELLO_TIMEOUT_MS };
-/** [choice, spec section 7] Reconnect window in a match (the server's grace) and while only queued or idle. */
-export const MATCH_GRACE_MS = 10_000;
-export const IDLE_GRACE_MS = 60_000;
-export const BACKOFF_MS = [0, 1000, 2000, 4000] as const;
-export const BACKOFF_MAX_MS = 30_000;
 
 // Public types and the person-facing texts live in sibling modules; re-exported so imports of this file stay valid.
 export { DEFAULT_RESTING_SEC };
 export type { FetchLike, FetchResponseLike, OnlineDeps, OnlineEvent, OnlineFailure, OnlineResult, WsCtor, WsLike } from './online-types';
 export { friendlyMessage, restingSec } from './failure-text';
 export { decodeLobby };
-
-
-/** A peer line (validated text) and a refused own line (docs/ONLINE-PROTOCOL.md 4a: tagged ERROR, `seq` = the line's chatSeq, the socket stays open). */
-export interface ChatIn { readonly seq: number; readonly text: string }
-export interface ChatRefused { readonly seq: number; readonly code: number; readonly retryAfterSec: number }
 
 /**
  * One online connection: `connect()` runs session, ticket, WebSocket and HELLO/WELCOME and resolves with a connected `WebSocketTransport`
@@ -120,12 +109,10 @@ export class OnlineClient {
    */
   sendChat(text: string): number | undefined {
     if (!this.chatSupported() || this.chatMatch === undefined || this.hub.readyState !== 1) return undefined;
-    const bytes = new TextEncoder().encode(text);
-    if (bytes.length > CHAT_MAX_BYTES || !validateChatText(bytes, 0, bytes.length)) return undefined;
-    const frame = encodeChat(this.chatMatch, this.chatSeq, bytes);
+    const frame = chatFrameFor(this.chatMatch, this.chatSeq, text);
     if (frame === undefined || !this.sendLobby(Array.from(frame))) return undefined;
     const seq = this.chatSeq;
-    this.chatSeq = (seq + 1) & 0xff;
+    this.chatSeq = nextChatSeq(seq);
     return seq;
   }
 
@@ -222,27 +209,21 @@ export class OnlineClient {
     const b = inboundBytes(data);
     if (b?.[0] === CHAT_TYPE) { this.chatIn(b); return; }
     if (b) for (const l of this.rawListeners) l(b);
-    const w = b && decodeLobby(b);
-    if (w) {
-      this.lobby(w);
-      return;
-    }
-    const e = b && decodeFrame(b);
-    const tagged = e?.t === 'error' ? chatErrorSeq(e.detail) : undefined;
-    if (e?.t === 'error' && tagged !== undefined) { this.onChatError({ seq: tagged, code: e.code, retryAfterSec: e.retryAfterSec }); return; } // One refused line: not a server error, no close.
-    if (e?.t === 'error' && e.code === REMATCH_NO_REMATCH && e.detail === 0) return; // The raw tap above told the rematch wire; not a server error.
-    if (e?.t === 'error') {
-      this.lastError = { code: e.code, retryAfterSec: e.retryAfterSec };
-      this.serverError(e.code, e.retryAfterSec);
+    const c = classifyInbound(b);
+    if (c.k === 'lobby') { this.lobby(c.w); return; }
+    if (c.k === 'chat-refused') { this.onChatError(c.e); return; } // One refused line: not a server error, no close.
+    if (c.k === 'quiet') return; // The raw tap above told the rematch wire; not a server error.
+    if (c.k === 'error') {
+      this.lastError = { code: c.code, retryAfterSec: c.retryAfterSec };
+      this.serverError(c.code, c.retryAfterSec);
     }
     for (const l of this.hub.onMessage) l({ data }); // Match frames (and anything malformed, which the transport counts).
   }
 
   /** A peer line: only for the running match, strict length and UTF-8; anything else is dropped without a trace (not malformed, not fatal). */
   private chatIn(b: Uint8Array): void {
-    const f = decodeChat(b);
-    if (f === undefined || f.match !== this.chatMatch || !validateChatText(f.bytes, 0, f.bytes.length)) return;
-    this.onChat({ seq: f.seq, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(f.bytes) });
+    const m = chatLineIn(b, this.chatMatch);
+    if (m) this.onChat(m);
   }
 
   private lobby(w: Lobby): void {
@@ -302,7 +283,7 @@ export class OnlineClient {
     for (let n = 0; !this.over(); n++) {
       if (n > 0 && this.d.now() - start >= budget) break;
       const base = reconnectDelayMs(n, hintSec, this.abnormalStreak, BACKOFF_MS, BACKOFF_MAX_MS);
-      if (base > 0) await new Promise<void>((r) => { this.d.after(Math.round(base * (1 + 0.25 * this.d.random())), r); });
+      if (base > 0) await new Promise<void>((r) => { this.d.after(jitteredMs(base, this.d.random()), r); });
       if (this.over()) break;
       this.onEvent({ t: 'reconnecting', attempt: n + 1 });
       const r = await this.dial(this.sessionId);
@@ -318,12 +299,7 @@ export class OnlineClient {
         return;
       }
       hintSec = r.failure.kind === 'server' ? r.failure.retryAfterSec : 0;
-      if (r.failure.kind === 'server' && r.failure.status === 401) { // The session is gone: more tries cannot resume.
-        this.reconnecting = false;
-        this.end(r.failure);
-        return;
-      }
-      if (r.failure.kind !== 'network' && r.failure.kind !== 'server' && r.failure.kind !== 'bad-response') {
+      if (redialIsFinal(r.failure)) { // Includes 401: the session is gone, more tries cannot resume.
         this.reconnecting = false;
         this.end(r.failure);
         return;
