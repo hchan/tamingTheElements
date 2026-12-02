@@ -383,6 +383,7 @@ html[data-high-contrast='true'] #tourStage .tourKey kbd { background: #000; colo
   #tourStage .tsInfo { row-gap: 0; }
   #tourStage .tsInfo p { margin: 0.1em 0; }
   #tourStage .tsInfo p.tourFact[data-fact='controls'] { font-size: 0.64em; line-height: 1.25; }
+  #tourStage .tsInfo p.tourFact[data-fact='controls'] .tourFactLabel { font-size: max(14px, 1.11em); } /* 0.62 x 1.15 / 0.64: as big as the other labels */
   #tourStage .tsInfo .tsTeam { margin-top: 0.1em; }
   #tourStage .tourKeyRow { column-gap: 0.55em; }
   #tourStage .tourKey kbd { min-width: 1.3em; padding: 0 0.2em; }
