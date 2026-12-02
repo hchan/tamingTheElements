@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
+import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
 import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
@@ -179,6 +180,8 @@ export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[
 export function ratchetTestsFor(changed: readonly string[]): string[] {
   const out = new Set<string>();
   for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
+  // Data files read at runtime (durations.json -> e2e-p0.test.ts) that no import trace reaches.
+  for (const t of dataFileTests(changed)) out.add(t);
   return [...out];
 }
 
