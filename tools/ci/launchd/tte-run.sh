@@ -23,17 +23,18 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 started=$(now)
 beat() { printf '%s\n' "$1" > "$dir/$label.json.tmp.$$" && mv "$dir/$label.json.tmp.$$" "$dir/$label.json"; }
 
-set -m # each background job gets its own process group (pgid = pid)
 marker="$dir/$label.timeout.$$"
 rm -f "$marker"
-"$@" &
+# Own session and process group (pgid = pid) without `set -m`: dash (Linux sh) refuses job control without a tty.
+perl -e 'use POSIX (); POSIX::setsid(); exec @ARGV or exit 127' "$@" &
 pid=$!
 beat "{\"label\":\"$label\",\"startedAt\":\"$started\",\"pid\":$pid}"
-( sleep "$timeout"; : > "$marker"; kill -TERM "-$pid" 2>/dev/null ) &
+perl -e 'use POSIX (); POSIX::setsid(); exec @ARGV or exit 127' \
+  sh -c 'sleep "$1"; : > "$2"; kill -TERM "-$3" 2>/dev/null' sh "$timeout" "$marker" "$pid" &
 wd=$!
 
 wait "$pid"; code=$?
-kill -TERM "-$wd" 2>/dev/null
+kill -TERM "-$wd" 2>/dev/null; kill -TERM "$wd" 2>/dev/null
 wait "$wd" 2>/dev/null
 if [ -e "$marker" ]; then
   rm -f "$marker"

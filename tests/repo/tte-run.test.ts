@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -54,4 +55,18 @@ describe('tte-run.sh', () => {
     const pgid = Number(readFileSync(pidFile, 'utf8').trim());
     expect(groupAlive(pgid)).toBe(false);
   }, 30000);
+
+  // The PC gate runs Linux where sh is dash: `set -m` fails there without a tty and the command never starts its own group.
+  it('does not rely on shell job control (set -m)', () => {
+    expect(readFileSync(script, 'utf8')).not.toMatch(/^\s*set\s+-[a-z]*m/m);
+  });
+
+  it.runIf(existsSync('/bin/dash'))('works under dash without a tty', () => {
+    const l = label('dash');
+    const r = spawnSync('/bin/dash', [script, '--label', l, '--timeout', '30', '--', 'sh', '-c', 'exit 7'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    expect(r.status).toBe(7);
+  });
 });
