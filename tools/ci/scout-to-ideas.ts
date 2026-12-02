@@ -15,6 +15,7 @@
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { FIELD_LINE_RE, HEADING_RE } from './scout-format';
 
 export interface Brief { slug: string; fields: Record<string, string> }
 
@@ -25,9 +26,9 @@ export function parseBriefs(text: string): { briefs: Brief[]; problems: string[]
   const problems: string[] = [];
   let cur: Brief | undefined;
   for (const line of text.split('\n')) {
-    const h = /^##\s+`?([a-z0-9][a-z0-9-]*)`?\s*$/.exec(line);
+    const h = HEADING_RE.exec(line);
     if (h) { cur = { slug: h[1] as string, fields: {} }; briefs.push(cur); continue; }
-    const f = /^\s*[-*]?\s*(files|goal|test|acceptance|sim|size|blocked-by):\s*(.*)$/.exec(line);
+    const f = FIELD_LINE_RE.exec(line);
     if (f && cur) cur.fields[f[1] as string] = (f[2] as string).trim();
   }
   for (const b of briefs) {
