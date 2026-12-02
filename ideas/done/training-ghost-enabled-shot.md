@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 # Training Ghost row: screenshot of the enabled state
