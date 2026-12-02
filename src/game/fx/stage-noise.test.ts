@@ -6,7 +6,7 @@ interface Rec { flow: number; visible: boolean; alpha: number; depth: number; de
 
 function fakeScene(type = 2, withFactory = true, throws = false): { scene: Phaser.Scene; made: Rec[] } {
   const made: Rec[] = [];
-  const noiseSimplex2D = (): unknown => {
+  const noisesimplex2d = (): unknown => {
     if (throws) throw new Error('no shader');
     const r: Rec = { flow: 0, visible: false, alpha: 1, depth: 0, destroyed: false };
     made.push(r);
@@ -20,7 +20,7 @@ function fakeScene(type = 2, withFactory = true, throws = false): { scene: Phase
     self.destroy = () => { r.destroyed = true; };
     return self;
   };
-  const scene = { sys: { game: { renderer: { type } } }, add: withFactory ? { noiseSimplex2D } : {} };
+  const scene = { sys: { game: { renderer: { type } } }, add: withFactory ? { noisesimplex2d } : {} };
   return { scene: scene as unknown as Phaser.Scene, made };
 }
 
