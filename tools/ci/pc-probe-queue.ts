@@ -1,3 +1,4 @@
+// PC probe helpers: read and cache the e2e router queue state (the PC job server's cpu lanes).
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 

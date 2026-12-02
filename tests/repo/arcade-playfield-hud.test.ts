@@ -20,11 +20,11 @@ describe('Arcade playfield vs the HUD', () => {
   const pf = arcadePlayfield();
 
   it('the bottom edge is the top of the action bar', () => {
-    const barY = constant('hud/action-bar.ts', 'BAR_Y');
+    const barY = constant('hud/action-bar-layout.ts', 'BAR_Y');
     expect(barY).toBe(640);
     expect(pf.y + pf.h).toBe(barY);
-    expect(PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar.ts', 'ACTION_BAR_HEIGHT'));
-    expect(pf.y + pf.h + PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar.ts', 'LOGICAL_HEIGHT'));
+    expect(PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar-layout.ts', 'ACTION_BAR_HEIGHT'));
+    expect(pf.y + pf.h + PLAYFIELD_INSET_BOTTOM).toBe(constant('hud/action-bar-layout.ts', 'LOGICAL_HEIGHT'));
     expect(constant('hud/tag-view.ts', 'TAG_SLOT_Y')).toBe(barY);
   });
 
