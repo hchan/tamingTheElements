@@ -70,6 +70,7 @@ export interface TerrainState {
   readonly view: { x: number; y: number; w: number; h: number };
   /** The Phaser noise backdrop (stage-noise): whether the object exists, is shown and its alpha. */
   readonly noise: { readonly made: boolean; readonly visible: boolean; readonly alpha: number };
+  readonly floorLight: { readonly made: boolean; readonly visible: boolean; readonly alpha: number; readonly lights: number };
   readonly bodies: readonly { x: number; y: number; w: number; h: number }[];
 }
 

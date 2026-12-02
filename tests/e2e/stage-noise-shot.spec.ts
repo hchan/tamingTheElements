@@ -15,7 +15,7 @@ const RACES: readonly [string, string, number][] = [
   ['air', 'cyclonius', 4],
 ];
 
-interface Read { stage: number; noise: { made: boolean; visible: boolean; alpha: number } }
+interface Read { stage: number; noise: { made: boolean; visible: boolean; alpha: number }; floorLight: { made: boolean; visible: boolean; alpha: number; lights: number } }
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 const read = async (page: Page): Promise<Read | undefined> => {
@@ -40,9 +40,13 @@ for (const [element, race, kind] of RACES) {
     expect(t?.noise.made).toBe(true);
     expect(t?.noise.visible).toBe(true);
     expect(t?.noise.alpha).toBeGreaterThan(0);
+    // Floor Lighting (src/game/fx/floor-light.ts): a lit sheet with a light per fighter.
+    expect(t?.floorLight.made).toBe(true);
+    expect(t?.floorLight.visible).toBe(true);
+    expect(t?.floorLight.lights).toBeGreaterThan(0);
     if (SHOT_DIR) {
       mkdirSync(SHOT_DIR, { recursive: true });
-      await page.locator('#game canvas').screenshot({ path: `${SHOT_DIR}/noise-${element}.png` });
+      await page.locator('#game canvas').screenshot({ path: `${SHOT_DIR}/floorlight-${element}.png` });
     }
     expect(errors).toEqual([]);
   });
