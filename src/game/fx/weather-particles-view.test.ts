@@ -72,7 +72,7 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     const wide = made.map((e) => e['particleX'] as unknown as { min: number; max: number });
     for (const b of wide) expect(b.max - b.min).toBeGreaterThan(0);
     wp.setWindow({ scrollX: 700, viewW: 640 });
-    made.forEach((e, i) => expect((e['particleX'] as unknown as { max: number }).max).toBeLessThan((wide[i] as { max: number }).max));
+    made.forEach((e, i) => { expect((e['particleX'] as unknown as { max: number }).max).toBeLessThan((wide[i] as { max: number }).max); });
   });
 
   it('makes nothing with reduced motion, and fade and freeze reach every emitter', () => {

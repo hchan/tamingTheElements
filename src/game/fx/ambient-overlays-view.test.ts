@@ -119,7 +119,7 @@ describe('ambient overlays follow the camera', () => {
     const narrow = emitters.map((e) => e.particleX);
     view.width = 1280;
     events.emit('postupdate');
-    emitters.forEach((e, i) => expect(e.particleX).not.toEqual(narrow[i]));
+    emitters.forEach((e, i) => { expect(e.particleX).not.toEqual(narrow[i]); });
   });
 });
 
