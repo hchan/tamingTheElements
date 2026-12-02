@@ -42,7 +42,7 @@ export function tileGrid(stage: number, seed: number, cols: number, rows: number
  * edge colour is laid over the painted floor, flattening its light and dark. 1 / 0 leave a stage as painted.
  */
 export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
-export const FLOOR_VEIL_ALPHA: readonly number[] = [0.08, 0, 0, 0.6]; // fire 0.08: art-director REVISE, Sindarosa did not separate from the fire floor
+export const FLOOR_VEIL_ALPHA: readonly number[] = [0.14, 0, 0, 0.6]; // fire 0.14 (flat; the veil has no gradient): art-director REVISE, Sindarosa did not separate from the fire floor
 /** Patch border strength (alpha at the patch edge) and fade width (px) of the border atlas (terrain-floor.ts); picked from the tuning shots. */
 export const BORDER_STRENGTH = 0.34;
 export const BORDER_FADE = 14;

@@ -42,7 +42,7 @@ const LINE_BOOST = 2.4;
  */
 const HALO_ALPHA = 0.7;
 /** Per-element scale on the halo alpha: earth is a flat dust pall at 0.9 absolute (it was 0.55 and vanished on the brown floor); fire and water are lifted (idle-aura-tune: water read as nothing, fire as marginal). */
-export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.4 / 0.7, fire: 1.3, water: 1.7 }; // fire 1.6 to 1.3 (art-director REVISE: Sindarosa's wing glow merged into the fire floor; element-wide, there is no per-hero scale)
+export const HALO_SCALE: Readonly<Record<string, number>> = { earth: 0.4 / 0.7, fire: 0.93, water: 1.7 }; // fire 1.6 to 0.93, round 2 (art-director REVISE: Sindarosa's wing glow merged into the fire floor; element-wide, there is no per-hero scale)
 /** Peak alpha of one hero's halo. Pure. */
 export function haloAlpha(element: string, pulse: number, amount: number, dim: number, highContrast: boolean): number {
   return HALO_ALPHA * (HALO_SCALE[element] ?? 1) * pulse * amount * dim * (highContrast ? 0.5 : 1);

@@ -44,9 +44,10 @@ describe('earth and water idle aura constants', () => {
     expect(INNER_ALPHA_MAX).toBe(0.35);
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
-  it('halo alpha: water 1.19, fire 0.91, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 1.3, water: 1.7 });
+  it('halo alpha: water 1.19, fire 0.65, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
+    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 0.93, water: 1.7 });
     expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(1.19, 9);
+    expect(haloAlpha('fire', 1, 1, 1, false)).toBeCloseTo(0.651, 9);
     expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.4, 9);
   });
   it('earth part colours and size caps', () => {
