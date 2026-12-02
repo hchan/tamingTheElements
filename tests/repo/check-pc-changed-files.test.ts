@@ -76,8 +76,7 @@ describe('changedFiles (tools/ci/check-pc.ts)', () => {
     expect(changed('HEAD')).toEqual(['seen.ts']);
   });
 
-  // KNOWN-BUG:check-pc-quotepath
-  it.fails('lists a non-ASCII path by its real name (git quotes it by default)', () => {
+  it('lists a non-ASCII path by its real name (git quotes it by default)', () => {
     put('café.ts');
     expect(changed('main')).toEqual(['café.ts']);
   });
