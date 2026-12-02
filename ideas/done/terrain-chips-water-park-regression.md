@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 # terrain-chips-water park-spot red after this morning's merges
