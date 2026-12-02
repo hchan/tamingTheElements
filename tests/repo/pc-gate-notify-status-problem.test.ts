@@ -23,8 +23,7 @@ describe('statusProblem', () => {
     expect(statusProblem('null', null)).toBe('not a JSON object');
     expect(statusProblem('"x"', null)).toBe('not a JSON object');
   });
-  // KNOWN-BUG:status-problem-accepts-missing-state
-  it.fails('reports an object without a state', () => {
+  it('reports an object without a state', () => {
     expect(statusProblem('{"sha":"abc"}', null)).not.toBeNull();
   });
 });
@@ -47,8 +46,7 @@ describe('failingLocations', () => {
   it('ignores the failed list, even a malformed one', () => {
     expect(failingLocations(status({ failed: [null, 7, 'a.ts:1'] }))).toBeNull();
   });
-  // KNOWN-BUG:status-problem-accepts-missing-state
-  it.fails('tolerates a non-string detail entry', () => {
+  it('tolerates a non-string detail entry', () => {
     expect(failingLocations(status({ failure: { detail: [7, 'a/b.ts:3'], tail: [] } }))).toBe('a/b.ts:3');
   });
 });

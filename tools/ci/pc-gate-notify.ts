@@ -44,7 +44,7 @@ const LOC = /(?:[\w@.-]+\/)*[\w.-]+\.(?:tsx?|m?js|json|css):\d+/g;
 
 /** `file:line (+N)` from the e2e failing list, else from the failure detail lines; null when no file:line is present. */
 export function failingLocations(s: NotifyInput['status']): string | null {
-  const locs = [...new Set([...(s.e2e?.failing ?? []), ...(s.failure?.detail ?? []).flatMap((l) => l.match(LOC) ?? [])])];
+  const locs = [...new Set([...(s.e2e?.failing ?? []), ...((s.failure?.detail ?? []) as unknown[]).flatMap((l) => (typeof l === 'string' ? l.match(LOC) ?? [] : []))])];
   const first = locs[0];
   return first === undefined ? null : `${first}${locs.length > 1 ? ` (+${String(locs.length - 1)})` : ''}`;
 }
@@ -151,7 +151,8 @@ export function statusProblem(text: string | null, readError: string | null): st
   if (text === null) return readError ?? 'unreadable';
   try {
     const j: unknown = JSON.parse(text);
-    return j !== null && typeof j === 'object' && !Array.isArray(j) ? null : 'not a JSON object';
+    if (j === null || typeof j !== 'object' || Array.isArray(j)) return 'not a JSON object';
+    return typeof (j as { state?: unknown }).state === 'string' ? null : 'missing state';
   } catch (e) { return e instanceof Error ? e.message : String(e); }
 }
 
