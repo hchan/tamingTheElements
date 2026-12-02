@@ -7,7 +7,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { loadTiers, type TierData } from './test-tiers.ts';
+import { loadTiers, type TierData } from './test-tiers';
 
 export interface NightlySetConfig {
   budgetSec: number;

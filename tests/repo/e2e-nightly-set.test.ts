@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cheapOpenRed, importantFiles, loadInputs, restFiles, totalSec } from '../../tools/ci/e2e-nightly-set.ts';
+import { cheapOpenRed, importantFiles, loadInputs, restFiles, totalSec } from '../../tools/ci/e2e-nightly-set';
 
 const i = loadInputs();
 const important = importantFiles(i);
