@@ -9,6 +9,7 @@ import { PcError, type JobStatus, type Remote } from './pc-remote';
 import { redact } from './redact';
 import { writeNamedShots } from './e2e-shot-names';
 import { dropStaleShots, type SourcePlan } from './pc-snapshot';
+import { specScratchDirs } from './e2e-route-fetch-dirs';
 import { priorityFor } from './pc-priority';
 import { redSpecs } from './pc-priority-red';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
@@ -261,7 +262,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec(p, id, lane, source, shots, shotTag);
+  const spec = buildSpec({ ...p, fetch: [...p.fetch, ...specScratchDirs(p.rest, cwd)] }, id, lane, source, shots, shotTag);
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);
