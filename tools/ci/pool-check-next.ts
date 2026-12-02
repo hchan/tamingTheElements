@@ -335,6 +335,7 @@ export interface StaleClaimProbe {
 
 /** Why a claim is stale (worktree gone, branch merged with nothing ahead, or old main-checkout claim), or undefined when live. */
 export function staleClaimReason(c: { worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
+  if (!Number.isFinite(c.since)) return 'corrupt claim record (unparsable since)';
   if (!probe.exists(c.worktree)) return 'worktree path missing';
   const age = now - c.since;
   if (c.worktree === probe.mainCheckout) return age > MAIN_CHECKOUT_CLAIM_MAX_MS ? `held from the main checkout for over ${String(MAIN_CHECKOUT_CLAIM_MAX_MS / 3_600_000)} h` : undefined;
