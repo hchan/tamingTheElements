@@ -1,4 +1,5 @@
 import { DUMMY_MODES, type DummyMode } from './training-dummy';
+import type { GhostChoice as ReplayChoice } from './training-ghost-pick';
 
 /** The practice options the panel edits. Pure data: wiring to the sim and the menu lives elsewhere. */
 export interface TrainingPanelState {
@@ -12,6 +13,10 @@ export interface TrainingPanelState {
   readonly ghost: GhostChoice;
   /** True when a replay is saved locally; without one the Ghost row is disabled. */
   readonly ghostAvailable: boolean;
+  /** Saved replays the Ghost replay row can pick from, newest first (from `listGhostChoices`). */
+  readonly ghostReplays: readonly ReplayChoice[];
+  /** Id of the picked replay; `undefined` follows the newest. */
+  readonly ghostReplayId: number | undefined;
 }
 
 const GHOST_CHOICES = ['off', 'p1', 'p2'] as const;
@@ -32,7 +37,17 @@ export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   showInputs: true,
   ghost: 'off',
   ghostAvailable: false,
+  ghostReplays: [],
+  ghostReplayId: undefined,
 };
+
+/** Label of the picked replay: its place in the newest-first list and its save date (UTC). */
+export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | undefined): string {
+  const i = id === undefined ? 0 : replays.findIndex((r) => r.id === id);
+  const hit = replays[i < 0 ? 0 : i];
+  if (!hit) return 'None saved';
+  return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${new Date(hit.savedAt).toISOString().slice(0, 10)})`;
+}
 
 export type TrainingPanelRow =
   | { readonly kind: 'action'; readonly id: 'reset'; readonly label: string }
@@ -58,6 +73,14 @@ export type TrainingPanelRow =
       readonly disabled: boolean;
       /** Shown beside the row while it is disabled. */
       readonly note?: string;
+    }
+  | {
+      readonly kind: 'ghostReplay';
+      readonly id: 'ghostReplay';
+      readonly label: string;
+      readonly valueLabel: string;
+      readonly disabled: boolean;
+      readonly note?: string;
     };
 
 export type TrainingPanelAction =
@@ -68,6 +91,8 @@ export type TrainingPanelAction =
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode }
   | { readonly type: 'cycleGhost' }
+  | { readonly type: 'cycleGhostReplay' }
+  | { readonly type: 'setGhostReplays'; readonly replays: readonly ReplayChoice[] }
   | { readonly type: 'setGhostAvailable'; readonly available: boolean };
 
 export const DUMMY_MODE_LABELS: Readonly<Record<DummyMode, string>> = {
@@ -102,6 +127,14 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       disabled: !state.ghostAvailable,
       ...(state.ghostAvailable ? {} : { note: GHOST_NONE_NOTE }),
     },
+    {
+      kind: 'ghostReplay',
+      id: 'ghostReplay',
+      label: 'Ghost replay',
+      valueLabel: ghostReplayLabel(state.ghostReplays, state.ghostReplayId),
+      disabled: state.ghostReplays.length === 0,
+      ...(state.ghostReplays.length === 0 ? { note: GHOST_NONE_NOTE } : {}),
+    },
   ];
 }
 
@@ -131,6 +164,21 @@ export function applyTrainingPanelAction(
       const i = GHOST_CHOICES.indexOf(state.ghost);
       const next = GHOST_CHOICES[(i + 1) % GHOST_CHOICES.length] ?? 'off';
       return { state: { ...state, ghost: next }, resetRequested: false };
+    }
+    case 'cycleGhostReplay': {
+      const n = state.ghostReplays.length;
+      if (n === 0) return { state, resetRequested: false };
+      const i = state.ghostReplayId === undefined ? 0 : Math.max(0, state.ghostReplays.findIndex((r) => r.id === state.ghostReplayId));
+      const id = state.ghostReplays[(i + 1) % n]?.id;
+      // Picking a replay while the ghost is off turns it on (as the foe's side).
+      return { state: { ...state, ghostReplayId: id, ghost: state.ghost === 'off' ? 'p2' : state.ghost }, resetRequested: false };
+    }
+    case 'setGhostReplays': {
+      const keep = state.ghostReplayId !== undefined && action.replays.some((r) => r.id === state.ghostReplayId);
+      return {
+        state: { ...state, ghostReplays: action.replays, ghostReplayId: keep ? state.ghostReplayId : undefined, ghostAvailable: action.replays.length > 0, ghost: action.replays.length > 0 ? state.ghost : 'off' },
+        resetRequested: false,
+      };
     }
     case 'setGhostAvailable':
       if (action.available === state.ghostAvailable) return { state, resetRequested: false };

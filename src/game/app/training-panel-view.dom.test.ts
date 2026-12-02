@@ -26,6 +26,7 @@ describe('trainingPanel', () => {
       'Hitboxes: Off',
       'Input display: On',
       'Ghost: Play a match first to save a replay',
+      'Ghost replay: Play a match first to save a replay',
     ]);
   });
   it('toggle flips state, label and aria-pressed', () => {
@@ -109,5 +110,17 @@ describe('trainingPanel', () => {
   it('shows no banned player words', () => {
     const { p } = make();
     expect(p.root.textContent).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+
+  it('ghost replay row is disabled with no replays and picks one by click when some exist', () => {
+    const { p, onChange } = make();
+    expect(btn(p.root, 'ghostReplay').disabled).toBe(true);
+    p.dispatch({ type: 'setGhostReplays', replays: [{ id: 5, savedAt: 0 }, { id: 4, savedAt: 0 }] });
+    onChange.mockClear();
+    expect(btn(p.root, 'ghostReplay').textContent).toBe('Ghost replay: Newest (1970-01-01)');
+    btn(p.root, 'ghostReplay').click();
+    expect(p.state()).toMatchObject({ ghostReplayId: 4, ghost: 'p2' });
+    expect(btn(p.root, 'ghostReplay').textContent).toBe('Ghost replay: Replay 2 of 2 (1970-01-01)');
+    expect(onChange).toHaveBeenCalledOnce();
   });
 });

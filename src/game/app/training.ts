@@ -3,9 +3,8 @@ import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
 import { heldInput } from './training-input-model';
-import { ghostAgent } from './replay-ghost';
+import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
-import type { ReplayFile } from '../../core';
 import { DEFAULT_TRAINING_PANEL } from './training-panel-model';
 import { createClipController } from './training-clip';
 import { ComboTracker } from './training-combo';
@@ -74,18 +73,23 @@ export function createTrainingPage(
     chosenMode: () => panel.state().dummyMode,
     session: () => session,
   });
-  let newest: ReplayFile | undefined;
+  let entries: readonly GhostPickEntry[] = [];
   let ghost = DEFAULT_TRAINING_PANEL.ghost;
+  let ghostId = DEFAULT_TRAINING_PANEL.ghostReplayId;
   const applyGhost = (): void => {
-    const replay = newest;
-    session?.setGhost(replay && ghost !== 'off' ? () => ghostAgent(replay, ghost as 'p1' | 'p2') : undefined);
+    const side = ghost;
+    const id = ghostId;
+    const list = entries;
+    // The picked replay's ghost; an empty list gives a standing dummy (pickGhostAgent).
+    session?.setGhost(list.length > 0 && side !== 'off' ? () => pickGhostAgent(list, id, side) : undefined);
   };
   const panel = trainingPanel({
     initial: DEFAULT_TRAINING_PANEL,
     onChange: (s) => {
       session?.setMode(clips.mode(s.dummyMode));
-      if (s.ghost !== ghost) {
+      if (s.ghost !== ghost || s.ghostReplayId !== ghostId) {
         ghost = s.ghost;
+        ghostId = s.ghostReplayId;
         applyGhost();
       }
       history.setVisible(s.showInputs);
@@ -136,8 +140,8 @@ export function createTrainingPage(
     clips.sample(cmd);
   }, 20);
   void replays.list().then((l) => {
-    newest = l[0]?.replay;
-    if (!disposed && newest) panel.dispatch({ type: 'setGhostAvailable', available: true });
+    entries = l;
+    if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });
   }, () => undefined);
   const mount = runner ?? (detectWebgl(false, () => doc.createElement('canvas')) ? phaserRunner : undefined);
   const match = mount?.(arena);
