@@ -1,9 +1,8 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
-blocked-by: split-round-view-parts
 ---
 
 # Split Ctx state out of round-view.ts
