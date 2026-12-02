@@ -27,6 +27,10 @@ export interface SloFacts {
   /** Finished gate:commit verdicts; only pass and red count (not-run, pending and queued never serve a slot). */
   verdicts: readonly { sha: string; endedMs: number; verdict: string }[];
   nightly?: { state: string; startedMs: number } | undefined;
+  /** Consecutive newest full-e2e nightly runs that ended not-run (0 or undefined = none). */
+  nightlyNotRunStreak?: number | undefined;
+  /** Nights since origin/main last moved (floor of hours / 24, at least 1); only read when diagnose says NOT PUSHED. */
+  unpushedNights?: number | undefined;
   /** Exit code of `pnpm nightly:diagnose`; undefined = not checked. */
   diagnoseExit?: number | undefined;
   /** Age in ms of a live merge lock; undefined = free. */
@@ -80,17 +84,22 @@ function nightlyFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   const n = f.nightly;
   const ageH = n && n.state === 'pending' ? (f.nowMs - n.startedMs) / HOUR_MS : 0;
   const late = n?.state === 'pending' && ageH > t.params.maxRunH && !inNightlyWindow(new Date(f.nowMs), f.localOffsetMin);
-  const missed = late ? 1 + Math.floor(ageH / 24) : 0;
-  const cause = late ? `nightly pending ${ageH.toFixed(1)} h (limit ${String(t.params.maxRunH)} h by day, collect by 07:00)` : 'collected or within its window';
+  const lateMissed = late ? 1 + Math.floor(ageH / 24) : 0;
+  const notRun = Math.max(f.nightlyNotRunStreak ?? 0, n?.state === 'not-run' ? 1 : 0);
+  const missed = Math.max(lateMissed, notRun);
+  const cause = lateMissed >= notRun && late ? `nightly pending ${ageH.toFixed(1)} h (limit ${String(t.params.maxRunH)} h by day, collect by 07:00)`
+    : notRun > 0 ? `nightly not-run ${String(notRun)} night(s) in a row` : 'collected or within its window';
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
 function pushFinding(f: SloFacts, row: SloRow): Finding {
   const code = f.diagnoseExit;
-  const missed = code === 20 || code === 21 ? 1 : 0;
-  const cause = code === 20 ? 'nightly:diagnose exit 20: night NOT PUSHED'
+  const notPushed = code === 20 || code === 21;
+  const nights = Math.max(1, f.unpushedNights ?? 1);
+  const missed = notPushed ? nights : code === 22 ? row.warn : 0;
+  const cause = code === 20 ? `nightly:diagnose exit 20: ${String(nights)} night(s) NOT PUSHED`
     : code === 21 ? 'nightly:diagnose exit 21: night NOT PUSHED (brief already launched)'
-      : code === 22 ? 'nightly:diagnose exit 22: state unknown' : code === undefined ? 'not checked' : 'night pushed or nothing to push';
+      : code === 22 ? 'nightly:diagnose exit 22 or timed out: push state unknown (counts as a warn, never ok)' : code === undefined ? 'not checked' : 'night pushed or nothing to push';
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
