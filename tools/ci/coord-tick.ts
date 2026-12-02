@@ -1,4 +1,5 @@
 // One-command coordinator tick (coordinator-loop.md rule 1): runs the fixed steps and prints a short summary.
+// Exit codes: 0 ok; 23 = pool STARVED (`pool:check --next` shows <= 2 candidates; run rule 8). Distinct from nightly:diagnose 20-22 and slo:check 30-32.
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
@@ -25,6 +26,24 @@ export const STEPS = {
   slo: 'corepack pnpm -s slo:check --diagnose-exit',
   next: 'corepack pnpm -s pool:check --next',
 } as const;
+
+export const STARVED_EXIT = 23;
+export const STARVED_MAX = 2;
+
+/** Counts `candidate` lines of `pool:check --next` output; `none` is 0. Other output (a bare ready.md slug) is not a starvation signal (null). */
+export function countCandidates(out: string): number | null {
+  const lines = out.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  const n = lines.filter((l) => /^candidate\s/.test(l)).length;
+  if (n > 0) return n;
+  return lines.length === 1 && lines[0] === 'none' ? 0 : null;
+}
+
+/** The one summary line when launchable candidates are at most STARVED_MAX, else undefined. */
+export function starvedLine(nextOut: string): string | undefined {
+  const n = countCandidates(nextOut);
+  if (n === null || n > STARVED_MAX) return undefined;
+  return `pool STARVED: ${String(n)} candidates; run rule 8 (scout: nightly Do next, known-red, follow-ups, split sim-held ideas)`;
+}
 
 const first = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? '(no output)';
 const last = (s: string): string =>
@@ -78,7 +97,8 @@ export function tick(deps: TickDeps): string[] {
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
     `launchable (pool:check --next): ${first(next.out)}`,
   ];
-  return [...summary, ...details];
+  const starved = starvedLine(next.out);
+  return [...summary, ...(starved ? [starved] : []), ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -100,5 +120,7 @@ function realMerges(): number {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  for (const line of tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges })) console.log(line);
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges });
+  for (const line of lines) console.log(line);
+  if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
