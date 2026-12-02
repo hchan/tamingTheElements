@@ -272,6 +272,15 @@ describe('online chat report and prefs', () => {
     expect(parent.textContent).not.toMatch(FORBIDDEN);
   });
 
+  it('report button has an accessible name and points at the note', () => {
+    remount(memory());
+    const b = q('chatReport');
+    expect(b.textContent).toBe('Report');
+    expect(b.getAttribute('aria-label')).toBe('Report opponent chat');
+    expect(b.getAttribute('aria-describedby')).toBe('chatNote');
+    expect(parent.querySelector('#chatNote')).not.toBeNull();
+  });
+
   it('report with no opponent lines files nothing', () => {
     const store = memory();
     remount(store);
