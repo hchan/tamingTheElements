@@ -7,11 +7,11 @@
 # disk-guard-tick.sh), DISK_GUARD_STATE (the "cleaning" marker file).
 D=$(cd "$(dirname "$0")" && pwd)
 if [ -n "${DISK_GUARD_DF:-}" ]; then DF=$(cat "$DISK_GUARD_DF"); else DF=$(df -k /System/Volumes/Data); fi
-USED=$(printf '%s\n' "$DF" | awk 'NR==2{gsub("%","",$5); printf "%d", $5}')
+USED=$(printf '%s\n' "$DF" | awk 'NR==2 && $5 ~ /^[0-9]+%$/{gsub("%","",$5); printf "%d", $5}')
 MAX=${DISK_GUARD_MAX:-80}
 STOP=${DISK_GUARD_STOP:-78}
 STATE=${DISK_GUARD_STATE:-${TMPDIR:-/var/tmp}/tte-disk-guard-active}
-[ -n "$USED" ] || exit 0
+[ -n "$USED" ] || { echo "disk-guard: cannot read disk usage" >&2; exit 3; }
 if [ "$USED" -ge "$MAX" ]; then
   : > "$STATE" 2>/dev/null
 elif [ -e "$STATE" ] && [ "$USED" -ge "$STOP" ]; then
