@@ -20,6 +20,7 @@
     "test:oracle": "vitest run --project oracle",
     "oracle:restore": "tsx tools/oracle/restore.ts",
     "test:dom": "vitest run --project dom",
+    "test:clean-tree": "tsx tools/ci/clean-tree-test.ts",
     "test:browser": "tsx tools/ci/browser-slot.ts -- vitest run --project browser",
     "e2e:smoke": "tsx tools/ci/e2e-route.ts smoke",
     "e2e": "tsx tools/ci/e2e-route.ts run",

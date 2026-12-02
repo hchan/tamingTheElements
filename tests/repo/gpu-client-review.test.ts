@@ -39,6 +39,19 @@ describe('submitRaw force', () => {
   });
 });
 
+describe('submitRaw detach and kind', () => {
+  it('sends --detach and --kind only when given', async () => {
+    const a = setup(`case "$*" in *submit-raw*) ${SUBMIT};; esac`);
+    await a.q.submitRaw('cpu-short', 'j1', a.job);
+    await a.q.submitRaw('cpu-full', 'j2', a.job, 'normal', true, { kind: 'flake', detach: true });
+    const s = a.lines().filter((l) => l.includes('submit-raw'));
+    expect(s[0]).not.toContain('--detach');
+    expect(s[0]).not.toContain('--kind');
+    expect(s[1]).toContain('--detach');
+    expect(s[1]).toContain('--kind flake');
+  });
+});
+
 describe('joinWait with an already aborted signal', () => {
   it('rejects the caller and leaves no unhandled rejection', async () => {
     const unhandled: unknown[] = [];

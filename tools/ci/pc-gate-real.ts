@@ -87,7 +87,7 @@ export function realQueue(env: Readonly<Record<string, string | undefined>>, rep
   };
   return {
     ready: async () => Boolean(alias) && Boolean(userToken(env)) && (await abortAfter(q().caps(), CALL_TIMEOUT_MS)),
-    submit: async (id, dir, priority) => abortAfter(q().submitRaw(lane, id, dir, priority), CALL_TIMEOUT_MS),
+    submit: async (id, dir, priority) => abortAfter(q().submitRaw(lane, id, dir, priority, false, { kind: 'gate' }), CALL_TIMEOUT_MS),
     poll: (rawId) => withTimeout(q().waitRaw(rawId), POLL_TIMEOUT_MS),
     fetch: async (rawId, dest) => abortAfter(q().fetchRaw(rawId, dest), CALL_TIMEOUT_MS),
     cancel: async (rawId) => abortAfter(q().cancelRaw(rawId), CALL_TIMEOUT_MS),

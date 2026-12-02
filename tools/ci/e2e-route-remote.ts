@@ -364,7 +364,10 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   note.stage = 'upload';
   const prio = priorityFor({ args: p.rest, red: redSpecs(cwd), env });
   if (prio === 'high') d.err.write('retry of a recorded red: high priority in the PC queue\n');
-  const rawId = await q.submitRaw(rawLane, id, jobDir, prio);
+  const rawId = await q.submitRaw(rawLane, id, jobDir, prio, p.kind === 'flake', {
+    kind: p.kind === 'flake' ? 'flake' : lane === 'short' ? 'e2e-short' : 'e2e-full',
+    ...(p.detach ? { detach: true } : {}),
+  });
   delete note.stage;
   note.id = rawId;
   rmSync(jobDir, { recursive: true, force: true });

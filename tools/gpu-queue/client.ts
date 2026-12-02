@@ -131,6 +131,10 @@ export function effectiveLane(lane: RawLane, caps: unknown): RawLane {
   return lane === 'cpu-unit' && !(Array.isArray(caps) && caps.includes('raw-lane-unit')) ? 'cpu-short' : lane;
 }
 export type RawPriority = 'normal' | 'high' | 'top';
+/** What a raw job is, for the server's RAM accounting and dedupe (`--kind`). */
+export type RawKind = 'e2e-short' | 'e2e-full' | 'flake' | 'gate' | 'art';
+/** `detach`: the caller will not wait on the job (no poller, `--detach`); `kind` is sent as `--kind`. */
+export type RawSubmitOpts = { detach?: boolean; kind?: RawKind };
 /**
  * Where and how a raw job is queued for the server's caps. `top` (pc-gate, owner 2026-12-01) is queued ahead of every waiting job whatever
  * its age (cap `raw-priority-top`); an older server only knows `high` (ahead of young normal jobs); a server with neither would leave it
@@ -151,7 +155,7 @@ export type QueueClient = {
   hasCap?(cap: string): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
   /** `force` passes `--force` to submit-raw (no dedupe or reuse: a fresh run). */
-  submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority, force?: boolean): Promise<string>;
+  submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority, force?: boolean, opts?: RawSubmitOpts): Promise<string>;
   /** Single-flight per job id: a repeat call joins the one poll loop; it stops once every caller's `signal` has aborted (that caller rejects). */
   waitRaw(rawId: string, signal?: AbortSignal): Promise<number>;
   fetchRaw(rawId: string, dest: string): Promise<void>;
@@ -273,7 +277,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         return false;
       }
     },
-    submitRaw: (lane, id, dir, priority = 'normal', force = false) =>
+    submitRaw: (lane, id, dir, priority = 'normal', force = false, opts = {}) =>
       guarded(async () => {
         let more: string[] = [];
         let useLane = lane;
@@ -283,7 +287,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           more = plan.flags;
           useLane = plan.lane;
         }
-        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), rawName(id)], tokenLine(c));
+        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), ...(opts.detach ? ['--detach'] : []), ...(opts.kind ? ['--kind', opts.kind] : []), rawName(id)], tokenLine(c));
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);

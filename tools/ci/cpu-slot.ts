@@ -6,6 +6,7 @@
  * cannot starve the merge queue; the default slot count is unchanged. Load above the cap at start skips the wait and runs the fallback at once (TTE_CPU_LOAD_WAIT=1 restores the wait; gate:commit run from a builder worktree under .claude/worktrees waits by default, TTE_CPU_LOAD_WAIT=0 opts out; see loadWaitDefault). TTE_REQUIRE_FULL_GATE=1 (ignored when TTE_CPU_SLOT_QUEUE=1) turns a passing fallback into exit 77 (GATE_CPU_FALLBACK_NOT_FULL, mq-rc.ts). Wait timeout (builder-worktree gate:commit 25 min at high load; else 3 min at high load, else 30 min) runs tools/ci/cpu-fallback.ts instead of exiting 75. While waiting, the gate is dropped with exit 76 (not run) once its branch is merged into main or in queue.md (cpu-slot-cancel.ts; TTE_CPU_SLOT_NO_CANCEL=1 disables). TTE_CPU_SLOT_PRIORITY=high (process-epic gates) lets a waiter go ahead of normal waiters, which defer to it at most PRIORITY_MAX_DEFER_MS (10 min), so none starve. TTE_CPU_LOCK_ROOT relocates the locks (tests only); TTE_CPU_LOAD_CAP sets the cap.
  */
 import { SLOT_ENV } from './cpu-slot-release';
+import { currentPlatform } from './platform';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
@@ -263,7 +264,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     const fb = env['TTE_CPU_FALLBACK_CMD'];
     if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
     const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
-    if (!fb && process.platform === 'darwin') (await import('./pc-run-ledger')).recordMacRun(process.cwd(), { kind: 'gate-fast', verdict: 'not-run', code, stage: 'cpu-fallback' });
+    if (!fb && currentPlatform() === 'darwin') (await import('./pc-run-ledger')).recordMacRun(process.cwd(), { kind: 'gate-fast', verdict: 'not-run', code, stage: 'cpu-fallback' });
     // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
     if (code === 0) process.stdout.write(FALLBACK_PASS_LINE + '\n');
     // TTE_REQUIRE_FULL_GATE=1 (builder briefs; never merge:queue): a fallback pass is never a pass, so it gets its own nonzero code.

@@ -6,6 +6,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { PcRun } from './pc-run';
+import type { TriageResult } from './red-triage';
 import { redact } from './redact';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
@@ -104,4 +105,15 @@ if (process.argv[1]?.endsWith('red-notices.ts')) {
     if (!n) { process.stderr.write('no such notice\n'); process.exit(1); }
     process.stdout.write(cmd === 'brief' ? briefText(n) : `${redact(writeIdea(n, c ?? resolve('ideas/brainstorm')))}\n`);
   } else process.stdout.write(cmd === 'ack' ? (ackNotice(dir, a ?? '') ? 'acked\n' : 'nothing to ack\n') : `${noticesText(dir)}\n`);
+}
+
+/** One notice line per triage result (class, top suspect, idea slug). */
+export function triageLine(r: TriageResult): string {
+  const top = r.suspects[0];
+  return redact(`triage ${r.class}: ${top ? `top suspect ${top.sha.slice(0, 7)} ${top.subject}` : 'no suspect'}; idea ${r.ideaSlug}`);
+}
+
+/** Append the triage line as a notice (deduped by failure set like any notice). */
+export function addTriageNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; triage: TriageResult }): RedNotice | null {
+  return addNotice(dir, { at: n.at, sha: n.sha, failed: n.failed, redmain: true, detail: [triageLine(n.triage)] });
 }
