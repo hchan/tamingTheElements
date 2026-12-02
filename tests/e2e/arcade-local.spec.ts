@@ -193,14 +193,14 @@ for (const { w, h } of SIZES) {
 
 // The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
 // (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
-// (the top 100 of the 720 logical px). The screenshots go to .scratch for a look.
+// (the top 100 of the 720 logical px). The screenshots are attached to the test result.
 const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
   { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
   { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
 ];
 for (const { w, h, fraction, name } of HINT_SIZES) {
-  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }) => {
+  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: w, height: h });
     await start(page);
     await page.evaluate(`document.documentElement.style.setProperty('--canvas-fraction', '${String(fraction)}')`);
@@ -210,7 +210,7 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     if (w <= 1100) {
       // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
       await expect(hint).toBeHidden();
-      await page.screenshot({ path: `.scratch/keys-hint-small-window-shot/${name}.png` });
+      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
       return;
     }
     await expect(hint).toBeVisible();
@@ -229,6 +229,6 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     }
     const hud = { x: ox, y: canvas.y, w: 1280 * k, h: 100 * k };
     expect(hit(hud), `hint ${JSON.stringify(box)} vs HUD bars ${JSON.stringify(hud)}`).toBe(false);
-    await page.screenshot({ path: `.scratch/keys-hint-small-window-shot/${name}.png` });
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
