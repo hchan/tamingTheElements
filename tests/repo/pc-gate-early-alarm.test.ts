@@ -49,6 +49,18 @@ describe('early gate alarms', () => {
     expect(stalled()).toHaveLength(1);
     expect(stalled()[0]).toContain('pending 51 min');
   });
+  it('an open red older than 60 min writes one red-streak stalled line, once per slot', () => {
+    store({ state: 'red', sha: 'main1', failed: ['test'], firstRedSha: 'aaaaaaa1111', lastGreenSha: 'bbbbbbb2222', redSince: at(11, 0).getTime(), lastSubmitAt: submittedAt });
+    emitStalledAlarms(deps(() => at(12, 10)));
+    emitStalledAlarms(deps(() => at(12, 20)));
+    expect(stalled()).toHaveLength(1);
+    expect(stalled()[0]).toContain('red for 70 min since aaaaaaa (failed: test), last green bbbbbbb');
+  });
+  it('an open red younger than 60 min is quiet', () => {
+    store({ state: 'red', sha: 'main1', failed: ['test'], firstRedSha: 'aaaaaaa1111', redSince: at(11, 30).getTime(), lastSubmitAt: submittedAt });
+    emitStalledAlarms(deps(() => at(12, 10)));
+    expect(stalled()).toHaveLength(0);
+  });
   it('pending 49 min is quiet', () => {
     store({ state: 'pending', sha: 'main1', pendingSince: at(12, 0).getTime(), lastSubmitAt: submittedAt });
     emitStalledAlarms(deps(() => at(12, 49)));

@@ -1,0 +1,24 @@
+---
+status: idea
+added: 2026-12-01
+---
+
+# Gate red streak with no fix and no escalating alarm (sim: no, size S)
+
+Fact (`pnpm -s pc:greens --json`, local 2026-12-01): 12 consecutive PC gate runs red from 18:21 to 19:38 ("test 1 failed", twice "size:check 1 failed"); at 21:00 five repo tests were still red on main.
+
+## Findings (read-only, measured 2026-12-01 21:11 local)
+
+1. The fixer was not loaded during the streak. `d8a78ccf7` (Schedule redmain:fix via launchd tick) merged at 17:56, but the installed plist `~/Library/LaunchAgents/dev.tte.redmain-fix-tick.plist` is dated 20:57 (after `nightly-install-check` 18:38 only started to LIST unloaded jobs; nobody ran it). `~/Library/Logs/dev.tte.redmain-fix-tick.log` holds 2 lines, both `redmain:fix: main is green` at 21:07; there is no `redmain-status.json` in `.git/tte-gate`, so the fixer never decided on any red, never bisected and filed no brief for the 18:21-19:38 streak.
+2. The alarm side wrote one RED line per new red sha, but nothing escalated a long streak. `~/claudetmp/pc-gate-notify.log` carries lines such as `2026-12-02T02:32:16Z pc-gate RED sha=4fa986f stage=test FAIL test 209.4 s run=...` and `... RED sha=ba32f40 stage=size:check FAIL size:check 0.5 s ...` (UTC; each a different sha, so dedupe `red:<sha>:<stage>` never collapses them), followed by a `HEARTBEAT state=red`. Those lines have no file:line for test reds (detail starts with `FAIL test`), and the stalled/missed alarms (`stalledAlarms`, `missedLine`) only cover not-run, pending and missed slots, never "red for N minutes". A red that the PC gate keeps verifying is "healthy" to every alarm.
+3. The red went unseen because every red run counted as a fresh event; no line says "this is the Nth red in a row since <firstRedSha>, last green <sha>".
+
+## Fix (slice A, done by this WP)
+
+`stalledAlarms` gets a `red-streak` condition: an open red (`redSince`, `firstRedSha`) older than `STALLED_RED_MIN` (60 min) writes `RED sha=... stage=stalled red since <firstRed> for N min (failed: ...), last green <sha>`, once per clock-hour slot, daytime only (same dedupe as the other stalled lines).
+
+## Progress
+
+- DONE slice A: red-streak line in stalledAlarms (tools/ci/pc-gate-notify.ts), test in tests/repo/pc-gate-early-alarm.test.ts.
+- OPEN slice B (sim no): make `nightly:install --check` fail loudly (tick line, SLO finding) when a launchd plist template in tools/ci is not loaded, so a merged schedule that was never installed shows up the same day.
+- OPEN slice C (sim no): redmain:fix should write redmain-status.json (state `idle`, reason "red streak seen") when it sees a red it cannot act on (outside window, not enabled), so "fixer never saw it" is distinguishable from "fixer saw it".

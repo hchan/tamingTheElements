@@ -98,9 +98,11 @@ export function missedLine(now: Date, missed: number, mainSha: string | null, la
 export const STALLED_STREAK = 2;
 export const STALLED_PENDING_MIN = 50;
 export const STALLED_SLOT_MINUTE = 45;
+/** An open red (redSince set) older than this many minutes writes a `stalled` line: a red that stays verified red is not "healthy" (owner 2026-12-01). */
+export const STALLED_RED_MIN = 60;
 export type StalledInput = {
   now: Date; localOffsetMin: number; mainSha: string | null;
-  status: Pick<PcGateStatus, 'state' | 'sha' | 'notRunStreak' | 'pendingSince' | 'lastSubmitAt'>;
+  status: Pick<PcGateStatus, 'state' | 'sha' | 'notRunStreak' | 'pendingSince' | 'lastSubmitAt'> & Partial<Pick<PcGateStatus, 'redSince' | 'firstRedSha' | 'lastGreenSha' | 'failed'>>;
 };
 /** Conditions that make the gate stalled right now, each with a key unique per (slot, condition) so a slot writes each line once. Empty in the nightly window. */
 export function stalledAlarms(i: StalledInput): { key: string; reason: string }[] {
@@ -112,6 +114,12 @@ export function stalledAlarms(i: StalledInput): { key: string; reason: string }[
   if (s.state === 'pending' && s.pendingSince != null) {
     const min = Math.floor((i.now.getTime() - s.pendingSince) / 60_000);
     if (min >= STALLED_PENDING_MIN) out.push({ key: `${String(slot)}:pending`, reason: `gate job pending ${String(min)} min (limit ${String(STALLED_PENDING_MIN)})` });
+  }
+  if (s.redSince != null && s.firstRedSha) {
+    const min = Math.floor((i.now.getTime() - s.redSince) / 60_000);
+    if (min >= STALLED_RED_MIN) {
+      out.push({ key: `${String(slot)}:red-streak`, reason: `red for ${String(min)} min since ${s.firstRedSha.slice(0, 7)} (failed: ${(s.failed ?? []).join(',') || '?'}), last green ${(s.lastGreenSha ?? 'none').slice(0, 7)}, no fix landed` });
+    }
   }
   const minute = Math.floor((i.now.getTime() - slot) / 60_000);
   const tested = s.state === 'pass' && s.sha !== null && s.sha === i.mainSha;
