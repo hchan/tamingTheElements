@@ -23,8 +23,9 @@ export function gateOnMain(pgrepOut: string): boolean {
   return pgrepOut.split('\n').some((l) => l.includes('tools/ci/gate.ts') && !l.includes('worktrees') && !/pgrep/.test(l));
 }
 
+/** Exactly one leading "Merge " whatever the caller passed (case-sensitive; "Merger ..." is untouched). */
 export function mergeMessage(subject: string): string {
-  return `Merge ${subject}\n\n${TRAILER}`;
+  return `Merge ${subject.replace(/^(Merge )+/, '')}\n\n${TRAILER}`;
 }
 
 /**
