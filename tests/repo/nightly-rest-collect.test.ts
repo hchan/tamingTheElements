@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, readStatus, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
 import { WEEKLY_REST_COLLECT_JOB, WEEKLY_REST_JOB, plannedJobs } from '../../tools/ci/nightly-install';
 import { REST_SUBDIR } from '../../tools/ci/nightly-rest';
+import { notRunStatus } from '../../tools/ci/nightly-status';
 import { readNotices } from '../../tools/ci/red-notices';
 import { evaluate, type SloFacts, type SloTable } from '../../tools/ci/slo-logic';
 
@@ -17,11 +18,12 @@ let code: number;
 
 const gate = (): string => join(dir, 'gate');
 const restDir = (): string => join(gate(), REST_SUBDIR);
+let nowAt = new Date('2026-12-06T14:00:00Z');
 const deps = (): Deps => ({
   env: {},
   repo: join(dir, 'repo'),
   statusDir: gate(),
-  now: () => new Date('2026-12-06T14:00:00Z'),
+  now: () => nowAt,
   run: (cmd, args, _cwd, e): RunResult => {
     if (cmd === 'git' && args[0] === 'rev-parse') return { code: 0, stdout: `${SHA}\n`, stderr: '' };
     if (cmd !== 'corepack') return { code: 0, stdout: '', stderr: '' };
@@ -42,6 +44,7 @@ beforeEach(() => {
   mkdirSync(resolve('.scratch'), { recursive: true });
   dir = mkdtempSync(join(resolve('.scratch'), 'nightly-rest-'));
   mkdirSync(join(dir, 'repo', '.scratch', 'nightly-wt'), { recursive: true });
+  nowAt = new Date('2026-12-06T14:00:00Z');
   alarms = [];
   watchers = 0;
   code = 1;
@@ -77,6 +80,32 @@ describe('weekly rest tier is collected apart from the nightly', () => {
     expect(readStatus(restDir())?.state).toBe('pass');
     expect(alarms).toEqual([]);
     expect(readNotices(gate())).toEqual([]);
+  });
+});
+
+describe('submit-retry on the rest tier', () => {
+  // The retry stops between 02:00 and 12:00 local: pin a local 14:00 so the test does not depend on the machine zone.
+  const at14 = (): void => { nowAt = new Date(2026, 11, 6, 14, 0); };
+  const failed = (d: string, tier?: 'rest'): void => {
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'nightly-status.json'), JSON.stringify(notRunStatus('a'.repeat(40), new Date(2026, 11, 6, 13).toISOString(), new Date(2026, 11, 6, 13, 30).toISOString(), 1, 'precheck failed at aaaaaaa; not submitted', '', tier)));
+  };
+  it('--tier rest retries inside the rest dir: nightly status untouched, no watcher', () => {
+    at14();
+    failed(restDir(), 'rest');
+    expect(main(['submit-retry', '--tier', 'rest'], deps())).toBe(0);
+    expect(readStatus(restDir())).toMatchObject({ state: 'pending', tier: 'rest', rawId: 'raw-5' });
+    expect(existsSync(join(gate(), 'nightly-status.json'))).toBe(false);
+    expect(existsSync(join(gate(), 'nightly-precheck-retry.json'))).toBe(false);
+    expect(watchers).toBe(0);
+  });
+  it('an inherited rest tier (no --tier, failed row says rest) is routed the same way', () => {
+    at14();
+    failed(gate(), 'rest');
+    expect(main(['submit-retry'], deps())).toBe(0);
+    expect(readStatus(restDir())).toMatchObject({ state: 'pending', tier: 'rest' });
+    expect(readStatus(gate())).toMatchObject({ state: 'not-run' });
+    expect(watchers).toBe(0);
   });
 });
 

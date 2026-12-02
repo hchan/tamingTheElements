@@ -4,7 +4,7 @@
  * 05:00 diagnose slot, the fix loop and the watcher read only the nightly file, so a rest result cannot feed them (owner 2026-12-01).
  * Reds the rest run found that no known-red entry covers go to the red notices (coordinator view) and a RED line for the Monitor.
  */
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Deps } from './nightly-e2e';
 import type { NightlyStatus } from './nightly-status';
 
@@ -12,6 +12,7 @@ export const REST_SUBDIR = 'rest';
 
 /** Deps for a rest-tier run: its own status dir, and no result watcher (the watcher collects the nightly's pending run and then pushes). */
 export function restDeps(d: Deps): Deps {
+  if (basename(d.statusDir) === REST_SUBDIR) return d; // already routed
   const { spawnDetached: _watcher, ...rest } = d;
   return { ...rest, statusDir: join(d.statusDir, REST_SUBDIR) };
 }
