@@ -24,7 +24,7 @@ export type Durations = {
   sha: string;
   recordedAt: string;
   smoke: { sec: number; tests: number };
-  specs: Record<string, { sec: number; tests: number; upperBound?: true }>;
+  specs: Record<string, { sec: number; tests: number; srcTests?: number; upperBound?: true }>;
 };
 export type Selection = {
   specs: string[];
