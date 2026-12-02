@@ -32,8 +32,8 @@ export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', 
 
 /** Retries of a failed 23:00 precheck (nightly-precheck-retry.ts): a no-op unless that precheck failed and local main moved. Installed by default, not in JOBS (which pins the nightly slots). */
 export const PRECHECK_RETRY_JOBS: readonly Job[] = [
-  { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15 },
-  { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15 },
+  { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15, args: ['--tier', 'important'] },
+  { label: 'dev.tte.nightly-e2e-submit-retry2', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 1, minute: 15, args: ['--tier', 'important'] },
 ];
 
 /** Opt-in 00:30 flake slice (`--with-flake`); not in JOBS so a plain install never schedules it. It skips itself unless `.claude/flake-nightly.on` exists. */

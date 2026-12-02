@@ -14,6 +14,13 @@ describe('nightly tier schedule', () => {
     expect(text).toMatch(/<string>submit<\/string>\s*<string>--tier<\/string>\s*<string>important<\/string>/);
     expect(text).not.toContain('Weekday');
   });
+  it('both submit-retry jobs run --tier important', () => {
+    expect(PRECHECK_RETRY_JOBS).toHaveLength(2);
+    for (const job of PRECHECK_RETRY_JOBS) {
+      expect(job.args).toEqual(['--tier', 'important']);
+      expect(render(tmpl, varsFor(job, o))).toMatch(/<string>submit-retry<\/string>\s*<string>--tier<\/string>\s*<string>important<\/string>/);
+    }
+  });
   it('a weekly rest job runs --tier rest on Sunday, away from the 02:00 collect and 05:00 diagnose slots', () => {
     expect(plannedJobs([])).toContain(WEEKLY_REST_JOB);
     expect(WEEKLY_REST_JOB).toMatchObject({ subcommand: 'submit', script: 'tools/ci/nightly-e2e.ts', weekday: 0, args: ['--tier', 'rest'] });
