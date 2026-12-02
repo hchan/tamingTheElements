@@ -470,7 +470,12 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   try {
     let s = readStored(d.dir);
     const bad = unreadableLine(s);
-    if (bad) d.out(`${bad}\n`);
+    if (bad) {
+      // A corrupt state file may hold a red or a freeze: never read it as "never run" and overwrite it with a fresh submit (the red would vanish).
+      d.out(`${bad}\n`);
+      d.out(`pc-gate: UNREADABLE state ${statusFile(d.dir)}: treated as not green, tick does nothing and leaves the file as is\n`);
+      return 0;
+    }
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {

@@ -61,13 +61,21 @@ export const NO_LAPTOP_GATES_FLAG = '.claude/no-laptop-gates.on';
 
 export type PostMergeMode = { mode: 'optimistic' | 'full' | 'skip'; reason: string };
 
-/** Reads the PC gate freeze from `<git-common-dir>/tte-gate/pc-gate-status.json`; a missing or unreadable file means not frozen. */
+let warnedUnreadableFreeze = false;
+
+/** Reads the PC gate freeze from `<git-common-dir>/tte-gate/pc-gate-status.json`. A missing file means not frozen (normal before the first PC run); an unreadable or unparsable file fails closed (frozen) with one stderr line per process. */
 export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): boolean {
+  const file = join(gitCommonDir, 'tte-gate', 'pc-gate-status.json');
   try {
-    const s = JSON.parse(read(join(gitCommonDir, 'tte-gate', 'pc-gate-status.json'))) as { freeze?: { on?: unknown } };
-    return s.freeze?.on === true;
-  } catch {
-    return false;
+    const s = JSON.parse(read(file)) as { freeze?: { on?: unknown } } | null;
+    return s?.freeze?.on === true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if (!warnedUnreadableFreeze) {
+      warnedUnreadableFreeze = true;
+      process.stderr.write(`merge:queue: ${file} is unreadable (${e instanceof Error ? e.message : String(e)}); treating the PC gate as frozen (fail closed)\n`);
+    }
+    return true;
   }
 }
 

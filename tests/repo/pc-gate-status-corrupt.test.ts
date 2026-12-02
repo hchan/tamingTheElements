@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -38,6 +38,15 @@ describe('a corrupt pc-gate-status.json is not "never run"', () => {
     const lines: string[] = [];
     await tick(mk(lines));
     expect(lines.join('')).toContain('RED status file UNREADABLE');
+  });
+  it('tick does not overwrite a corrupt file with a fresh submit (the red would vanish)', async () => {
+    writeFileSync(statusFile(dir), '{"state":"red","freeze":{"on":tr');
+    const lines: string[] = [];
+    await tick(mk(lines));
+    const out = lines.join('');
+    expect(out).toContain('pc-gate: UNREADABLE state');
+    expect(out).toContain('treated as not green');
+    expect(readFileSync(statusFile(dir), 'utf8')).toBe('{"state":"red","freeze":{"on":tr');
   });
   it('a missing file still reads never run', async () => {
     const lines: string[] = [];
