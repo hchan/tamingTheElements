@@ -12,21 +12,34 @@ const tracked = execFileSync('git', ['ls-files', '*.ts'], { cwd: root, encoding:
 const baseNames = new Set(tracked.map((p) => p.slice(p.lastIndexOf('/') + 1)));
 const paths = new Set(tracked);
 
+// Leading form: `[fact: `a.ts`]`. Trailing form: a backticked `a.ts` followed within the same
+// clause (no brackets, at most 60 characters) by a bare `[fact]` tag.
+export function factCitedFiles(line: string): string[] {
+  const out: string[] = [];
+  for (const tag of line.matchAll(/\[fact:([^\]]*)\]/g))
+    for (const m of (tag[1] ?? '').matchAll(/`([^`\s]+\.ts)`/g)) out.push(m[1] as string);
+  for (const m of line.matchAll(/`([^`\s]+\.ts)`[^[\]]{0,60}?\[fact\b/g)) out.push(m[1] as string);
+  return out;
+}
+
 describe('docs fact citations name real files', () => {
   it('every `*.ts` inside [fact: ...] exists', () => {
     const bad: string[] = [];
     for (const f of readdirSync(join(root, 'docs')).filter((n) => n.endsWith('.md'))) {
       const lines = readFileSync(join(root, 'docs', f), 'utf8').split('\n');
       lines.forEach((line, i) => {
-        for (const tag of line.matchAll(/\[fact:([^\]]*)\]/g)) {
-          for (const m of (tag[1] ?? '').matchAll(/`([^`\s]+\.ts)`/g)) {
-            const file = m[1] as string;
-            if (!paths.has(file) && !baseNames.has(file))
-              bad.push(`docs/${f}:${String(i + 1)} ${file}`);
-          }
-        }
+        for (const file of factCitedFiles(line))
+          if (!paths.has(file) && !baseNames.has(file))
+            bad.push(`docs/${f}:${String(i + 1)} ${file}`);
       });
     }
     expect(bad).toEqual([]);
+  });
+
+  it('the matcher catches leading and trailing forms', () => {
+    expect(factCitedFiles('as `gone-xyz.ts` `busy` [fact]')).toEqual(['gone-xyz.ts']);
+    expect(factCitedFiles('limit 64 [fact: `gone-abc.ts`]')).toEqual(['gone-abc.ts']);
+    expect(factCitedFiles('`a.ts` is unrelated. See [x] [fact]')).toEqual([]);
+    expect(factCitedFiles('plain `a.ts` text')).toEqual([]);
   });
 });
