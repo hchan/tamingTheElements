@@ -62,24 +62,48 @@ export function mirrorRun(file: string, run: PcRun, event: RunRow['event'], extr
 
 export const ledgerPath = (gitCommonDir: string): string => join(gitCommonDir, 'tte-gate', LEDGER_FILE);
 
-export function readLedger(file: string): PcRun[] {
-  if (!existsSync(file)) return [];
+/** Rows plus the 1-based numbers of lines dropped as torn (unparsable, or no string runId). */
+export function readLedgerDetailed(file: string): { rows: PcRun[]; torn: number[] } {
   const rows: PcRun[] = [];
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
-    if (!line.trim()) continue;
+  const torn: number[] = [];
+  if (!existsSync(file)) return { rows, torn };
+  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    if (!line.trim()) return;
     try {
       const r = JSON.parse(line) as PcRun;
-      if (typeof r.runId === 'string') rows.push(r);
-    } catch { /* skip a torn line */ }
-  }
+      if (typeof r.runId === 'string') rows.push(r); else torn.push(i + 1);
+    } catch { torn.push(i + 1); }
+  });
+  return { rows, torn };
+}
+
+/** One row naming the dropped lines; empty string when none. */
+export const tornText = (file: string, torn: readonly number[]): string => torn.length === 0 ? '' : `WARN ledger: ${String(torn.length)} unparsable ledger line(s) in ${file}: line ${torn.join(', line ')}`;
+
+export function readLedger(file: string): PcRun[] {
+  const { rows, torn } = readLedgerDetailed(file);
+  if (torn.length) process.stderr.write(`${tornText(file, torn)}\n`);
   return rows;
 }
 
-/** Atomic: write a sibling temp file, then rename over the ledger. */
+/** Raw text of every torn (unparsable, or no string runId) line, in file order. */
+function tornLines(file: string): string[] {
+  if (!existsSync(file)) return [];
+  return readFileSync(file, 'utf8').split('\n').filter((line) => {
+    if (!line.trim()) return false;
+    try { return typeof (JSON.parse(line) as PcRun).runId !== 'string'; } catch { return true; }
+  });
+}
+
+/**
+ * Atomic: write a sibling temp file, then rename over the ledger. Torn lines of the file being replaced are kept verbatim,
+ * appended after the parsed rows (their original position is not preserved), so the evidence stays visible on the next read.
+ */
 export function writeLedger(file: string, rows: readonly PcRun[]): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
   const tmp = `${file}.${String(process.pid)}.tmp`;
-  writeFileSync(tmp, rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : ''));
+  const lines = [...rows.map((r) => JSON.stringify(r)), ...tornLines(file)];
+  writeFileSync(tmp, lines.join('\n') + (lines.length ? '\n' : ''));
   renameSync(tmp, file);
 }
 
@@ -158,8 +182,9 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
   const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, encoding: 'utf8' }).trim();
   const file = ledgerPath(common);
   if (argv[0] === 'unseen') {
+    const torn = tornText(file, readLedgerDetailed(file).torn);
     const rows = unseenAck(file, argv.includes('--ack'), new Date().toISOString());
-    if (argv.includes('--ack')) { if (rows.length) process.stdout.write(`${unseenText(rows)}\n`); } else process.stdout.write(`${JSON.stringify(rows)}\n`);
+    if (argv.includes('--ack')) { if (rows.length || torn) process.stdout.write(`${[rows.length ? unseenText(rows) : '', torn].filter(Boolean).join('\n')}\n`); } else process.stdout.write(`${JSON.stringify(rows)}\n`);
     return 0;
   }
   if (argv[0] === 'ack' && argv.length > 1) {
