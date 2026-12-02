@@ -9,6 +9,8 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { E2eResult } from './e2e-result';
 import { NO_GATE_LOG, defaultGateLog } from './gate-fast-log';
+import { staleSrcTests } from './e2e-durations';
+import { buildTestsIn } from './touched-specs';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
@@ -131,6 +133,31 @@ export function loadGateLog(gate: string, path: string | undefined, read: (p: st
   }
 }
 
+export const SRC_TESTS_FIX = 'corepack pnpm e2e:durations -- --sync-src --write';
+
+/**
+ * Pure: when the branch diff touches a `tests/e2e/` spec file, one line per spec whose recorded `srcTests` in tools/ci/e2e-durations.json
+ * differs from the tree, plus the fix command (a stale count turns main red via tests/repo/touched-specs.test.ts; idea e2e-srctests-stale-detect-early).
+ * No spec in the diff: nothing is checked, `[]`.
+ */
+export function srcTestsStaleLines(changed: string[], durations: Parameters<typeof staleSrcTests>[0], testsIn: (spec: string) => number): string[] {
+  if (!changed.some((f) => /^tests\/e2e\/.+\.spec\.ts$/.test(f))) return [];
+  const stale = staleSrcTests(durations, testsIn);
+  if (!stale.length) return [];
+  return [...stale.map((r) => `error: stale srcTests in tools/ci/e2e-durations.json: ${r.spec} recorded ${String(r.recorded ?? 'none')}, tree has ${r.actual}`), `fix: ${SRC_TESTS_FIX} (then commit tools/ci/e2e-durations.json)`];
+}
+
+/** Reads the branch diff against main and the durations file; any git or read failure checks nothing (this guard never blocks on its own errors). */
+function checkSrcTestsInBranch(): string[] {
+  try {
+    const changed = execFileSync('git', ['diff', '--name-only', 'main...HEAD'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const durations = JSON.parse(readFileSync('tools/ci/e2e-durations.json', 'utf8')) as Parameters<typeof staleSrcTests>[0];
+    return srcTestsStaleLines(changed, durations, buildTestsIn());
+  } catch {
+    return [];
+  }
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -164,6 +191,11 @@ function main(): number {
   }
   if (log.error) {
     console.error(log.error);
+    return 1;
+  }
+  const stale = checkSrcTestsInBranch();
+  if (stale.length) {
+    for (const l of stale) console.error(l);
     return 1;
   }
   const e2eResultPath = arg(argv, 'e2e-result');
