@@ -87,6 +87,18 @@ export interface Deps {
   probeTimeoutMs?: number;
   /** Tree sha of a commit (`git rev-parse <sha>^{tree}`) for the evidence ledger; absent: no row. */
   treeOf?: (sha: string) => string;
+  /** Watchdog exit (real deps: process.exit); default process.exit. Tests inject a recorder. */
+  exit?: (code: number) => void;
+}
+
+/** Hard cap for one tick (launchd never starts a new run while a hung one lives: 2026-12-01 15:13-17:10 silence). */
+export const TICK_MAX_MS = 240_000;
+export const WATCHDOG_EXIT_CODE = 124;
+
+/** Lenient parse: a positive integer, else the default. */
+export function tickMaxMs(env: Env): number {
+  const n = Number(env.TTE_TICK_MAX_MS);
+  return Number.isInteger(n) && n > 0 ? n : TICK_MAX_MS;
 }
 
 const logFb = (d: Deps, e: Omit<FallbackEntry, 'ts'>): void => { try { d.fallback?.(e); } catch { /* logging must never break the gate */ } };
@@ -566,8 +578,19 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
   const args = argv.filter((a) => a !== '--');
   const cmd = args[0];
   if (cmd === 'status') return await status(d);
-  if (cmd === 'tick') return await tick(d);
-  if (cmd === 'submit') return await tick(d, { force: args.includes('--force') });
+  if (cmd === 'tick' || cmd === 'submit') {
+    // The lease holder dies with the process, so the next tick reclaims a dead-pid lease at once.
+    const ms = tickMaxMs(d.env);
+    const timer = setTimeout(() => {
+      try { d.out(`pc-gate: WATCHDOG exit after ${ms} ms\n`); } finally { (d.exit ?? process.exit)(WATCHDOG_EXIT_CODE); }
+    }, ms);
+    timer.unref();
+    try {
+      return cmd === 'tick' ? await tick(d) : await tick(d, { force: args.includes('--force') });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   d.out('usage: pc-gate.ts <tick|status|submit [--force]>\n');
   return 2;
 }
@@ -584,6 +607,7 @@ function realDeps(): Deps {
     repo,
     dir,
     now: () => new Date(),
+    exit: (c) => process.exit(c),
     localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     mainSha: () => git(repo, ['rev-parse', 'main']),
     gateFacts: () => ({ mainLog: readMainLog(repo), verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) }),
