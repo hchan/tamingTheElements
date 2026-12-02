@@ -4,7 +4,7 @@
  * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { E2eResult } from './e2e-result';
@@ -158,6 +158,25 @@ function checkSrcTestsInBranch(): string[] {
   }
 }
 
+/**
+ * Warn when a commit subject on the branch ends `(<slug>)` and the idea file is still under ideas/brainstorm (or in-progress): the builder skipped
+ * `idea:move <slug> done`, so the merge leaves a "merged but idea not moved to done" line in `pool:check --next` (idea merged-ideas-housekeeping).
+ * Filing commits (Add/File/Close idea) are exempt, as is an idea whose status is partial or open.
+ */
+export function unmovedIdeaWarnings(subjects: readonly string[], exists: (rel: string) => boolean, read: (rel: string) => string = () => ''): string[] {
+  const out = new Set<string>();
+  for (const s of subjects) {
+    const m = /\(([a-z0-9][a-z0-9-]*)\)\s*$/.exec(s);
+    if (!m || /^(?:Add|File|Close) (?:idea|ideas)\b/i.test(s)) continue;
+    const slug = m[1] as string;
+    for (const dir of ['brainstorm', 'in-progress']) {
+      const rel = `ideas/${dir}/${slug}.md`;
+      if (exists(rel) && !/^status:\s*(?:partial|open)/im.test(read(rel))) out.add(`warning: ${slug} is merged-by-subject but ${rel} is not moved to done; run: pnpm idea:move ${slug} done`);
+    }
+  }
+  return [...out];
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -213,6 +232,9 @@ function main(): number {
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     clean: git(['status', '--porcelain']).trim() === '',
   });
+  let branchSubjects: string[] = [];
+  try { branchSubjects = git(['log', '--format=%s', 'main..HEAD']).split('\n'); } catch { /* no main branch (a scratch repo): nothing to check */ }
+  for (const w of unmovedIdeaWarnings(branchSubjects, (rel) => existsSync(join(root, rel)), (rel) => readFileSync(join(root, rel), 'utf8'))) console.error(w);
   writeResultAtomic(root, text);
   process.stdout.write(text);
   return 0;
