@@ -12,6 +12,14 @@ function button(id: string, label: string, text: string): HTMLButtonElement {
   return b;
 }
 
+/** True when the key event comes from a field the player types into (input, textarea, select, contenteditable). */
+export function isTypingTarget(t: EventTarget | null): boolean {
+  const el = t as HTMLElement | null;
+  if (!el || typeof el.tagName !== 'string') return false;
+  const ce = el.getAttribute('contenteditable');
+  return el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable || ce === '' || ce === 'true';
+}
+
 /**
  * DOM chrome around the Phaser canvas: fullscreen toggle (button and F key, both user gestures) Everything is removed when the game is destroyed.
  */
@@ -29,7 +37,7 @@ export function installPresentation(game: Phaser.Game, host: HTMLElement): void 
     host.append(fs);
     cleanups.push(() => { fs.remove(); });
     const onKey = (e: KeyboardEvent): void => {
-      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.code !== 'KeyF' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || isTypingTarget(e.target)) return;
       toggle();
     };
     win.addEventListener('keydown', onKey);
