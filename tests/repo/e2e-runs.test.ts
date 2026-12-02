@@ -55,4 +55,10 @@ describe('e2e-runs', () => {
     expect(rows[2]).not.toMatch(/3:00/);
     expect(rows[1]).toMatch(/ ~3:00 /);
   });
+  it('prints the ~ legend only when a shown row uses the fallback duration', () => {
+    const rec = row({ durationMs: 6_780_000 });
+    const fb = row({ sha: sha('b'), startedAt: '2026-11-29T23:00:00.000Z', finishedAt: '2026-11-30T02:00:00.000Z' });
+    expect(tableText(runsFrom([rec, fb], now))).toContain('~ = estimated from collect time (no recorded duration)');
+    expect(tableText(runsFrom([rec], now))).not.toContain('estimated from collect time');
+  });
 });

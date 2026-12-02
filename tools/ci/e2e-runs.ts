@@ -113,6 +113,7 @@ export function tableText(rep: E2eReport): string {
     `newest run age: ${rep.newestAgeH === null ? 'none' : `${String(rep.newestAgeH)} h`}`,
     `consecutive non-pass nights: ${String(rep.consecutiveNonPass)}`,
     `newest not-run reason: ${rep.newestNotRunReason ?? 'none'}`,
+    ...(rep.runs.some((g) => g.durationSec !== null && !g.durationRecorded) ? ['~ = estimated from collect time (no recorded duration)'] : []),
   ];
   return [line(head), ...body.map(line), ...foot].join('\n');
 }

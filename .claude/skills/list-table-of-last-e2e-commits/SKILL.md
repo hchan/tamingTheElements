@@ -9,7 +9,7 @@ Read-only. Always answer in TABLE form (the owner requires it). Run from the mai
 
 ## Procedure
 
-1. Run `corepack pnpm -s e2e:runs --n N --json` (omit `--n` for the default 24). Flags that exist: `--n <count>` and `--json`. Without `--json` the command prints its own text table and footer.
+1. Run `corepack pnpm -s e2e:runs --n N --json` (omit `--n` for the default 24). Flags that exist: `--n <count>` and `--json`. Without `--json` the command prints its own text table and footer (plus a `~` legend line when a shown row has an estimated duration).
 2. Output one table, newest run first, times in local time:
 
    | # | commit | started (local) | completed (local) | duration | state | failed | flaky | unrecorded | machine | behind main | pc green |
