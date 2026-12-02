@@ -1,6 +1,5 @@
 ---
-status: idea
-blocked-by: epic parent, build its slices instead
+status: done
 added: 2026-11-30
 size: M
 sim: no
@@ -31,3 +30,7 @@ Last: [docs-cadence-links-test](../done/docs-cadence-links-test.md). Later: [pc-
 Follow-ups (after pc-gate-freeze-first-red): [pc-gate-red-to-fix-brief](../done/pc-gate-red-to-fix-brief.md), [nightly-push-blocked-by-gate-freeze](../done/nightly-push-blocked-by-gate-freeze.md).
 
 The cpu-slot fallback is removed by this epic, so the marker/re-queue work in cpu-slot-fallback-requeue is superseded.
+
+## Closed (2026-12-01)
+
+All 21 linked slices verified present in ideas/done; epic closed.

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 ---
 
@@ -27,3 +27,7 @@ Needs Opus plan. Not closed: the fix is a balance and sim-data decision, so no c
 - Decision needed: is the spread intended? Run `pnpm balance:compare` against `tests/fixtures/balance/baseline.json` and the 1v1 win rates first.
 - If it is a retune: changes `src/core/data` and the balance baseline, so it needs `determinism-reviewer`, a `version.ts` bump, and a stated reason for any `balance:record`.
 - If it is intended: the fix is UI only (role hint on the picker). That is a separate small item.
+
+## Closed (2026-12-01)
+
+UI half shipped: [hero-life-spread-hint](../done/hero-life-spread-hint.md). Sim half (optional life equalise) is its own idea: [life-equalise-optional](../brainstorm/life-equalise-optional.md). Closing this report.
