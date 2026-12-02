@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { appendEvidence, type EvidenceRow } from '../../tools/ci/evidence';
@@ -13,7 +13,7 @@ const scratch = (): string => {
 };
 const row = (check: EvidenceRow['check']): EvidenceRow => ({ sha: SHA, tree: TREE, check, verdict: 'ok', coverage: 'full', ranOn: 'pc', at: 'now', logRef: 'l' });
 
-async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expectKind = 'pushed', noPath = false): Promise<{ lines: string; pushes: number; reasons?: string[] }> {
+async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expectKind = 'pushed', noPath = false): Promise<{ lines: string; pushes: number; reasons?: string[]; dir: string }> {
   const dir = scratch();
   const path = join(dir, 'evidence.jsonl');
   if (Array.isArray(e)) for (const r of e) appendEvidence(r, path);
@@ -33,8 +33,42 @@ async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expect
     pidAlive: () => true, evidencePath: noPath ? undefined : path, bindEvidence: bind, out: (s) => { lines += s; },
   }, SHA, 'x');
   expect(out.kind).toBe(expectKind);
-  return { lines, pushes, reasons: out.reasons };
+  return { lines, pushes, reasons: out.reasons, dir };
 }
+
+const shadowRows = (dir: string): Array<Record<string, unknown>> => readFileSync(join(dir, 'evidence-shadow.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+
+describe('pusher shadow evidence log', () => {
+  it('appends a durable allow row beside the ledger', async () => {
+    const r = await run([row('gate-commit'), row('e2e-full')]);
+    expect(shadowRows(r.dir)).toMatchObject([{ sha: SHA, tree: TREE, verdict: 'allow', reasons: [], bound: false }]);
+  });
+  it('appends a durable refuse row with reasons, and bound when binding is on', async () => {
+    const r = await run([], true, 'blocked');
+    const rows = shadowRows(r.dir);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ verdict: 'refuse', bound: true });
+    expect(JSON.stringify(rows[0]?.reasons)).toContain('gate-commit: no evidence');
+  });
+  it('no evidencePath: no row', async () => {
+    const r = await run([], false, 'pushed', true);
+    expect(existsSync(join(r.dir, 'evidence-shadow.jsonl'))).toBe(false);
+  });
+  it('an unwritable shadow log never changes the push', async () => {
+    const dir = scratch();
+    mkdirSync(join(dir, 'evidence-shadow.jsonl'));
+    let pushes = 0;
+    const runner: PusherDeps['run'] = (_c, args) => {
+      if (args[0] === 'rev-parse') return { ...ok, stdout: `${TREE}\n` };
+      if (args[0] === 'merge-base') return args[3] === 'origin/main' ? { ...ok, code: 1 } : ok;
+      if (args[0] === 'push') pushes += 1;
+      return ok;
+    };
+    const out = await pushToMain({ env: {}, repo: '.', leaseDir: join(dir, 'locks'), run: runner, now: () => 1_000_000, sleep: () => Promise.resolve(), hardStopMs: 1_000_000, pidAlive: () => true, evidencePath: join(dir, 'evidence.jsonl') }, SHA, 'x');
+    expect(out.kind).toBe('pushed');
+    expect(pushes).toBe(1);
+  });
+});
 
 describe('pusher shadow evidence', () => {
   it('prints would refuse without evidence, and still pushes', async () => {

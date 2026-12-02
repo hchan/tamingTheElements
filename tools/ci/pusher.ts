@@ -6,7 +6,8 @@
  * past `hardStopMs`, then `lease-held`. A lease fs error (EACCES, missing dir) fails open: the push proceeds with `lease: 'bypassed'`.
  * `dispatchPages` stays with the callers. Tests: tests/repo/pusher.test.ts.
  */
-import { join } from 'node:path';
+import { appendFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { explainPush, readEvidence } from './evidence';
 import { acquireLease, heartbeat, releaseLease, verifyToken, type Lease } from './lease';
 import { pushArgsFor } from './push-args';
@@ -126,16 +127,36 @@ export function pushToMainSync(d: PusherDeps & { sleepSync?: (ms: number) => voi
   }
 }
 
-/** Shadow verdict (never throws, never blocks): one line saying whether the ledger would have allowed this push. */
-export function shadowEvidenceLine(d: PusherDeps, sha: string): string | undefined {
+export type ShadowVerdict = 'allow' | 'refuse' | 'unknown' | 'unavailable';
+export interface ShadowJudgement { line: string; verdict: ShadowVerdict; reasons: string[]; tree: string }
+
+/** Shadow verdict (never throws, never blocks): whether the ledger would have allowed this push, as a console line plus the structured verdict. */
+export function shadowJudge(d: PusherDeps, sha: string): ShadowJudgement | undefined {
   if (d.evidencePath === undefined) return undefined;
+  let tree = '';
   try {
-    const tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
-    if (tree === '') return 'evidence (shadow): tree unknown, not judged';
+    tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
+    if (tree === '') return { line: 'evidence (shadow): tree unknown, not judged', verdict: 'unknown', reasons: [], tree };
     const why = explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
-    return why.length === 0 ? 'evidence (shadow): would allow this push' : `evidence (shadow): would refuse: ${why.join('; ')}`;
+    if (why.length === 0) return { line: 'evidence (shadow): would allow this push', verdict: 'allow', reasons: [], tree };
+    return { line: `evidence (shadow): would refuse: ${why.join('; ')}`, verdict: 'refuse', reasons: why, tree };
   } catch (e) {
-    return `evidence (shadow): unavailable (${(e as Error).message})`;
+    const m = (e as Error).message;
+    return { line: `evidence (shadow): unavailable (${m})`, verdict: 'unavailable', reasons: [m], tree };
+  }
+}
+
+/** Shadow verdict line (never throws, never blocks). */
+export const shadowEvidenceLine = (d: PusherDeps, sha: string): string | undefined => shadowJudge(d, sha)?.line;
+
+/** Durable shadow row: one JSON line in `evidence-shadow.jsonl` beside `evidencePath`. Never throws, never changes the push. */
+function logShadow(d: PusherDeps, sha: string, j: ShadowJudgement): void {
+  try {
+    if (d.evidencePath === undefined) return;
+    const row = { at: new Date(d.now()).toISOString(), sha, tree: j.tree, verdict: j.verdict, reasons: j.reasons, bound: d.bindEvidence === true };
+    appendFileSync(join(dirname(d.evidencePath), 'evidence-shadow.jsonl'), `${JSON.stringify(row)}\n`);
+  } catch {
+    /* a log failure must not matter to the push */
   }
 }
 
@@ -157,8 +178,11 @@ function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, 
   if (git('merge-base', '--is-ancestor', sha, 'origin/main').code === 0) return done('already-on-origin', `${sha.slice(0, 7)} is already contained in origin/main`, mode);
   if (git('merge-base', '--is-ancestor', 'origin/main', sha).code !== 0) return done('blocked', `origin/main is not an ancestor of ${sha.slice(0, 7)} (would not fast-forward)`, mode);
   if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
-  const shadow = shadowEvidenceLine(d, sha);
-  if (shadow !== undefined) (d.out ?? noop)(`${shadow}\n`);
+  const shadow = shadowJudge(d, sha);
+  if (shadow !== undefined) {
+    (d.out ?? noop)(`${shadow.line}\n`);
+    logShadow(d, sha, shadow);
+  }
   const refused = bindingReasons(d, sha);
   if (refused.length > 0) return { ...done('blocked', `evidence refuses this push: ${refused.join('; ')}`, mode), reasons: refused };
   const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
