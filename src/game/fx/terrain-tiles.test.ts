@@ -49,10 +49,12 @@ describe('floor contrast per stage', () => {
     expect(floorVeilAlpha(4)).toBe(0.6); // was 0.5 (shots 0 / 0.32 / 0.5); art-director REVISE (Echo vanishes on air) +0.1
     expect(BORDER_STRENGTH).toBe(0.34);
     expect(BORDER_FADE).toBe(14);
-    for (const s of [1, 2, 3]) {
+    for (const s of [2, 3]) {
       expect(tileDetailAlpha(s)).toBe(1);
       expect(floorVeilAlpha(s)).toBe(0);
     }
+    expect(tileDetailAlpha(1)).toBe(1);
+    expect(floorVeilAlpha(1)).toBe(0.14); // fire: Sindarosa did not separate from the fire floor (art-director REVISE)
     expect(TILE_DETAIL_ALPHA).toHaveLength(4);
     expect(FLOOR_VEIL_ALPHA).toHaveLength(4);
     expect(floorVeilAlpha(0)).toBe(0);
