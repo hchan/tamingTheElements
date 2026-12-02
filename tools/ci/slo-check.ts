@@ -26,10 +26,7 @@ export const STATUS_FILE = 'slo-status.json';
 export const ACKS_FILE = 'slo-acks.json';
 const TOOLS_DIR = dirname(fileURLToPath(import.meta.url));
 
-const readJson = <T>(p: string): T | undefined => {
-  try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { return undefined; }
-};
-/** Like readJson, but a file that exists and does not parse is recorded in `bad` (a missing file stays quiet). */
+/** Reads JSON; a file that exists and does not parse is recorded in `bad` (a missing file stays quiet). */
 const readJsonChecked = <T>(p: string, bad: string[]): T | undefined => {
   if (!existsSync(p)) return undefined;
   try { return JSON.parse(readFileSync(p, 'utf8')) as T; } catch { bad.push(p.split('/').slice(-2).join('/')); return undefined; }
@@ -86,8 +83,8 @@ function laneFacts(dir: string, bad: string[]): SloFacts['lanes'] {
 }
 
 /** Newest ISO run time in detect-runs.json; undefined when the file is missing, unreadable or empty. */
-export function detectLastRunMs(dir: string): number | undefined {
-  const j = readJson<{ runs?: unknown }>(join(dir, 'detect-runs.json'));
+export function detectLastRunMs(dir: string, bad: string[] = []): number | undefined {
+  const j = readJsonChecked<{ runs?: unknown }>(join(dir, 'detect-runs.json'), bad);
   const runs = Array.isArray(j?.runs) ? j.runs.filter((x): x is string => typeof x === 'string').map((x) => Date.parse(x)).filter(Number.isFinite) : [];
   return runs.length > 0 ? Math.max(...runs) : undefined;
 }
@@ -121,7 +118,7 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
     unpushedNights: dx === 20 || dx === 21 ? unpushedNights(repo, now) : undefined,
     mergeLockHeldMs: held,
     lanes: laneFacts(dir, bad),
-    detect: { lastRunMs: detectLastRunMs(dir), maxAgeMs: ASLEEP_GAP_MS },
+    detect: { lastRunMs: detectLastRunMs(dir, bad), maxAgeMs: ASLEEP_GAP_MS },
   };
 }
 
@@ -129,11 +126,12 @@ function collectFacts(repo: string, dir: string, common: string, argv: readonly 
 export function main(argv: readonly string[], repo: string = process.cwd(), now: Date = new Date(), osMinutes: number = osLocalMinutes()): number {
   const common = resolve(repo, git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']));
   const dir = join(common, 'tte-gate');
-  const acks = readJson<Record<string, Ack>>(join(dir, ACKS_FILE)) ?? {};
+  const bad: string[] = [];
+  const acks = readJsonChecked<Record<string, Ack>>(join(dir, ACKS_FILE), bad) ?? {};
   const table = loadTable();
   const drill = argv.includes('--drill');
-  const bad: string[] = [];
   const raw: Finding[] = drill ? [drillFinding()] : evaluate(collectFacts(repo, dir, common, argv, now, bad, osMinutes), table);
+  for (const file of bad) console.error(`slo:check: unreadable input ${file}`);
   for (const file of bad) raw.push({ stage: 'slo-inputs', missed: 1, level: 'warn', cause: `slo-inputs: ${file} unreadable`, next: `inspect or remove ${file}, then rerun pnpm slo:check`, acked: false });
 
   const a = argv.indexOf('--ack');
