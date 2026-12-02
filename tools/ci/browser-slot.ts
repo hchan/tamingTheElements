@@ -7,9 +7,10 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { setPriority } from 'node:os';
-import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
-import { join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { type Lease, acquireLease, releaseLease } from './lease';
 import { defaultE2ePort } from './e2e-port';
 
 export const EXIT_SLOT_TIMEOUT = 75;
@@ -82,24 +83,70 @@ export function isStale(dir: string, clock: Clock = realClock): boolean {
   return !clock.isAlive(o.pid) || clock.now() - o.startedAt > STALE_AGE_MS;
 }
 
-/** Atomically takes a lock directory (reclaiming a stale one). Returns false when held by a live owner. */
-export function tryAcquire(dir: string, owner: Owner, clock: Clock = realClock): boolean {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      mkdirSync(dir);
-      writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
-      return true;
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      if (!isStale(dir, clock)) return false;
-      rmSync(dir, { recursive: true, force: true });
+/** Leases this process holds, by lease file, so release uses the token-checked path. */
+const heldLeases = new Map<string, Lease>();
+const leaseOf = (dir: string): { root: string; name: string; file: string } => {
+  const root = dirname(dir);
+  const name = basename(dir);
+  return { root, name, file: join(root, `${name}.lease`) };
+};
+let reclaimSeq = 0;
+
+/**
+ * Atomically takes a lock directory (reclaiming a stale one). Returns false when held by a live owner.
+ * Mutual exclusion is a lease file `<dir>.lease` (lease.ts: O_EXCL create, reclaim by atomic rename, hard deadline
+ * owner.startedAt + STALE_AGE_MS); the directory with owner.json stays as the mirror that readers use. A stale
+ * directory is moved aside by rename before it is deleted, so a fresh lock that slipped in is never removed.
+ */
+export function tryAcquire(dir: string, owner: Owner, clock: Clock = realClock, log?: (line: string) => void): boolean {
+  const { root, name, file } = leaseOf(dir);
+  if (existsSync(dir)) {
+    if (!isStale(dir, clock)) return false;
+    const away = `${dir}.reclaim-${String(process.pid)}-${String(Date.now())}-${String(reclaimSeq++)}`;
+    try { renameSync(dir, away); } catch { /* gone already */ }
+    if (existsSync(away)) {
+      if (isStale(away, clock)) rmSync(away, { recursive: true, force: true });
+      else {
+        try { renameSync(away, dir); } catch { rmSync(away, { recursive: true, force: true }); }
+        return false;
+      }
     }
+    if (existsSync(dir)) return false;
   }
-  return false;
+  const got = acquireLease(root, name, {
+    ttlHard: Math.max(1, owner.startedAt + STALE_AGE_MS - clock.now()),
+    heartbeatMs: STALE_AGE_MS, // the deadline trips first; callers never heartbeat
+    now: () => clock.now(),
+    pid: owner.pid,
+    pidAlive: (pid) => clock.isAlive(pid),
+    log,
+  });
+  if (!got) return false;
+  try {
+    mkdirSync(dir);
+    writeFileSync(join(dir, 'owner.json'), JSON.stringify(owner));
+  } catch (e) {
+    releaseLease(got.lease);
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
+  }
+  heldLeases.set(file, got.lease);
+  return true;
 }
 
 export function release(dir: string, pid: number = process.pid): void {
-  if (readOwner(dir)?.pid === pid) rmSync(dir, { recursive: true, force: true });
+  if (readOwner(dir)?.pid !== pid) return;
+  rmSync(dir, { recursive: true, force: true });
+  const { file } = leaseOf(dir);
+  const mine = heldLeases.get(file);
+  heldLeases.delete(file);
+  if (mine) {
+    releaseLease(mine);
+    return;
+  }
+  try { // lease taken by another process: remove it only when it names this pid
+    if ((JSON.parse(readFileSync(file, 'utf8')) as { pid?: number }).pid === pid) unlinkSync(file);
+  } catch { /* no lease (legacy dir) or already gone */ }
 }
 
 /** Parse an env millisecond value; NaN, empty, zero or negative falls back (NaN made the timeout check never true). */
