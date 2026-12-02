@@ -25,3 +25,5 @@ Item 1 done: `fromNightly` (tools/ci/pc-run.ts) sets `tier` (via `tierOf`, absen
 - The evidence check (`pushable`/`explainPush`, tools/ci/evidence.ts:103-111) is only SHADOW in tools/ci/pusher.ts:127-134 ("would refuse", never blocks). So nothing blocks a rest-tier-only push today.
 - merge-queue*: no reference to nightly state/tier/evidence-coverage (grep of pushable|explainPush|coverage|tierOf in merge-queue*.ts: no hits).
 - Fix to do after the 02:00 push: in `nightVerdict` (or pushRoute) treat `tierOf(s) === 'rest'` pass as `not-run`/not clean; carry `tier` in `project` (nightly-push-source.ts); test: rest-tier green status is not pushable.
+
+- Detection test (2026-12-01): tests/repo/nightly-push-rest-tier.test.ts pins the gap with `it.fails` (pushRoute and secondChancePick accept a rest-tier pass); the fixer turns them into `it`.
