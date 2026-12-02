@@ -8,6 +8,7 @@ import { join, resolve } from 'node:path';
 import type { PcRun } from './pc-run';
 import type { TriageResult } from './red-triage';
 import { redact } from './redact';
+import { localDate } from './local-date';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
 
@@ -67,7 +68,7 @@ export function briefText(n: RedNotice): string {
 /** Write ideas/brainstorm/red-<id>-<sha>.md for a notice; returns the path. Frontmatter starts with `---`, status: idea. */
 export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new Date()): string {
   const file = join(brainstormDir, `red-${n.id}-${n.sha}.md`);
-  const body = `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
+  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
   mkdirSync(brainstormDir, { recursive: true });
   writeFileSync(file, body);
   return file;
@@ -89,7 +90,7 @@ export function writeRunBrief(r: PcRun, brainstormDir: string, today: Date = new
   const file = join(brainstormDir, `${slug}.md`);
   if (existsSync(file)) return null;
   mkdirSync(brainstormDir, { recursive: true });
-  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
+  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
   return slug;
 }
 
