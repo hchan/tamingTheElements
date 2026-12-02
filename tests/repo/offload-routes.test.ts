@@ -40,6 +40,11 @@ describe('offload-routes.json', () => {
     expect(cb).toContain('runOnPc(');
     expect(readFileSync('tools/ci/gate-fast.ts', 'utf8')).toContain('remoteConfigured(');
   });
+  it('pins check:builder to risk rows on the PC and e2e:short to the queue first', () => {
+    const by = new Map(data.routes.map((r) => [r.job, r]));
+    expect(by.get('check:builder')?.note).toContain('PC for risk rows only');
+    expect(by.get('e2e:short')?.note).toContain('queue-first');
+  });
   it('routes the unit gate PC first through the existing gate-pc router, while gate:commit and goldens stay on the Mac', () => {
     const by = new Map(data.routes.map((r) => [r.job, r]));
     expect(by.get('unit-gate')?.placement).toBe('pc-first');
