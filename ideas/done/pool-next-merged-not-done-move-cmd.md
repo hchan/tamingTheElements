@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 ---
 # pool:check --next: print a ready-to-run idea:move line for merged-but-unmoved ideas
 

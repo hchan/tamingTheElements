@@ -504,6 +504,12 @@ export function staleIdeasLine(slugs: readonly string[]): string | undefined {
   return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
 }
 
+/** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
+export function staleFixLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `fix: ${slugs.map((s) => `corepack pnpm -s idea:move ${s} done`).join(' && ')}`;
+}
+
 /** Held-done summary: ideas whose done file sits on an unmerged branch (`<slug>` + the branch name), one line printed after the stale-ideas line; undefined when none. */
 export function heldDoneLine(held: readonly { slug: string; branch: string }[]): string | undefined {
   if (held.length === 0) return undefined;

@@ -37,6 +37,10 @@ describe('pool:check --next stale-ideas line (CLI in a temp repo)', () => {
     expect(out.split('\n')[0]).toMatch(/^stale-ideas 1: foo/);
   });
 
+  it('prints a ready-to-run idea:move fix line for the stale slug', () => {
+    expect(next(make(true))).toContain('fix: corepack pnpm -s idea:move foo done');
+  });
+
   it('control: no implementing merge, no stale-ideas line', () => {
     expect(next(make(false))).not.toContain('stale-ideas');
   });
