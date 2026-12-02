@@ -1,8 +1,28 @@
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findWorktree, mergeSubject, runBatch, type MergeFn } from '../../tools/ci/merge-batch';
+
+// The PC gate host has no global git identity: run the whole file with none (the
+// code under test spawns git with process.env), so a fixture must carry its own.
+const IDENT_KEYS = ['HOME', 'GIT_CONFIG_NOSYSTEM', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'];
+const savedEnv: Record<string, string | undefined> = {};
+let noHome = '';
+beforeAll(() => {
+  mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
+  noHome = mkdtempSync(join(process.cwd(), '.scratch', 'merge-batch-home-'));
+  for (const k of IDENT_KEYS) savedEnv[k] = process.env[k];
+  Object.assign(process.env, {
+    HOME: noHome, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null',
+    GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'user.useConfigOnly', GIT_CONFIG_VALUE_0: 'true',
+  });
+});
+afterAll(() => {
+  for (const k of IDENT_KEYS) Reflect.deleteProperty(process.env, k);
+  for (const k of IDENT_KEYS) { const v = savedEnv[k]; if (v !== undefined) process.env[k] = v; }
+  rmSync(noHome, { recursive: true, force: true });
+});
 
 function sh(cwd: string, ...a: string[]): string {
   const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd, encoding: 'utf8' });
@@ -17,6 +37,8 @@ function fixture(): { root: string; repo: string; wt: (b: string) => string } {
   const repo = join(root, 'repo');
   mkdirSync(repo);
   sh(repo, 'init', '-q', '-b', 'main');
+  sh(repo, 'config', 'user.name', 't');
+  sh(repo, 'config', 'user.email', 't@t');
   writeFileSync(join(repo, 'a.txt'), 'base\n');
   sh(repo, 'add', '.');
   sh(repo, 'commit', '-q', '-m', 'base');
