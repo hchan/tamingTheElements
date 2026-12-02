@@ -46,8 +46,18 @@ describe('pipelineFrom', () => {
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0]?.gate).toBe('pass');
   });
+  it('a corrupt status file shows as an UNREADABLE footer line and json field', () => {
+    const rep = pipelineFrom([], [], [pushLine('{bad', 'fix')].filter((p) => p !== undefined), new Date('2026-12-01T12:00:00Z'));
+    expect(rep.unreadable).toEqual(['fix']);
+    expect(rep.newestPush).toBe('none');
+    expect(tableText(rep)).toContain('UNREADABLE nightly-fix-status.json');
+  });
+
   it('pushLine tolerates junk and flags a pushed status', () => {
-    expect(pushLine('nope', 'fix')).toBeUndefined();
+    expect(pushLine('', 'fix')).toBeUndefined();
+    const bad = pushLine('{bad', 'push');
+    expect(bad?.pushed).toBe(false);
+    expect(bad?.line).toContain('UNREADABLE');
     expect(pushLine(JSON.stringify({ pushed: true, sha: A }), 'push')?.line).toBe('pushed');
   });
 });
