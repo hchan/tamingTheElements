@@ -11,7 +11,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { parseCommand } from './browser-slot';
+import { parseCommand, pidAlive } from './browser-slot';
 import { GATE_CPU_FALLBACK_NOT_FULL } from './mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from './gate-locks';
 
@@ -153,9 +153,12 @@ function currentHolders(w: SlotWait): string {
   return formatHolders(hs, w.now());
 }
 
+/** Hard deadline of a slot lease: past startedAt + this it is reclaimed even from a live holder. */
+export const SLOT_MAX_AGE_MS = 4 * 3600_000;
+
 /** Waits for a free slot and a calm machine; returns the lock name taken, or undefined on timeout. */
 export async function acquireSlot(w: SlotWait, cmd: string): Promise<string | undefined> {
-  const opts = { root: w.root, maxAgeMs: 4 * 3600_000, log: w.reclaimLog };
+  const opts = { root: w.root, maxAgeMs: SLOT_MAX_AGE_MS, clock: { now: w.now, isAlive: pidAlive }, log: w.reclaimLog };
   const start = w.now();
   const ticket = `cpu-wait-${String(process.pid)}`;
   let ticketed = false;

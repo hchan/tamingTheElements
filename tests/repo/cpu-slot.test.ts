@@ -32,6 +32,25 @@ describe('cpu-slot', () => {
     releaseLock({ root }, 'cpu-slot-1');
   });
 
+  it('a slot held past the 4 h hard deadline is reclaimed even though its pid is alive, and the reclaim is logged', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('old', Date.now()));
+    const lines: string[] = [];
+    const w = wait({ reclaimLog: (l) => lines.push(l) });
+    t += 4 * 3600_000 + 1000; // the slot clock is the wait's own `now`
+    expect(await acquireSlot(w, 'n')).toBe('cpu-slot-1');
+    expect(lines.join('\n')).toMatch(/cpu-slot-1: reclaimed from pid \d+: past hard deadline/);
+    releaseLock({ root }, 'cpu-slot-1');
+  });
+
+  it('a live holder inside its deadline blocks the slot and nothing is reclaimed', async () => {
+    acquireLock({ root }, 'cpu-slot-1', makeOwner('live', Date.now()));
+    const lines: string[] = [];
+    expect(await acquireSlot(wait({ timeoutMs: 100, reclaimLog: (l) => lines.push(l) }), 'n')).toBeUndefined();
+    expect(lines).toEqual([]);
+    expect(lockHolder({ root }, 'cpu-slot-1')?.cmd).toBe('live');
+    releaseLock({ root }, 'cpu-slot-1');
+  });
+
   it('priority lane: the merge queue never defers, and a dead-pid high ticket is ignored', async () => {
     acquireLock({ root }, `cpu-high-${String(process.ppid)}`, { ...makeOwner('high', Date.now()), pid: process.ppid });
     acquireLock({ root }, 'cpu-slot-1', makeOwner('builder', Date.now()));
