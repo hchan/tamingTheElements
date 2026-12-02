@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { emitUnreadableStatus, HEARTBEAT_MIN, heartbeat, notice, notifyFile, NOTIFY_FILE_ENV, sloBreachLines } from '../../tools/ci/pc-gate-notify';
 import { EMPTY_STATUS, type FailureInfo, type PcGateStatus } from '../../tools/ci/pc-gate-logic';
 import { emitNotices, emitSloBreaches, readStored, type Deps, type StoredStatus } from '../../tools/ci/pc-gate';
@@ -119,5 +119,17 @@ describe('unreadable status file', () => {
     expect(lines()).toHaveLength(2);
     rmSync(st);
     expect(emitUnreadableStatus(st, log, now)).toBeNull();
+  });
+
+  it('prints the alert plus the write failure to stderr when the notify file cannot be written', () => {
+    made = mkdtempSync(join(process.cwd(), '.scratch', 'pcgn-'));
+    const st = join(made, 'pc-gate-status.json');
+    const log = join(made, 'n.log');
+    mkdirSync(log); // a directory where the file should be: appendFileSync fails with EISDIR
+    writeFileSync(st, '{not json');
+    const seen: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((s: string | Uint8Array) => { seen.push(String(s)); return true; });
+    try { expect(emitUnreadableStatus(st, log, now)).toBeNull(); } finally { spy.mockRestore(); }
+    expect(seen.join('')).toMatch(/pc-gate RED unreadable status .*\(notify write failed: EISDIR\)/);
   });
 });
