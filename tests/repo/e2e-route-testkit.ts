@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Deps, Io, Parsed } from '../../tools/ci/e2e-route';
@@ -12,10 +13,13 @@ export const sink = (): { write(c: Buffer | string): void; text(): string } => {
   return { write: (c) => void chunks.push(c.toString()), text: () => chunks.join('') };
 };
 
+// The fake plan sha is not the worktree HEAD; a green run of another sha is exit 99, so fakes report HEAD's tree (same tree = not a mismatch).
+const headTree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
 export const makeDeps = (remote: Remote, body: string, out = sink(), err = sink()): Deps => ({
   remote,
   plan: () => ({ sha: 'abcdef0123456789', bytes: 0 }),
   count: () => 3,
+  treeOf: () => headTree,
   render: () => ({
     jobSh: `#!/bin/bash\necho $$ > pid\nmkdir -p out\n${body}\n`,
     startSh: '#!/bin/bash\ncd "$(dirname "$0")"\nset -m\nbash job.sh >/dev/null 2>&1 </dev/null &\n',
