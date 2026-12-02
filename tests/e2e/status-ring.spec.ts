@@ -80,9 +80,8 @@ for (const reduced of [false, true]) {
     const errors = collectErrors(page);
     await page.setViewportSize({ width: 1280, height: 720 });
     const [left, right] = await start(page);
-    // About 100 screenshots and pixel diffs: 1.5-2.2 min on an idle PC, over 150 s when another job overlaps (timed out 4 of 4 on 2026-11-28 at about 2.7 min), so the budget is 300 s.
+    // State only, no screenshots (the pixel tiles are a separate test); the budget stays 300 s for a loaded PC.
     test.setTimeout(300_000);
-    const mode = reduced ? 'reduced' : 'loop';
     for (const [id, status] of [[left, 10], [left, 5], [right, 7], [right, 9]] as const) await grant(page, id, status, 140);
     await frames(page);
     await page.evaluate(`window.__TTE__.arena.step(2)`);
@@ -97,9 +96,30 @@ for (const reduced of [false, true]) {
     await page.evaluate(`window.__TTE__.arena.step(200)`);
     await frames(page);
     expect(await rings(page)).toEqual([]);
+    // Stack: slow and tide on the same hero (state only; the pixel tiles are the next test).
+    for (const st of [6, 9]) await grant(page, right, st, 100);
+    await frames(page);
+    await page.evaluate(`window.__TTE__.arena.step(14)`);
+    await frames(page);
+    await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
+    expect(errors).toEqual([]);
+  });
+
+  // Same arena set-up, pixel half: the screenshot tiles. Split from the state test (2026-12-02): both halves in one test took 4.6 min on the PC (276 s of a 300 s budget; the nightly hit the limit), about 27 screenshots and 12 pixel diffs. The pixel half alone was still 4.4 min, so it is split again: left (freeze, slow, daze), right (speed, stack) and tide (the idle-noise sweep and five motion windows).
+  for (const side of ['left', 'right', 'tide'] as const) test(`status ring tiles differ from no-status crops, ${side}${reduced ? ' (reduced motion)' : ''}`, async ({ page }) => {
+    if (reduced) await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = collectErrors(page);
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const [left, right] = await start(page);
+    test.setTimeout(300_000);
+    const mode = reduced ? 'reduced' : 'loop';
     await page.evaluate(`window.__TTE__.arena.step(40)`);
     await frames(page);
-    const none = new Map<number, Buffer>([[left, await shot(page, `none-${mode}`, left)], [right, await shot(page, `none-right-${mode}`, right)]]);
+    const none = new Map<number, Buffer>();
+    if (side === 'left') none.set(left, await shot(page, `none-${mode}`, left));
+    else none.set(right, await shot(page, `none-right-${mode}`, right));
+    let worstNoise = 0;
+    if (side === 'tide') {
     // Sprite idle motion with no status, over the same 5 ticks used for the speed ring below.
     await page.evaluate(`window.__TTE__.arena.step(5)`);
     await frames(page);
@@ -111,11 +131,13 @@ for (const reduced of [false, true]) {
       await frames(page);
       sweep.push(await shot(page, `none-sweep${String(k)}-${mode}`, right));
     }
-    let worstNoise = noise;
+    worstNoise = noise;
     for (let k = 5; k < sweep.length; k++) worstNoise = Math.max(worstNoise, await pixelDiff(page, sweep[k - 5] ?? Buffer.alloc(0), sweep[k] ?? Buffer.alloc(0)));
     test.info().annotations.push({ type: 'idle-noise-px', description: `${String(noise)} (worst ${String(worstNoise)})` });
+    }
     // One tile per status (a tight crop on the hero) plus a no-ring control.
-    for (const [id, status, name] of [[left, 5, 'freeze'], [left, 6, 'slow'], [right, 7, 'speed'], [right, 9, 'tide'], [left, 10, 'daze']] as const) {
+    const tiles = [[left, 5, 'freeze'], [left, 6, 'slow'], [right, 7, 'speed'], [right, 9, 'tide'], [left, 10, 'daze']] as const;
+    for (const [id, status, name] of tiles.filter(([id, st]) => (side === 'tide' ? st === 9 : st !== 9 && id === (side === 'left' ? left : right)))) {
       await grant(page, id, status, 100);
       await frames(page);
       await page.evaluate(`window.__TTE__.arena.step(14)`);
@@ -160,12 +182,14 @@ for (const reduced of [false, true]) {
       await frames(page);
     }
     // Stack tile: slow and tide on the same hero.
-    for (const st of [6, 9]) await grant(page, right, st, 100);
-    await frames(page);
-    await page.evaluate(`window.__TTE__.arena.step(14)`);
-    await frames(page);
-    await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
-    await shot(page, `stack-${mode}`, right);
+    if (side === 'right') {
+      for (const st of [6, 9]) await grant(page, right, st, 100);
+      await frames(page);
+      await page.evaluate(`window.__TTE__.arena.step(14)`);
+      await frames(page);
+      await expect.poll(async () => (await rings(page))?.filter((r) => r.id === right).map((r) => r.status).sort((a, b) => a - b), { message: 'slow and tide stack' }).toEqual([6, 9]);
+      await shot(page, `stack-${mode}`, right);
+    }
     expect(errors).toEqual([]);
   });
 }
