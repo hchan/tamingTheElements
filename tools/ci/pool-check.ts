@@ -44,7 +44,7 @@ import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check
 import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
-import { orderNextLines, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -527,7 +527,10 @@ function main(seams: PoolCheckSeams = {}): number {
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
-    for (const c of all) { const m = unmoved(c.slug); if (m) out.rest.push(`${c.slug}: merged but idea not moved to done (${m})`); }
+    const staleSlugs: string[] = [];
+    for (const c of all) { const m = unmoved(c.slug); if (m) { staleSlugs.push(c.slug); out.rest.push(`${c.slug}: merged but idea not moved to done (${m})`); } }
+    const staleFix = staleFixLine(staleSlugs);
+    if (staleFix) out.rest.push(staleFix);
     for (const l of inflightLines(claims)) out.summary.push(l);
     const bsDir = join(top, 'ideas/brainstorm');
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
@@ -544,7 +547,12 @@ function main(seams: PoolCheckSeams = {}): number {
     for (const i of ideas) { const r = blockedByReason(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
     for (const i of ideas) if (simMismatch(i.text)) out.rest.push(`warn sim-mismatch ${i.slug}`);
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) out.rest.push(l);
-    for (const l of orderNextLines(out)) console.log(l);
+    const held = ideas.flatMap((i) => {
+      const q = queuedDone(i.slug);
+      const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
+      return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
+    });
+    for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
@@ -578,7 +586,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, p.claim ? queuedDoneChecker(ownBranch, git) : () => undefined);
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git)); // plain form too: it vets briefs, so it must match --claim's exit 10
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];

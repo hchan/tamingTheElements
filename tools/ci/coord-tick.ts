@@ -48,7 +48,7 @@ export const STARVED_MAX = 2;
 
 /** Counts `candidate` lines of `pool:check --next` output; `none` is 0. Other output (a bare ready.md slug) is not a starvation signal (null). */
 export function countCandidates(out: string): number | null {
-  const lines = out.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  const lines = out.split('\n').map((l) => l.trim()).filter((l) => l !== '' && !/^(stale-ideas|held-done) \d+:/.test(l));
   const n = lines.filter((l) => /^candidate\s/.test(l)).length;
   if (n > 0) return n;
   return lines.length === 1 && lines[0] === 'none' ? 0 : null;
@@ -73,6 +73,12 @@ export function countMerges(run: Runner, prev: string): MergeCount {
   return res.code === 0 && /^\d+$/.test(t) ? Number(t) : { unknown: prev };
 }
 
+const STALE_RE = /^stale-ideas \d+:/;
+/** The `stale-ideas N: ...` line `pool:check --next` prints first, if any. */
+export const staleIdeasOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => STALE_RE.test(l));
+const HELD_RE = /^held-done \d+:/;
+/** The `held-done N: <slug> (<branch>), ...` line `pool:check --next` prints after the stale-ideas line, if any. */
+export const heldDoneOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => HELD_RE.test(l));
 const first = (s: string): string => s.split('\n').find((l) => l.trim() !== '')?.trim() ?? '(no output)';
 const last = (s: string): string =>
   s
@@ -129,11 +135,11 @@ export function tick(deps: TickDeps): string[] {
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
-    `launchable (pool:check --next): ${first(next.out)}`,
+    `launchable (pool:check --next): ${first(next.out.split('\n').filter((l) => !STALE_RE.test(l.trim()) && !HELD_RE.test(l.trim())).join('\n'))}`,
   ];
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...agents, ...details];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {

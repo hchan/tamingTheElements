@@ -498,7 +498,26 @@ export function untestedLines(paths: readonly string[], all = false): string[] {
   return out;
 }
 
-/** `--next` print order: candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
-export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[] }): string[] {
-  return [g.candidates, ...g.blocked, ...g.summary, ...g.rest];
+/** Stale-ideas summary: one line for the merged-but-unmoved ideas, printed first by `--next`; undefined when there are none. */
+export function staleIdeasLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
+}
+
+/** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
+export function staleFixLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `fix: ${slugs.map((s) => `corepack pnpm -s idea:move ${s} done`).join(' && ')}`;
+}
+
+/** Held-done summary: ideas whose done file sits on an unmerged branch (`<slug>` + the branch name), one line printed after the stale-ideas line; undefined when none. */
+export function heldDoneLine(held: readonly { slug: string; branch: string }[]): string | undefined {
+  if (held.length === 0) return undefined;
+  const short = (b: string): string => (b.startsWith('worktree-agent-') ? b.slice('worktree-agent-'.length, 'worktree-agent-'.length + 8) : b);
+  return `held-done ${String(held.length)}: ${held.map((h) => `${h.slug} (${short(h.branch)})`).join(', ')}`;
+}
+
+/** `--next` print order: the stale-ideas summary (when any), the held-done summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string; held?: string }): string[] {
+  return [...(g.stale ? [g.stale] : []), ...(g.held ? [g.held] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
 }
