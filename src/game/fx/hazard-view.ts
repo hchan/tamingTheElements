@@ -50,7 +50,7 @@ export function chipClearX(cx: number, cy: number, w: number, h: number, rects: 
 export function chipClearY(cx: number, cy: number, w: number, h: number, rects: readonly { x: number; y: number; w: number; h: number }[], minY: number, maxY: number): number {
   const hit = (c: number): boolean => rects.some((r) => cx + w / 2 > r.x && cx - w / 2 < r.x + r.w && c + h / 2 > r.y && c - h / 2 < r.y + r.h);
   if (!hit(cy)) return cy;
-  const gap = 6;
+  const gap = 18;
   const cands = rects.flatMap((r) => [r.y - h / 2 - gap, r.y + r.h + h / 2 + gap]).sort((p, q) => Math.abs(p - cy) - Math.abs(q - cy));
   return cands.find((c) => c >= minY && c <= maxY && !hit(c)) ?? cy;
 }
