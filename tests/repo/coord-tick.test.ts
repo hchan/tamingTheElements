@@ -16,6 +16,7 @@ const OK: Record<string, [number, string]> = {
   [STEPS.diagnose]: [0, 'fine'],
   [`${STEPS.slo} 0`]: [0, ''],
   [STEPS.next]: [0, '3 launchable'],
+  [STEPS.install]: [0, 'all 12 defined jobs loaded and current'],
 };
 const runner =
   (over: Record<string, [number, string]> = {}): Runner =>
@@ -42,6 +43,12 @@ describe('coord:tick summary', () => {
     const lines = tick(deps({ [STEPS.gate]: [1, 'boom\nsubmit failed'] }));
     expect(lines).toHaveLength(6);
     expect(lines[5]).toMatch(/RED pc:gate tick \(exit 1\): submit failed/);
+  });
+  it('shows a launchd job that is not loaded in the tick output', () => {
+    const out = 'RED nightly-install: dev.tte.redmain-fix-tick not loaded\n1 of 12 defined jobs not loaded or stale (run pnpm nightly:install)';
+    const lines = tick(deps({ [STEPS.install]: [3, out] }));
+    expect(lines).toHaveLength(6);
+    expect(lines[5]).toBe('RED nightly-install: dev.tte.redmain-fix-tick not loaded');
   });
   it('keeps diagnose exit codes 20/21/22 visible', () => {
     for (const code of [20, 21, 22]) {
