@@ -190,3 +190,38 @@ for (const { w, h } of SIZES) {
     }
   });
 }
+
+// The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
+// (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
+// (the top 100 of the 720 logical px). The screenshots go to .scratch for a look.
+const HINT_SIZES = [
+  { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
+  { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
+];
+for (const { w, h, fraction, name } of HINT_SIZES) {
+  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }) => {
+    await page.setViewportSize({ width: w, height: h });
+    await start(page);
+    await page.evaluate(`document.documentElement.style.setProperty('--canvas-fraction', '${String(fraction)}')`);
+    await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
+    await page.evaluate(`window.__TTE__.arena.step(2)`);
+    const hint = page.locator('#arcadeKeysHint');
+    await expect(hint).toBeVisible();
+    const box = await hint.boundingBox();
+    const canvas = await page.locator('#game canvas').boundingBox();
+    if (!box || !canvas) throw new Error('hint and canvas must be laid out');
+    const k = canvas.height / 720;
+    const ox = canvas.x + (canvas.width - 1280 * k) / 2;
+    interface Slot { x: number; y: number; size: number }
+    const slots = [...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBarScreen()`)), ...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBar2Screen()`))];
+    expect(slots.length).toBeGreaterThan(0);
+    const hit = (r: { x: number; y: number; w: number; h: number }): boolean => box.x < r.x + r.w && box.x + box.width > r.x && box.y < r.y + r.h && box.y + box.height > r.y;
+    for (const s of slots) {
+      const r = { x: ox + s.x * k, y: canvas.y + s.y * k, w: s.size * k, h: s.size * k };
+      expect(hit(r), `hint ${JSON.stringify(box)} vs action slot ${JSON.stringify(r)}`).toBe(false);
+    }
+    const hud = { x: ox, y: canvas.y, w: 1280 * k, h: 100 * k };
+    expect(hit(hud), `hint ${JSON.stringify(box)} vs HUD bars ${JSON.stringify(hud)}`).toBe(false);
+    await page.screenshot({ path: `.scratch/keys-hint-small-window-shot/${name}.png` });
+  });
+}
