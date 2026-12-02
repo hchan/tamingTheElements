@@ -25,3 +25,5 @@ Shipped 2026-11-29: elapsed / total clock (m:ss at 50 Hz) next to the tick count
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: wiring a ghost into a training/versus setup with a UI picker, training dummy frame data, live input display, share link/URL.
+
+Progress (2026-12-01, ghost pick model): `src/game/app/training-ghost-pick.ts` (pure model: `listGhostChoices`, `pickGhostAgent(entries, id, side)` returning the replay's `ghostAgent` or a stand-mode `TrainingDummy` when the list is empty or the id unknown); unit-tested, no UI wiring, no src/core change. Remains: UI picker wiring in Training, live input display, share link/URL.
