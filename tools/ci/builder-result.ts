@@ -44,6 +44,8 @@ export interface BuilderResult {
   e2e: string;
   followups: string[];
   clean: boolean;
+  /** `stray helper: <pid> <command>` lines (see strayHelperLines); kept on the clean line so the file stays five lines. */
+  strays?: string[];
 }
 
 /** Pure: exactly five lines, keys in RESULT_KEYS order. */
@@ -53,7 +55,7 @@ export function formatBuilderResult(r: BuilderResult): string {
     `gate: ${r.gate} | exit ${r.exit}`,
     `e2e: ${r.e2e || 'none'}`,
     `followups: ${r.followups.length ? r.followups.join(', ') : 'none'}`,
-    `worktree clean: ${r.clean ? 'yes' : 'no'}`,
+    `worktree clean: ${r.clean ? 'yes' : 'no'}${r.strays?.length ? ` | ${r.strays.join(' | ')}` : ''}`,
   ];
   return lines.join('\n') + '\n';
 }
@@ -177,6 +179,33 @@ export function unmovedIdeaWarnings(subjects: readonly string[], exists: (rel: s
   return [...out];
 }
 
+/**
+ * Pure: `stray helper: <pid> <command>` for each process in a `ps -Ao pid,command` listing whose command line holds `wait-until.sh` and the
+ * worktree path (a polling helper a builder started and left running, which notifies the coordinator after the final report). Warn only.
+ * `ownPid` is skipped.
+ */
+export function strayHelperLines(psOutput: string, root: string, ownPid: number = process.pid): string[] {
+  const out: string[] = [];
+  for (const line of psOutput.split('\n')) {
+    const m = /^\s*(\d+)\s+(.*\S)\s*$/.exec(line);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    const cmd = m[2] as string;
+    if (pid === ownPid || !cmd.includes('wait-until.sh') || !cmd.includes(root)) continue;
+    out.push(`stray helper: ${pid} ${cmd}`);
+  }
+  return out;
+}
+
+/** Default process lister; a failure lists nothing (the check never blocks the result). */
+function listProcesses(): string {
+  try {
+    return execFileSync('ps', ['-Ao', 'pid,command'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return '';
+  }
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -192,7 +221,6 @@ function main(): number {
   const argv = process.argv.slice(2);
   const exit = Number(arg(argv, 'exit'));
   const gateArg = arg(argv, 'gate') ?? '';
-  const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' });
   const given = arg(argv, 'gate-log');
   let logPath = given;
   let noLog = false;
@@ -224,6 +252,8 @@ function main(): number {
     return 2;
   }
   const root = git(['rev-parse', '--show-toplevel']).trim();
+  const strays = strayHelperLines(listProcesses(), root);
+  for (const l of strays) console.error(l);
   const text = formatBuilderResult({
     sha: git(['rev-parse', 'HEAD']).trim(),
     gate,
@@ -231,6 +261,7 @@ function main(): number {
     e2e,
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
     clean: git(['status', '--porcelain']).trim() === '',
+    strays,
   });
   let branchSubjects: string[] = [];
   try { branchSubjects = git(['log', '--format=%s', 'main..HEAD']).split('\n'); } catch { /* no main branch (a scratch repo): nothing to check */ }
