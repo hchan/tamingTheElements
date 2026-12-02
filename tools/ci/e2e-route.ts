@@ -38,7 +38,7 @@ import { kindArgs, pickLane, realCount, SPEC_FILE, testsOf, type Counter } from 
 import { defaultRemote, printServerTrouble, runPc, type Deps, type Note } from './e2e-route-remote';
 import { viaQueue, queueEnabled, runQueued, QueueBusy, QueueUnavailable } from './e2e-route-remote';
 import { registerBgjob } from './e2e-bgjob';
-import { headWarn, ranOnTail } from './e2e-run-sha';
+import { headWarn, ranOnTail, shaMismatch } from './e2e-run-sha';
 import { retryOn89, retryOpts } from './e2e-retry';
 import { appendE2eRed } from './e2e-red-inbox';
 import { e2eResult, RUN_SHA_MISMATCH, type E2eMachine } from './e2e-result';
@@ -125,6 +125,14 @@ function warnHead(d: Deps, cwd: string, ran: string | undefined): boolean {
   return w !== undefined;
 }
 
+/** The worktree HEAD when the tested sha is a different commit with the same tree (a snapshot of the worktree), else undefined; feeds the `= snapshot of HEAD` note on the `e2e ran on:` line. */
+function snapshotHead(d: Deps, cwd: string, ran: string | undefined): string | undefined {
+  const head = headOf(cwd);
+  if (!ran || !head || !shaMismatch(head, ran)) return undefined;
+  const treeRan = (d.treeOf ?? ((s: string) => git1(cwd, 'rev-parse', `${s}^{tree}`)))(ran, cwd);
+  return treeRan !== undefined && treeRan === git1(cwd, 'rev-parse', 'HEAD^{tree}') ? head : undefined;
+}
+
 /** A green PC run that tested another sha than the worktree HEAD is exit 99 (RUN_SHA_MISMATCH), never a pass (idea remote-e2e-tests-worktree-head). Non-zero codes stay. */
 const shaGate = (code: number, bad: boolean | undefined): number => (code === 0 && bad ? RUN_SHA_MISMATCH : code);
 
@@ -191,7 +199,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
     info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, code);
     code = shaGate(code, info.badSha);
   }
-  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
+  d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
   return code;
 }
 
@@ -307,7 +315,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
     info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, x);
-    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
+    ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason, snapshotHead(d, cwd, note.ran))})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
     h.last = { where: 'pc', exit: x, ...(note.stage ? { stage: note.stage } : {}) };
