@@ -43,4 +43,4 @@ test('first-run hint at 1280x720 is a slim strip above the bar and fades on its 
   expect(errors).toEqual([]);
 });
 
-// Moved down (test-pyramid-help-firstrun-dom): the super-cut drop is pinned by src/game/app/first-run-hint-cut.dom.test.ts; the 16px floor, solid backing and contrast by tests/repo/first-run-hint-css.test.ts.
+// Moved down (test-pyramid-help-firstrun-dom): the super-cut drop is pinned by src/game/app/first-run-hint-cut.dom.test.ts; the 16px floor, solid backing and contrast by the repo css test (first-run-hint-css).
