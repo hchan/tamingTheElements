@@ -20,6 +20,7 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 | Hourly, 07:00-22:30, only if main changed | `gate:commit` on the tip of main | PC | first red freezes main (only `--fix` merges land) |
 | 23:00 | important-tier `pnpm e2e` (`nightly-e2e.ts submit --tier important`: P0/P1 plus cheap open reds, budget 4800 s; the weekly Sunday 10:00 job runs `--tier rest`; the full suite by hand is `pnpm nightly:submit` with no `--tier`) of the newest PC-gate green sha (at most 6 h old, any number of commits behind main (age is the only limit), an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
 | Sunday 10:00 | weekly `--tier rest` e2e (the files outside the important set; 03:00 collides with the 02:00 collect retries until 04:30 and the 05:00 diagnose slot) | PC | failures fixed or recorded in `known-red.json` |
+| Every 5 min | `pnpm detect:tick` (red detector; writes `tte-gate/detect-runs.json`) | Mac | no run for 10 min or no file: `slo:check` detect breach |
 | 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
 
 The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal). An hourly slot that ends with no pass or red verdict is a miss ([SLO](#slo)).
@@ -41,6 +42,7 @@ Each stage below has a cadence from the table above and a miss count. `pnpm slo:
 | merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:show` |
 | lanes | Hourly, 07:00-22:30, only if main changed | PC job-server lanes (status unknown until the lane snapshot exists) | coordinator | warn | breach | escalate | `pnpm pc:probe` |
 | rest | Sunday 10:00 | weekly rest-tier e2e submit + 14:00 collect (own status dir tte-gate/rest); no pass or red status started since the slot by slot + restWaitH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:install --check` |
+| detect | Every 5 min | pnpm detect:tick (red detector) writes tte-gate/detect-runs.json; no file, or a newest run older than 2x its 300 s interval, is a breach (a silent detector is itself a red) | coordinator | warn | breach | escalate | `pnpm detect:tick` |
 
 `pnpm coord:tick`: one-command tick summary; prints `pool STARVED: N candidates; run rule 8 ...` and exits 23 when `pool:check --next` shows 2 or fewer candidates (diagnose uses 20-22, slo 30-32).
 

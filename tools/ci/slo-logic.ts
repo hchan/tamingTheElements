@@ -41,6 +41,8 @@ export interface SloFacts {
   mergeLockHeldMs?: number | undefined;
   /** Lane snapshot (tte-gate/lane-state.json, written by pc:probe); undefined = no snapshot yet. */
   lanes?: { stuck: readonly { lane: string; sinceMs: number; reason: string }[]; gatePlaceSinceMs?: number | undefined } | undefined;
+  /** Red detector (tte-gate/detect-runs.json): newest run time (undefined = file missing or unreadable) and the age past which it is stale; undefined = not checked. */
+  detect?: { lastRunMs: number | undefined; maxAgeMs: number } | undefined;
 }
 export interface Ack { missed: number; note: string; at: string }
 export interface Finding { stage: string; missed: number; level: Level; cause: string; next: string; acked: boolean }
@@ -161,6 +163,18 @@ function restFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
+/** The red detector (`pnpm detect:tick`, every INTERVAL_S): a missing run store or a newest run older than maxAgeMs is a breach, so a silent detector is itself a red. */
+function detectFinding(f: SloFacts, row: SloRow): Finding {
+  const d = f.detect;
+  if (!d) return { stage: row.stage, missed: 0, level: 'ok', cause: 'not checked', next: row.next, acked: false };
+  const ageMs = d.lastRunMs === undefined ? undefined : f.nowMs - d.lastRunMs;
+  const stale = ageMs !== undefined && ageMs > d.maxAgeMs;
+  const missed = ageMs === undefined || stale ? row.breach : 0;
+  const cause = ageMs === undefined ? 'MISSED detect:tick: no detect-runs.json (the detector never ran or its store is unreadable)'
+    : stale ? `MISSED detect:tick: newest run ${String(Math.round(ageMs / 60_000))} min ago (limit ${String(Math.round(d.maxAgeMs / 60_000))} min)` : 'detect:tick ran recently';
+  return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
+}
+
 /** One finding per table row, acks not yet applied. */
 export function evaluate(f: SloFacts, t: SloTable): Finding[] {
   return t.rows.map((row): Finding => {
@@ -171,6 +185,7 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
       case 'merge': return mergeFinding(f, t, row);
       case 'lanes': return lanesFinding(f, t, row);
       case 'rest': return restFinding(f, t, row);
+      case 'detect': return detectFinding(f, row);
       default: return { stage: row.stage, missed: 0, level: 'ok', cause: 'unknown stage', next: row.next, acked: false };
     }
   });
