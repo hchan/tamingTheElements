@@ -28,7 +28,7 @@ let a: Peer;
 const q = (id: string): HTMLElement => parent.querySelector<HTMLElement>(`#${id}`) as HTMLElement;
 const lines = (): string[] => [...parent.querySelectorAll('#chatLog .chat-line')].map((l) => l.textContent);
 const st = (o: Partial<LobbyState>): LobbyState => ({ ...initialLobbyState(), connected: true, supported: true, ...o });
-const hosted = (peerJoined: boolean): LobbyState['hosted'] => ({ code: 'AAAAA2', expiresMs: 1, peerJoined });
+const hosted = (peerJoined: boolean): LobbyState['hosted'] => ({ code: 'AAAAA2', expiresMs: 1, peerJoined, private: false });
 const match = { matchId: 7, slot: 0, seed: 1 };
 
 beforeEach(() => {

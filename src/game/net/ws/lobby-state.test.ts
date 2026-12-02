@@ -189,4 +189,13 @@ describe('isAgingRow', () => {
     expect(isAgingRow(s, r, 5000 + (LOBBY_AGING_SEC - 10) * 1000)).toBe(true);
     expect(openGames(s, 5000 + (LOBBY_AGING_SEC - 10) * 1000)).toHaveLength(1);
   });
+
+  it('a ROOM_OPEN game is public: hosted.private is false after ROOM_CREATED', () => {
+    const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 0 };
+    const up = { ...initialLobbyState(), connected: true, supported: true };
+    const opened = lobbyStep(up, { t: 'host', nowMs: 0, name: 'Ann', element: 0, pingHint: 3 }, cfg).state;
+    const created = Uint8Array.of(0x21, ...Array.from('ABC234', (c) => c.charCodeAt(0)), 0x01, 0x2c);
+    const host = lobbyStep(opened, { t: 'frame', nowMs: 5, bytes: created }, cfg).state;
+    expect(host.hosted?.private).toBe(false);
+  });
 });

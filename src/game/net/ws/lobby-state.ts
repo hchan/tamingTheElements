@@ -30,7 +30,8 @@ export type LobbyMismatch = 'protocol' | 'sim';
 export type LobbyIssue = 'name-rejected' | 'no-room' | 'room-full' | 'rate-limited' | 'full' | 'already-open';
 
 export interface HostRequest { readonly name: string; readonly element: number; readonly pingHint: number }
-export interface HostedGame { readonly code: string; readonly expiresMs: number; readonly peerJoined: boolean }
+/** `private`: opened by ROOM_CREATE (code shared by hand, never listed); a ROOM_OPEN game is public. */
+export interface HostedGame { readonly code: string; readonly expiresMs: number; readonly peerJoined: boolean; readonly private: boolean }
 export interface LobbyMatch { readonly matchId: number; readonly slot: number; readonly seed: number }
 
 export interface LobbyState {
@@ -48,6 +49,8 @@ export interface LobbyState {
   readonly hosted: HostedGame | undefined;
   /** ROOM_OPEN sent, ROOM_CREATED not yet seen. */
   readonly opening: boolean;
+  /** The pending open is a private ROOM_CREATE (set by privateStep); ROOM_CREATED then yields a private hosted game. */
+  readonly openingPrivate: boolean;
   /** Code of a ROOM_JOIN awaiting its answer. */
   readonly joining: string | undefined;
   /** My room's TTL ran out or the relay no longer knows it. */
@@ -69,7 +72,7 @@ export type LobbyEvent =
 export interface LobbyStep { readonly state: LobbyState; readonly send: readonly Uint8Array[] }
 
 export function initialLobbyState(): LobbyState {
-  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
+  return { connected: false, supported: false, mismatch: undefined, rows: [], rowsAtMs: 0, lastHost: undefined, hosted: undefined, opening: false, openingPrivate: false, joining: undefined, expired: false, match: undefined, issue: undefined, nextPollMs: 0 };
 }
 
 /** Rows to show: everyone's open games except my own. */
@@ -101,7 +104,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
     case 'rehost': return s.lastHost && s.expired ? host(s, s.lastHost, cfg) : { state: s, send: [] };
     case 'leave': {
       if (!s.hosted && !s.opening) return { state: s, send: [] };
-      return { state: { ...s, hosted: undefined, opening: false, expired: false }, send: [encodeRoomLeave()] };
+      return { state: { ...s, hosted: undefined, opening: false, openingPrivate: false, expired: false }, send: [encodeRoomLeave()] };
     }
     default: {
       const code = e.code.toUpperCase();
@@ -115,7 +118,7 @@ export function lobbyStep(s: LobbyState, e: LobbyEvent, cfg: LobbyConfig): Lobby
 function host(s: LobbyState, h: HostRequest, cfg: LobbyConfig): LobbyStep {
   if (!live(s) || s.hosted || s.opening || s.joining) return { state: s, send: [] };
   const f = encodeRoomOpen({ element: h.element, flags: cfg.flags, pingHint: h.pingHint, name: nameBytes(h.name) });
-  return f ? { state: { ...s, opening: true, expired: false, issue: undefined, lastHost: h }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
+  return f ? { state: { ...s, opening: true, openingPrivate: false, expired: false, issue: undefined, lastHost: h }, send: [f] } : { state: { ...s, issue: 'name-rejected' }, send: [] };
 }
 
 const live = (s: LobbyState): boolean => s.connected && s.supported;
@@ -141,7 +144,7 @@ function onFrame(s: LobbyState, b: Uint8Array, nowMs: number, cfg: LobbyConfig):
     case 'welcome':
       if (l.ver !== cfg.protocol) return none({ ...s, mismatch: 'protocol' });
       return none({ ...s, connected: true, supported: lobbySupported(l.caps) });
-    case 'room-created': return none({ ...s, opening: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false } });
+    case 'room-created': return none({ ...s, opening: false, openingPrivate: false, expired: false, hosted: { code: l.code, expiresMs: nowMs + l.ttlSec * 1000, peerJoined: false, private: s.openingPrivate } });
     case 'room-peer': return none(s.hosted ? { ...s, hosted: { ...s.hosted, peerJoined: l.joined } } : s);
     case 'match':
       if (l.simVersion !== cfg.sim) return none({ ...s, mismatch: 'sim' });

@@ -24,6 +24,17 @@ test('lobbyDemo shows the open-games list with Host and a Join per row', async (
   await page.screenshot({ path: `${SHOT_DIR}/lobby-demo-page.png` });
 });
 
+test('lobbyDemo shows the share code only for my own private game', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=public#online');
+  await expect(page.locator('#lobbyCancel')).toBeVisible();
+  await expect(page.locator('#lobbyCode')).toBeHidden();
+  await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=private#online');
+  await expect(page.locator('#lobbyCode')).toHaveText('Game code: ABC 234');
+  mkdirSync(SHOT_DIR, { recursive: true });
+  await page.locator('#lobby').screenshot({ path: `${SHOT_DIR}/lobby-private-code.png` });
+});
+
 test('without the flag the Online route does not show the canned list', async ({ page }) => {
   await page.goto('/?manual=1&seed=7#online');
   await expect(page.locator('#lobbyList .onlineLobbyRow')).toHaveCount(0);
