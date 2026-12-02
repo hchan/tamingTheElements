@@ -1,0 +1,65 @@
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
+
+/** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
+const NOW = new Date(2026, 11, 1, 12, 0);
+let repo = '';
+let gateDir = '';
+const run = (...argv: string[]): number => main([...argv], repo, NOW);
+const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number }[] } =>
+  JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
+
+beforeEach(() => {
+  const scratch = resolve(import.meta.dirname, '../../.scratch');
+  mkdirSync(scratch, { recursive: true });
+  repo = mkdtempSync(join(scratch, 'slo-check-'));
+  execFileSync('git', ['init', '-q'], { cwd: repo });
+  gateDir = join(repo, '.git', 'tte-gate');
+  vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+const pendingNightly = (daysAgo: number): void => {
+  mkdirSync(gateDir, { recursive: true });
+  const startedAt = new Date(NOW.getTime() - daysAgo * 86_400_000).toISOString();
+  writeFileSync(join(gateDir, 'nightly-status.json'), JSON.stringify({ state: 'pending', startedAt }));
+};
+
+describe('slo-check main exit codes', () => {
+  it('0 when nothing is missed', () => { expect(run('--diagnose-exit', '0')).toBe(0); });
+  it('30 warn: diagnose exit 20 (push missed once)', () => {
+    expect(run('--diagnose-exit', '20')).toBe(30);
+    expect(status().findings.find((f) => f.stage === 'push')?.level).toBe('warn');
+  });
+  it('31 breach: drill', () => { expect(run('--drill')).toBe(31); });
+  it('32 escalate: nightly pending three days', () => {
+    pendingNightly(3);
+    expect(run('--diagnose-exit', '0')).toBe(32);
+  });
+});
+
+describe('slo-check --ack', () => {
+  it('stores the ack at the current missed count and the acked finding no longer sets the exit', () => {
+    expect(run('--drill', '--ack', 'drill', 'did it')).toBe(0);
+    const acks = JSON.parse(readFileSync(join(gateDir, ACKS_FILE), 'utf8')) as Record<string, { missed: number; note: string; at: string }>;
+    expect(acks['drill']).toEqual({ missed: 2, note: 'did it', at: NOW.toISOString() });
+    expect(status().findings[0]?.acked).toBe(true);
+  });
+  it('an ack expires when the missed count grows', () => {
+    pendingNightly(1); // missed 2 (breach)
+    expect(run('--diagnose-exit', '0', '--ack', 'nightly', 'looked')).toBe(0);
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    pendingNightly(3); // missed 4, above the ack
+    expect(run('--diagnose-exit', '0')).toBe(32);
+    expect(status().findings.find((f) => f.stage === 'nightly')?.acked).toBe(false);
+  });
+  it('usage error (2) without a note or for an unknown stage; nothing stored', () => {
+    expect(run('--diagnose-exit', '0', '--ack', 'nightly')).toBe(2);
+    expect(run('--diagnose-exit', '0', '--ack', 'nope', 'x')).toBe(2);
+    expect(() => readFileSync(join(gateDir, ACKS_FILE), 'utf8')).toThrow();
+  });
+});
