@@ -123,7 +123,7 @@ export function readStored(dir: string): StoredStatus {
 
 /** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
 export const unreadableLine = (s: StoredStatus): string | null =>
-  s.unreadable ? `pc-gate: RED status file UNREADABLE (not "never run"): ${s.unreadable}; fix or delete it` : null;
+  s.unreadable ? `pc-gate: RED status file UNREADABLE (corrupt, not a fresh start): ${s.unreadable}; fix or delete it` : null;
 
 function writeStored(dir: string, s: StoredStatus): void {
   mkdirSync(dir, { recursive: true });
