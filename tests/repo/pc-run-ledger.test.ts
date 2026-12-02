@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PcRun } from '../../tools/ci/pc-run';
 import { acquireLease, releaseLease } from '../../tools/ci/lease';
-import { LEDGER_LEASE, LEDGER_LEASE_TTL_MS, LEDGER_MAX, ack, readLedger, unseen, upsert } from '../../tools/ci/pc-run-ledger';
+import { LEDGER_LEASE, LEDGER_LEASE_TTL_MS, LEDGER_MAX, ack, readLedger, recordMacRun, unseen, upsert } from '../../tools/ci/pc-run-ledger';
 
 const run = (id: string, extra: Partial<PcRun> = {}): PcRun => ({
   runId: id, kind: 'gate', sha: 'abc', lastGreenSha: null, suspect: { from: null, to: 'abc', count: 0 }, machine: 'pc',
@@ -64,5 +64,16 @@ describe('pc-run-ledger lease', () => {
     const again = hold();
     expect(again).not.toBeNull();
     if (again) releaseLease(again.lease);
+  });
+});
+
+describe('recordMacRun failure', () => {
+  it('returns null and warns on stderr when the cwd is not a git checkout', () => {
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(recordMacRun(dir, { kind: 'gate', verdict: 'ok', code: 0 })).toBeNull();
+      const out = spy.mock.calls.map((c) => String(c[0])).join('');
+      expect(out).toMatch(/WARN pc-run-ledger: Mac run not recorded: /);
+    } finally { spy.mockRestore(); }
   });
 });
