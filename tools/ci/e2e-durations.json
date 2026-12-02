@@ -104,7 +104,7 @@
     "online-lobby-live.spec.ts": { "sec": 5, "tests": 1, "srcTests": 1 },
     "online-p2-action-bar.spec.ts": { "sec": 70, "tests": 7, "srcTests": 1 },
     "online-quick.spec.ts": { "sec": 23, "tests": 1, "srcTests": 1 },
-    "online-result.spec.ts": { "sec": 306, "tests": 8, "srcTests": 8 },
+    "online-result.spec.ts": { "sec": 306, "tests": 8, "srcTests": 9 },
     "own-element-fx.spec.ts": { "sec": 51, "tests": 7, "srcTests": 4 },
     "pad-deadzone.spec.ts": { "sec": 3, "tests": 1, "srcTests": 1 },
     "parity/golden-paths.spec.ts": { "sec": 68, "tests": 13, "srcTests": 12 },
