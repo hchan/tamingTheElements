@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
-  POSE_MS, PoseKind, STRIDE_PX, TAG_IN_MIN_ALPHA, tagInAlpha, applyPose, breathe, easeOutBack, easeOutCubic, follow, headingOf, koFall, leanFor, lerpAngle,
+  POSE_MS, PoseKind, clamp01, STRIDE_PX, TAG_IN_MIN_ALPHA, tagInAlpha, applyPose, breathe, easeOutBack, easeOutCubic, follow, headingOf, koFall, leanFor, lerpAngle,
   resetPose, shortestArc, walkFrame, type Pose,
 } from './pose-math';
 
 const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const ms = (kind: number): number => POSE_MS[kind] ?? 0;
+
+describe('clamp01', () => {
+  it('clamps to the unit interval and passes inside values through', () => {
+    expect(clamp01(-0.1)).toBe(0);
+    expect(clamp01(0)).toBe(0);
+    expect(clamp01(0.5)).toBe(0.5);
+    expect(clamp01(1)).toBe(1);
+    expect(clamp01(1.1)).toBe(1);
+  });
+});
 
 describe('walk cycle by distance walked', () => {
   it('advances one frame per stride and loops', () => {
