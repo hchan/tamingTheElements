@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-28
 priority: low
 sim: no
@@ -60,6 +60,8 @@ Done: Tab wrap both ways was already pinned (standalone only); added focus kept 
 
 Checked every "Not done" item against main: the demo flag, Playwright spec, Tab order/wrap, refresh focus, joining state and stale rows are all shipped. The only open item, share code for private games only, cannot be built without a live relay: the panel (online-lobby-view.ts) renders no code at all and `LobbyState.hosted` has no public/private flag, so the "public host also shows its code" premise no longer holds. It needs the lobby-07 private-room wiring first. No code changed. Idea stays in brainstorm.
 
-## Progress (2026-12-01, branch worktree-agent-a7c67b337377bc135, re-check)
+## Progress (2026-12-01, branch lobby-11-private-room-code)
 
+Done: share code only for private games. `HostedGame.private` (set from `openingPrivate`, which `privateStep` create sets; ROOM_OPEN games are public); the view shows "Game code: ABC 234" (formatRoomCode) only on my own private hosted game. Demo: `&lobbyHost=private|public`. Tests: dom, lobby-state, lobby-private, spec. Router run green (PC, exit 0); the screenshot is written on the PC and was not fetched back. No slice remains; moved to done.
+## Progress (2026-12-01, branch worktree-agent-a7c67b337377bc135, re-check)
 Re-checked main af9eab09a: focus order and Tab wrap are shipped (see done/lobby-11-tab-wrap-stale-rows). Share code for private games is still unbuildable: `HostedGame` carries a `code` but no public/private flag, `online-lobby-view.ts` never renders it, and `lobby-private.ts` (`privateStep`, `formatRoomCode`) is not wired into the panel. Needs a view-level private-room entry first. No code changed. Idea stays in brainstorm.

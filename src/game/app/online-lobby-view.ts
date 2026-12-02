@@ -2,6 +2,7 @@ import { el } from '@ui/dom';
 import '@ui/styles/online-screen.css';
 import '@ui/styles/online-lobby.css';
 import { nameText } from '../net/ws/lobby-protocol';
+import { formatRoomCode } from '../net/ws/lobby-private';
 import { pingBucket } from './lobby-ping';
 import { isAgingRow, openGames, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 
@@ -68,7 +69,9 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   cancelBtn.type = 'button';
   cancelBtn.id = 'lobbyCancel';
   cancelBtn.addEventListener('click', h.cancel);
-  root.append(heading, note, mine, hostBtn, cancelBtn, list);
+  const code = el('p', 'onlineLobbyCode');
+  code.id = 'lobbyCode';
+  root.append(heading, note, mine, code, hostBtn, cancelBtn, list);
   // Focus order: Host / Cancel first, then the Join rows. Tab wraps inside the panel only when it stands alone (the demo); embedded
   // in the Online screen, the screen wraps around all its stops, Back included, so the panel must not wrap early and skip Back.
   root.addEventListener('keydown', (e) => {
@@ -132,6 +135,10 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
       const hosting = s.hosted !== undefined || s.opening;
       mine.hidden = !hosting;
       mine.textContent = s.hosted ? (s.hosted.peerJoined ? 'Someone is joining your game...' : 'Your game is open. Waiting for a player.') : 'Opening your game...';
+      // Only my own private game shows its code (to hand to a friend); a public game is found in the list, no code.
+      const shareCode = s.hosted?.private === true ? s.hosted.code : undefined;
+      code.hidden = shareCode === undefined;
+      code.textContent = shareCode === undefined ? '' : `Game code: ${formatRoomCode(shareCode)}`;
       // Host and Cancel swap places: a focused button that gets hidden would drop focus to the page, so hand it to its partner.
       const hadHost = root.contains(document.activeElement) && document.activeElement === hostBtn;
       const hadCancel = root.contains(document.activeElement) && document.activeElement === cancelBtn;

@@ -34,6 +34,7 @@ describe('private room code in the lobby', () => {
     const host = lobbyStep(privateStep(ready(), { t: 'create', nowMs: 0 }, cfg).state, { t: 'frame', nowMs: 5, bytes: created }, cfg).state;
     expect(host.opening).toBe(false);
     expect(host.hosted?.code).toBe('ABC234');
+    expect(host.hosted?.private).toBe(true);
     expect(host.rows).toEqual([]);
     const joined = privateStep(ready(), { t: 'join', nowMs: 0, text: 'zzzzzz' }, cfg).state;
     const err = lobbyStep(joined, { t: 'frame', nowMs: 1, bytes: encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }) }, cfg).state;

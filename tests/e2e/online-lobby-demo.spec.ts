@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 // lobby-11: `?lobbyDemo=1#online` shows the open-games panel with canned rows and no network (dev and test builds only).
 // Real-game headless shot goes to .scratch/lobby-11-lobby-demo/. Run: corepack pnpm e2e -- tests/e2e/online-lobby-demo.spec.ts
 
-const SHOT_DIR = '.scratch/lobby-11-lobby-demo';
+const SHOT_DIR = process.env['SHOT_DIR'] ?? '.scratch/lobby-11-lobby-demo';
 
 test('lobbyDemo shows the open-games list with Host and a Join per row', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -22,6 +22,17 @@ test('lobbyDemo shows the open-games list with Host and a Join per row', async (
   mkdirSync(SHOT_DIR, { recursive: true });
   await panel.screenshot({ path: `${SHOT_DIR}/lobby-demo.png` });
   await page.screenshot({ path: `${SHOT_DIR}/lobby-demo-page.png` });
+});
+
+test('lobbyDemo shows the share code only for my own private game', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=public#online');
+  await expect(page.locator('#lobbyCancel')).toBeVisible();
+  await expect(page.locator('#lobbyCode')).toBeHidden();
+  await page.goto('/?manual=1&seed=7&lobbyDemo=1&lobbyHost=private#online');
+  await expect(page.locator('#lobbyCode')).toHaveText('Game code: ABC 234');
+  mkdirSync(SHOT_DIR, { recursive: true });
+  await page.locator('#lobby').screenshot({ path: `${SHOT_DIR}/lobby-private-code.png` });
 });
 
 test('without the flag the Online route does not show the canned list', async ({ page }) => {

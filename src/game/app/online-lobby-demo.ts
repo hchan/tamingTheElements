@@ -16,7 +16,10 @@ export const DEMO_ROWS: readonly LobbyRow[] = [
 ];
 
 export function demoLobbyState(): LobbyState {
-  return { ...initialLobbyState(), connected: true, supported: true, rows: DEMO_ROWS };
+  const base = { ...initialLobbyState(), connected: true, supported: true, rows: DEMO_ROWS };
+  // `&lobbyHost=private` shows my own private game with its share code (the screenshot of that state).
+  const hosting = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('lobbyHost');
+  return hosting === null ? base : { ...base, hosted: { code: 'ABC234', expiresMs: 1, peerJoined: false, private: hosting === 'private' } };
 }
 
 let view: LobbyView | undefined;

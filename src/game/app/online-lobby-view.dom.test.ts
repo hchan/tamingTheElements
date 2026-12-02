@@ -192,7 +192,7 @@ describe('createLobbyView render', () => {
 
   it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {
     const v = createLobbyView(handlers());
-    v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false } }));
+    v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false, private: false } }));
     expect(tabStops(v.root)).toEqual(['lobbyCancel']);
     v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
     expect(tabStops(v.root)).toEqual(['lobbyHost']);
@@ -204,7 +204,7 @@ describe('createLobbyView render', () => {
 
   it('player-facing text never contains banned words across every state', () => {
     const issues: LobbyIssue[] = ['name-rejected', 'no-room', 'room-full', 'rate-limited', 'full', 'already-open'];
-    const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false };
+    const hosted = { code: 'ZZZZ', expiresMs: 1, peerJoined: false, private: false };
     const states: LobbyState[] = [
       initialLobbyState(),
       live({ mismatch: 'protocol' }),
@@ -225,5 +225,25 @@ describe('createLobbyView render', () => {
       for (const b of v.root.querySelectorAll('[aria-label]')) expect(b.getAttribute('aria-label')).not.toMatch(FORBIDDEN);
     }
     for (const name of [...LOBBY_ELEMENTS, 'Unknown']) expect(name).not.toMatch(FORBIDDEN);
+  });
+
+  it('shows the formatted share code only on my own private game', () => {
+    const v = createLobbyView(handlers());
+    const code = (): HTMLElement => {
+      const c = v.root.querySelector<HTMLElement>('#lobbyCode');
+      if (!c) throw new Error('no code line');
+      return c;
+    };
+    v.render(live());
+    expect(code().hidden).toBe(true);
+    v.render(live({ hosted: { code: 'ABC234', expiresMs: 1, peerJoined: false, private: false } }));
+    expect(code().hidden).toBe(true);
+    expect(v.root.textContent).not.toContain('ABC');
+    v.render(live({ hosted: { code: 'ABC234', expiresMs: 1, peerJoined: false, private: true } }));
+    expect(code().hidden).toBe(false);
+    expect(code().textContent).toBe('Game code: ABC 234');
+    expect(code().textContent).not.toMatch(FORBIDDEN);
+    v.render(live());
+    expect(code().hidden).toBe(true);
   });
 });
