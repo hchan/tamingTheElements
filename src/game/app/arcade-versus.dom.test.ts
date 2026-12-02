@@ -213,16 +213,32 @@ describe('arcade versus screen', () => {
     expect(Number(bg?.[4] ?? 1)).toBeGreaterThanOrEqual(0.8);
   });
 
-  it('the key hint sits above the action bar and fades out after a few seconds', () => {
+  it('the key hint sits above the action bar, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
       expect(p.style.bottom).toBe('34%');
+      expect(p.style.visibility).toBe('hidden');
+      vi.advanceTimersByTime(6000);
+      expect(p.style.visibility).toBe('hidden'); // fallback is later than that
+      window.dispatchEvent(new Event('tte:fight-over'));
+      expect(p.style.visibility).toBe('');
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(4999);
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(1);
       expect(p.style.opacity).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint still shows when no FIGHT! banner ever ends (fallback)', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      vi.advanceTimersByTime(7000);
+      expect(p.style.visibility).toBe('');
     } finally {
       vi.useRealTimers();
     }
