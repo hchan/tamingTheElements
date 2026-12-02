@@ -355,6 +355,7 @@ describe('MENU-D Play intro', () => {
     expect(page.querySelector('h1')?.textContent).toBe('World Tour');
     const intro = page.querySelector('p.tourIntro')?.textContent ?? '';
     expect(intro).toBe(TOUR_INTRO);
+    expect(page.querySelector('p.tourIntro')?.getAttribute('title')).toBe(TOUR_INTRO);
     expect(intro.length).toBeLessThanOrEqual(100);
     expect(intro).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
