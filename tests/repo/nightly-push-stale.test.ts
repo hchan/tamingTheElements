@@ -28,7 +28,7 @@ describe('pushLastGreen stale wording', () => {
     }
   };
   it('says already contained when the green run is an ancestor of origin/main, diverged otherwise', () => {
-    expect(blocker('behind')).toMatch(/already contained in it/);
+    expect(blocker('behind')).toMatch(/already contained in (it|origin\/main)/);
     expect(blocker('behind')).not.toMatch(/diverged/);
     expect(blocker('diverged')).toMatch(/diverged from origin\/main/);
   });
