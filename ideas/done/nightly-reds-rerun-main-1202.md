@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 
@@ -26,4 +26,12 @@ Verification only. Run the three spec files in one router job on main 45edcde an
 
 ## Result
 
-(pending)
+e2e ran on: PC (queue job raw-20261202-131337-short-15bbe1, short lane, sha d20742b = snapshot of HEAD 5843c4f, 2026-12-02T05:46-08:00) -> exit 0
+
+Router summary: 37 passed, 0 failed, 0 skipped, 0 flaky (21m45s). Verdict: PUSH OK.
+
+- online-result.spec.ts (formerly :201 and :304, now :204 and :307 after the pin edit): pass (9 of 9).
+- responsive.spec.ts:88 at 2560x1440 and 3440x1440 (formerly :87): pass (also 1920x1080 and 2560x1440 dsf2).
+- status-ring.spec.ts:78 (split in dbc5473) and the 109 tile tests: pass, including reduced motion.
+
+All five reds are verified fixed on main. Log: .scratch/nightly-reds-rerun-main-1202/e2e.log
