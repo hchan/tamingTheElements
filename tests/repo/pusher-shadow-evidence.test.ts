@@ -13,7 +13,7 @@ const scratch = (): string => {
 };
 const row = (check: EvidenceRow['check']): EvidenceRow => ({ sha: SHA, tree: TREE, check, verdict: 'ok', coverage: 'full', ranOn: 'pc', at: 'now', logRef: 'l' });
 
-async function run(e: EvidenceRow[] | 'throw', bind?: boolean, expectKind = 'pushed'): Promise<{ lines: string; pushes: number; reasons?: string[] }> {
+async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expectKind = 'pushed', noPath = false): Promise<{ lines: string; pushes: number; reasons?: string[] }> {
   const dir = scratch();
   const path = join(dir, 'evidence.jsonl');
   if (Array.isArray(e)) for (const r of e) appendEvidence(r, path);
@@ -22,7 +22,7 @@ async function run(e: EvidenceRow[] | 'throw', bind?: boolean, expectKind = 'pus
   const runner: PusherDeps['run'] = (_c, args) => {
     if (args[0] === 'rev-parse') {
       if (e === 'throw') throw new Error('boom');
-      return { ...ok, stdout: `${TREE}\n` };
+      return { ...ok, stdout: e === 'notree' ? '\n' : `${TREE}\n` };
     }
     if (args[0] === 'merge-base') return args[3] === 'origin/main' ? { ...ok, code: 1 } : ok;
     if (args[0] === 'push') pushes += 1;
@@ -30,7 +30,7 @@ async function run(e: EvidenceRow[] | 'throw', bind?: boolean, expectKind = 'pus
   };
   const out = await pushToMain({
     env: {}, repo: '.', leaseDir: join(dir, 'locks'), run: runner, now: () => 1_000_000, sleep: () => Promise.resolve(), hardStopMs: 1_000_000,
-    pidAlive: () => true, evidencePath: path, bindEvidence: bind, out: (s) => { lines += s; },
+    pidAlive: () => true, evidencePath: noPath ? undefined : path, bindEvidence: bind, out: (s) => { lines += s; },
   }, SHA, 'x');
   expect(out.kind).toBe(expectKind);
   return { lines, pushes, reasons: out.reasons };
@@ -66,5 +66,25 @@ describe('pusher shadow evidence', () => {
   it('bindEvidence true plus a clean ledger: pushes', async () => {
     const r = await run([row('gate-commit'), row('e2e-full')], true);
     expect(r.pushes).toBe(1);
+  });
+  it('bindEvidence true plus an unknown tree: blocked with a named reason', async () => {
+    const r = await run('notree', true, 'blocked');
+    expect(r.pushes).toBe(0);
+    expect(r.reasons?.join(';')).toContain('tree unknown');
+  });
+  it('bindEvidence true plus a throwing ledger read: blocked with a named reason', async () => {
+    const r = await run('throw', true, 'blocked');
+    expect(r.pushes).toBe(0);
+    expect(r.reasons?.join(';')).toContain('ledger read failed');
+  });
+  it('bindEvidence true plus a missing evidencePath: blocked with a named reason', async () => {
+    const r = await run([], true, 'blocked', true);
+    expect(r.pushes).toBe(0);
+    expect(r.reasons?.join(';')).toContain('evidencePath missing');
+  });
+  it('bindEvidence false: unknown tree, throwing read and missing path all still push', async () => {
+    expect((await run('notree', false)).pushes).toBe(1);
+    expect((await run('throw', false)).pushes).toBe(1);
+    expect((await run([], false, 'pushed', true)).pushes).toBe(1);
   });
 });

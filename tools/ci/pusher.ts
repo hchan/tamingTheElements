@@ -35,7 +35,7 @@ export interface PusherDeps {
   pidAlive?: (pid: number) => boolean;
   /** Shadow mode: when set, the push prints what the evidence ledger at this path says about `sha`. It never blocks or changes the push. */
   evidencePath?: string;
-  /** Opt-in (default false): with `evidencePath`, a push the ledger would refuse is not made and the outcome carries the reasons. An unknown tree or unreadable ledger never blocks. No caller sets it yet. */
+  /** Opt-in (default false): with `evidencePath`, a push the ledger would refuse is not made and the outcome carries the reasons. With it on, an unknown tree, an unreadable ledger or a missing `evidencePath` also block (fail closed). No caller sets it yet. */
   bindEvidence?: boolean;
 }
 
@@ -139,14 +139,15 @@ export function shadowEvidenceLine(d: PusherDeps, sha: string): string | undefin
   }
 }
 
-/** Reasons the ledger refuses `sha`, only when binding is on; empty otherwise (never throws, fails open). */
+/** Reasons the ledger refuses `sha`, only when binding is on; empty otherwise (shadow, fails open). With binding on it fails closed: an unknown tree, a throwing ledger read or a missing `evidencePath` each yield a named reason. */
 export function bindingReasons(d: PusherDeps, sha: string): string[] {
-  if (d.bindEvidence !== true || d.evidencePath === undefined) return [];
+  if (d.bindEvidence !== true) return [];
+  if (d.evidencePath === undefined) return ['evidence binding: evidencePath missing, cannot judge'];
   try {
     const tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
-    return tree === '' ? [] : explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
-  } catch {
-    return [];
+    return tree === '' ? ['evidence binding: tree unknown, cannot judge'] : explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
+  } catch (e) {
+    return [`evidence binding: ledger read failed (${(e as Error).message})`];
   }
 }
 
