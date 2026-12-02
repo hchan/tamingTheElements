@@ -32,8 +32,10 @@ export interface E2eReport {
   newestAgeH: number | null;
   consecutiveNonPass: number;
   newestNotRunReason: string | null;
-  /** history lines skipped as torn JSON or non-object; never silently zero. */
+  /** history lines that are torn JSON, non-object or lack a usable startedAt; each is also an `unreadable` row. */
   corrupt: number;
+  /** 1-based history line numbers behind the `unreadable` rows. */
+  badLines: number[];
 }
 
 export interface RunCtx {
@@ -52,27 +54,37 @@ export function parseHistory(lines: readonly string[]): Raw[] {
   return parseHistoryCounted(lines).rows;
 }
 
-/** Like parseHistory, and also counts the skipped (torn or non-object) lines; blank lines are not corrupt. */
-export function parseHistoryCounted(lines: readonly string[]): { rows: Raw[]; corrupt: number } {
+/** A history line that could not be used: its 1-based number and the startedAt of the last good row before it (file order is time order). */
+export interface BadLine { line: number; after: string }
+
+/** Like parseHistory, and also lists the skipped lines (torn, non-object, or no usable startedAt); blank lines are not corrupt. */
+export function parseHistoryCounted(lines: readonly string[]): { rows: Raw[]; corrupt: number; bad: BadLine[] } {
   const out: Raw[] = [];
-  let corrupt = 0;
-  for (const l of lines) {
+  const bad: BadLine[] = [];
+  let lastGood = '';
+  for (const [idx, l] of lines.entries()) {
     if (l.trim() === '') continue;
+    const skip = (): void => { bad.push({ line: idx + 1, after: lastGood }); };
     try {
       const s = JSON.parse(l) as Record<string, unknown> | null;
-      if (s === null || typeof s !== 'object' || Array.isArray(s)) { corrupt++; continue; }
+      if (s === null || typeof s !== 'object' || Array.isArray(s)) { skip(); continue; }
       const r: Raw = { state: str(s['state']) || '?', sha: str(s['sha']), rawId: str(s['rawId']), startedAt: str(s['startedAt']), finishedAt: str(s['finishedAt']), durationMs: typeof s['durationMs'] === 'number' && Number.isFinite(s['durationMs']) && s['durationMs'] >= 0 ? s['durationMs'] : null, ranOn: str(s['ranOn']), failed: len(s['failed']), flaky: len(s['flaky']), unrecorded: len(s['unrecorded']), reason: str(s['reason']) };
+      if (!Number.isFinite(Date.parse(r.startedAt))) { skip(); continue; }
+      lastGood = r.startedAt;
       const at = r.rawId === '' ? -1 : out.findIndex((o) => o.rawId === r.rawId);
       if (at >= 0) out[at] = r; else out.push(r);
-    } catch { corrupt++; }
+    } catch { skip(); }
   }
-  return { rows: out, corrupt };
+  return { rows: out, corrupt: bad.length, bad };
 }
 
 export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAULT_N, ctx: RunCtx = {}): E2eReport {
   const t = (s: string): number => Date.parse(s);
   const parsed = parseHistoryCounted(lines);
-  const all = parsed.rows.filter((r) => Number.isFinite(t(r.startedAt))).sort((a, b) => t(b.startedAt) - t(a.startedAt));
+  const unreadable: Raw[] = parsed.bad.map((b) => ({ state: 'unreadable', sha: '', rawId: '', startedAt: b.after, finishedAt: '', durationMs: null, ranOn: '', failed: 0, flaky: 0, unrecorded: 0, reason: `history line ${String(b.line)} unreadable` }));
+  // An unreadable row sorts just after the good row before it in the file; one with no earlier good row sorts oldest.
+  const key = (r: Raw): number => (r.state === 'unreadable' ? (Number.isFinite(t(r.startedAt)) ? t(r.startedAt) + 0.5 : -Infinity) : t(r.startedAt));
+  const all = [...parsed.rows, ...unreadable].sort((a, b) => key(b) - key(a));
   const runs: E2eRun[] = all.slice(0, Math.max(0, n)).map((r) => ({
     sha: r.sha.slice(0, 7),
     subject: r.sha === '' ? '' : (ctx.subject?.(r.sha) ?? ''),
@@ -91,14 +103,15 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   }));
   let consecutive = 0;
   for (const r of all) { if (r.state === 'pass') break; consecutive++; }
-  const newest = all[0];
+  const newest = all.find((r) => r.state !== 'unreadable') ?? all[0];
   const nr = all.find((r) => r.state === 'not-run');
   return {
     runs,
-    newestAgeH: newest ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
+    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
     consecutiveNonPass: consecutive,
     newestNotRunReason: nr ? nr.reason : null,
     corrupt: parsed.corrupt,
+    badLines: parsed.bad.map((b) => b.line),
   };
 }
 
@@ -138,13 +151,15 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
   let lines: string[] = [];
-  try { lines = readFileSync(join(common, 'tte-gate', 'nightly-history.jsonl'), 'utf8').split('\n'); } catch { /* no history yet */ }
+  const histFile = join(common, 'tte-gate', 'nightly-history.jsonl');
+  try { lines = readFileSync(histFile, 'utf8').split('\n'); } catch (e) { process.stderr.write(`e2e-runs: cannot read ${histFile}: ${(e as NodeJS.ErrnoException).code ?? 'error'}; no history shown\n`); }
   const pcGreens = new Set(readLedger(ledgerPath(common)).filter((r) => (r.kind === 'gate' || r.kind === 'gate-fast') && r.verdict === 'ok').map((r) => r.sha));
   const rep = runsFrom(lines, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
     pcGreens,
   });
+  for (const l of rep.badLines) process.stderr.write(`e2e-runs: ${histFile}: line ${String(l)} unreadable (shown as an unreadable row)\n`);
   process.stdout.write(argv.includes('--json') ? `${JSON.stringify(rep, null, 2)}\n` : `${tableText(rep, osOffsetMin(new Date()))}\n`);
   return 0;
 }
