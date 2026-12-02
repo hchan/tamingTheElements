@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
+  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
   earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker, type Mut,
 } from './hazard-look';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -11,7 +11,7 @@ import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arca
 // Constants and pure helpers live in hazard-look.ts; re-exported so imports of this module stay unchanged.
 export { DUST_TICKS, HAZARD_WORDS } from './hazard-look';
 export {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
+  CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
   dustLook, earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker,
 };
 
@@ -165,15 +165,15 @@ interface HazardDraw {
 function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warnLeft: number, warnTotal: number): number {
   const { kind, x, y, w, h, dir, tick, reduced, col, alpha, onFighter } = p;
   const lane = kind === 2 || kind === 4;
+  const gale = kind === 4;
   let drawn: number;
   // A dark underlay then the muted element outline: reads on any floor. A full-field tide gets only its chevrons and edge bars.
   const light = HAZARD_LIGHTS[kind] ?? col;
   g.fillStyle(lane ? 0x0a0e14 : col, lane ? 0.14 * alpha : 0.12 * alpha).fillRect(x, y, w, h);
-  if (lane) g.fillStyle(col, 0.3 * alpha).fillRect(x, y, w, h);
-  const gale = kind === 4;
+  if (lane) g.fillStyle(col, (gale ? GALE_WARN.fillAlpha : 0.3) * alpha).fillRect(x, y, w, h);
   g.lineStyle(6, 0x0a0806, (gale ? 0.25 : 0.5) * alpha).strokeRect(x, y, w, h);
   // qa-r33: the gale's near-white outline and edge bars are the full-width rails that cut across fighters, so they fade to the chevron alpha.
-  g.lineStyle(gale ? 2 : 3, lane ? light : col, (gale ? 0.3 : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  g.lineStyle(gale ? GALE_WARN.edgeWidth : 3, lane ? light : col, (gale ? GALE_WARN.edgeAlpha : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
   if (lane) {
     // Tide and gust (r20): bright edge bars, big edge arrows and the chevrons, all steady under reduced motion.
     g.fillStyle(light, (gale ? 0.2 : 0.6) * alpha).fillRect(x, y, w, gale ? 2 : 5).fillRect(x, y + h - (gale ? 2 : 5), w, gale ? 2 : 5);
@@ -181,7 +181,7 @@ function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warn
     tideCountdown(g, x, y, w, h, dir, warnProgress(warnLeft, warnTotal), light, alpha);
     const shift = chevronShift(tick, dir, 72, reduced);
     edgeArrows(g, x, y, w, h, dir, light, gale ? 0.75 * alpha : alpha, gale);
-    drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? 0.32 : 0.5) * alpha, onFighter), false);
+    drawn = chevrons(g, x, y, w, h, dir, shift, light, foeOverlapAlpha((gale ? GALE_WARN.chevronAlpha : 0.5) * alpha, onFighter), false);
   } else {
     // Fire and earth warnings (r21): the fire tint firms with the countdown, the earth ring grows with it, so neither reads as a thin outline on a busy floor.
     const pr = warnProgress(warnLeft, warnTotal);

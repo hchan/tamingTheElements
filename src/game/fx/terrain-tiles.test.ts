@@ -46,7 +46,7 @@ describe('tileGrid', () => {
 describe('floor contrast per stage', () => {
   it('lowers the air stage (4) only: fainter details and a veil over the painted floor', () => {
     expect(tileDetailAlpha(4)).toBeLessThan(0.6);
-    expect(floorVeilAlpha(4)).toBe(0.5); // picked from .scratch/terrain-tuning shots (0 / 0.32 / 0.5): fighters and patch rings read best
+    expect(floorVeilAlpha(4)).toBe(0.6); // was 0.5 (shots 0 / 0.32 / 0.5); art-director REVISE (Echo vanishes on air) +0.1
     expect(BORDER_STRENGTH).toBe(0.34);
     expect(BORDER_FADE).toBe(14);
     for (const s of [1, 2, 3]) {
