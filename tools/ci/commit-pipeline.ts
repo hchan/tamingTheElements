@@ -28,7 +28,7 @@ export interface PipelineRow {
   at: string;
 }
 
-export interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string }
+export interface PushLine { sha: string; pushedSha: string; pushed: boolean; finishedAt: string; line: string; source: string; unreadable?: boolean }
 
 export interface NewestGreen { sha: string; ageH: number; behind: number | null; staleForNightly: boolean }
 
@@ -37,6 +37,8 @@ export interface PipelineReport {
   originMain: string;
   originMainAgeH: number | null;
   newestPush: string;
+  /** Sources ('push' / 'fix') whose status file exists but could not be parsed; [] when none. */
+  unreadable: string[];
   /** Newest PC gate green (same logic as pc:greens); null when none. */
   newestGreen: NewestGreen | null;
 }
@@ -52,16 +54,18 @@ export interface PipelineCtx {
 const t = (s: string): number => Date.parse(s);
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
-/** Reduce a nightly-push-status / nightly-fix-status JSON text to one line; undefined when unreadable. Pure. */
+/** Reduce a nightly-push-status / nightly-fix-status JSON text to one line; undefined only for a missing (empty) file, a corrupt one yields an `unreadable` line. Pure. */
 export function pushLine(text: string, source: string): PushLine | undefined {
+  if (text.trim() === '') return undefined;
+  const bad: PushLine = { sha: '', pushedSha: '', pushed: false, finishedAt: '', line: `status file UNREADABLE (${source})`, source, unreadable: true };
   try {
     const o = JSON.parse(text) as Record<string, unknown> | null;
-    if (o === null || typeof o !== 'object' || Array.isArray(o)) return undefined;
+    if (o === null || typeof o !== 'object' || Array.isArray(o)) return bad;
     const blockers = Array.isArray(o['blockers']) ? o['blockers'].filter((b): b is string => typeof b === 'string') : [];
     const pushed = o['pushed'] === true;
     const line = pushed ? 'pushed' : (blockers[0] ?? str(o['reason']));
     return { sha: str(o['sha']), pushedSha: str(o['pushedSha']), pushed, finishedAt: str(o['finishedAt']), line: line === '' ? 'not pushed (no reason recorded)' : line.replace(/\s+/g, ' ').trim(), source };
-  } catch { return undefined; }
+  } catch { return bad; }
 }
 
 type HistRow = ReturnType<typeof parseHistory>[number];
@@ -106,7 +110,7 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
       at: Number.isFinite(a.seen) && a.seen > 0 ? new Date(a.seen).toISOString() : '',
     };
   });
-  const np = newestFirst[0];
+  const np = newestFirst.find((p) => p.unreadable !== true);
   const oat = ctx.originMainAt === undefined ? NaN : t(ctx.originMainAt);
   const g = newestGreen(now, ledger);
   const gMs = g ? t(g.finishedAt) : NaN;
@@ -116,6 +120,7 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
     newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / H } : null,
     originMain: (ctx.originMain ?? '').slice(0, 7),
     originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / H) * 10) / 10 : null,
+    unreadable: pushes.filter((p) => p.unreadable === true).map((p) => p.source),
     newestPush: np ? `${np.source} ${np.finishedAt}: ${np.line}` : 'none',
   };
 }
@@ -129,7 +134,7 @@ export function tableText(rep: PipelineReport): string {
   const body = rep.rows.map((r, i) => [String(i + 1), `${r.sha} ${r.subject.length > 50 ? `${r.subject.slice(0, 49)}~` : r.subject}`.trimEnd(), r.gate, r.e2e, String(r.failed), String(r.flaky), r.pushed ? 'yes' : 'no', r.behind === null ? '?' : String(r.behind), r.blocker]);
   const w = head.map((h, c) => Math.max(h.length, ...body.map((r) => (r[c] ?? '').length)));
   const line = (r: string[]): string => r.map((v, c) => v.padEnd(w[c] ?? 0)).join('  ').trimEnd();
-  const foot = [`origin/main: ${rep.originMain === '' ? '?' : rep.originMain}, age ${rep.originMainAgeH === null ? '?' : `${String(rep.originMainAgeH)} h`}`, `newest push status: ${rep.newestPush}`, greenLine(rep.newestGreen)];
+  const foot = [`origin/main: ${rep.originMain === '' ? '?' : rep.originMain}, age ${rep.originMainAgeH === null ? '?' : `${String(rep.originMainAgeH)} h`}`, `newest push status: ${rep.newestPush}`, ...rep.unreadable.map((u) => `UNREADABLE nightly-${u === 'fix' ? 'fix' : 'push'}-status.json (corrupt, not shown above)`), greenLine(rep.newestGreen)];
   return [line(head), ...body.map(line), ...foot].join('\n');
 }
 
