@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -9,7 +9,7 @@ size: S
 
 ## Problem
 
-Art-director REVISE on the air stage: Echo and telegraphs read poorly. Overlaps the air part of [arena-floor-contrast-air-water](arena-floor-contrast-air-water.md); these are the concrete numbers.
+Art-director REVISE on the air stage: Echo and telegraphs read poorly. Overlaps the air part of [arena-floor-contrast-air-water](../brainstorm/arena-floor-contrast-air-water.md); these are the concrete numbers.
 
 ## Proposed fix
 
