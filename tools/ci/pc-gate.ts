@@ -28,7 +28,7 @@ import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
+import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, staleVerdict, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -55,6 +55,8 @@ export type StoredStatus = PcGateStatus & {
   sloKeys?: string[];
   /** Keys (`slot:condition`) of the stalled and watchdog alarm lines already written this slot (dedupe). */
   stalledKeys?: string[];
+  /** Episode key of the last stale-verdict line written (one line per episode). */
+  staleKey?: string | null;
   /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
   unreadable?: string;
 };
@@ -464,10 +466,14 @@ export function emitStalledAlarms(d: Deps, watchdogMs?: number): void {
     if (watchdogMs !== undefined) alarms.push({ key: `${slot}:watchdog`, line: watchdogLine(now, watchdogMs) });
     const seen = (s.stalledKeys ?? []).filter((k) => k.startsWith(`${slot}:`));
     const fresh = alarms.filter((a) => !seen.includes(a.key));
-    if (fresh.length === 0) return;
+    const stale = staleVerdict({ now, localOffsetMin: off, mainSha: main, status: s });
+    const staleNew = stale !== null && stale.key !== s.staleKey;
+    if (staleNew) fresh.push({ key: `${slot}:stale-verdict`, line: stalledLine(now, main, stale.reason).replace('stage=stalled', 'stage=stale-verdict') });
+    const staleKey = stale === null ? null : stale.key;
+    if (fresh.length === 0) { if ((s.staleKey ?? null) !== staleKey) writeStored(d.dir, { ...s, staleKey }); return; }
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${redact(fresh.map((a) => a.line).join('\n'))}\n`);
-    writeStored(d.dir, { ...s, stalledKeys: [...seen, ...fresh.map((a) => a.key)] });
+    writeStored(d.dir, { ...s, staleKey, stalledKeys: [...seen, ...fresh.filter((a) => !a.key.endsWith(':stale-verdict')).map((a) => a.key)] });
   } catch (e) { d.out(`pc-gate: stalled alarm failed (${errText(e)})\n`); }
 }
 

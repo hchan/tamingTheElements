@@ -126,6 +126,23 @@ export function stalledAlarms(i: StalledInput): { key: string; reason: string }[
   if (minute >= STALLED_SLOT_MINUTE && !tested && (s.lastSubmitAt ?? 0) < slot) out.push({ key: `${String(slot)}:nosubmit`, reason: `no gate submitted this slot by :${String(minute)}` });
   return out;
 }
+/** No fresh verdict on a newer main for this many hours (job running or never collected while lastGreenSha lags main) writes a `RED stage=stale-verdict` line (owner 2026-12-02: 9 red files sat undetected for hours). */
+export const STALE_VERDICT_HOURS = 3;
+/**
+ * Episode key (`main:lastGreen`) when the gate has had no verdict on main for STALE_VERDICT_HOURS, else null. The clock starts at the pending job's
+ * submit (else the last submit); a pass or red on main's own sha is a verdict and ends the episode. Empty in the nightly window (no hourly gate runs then).
+ */
+export function staleVerdict(i: StalledInput): { key: string; reason: string } | null {
+  const s = i.status;
+  if (inNightlyWindow(i.now, i.localOffsetMin) || !i.mainSha) return null;
+  if (s.lastGreenSha === i.mainSha || ((s.state === 'pass' || s.state === 'red') && s.sha === i.mainSha)) return null;
+  const since = s.pendingSince ?? s.lastSubmitAt ?? null;
+  if (since === null) return null;
+  const min = Math.floor((i.now.getTime() - since) / 60_000);
+  if (min < STALE_VERDICT_HOURS * 60) return null;
+  const last = (s.lastGreenSha ?? 'none').slice(0, 7);
+  return { key: `${i.mainSha}:${s.lastGreenSha ?? 'none'}`, reason: `no verdict on main ${i.mainSha.slice(0, 7)} for ${String(Math.floor(min / 60))} h (state ${s.state ?? 'never-run'}, last green ${last}); WATCHDOG stale` };
+}
 /** `RED stage=stalled <reason>` line. */
 export const stalledLine = (now: Date, mainSha: string | null, reason: string): string => `${now.toISOString()} pc-gate RED sha=${(mainSha ?? '?').slice(0, 7)} stage=stalled ${reason}`;
 /** `RED stage=watchdog` line for a tick that exited by the watchdog. */
