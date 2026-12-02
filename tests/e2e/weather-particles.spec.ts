@@ -76,7 +76,7 @@ test('pan camera scrolled right: textured weather layers run and (with SHOT_DIR)
   await waitForArena(page);
   await step(page, INTRO);
   await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 1560, 380, 0); a.place(foe.id, 1700, 380, 4); })()`);
-  await expect.poll(async () => (await page.evaluate<{ scrollX: number }>(`window.__TTE__.arena.camera()`)).scrollX, { timeout: 15_000 }).toBeGreaterThan(400);
+  await expect.poll(async () => (await page.evaluate<{ scrollX: number }>(`window.__TTE__.arena.camera()`)).scrollX, { timeout: 15_000, message: 'camera pans right after fighters are placed' }).toBeGreaterThan(400);
   await page.evaluate(`window.__TTE__.arena.setWeather(1, 0)`);
   await step(page, 60);
   await frames(page, 30);

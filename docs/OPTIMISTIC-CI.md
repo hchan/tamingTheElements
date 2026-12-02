@@ -100,6 +100,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   | 17 | `--claim` of an owner/soak/verify-only gated idea (waits, not done) |
   | 18 | `--battery`, or `--claim`: battery at or below 20 % |
   | 19 | `--claim` refused by launch pacing; retry after the printed time |
+  | 23 | `--claim --files`: the files overlap a running claim held by another slug |
 
   Claims live in `<git common dir>/tte-locks/claims/`, expire
   after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` with run_in_background or `sh tools/ci/wait-until.sh` (foreground Bash times out at 120 s; a final exit 19 means no claim recorded) BEFORE moving the idea to `ideas/done`
