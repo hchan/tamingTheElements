@@ -1,12 +1,13 @@
 /**
  * Rewrites `tools/ci/e2e-durations.json` (seconds and test count per spec) from a Playwright `results.json`.
  *   corepack pnpm e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json.
  * Without `--write` it prints the diff against the current file and changes nothing.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename, dirname } from 'node:path';
-import { durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
+import { buildTestsIn, durationsPath, listSpecs, listSrc, loadRules, orphanSpecs, type Durations } from './touched-specs';
 
 type PwSpec = { title: string; tags?: string[]; file: string; tests: { results: { duration: number }[] }[] };
 type PwSuite = { title?: string; file?: string; specs?: PwSpec[]; suites?: PwSuite[] };
@@ -19,7 +20,7 @@ const norm = (file: string, rootDir?: string): string => {
 };
 
 /** Sum `results[0].duration` per spec file (paths relative to tests/e2e), count tests, and aggregate `@smoke`. */
-export function summarize(res: PwResults, meta: { source: string; sha: string; recordedAt: string }, upperBound: string[] = []): Durations {
+export function summarize(res: PwResults, meta: { source: string; sha: string; recordedAt: string }, upperBound: string[] = [], srcTestsOf?: (spec: string) => number): Durations {
   const ms: Record<string, number> = {};
   const n: Record<string, number> = {};
   let smokeMs = 0;
@@ -41,13 +42,13 @@ export function summarize(res: PwResults, meta: { source: string; sha: string; r
   for (const s of res.suites) walk(s, []);
   const ub = new Set(upperBound);
   const specs: Durations['specs'] = {};
-  for (const f of Object.keys(ms).sort()) specs[f] = { sec: Math.round((ms[f] as number) / 1000), tests: n[f] as number, ...(ub.has(f) ? { upperBound: true as const } : {}) };
+  for (const f of Object.keys(ms).sort()) specs[f] = { sec: Math.round((ms[f] as number) / 1000), tests: n[f] as number, ...(srcTestsOf ? { srcTests: srcTestsOf(f) } : {}), ...(ub.has(f) ? { upperBound: true as const } : {}) };
   return { schema: 1, ...meta, smoke: { sec: Math.round(smokeMs / 1000), tests: smokeN }, specs };
 }
 
 /** Keys sorted, one spec per line, so diffs stay small. */
 export function renderDurations(d: Durations): string {
-  const line = (v: Durations['specs'][string]): string => `{ "sec": ${v.sec}, "tests": ${v.tests}${v.upperBound ? ', "upperBound": true' : ''} }`;
+  const line = (v: Durations['specs'][string]): string => `{ "sec": ${v.sec}, "tests": ${v.tests}${v.srcTests === undefined ? '' : `, "srcTests": ${v.srcTests}`}${v.upperBound ? ', "upperBound": true' : ''} }`;
   const specs = Object.keys(d.specs)
     .sort()
     .map((k) => `    ${JSON.stringify(k)}: ${line(d.specs[k] as Durations['specs'][string])}`)
@@ -85,12 +86,36 @@ export function diffDurations(oldD: Durations, newD: Durations): DurationsDiff {
   };
 }
 
+/** Stamp every spec with its current static `test(` count (no results.json needed); `sec` and `tests` stay as recorded. */
+export function syncSrcTests(d: Durations, srcTestsOf: (spec: string) => number): Durations {
+  const specs: Durations['specs'] = {};
+  for (const [k, v] of Object.entries(d.specs)) specs[k] = { ...v, srcTests: srcTestsOf(k) };
+  return { ...d, specs };
+}
+
+/** Specs whose recorded `srcTests` differs from the current static count (or is absent). */
+export function staleSrcTests(d: Durations, srcTestsOf: (spec: string) => number): { spec: string; recorded: number | undefined; actual: number }[] {
+  return Object.entries(d.specs)
+    .map(([spec, v]) => ({ spec, recorded: v.srcTests, actual: srcTestsOf(spec) }))
+    .filter((r) => r.recorded !== r.actual);
+}
+
 function main(argv: string[]): number {
   const args = argv[0] === '--' ? argv.slice(1) : argv;
   const val = (flag: string): string | undefined => {
     const i = args.indexOf(flag);
     return i >= 0 ? args[i + 1] : undefined;
   };
+  if (args.includes('--sync-src')) {
+    const cur = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
+    const next = syncSrcTests(cur, buildTestsIn());
+    for (const r of staleSrcTests(cur, buildTestsIn())) console.log(`srcTests ${r.spec}: ${r.recorded ?? 'none'} -> ${r.actual}`);
+    if (args.includes('--write')) {
+      writeFileSync(durationsPath, renderDurations(next));
+      console.log(`wrote ${durationsPath}`);
+    }
+    return 0;
+  }
   const from = val('--from');
   if (!from) {
     console.error('usage: e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
@@ -106,7 +131,7 @@ function main(argv: string[]): number {
   const upper = val('--upper-bound')?.split(',').filter(Boolean) ?? Object.entries(oldD?.specs ?? {}).filter(([, v]) => v.upperBound).map(([k]) => k);
   const res = JSON.parse(readFileSync(from, 'utf8')) as PwResults;
   const source = basename(dirname(from)) || from;
-  const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper);
+  const next = summarize(res, { source, sha, recordedAt: new Date().toISOString() }, upper, buildTestsIn());
   const specCount = Object.keys(next.specs).length;
   const testCount = Object.values(next.specs).reduce((a, v) => a + v.tests, 0);
   console.log(`${specCount} specs, ${testCount} tests, smoke ${next.smoke.tests} tests in ${next.smoke.sec} s`);

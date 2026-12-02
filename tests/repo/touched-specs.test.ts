@@ -2,8 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { redBlock } from '../../tools/ci/gate-red';
-import { diffDurations, renderDurations, summarize, type PwResults } from '../../tools/ci/e2e-durations';
-import { buildImporters, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
+import { diffDurations, renderDurations, staleSrcTests, summarize, type PwResults } from '../../tools/ci/e2e-durations';
+import { buildImporters, buildTestsIn, globToRegExp, grepFor, listSpecs, loadDurations, loadRules, maxOrphans, orphanMessage, parsePositive, orphanSpecs, selectSpecs, type Durations, type Rules } from '../../tools/ci/touched-specs';
 
 const rules = loadRules();
 const durations = loadDurations();
@@ -263,6 +263,11 @@ describe('e2e-durations.json', () => {
   });
   it('is rendered in the canonical form (sorted keys, one spec per line)', () => {
     expect(readFileSync('tools/ci/e2e-durations.json', 'utf8')).toBe(renderDurations(durations));
+  });
+  it('records each spec test( count as it is in the tree (refresh: pnpm e2e:durations -- --sync-src --write)', () => {
+    const stale = staleSrcTests(durations, buildTestsIn());
+    const msg = stale.map((r) => `${r.spec}: recorded srcTests ${r.recorded ?? 'none'}, tree has ${r.actual}`).join('; ');
+    expect(msg, `stale e2e-durations.json counts (run: corepack pnpm e2e:durations -- --sync-src --write): ${msg}`).toBe('');
   });
   it('marks the specs that were sped up after the seed run as upper bounds', () => {
     for (const s of ['super-band.spec.ts']) expect(durations.specs[s]?.upperBound).toBe(true);
