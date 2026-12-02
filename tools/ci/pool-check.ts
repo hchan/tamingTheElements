@@ -26,6 +26,7 @@ import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
 import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
+import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs } from './pool-claim-wait';
 import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, withClaimLock } from './pool-claim-lock';
 export { EXIT_CLAIM_LOCK_BUSY } from './pool-claim-lock';
@@ -550,7 +551,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const root = lockRootFor(common);
   if (p.claim && !p.force && p.scaffold !== undefined && readIdea(`ideas/in-progress/${p.brief.slug}.md`) === undefined && readIdea(`ideas/brainstorm/${p.brief.slug}.md`) === undefined
     && !doneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain)) {
-    const sc = scaffoldIdea(resolve(git(['rev-parse', '--show-toplevel']).trim()), p.brief.slug, p.scaffold, new Date().toISOString().slice(0, 10));
+    const sc = scaffoldIdea(resolve(git(['rev-parse', '--show-toplevel']).trim()), p.brief.slug, p.scaffold, localDate());
     if (!sc.ok) { console.log(JSON.stringify({ slug: p.brief.slug, code: 2, sim: isSimBrief(p.brief), reason: sc.reason })); return 2; }
     console.error(`scaffolded ${sc.path}`);
   }

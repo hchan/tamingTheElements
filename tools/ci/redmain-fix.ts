@@ -27,6 +27,7 @@ import {
   weakensTests, type RedmainState, type RedmainStatus,
 } from './redmain-fix-logic';
 import { osLocalMinutes } from './os-local-clock';
+import { localDate } from './local-date';
 import { acquireRedmain, decide, isKnownFailure, MAX_ROUNDS, redmainEnabled, revertArgvs, revertSubject, type Culprit } from './redmain-state';
 
 export interface RedmainDeps extends Omit<LandDeps, 'run'> {
@@ -187,7 +188,7 @@ function noteTriage(d: RedmainDeps, pc: { sha: string | null; lastGreenSha?: str
     const dir = d.ideasDir ?? join(d.repo, 'ideas', 'brainstorm');
     try {
       mkdirSync(dir, { recursive: true });
-      writeFileSync(join(dir, `${t.ideaSlug}.md`), ideaText(t, sha, d.now().toISOString().slice(0, 10)), { flag: 'wx' });
+      writeFileSync(join(dir, `${t.ideaSlug}.md`), ideaText(t, sha, localDate(d.now())), { flag: 'wx' });
     } catch { /* already filed for this sha */ }
   }
   return t;
