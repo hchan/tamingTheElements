@@ -27,6 +27,10 @@ You implement ONE work package. You never push or tag; the coordinator does that
 10. Write the result file as your last action (the coordinator reads it, not your transcript): `corepack pnpm builder:result --gate <gate:commit|gate:fast|fallback|skipped> --gate-log <path of the gate output> --exit <n> --e2e "<e2e ran on: line>" --followups "<idea slugs>"` writes `.scratch/builder-result.txt` (`--gate skipped` requires `--reason "<why, max 200 chars>"`, exit 2 without; non-risk WPs use "merge:queue runs gate:fast"; sha, gate, e2e, followups, worktree clean).
 11. Reply briefly: files changed, acceptance results, deviations, open questions (with the idea files you filed).
 
+## Before your final report
+
+Every background task you started (a `wait-until.sh`, a backgrounded `pnpm e2e` or router wait, a gate) notifies the coordinator again after your report. When you need the result, run it in the FOREGROUND. Otherwise list your background tasks, stop each one you started (never another agent's, never `pkill`), and end with none running. The report says "background tasks left: none".
+
 ## SD (standard DO NOT)
 
 - No bare shell `until` or `while` loop that sleeps. When a wait cannot be a background notification, use `sh tools/ci/wait-until.sh --timeout SEC --interval SEC -- <test command>` (exit 124 on timeout, default 1200 s, max 3600 s); see .claude/rules/wait-loops.md.
