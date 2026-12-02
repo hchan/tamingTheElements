@@ -116,7 +116,7 @@ export const newId = (lane: LaneName, now = new Date()): string =>
   `${now.toISOString().replace(/\.\d+Z$/, '').replace(/[-:]/g, '').replace('T', '-')}-${lane}-${randomBytes(3).toString('hex')}`;
 
 /** Job spec for a kind; flake summaries and --pc-fetch paths come back through out/fetch. */
-export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false): JobSpec {
+export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourcePlan, shots = false, shotTag = ''): JobSpec {
   const base = kindArgs(p);
   const flake = p.kind === 'flake';
   const args = flake ? [...dropFlags(base, ['--summary-json']), '--summary-json', FLAKE_SUMMARY] : base;
@@ -127,7 +127,7 @@ export function buildSpec(p: Parsed, id: string, lane: LaneName, source: SourceP
     source: { sha: source.sha, ...(source.ref ? { ref: source.ref } : {}), ...(source.sha256 ? { sha256: source.sha256 } : {}) },
     command: flake ? ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/e2e-flake.ts', ...args] : ['corepack', 'pnpm', 'exec', 'playwright', 'test', ...args],
     // Short lane: one retry so a browser close on the PC shows as "flaky" (reported, not hidden) instead of red. Flake runs stay at 0.
-    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}) },
+    env: { ...(lane === 'short' && !flake ? { TTE_E2E_RETRIES: '1' } : {}), ...(shots ? { SHOT_DIR: PC_SHOT_DIR } : {}), ...(shotTag ? { SHOT_TAG: shotTag } : {}) },
     fetch: [...dropStaleShots(p.fetch), ...(flake ? [FLAKE_SUMMARY] : []), ...(shots ? [PC_SHOT_DIR] : [])],
     preflight: true,
     direct: !flake,
@@ -248,7 +248,7 @@ const refuseInteractive = (p: Parsed): void => {
 };
 
 /** Build the job dir (snapshot, spec, scripts, meta.json) shared by the direct and the queue path. */
-function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number, shots = false): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
+function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string, lockWaitSec?: number, shots = false, shotTag = ''): { dir: string; jobDir: string; source: SourcePlan; workers: number } {
   const dir = resolve(cwd, '.scratch', 'remote-e2e', id);
   const jobDir = join(dir, 'job');
   mkdirSync(jobDir, { recursive: true });
@@ -258,7 +258,7 @@ function prepareJob(p: Parsed, cwd: string, d: Deps, lane: LaneName, id: string,
   } catch (e) {
     throw new UsageError(`snapshot failed: ${(e as Error).message}`);
   }
-  const spec = buildSpec(p, id, lane, source, shots);
+  const spec = buildSpec(p, id, lane, source, shots, shotTag);
   if (lockWaitSec !== undefined) spec.waitSec = lockWaitSec;
   const workers = p.workers ?? LANES[lane].workers;
   const { jobSh, startSh } = d.render(spec);
@@ -276,7 +276,7 @@ export async function runRemote(p: Parsed, env: Env, cwd: string, d: Deps, signa
   const note = o.note ?? {};
   note.id = id;
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec, !!env['SHOT_DIR']?.trim());
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, o.lockWaitSec, !!env['SHOT_DIR']?.trim(), env['SHOT_TAG']);
   if (source.tree) note.tree = source.tree;
   note.stage = 'upload';
   const sub = await pc.submit(d.remote, id, jobDir);
@@ -368,7 +368,7 @@ export async function runQueued(p: Parsed, env: Env, cwd: string, d: Deps, note:
   const rawLane = lane === 'short' ? 'cpu-short' : 'cpu-full';
   const id = newId(lane);
   note.lane = lane;
-  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim());
+  const { dir, jobDir, source, workers } = prepareJob(p, cwd, d, lane, id, undefined, !!env['SHOT_DIR']?.trim(), env['SHOT_TAG']);
   if (source.tree) note.tree = source.tree;
   const mb = dirBytes(jobDir) / 1048576;
   const cap = d.rawCapMb ?? 1024;

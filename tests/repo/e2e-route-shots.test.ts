@@ -17,6 +17,11 @@ describe('PC screenshots (SHOT_DIR)', () => {
     expect(off.fetch).not.toContain(PC_SHOT_DIR);
   });
 
+  it('buildSpec forwards SHOT_TAG to the job only when set', () => {
+    expect(buildSpec(P('run', 'a.spec.ts'), 'i-1', 'short', src, true, '-after').env['SHOT_TAG']).toBe('-after');
+    expect(buildSpec(P('run', 'a.spec.ts'), 'i-1', 'short', src, true).env['SHOT_TAG']).toBeUndefined();
+  });
+
   describe('against the fake ssh', () => {
     let root: string;
     let saved: NodeJS.ProcessEnv;
