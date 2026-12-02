@@ -44,14 +44,14 @@ describe('tileGrid', () => {
 });
 
 describe('floor contrast per stage', () => {
-  it('lowers the air stage (4) only: fainter details and a veil over the painted floor', () => {
+  it('lowers the air stage (4) details and veils air and water: fainter details and a veil over the painted floor', () => {
     expect(tileDetailAlpha(4)).toBeLessThan(0.6);
-    expect(floorVeilAlpha(4)).toBe(0.5); // picked from .scratch/terrain-tuning shots (0 / 0.32 / 0.5): fighters and patch rings read best
+    expect(floorVeilAlpha(4)).toBe(0.62); // was 0.5 (terrain-tuning shots); art-director asked darker in arena-floor-contrast-air-water
     expect(BORDER_STRENGTH).toBe(0.34);
     expect(BORDER_FADE).toBe(14);
     for (const s of [1, 2, 3]) {
       expect(tileDetailAlpha(s)).toBe(1);
-      expect(floorVeilAlpha(s)).toBe(0);
+      expect(floorVeilAlpha(s)).toBe(s === 2 ? 0.3 : 0); // water joined the veil in arena-floor-contrast-air-water
     }
     expect(TILE_DETAIL_ALPHA).toHaveLength(4);
     expect(FLOOR_VEIL_ALPHA).toHaveLength(4);

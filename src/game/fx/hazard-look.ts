@@ -11,6 +11,13 @@ export const HAZARD_LIGHTS: readonly number[] = [0xffffff, 0xf0c8a0, 0xbfe4f2, 0
 /** Muted element colour per hazard kind (index 0 unused): fire, water, earth, air. */
 export const HAZARD_COLORS: readonly number[] = [0xffffff, 0xc4481c, 0x2f7394, 0x7d5c38, 0xa3bcc2].map((c, i) => (i === 0 ? c : mute(c, 0.7, 0.95)));
 
+/**
+ * Warning outline per hazard kind (index 0 unused): dark underlay width and alpha, then the coloured line width and alpha. Water (2) and
+ * air (4) sat on a busy pale or blue floor with a thin border (old: water 6 / 0.5 / 3 / 1, gale 6 / 0.25 / 2 / 0.3), so they are firmer now;
+ * the gale stays below full alpha because its rails cut across fighters (qa-r33).
+ */
+export const WARN_OUTLINE: readonly (readonly [number, number, number, number])[] = [[6, 0.5, 3, 1], [6, 0.5, 3, 1], [8, 0.75, 4, 1], [6, 0.5, 3, 1], [8, 0.6, 3, 0.9]];
+
 export interface HazardMarker {
   readonly kind: number;
   /** 'warn' before the strike, 'active' after it. */

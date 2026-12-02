@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
+  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, WARN_OUTLINE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
   earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker, type Mut,
 } from './hazard-look';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -11,7 +11,7 @@ import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arca
 // Constants and pure helpers live in hazard-look.ts; re-exported so imports of this module stay unchanged.
 export { DUST_TICKS, HAZARD_WORDS } from './hazard-look';
 export {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
+  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, WARN_OUTLINE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
   dustLook, earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker,
 };
 
@@ -171,9 +171,10 @@ function drawWarning(arena: Phaser.Scene, g: Gfx, glow: Gfx, p: HazardDraw, warn
   g.fillStyle(lane ? 0x0a0e14 : col, lane ? 0.14 * alpha : 0.12 * alpha).fillRect(x, y, w, h);
   if (lane) g.fillStyle(col, 0.3 * alpha).fillRect(x, y, w, h);
   const gale = kind === 4;
-  g.lineStyle(6, 0x0a0806, (gale ? 0.25 : 0.5) * alpha).strokeRect(x, y, w, h);
+  const [underW, underA, lineW, lineA] = WARN_OUTLINE[kind] ?? WARN_OUTLINE[1] ?? [6, 0.5, 3, 1];
+  g.lineStyle(underW, 0x0a0806, underA * alpha).strokeRect(x, y, w, h);
   // qa-r33: the gale's near-white outline and edge bars are the full-width rails that cut across fighters, so they fade to the chevron alpha.
-  g.lineStyle(gale ? 2 : 3, lane ? light : col, (gale ? 0.3 : 1) * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
+  g.lineStyle(lineW, lane ? light : col, lineA * alpha).strokeRect(x + 1.5, y + 1.5, w - 3, h - 3);
   if (lane) {
     // Tide and gust (r20): bright edge bars, big edge arrows and the chevrons, all steady under reduced motion.
     g.fillStyle(light, (gale ? 0.2 : 0.6) * alpha).fillRect(x, y, w, gale ? 2 : 5).fillRect(x, y + h - (gale ? 2 : 5), w, gale ? 2 : 5);

@@ -27,3 +27,10 @@ real-game screenshots and an art-director pass.
 ## Test
 
 Extend the floor/hero luminance contrast test (`floor-hero-contrast-test` family) with a per-element threshold for Echo on air and Curomo on water, and a telegraph-border contrast check; both fail on the current art.
+
+## Progress (arena-floor-contrast-air-water WP, 2026-12-01)
+
+Done: (a) darker, less saturated water and air floor veil (`FLOOR_VEIL_COLORS`, water veil alpha 0.3, in terrain-tiles.ts) and (b) firmer water and air telegraph borders (`WARN_OUTLINE`, hazard-look.ts); test `src/game/fx/floor-contrast-air-water.test.ts`.
+Art-director revision: air veil now 0x22262e at alpha 0.62, gale border 3 px at alpha 0.9, and a cool dark contact pool under each fighter on air (stage-shade.ts, `AIR_SHADE_*`). Water is as approved.
+Still open for a follow-up: a Curomo contact shadow or rim light on water, c (edge slabs), d (earth crystal), e (decor alpha under telegraphs).
+The idea stays in brainstorm until those land.
