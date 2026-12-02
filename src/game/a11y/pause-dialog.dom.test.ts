@@ -155,6 +155,19 @@ describe('createPauseDialog (DOM)', () => {
     expect(onConcede).not.toHaveBeenCalled();
   });
 
+  it('announces the Give up confirm step in a polite status region and clears it on disarm', () => {
+    dialog = createPauseDialog({ onResume: vi.fn(), onConcede: vi.fn() });
+    const status = document.getElementById('pauseStatus');
+    expect(status?.getAttribute('role')).toBe('status');
+    expect(status?.getAttribute('aria-live')).toBe('polite');
+    expect(status?.textContent).toBe('');
+    dialog.open();
+    document.getElementById('pauseGiveUp')?.click();
+    expect(status?.textContent).toBe('Press Give up again to confirm.');
+    dialog.close();
+    expect(status?.textContent).toBe('');
+  });
+
   it('has no Give up button without onConcede (tour, tester, Online)', () => {
     dialog = createPauseDialog({ onResume: vi.fn() });
     expect(document.getElementById('pauseGiveUp')).toBeNull();
