@@ -120,3 +120,11 @@ describe('morningReport', () => {
     expect(o.at(-1)).toBe('untested local commits on main: 4');
   });
 });
+
+describe('morningReport otherErrors', () => {
+  it('prints the other errors kept by dedupe in the Do next line', () => {
+    const t = { file: 'menu.spec.ts', title: 'opens', line: 4, error: 'first boom', otherErrors: ['second boom'] };
+    const lines = morningReport({ status: night({ failed: [t], unrecorded: [t] }), fix: undefined, push: undefined, nowMs: NOW });
+    expect(lines.slice(lines.indexOf('Do next:')).join('\n')).toContain('first error: first boom (+1 other error: second boom))');
+  });
+});
