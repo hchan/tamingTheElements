@@ -11,7 +11,7 @@ import { homedir, loadavg } from 'node:os';
 import { dirname, basename, resolve } from 'node:path';
 import { releaseClaims } from './pool-check';
 import { RUNNER_LOG, statusReport } from './mq-wait-pure';
-import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
+import { alreadyMerged, busyFromLsof, cleanupPlan, dirtyMainMessage, resetRefusal, postMergeSteps, runSteps, firstErrorLines, deletedTestsMessage, doneTwinMessage, ideaNotMovedMessage, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, freezeRefusal, conflictPlan, invalidJsonFiles, jsonFilesToCheck, EXIT_DELETED_TESTS, EXIT_MERGE_LOCKED, EXIT_NEW_RED, ensureForkFresh, EXIT_STALE_FORK, OWED_LEDGER, resolveLedgerConflict, flagExists, forkBehind, CONFLICT_MARKER_GREP, hasConflictMarkers, isFrozen, isIdeasOnly, lockRootFor, noLaptopGatesOn, mergeIdeaSides, resolveIdeasRebase, pcRunAfterMerge, triggerPcRun, postMergeMode, failureSignatures, preexistingVerdict, ratchetUntrackedKeep, redVerdict, riskLaneLine, slowCheckLine, tail, waitForLoad, withMergeLockAsync } from './merge-queue-pure';
 import { runRecentTests } from './merge-queue-recent';
 import { EXIT_CONFLICT, EXIT_DIRTY_MAIN, EXIT_DONE_TWIN, EXIT_GATE_TIMEOUT, EXIT_HEAD_MOVED, EXIT_HEAD_NOT_MAIN, EXIT_MARKERS, EXIT_MERGED_PREEXISTING_RED, EXIT_THREW, EXIT_PC_FROZEN, EXIT_USAGE_RC } from './mq-rc';
 
@@ -266,6 +266,11 @@ async function mergeLocked(args: Args, mergeStarting: () => void = () => undefin
   if (twinMsg) {
     console.error(`merge:queue: ${twinMsg}`);
     return EXIT_DONE_TWIN;
+  }
+  const notMoved = ideaNotMovedMessage(args.subject, (slug) => spawnSync('git', ['cat-file', '-e', `${args.branch}:ideas/brainstorm/${slug}.md`]).status === 0);
+  if (notMoved) {
+    console.error(notMoved);
+    return EXIT_IDEA_NOT_MOVED;
   }
   console.log(`merge:queue: ${riskLaneLine(changed)} (shadow only unless .claude/optimistic-merge.on)`);
   const dirty0 = dirtyMainMessage(git(['status', '--porcelain', '--untracked-files=no'])); // before any gate wait: a dirty main never waits

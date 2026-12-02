@@ -31,6 +31,8 @@ export const EXIT_MERGED_PREEXISTING_RED = 16;
 export const EXIT_DIRTY_MAIN = 17;
 /** Refused before any merge: the diff adds ideas/brainstorm|in-progress/<slug>.md while ideas/done/<slug>.md exists (tests/repo/ideas-no-done-twin.test.ts would go red on main). 18 is also pool:check's battery floor, a different tool. */
 export const EXIT_DONE_TWIN = 18;
+/** Refused before any merge: the branch tip still has ideas/brainstorm/<slug>.md while the merge subject's WP id `(<slug>)` names that slug (run `pnpm idea:move <slug> done` on the branch). */
+export const EXIT_IDEA_NOT_MOVED = 19;
 
 export interface RcEntry { code: number; name: string; meaning: string; why?: string }
 
@@ -54,12 +56,13 @@ export const RC_TABLE: readonly RcEntry[] = [
   { code: EXIT_MERGED_PREEXISTING_RED, name: 'EXIT_MERGED_PREEXISTING_RED', meaning: 'merged (pre-existing red)' },
   { code: EXIT_DIRTY_MAIN, name: 'EXIT_DIRTY_MAIN', meaning: 'main checkout dirty (refused)' },
   { code: EXIT_DONE_TWIN, name: 'EXIT_DONE_TWIN', meaning: 'idea file duplicates an ideas/done slug (refused)', why: 'merge refused: the branch adds an idea file whose slug is already in ideas/done (delete the stub)' },
+  { code: EXIT_IDEA_NOT_MOVED, name: 'EXIT_IDEA_NOT_MOVED', meaning: 'idea still in brainstorm (refused)', why: 'merge refused: the subject names a WP slug whose idea is still in ideas/brainstorm on the branch (run pnpm idea:move <slug> done)' },
 ];
 
 export const rcEntry = (rc: number): RcEntry | undefined => RC_TABLE.find((e) => e.code === rc);
 
 /**
- * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-18)
+ * mq-add.ts's own refusal codes (printed by mq-add itself, never in the runner log). 64 and up so none overlaps RC_TABLE (0-19)
  * or the wait codes 124/125; before 2026-11-30 they were 2-6 and clashed with the runner's conflict/markers/merge-lock codes.
  */
 export const MQ_ADD_USAGE = 64;
