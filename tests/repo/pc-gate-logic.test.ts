@@ -228,6 +228,12 @@ describe('empty-log and died-before-summary reports', () => {
   it('no summary at all and no parsable lines: died before summary', () => {
     expect(analyzeFailure(header, 1, null, null, id).cause).toContain(CAUSE_DIED_BEFORE_SUMMARY);
   });
+  it('classifies a stage by its ok token: "depcruise ok -6.4 s" (clock stepped back) is not a failed stage', () => {
+    const summary = parseSummary(JSON.stringify({ complete: true, freeRamMb: 1, freeDiskGb: 1, steps: [{ name: 'depcruise', ok: true, exit: 0, sec: -6.4 }, { name: 'test', ok: false, exit: 1, sec: 70, firstError: 'x', failingFiles: [] }] }));
+    const lines = failureLines(analyzeFailure(header, 1, 'test', 'raw-neg', id, summary));
+    expect(lines).toContain('  stages: depcruise ok -6.4 s; test FAIL exit 1 70 s');
+    expect(lines).toContain('  failed stages (1): test');
+  });
   it('a complete summary shows per-stage timing and each failing stage first error', () => {
     const summary = parseSummary(JSON.stringify({ complete: true, freeRamMb: 1, freeDiskGb: 1, steps: [{ name: 'lint', ok: true, exit: 0, sec: 3 }, { name: 'test', ok: false, exit: 1, sec: 70, firstError: 'AssertionError: x', failingFiles: ['tests/a.test.ts'] }] }));
     const lines = failureLines(analyzeFailure(header, 1, 'test', 'raw-4', id, summary));

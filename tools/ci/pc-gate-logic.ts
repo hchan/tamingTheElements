@@ -453,7 +453,7 @@ export function failureLines(info: FailureInfo | null): string[] {
   if (info.died) out.push(`  ${info.died}`);
   if (info.stages && info.stages.length > 0) {
     out.push(`  stages: ${info.stages.join('; ')}`);
-    const bad = info.stages.filter((l) => !/ ok \d+(?:\.\d+)? s$/.test(l)).map((l) => l.split(' ')[0] ?? l);
+    const bad = info.stages.filter((l) => l.split(' ')[1] !== 'ok').map((l) => l.split(' ')[0] ?? l);
     if (bad.length > 0) out.push(`  failed stages (${String(bad.length)}): ${bad.join(', ')}`);
   }
   out.push(...info.detail.map((l) => `  ${l}`));

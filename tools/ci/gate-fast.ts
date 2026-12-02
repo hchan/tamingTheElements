@@ -98,12 +98,12 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
 type Result = { name: string; code: number; sec: number; out: string };
 const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
   new Promise((res) => {
-    const t0 = Date.now();
+    const t0 = performance.now();
     const c = spawn('corepack', ['pnpm', ...step.args], { stdio: ['ignore', 'pipe', 'pipe'], env });
     const chunks: Buffer[] = [];
     c.stdout.on('data', (d: Buffer) => chunks.push(d));
     c.stderr.on('data', (d: Buffer) => chunks.push(d));
-    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
+    c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((performance.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
   });
 
 /** Exit code of a skipped gate:fast: nothing was checked, so it is neither pass (0) nor fail (1). */
