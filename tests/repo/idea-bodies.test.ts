@@ -6,21 +6,6 @@ const DONE = join(__dirname, '..', '..', 'ideas', 'done');
 
 /** Done ideas that still hold a bare TODO line. This list may only shrink: fill the file, then delete its entry. */
 const ALLOWLIST: readonly string[] = [
-  'lobby-panel-embedded-wrap.md',
-  'mq-add-wait-min-bounds.md',
-  'nightly-fix-loop-always-writes-status.md',
-  'online-matchticks-strict-parse.md',
-  'pad-bindings-section-dom-test.md',
-  'pc-load-t4-gate-reserved.md',
-  'pc-load-t1-builders-no-pc.md',
-  'pc-load-t3-ctl-dedupe.md',
-  'pc-load-t2-single-poll.md',
-  'pool-check-sim-blocked-body.md',
-  'pool-claim-hygiene.md',
-  'pool-next-candidate-hygiene.md',
-  'pool-next-skip-unmerged-done.md',
-  'pool-queue-depth-test-hermetic.md',
-  'pyramid-s6a.md',
   'remote-e2e-tests-worktree-head.md',
   'repo-tests-embedded-git-noise.md',
   'sim-cli-seeds-strict-2.md',
