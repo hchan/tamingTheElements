@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 ---
 # pool:check --next: end-to-end test of the stale-ideas line
