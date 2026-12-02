@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { agentBranchLines, collectAgentBranches, type AgentBranch } from './coord-tick-branches';
 
 export interface StepResult {
   code: number;
@@ -14,6 +15,8 @@ export interface TickDeps {
   run: Runner;
   load1: () => number;
   mergesSinceLastTick: () => number;
+  /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
+  agentBranches?: () => AgentBranch[];
 }
 
 export const STEPS = {
@@ -98,7 +101,8 @@ export function tick(deps: TickDeps): string[] {
     `launchable (pool:check --next): ${first(next.out)}`,
   ];
   const starved = starvedLine(next.out);
-  return [...summary, ...(starved ? [starved] : []), ...details];
+  const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
+  return [...summary, ...(starved ? [starved] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {
@@ -120,7 +124,7 @@ function realMerges(): number {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
