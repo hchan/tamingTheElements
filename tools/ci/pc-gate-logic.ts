@@ -1,6 +1,7 @@
 /** Pure decision logic for the PC gate (plan S10; tick every 300 s via launchd, gate:commit at most once per clock hour). No IO, no clock reads: `now` is passed in (local time). */
 import { classify } from './risk-paths';
 import { SKIPPED_EXIT, SKIP_BUILD_FAILED } from './gate-pure';
+import { clockStepLines } from './clock-step';
 
 export const STALE_PENDING_MS = 60 * 60_000;
 /** A running job is never cancelled before it has run this long (ms since its start, first seen running; since submit when the server cannot say); only a job the server still shows `queued` is cancelled once stale. */
@@ -367,6 +368,8 @@ export type FailureInfo = {
   stageTail?: string[];
   /** `log ended without summary after <last line>` + exit code and elapsed seconds, when no failing-test or summary line was found. */
   noSummary?: string;
+  /** `clock stepped back|forward N s during <stage>` lines from the job log (a step explains a false red). */
+  clock?: string[];
 };
 
 export const NEVER_STARTED_STAGE = 'none (never started)';
@@ -410,6 +413,8 @@ export function analyzeFailure(log: string, rc: number, stage: string | null, ra
   const tail = logTail(log, redactFn);
   const info: FailureInfo = { detail, tail, cause: logCause(log), stage, exitCode: rc, rawId };
   info.stageTail = stageOutputTail(log, stage, redactFn);
+  const clock = clockStepLines(log.replace(ANSI, ''));
+  if (clock.length > 0) info.clock = clock;
   if (detail.length === 0 && !/^\s*Test Files\s/m.test(log.replace(ANSI, ''))) {
     const sec = summary ? (summary.stages.find((st) => st.name === stage)?.sec ?? summary.stages.reduce((a, st) => a + st.sec, 0)) : null;
     info.noSummary = `log ended without summary after ${tail[tail.length - 1] ?? '(empty log)'}; exit ${String(rc)}, elapsed ${sec === null ? '?' : String(sec)} s`;
@@ -451,6 +456,7 @@ export function failureLines(info: FailureInfo | null): string[] {
   const head = `stage ${info.stage ?? '?'} exit ${String(info.exitCode)}${info.cause ? `: ${info.cause}` : ''}`;
   const out = [head];
   if (info.died) out.push(`  ${info.died}`);
+  if (info.clock) out.push(...info.clock.map((l) => `  ${l}`));
   if (info.stages && info.stages.length > 0) {
     out.push(`  stages: ${info.stages.join('; ')}`);
     const bad = info.stages.filter((l) => l.split(' ')[1] !== 'ok').map((l) => l.split(' ')[0] ?? l);
