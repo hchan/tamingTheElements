@@ -431,10 +431,31 @@ export interface VerdictInput {
   readonly greenInOrigin?: boolean;
   /** `git rev-list --count origin/main..main`; undefined when unknown. */
   readonly ahead?: number;
+  /** Committer date (ISO 8601) of the origin/main tip (`git log -1 --format=%cI origin/main`): the best local proxy for when origin/main last moved; no network. */
+  readonly originCommitIso?: string;
+  /** Clock for the age, epoch ms. */
+  readonly nowMs?: number;
+}
+
+/** "origin/main last moved 2026-11-28 (4 days ago)"; hours under a day; undefined when the date is missing or unparsable. */
+export function originAgeText(iso: string | undefined, nowMs: number | undefined): string | undefined {
+  if (!iso || nowMs === undefined) return undefined;
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return undefined;
+  const hours = Math.max(0, Math.floor((nowMs - t) / 3_600_000));
+  const days = Math.floor(hours / 24);
+  const age = days >= 1 ? `${days} day${days === 1 ? '' : 's'} ago` : `${hours} hour${hours === 1 ? '' : 's'} ago`;
+  return `origin/main last moved ${iso.slice(0, 10)} (${age})`;
 }
 
 /** The one line `pnpm nightly:status` prints first: last green full run, newer than origin/main or not, commits ahead, and the push blocker in words. */
 export function verdictLine(i: VerdictInput): string {
+  const age = originAgeText(i.originCommitIso, i.nowMs);
+  const line = verdictBody(i);
+  return age ? `${line}; ${age}` : line;
+}
+
+function verdictBody(i: VerdictInput): string {
   const ahead = i.ahead === undefined ? 'unknown number of' : String(i.ahead);
   if (!i.greenSha) return `verdict: no green full run recorded; main is ${ahead} commits ahead of origin/main; blocker: need a green full run before anything can be pushed`;
   const g = i.greenSha.slice(0, 7);

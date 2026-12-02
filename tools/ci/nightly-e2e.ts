@@ -336,9 +336,11 @@ function verdictLineOf(d: Deps): string {
   const green = lastCleanRun(lines, '')?.sha;
   const ahead = git('rev-list', '--count', 'origin/main..main');
   const n = Number(ahead.stdout.trim());
+  const originIso = git('log', '-1', '--format=%cI', 'origin/main');
   return verdictLine({
     ...(green ? { greenSha: green, originIsAncestor: git('merge-base', '--is-ancestor', 'origin/main', green).code === 0, greenInOrigin: git('merge-base', '--is-ancestor', green, 'origin/main').code === 0 } : {}),
     ...(ahead.code === 0 && Number.isInteger(n) ? { ahead: n } : {}),
+    ...(originIso.code === 0 && originIso.stdout.trim() ? { originCommitIso: originIso.stdout.trim(), nowMs: d.now().getTime() } : {}),
   });
 }
 
