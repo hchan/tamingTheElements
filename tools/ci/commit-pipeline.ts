@@ -142,6 +142,21 @@ function git(cwd: string, args: string[]): string | null {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
 }
 
+/** Read a status file: ENOENT is a missing file (empty text); any other error (EACCES, EISDIR, ...) is surfaced as `error` (the code), never as missing. */
+export function readStatus(path: string): { text: string; error?: string } {
+  try { return { text: readFileSync(path, 'utf8') }; } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' ? { text: '' } : { text: '', error: code ?? 'error' };
+  }
+}
+
+/** Like pushLine, but a read error becomes an `unreadable` line naming the path and code. */
+export function pushLineFromFile(path: string, source: string): PushLine | undefined {
+  const r = readStatus(path);
+  if (r.error !== undefined) return { sha: '', pushedSha: '', pushed: false, finishedAt: '', line: `status file UNREADABLE (${source}): ${path} (${r.error})`, source, unreadable: true };
+  return pushLine(r.text, source);
+}
+
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
   const i = argv.indexOf('--n');
   const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
@@ -149,9 +164,10 @@ export function main(argv: readonly string[], cwd: string = process.cwd()): numb
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
   const dir = join(common, 'tte-gate');
-  const read = (f: string): string => { try { return readFileSync(join(dir, f), 'utf8'); } catch { return ''; } };
-  const pushes = [pushLine(read('nightly-push-status.json'), 'push'), pushLine(read('nightly-fix-status.json'), 'fix')].filter((p): p is PushLine => p !== undefined);
-  const rep = pipelineFrom(readLedger(ledgerPath(common)), read('nightly-history.jsonl').split('\n'), pushes, new Date(), n, {
+  const hist = readStatus(join(dir, 'nightly-history.jsonl'));
+  if (hist.error !== undefined) process.stderr.write(`unreadable: ${join(dir, 'nightly-history.jsonl')} (${hist.error})\n`);
+  const pushes = [pushLineFromFile(join(dir, 'nightly-push-status.json'), 'push'), pushLineFromFile(join(dir, 'nightly-fix-status.json'), 'fix')].filter((p): p is PushLine => p !== undefined);
+  const rep = pipelineFrom(readLedger(ledgerPath(common)), hist.text.split('\n'), pushes, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
     isPushed: (sha) => { try { execFileSync('git', ['merge-base', '--is-ancestor', sha, 'origin/main'], { cwd, stdio: 'ignore' }); return true; } catch { return false; } },
