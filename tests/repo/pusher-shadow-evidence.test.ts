@@ -13,14 +13,16 @@ const scratch = (): string => {
 };
 const row = (check: EvidenceRow['check']): EvidenceRow => ({ sha: SHA, tree: TREE, check, verdict: 'ok', coverage: 'full', ranOn: 'pc', at: 'now', logRef: 'l' });
 
-async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expectKind = 'pushed', noPath = false): Promise<{ lines: string; pushes: number; reasons?: string[]; dir: string }> {
+async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expectKind = 'pushed', noPath = false): Promise<{ lines: string; pushes: number; reasons?: string[]; dir: string; revParses: number }> {
   const dir = scratch();
   const path = join(dir, 'evidence.jsonl');
   if (Array.isArray(e)) for (const r of e) appendEvidence(r, path);
   let pushes = 0;
+  let revParses = 0;
   let lines = '';
   const runner: PusherDeps['run'] = (_c, args) => {
     if (args[0] === 'rev-parse') {
+      revParses += 1;
       if (e === 'throw') throw new Error('boom');
       return { ...ok, stdout: e === 'notree' ? '\n' : `${TREE}\n` };
     }
@@ -33,7 +35,7 @@ async function run(e: EvidenceRow[] | 'throw' | 'notree', bind?: boolean, expect
     pidAlive: () => true, evidencePath: noPath ? undefined : path, bindEvidence: bind, out: (s) => { lines += s; },
   }, SHA, 'x');
   expect(out.kind).toBe(expectKind);
-  return { lines, pushes, reasons: out.reasons, dir };
+  return { lines, pushes, reasons: out.reasons, dir, revParses };
 }
 
 const shadowRows = (dir: string): Array<Record<string, unknown>> => readFileSync(join(dir, 'evidence-shadow.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -120,5 +122,14 @@ describe('pusher shadow evidence', () => {
     expect((await run('notree', false)).pushes).toBe(1);
     expect((await run('throw', false)).pushes).toBe(1);
     expect((await run([], false, 'pushed', true)).pushes).toBe(1);
+  });
+  it('resolves the tree once per push when binding and evidencePath are both set', async () => {
+    expect((await run([row('gate-commit'), row('e2e-full')], true)).revParses).toBe(1);
+    expect((await run([], true, 'blocked')).revParses).toBe(1);
+    expect((await run('throw', true, 'blocked')).revParses).toBe(1);
+    expect((await run('notree', true, 'blocked')).revParses).toBe(1);
+  });
+  it('does not resolve the tree when evidencePath is unset', async () => {
+    expect((await run([], false, 'pushed', true)).revParses).toBe(0);
   });
 });

@@ -130,12 +130,26 @@ export function pushToMainSync(d: PusherDeps & { sleepSync?: (ms: number) => voi
 export type ShadowVerdict = 'allow' | 'refuse' | 'unknown' | 'unavailable';
 export interface ShadowJudgement { line: string; verdict: ShadowVerdict; reasons: string[]; tree: string }
 
+/** The tree of `sha`, or the error `git rev-parse` threw; resolved once per push so the shadow judge and the binding see the same tree. */
+export type ResolvedTree = { tree: string } | { error: Error };
+export function resolveTree(d: PusherDeps, sha: string): ResolvedTree {
+  try {
+    return { tree: d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim() };
+  } catch (e) {
+    return { error: e as Error };
+  }
+}
+function treeOrThrow(r: ResolvedTree): string {
+  if ('error' in r) throw r.error;
+  return r.tree;
+}
+
 /** Shadow verdict (never throws, never blocks): whether the ledger would have allowed this push, as a console line plus the structured verdict. */
-export function shadowJudge(d: PusherDeps, sha: string): ShadowJudgement | undefined {
+export function shadowJudge(d: PusherDeps, sha: string, resolved?: ResolvedTree): ShadowJudgement | undefined {
   if (d.evidencePath === undefined) return undefined;
   let tree = '';
   try {
-    tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
+    tree = treeOrThrow(resolved ?? resolveTree(d, sha));
     if (tree === '') return { line: 'evidence (shadow): tree unknown, not judged', verdict: 'unknown', reasons: [], tree };
     const why = explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
     if (why.length === 0) return { line: 'evidence (shadow): would allow this push', verdict: 'allow', reasons: [], tree };
@@ -161,11 +175,11 @@ function logShadow(d: PusherDeps, sha: string, j: ShadowJudgement): void {
 }
 
 /** Reasons the ledger refuses `sha`, only when binding is on; empty otherwise (shadow, fails open). With binding on it fails closed: an unknown tree, a throwing ledger read or a missing `evidencePath` each yield a named reason. */
-export function bindingReasons(d: PusherDeps, sha: string): string[] {
+export function bindingReasons(d: PusherDeps, sha: string, resolved?: ResolvedTree): string[] {
   if (d.bindEvidence !== true) return [];
   if (d.evidencePath === undefined) return ['evidence binding: evidencePath missing, cannot judge'];
   try {
-    const tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
+    const tree = treeOrThrow(resolved ?? resolveTree(d, sha));
     return tree === '' ? ['evidence binding: tree unknown, cannot judge'] : explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
   } catch (e) {
     return [`evidence binding: ledger read failed (${(e as Error).message})`];
@@ -178,12 +192,13 @@ function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, 
   if (git('merge-base', '--is-ancestor', sha, 'origin/main').code === 0) return done('already-on-origin', `${sha.slice(0, 7)} is already contained in origin/main`, mode);
   if (git('merge-base', '--is-ancestor', 'origin/main', sha).code !== 0) return done('blocked', `origin/main is not an ancestor of ${sha.slice(0, 7)} (would not fast-forward)`, mode);
   if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
-  const shadow = shadowJudge(d, sha);
+  const resolved = d.evidencePath === undefined ? undefined : resolveTree(d, sha);
+  const shadow = shadowJudge(d, sha, resolved);
   if (shadow !== undefined) {
     (d.out ?? noop)(`${shadow.line}\n`);
     logShadow(d, sha, shadow);
   }
-  const refused = bindingReasons(d, sha);
+  const refused = bindingReasons(d, sha, resolved);
   if (refused.length > 0) return { ...done('blocked', `evidence refuses this push: ${refused.join('; ')}`, mode), reasons: refused };
   const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
   if (r.code !== 0) return done('push-failed', redact(`git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`), mode);
