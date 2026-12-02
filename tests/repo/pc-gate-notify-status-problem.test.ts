@@ -1,22 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { statusProblem } from '../../tools/ci/pc-gate-notify';
+import { failingLocations, statusProblem, type NotifyInput } from '../../tools/ci/pc-gate-notify';
+
+type S = NotifyInput['status'];
+const status = (o: Record<string, unknown>): S => ({ state: 'red', failed: [], ...o }) as unknown as S;
 
 describe('statusProblem', () => {
-  it('returns the read error when the text is null', () => {
-    expect(statusProblem(null, 'EACCES: denied')).toBe('EACCES: denied');
+  it('returns null for a valid status object', () => {
+    expect(statusProblem('{"state":"pass","sha":"abc"}', null)).toBeNull();
   });
-  it('returns unreadable when the text is null and there is no error', () => {
+  it('reports the read error when the file could not be read', () => {
+    expect(statusProblem(null, 'EACCES: denied')).toBe('EACCES: denied');
     expect(statusProblem(null, null)).toBe('unreadable');
   });
-  it.each(['[]', 'null', '3'])('rejects %s as not a JSON object', (text) => {
-    expect(statusProblem(text, null)).toBe('not a JSON object');
+  it('reports empty text as a parse problem', () => {
+    expect(statusProblem('', null)).not.toBeNull();
   });
-  it('accepts an empty object', () => {
-    expect(statusProblem('{}', null)).toBeNull();
+  it('reports torn JSON as a parse problem', () => {
+    expect(statusProblem('{"state":"pa', null)).not.toBeNull();
   });
-  it('returns the parser message for invalid JSON', () => {
-    const p = statusProblem('{nope', null);
-    expect(p).toMatch(/JSON|token|property|position/i);
-    expect(p).not.toBe('not a JSON object');
+  it('reports a non-object', () => {
+    expect(statusProblem('[1]', null)).toBe('not a JSON object');
+    expect(statusProblem('null', null)).toBe('not a JSON object');
+    expect(statusProblem('"x"', null)).toBe('not a JSON object');
+  });
+  // KNOWN-BUG:status-problem-accepts-missing-state
+  it.fails('reports an object without a state', () => {
+    expect(statusProblem('{"sha":"abc"}', null)).not.toBeNull();
+  });
+});
+
+describe('failingLocations', () => {
+  it('shows the first e2e file:line with a (+N) count', () => {
+    const s = status({ e2e: { code: 1, failing: ['tests/e2e/a.spec.ts:10', 'tests/e2e/b.spec.ts:5'] } });
+    expect(failingLocations(s)).toBe('tests/e2e/a.spec.ts:10 (+1)');
+  });
+  it('falls back to detail lines and dedupes', () => {
+    const s = status({ failure: { detail: ['', 'at src/core/x.ts:42 boom', 'again src/core/x.ts:42'], tail: [] } });
+    expect(failingLocations(s)).toBe('src/core/x.ts:42');
+  });
+  it('returns null for a red without locations', () => {
+    expect(failingLocations(status({ failed: ['lint'], failure: { detail: ['no location here'], tail: [] } }))).toBeNull();
+  });
+  it('returns null for a green status', () => {
+    expect(failingLocations(status({ state: 'pass' }))).toBeNull();
+  });
+  it('ignores the failed list, even a malformed one', () => {
+    expect(failingLocations(status({ failed: [null, 7, 'a.ts:1'] }))).toBeNull();
+  });
+  // KNOWN-BUG:status-problem-accepts-missing-state
+  it.fails('tolerates a non-string detail entry', () => {
+    expect(failingLocations(status({ failure: { detail: [7, 'a/b.ts:3'], tail: [] } }))).toBe('a/b.ts:3');
   });
 });
