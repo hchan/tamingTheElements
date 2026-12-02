@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 ---
 
@@ -16,3 +16,5 @@ Pointer only: an Opus planner is designing the fix. Related ideas: [gate-fast-bu
 ## Test
 
 To be set by the planner's design.
+
+Resolved by tools/ci/gate-fast.ts:109-115 (skipVerdict, NOT VERIFIED, exit 3), commit 96765ee66; see gate-fast-builder-cpu-slot.md and gate-fast-cpu-when-pc-busy.md.
