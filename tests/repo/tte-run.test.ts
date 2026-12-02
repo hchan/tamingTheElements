@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { beatsDir, readBeat } from '../../tools/ci/beats';
+import { beatsDir, readBeat, type Beat } from '../../tools/ci/beats';
 
 const script = join(process.cwd(), 'tools/ci/launchd/tte-run.sh');
 const labels: string[] = [];
@@ -40,7 +40,7 @@ describe('tte-run.sh', () => {
   it('writes start and end beats on success', () => {
     const l = label('ok');
     expect(run(l, 30, ['true']).status).toBe(0);
-    const b = readBeat(l);
+    const b = readBeat(l) as Beat | undefined;
     expect(b?.startedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(b?.endedAt).toMatch(/^\d{4}-\d\d-\d\dT/);
     expect(b?.exit).toBe(0);
@@ -51,7 +51,7 @@ describe('tte-run.sh', () => {
     const pidFile = join(beatsDir(), `${l}.pid`);
     const r = run(l, 1, ['sh', '-c', `echo $$ > ${pidFile}; sleep 60 & sleep 60`]);
     expect(r.status).toBe(124);
-    expect(readBeat(l)?.exit).toBe(124);
+    expect((readBeat(l) as Beat | undefined)?.exit).toBe(124);
     const pgid = Number(readFileSync(pidFile, 'utf8').trim());
     expect(groupAlive(pgid)).toBe(false);
   }, 30000);

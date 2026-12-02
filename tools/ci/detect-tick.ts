@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import config from './detect.json';
-import { readBeat } from './beats';
+import { BEAT_CORRUPT, readBeat } from './beats';
 import { detect, type Beat, type GateEvent, type Snapshot, type Span } from './detect-logic';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import { closeKey, inboxPath, openKey, openKeys } from './red-inbox';
@@ -19,7 +19,8 @@ export interface Deps {
   now(): Date;
   tzOffsetMin(): number;
   launchctlLabels(): string[] | null;
-  beat(label: string): { at: string; exit: number } | null;
+  /** null = never ran, 'corrupt' = beat file exists but is unreadable. */
+  beat(label: string): { at: string; exit: number } | null | typeof BEAT_CORRUPT;
   /** Run timestamps (ISO, oldest first), or null when the store is unreadable; [] when it does not exist yet. */
   readRuns(): string[] | null;
   writeRuns(runs: string[]): void;
@@ -45,6 +46,8 @@ export function awakeSpans(runs: readonly string[]): Span[] {
   return spans;
 }
 
+const beatOrNull = (b: ReturnType<Deps['beat']>): Exclude<ReturnType<Deps['beat']>, typeof BEAT_CORRUPT> => (b === BEAT_CORRUPT ? null : b);
+
 export function snapshot(d: Deps): Snapshot {
   const iso = d.now().toISOString();
   const prior = d.readRuns();
@@ -56,7 +59,7 @@ export function snapshot(d: Deps): Snapshot {
   const labels = d.launchctlLabels();
   const snap: Snapshot = { now: { iso, tzOffsetMin: d.tzOffsetMin() } };
   if (labels) snap.loaded = labels;
-  snap.beats = Object.fromEntries(Object.keys(config.jobs).map((l): [string, Beat | null] => [l, d.beat(l)]));
+  snap.beats = Object.fromEntries(Object.keys(config.jobs).map((l): [string, Beat | null] => [l, beatOrNull(d.beat(l))]));
   if (runs) snap.awake = awakeSpans(runs);
   if (ledger) {
     snap.gates = ledger
@@ -80,7 +83,11 @@ export interface TickResult { red: string[]; opened: string[]; closed: string[] 
 
 export function tick(d: Deps, inbox: string): TickResult {
   const now = d.now().toISOString();
-  const red = detect(snapshot(d));
+  const corrupt = Object.keys(config.jobs).filter((l) => d.beat(l) === BEAT_CORRUPT);
+  const red = [
+    ...detect(snapshot(d)).filter((k) => !corrupt.some((l) => k === `job-stale:${l}`)),
+    ...corrupt.map((l) => `input-missing:beat:${l}`),
+  ];
   const opened = red.filter((k) => openKey(inbox, k, now, 'detect-tick'));
   const closed = openKeys(inbox).map((r) => r.key).filter((k) => !red.includes(k) && closeKey(inbox, k, now, 'detect-tick'));
   return { red, opened, closed };
@@ -105,6 +112,7 @@ export function realDeps(cwd: string = process.cwd()): Deps {
     },
     beat(label) {
       const b = readBeat(label, cwd);
+      if (b === BEAT_CORRUPT) return BEAT_CORRUPT;
       if (!b) return null;
       return { at: b.endedAt ?? b.startedAt, exit: b.exit ?? 0 };
     },

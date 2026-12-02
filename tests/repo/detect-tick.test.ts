@@ -67,6 +67,21 @@ describe('detect-tick', () => {
     expect(openKeys(f)).toEqual([]);
   });
 
+  it('a corrupt beat file gets its own input-missing key, not job-stale', () => {
+    const f = inbox();
+    const l = 'dev.tte.pc-gate-tick';
+    const r = tick(fake({ beat: (x) => (x === l ? 'corrupt' : { at: iso(NOW - 3 * MIN), exit: 0 }) }), f);
+    expect(r.red).toEqual([`input-missing:beat:${l}`]);
+    expect(openKeys(f).map((x) => x.key)).toEqual([`input-missing:beat:${l}`]);
+  });
+
+  it('a beat that never ran stays job-stale', () => {
+    const f = inbox();
+    const l = 'dev.tte.pc-gate-tick';
+    const r = tick(fake({ beat: (x) => (x === l ? null : { at: iso(NOW - 3 * MIN), exit: 0 }) }), f);
+    expect(r.red).toEqual([`job-stale:${l}`]);
+  });
+
   it('a missing ledger gives input-missing', () => {
     const f = inbox();
     const r = tick(fake({ ledger: () => null }), f);

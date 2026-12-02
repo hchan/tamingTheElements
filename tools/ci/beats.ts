@@ -1,6 +1,6 @@
 /** Reader for the beats written by tools/ci/launchd/tte-run.sh: `<git common dir>/tte-gate/beats/<label>.json`. */
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export interface Beat {
@@ -16,11 +16,17 @@ export function beatsDir(cwd: string = process.cwd()): string {
   return join(common, 'tte-gate', 'beats');
 }
 
-/** The newest beat of a job, or undefined when it never ran or the file is unreadable. */
-export function readBeat(label: string, cwd?: string): Beat | undefined {
+/** Marker for a beat file that exists but cannot be read or parsed (distinct from a job that never ran). */
+export const BEAT_CORRUPT = 'corrupt' as const;
+
+/** The newest beat of a job; undefined when it never ran (no file); BEAT_CORRUPT when the file is unreadable or not valid JSON. */
+export function readBeat(label: string, cwd?: string): Beat | typeof BEAT_CORRUPT | undefined {
+  const file = join(beatsDir(cwd), `${label}.json`);
+  if (!existsSync(file)) return undefined;
   try {
-    return JSON.parse(readFileSync(join(beatsDir(cwd), `${label}.json`), 'utf8')) as Beat;
+    const b: unknown = JSON.parse(readFileSync(file, 'utf8'));
+    return b !== null && typeof b === 'object' && !Array.isArray(b) ? (b as Beat) : BEAT_CORRUPT;
   } catch {
-    return undefined;
+    return BEAT_CORRUPT;
   }
 }
