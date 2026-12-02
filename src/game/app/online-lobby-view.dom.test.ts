@@ -105,11 +105,11 @@ describe('createLobbyView render', () => {
       .filter((b) => !b.hidden && !b.disabled && b.tabIndex >= 0)
       .map((b) => b.dataset['code'] ?? b.id);
 
-  it('tabs through the Join rows in list order, then Host, and never traps or reorders focus', () => {
+  it('tabs through Host, then the Join rows in list order, and never traps or reorders focus', () => {
     const v = createLobbyView(handlers());
     document.body.append(v.root);
     v.render(live({ rows: [row('AAAA', 0, 3), row('BBBB', 3, 20), row('CCCC', 1, 0)] }));
-    expect(tabStops(v.root)).toEqual(['AAAA', 'BBBB', 'CCCC', 'lobbyHost']);
+    expect(tabStops(v.root)).toEqual(['lobbyHost', 'AAAA', 'BBBB', 'CCCC']);
     for (const b of v.root.querySelectorAll('button')) expect(b.getAttribute('tabindex')).toBeNull();
     for (const target of [v.root, ...v.root.querySelectorAll('button')]) {
       for (const shiftKey of [false, true]) {
@@ -132,15 +132,31 @@ describe('createLobbyView render', () => {
       document.activeElement?.dispatchEvent(ev);
       return ev;
     };
-    host?.focus();
-    expect(tab(false).defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(a);
-    expect(tab(true).defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(host);
     b?.focus();
+    expect(tab(false).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(host);
+    expect(tab(true).defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(b);
+    a?.focus();
     expect(tab(false).defaultPrevented).toBe(false);
     expect(tab(true).defaultPrevented).toBe(false);
     v.root.remove();
+  });
+
+  it('embedded beside Back: order is Host, rows, Back and the panel leaves the wrap to the screen', () => {
+    const v = createLobbyView(handlers());
+    const back = document.createElement('button');
+    back.id = 'quickBack';
+    const screen = document.createElement('div');
+    screen.append(v.root, back);
+    document.body.append(screen);
+    v.render(live({ rows: [row('AAAA', 0, 3)] }));
+    expect(tabStops(screen)).toEqual(['lobbyHost', 'AAAA', 'quickBack']);
+    v.root.querySelector<HTMLButtonElement>('.onlineLobbyJoin')?.focus();
+    const ev = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    document.activeElement?.dispatchEvent(ev);
+    expect(ev.defaultPrevented).toBe(false);
+    screen.remove();
   });
 
   it('marks aging rows faded with an Old label, and only when the clock is given', () => {
@@ -162,7 +178,7 @@ describe('createLobbyView render', () => {
     v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
     expect(tabStops(v.root)).toEqual(['lobbyHost']);
     v.render(live({ rows: [row('AAAA', 0, 3)] }));
-    expect(tabStops(v.root)).toEqual(['AAAA', 'lobbyHost']);
+    expect(tabStops(v.root)).toEqual(['lobbyHost', 'AAAA']);
     v.render(initialLobbyState());
     expect(tabStops(v.root)).toEqual([]);
   });
