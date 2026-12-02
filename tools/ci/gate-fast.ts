@@ -39,6 +39,21 @@ export function ideasChanged(changed: readonly string[]): boolean {
   return changed.some((p) => p.startsWith('ideas/'));
 }
 
+/** Tree-wide pin tests that read the whole tree (REPO-MAP, size budgets, banned words, team-block alias, ideas queue). `--changed` cannot trace them, so a src-only change would skip them; the full repo project takes about 349 s (measured 2026-12-01), so these always run by name (efficiency-2026-11-23 item 3). */
+export const PIN_TESTS = [
+  'tests/repo/repo-map.test.ts',
+  'tests/repo/file-size.test.ts',
+  'tests/repo/test-file-size.test.ts',
+  'tests/repo/css-size.test.ts',
+  'tests/repo/no-banned-words.test.ts',
+  'tests/repo/no-team-block-alias.test.ts',
+  'tests/repo/no-dom-imports-in-tests.test.ts',
+  'tests/repo/no-host-literals.test.ts',
+  'tests/repo/no-stray-backup-files.test.ts',
+  'tests/repo/lint-targets.test.ts',
+  ...IDEAS_TESTS,
+] as const;
+
 /** Child env of gate:fast: vitest workers always capped at max(2, cores/4) (not only under load, so five builders finishing together stay under the load cap); an explicit VITEST_MAX_WORKERS wins. */
 export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cpus().length): NodeJS.ProcessEnv {
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
@@ -73,7 +88,10 @@ export function planSteps(changed: readonly string[], base = 'HEAD~1', lint: str
       { name: 'test:core', args: ['exec', 'vitest', 'run', '--project', 'core', '--changed', base, '--passWithNoTests'] },
       { name: 'test:repo', args: ['exec', 'vitest', 'run', '--project', 'repo'] },
     );
-  } else chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
+  } else {
+    chain.push({ name: 'test:pins', args: ['exec', 'vitest', 'run', '--project', 'repo', ...PIN_TESTS] });
+    chain.push({ name: 'test:changed', args: ['exec', 'vitest', 'run', '--project', 'core', '--project', 'repo', '--changed', base, '--passWithNoTests'] });
+  }
   return { parallel, chain };
 }
 
