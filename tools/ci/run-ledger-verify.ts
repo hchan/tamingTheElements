@@ -7,6 +7,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { localStamp, osOffsetMin } from './pc-greens';
 import { foldRuns, nightlyHistory, readRuns, type FoldedRun } from './run-ledger';
 import { verifyFiles } from './run-ledger-verify-files';
 
@@ -58,20 +59,15 @@ export function verify(dir: string, since?: string): { status: 'empty' | 'ok'; s
 }
 
 const clip = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
-const local = (iso: string): string => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso.padEnd(16);
-  const p = (n: number): string => String(n).padStart(2, '0');
-  return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-};
+const local = (iso: string, offsetMin: number): string => (Number.isNaN(new Date(iso).getTime()) ? iso.padEnd(16) : localStamp(iso, offsetMin));
 
 /** Newest `n` folded runs (optionally filtered), oldest first, as table lines. */
-export function tail(dir: string, opts: { n?: number; kind?: string; machine?: string } = {}): string[] {
+export function tail(dir: string, opts: { n?: number; kind?: string; machine?: string; offsetMin?: number } = {}): string[] {
   let runs: FoldedRun[] = foldRuns(readRuns(dir, { months: 2 }));
   if (opts.kind) runs = runs.filter((r) => r.kind === opts.kind);
   if (opts.machine) runs = runs.filter((r) => r.machine === opts.machine);
   return runs.slice(-(opts.n ?? 20)).map((r) =>
-    [local(r.endedAt ?? r.startedAt), r.kind.padEnd(8), (r.lane ?? '-').padEnd(12), r.machine, sha7(r.sha), (r.verdict ?? 'pending').padEnd(9), clip(r.reason ?? '', 60)].join('  '));
+    [local(r.endedAt ?? r.startedAt, opts.offsetMin ?? 0), r.kind.padEnd(8), (r.lane ?? '-').padEnd(12), r.machine, sha7(r.sha), (r.verdict ?? 'pending').padEnd(9), clip(r.reason ?? '', 60)].join('  '));
 }
 
 function arg(argv: readonly string[], name: string): string | undefined {
@@ -82,7 +78,7 @@ function arg(argv: readonly string[], name: string): string | undefined {
 /** CLI body; returns the exit code. */
 export function main(cmd: string, argv: readonly string[], dir: string, print: (s: string) => void = console.log): number {
   if (cmd === 'tail') {
-    for (const l of tail(dir, { n: Number(arg(argv, '--n') ?? 20), kind: arg(argv, '--kind'), machine: arg(argv, '--machine') })) print(l);
+    for (const l of tail(dir, { n: Number(arg(argv, '--n') ?? 20), kind: arg(argv, '--kind'), machine: arg(argv, '--machine'), offsetMin: osOffsetMin(new Date()) })) print(l);
     return 0;
   }
   const r = verify(dir, arg(argv, '--since'));
