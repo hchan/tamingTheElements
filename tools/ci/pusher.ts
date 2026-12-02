@@ -35,6 +35,8 @@ export interface PusherDeps {
   pidAlive?: (pid: number) => boolean;
   /** Shadow mode: when set, the push prints what the evidence ledger at this path says about `sha`. It never blocks or changes the push. */
   evidencePath?: string;
+  /** Opt-in (default false): with `evidencePath`, a push the ledger would refuse is not made and the outcome carries the reasons. An unknown tree or unreadable ledger never blocks. No caller sets it yet. */
+  bindEvidence?: boolean;
 }
 
 /** The `tte-locks` dir under the git common dir; when `rev-parse` gave nothing, under `fallbackGitDir` (callers pass `<repo>/.git`, so the pushers share one dir). */
@@ -46,6 +48,8 @@ export interface PushOutcome {
   reason: string;
   /** `held`: the lease was taken; `bypassed`: lease fs error, push went ahead without it; `none`: never reached the lease. */
   lease: 'held' | 'bypassed' | 'none';
+  /** Set only when `bindEvidence` refused the push: the ledger's reasons. */
+  reasons?: string[];
 }
 
 const done = (kind: PushKind, reason: string, lease: PushOutcome['lease']): PushOutcome => ({ kind, reason, lease });
@@ -135,6 +139,17 @@ export function shadowEvidenceLine(d: PusherDeps, sha: string): string | undefin
   }
 }
 
+/** Reasons the ledger refuses `sha`, only when binding is on; empty otherwise (never throws, fails open). */
+export function bindingReasons(d: PusherDeps, sha: string): string[] {
+  if (d.bindEvidence !== true || d.evidencePath === undefined) return [];
+  try {
+    const tree = d.run('git', ['rev-parse', `${sha}^{tree}`], d.repo, d.env).stdout.trim();
+    return tree === '' ? [] : explainPush({ sha, tree }, readEvidence(d.evidencePath), true);
+  } catch {
+    return [];
+  }
+}
+
 function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, mode: PushOutcome['lease']): PushOutcome {
   const git = (...a: string[]) => d.run('git', a, d.repo, d.env);
   if (git('fetch', 'origin', 'main').code !== 0) return done('blocked', 'git fetch origin main failed', mode);
@@ -143,6 +158,8 @@ function pushLocked(d: PusherDeps, sha: string, why: string, held: Held | null, 
   if (held && !(verifyToken(held.lease, held.token) && heartbeat(held.lease, d.now))) return done('blocked', 'push lease was lost before the push', mode);
   const shadow = shadowEvidenceLine(d, sha);
   if (shadow !== undefined) (d.out ?? noop)(`${shadow}\n`);
+  const refused = bindingReasons(d, sha);
+  if (refused.length > 0) return { ...done('blocked', `evidence refuses this push: ${refused.join('; ')}`, mode), reasons: refused };
   const r = d.run('git', pushArgsFor(sha), d.repo, d.env);
   if (r.code !== 0) return done('push-failed', redact(`git push failed (not forced): ${r.stderr.trim().split('\n').pop() ?? ''}`), mode);
   return done('pushed', `pushed ${sha.slice(0, 7)} to origin/main (${why})`, mode);

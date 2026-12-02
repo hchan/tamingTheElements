@@ -13,7 +13,7 @@ const scratch = (): string => {
 };
 const row = (check: EvidenceRow['check']): EvidenceRow => ({ sha: SHA, tree: TREE, check, verdict: 'ok', coverage: 'full', ranOn: 'pc', at: 'now', logRef: 'l' });
 
-async function run(e: EvidenceRow[] | 'throw'): Promise<{ lines: string; pushes: number }> {
+async function run(e: EvidenceRow[] | 'throw', bind?: boolean, expectKind = 'pushed'): Promise<{ lines: string; pushes: number; reasons?: string[] }> {
   const dir = scratch();
   const path = join(dir, 'evidence.jsonl');
   if (Array.isArray(e)) for (const r of e) appendEvidence(r, path);
@@ -30,10 +30,10 @@ async function run(e: EvidenceRow[] | 'throw'): Promise<{ lines: string; pushes:
   };
   const out = await pushToMain({
     env: {}, repo: '.', leaseDir: join(dir, 'locks'), run: runner, now: () => 1_000_000, sleep: () => Promise.resolve(), hardStopMs: 1_000_000,
-    pidAlive: () => true, evidencePath: path, out: (s) => { lines += s; },
+    pidAlive: () => true, evidencePath: path, bindEvidence: bind, out: (s) => { lines += s; },
   }, SHA, 'x');
-  expect(out.kind).toBe('pushed');
-  return { lines, pushes };
+  expect(out.kind).toBe(expectKind);
+  return { lines, pushes, reasons: out.reasons };
 }
 
 describe('pusher shadow evidence', () => {
@@ -51,6 +51,20 @@ describe('pusher shadow evidence', () => {
   it('a failing probe never blocks the push', async () => {
     const r = await run('throw');
     expect(r.lines).toContain('evidence (shadow): unavailable (boom)');
+    expect(r.pushes).toBe(1);
+  });
+  it('bindEvidence true plus a refusing ledger: no push, reasons returned', async () => {
+    const r = await run([], true, 'blocked');
+    expect(r.pushes).toBe(0);
+    expect(r.reasons?.join(';')).toContain('gate-commit: no evidence');
+  });
+  it('bindEvidence false plus the same ledger: still pushes', async () => {
+    const r = await run([], false);
+    expect(r.pushes).toBe(1);
+    expect(r.reasons).toBeUndefined();
+  });
+  it('bindEvidence true plus a clean ledger: pushes', async () => {
+    const r = await run([row('gate-commit'), row('e2e-full')], true);
     expect(r.pushes).toBe(1);
   });
 });
