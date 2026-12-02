@@ -64,4 +64,16 @@ describe('runPc reports the sha the job ran', () => {
     expect(out.text()).toContain('e2e sha: requested abcdef0, ran abcdef0\n');
     expect(note.shaMismatch).toBeUndefined();
   });
+
+  it('a reused job that ran another sha on the same tree is not a mismatch; another tree still is', async () => {
+    const body = `${okBody}\necho '{"sha":"fdce7820000"}' > out/meta.json`;
+    for (const [ranTree, mismatch] of [['T', false], ['U', true]] as const) {
+      const out = sink();
+      const err = sink();
+      const note: Note = { tree: 'T' };
+      await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, { ...makeDeps(remote, body, out, err), treeOf: () => ranTree }, undefined, { note });
+      expect(note.shaMismatch !== undefined).toBe(mismatch);
+      expect(err.text().includes('WARNING: sha mismatch')).toBe(mismatch);
+    }
+  });
 });
