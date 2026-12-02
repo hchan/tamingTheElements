@@ -29,6 +29,8 @@ export interface SloFacts {
   nightly?: { state: string; startedMs: number } | undefined;
   /** Consecutive newest full-e2e nightly runs that ended not-run (0 or undefined = none). */
   nightlyNotRunStreak?: number | undefined;
+  /** Finish time of the newest passing nightly (full or important tier; pass or known-red-only); undefined = none recorded or unknown. */
+  lastNightlyPassMs?: number | undefined;
   /** Nights since origin/main last moved (floor of hours / 24, at least 1); only read when diagnose says NOT PUSHED. */
   unpushedNights?: number | undefined;
   /** Exit code of `pnpm nightly:diagnose`; undefined = not checked. */
@@ -82,14 +84,23 @@ function gateFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   return { stage: row.stage, missed: m.length, level: levelFor(m.length, row), cause, next: row.next, acked: false };
 }
 
+/** Nightly slots (07:00 local boundaries, the end of the nightly window) crossed since the last passing nightly. */
+export function nightsWithoutPass(lastPassMs: number, nowMs: number, localOffsetMin: number): number {
+  const day = 24 * HOUR_MS;
+  const slot = (ms: number): number => Math.floor((ms + localOffsetMin * 60_000 - 7 * HOUR_MS) / day);
+  return Math.max(0, slot(nowMs) - slot(lastPassMs));
+}
+
 function nightlyFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   const n = f.nightly;
   const ageH = n && n.state === 'pending' ? (f.nowMs - n.startedMs) / HOUR_MS : 0;
   const late = n?.state === 'pending' && ageH > t.params.maxRunH && !inNightlyWindow(new Date(f.nowMs), f.localOffsetMin);
   const lateMissed = late ? 1 + Math.floor(ageH / 24) : 0;
   const notRun = Math.max(f.nightlyNotRunStreak ?? 0, n?.state === 'not-run' ? 1 : 0);
-  const missed = Math.max(lateMissed, notRun);
-  const cause = lateMissed >= notRun && late ? `nightly pending ${ageH.toFixed(1)} h (limit ${String(t.params.maxRunH)} h by day, collect by 07:00)`
+  const noPass = f.lastNightlyPassMs === undefined ? 0 : nightsWithoutPass(f.lastNightlyPassMs, f.nowMs, f.localOffsetMin);
+  const missed = Math.max(lateMissed, notRun, noPass);
+  const cause = lateMissed >= Math.max(notRun, noPass) && late ? `nightly pending ${ageH.toFixed(1)} h (limit ${String(t.params.maxRunH)} h by day, collect by 07:00)`
+    : noPass >= notRun && noPass > 0 ? `nightly: ${String(noPass)} night(s) in a row without a passing run (last pass ${new Date(f.lastNightlyPassMs ?? 0).toISOString().slice(0, 10)})`
     : notRun > 0 ? `nightly not-run ${String(notRun)} night(s) in a row` : 'collected or within its window';
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
