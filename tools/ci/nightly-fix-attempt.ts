@@ -8,6 +8,7 @@ import {
   RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, slug, specPath, titlePassed, triage, verifyVerdict,
   type Failure, type FailureResult, type FixState, type FixStatus, type VerifyRound,
 } from './nightly-fix-logic';
+import { importantFiles, loadInputs } from './e2e-nightly-set';
 import { claudeExitDiag } from './nightly-fix-claude-diag';
 import { integrateMain, keepMerged, pushMerged } from './nightly-fix-land';
 import type { PrepCtx } from './nightly-fix-prep';
@@ -42,12 +43,16 @@ export function attemptAndVerify(ctx: PrepCtx): number {
     return { stop: rerunStops(r), green: r.code === 0 && !r.signal && !r.timedOut && passed, code: r.code, tail, error, timedOut: !!r.timedOut };
   };
 
-  /** Full suite on the merged tree: detach-submit then attach through the router (PC only). */
+  /** The confirming run covers the important set (e2e-nightly-set.ts); TTE_NIGHTLY_FIX_FULL=1 runs the whole suite. */
+  const fullSuite = d.env['TTE_NIGHTLY_FIX_FULL'] === '1';
+  const confirmSpecs = fullSuite ? [] : importantFiles(loadInputs()).map(specPath);
+  const confirmLabel = fullSuite ? 'full suite' : `important set (${String(confirmSpecs.length)} files)`;
+  /** Confirming run on the merged tree: detach-submit then attach through the router (PC only). */
   const fullRun = (cwd: string): { results?: Results; json?: unknown; why: string } => {
     const env = pcRetryEnv({ ...noPushEnv(d.env), TTE_E2E_VIA_QUEUE: '1' });
     const route = (a: string[], timeout: number, extra: Record<string, string> = {}): FixRun =>
       sh(cwd, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', ...a], timeout, { ...env, ...extra });
-    const sub = route(['run', '--full', '--pc-detach'], 10 * 60_000);
+    const sub = route(['run', '--full', '--pc-detach', ...(confirmSpecs.length ? ['--', ...confirmSpecs] : [])], 10 * 60_000);
     const id = parseRawId(`${sub.stdout}\n${sub.stderr}`);
     if (sub.code !== 0 || !id) return { why: sub.code === 0 ? 'no job id from the router' : `submit exit ${String(sub.code)}` };
     const jsonOut = join(d.statusDir, `nightly-fix-full-${String(++seq)}.json`);
@@ -335,7 +340,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         blockers.push(...landBlockers({ ...NO_BLOCK, collateralOk: false }));
         break;
       }
-      d.out(`nightly:fix: collateral full run has no new reds (${String(v.remaining.length)} still open)\n`);
+      d.out(`nightly:fix: collateral run (${confirmLabel}) has no new reds (${String(v.remaining.length)} still open)\n`);
     }
     // What was tested must be exactly M: the worktree is still at M and nothing was written into it (gate, install or re-run).
     const headNow = git(mergeWt, 'rev-parse', 'HEAD');
