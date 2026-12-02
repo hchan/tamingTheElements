@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: gate-red-streak-no-fix slice C
 ---
