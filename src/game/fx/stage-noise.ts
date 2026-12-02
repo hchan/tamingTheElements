@@ -25,11 +25,10 @@ export interface StageNoise {
 
 interface NoiseObj {
   noiseFlow: number;
-  setNoiseColor(start: number, end: number): unknown;
+  setNoiseColor(start: number[], end: number[]): unknown;
   setDepth(d: number): unknown;
   setOrigin(x: number, y: number): unknown;
   setVisible(v: boolean): unknown;
-  setAlpha(a: number): unknown;
   destroy(): void;
 }
 
@@ -44,6 +43,17 @@ function factoryOf(scene: Phaser.Scene): Factory | undefined {
   const f = add.noisesimplex2d;
   return typeof f === 'function' ? (c, x, y, w, h) => f.call(add, c, x, y, w, h) : undefined;
 }
+
+/** Writes `rgb` (0xRRGGBB) and `alpha` as 0-1 floats into `out` (reused each frame; setNoiseColor reads it at once). */
+function rgba(rgb: number, alpha: number, out: number[]): number[] {
+  out[0] = ((rgb >> 16) & 255) / 255;
+  out[1] = ((rgb >> 8) & 255) / 255;
+  out[2] = (rgb & 255) / 255;
+  out[3] = alpha;
+  return out;
+}
+const scratchA: number[] = [0, 0, 0, 1];
+const scratchB: number[] = [0, 0, 0, 1];
 
 export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): StageNoise {
   let obj: NoiseObj | undefined;
@@ -75,7 +85,6 @@ export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): Stag
           obj = make({ noiseCells: [6, 4], noiseIterations: 3, noiseWarpAmount: 0.4, noiseSeed: stage * 17 }, 0, 0, w, h);
           obj.setOrigin(0, 0);
           obj.setDepth(NOISE_DEPTH);
-          obj.setNoiseColor(cfg.dark, cfg.tint);
           kind = stage;
         } catch {
           obj = undefined;
@@ -89,7 +98,9 @@ export function mountStageNoise(scene: Phaser.Scene, w: number, h: number): Stag
       alphaNow = cfg.alpha * alpha;
       obj.noiseFlow = flowNow;
       obj.setVisible(true);
-      obj.setAlpha(alphaNow);
+      // A Shader ignores setAlpha (a NOOP in Phaser 4), so the layer drew fully opaque and hid the painted floor, tiles and decor
+      // below it. The alpha lives in the noise colours instead (the shader premultiplies them).
+      obj.setNoiseColor(rgba(cfg.dark, alphaNow, scratchA), rgba(cfg.tint, alphaNow, scratchB));
       visible = true;
     },
     probe: () => ({ made: obj !== undefined, visible, alpha: alphaNow, flow: flowNow }),

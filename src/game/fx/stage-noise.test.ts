@@ -2,21 +2,22 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { mountStageNoise, NOISE_DEPTH, STAGE_NOISE } from './stage-noise';
 
-interface Rec { flow: number; visible: boolean; alpha: number; depth: number; destroyed: boolean }
+interface Rec { flow: number; visible: boolean; alpha: number; endAlpha: number; depth: number; destroyed: boolean }
 
 function fakeScene(type = 2, withFactory = true, throws = false): { scene: Phaser.Scene; made: Rec[] } {
   const made: Rec[] = [];
   const noisesimplex2d = (): unknown => {
     if (throws) throw new Error('no shader');
-    const r: Rec = { flow: 0, visible: false, alpha: 1, depth: 0, destroyed: false };
+    const r: Rec = { flow: 0, visible: false, alpha: 1, endAlpha: 1, depth: 0, destroyed: false };
     made.push(r);
     const self: Record<string, unknown> = {};
     Object.defineProperty(self, 'noiseFlow', { get: () => r.flow, set: (v: number) => { r.flow = v; } });
     self.setOrigin = () => self;
-    self.setNoiseColor = () => self;
+    // A Phaser Shader has no alpha: setAlpha is a NOOP, so only the alpha in the noise colours dims the layer.
+    self.setNoiseColor = (a: number[], b: number[]) => ((r.alpha = a[3] ?? 1), (r.endAlpha = b[3] ?? 1), self);
     self.setDepth = (d: number) => ((r.depth = d), self);
     self.setVisible = (v: boolean) => ((r.visible = v), self);
-    self.setAlpha = (a: number) => ((r.alpha = a), self);
+    self.setAlpha = () => self;
     self.destroy = () => { r.destroyed = true; };
     return self;
   };
@@ -41,7 +42,8 @@ describe('stage-noise', () => {
       expect(made).toHaveLength(1);
       expect(made[0]?.depth).toBe(NOISE_DEPTH);
       expect(made[0]?.visible).toBe(true);
-      expect(made[0]?.alpha).toBeCloseTo(s.alpha * 0.5);
+      expect(made[0]?.alpha).toBeCloseTo(s.alpha * 0.5); // arena-decor-layer-not-rendered: an opaque layer hid the floor, tiles and decor
+      expect(made[0]?.endAlpha).toBeCloseTo(s.alpha * 0.5);
       expect(made[0]?.flow).toBeCloseTo(10 * s.speed);
     });
   });
