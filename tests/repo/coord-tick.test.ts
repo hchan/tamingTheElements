@@ -50,6 +50,18 @@ describe('coord:tick summary', () => {
     expect(lines).toHaveLength(6);
     expect(lines[5]).toBe('RED nightly-install: dev.tte.redmain-fix-tick not loaded');
   });
+  it('shows install exit 3 with unparseable or empty output as a RED line', () => {
+    const odd = tick(deps({ [STEPS.install]: [3, 'Error: launchctl crashed'] }));
+    expect(odd).toHaveLength(6);
+    expect(odd[5]).toBe('RED nightly:install --check (exit 3): Error: launchctl crashed');
+    const empty = tick(deps({ [STEPS.install]: [3, ''] }));
+    expect(empty[5]).toBe('RED nightly:install --check (exit 3): (no output)');
+  });
+  it('labels a timed-out SLO step TIMEOUT with its name', () => {
+    const run: Runner = (cmd) => (cmd === `${STEPS.slo} 0` ? { code: 1, out: '', timedOut: true } : runner()(cmd));
+    const lines = tick({ run, load1: () => 1, mergesSinceLastTick: () => 0 });
+    expect(lines.join('\n')).toMatch(/RED slo:check TIMEOUT/);
+  });
   it('keeps diagnose exit codes 20/21/22 visible', () => {
     for (const code of [20, 21, 22]) {
       const lines = tick(deps({ [STEPS.diagnose]: [code, 'night brief'] }));

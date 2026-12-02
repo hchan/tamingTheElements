@@ -118,14 +118,16 @@ export function tick(deps: TickDeps): string[] {
   red('pc-run ledger', ledger);
   red('pool:check --next', next);
   // Exit 3 = a defined launchd job is not loaded or stale (a merged schedule never installed): one line per job, same tick.
-  if (install.code === 3) for (const l of install.out.split('\n').filter((x) => /^RED nightly-install: /.test(x.trim()))) details.push(l.trim());
+  const installRed = install.out.split('\n').filter((x) => /^RED nightly-install: /.test(x.trim()));
+  if (install.code === 3 && installRed.length > 0) for (const l of installRed) details.push(l.trim());
   else red('nightly:install --check', install);
   const verdict = DIAGNOSE[diag.code] ?? `unknown exit ${String(diag.code)}`;
   if (diag.timedOut) details.push(`RED nightly:diagnose TIMEOUT after ${String(STEP_TIMEOUT_MS / 1000)} s (killed)`);
   else if (diag.code !== 0) details.push(`ACTION nightly:diagnose exit ${String(diag.code)}: ${first(diag.out)}`);
   const sloBad = slo.out.split('\n').filter((l) => /^SLO /.test(l.trim()) && !/ \(acked\)/.test(l));
   for (const l of sloBad) details.push(`ACTION ${l.trim()}`);
-  if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
+  if (slo.timedOut) red('slo:check', slo);
+  else if (slo.code !== 0 && sloBad.length === 0) details.push(`ACTION SLO exit ${String(slo.code)}: ${last(slo.out)}`);
   const sloWord = slo.code === 0 ? 'SLO ok' : slo.code === 30 ? `SLO warn ${String(Math.max(sloBad.length, 1))}` : `SLO BREACH ${String(Math.max(sloBad.length, 1))}`;
   const overdue = show.out.split('\n').find((l) => /OVERDUE/.test(l));
   if (overdue) details.push(`ACTION ${overdue.trim()}`);
