@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DECOR_KINDS, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid } from './terrain-tiles';
+import { DECOR_ALPHA, DECOR_KINDS, paintDecorAtlas,DECOR_NAMES, DECOR_PERCENT, decorGrid, BORDER_CORNER_BASE, BORDER_FADE, BORDER_STRENGTH, BORDER_TILES, FLOOR_VEIL_ALPHA, TILE_COLUMNS, TILE_DETAIL_ALPHA, TILE_WEIGHTS, borderGrid, floorVeilAlpha, patchCover, tileDetailAlpha, tileGrid, decorAlpha } from './terrain-tiles';
 
 const COLS = 40;
 const ROWS = 23;
@@ -126,6 +126,19 @@ describe('decoration variety', () => {
     }
   });
 
+  it('fills roughly 8-12% of cells, drawn above the tile detail alpha', () => {
+    for (let stage = 1; stage <= 4; stage++) {
+      let placed = 0;
+      for (let seed = 1; seed <= 10; seed++) placed += decorGrid(stage, seed, COLS, ROWS).filter((v) => v >= 0).length;
+      const pct = (placed * 100) / (10 * COLS * ROWS);
+      expect(pct).toBeGreaterThanOrEqual(8);
+      expect(pct).toBeLessThanOrEqual(12);
+      expect(decorAlpha(stage)).toBeGreaterThanOrEqual(tileDetailAlpha(stage));
+      expect(DECOR_ALPHA[stage - 1]).toBeGreaterThanOrEqual(0.8);
+    }
+    expect(decorAlpha(4)).toBeGreaterThan(tileDetailAlpha(4));
+  });
+
   it('is point-symmetric and differs between seeds and stages', () => {
     const g = decorGrid(1, 5, 7, 5);
     for (let i = 0; i < g.length; i++) expect(g[i]).toBe(g[g.length - 1 - i]);
@@ -143,7 +156,7 @@ describe('decoration variety', () => {
   });
 
   it('is pinned: a fixed seed gives a fixed grid (same on every engine)', () => {
-    expect(decorGrid(2, 3, 20, 10).map((v) => (v < 0 ? '.' : String(v))).join('')).toMatchInlineSnapshot(`".................................0......4.1................................0................................................0................................1.4......0................................."`);
+    expect(decorGrid(2, 3, 20, 10).map((v) => (v < 0 ? '.' : String(v))).join('')).toMatchInlineSnapshot(`".....2...........................0...3..4.1.....................0...2......01..............................................10......2...0.....................1.4..3...0...........................2....."`);
   });
 });
 
