@@ -11,6 +11,11 @@ describe('wp-implementer revert recipe', () => {
     expect(text).toContain('git checkout HEAD -- <file>');
   });
 
+  it('says to commit before the revert check', () => {
+    expect(text).toMatch(/FIRST commit the change/);
+    expect(text).toMatch(/checkout HEAD -- <file>` before a commit restores main/);
+  });
+
   it('forbids git stash', () => {
     expect(text).toMatch(/Never `git stash`/);
   });
