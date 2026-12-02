@@ -3,7 +3,7 @@ import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
 import { foeOverlapAlpha, overlapsFighter } from './hazard-foe-overlap';
 import {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, HAZARD_AVOID_SLOT, GALE_WARN, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha, dustLook,
   earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker, type Mut,
 } from './hazard-look';
 import { resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
@@ -50,7 +50,7 @@ export function chipClearX(cx: number, cy: number, w: number, h: number, rects: 
 export function chipClearY(cx: number, cy: number, w: number, h: number, rects: readonly { x: number; y: number; w: number; h: number }[], minY: number, maxY: number): number {
   const hit = (c: number): boolean => rects.some((r) => cx + w / 2 > r.x && cx - w / 2 < r.x + r.w && c + h / 2 > r.y && c - h / 2 < r.y + r.h);
   if (!hit(cy)) return cy;
-  const gap = 18;
+  const gap = 6;
   const cands = rects.flatMap((r) => [r.y - h / 2 - gap, r.y + r.h + h / 2 + gap]).sort((p, q) => Math.abs(p - cy) - Math.abs(q - cy));
   return cands.find((c) => c >= minY && c <= maxY && !hit(c)) ?? cy;
 }
@@ -251,7 +251,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const zoom = (arena.cameras.main.zoom || 1) / (resolutionOf(arena) || 1);
     const cy = Math.min(v.y + v.height - 24, Math.max(v.y + CHIP_MIN_SCREEN_Y / zoom, y - 24));
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
-    view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x, y: c.y, w: c.w, h: c.h }); });
+    view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x - CHIP_FOE_PAD, y: c.y - CHIP_FOE_LIFT, w: c.w + 2 * CHIP_FOE_PAD, h: c.h + CHIP_FOE_LIFT }); });
     const cxFree = chipClearX(cx, cy, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
     const cyFree = chipClearY(cxFree, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
     text.setPosition(cxFree, cyFree);

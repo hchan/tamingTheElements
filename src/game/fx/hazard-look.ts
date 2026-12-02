@@ -4,6 +4,9 @@ import type { HudRect } from '../hud/arcade-hud';
 /** Constants and pure helpers of the Arcade stage hazard view (split from hazard-view.ts, which re-exports them). No Phaser. */
 /** The chip never rides higher than this screen y: the HUD's WEATHER meter and badge strip end near 195, and the HUD draws over the arena. */
 export const CHIP_MIN_SCREEN_Y = 218;
+/** The chip keeps this far above a fighter box (sprite crowns and spikes rise over it) and this far to each side. */
+export const CHIP_FOE_LIFT = 40;
+export const CHIP_FOE_PAD = 8;
 
 /** A pale, desaturated light of a hazard colour: the luminous core of the tide and gust strike marks (readable on blue and on pale ice). */
 export const HAZARD_LIGHTS: readonly number[] = [0xffffff, 0xf0c8a0, 0xbfe4f2, 0xdcc49a, 0xf2f6f8];
