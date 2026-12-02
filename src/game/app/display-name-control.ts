@@ -15,7 +15,7 @@ const MESSAGES = {
 // The first control in a document keeps the id `displayName`; later ones get `displayName-2`, ... so ids never clash.
 function freeId(base: string): string {
   let id = base;
-  for (let n = 2; document.getElementById(id) || document.getElementById(`${id}Msg`); n++) id = `${base}-${n}`;
+  for (let n = 2; document.getElementById(id) || document.getElementById(`${id}Msg`); n++) id = `${base}-${String(n)}`;
   return id;
 }
 
