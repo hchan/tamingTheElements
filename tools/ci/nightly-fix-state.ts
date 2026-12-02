@@ -36,6 +36,18 @@ export function readFixStatus(dir: string): FixStatus | undefined {
   }
 }
 
+/** Names the problem when nightly-fix-status.json exists but cannot be read as a schema-1 status (readFixStatus returns undefined for it, the same as no run); undefined when the file is missing or fine. */
+export function fixStatusProblem(dir: string): string | undefined {
+  const path = fixStatusPath(dir);
+  if (!existsSync(path)) return undefined;
+  try {
+    const v = JSON.parse(readFileSync(path, 'utf8')) as { schema?: unknown } | null;
+    return v?.schema === 1 ? undefined : `${path} has the wrong schema`;
+  } catch {
+    return `${path} is unreadable or not valid JSON`;
+  }
+}
+
 /** Claude rounds already started on this local date (a second run the same night continues the count; an older date starts at 0). A file that exists but cannot be read as {date, rounds}, or is dated later than today, fails CLOSED: the night cap counts as reached. A missing file is 0. */
 const spentPath = (dir: string): string => join(dir, 'nightly-fix-spend.json');
 export function readSpent(dir: string, date: string): { rounds: number; failClosed?: string } {

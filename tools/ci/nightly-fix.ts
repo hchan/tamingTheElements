@@ -23,7 +23,7 @@ import { claudeCheckStep, fixDryRunStep, recordPrecheckBlockers } from './nightl
 import { BLOCKING_ENV, mergedBranchName, morningReport, retryAllowed, RETRY_WAIT_MS, statusUsable, type FailureResult } from './nightly-fix-logic';
 import { ensureFixStatus, installExitGuard } from './nightly-fix-exit';
 import { fixInner } from './nightly-fix-loop';
-import { acquireLock, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
+import { acquireLock, fixStatusProblem, FIX_WT, lockPath, MERGE_WT, readFixStatus, releaseLock, writeFixStatus } from './nightly-fix-state';
 import { osLocalMinutes } from './os-local-clock';
 import { osOffsetMin } from './pc-gate-logic';
 import type { FixDeps, FixOpts, FixRun, Life } from './nightly-fix-types';
@@ -121,6 +121,8 @@ function collectWithRetry(d: FixDeps, start: Date): void {
 /** Read-only morning report (the 09:00 job): the nightly status plus the fix result, written to nightly-morning-report.md. */
 export function report(d: FixDeps): number {
   const lines = morningReport({ status: readStatus(d.statusDir), fix: readFixStatus(d.statusDir), push: readPushStatus(d.statusDir), nowMs: d.now().getTime() });
+  const bad = fixStatusProblem(d.statusDir);
+  if (bad) lines.splice(1, 0, `FIX STATUS UNREADABLE: ${bad}; the fix result is unknown, not "no run"`);
   if (existsSync(lockPath(d.statusDir))) lines.push('nightly fix loop: lock file present, the loop may still be running (or crashed; the lock goes stale after 12 h)');
   mkdirSync(d.statusDir, { recursive: true });
   writeFileSync(join(d.statusDir, 'nightly-morning-report.md'), `# Nightly morning report (${d.now().toISOString()})\n\n${lines.join('\n')}\n`);
