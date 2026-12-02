@@ -30,6 +30,9 @@ export const JOBS: readonly Job[] = [
 /** Weekly run of the rest tier (owner 2026-12-01: nightly = important tier, about 3200 s; rest, about 4500 s, weekly). Sunday 10:00, not 03:00: 03:00 sits inside the 02:00 collect retry window (until 04:30) and 05:00 is the diagnose slot, and both read the one nightly status file; 10:00 follows the 09:00 report and is outside the 22:30-07:00 PC lane reserved for the nightly. Not in JOBS (which pins the nightly slots). */
 export const WEEKLY_REST_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit', hour: 10, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
 
+/** Collect of the weekly rest run, 4 h after its 10:00 submit (about 4500 s of e2e plus queue time; nightly-rest.ts). Collects into the rest status dir, files unrecorded reds as notices, never touches the nightly status or the push. An uncollected run shows as an SLO `rest` miss. */
+export const WEEKLY_REST_COLLECT_JOB: Job = { label: 'dev.tte.nightly-e2e-weekly-rest-collect', script: 'tools/ci/nightly-e2e.ts', subcommand: 'collect', hour: 14, minute: 0, weekday: 0, args: ['--tier', 'rest'] };
+
 /** Retries of a failed 23:00 precheck (nightly-precheck-retry.ts): a no-op unless that precheck failed and local main moved. Installed by default, not in JOBS (which pins the nightly slots). */
 export const PRECHECK_RETRY_JOBS: readonly Job[] = [
   { label: 'dev.tte.nightly-e2e-submit-retry1', script: 'tools/ci/nightly-e2e.ts', subcommand: 'submit-retry', hour: 0, minute: 15, args: ['--tier', 'important'] },
@@ -95,7 +98,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
 
 /** Every job a plain install (plus the given opt-ins) defines. */
 export function plannedJobs(argv: readonly string[]): Job[] {
-  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
+  return [...(argv.includes('--with-flake') ? [...JOBS, FLAKE_JOB] : JOBS), ...PRECHECK_RETRY_JOBS, WEEKLY_REST_JOB, WEEKLY_REST_COLLECT_JOB, WATCH_JOB, PC_GATE_JOB, REDMAIN_JOB, DISK_GUARD_JOB, ...(argv.includes('--with-metrics') ? [METRICS_JOB] : [])];
 }
 
 /** Labels in `launchctl list` output (`PID\tStatus\tLabel`, one header row). */

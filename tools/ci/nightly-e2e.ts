@@ -31,6 +31,7 @@ import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, re
 import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
+import { restAlarmLine, restDeps } from './nightly-rest';
 import { appendHistory, countPreviewExited, describeStatus, finishStatus, makeTouchedSince, notRunStatus, SHA_RE,parseRawId, parseResults, pendingStatus, prevTotalFromHistory, reconcileStatus, tierOf, NIGHTLY_TIERS, type NightlyTier, tailLines, staleRedNote, precheckRerunLine, precheckTestFiles, validateStatus, verdictLine, type NightlyStatus } from './nightly-status';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -327,6 +328,23 @@ export function collect(d: Deps): number {
   return 0;
 }
 
+/** Collect the weekly rest run from its own status dir; an unrecorded red or a not-run files a red notice and a Monitor line. Never pushes. */
+export function collectRest(d: Deps): number {
+  const rd = restDeps(d);
+  const before = readStatus(rd.statusDir);
+  const code = collect(rd);
+  const st = readStatus(rd.statusDir);
+  if (st && before?.state === 'pending' && st.state !== 'pending') {
+    const line = restAlarmLine(d.now(), st);
+    if (line) {
+      d.alarm?.(line);
+      const failed = st.state === 'red' ? st.unrecorded.map((t) => `rest: ${t.title}`) : [`rest e2e not-run: ${st.reason}`];
+      try { addNotice(d.statusDir, { at: d.now(), sha: st.sha, failed, redmain: false }); } catch { /* a notice must never break collect */ }
+    }
+  }
+  return code;
+}
+
 function verdictLineOf(d: Deps): string {
   const git = (...a: string[]): RunResult => {
     try { return d.run('git', a, d.repo, d.env); } catch { return { code: 1, stdout: '', stderr: '' }; } // a fake or broken runner only drops the git facts
@@ -382,9 +400,10 @@ export function main(argv: readonly string[], d: Deps): number {
     return 2;
   }
   const tier = raw as NightlyTier;
-  if (cmd === 'submit') return submit(d, tier);
+  // The rest tier keeps its own status dir (nightly-rest.ts): it must not overwrite or feed the nightly's status and push decision.
+  if (cmd === 'submit') return submit(tier === 'rest' ? restDeps(d) : d, tier);
   if (cmd === 'submit-retry') return submitRetry(d, ti < 0 ? undefined : tier);
-  if (cmd === 'collect') return collect(d);
+  if (cmd === 'collect') return tier === 'rest' ? collectRest(d) : collect(d);
   if (cmd === 'status') return status(d);
   d.err('usage: nightly-e2e.ts <submit|submit-retry|collect|status> [--tier full|important|rest]\n');
   return 2;

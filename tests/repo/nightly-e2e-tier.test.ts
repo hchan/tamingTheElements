@@ -54,7 +54,7 @@ describe('nightly-e2e --tier', () => {
     main(['submit', '--tier=rest'], deps());
     const args = routerArgs();
     expect(args.slice(args.indexOf('--pc-detach') + 1)).toEqual(restFiles(loadInputs()).map((f) => `tests/e2e/${f}`));
-    expect(readStatus(join(dir, 'gate'))?.tier).toBe('rest');
+    expect(readStatus(join(dir, 'gate', 'rest'))?.tier).toBe('rest'); // the rest tier has its own status dir (nightly-rest.ts)
   });
   it('default stays the full suite: no spec paths, no tier recorded', () => {
     expect(main(['submit'], deps())).toBe(0);
@@ -88,7 +88,7 @@ describe('nightly submit-retry tier', () => {
   it('an explicit --tier wins over the failed row', () => {
     failed('important');
     expect(main(['submit-retry', '--tier', 'rest'], retryDeps())).toBe(0);
-    expect(readStatus(join(dir, 'gate'))?.tier).toBe('rest');
+    expect(readStatus(join(dir, 'gate'))?.tier).toBe('rest'); // submit-retry is not rerouted (no job retries the rest tier)
   });
 });
 

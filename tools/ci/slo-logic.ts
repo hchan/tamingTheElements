@@ -15,7 +15,7 @@ const HOUR_MS = 3_600_000;
 const LOOKBACK_H = 72;
 
 export interface SloRow { stage: string; cadence: string; servedBy: string; owner: string; warn: number; breach: number; escalate: number; next: string }
-export interface SloParams { maxRunH: number; stuckMin: number; mergeLockMin: number; slotFirstHour: number; slotLastHour: number }
+export interface SloParams { maxRunH: number; stuckMin: number; mergeLockMin: number; slotFirstHour: number; slotLastHour: number; restDay: number; restHour: number; restWaitH: number }
 export interface SloTable { params: SloParams; rows: SloRow[] }
 
 export interface MainCommit { sha: string; ms: number }
@@ -33,6 +33,8 @@ export interface SloFacts {
   unpushedNights?: number | undefined;
   /** Exit code of `pnpm nightly:diagnose`; undefined = not checked. */
   diagnoseExit?: number | undefined;
+  /** Weekly rest run (tte-gate/rest/nightly-status.json); undefined = no status file. */
+  rest?: { state: string; startedMs: number } | undefined;
   /** Age in ms of a live merge lock; undefined = free. */
   mergeLockHeldMs?: number | undefined;
   /** Lane snapshot (tte-gate/lane-state.json, written by pc:probe); undefined = no snapshot yet. */
@@ -124,6 +126,30 @@ function lanesFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
   return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
 }
 
+const WEEK_MS = 7 * 24 * HOUR_MS;
+/**
+ * The weekly rest run (Sunday restHour submit, collected same day). Judged at the newest slot whose restWaitH grace has passed: served when a
+ * pass or red status started at or after the slot; otherwise (no status, pending, not-run, or an older run) it is a miss, one more per week behind.
+ */
+function restFinding(f: SloFacts, t: SloTable, row: SloRow): Finding {
+  const p = t.params;
+  let slot: number | undefined;
+  for (let k = 0; k <= 15 * 24 && slot === undefined; k++) {
+    const s = hourStartMs(new Date(f.nowMs), f.localOffsetMin) - k * HOUR_MS;
+    const l = shiftLocal(new Date(s), f.localOffsetMin);
+    if (l.getDay() === p.restDay && l.getHours() === p.restHour && s + p.restWaitH * HOUR_MS <= f.nowMs) slot = s;
+  }
+  const r = f.rest;
+  if (slot === undefined) return { stage: row.stage, missed: 0, level: 'ok', cause: 'no rest slot owed yet', next: row.next, acked: false };
+  const served = r !== undefined && r.startedMs >= slot && (r.state === 'pass' || r.state === 'red');
+  const missed = served ? 0 : Math.max(1, r ? Math.ceil((slot - r.startedMs) / WEEK_MS) : 1);
+  const cause = served ? 'weekly rest run collected'
+    : !r ? 'MISSED weekly rest run: no rest status (job not installed or never ran)'
+      : r.startedMs < slot ? 'MISSED weekly rest run: last rest status is older than the latest slot'
+        : `MISSED weekly rest run: status ${r.state} ${String(p.restWaitH)} h after the slot (not collected)`;
+  return { stage: row.stage, missed, level: levelFor(missed, row), cause, next: row.next, acked: false };
+}
+
 /** One finding per table row, acks not yet applied. */
 export function evaluate(f: SloFacts, t: SloTable): Finding[] {
   return t.rows.map((row): Finding => {
@@ -133,6 +159,7 @@ export function evaluate(f: SloFacts, t: SloTable): Finding[] {
       case 'push': return pushFinding(f, row);
       case 'merge': return mergeFinding(f, t, row);
       case 'lanes': return lanesFinding(f, t, row);
+      case 'rest': return restFinding(f, t, row);
       default: return { stage: row.stage, missed: 0, level: 'ok', cause: 'unknown stage', next: row.next, acked: false };
     }
   });
