@@ -100,7 +100,6 @@ export class Hud extends Phaser.Scene {
       }
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.events.removeAllListeners(Phaser.Scenes.Events.SHUTDOWN);
       this.gfx?.destroy();
       this.gfx = undefined;
       this.back?.destroy();
@@ -111,9 +110,7 @@ export class Hud extends Phaser.Scene {
       this.chrome.destroy();
       this.portraitView.destroy();
       if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-        if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
         if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; }
-      }
       }
       this.lifeRow.destroy();
       this.classicRow.destroy();
