@@ -19,7 +19,7 @@ describe('gate-fast planSteps', () => {
   it('runs lint/typecheck/depcruise in parallel and vitest steps in a serial chain', () => {
     const p = planSteps(['src/ui/a.ts'], 'HEAD~1', ['src/ui/a.ts']);
     expect(p.parallel.map((s) => s.name)).toEqual(['lint', 'typecheck', 'depcruise']);
-    expect(p.chain.map((s) => s.name)).toEqual(['test:dom', 'test:changed']);
+    expect(p.chain.map((s) => s.name)).toEqual(['test:dom', 'test:pins', 'test:changed']);
     expect(p.chain.every((s) => s.args.includes('vitest'))).toBe(true);
     expect(p.parallel.some((s) => s.args.includes('vitest'))).toBe(false);
   });
