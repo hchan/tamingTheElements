@@ -252,8 +252,8 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
     const cy = Math.min(v.y + v.height - 24, Math.max(v.y + CHIP_MIN_SCREEN_Y / zoom, y - 24));
     const boxes: { x: number; y: number; w: number; h: number }[] = [];
     view.forEachCharacter((c) => { if ((c.flags & (EntityFlag.benched | EntityFlag.dead)) === 0) boxes.push({ x: c.x - CHIP_FOE_PAD, y: c.y - CHIP_FOE_LIFT, w: c.w + 2 * CHIP_FOE_PAD, h: c.h + CHIP_FOE_LIFT }); });
-    const cxFree = chipClearX(cx, cy, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
-    const cyFree = chipClearY(cxFree, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
+    const cyFree = chipClearY(cx, cy, text.displayWidth, text.displayHeight, boxes, v.y + CHIP_MIN_SCREEN_Y / zoom, v.y + v.height - 24);
+    const cxFree = chipClearX(cx, cyFree, text.displayWidth, text.displayHeight, boxes, v.x + text.width / 2 + 8, v.x + v.width - text.width / 2 - 8);
     text.setPosition(cxFree, cyFree);
     avoid(chipAvoidRect(cxFree, cyFree, text.displayWidth, text.displayHeight, viewOfCamera(arena.cameras.main, avoidFrom), hudFrame(viewWidth(arena), avoidTo, viewHeight(arena)), avoidRect));
   };
