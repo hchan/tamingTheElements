@@ -220,7 +220,10 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       if (!c.admin) throw new CtlError('admin verbs need TTE_JOBS_ADMIN_TOKEN (coordinator session only)', 77);
       if (sub === 'pause' || sub === 'resume') print(c, f, await ask(c, [sub], { admin: true }), `gpu lane ${sub}d`);
       else if (sub === 'reorder' && f.pos[1] && f.before) print(c, f, await ask(c, ['reorder', needId(f.pos[1]), '--before', needId(f.before)], { admin: true }), 'reordered');
-      else throw new UsageError('usage: gpu:admin pause|resume|reorder <id> --before <id>');
+      else if (sub === 'cancel' && f.pos[1]) {
+        const r = await ask(c, ['cancel', '--owner', c.owner, '--force', needId(f.pos[1])], { admin: true });
+        print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
+      } else throw new UsageError('usage: gpu:admin pause|resume|reorder <id> --before <id>|cancel <id>');
       return 0;
     }
     default:

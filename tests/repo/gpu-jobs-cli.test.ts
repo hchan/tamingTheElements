@@ -172,6 +172,14 @@ describe('gpu CLI against the fake PC', () => {
     expect((await gpu(['admin', 'resume'], { TTE_JOBS_ADMIN_TOKEN: adm })).code).toBe(0);
   });
 
+  it('gpu:admin cancel needs the admin token and cancels with it', async () => {
+    const adm = await setup();
+    const id = (await gpu(['submit', queueFile('c.json', true), '--json'])).out.match(/"id":\s*"([^"]+)"/)?.[1] ?? '';
+    expect((await gpu(['admin', 'cancel', id])).code).toBe(77);
+    const ok = await gpu(['admin', 'cancel', id], { TTE_JOBS_ADMIN_TOKEN: adm });
+    expect([ok.code, ok.out]).toEqual([0, `${id}: cancelled\n`]);
+  });
+
   it('a bulk job outside the art window is delayed to 23:00', async () => {
     await setup();
     expect((await gpu(['submit', queueFile('b.json', true)])).out).toContain('start 2026-11-18 23:00:00');

@@ -233,6 +233,17 @@ class OwnershipAndList(Base):
         self.assertEqual(self.call(["cancel", "--owner", "b", "--force", o["id"]], b"tok adm\n")[0], 0)
         self.assertEqual(self.pstate()["tasks"], {})
 
+    def test_admin_cancel_other_owner_logs_one_line(self):
+        _, o, _ = self.submit("a")
+        self.assertEqual(self.call(["cancel", "--owner", "b", o["id"]], b"tok adm\n")[0], 77)  # no --force: still not yours
+        self.assertEqual(self.call(["cancel", "--owner", "b", "--force", o["id"]])[0], 77)  # no admin token
+        self.assertFalse(os.path.exists(os.path.join(ctl.home(), "admin-cancel.log")))
+        rc, r, _ = self.call(["cancel", "--owner", "b", "--force", o["id"]], b"tok adm\n")
+        self.assertEqual((rc, r["state"]), (0, "cancelled"))
+        lines = rd(os.path.join(ctl.home(), "admin-cancel.log")).splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn(f"by=b id={o['id']} owner=a", lines[0])
+
     def test_cancel_queued_removes(self):
         _, o, _ = self.submit("a")
         rc, r, _ = self.call(["cancel", "--owner", "a", o["id"]])
