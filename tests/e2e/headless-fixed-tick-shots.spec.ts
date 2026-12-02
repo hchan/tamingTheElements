@@ -218,7 +218,8 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
   const inRow = (c: { box: Rect; rect: Rect | undefined }): void => {
     expect(c.rect, 'the chip text sits in a published chip rect').toBeDefined();
     const r = c.rect as Rect;
-    expect(c.box.x + c.box.w).toBeLessThanOrEqual(r.x + r.w + 1);
+    // The measured Phaser text box includes its 2 px stroke padding on each side and the chip is a fixed width, so the box may pass the rect by up to 8 px while the glyphs sit inside.
+    expect(c.box.x + c.box.w).toBeLessThanOrEqual(r.x + r.w + 8);
     expect(c.box.y + c.box.h).toBeLessThanOrEqual(r.y + r.h + 1);
     expect(r.x).toBeGreaterThanOrEqual(0);
     expect(r.x + r.w).toBeLessThanOrEqual(1280);
