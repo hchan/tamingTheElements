@@ -18,6 +18,10 @@ describe('e2e failure detail wiring', () => {
     expect(s).toContain('expect(locator).toBeVisible()');
     expect(summaryFromJsonText('not json')).toBe('');
     expect(summaryFromJsonText('{"suites":[]}')).toBe('');
+    const skipped = (tags: string[]): string => JSON.stringify({ suites: [{ file: 'a.spec.ts', specs: [{ title: 'boots', tags, tests: [{ status: 'skipped' }] }] }] });
+    expect(summaryFromJsonText(skipped(['smoke']))).toContain('skipped @smoke: a.spec.ts > boots');
+    expect(summaryFromJsonText(skipped(['smoke']))).toContain('e2e failures: 1 (1 skipped @smoke)');
+    expect(summaryFromJsonText(skipped([]))).toBe('');
   });
 
   it('printFailureSummary prints on a red exit only', () => {
@@ -29,6 +33,21 @@ describe('e2e failure detail wiring', () => {
     expect(printFailureSummary(0, { PLAYWRIGHT_JSON_OUTPUT_FILE: f }, dir, 0, err)).toBe(false);
     expect(printFailureSummary(1, { PLAYWRIGHT_JSON_OUTPUT_FILE: f }, dir, 0, err)).toBe(true);
     expect(out).toContain('menu.spec.ts:42');
+  });
+
+  it('printFailureSummary on exit 0 prints only skipped @smoke tests', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tte-fd-'));
+    const f = join(dir, 'r.json');
+    const run = (json: string, code = 0): string => {
+      writeFileSync(f, json);
+      let out = '';
+      printFailureSummary(code, { PLAYWRIGHT_JSON_OUTPUT_FILE: f }, dir, 0, { write: (x: string): void => { out += x; } });
+      return out;
+    };
+    const skipped = (tags: string[]): string => JSON.stringify({ suites: [{ file: 'a.spec.ts', specs: [{ title: 'boots', tags, tests: [{ status: 'skipped' }] }] }] });
+    expect(run(skipped(['smoke']))).toContain('skipped @smoke: a.spec.ts > boots');
+    expect(run(skipped([]))).toBe('');
+    expect(run('{"suites":[]}')).toBe('');
   });
 
   it('parseResults keeps line and first error; Do next lines carry them', () => {
