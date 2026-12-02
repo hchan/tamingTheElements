@@ -1,6 +1,7 @@
 /** Pure gate helpers (args, refusal, fingerprints, stamps pruning); split out of gate.ts, which re-exports them. */
 import { createHash } from 'node:crypto';
 import { grepFor, isE2eRelevant, type Rules, type Selection } from './touched-specs';
+import { currentPlatform } from './platform';
 
 export type Env = Readonly<Record<string, string | undefined>>;
 
@@ -219,6 +220,6 @@ export function buildGateSummary(o: {
     firstError: r.code === 0 ? '' : firstErrorLine(o.tails?.[r.name] ?? ''),
   }));
   return { schema: 1, pass: (o.complete ?? true) && steps.every((s) => s.ok), totalSec: o.totalSec, head: o.head, finishedAt: o.finishedAt,
-    node: o.node ?? process.version, platform: o.platform ?? process.platform, arch: o.arch ?? process.arch, steps,
+    node: o.node ?? process.version, platform: o.platform ?? currentPlatform(), arch: o.arch ?? process.arch, steps,
     complete: o.complete ?? true, running: [...(o.running ?? [])], freeRamMb: o.freeRamMb ?? -1, freeDiskGb: o.freeDiskGb ?? -1 };
 }

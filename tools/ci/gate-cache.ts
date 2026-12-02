@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { gitOk, readStamp, treeKey, writeStamp } from './gate-git';
+import { currentPlatform } from './platform';
 
 export type CacheKind = 'builder' | 'fast';
 /** Max stamp age: time-dependent tests (known-red expiry, Date.now) must not be trusted for long. */
@@ -72,7 +73,7 @@ export function makeCtx(cwd: string, base: string): Ctx | undefined {
   const fp = envFingerprint({
     node: process.version,
     pnpm,
-    platform: process.platform,
+    platform: currentPlatform(),
     arch: process.arch,
     modulesHash: fileHash(join(cwd, 'node_modules/.modules.yaml')),
     lockHash: fileHash(join(cwd, 'node_modules/.pnpm/lock.yaml')),
