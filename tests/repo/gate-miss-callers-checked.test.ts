@@ -1,13 +1,13 @@
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emitMissedAlarm, type Deps } from '../../tools/ci/pc-gate';
 import { greensFrom, main, tableText } from '../../tools/ci/pc-greens';
+import { gitInit } from './helpers/git-fixture';
 
+const SCRATCH = join(__dirname, '../../.scratch');
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-miss-checked-')); });
+beforeEach(() => { mkdirSync(SCRATCH, { recursive: true }); dir = mkdtempSync(join(SCRATCH, 'gate-miss-checked-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); vi.restoreAllMocks(); });
 
 describe('gate-miss callers treat a failed git log as unknown, not zero misses', () => {
@@ -29,7 +29,7 @@ describe('gate-miss callers treat a failed git log as unknown, not zero misses',
   });
 
   it('pc:greens main(): a repo without a main branch prints UNKNOWN, not 0', () => {
-    execFileSync('git', ['init', '-q', '-b', 'other', dir]);
+    gitInit(dir, ['-b', 'other'], { ...process.env, GIT_CEILING_DIRECTORIES: SCRATCH });
     const out: string[] = [];
     vi.spyOn(process.stdout, 'write').mockImplementation((s) => { out.push(String(s)); return true; });
     expect(main([], dir)).toBe(0);
