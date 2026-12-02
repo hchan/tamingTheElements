@@ -8,7 +8,7 @@ const TICK = join(process.cwd(), 'tools/ci/disk-guard-tick.sh');
 const RM = join(process.cwd(), 'tools/ci/rm-merged-worktrees.sh');
 
 function age(p: string): void {
-  const old = new Date(Date.now() - 3 * 3600 * 1000);
+  const old = new Date(Date.now() - 8 * 3600 * 1000);
   for (const n of readdirSync(p)) {
     const f = join(p, n);
     if (statSync(f).isDirectory()) age(f);
