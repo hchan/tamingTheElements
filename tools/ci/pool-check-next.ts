@@ -151,7 +151,7 @@ const ARCHON_SLUG = /(^|-)archon(-|$)/;
 const GEMS_SLUG = /(^|-)gems?(-|$)/;
 /** Front matter `blocked-by:` (also inside a `sim: no | size: S | blocked-by: x` line) whose value is not none/empty. */
 /** Front matter or body `sim: yes` line (also `... | sim: yes | ...`): a sim-bound brief, hidden from `--next` unless `--all`. */
-export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text);
+export const hasSimYes = (text: string): boolean => /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*yes\b/im.test(text) || /^Sim-blocked:\s*yes\b/im.test(text);
 export function hasBlockedBy(text: string): boolean {
   const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
   const v = /(?:^|\|\s*)blocked-by:\s*([^\n|]*)/m.exec(fm)?.[1]?.trim().replace(/^['"]|['"]$/g, '').toLowerCase();
@@ -344,7 +344,7 @@ export function staleClaimReason(c: { worktree: string; since: number }, probe: 
 /** Splits claims into live ones and `stale-claim <slug>: <reason>` lines (one per slug). */
 export function splitStaleClaims<C extends { slug: string; worktree: string; since: number }>(
   claims: ReadonlyMap<string, C>, probe: StaleClaimProbe, now: number,
-): { live: Map<string, C>; lines: string[] } {
+): { live: Map<string, C>; lines: string[]; stale: { slug: string; reason: string }[] } {
   const live = new Map<string, C>();
   const stale = new Map<string, string>();
   const merged = new Map<string, boolean>();
@@ -353,7 +353,17 @@ export function splitStaleClaims<C extends { slug: string; worktree: string; sin
     const why = staleClaimReason(c, memo, now);
     if (why) stale.set(c.slug, why); else live.set(key, c);
   }
-  return { live, lines: [...stale].sort(([a], [b]) => a.localeCompare(b)).map(([slug, why]) => `stale-claim ${slug}: ${why}`) };
+  const sorted = [...stale].sort(([a], [b]) => a.localeCompare(b));
+  return { live, lines: sorted.map(([slug, why]) => `stale-claim ${slug}: ${why}`), stale: sorted.map(([slug, reason]) => ({ slug, reason })) };
+}
+
+/** `warn sim-mismatch <slug>` when the front matter `sim:` flag and a body `Sim-blocked: yes|no` line (or section) disagree. */
+export function simMismatch(text: string): boolean {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? '';
+  const sim = /^(?:[\w-]+:[^\n]*\|\s*)?sim:\s*(yes|no)\b/im.exec(fm)?.[1]?.toLowerCase();
+  const body = fm ? text.slice(text.indexOf('\n---', 4) + 4) : text;
+  const blocked = /^(?:##\s*Sim-blocked\s*\n+|Sim-blocked:\s*)\s*(yes|no)\b/im.exec(body)?.[1]?.toLowerCase();
+  return sim !== undefined && blocked !== undefined && sim !== blocked;
 }
 
 export type Blocker = 'done' | 'done on unmerged branch' | 'running' | 'owner' | 'itch' | 'sim-held' | 'art' | 'backend';

@@ -4,6 +4,7 @@
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
  * `--release-abandoned [--yes]`: dry run (apply with --yes) of coord:show's abandoned claims that are 60+ min old and whose idea is done or worktree idle (pool-release-abandoned.ts).
+ * `--release-stale`: removes the claims `--next` lists as stale (splitStaleClaims rules), one `released stale claim` line each; `--next` does it automatically.
  * `--release <slug>`: drops every claim held by the slug (exit 0), or exits 2 with a message when it holds none.
  * `--disk [--want N]`: free-disk floor for multi-agent launches (pool-disk.ts); exit 15 below 20 GB free (launch at most one), else 0.
  * `--battery`: battery floor (pool-battery.ts); exit 18 at or below 20% on any power source, else 0. `--claim` refuses with the same exit 18 before writing a claim.
@@ -37,10 +38,10 @@ import { withLogGrepCache } from './pool-git-cache';
 import { type Git, directCommitDone, isFilingSubject, queuedDoneChecker } from './pool-done';
 export { type Git, directCommitDone, isFilingSubject, queuedDoneReason } from './pool-done';
 import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check-running-gate';
-import { EXIT_PACING, pacingVerdict } from './pool-pacing';
+import { EXIT_PACING, heldByWorktree, pacingVerdict } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
-import { orderNextLines, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, splitStaleClaims, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { orderNextLines, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -166,6 +167,18 @@ export function releaseMergedClaims(root: string, isMerged: (slug: string) => bo
     if (isMerged(slug)) { releaseClaims(root, slug); out.push(slug); }
   }
   return out;
+}
+
+/** Removes the claims `splitStaleClaims` calls stale (same rules); returns one `released stale claim <slug>: <reason>` line each. */
+export const staleProbe = (common: string, gitRaw: (a: string[]) => string): StaleClaimProbe => ({
+  exists: existsSync,
+  mainCheckout: resolve(common, '..'),
+  mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
+});
+
+export function releaseStaleClaims(root: string, probe: StaleClaimProbe, now: number = Date.now()): string[] {
+  const { stale } = splitStaleClaims(readClaims(root, now), probe, now);
+  return stale.map((s) => { releaseClaims(root, s.slug); return `released stale claim ${s.slug}: ${s.reason}`; });
 }
 
 /** True when main has a `Merge ... (<slug>)` commit. */
@@ -439,18 +452,19 @@ function main(seams: PoolCheckSeams = {}): number {
     if (!apply && verdicts.some((v) => v.release)) console.log('dry run; apply with: pnpm pool:check --release-abandoned --yes');
     return 0;
   }
+  if (process.argv[2] === '--release-stale') {
+    for (const l of releaseStaleClaims(lockRootFor(common), staleProbe(common, gitRaw), Date.now())) console.log(l);
+    return 0;
+  }
   if (process.argv[2] === '--report') {
     console.log(JSON.stringify(poolReport(readPoolLog(common), Date.now())));
     return 0;
   }
   if (process.argv[2] === '--next') {
     const git = withLogGrepCache(gitRaw); // one `git log main` instead of one full-history --grep scan per idea (pool-git-cache.ts)
-    const staleSplit = splitStaleClaims(readClaims(lockRootFor(common), Date.now()), {
-      exists: existsSync,
-      mainCheckout: resolve(common, '..'),
-      mergedIntoMain: (wt) => { try { gitRaw(['-C', wt, 'merge-base', '--is-ancestor', 'HEAD', 'main']); return true; } catch { return false; } },
-    }, Date.now());
-    const claims = staleSplit.live;
+    const releasedStale = releaseStaleClaims(lockRootFor(common), staleProbe(common, gitRaw), Date.now());
+    for (const l of releasedStale) console.log(l);
+    const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
     const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
@@ -494,7 +508,6 @@ function main(seams: PoolCheckSeams = {}): number {
     out.summary.push(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
     for (const c of all) { const m = unmoved(c.slug); if (m) out.rest.push(`${c.slug}: merged but idea not moved to done (${m})`); }
-    for (const l of staleSplit.lines) out.summary.push(l);
     for (const l of inflightLines(claims)) out.summary.push(l);
     const bsDir = join(top, 'ideas/brainstorm');
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
@@ -509,6 +522,7 @@ function main(seams: PoolCheckSeams = {}): number {
     };
     for (const l of blockerLines(ideas.filter((i) => !shown.has(i.slug)), { isDone: (s) => isDone(s, ideas.find((i) => i.slug === s)?.text ?? ''), running, simHold: hold, claimants })) out.blocked.push(l);
     for (const i of ideas) { const r = blockedByReason(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
+    for (const i of ideas) if (simMismatch(i.text)) out.rest.push(`warn sim-mismatch ${i.slug}`);
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) out.rest.push(l);
     for (const l of orderNextLines(out)) console.log(l);
     return part.shown.length ? 0 : 1;
@@ -524,7 +538,7 @@ function main(seams: PoolCheckSeams = {}): number {
   }
   const p = parseArgs(process.argv.slice(2));
   if (!p) {
-    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--scaffold-idea "<title>"]] [--force] | --locks | --release <slug> | --release-abandoned [--yes] | --next [--all] | --ideas | --report | --disk [--want N]');
+    console.error('usage: pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--scaffold-idea "<title>"]] [--force] | --locks | --release <slug> | --release-abandoned [--yes] | --release-stale | --next [--all] | --ideas | --report | --disk [--want N]');
     return 2;
   }
   const bv = p.claim && !p.force ? batteryVerdict(batteryPct()) : undefined;
@@ -562,6 +576,8 @@ function main(seams: PoolCheckSeams = {}): number {
   const decideLocked = (): { code: number; busy?: string } => {
     for (const s of releaseMergedClaims(root, (slug) => slug !== p.brief.slug && mergedOnMain(slug, git))) console.error(`released claims of merged slug ${s}`);
     const lock = done ? { code: EXIT_DONE, busy: undefined } : running ? { code: EXIT_GATE_RUNNING, busy: running } : dep !== '' ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${dep} not merged to main` } : noteBlock ? { code: EXIT_BLOCKED_BY, busy: `blocked-by ${p.brief.slug}: ${noteBlock}` } : gate ? { code: gate.code, busy: gate.reason } : lockVerdict(p.brief, readClaims(root, Date.now()), Date.now());
+    const held = lock.code === 0 && p.claim && heldByWorktree(p.brief.slug, readClaims(root, Date.now()), process.cwd());
+    if (held) return { code: 0, busy: 'already held by you' };
     const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (v.code === 0 && p.claim) for (const w of overlapWarnings(p.brief, readBriefFiles(root), Date.now())) console.error(w);
     if (v.code === 0 && p.claim) {
@@ -585,7 +601,7 @@ function main(seams: PoolCheckSeams = {}): number {
     }
   };
   const v = p.claim && p.wait ? claimWithWait(guarded, sleep, EXIT_PACING, undefined, randomJitterMs) : guarded();
-  console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief), reason: done ?? v.busy ?? 'launchable' }));
+  console.log(JSON.stringify({ slug: p.brief.slug, code: v.code, sim: isSimBrief(p.brief) || isSimBlocked(ideaText), reason: done ?? v.busy ?? 'launchable' }));
   return v.code;
 }
 
