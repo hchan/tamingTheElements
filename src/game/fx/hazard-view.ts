@@ -12,7 +12,7 @@ import { HUD_AVOID_KEY, hudFrame, viewOfCamera, type HudRect } from '../hud/arca
 // Constants and pure helpers live in hazard-look.ts; re-exported so imports of this module stay unchanged.
 export { DUST_TICKS, HAZARD_WORDS } from './hazard-look';
 export {
-  CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
+  CHIP_FOE_LIFT, CHIP_FOE_PAD, CHIP_MIN_SCREEN_Y, EARTH_WARN, GALE_WARN, HAZARD_AVOID_SLOT, HAZARD_COLORS, HAZARD_LIGHTS, WARN_CORE, chevronShift, chipAvoidRect, columnMarks, dangerGlyphAlpha,
   dustLook, earthPulse, edgeCues, hazardAnnouncement, hazardLabel, hazardWarnAlpha, impactFlash, publishAvoidSlot, warnProgress, type EdgeCue, type HazardMarker,
 };
 
