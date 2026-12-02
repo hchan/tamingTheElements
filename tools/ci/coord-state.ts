@@ -25,9 +25,16 @@ import { ledgerPath, readLedger, unseen, unseenText } from './pc-run-ledger';
 import { osLocalMinutes } from './os-local-clock';
 import { overdueText } from './pc-channel-overdue';
 import { ageText, describeStatus, validateStatus } from './nightly-status';
+import { parseRedmainStatus } from './redmain-fix-logic';
 
 export const COORD_FILES = ['queue.md', 'live.md', 'ready.md'] as const;
 export type CoordFile = (typeof COORD_FILES)[number];
+/** `UNREADABLE: <msg>` for an error other than a missing file (ENOENT), else undefined: a corrupt state file must never read as all-clear. */
+export function unreadableMsg(e: unknown): string | undefined {
+  if ((e as { code?: string } | null)?.code === 'ENOENT') return undefined;
+  return `UNREADABLE: ${e instanceof Error ? e.message : String(e)}`;
+}
+
 export const LIVE_STALE_MS = 15 * 60_000;
 
 export interface QueueRow { done: boolean; branch: string; id: string; risk: string; wt: string; head: string; gate: string; added: string; merged?: string }
@@ -103,7 +110,7 @@ function abandonedText(common: string, nowMs: number): string {
 export function cpuSlotText(common: string, nowMs: number, alive: (pid: number) => boolean = pidAlive): string {
   const root = join(common, 'tte-cpu-slots');
   let names: string[];
-  try { names = readdirSync(root); } catch { return 'holders 0, waiting 0'; }
+  try { names = readdirSync(root); } catch (e) { return unreadableMsg(e) ?? 'holders 0, waiting 0'; }
   const rows = (re: RegExp): string[] => names.flatMap((n) => {
     const o = re.test(n) ? readOwner(join(root, n)) : undefined;
     return o && alive(o.pid) ? [`${n.replace(/\.lock$/, '')} ${basename(o.cwd)} ${String(Math.max(0, Math.round((nowMs - o.startedAt) / 60_000)))}m`] : [];
@@ -210,6 +217,7 @@ function originInfo(common: string): { sha: string; movedMs: number; contains: (
 }
 function rawNightlyLine(common: string, nowMs: number): string {
   const gate = join(common, 'tte-gate');
+  try { JSON.parse(readFileSync(join(gate, 'nightly-status.json'), 'utf8')); } catch (e) { const u = unreadableMsg(e); if (u) return `${u} (nightly-status.json)`; }
   const read = (f: string): unknown => { try { return JSON.parse(readFileSync(join(gate, f), 'utf8')) as unknown; } catch { return undefined; } };
   const st = validateStatus(read('nightly-status.json'));
   if (!st) return '(no nightly status)';
@@ -266,7 +274,19 @@ export function sloText(common: string): string {
 }
 
 function flakeText(ledgerPath: string): string {
-  try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch { return 'no flake data'; }
+  try { return flakeBlock(JSON.parse(readFileSync(ledgerPath, 'utf8')) as Ledger); } catch (e) { return unreadableMsg(e) ?? 'no flake data'; }
+}
+
+/** `== redmain ==` body: state, tested sha, rounds, reason and age of tte-gate/redmain-status.json; `(none)` when missing, `UNREADABLE: <msg>` when corrupt. */
+export function redmainText(common: string, nowMs: number): string {
+  let raw: string;
+  try { raw = readFileSync(join(common, 'tte-gate', 'redmain-status.json'), 'utf8'); } catch (e) { return unreadableMsg(e) ?? '(none)'; }
+  try {
+    const rm = parseRedmainStatus(JSON.parse(raw) as unknown);
+    const t = Date.parse(rm.updatedAt);
+    const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 60_000)))}m ago` : 'age unknown';
+    return `${rm.state}${rm.tested ? ` tested ${rm.tested.slice(0, 7)}` : ''} rounds ${String(rm.rounds)}${rm.reason ? `: ${rm.reason}` : ''} (updated ${age})`;
+  } catch (e) { return `UNREADABLE: ${e instanceof Error ? e.message : String(e)}`; }
 }
 
 export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGER_PATH, unfinished: (cwd: string) => string = unfinishedText): string {
@@ -277,7 +297,7 @@ export function showCoord(common: string, nowMs = Date.now(), ledgerPath = LEDGE
   if (existsSync(pc)) {
     try { status = JSON.stringify(JSON.parse(readFileSync(pc, 'utf8'))); } catch { status = '(unreadable)'; }
   }
-  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== pc channel ==\n${pcOverdueText(common, nowMs)}\n\n== slo ==\n${sloText(common)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinished(common)}\n`;
+  return `== red notices ==\n${liveNoticesText(join(common, 'tte-gate'))}\n\n${parts.join('\n\n')}\n\n== pc runs ==\n${pcRunsText(common)}\n\n== pc channel ==\n${pcOverdueText(common, nowMs)}\n\n== redmain ==\n${redmainText(common, nowMs)}\n\n== slo ==\n${sloText(common)}\n\n== merge runner ==\n${mergeRunnerText(common, nowMs)}\n\n== pc-gate-status ==\n${status}\n\n== nightly ==\n${nightlyLine(common, nowMs)}\n\n== flake ==\n${flakeText(ledgerPath)}\n\n== cpu-slot ==\n${depthLine(queueDepth(join(common, 'tte-cpu-slots')), loadavg()[0] ?? 0)}\n${cpuSlotText(common, nowMs)}\n\n== abandoned claims ==\n${abandonedText(common, nowMs)}\n\n== unfinished builders ==\n${unfinished(common)}\n`;
 }
 
 const git = (cwd: string, ...args: string[]): string => execFileSync('git', args, { cwd, encoding: 'utf8' });
