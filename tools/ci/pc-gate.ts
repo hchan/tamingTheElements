@@ -55,6 +55,8 @@ export type StoredStatus = PcGateStatus & {
   sloKeys?: string[];
   /** Keys (`slot:condition`) of the stalled and watchdog alarm lines already written this slot (dedupe). */
   stalledKeys?: string[];
+  /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
+  unreadable?: string;
 };
 
 export interface Deps {
@@ -113,10 +115,15 @@ export function readStored(dir: string): StoredStatus {
   try {
     const j = JSON.parse(readFileSync(statusFile(dir), 'utf8')) as Partial<StoredStatus>;
     return { ...blank, ...j, freeze: { ...EMPTY_STATUS.freeze, ...(j.freeze ?? {}) }, failed: Array.isArray(j.failed) ? j.failed : [], failure: j.failure ?? null };
-  } catch {
-    return blank;
+  } catch (e) {
+    if (!existsSync(statusFile(dir))) return blank;
+    return { ...blank, unreadable: `${statusFile(dir)}: ${errText(e)}` };
   }
 }
+
+/** RED line for a corrupt status file, so it is never mistaken for "never run"; null when readable or missing. */
+export const unreadableLine = (s: StoredStatus): string | null =>
+  s.unreadable ? `pc-gate: RED status file UNREADABLE (corrupt, not a fresh start): ${s.unreadable}; fix or delete it` : null;
 
 function writeStored(dir: string, s: StoredStatus): void {
   mkdirSync(dir, { recursive: true });
@@ -158,7 +165,7 @@ export function failedFromSummary(text: string): string[] {
 
 /** One-line status; marks STALE when the status sha is not main HEAD (mainSha), so old reds are told from new ones. */
 export const describe = (s: StoredStatus, mainSha?: string): string =>
-  `pc-gate: ${s.state ?? 'never run'} sha ${(s.sha ?? '-').slice(0, 7)} lastGreen ${(s.lastGreenSha ?? '-').slice(0, 7)}` +
+  `pc-gate: ${s.unreadable ? 'UNREADABLE' : (s.state ?? 'never run')} sha ${(s.sha ?? '-').slice(0, 7)} lastGreen ${(s.lastGreenSha ?? '-').slice(0, 7)}` +
   `${s.failed.length > 0 ? ` failed ${s.failed.slice(0, 5).join(', ')}` : ''}${s.freeze.on ? ` FREEZE (${s.freeze.reason})` : ''}` +
   `${needsReportLine(s) ? ` NOT-RUN x${String(s.notRunStreak)}` : ''}` +
   `${mainSha && s.sha && s.sha !== mainSha ? ` STALE (main is ${mainSha.slice(0, 7)})` : ''}`;
@@ -462,6 +469,8 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   }
   try {
     let s = readStored(d.dir);
+    const bad = unreadableLine(s);
+    if (bad) d.out(`${bad}\n`);
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
@@ -588,6 +597,8 @@ export async function status(d: Deps): Promise<number> {
   }
   const unr = unreachableLine(st, d.localOffsetMin?.() ?? 0);
   if (unr) d.out(`${unr}\n`);
+  const bad = unreadableLine(st);
+  if (bad) d.out(`${bad}\n`);
   d.out(`${describe(st, head)}\n`);
   if (st.sentPriority) d.out(`pc-gate: last submit priority ${st.sentPriority}, queue place ${st.queuePlace ?? 'unknown'}\n`);
   for (const l of detailLines(st)) d.out(`${l}\n`);
