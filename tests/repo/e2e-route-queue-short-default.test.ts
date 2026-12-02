@@ -74,7 +74,7 @@ describe('short e2e goes through the queue by default', () => {
     expect(code).toBe(0);
     expect(q.submits[0]).toMatch(/^cpu-short:/);
     expect(q.waits).toHaveLength(1);
-    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0/);
+    expect(ranOn(err)).toMatch(/^PC \(queue job raw-.*, short lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0/);
   });
 
   it('two identical runs share one server job', async () => {

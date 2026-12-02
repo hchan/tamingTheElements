@@ -37,7 +37,7 @@ describe('runPc against the fake ssh', () => {
       expect(io.macRuns).toEqual([]);
       expect(io.noted).toEqual([0]);
       expect(ranOn(err)).not.toMatch(/sha unknown/);
-      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
+      expect(ranOn(err)).toMatch(/^PC \(job \d{8}-\d{6}-short-[0-9a-f]{6}, short lane, sha \w+( = snapshot of HEAD \w+)?, \d{4}-\d\d-\d\dT\d\d:\d\d[+-]\d\d:\d\d\) -> exit 0$/);
     });
 
     it('PC green but status.json carries no sha: exit 99 (not proof), `sha unknown` in the ran-on line (the regression okShaBody guards)', async () => {
