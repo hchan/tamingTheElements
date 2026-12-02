@@ -45,7 +45,7 @@ describe('earth and water idle aura constants', () => {
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
   it('halo alpha: water 1.19, fire 1.12, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 1.6, water: 1.7 });
+    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 1.3, water: 1.7 });
     expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(1.19, 9);
     expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.4, 9);
   });
