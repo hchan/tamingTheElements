@@ -1,6 +1,19 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { fastEnv, planSteps } from '../../tools/ci/gate-fast';
+import { EXIT_NOT_VERIFIED, fastEnv, planSteps, skipVerdict } from '../../tools/ci/gate-fast';
+
+describe('gate-fast skip is never green', () => {
+  it('a no-laptop-gates skip prints NOT VERIFIED and exits 3', () => {
+    const v = skipVerdict();
+    expect(v.line).toMatch(/^NOT VERIFIED: /);
+    expect(v.code).toBe(EXIT_NOT_VERIFIED);
+    expect(v.code).toBe(3);
+  });
+  it('the skip branch of main() returns the verdict code, not 0', () => {
+    const src = readFileSync('tools/ci/gate-fast.ts', 'utf8');
+    expect(src).toMatch(/skipVerdict\(\);[\s\S]{0,120}return v\.code;/);
+  });
+});
 
 describe('gate-fast planSteps', () => {
   it('runs lint/typecheck/depcruise in parallel and vitest steps in a serial chain', () => {

@@ -88,6 +88,14 @@ const run = (step: FastStep, env: NodeJS.ProcessEnv): Promise<Result> =>
     c.on('close', (code) => res({ name: step.name, code: code ?? 1, sec: Math.round((Date.now() - t0) / 1000), out: Buffer.concat(chunks).toString() }));
   });
 
+/** Exit code of a skipped gate:fast: nothing was checked, so it is neither pass (0) nor fail (1). */
+export const EXIT_NOT_VERIFIED = 3;
+/** Pure: what a builder-worktree skip (no-laptop-gates) prints and exits with; a skip must never look green. */
+export const skipVerdict = (): { line: string; code: number } => ({
+  line: 'NOT VERIFIED: gate:fast skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check',
+  code: EXIT_NOT_VERIFIED,
+});
+
 /** Set when a builder-worktree run is skipped (no-laptop-gates): no gate result is written for it. */
 let skipped = false;
 
@@ -104,9 +112,10 @@ async function main(): Promise<number> {
   }
   const linked = isLinkedWorktree(repoRoot());
   if (linked && noLaptopGatesOn(dirname(resolve(execFileSync('git', ['rev-parse', '--git-common-dir'], { encoding: 'utf8' }).trim())))) {
-    console.log('gate:fast: skipped in a builder worktree (no-laptop-gates on); merge:queue runs the cheap check');
+    const v = skipVerdict();
+    console.log(v.line);
     skipped = true;
-    return 0;
+    return v.code;
   }
   if (wantPc(process.argv.slice(2), process.env, loadavg()[0] ?? 0, cpus().length, remoteConfigured(repoRoot()), { linked })) {
     const dd = realDownDeps(repoRoot());
