@@ -1,10 +1,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { classifyInfraFailure, infraFailureLine } from '../../tools/ci/infra-failure';
 import { runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 describe('classifyInfraFailure', () => {
   it('names each infra signature', () => {
@@ -28,7 +30,7 @@ describe('classifyInfraFailure', () => {
 
 describe('gate:fast PC relay', () => {
   let dir: string;
-  beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'infra-')); });
+  beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'infra-')); });
   afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
   const run = async (log: string, rc: number): Promise<{ rc: number | undefined; out: string }> => {
     const lines: string[] = [];

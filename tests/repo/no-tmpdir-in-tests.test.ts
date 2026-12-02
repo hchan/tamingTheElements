@@ -5,20 +5,10 @@ import { join } from 'node:path';
 /** Tests must not use os.tmpdir() (repo rule: no /tmp); fixtures go under the gitignored .scratch/. */
 const LEGACY_TMPDIR_USERS = [
   'browser-slot-owner.test.ts', // gitDirOf test needs a dir outside any git checkout
-  'gpu-client-reply-token.test.ts',
   'gate.test.ts',
-  'idea-claim.test.ts',
-  'infra-failure.test.ts',
   'merge-queue-no-laptop-gates.test.ts',
   'merge-queue-optimistic.test.ts',
   'merge-queue-lock.test.ts',
-  'nightly-fix-state-pure.test.ts',
-  'nightly-precheck-pure.test.ts',
-  'pc-gate-load-skip.test.ts',
-  'pc-gate-regate-priority.test.ts',
-  'pc-gate-unreachable.test.ts',
-  'pc-gate-never-cancel-running.test.ts',
-  'pc-gate-early-alarm.test.ts',
   'pc-gate-never-miss-two-hours.test.ts',
   'pc-gate-no-stack.test.ts',
   'pc-gate-resolve-by-sha.test.ts',
