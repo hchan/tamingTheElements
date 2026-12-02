@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { RenderCharacter, RenderProjectile, RenderView } from '@core/index';
 import { EntityFlag } from '@core/index';
-import { hitboxRects } from './hitbox-overlay';
+import { hitboxRects, mountHitboxOverlay } from './hitbox-overlay';
+import type Phaser from 'phaser';
 
 const ch = (o: Partial<RenderCharacter>): RenderCharacter =>
   ({ id: 0, team: 0, sprite: '', dir: 0, flags: EntityFlag.alive, x: 100, y: 50, px: 80, py: 50, w: 80, h: 80, hp: 1, maxHp: 1, restCap: 1, element: 'void', ...o });
@@ -21,5 +22,18 @@ describe('hitboxRects', () => {
       { kind: 'hit', team: 1, x: 10, y: 20, w: 30, h: 12 },
       { kind: 'hit', team: 1, x: 10, y: 20, w: 30, h: 12 },
     ]);
+  });
+});
+
+describe('mountHitboxOverlay lifecycle', () => {
+  const stub = (add: unknown, status: number): Phaser.Scene =>
+    ({ add, sys: { settings: { status } }, events: { on: () => { throw new Error('listened'); }, once: () => { throw new Error('listened'); } } }) as unknown as Phaser.Scene;
+
+  it('does nothing on a destroyed scene (add is null)', () => {
+    expect(() => { mountHitboxOverlay(stub(null, 9), view([]), () => 0, () => true); }).not.toThrow();
+  });
+  it('does nothing on a shut-down scene', () => {
+    const add = { graphics: () => { throw new Error('graphics'); } };
+    expect(() => { mountHitboxOverlay(stub(add, 8), view([]), () => 0, () => true); }).not.toThrow();
   });
 });
