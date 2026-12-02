@@ -30,11 +30,21 @@ describe('every exit of the nightly fix loop leaves a status', () => {
     const t = new Date(2026, 10, 20, 6, 0, 0).toISOString();
     mkdirSync(join(dir, 'gate'), { recursive: true });
     writeFileSync(join(dir, 'gate', 'nightly-status.json'), JSON.stringify(notRunStatus(SHA, t, t, null, 'x')));
-    expect(ensureFixStatus(d, '2000-01-01T00:00:00.000Z', 'boom')).toBe(true);
+    expect(ensureFixStatus(d, '2000-01-01T00:00:00.000Z', 'boom')).toBe('written');
     expect(status().blockers).toEqual(['boom']);
     expect(status().state).toBe('needs-human');
-    expect(ensureFixStatus(d, '2000-01-01T00:00:00.000Z', 'again')).toBe(false);
+    expect(ensureFixStatus(d, '2000-01-01T00:00:00.000Z', 'again')).toBe('present');
     expect(status().blockers).toEqual(['boom']);
+  });
+  it('a failed write prints a stderr line and returns failed, not present', () => {
+    mkdirSync(dir, { recursive: true });
+    const blocker = join(dir, 'not-a-dir');
+    writeFileSync(blocker, 'x');
+    const errs: string[] = [];
+    const d = { ...deps(), statusDir: join(blocker, 'gate'), err: (s: string) => void errs.push(s) };
+    expect(ensureFixStatus(d, '2000-01-01T00:00:00.000Z', 'boom')).toBe('failed');
+    expect(errs.join('')).toContain(join(blocker, 'gate'));
+    expect(errs.join('')).toMatch(/ENOTDIR|EEXIST/);
   });
   it('SIGTERM writes the fallback status', () => {
     writeRed();

@@ -55,8 +55,8 @@ export function fix(d: FixDeps, dry: boolean, opts: FixOpts = {}): number {
   try {
     const rc = fixInner(d, false, opts, results, life);
     // Every return of the loop leaves a status; this catches an early return that forgot to write one.
-    ensureFixStatus(d, since, `fix loop returned ${String(rc)} without recording a status`);
-    return rc;
+    const ensured = ensureFixStatus(d, since, `fix loop returned ${String(rc)} without recording a status`);
+    return ensured === 'failed' && rc === 0 ? 1 : rc; // a lost fallback status is a failure, never a green exit
   } catch (e) {
     life.threw = true;
     const st = readStatus(d.statusDir);
