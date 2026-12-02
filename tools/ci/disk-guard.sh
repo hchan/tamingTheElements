@@ -50,9 +50,15 @@ trend_line() { printf '%s free=%sG used=%s%% worktrees_removed=%s\n' "$1" "$2" "
 if [ "$MODE" = line ]; then trend_line "${NOW_ISO:-}" "${FREE_GB:-}" "${USED_PCT:-}" "${REMOVED:-0}"; exit 0; fi
 TREND_LOG=${DISK_GUARD_LOG:-$HOME/Library/Logs/dev.tte.disk-guard.log}
 removed=0
+trend_warned=0
+trend_append() {  # trend_append <line>: append to the trend log; a failed write warns once per run on stderr, never changes the exit code
+  printf '%s\n' "$1" >> "$TREND_LOG" 2>/dev/null && return 0
+  [ "$trend_warned" = 1 ] || { trend_warned=1; echo "disk-guard: trend log not written: $TREND_LOG" >&2; }
+  return 0
+}
 log_trend() {  # append this run's line; never let logging fail the guard
   mkdir -p "$(dirname "$TREND_LOG")" 2>/dev/null
-  trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed" >> "$TREND_LOG" 2>/dev/null || true
+  trend_append "$(trend_line "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(free_gb)" "$(used_pct)" "$removed")"
 }
 LOCKD=$HOME/claudetmp/disk-guard.lock; have_lock=0
 FAILF=$HOME/claudetmp/disk-guard.failed.$$
@@ -69,7 +75,7 @@ run_body() {  # run_body <fn>: run a tier body with the time limit; a stalled on
     if [ "$t" -ge "$TIER_SEC" ]; then
       pkill -P "$pid" 2>/dev/null; kill "$pid" 2>/dev/null
       echo "tier $tier_n stalled (over ${TIER_SEC}s), moving on"
-      printf '%s tier=%s stalled=%ss\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC" >> "$TREND_LOG" 2>/dev/null || true
+      trend_append "$(printf '%s tier=%s stalled=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$TIER_SEC")"
       break
     fi
     sleep 1; t=$((t+1))
@@ -93,7 +99,7 @@ tier_done() {  # log this tier's elapsed seconds (stdout + trend log) and re-rea
   local e=$((SECONDS - tier_t0))
   echo "tier $tier_n took ${e}s"
   mkdir -p "$(dirname "$TREND_LOG")" 2>/dev/null
-  printf '%s tier=%s elapsed=%ss\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$e" >> "$TREND_LOG" 2>/dev/null || true
+  trend_append "$(printf '%s tier=%s elapsed=%ss' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$tier_n" "$e")"
   tier_n=""; [ "$MODE" = go ] && avail=$(free_gb)
   return 0
 }
