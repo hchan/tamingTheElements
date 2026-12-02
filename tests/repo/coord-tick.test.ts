@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { STEPS, tick, type Runner } from '../../tools/ci/coord-tick';
+import { STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const read = (p: string): string => readFileSync(ROOT + p, 'utf8');
@@ -71,5 +71,22 @@ describe('coord:tick slo step', () => {
     const lines = tick(deps({ [`${STEPS.slo} 0`]: [31, 'SLO BREACH gate x2: no verdict in 2 slots; next: pnpm pc:gate tick\nSLO WARN merge x1 (acked): old; next: none'] }));
     expect(lines[1]).toContain('SLO BREACH 1');
     expect(lines.filter((l) => l.startsWith('ACTION SLO BREACH gate'))).toHaveLength(1);
+  });
+});
+
+describe('coord:tick starved pool', () => {
+  const cand = (n: number): string => Array.from({ length: n }, (_, i) => `candidate idea-${String(i)} [small]`).join('\n');
+  it('flags 1 candidate and none', () => {
+    expect(starvedLine(cand(1))).toMatch(/^pool STARVED: 1 candidates; run rule 8/);
+    expect(starvedLine('none')).toMatch(/^pool STARVED: 0 candidates/);
+    expect(tick(deps({ [STEPS.next]: [0, cand(1)] }))).toContain(starvedLine(cand(1)));
+  });
+  it('is silent with 5 candidates', () => {
+    expect(starvedLine(cand(5))).toBeUndefined();
+    expect(tick(deps({ [STEPS.next]: [0, cand(5)] })).some((l) => l.startsWith('pool STARVED'))).toBe(false);
+  });
+  it('documents the exit code', () => {
+    expect(STARVED_EXIT).toBe(23);
+    expect(read('docs/OPTIMISTIC-CI.md')).toContain('exits 23');
   });
 });

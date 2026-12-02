@@ -38,7 +38,8 @@ Each stage below has a cadence from the table above and a miss count. `pnpm slo:
 | gate | Hourly, 07:00-22:30, only if main changed | pc-gate tick (launchd) submits gate:commit on main; a pass or red verdict finished inside the slot serves it | coordinator | warn | breach | escalate | `pnpm pc:gate status` |
 | nightly | 23:00 | nightly e2e submit + collect; must be collected by 07:00, and by day a pending job older than maxRunH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:status` |
 | push | 02:00 | nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed | coordinator | warn | breach | escalate | `pnpm nightly:diagnose` |
-| merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:show` |
+| merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:tick` | one-command tick summary; prints `pool STARVED: N candidates; run rule 8 ...` and exits 23 when `pool:check --next` shows 2 or fewer candidates (diagnose uses 20-22, slo 30-32) |
+| `pnpm coord:show` |
 | lanes | Hourly, 07:00-22:30, only if main changed | PC job-server lanes (status unknown until the lane snapshot exists) | coordinator | warn | breach | escalate | `pnpm pc:probe` |
 
 How to ack: after you act on a finding, run `pnpm slo:check --ack <stage> "<what you did>"`. The ack covers the current missed count only. A higher count un-acks it.
