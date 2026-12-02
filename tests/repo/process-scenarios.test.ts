@@ -117,7 +117,14 @@ describe('(c) first red freezes', () => {
   });
   it('isFrozen reads the status file freeze flag', () => {
     expect(isFrozen('/g', () => JSON.stringify({ freeze: { on: true } }))).toBe(true);
-    expect(isFrozen('/g', () => { throw new Error('nope'); })).toBe(false);
+    const err = (code: string) => () => { throw Object.assign(new Error(code), { code }); };
+    const warn = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(isFrozen('/g', err('ENOENT'))).toBe(false);
+      // Fail closed (commit 2c4b58d28): an unreadable status file counts as frozen.
+      expect(isFrozen('/g', err('EACCES'))).toBe(true);
+      expect(isFrozen('/g', err('EISDIR'))).toBe(true);
+    } finally { warn.mockRestore(); }
   });
   it('only --fix merges land under a freeze: a non-fix merge is refused with its own rc', () => {
     expect(freezeRefusal({ frozen: true, fix: false })).toContain('only --fix merges land');
