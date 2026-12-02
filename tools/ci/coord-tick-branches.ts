@@ -43,10 +43,10 @@ const run = (args: string[], cwd?: string): string => {
   return p.status === 0 ? p.stdout : '';
 };
 
-/** Reads worktree-agent-* worktrees from the porcelain worktree list. */
-export function collectAgentBranches(): AgentBranch[] {
+/** Reads worktree-agent-* worktrees from the porcelain worktree list (of the repo at cwd, default the process cwd). */
+export function collectAgentBranches(cwd?: string): AgentBranch[] {
   const rows: AgentBranch[] = [];
-  for (const block of run(['worktree', 'list', '--porcelain']).split('\n\n')) {
+  for (const block of run(['worktree', 'list', '--porcelain'], cwd).split('\n\n')) {
     const path = /^worktree (.+)$/m.exec(block)?.[1];
     const branch = /^branch refs\/heads\/(worktree-agent-.+)$/m.exec(block)?.[1];
     if (!path || !branch) continue;
@@ -55,7 +55,7 @@ export function collectAgentBranches(): AgentBranch[] {
       branch,
       worktreeExists,
       clean: worktreeExists && run(['status', '--porcelain'], path).trim() === '',
-      ahead: Number(run(['rev-list', '--count', `main..${branch}`]).trim()) || 0,
+      ahead: Number(run(['rev-list', '--count', `main..${branch}`], cwd).trim()) || 0,
       hasResult: worktreeExists && existsSync(`${path}/.scratch/builder-result.txt`),
     });
   }
