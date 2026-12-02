@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRouted } from '../../tools/ci/e2e-route';
 import type { Remote } from '../../tools/ci/pc-remote';
-import { FAKE, fakeIo, makeDeps, okBody, P, sink, UP } from './e2e-route-testkit';
+import { FAKE, fakeIo, makeDeps, okNoShaBody, P, sink, UP } from './e2e-route-testkit';
 
 // idea remote-e2e-tests-worktree-head: a green PC run of another sha than the worktree HEAD must not exit 0.
 describe('router exits 99 when the PC job tested another sha than HEAD', () => {
@@ -12,7 +12,7 @@ describe('router exits 99 when the PC job tested another sha than HEAD', () => {
   let remote: Remote;
   let saved: NodeJS.ProcessEnv;
   const head = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  const body = (sha: string): string => `${okBody}\necho '{"sha":"${sha}"}' > out/meta.json`;
+  const body = (sha: string): string => `${okNoShaBody}\necho '{"sha":"${sha}"}' > out/meta.json`;
   const run = async (planSha: string, ranSha: string): Promise<{ code: number; err: string }> => {
     const err = sink();
     const d = { ...makeDeps(remote, body(ranSha), sink(), err), plan: () => ({ sha: planSha, bytes: 0 }), treeOf: () => 'other-tree' };

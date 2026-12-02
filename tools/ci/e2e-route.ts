@@ -13,7 +13,7 @@
  * --workers N --pc-lane <short|full> --pc-include <p> --pc-fetch <p> --pc-detach --pc-attach <id> --pc-cancel <id> --pc-jobs
  * --pc-status --pc-fallback <p> --pc-only. PC only is the default (owner 2026-12-01; `--pc-only` or TTE_E2E_PC_ONLY=1 say it explicitly; only TTE_ALLOW_MAC_E2E=1 lifts it): never falls back to the Mac (a down PC exits 94 at once unless TTE_PC_WAIT_SEC is set, and a stop while down gives 94, not 130; busy 95, frames 96, setup 97 pass through); TTE_ALLOW_MAC_E2E stays separate and never lifts it.
  * Exit codes: Playwright's 0/1, 2 usage, 3 upload, 89 no runner (PC unavailable and the Mac too loaded), 92 bundle, 93 job lost,
- * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 99 a green PC run tested another sha than the worktree HEAD (not proof), 124 hard timeout, 255 ssh given up. Last line on stderr (remote
+ * 94 PC unreachable, 95 PC busy, 96 frames, 97 PC needs setup, 99 a green PC run tested another sha than the worktree HEAD, or recorded no sha at all (not proof), 124 hard timeout, 255 ssh given up. Last line on stderr (remote
  * configured): `e2e ran on: PC (job <id>, <lane> lane, sha <7>, <local ISO time>) -> exit N` or `e2e ran on: Mac (fallback: <reason>, sha <7>, <time>) -> exit N`;
  * a WARN line precedes it when the tested sha is not the worktree HEAD (unless the tree is the same).
  * Exit 89 is retried by e2e-retry.ts (TTE_E2E_RETRY_89, default 3 extra attempts, TTE_E2E_RETRY_89_WAIT_SEC 120); never switches machine.
@@ -128,6 +128,9 @@ function warnHead(d: Deps, cwd: string, ran: string | undefined): boolean {
 /** A green PC run that tested another sha than the worktree HEAD is exit 99 (RUN_SHA_MISMATCH), never a pass (idea remote-e2e-tests-worktree-head). Non-zero codes stay. */
 const shaGate = (code: number, bad: boolean | undefined): number => (code === 0 && bad ? RUN_SHA_MISMATCH : code);
 
+/** A PC job that finished green without recording any sha is not proof either (idea e2e-route-unknown-sha-is-red): pc-job.ts records a sha or a reason on every path, so green with none means an old job script or a lost status.json. */
+const unknownSha = (note: Note, code: number): boolean => code === 0 && !!note.id && note.noSha === true;
+
 /** Everything the decide loop touches outside the PC transport; tests replace it. */
 export interface Io {
   /** `fresh` skips the cache. */
@@ -185,7 +188,7 @@ async function routeQueued(p: Parsed, env: Env, cwd: string, d: Deps, signal?: A
   }
   if (info && note.shaMismatch) info.shaMismatch = note.shaMismatch;
   if (note.id && info) {
-    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch;
+    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, code);
     code = shaGate(code, info.badSha);
   }
   d.err.write(`e2e ran on: ${note.id ? `PC (queue job ${note.id}, ${lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}` :'nowhere (queue job not submitted)'} -> exit ${String(code)}\n`);
@@ -303,7 +306,7 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
     info.machine = 'pc';
     info.shaMismatch = note.shaMismatch;
     if (note.id) lastId = note.id;
-    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch;
+    info.badSha = warnHead(d, cwd, note.ran) || !!note.shaMismatch || unknownSha(note, x);
     ranOn = `PC (job ${lastId ?? '?'}, ${note.lane ?? step.lane} lane, ${ranOnTail(note.ran, new Date(), note.shaReason)})${note.shaMismatch ? ` [sha mismatch: ${note.shaMismatch}]` : ''}`;
     io.noteExit(x);
     code = x;
