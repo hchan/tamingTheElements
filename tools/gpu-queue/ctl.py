@@ -444,7 +444,8 @@ def peak_summary(metas, last=20):
 
 
 def cmd_ram_summary(args):
-    emit({"last": args.last, "lanes": peak_summary(all_meta(), args.last)})
+    lanes = peak_summary(all_meta(), args.last)
+    emit({"last": args.last, "lanes": lanes, **({} if lanes else {"note": "no samples"})})
     return 0
 
 
