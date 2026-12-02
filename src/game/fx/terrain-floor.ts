@@ -114,6 +114,7 @@ const tune = (): TerrainTune | undefined => ((import.meta.env.DEV || import.meta
 
 /** `base` is Vite's BASE_URL; `seed` the match seed. */
 export function mountTileFloor(scene: Phaser.Scene, base: string, seed: number, depth: number): TileFloor {
+  (window as unknown as Record<string, unknown>)['__DBGSCENE'] = scene;
   let layer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
   let map: Phaser.Tilemaps.Tilemap | undefined;
   let borderLayer: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer | undefined;
