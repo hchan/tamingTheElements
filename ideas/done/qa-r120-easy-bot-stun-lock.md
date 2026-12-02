@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 source: qa-r120-findings
 ---
@@ -26,3 +26,16 @@ against the scripted AI at level L; every ordered pairing, 4 seeds, 528 matches 
 - Easy's gap to Normal is large (42 % vs 3 % bot wins). If the owner wants Easy to punish passive play less or more, tune Normal, not Easy.
 - Recommendation: close as "not reproduced at v122" unless a per-pairing run (Fiara vs Rokcore, Treenoc) shows a lock; the control-budget slice
   (Snag after stun, see control-streak-8s-investigation) also caps Normal's longest streaks.
+
+## Findings (2026-12-01, measurement, SIM_VERSION 124)
+
+Probe: `tsx tools/sim/naive-bot-probe.mts <naive> <ai> <aiLevel> 32` (new, tools/sim only; `tools/sim/naive-bot.ts` = walk toward the foe on x then y, hold primary, never guard or dash). Arcade, level-1 heroes, 32 seeds per row, sides alternate by seed, one sim match per seed (stalemate break at 1500 ticks without hp change, cap 18000). "Control" = the naive fighter root or hit-stun; wall ticks include hit-stop, game ticks do not (50 Hz). All numbers are measurements, not estimates.
+
+| Pairing | AI level | naive wins | mean hp dealt | mean hp taken | longest control run (wall / game ticks) | mean match ticks |
+|---|---|---|---|---|---|---|
+| Fiara vs Rokcore | Easy (1) | 0/32 | 8.7 | 605.0 | 21 / 15 | 7159 (143 s) |
+| Fiara vs Rokcore | Normal (3) | 0/32 | 0.0 | 605.0 | 102 / 56 | 2237 (45 s) |
+| Treenoc vs Rokcore | Easy (1) | 0/32 | 308.7 | 621.0 | 41 / 35 | 7600 (152 s) |
+| Treenoc vs Rokcore | Normal (3) | 0/32 | 21.3 | 621.0 | 80 / 42 | 2181 (44 s) |
+
+Verdict: the stun lock is **not reproduced**. The longest control run in any of 128 matches is 102 wall ticks (about 2 s) at Normal and 41 at Easy; nothing resembles a wall juggle of many seconds. The naive bot does lose every match and Fiara deals almost no damage, but Easy kills about 3x slower than Normal (143 s vs 45 s), so Easy is the gentler level; the loss comes from passive play (a ranged hero that walks in and holds primary), not from a lock. A passive player losing to the AI is expected, as the idea itself notes. Closing; the QA observation likely came from the older sim (before the stun cap and immunity window) or from the harness bot's input pattern. No data change proposed.
