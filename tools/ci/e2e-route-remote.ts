@@ -160,10 +160,13 @@ function gitTreeOf(sha: string, cwd: string): string | undefined {
   }
 }
 
-function report(id: string, sha: string, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env, note: Note): void {
+function report(id: string, sha: string | undefined, lane: LaneName, workers: number, st: JobStatus, dir: string, d: Deps, env: Env, note: Note): void {
   const jsonPath = join(dir, 'results.json');
   const w = (s: string): unknown => d.out.write(redact(s));
   const ran = ranShaOf(dir);
+  // Attach without a submit record: the requested sha is unknown, so nothing can mismatch; a job with no sha still reports noSha (exit 99).
+  const req = sha ?? ran ?? 'unknown';
+  sha = req;
   note.ran = ran;
   const reason = ran ? undefined : shaReasonOf(dir);
   note.shaReason = reason;
@@ -287,7 +290,7 @@ export async function runRemote(p: Parsed, env: Env, cwd: string, d: Deps, signa
   return await followAndReport(d, id, source.sha, lane, workers, dir, env, signal, sub.detached, note);
 }
 
-async function followAndReport(d: Deps, id: string, sha: string, lane: LaneName, workers: number, dir: string, env: Env, signal: AbortSignal | undefined, detached?: boolean, note: Note = {}): Promise<number> {
+async function followAndReport(d: Deps, id: string, sha: string | undefined, lane: LaneName, workers: number, dir: string, env: Env, signal: AbortSignal | undefined, detached?: boolean, note: Note = {}): Promise<number> {
   const out = { write: (c: Buffer | string): unknown => d.out.write(redact(c.toString())) };
   const err = { write: (c: Buffer | string): unknown => d.err.write(redact(c.toString())) };
   const st = await pc.follow(d.remote, id, out, { err, ...(detached === undefined ? {} : { detached }), ...(signal ? { signal } : {}), ...d.follow });
@@ -411,7 +414,7 @@ async function waitTurn(d: Deps, ahead: (rawId: string) => Promise<number>, rawI
 }
 
 /** Wait for a raw job, fetch its out/ and print the report. An abort cancels the job once and gives 130. */
-async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, sha: string, lane: LaneName, workers: number, dir: string, env: Env, note: Note, signal?: AbortSignal): Promise<number> {
+async function followQueued(d: Deps, q: QueueClient, rawId: string, id: string, sha: string | undefined, lane: LaneName, workers: number, dir: string, env: Env, note: Note, signal?: AbortSignal): Promise<number> {
   let code: number;
   try {
     const wait = q.waitRaw(rawId);
@@ -454,6 +457,16 @@ async function cancelQueued(d: Deps, q: QueueClient, rawId: string): Promise<num
   return 130;
 }
 
+/** The sha this job was submitted for (local submit record meta.json written by buildJobDir); undefined when this clone has no record. */
+function submittedShaOf(dir: string): string | undefined {
+  try {
+    const s = (JSON.parse(readFileSync(join(dir, 'job', 'meta.json'), 'utf8')) as { sha?: unknown }).sha;
+    return typeof s === 'string' && /^[0-9a-f]{7,40}$/.test(s) ? s : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Router entry; returns the exit code. */
 export async function runPc(p: Parsed, env: Env, cwd: string, d: Deps, signal?: AbortSignal, o: RemoteOpts = {}): Promise<number> {
   if (p.status) d.out.write(redact(`${await pc.status(d.remote)}`));
@@ -468,11 +481,11 @@ export async function runPc(p: Parsed, env: Env, cwd: string, d: Deps, signal?: 
     if (!d.queue) throw new UsageError('queue client missing');
     const id = p.attach.slice(4);
     const lane = (/^\d{8}-\d{6}-(short|full|unit)-/.exec(id)?.[1] ?? 'full') as LaneName;
-    return await followQueued(d, d.queue, p.attach, id, '0000000', lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, o.note ?? {}, signal);
+    return await followQueued(d, d.queue, p.attach, id, submittedShaOf(resolve(cwd, '.scratch', 'remote-e2e', id)), lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, o.note ?? {}, signal);
   } else if (p.attach) {
     const id = p.attach;
     const lane = (/^\d{8}-\d{6}-(short|full|unit)-/.exec(id)?.[1] ?? 'full') as LaneName;
-    return await followAndReport(d, id, '0000000', lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, signal, undefined, o.note);
+    return await followAndReport(d, id, submittedShaOf(resolve(cwd, '.scratch', 'remote-e2e', id)), lane, LANES[lane].workers, resolve(cwd, '.scratch', 'remote-e2e', id), env, signal, undefined, o.note);
   } else return await runRemote(p, env, cwd, d, signal, o);
   return 0;
 }
