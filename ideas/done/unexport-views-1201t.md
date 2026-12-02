@@ -7,14 +7,14 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+Exports in src/game/views/projectile-view.ts, tag-entry.ts and void-stage.ts were not imported by any other file, which widens the public surface of src/game/views for nothing.
 
 ## Proposed fix
 
-TODO
+Drop the `export` keyword from the unused names in src/game/views/projectile-view.ts, tag-entry.ts and void-stage.ts.
 
 ## Test
 
-TODO
+No test added; typecheck, lint and the existing tests cover the change.
 
 Done: dropped `export` on the nine names (all only used in their own files); tsc -b clean.

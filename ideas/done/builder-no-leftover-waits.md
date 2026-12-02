@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+Builder agents could end their turn with background waits still running, and each leftover wait notified the coordinator again after the report.
 
 ## Proposed fix
 
-TODO
+Added a rule to .claude/agents/wp-implementer.md: run checks in the foreground or use one wait in the same turn, and end with no background tasks.
 
 ## Test
 
-TODO
+tests/repo/builder-no-leftover-waits.test.ts pins the rule in the agent file.

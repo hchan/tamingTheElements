@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+The smoke SwiftShader test skipped instead of failing when it could not run, which (inferred) hid a broken browser setup.
 
 ## Proposed fix
 
-TODO
+tests/e2e/smoke.spec.ts: the SwiftShader test now fails instead of skipping.
 
 ## Test
 
-TODO
+The change is in tests/e2e/smoke.spec.ts itself; no separate test added.

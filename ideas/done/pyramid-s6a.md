@@ -7,12 +7,12 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+Two a-m e2e tests (cinematic Enter and grouped-bar 800x450) asserted things that unit tests can cover.
 
 ## Proposed fix
 
-TODO
+Moved those assertions out of tests/e2e/cinematic-keys.spec.ts and tests/e2e/action-bar-groups.spec.ts into unit tests (the unit test file names are not recorded here).
 
 ## Test
 
-TODO
+The slimmed e2e specs tests/e2e/cinematic-keys.spec.ts and action-bar-groups.spec.ts.
