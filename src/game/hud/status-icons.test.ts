@@ -4,7 +4,7 @@ import { FRIENDLY_COLOR, HC_FRIENDLY_COLOR, HC_HOSTILE_COLOR, HOSTILE_COLOR } fr
 import { mainBar, sideOffset } from './bars';
 import { hudFrame } from './arcade-hud';
 import { SNAG_IMMUNE_TICKS, SNAG_ROOT_TICKS, TRAP_PUDDLE_LINGER_TICKS } from '@core/index';
-import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, secsLeft, weatherEffect } from './status-icons';
+import { CC_ICONS, CHIP_FILL_ALPHA, CHIP_GAP, CHIP_MAX, CHIP_W, CHIP_Y, PORTRAIT_CHIP_MAX, chipText, ccDrRaws, collectStatusChips, fitChipFont, secsLeft, weatherEffect } from './status-icons';
 
 interface Opts {
   tick?: number;
@@ -291,5 +291,20 @@ describe('diminishing-returns chips (cc-dr-view-indicator)', () => {
   it('leaves the output unchanged without dr', () => {
     const o = { statuses: [{ id: StatusId.adrenaline }] };
     expect(collectStatusChips(viewWith(o), 0, 1, 'fire', 0, false, undefined, 0, undefined)).toEqual(chips(o));
+  });
+});
+
+describe('fitChipFont', () => {
+  it('shrinks a label wider than the chip so it measures within CHIP_W, keeps a fitting one', () => {
+    const perChar = 0.6; // estimated width = chars * px * perChar
+    const px = 16;
+    const text = '▲ DAZE IMMUNE 3s';
+    const width = text.length * px * perChar;
+    expect(width).toBeGreaterThan(CHIP_W - 4);
+    const fit = fitChipFont(px, width, CHIP_W - 4);
+    expect(fit).toBeLessThan(px);
+    expect(text.length * fit * perChar).toBeLessThanOrEqual(CHIP_W - 4);
+    expect(fitChipFont(px, 40, CHIP_W - 4)).toBe(px);
+    expect(fitChipFont(px, 4000, CHIP_W - 4)).toBe(8);
   });
 });

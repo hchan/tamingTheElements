@@ -214,7 +214,7 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
       await page.evaluate('window.__TTE__.arena.step(1)');
       if ((await page.evaluate<boolean>(`window.__TTE__.arena.ccFx().then((p) => p.heroes.some((h) => h.id === ${String(foeId)} && h.kind === 'dazed'))`))) return;
     }
-    throw new Error('the Tornado never dazed the foe');
+    throw new Error(`the Tornado never dazed the foe: ${JSON.stringify(await page.evaluate('window.__TTE__.arena.characters()'))}`);
   };
   const inRow = (c: { box: Rect; rect: Rect | undefined }): void => {
     expect(c.rect, 'the chip text sits in a published chip rect').toBeDefined();
@@ -236,6 +236,8 @@ test('fixed-tick shots of the daze HALF then IMMUNE chips and the new-round clea
   // Step until the foe no longer reads dazed (bounded), so the second cast starts a new daze rather than returning on the first.
   for (let i = 0; i < 200 && (await foeDazed()); i++) await page.evaluate('window.__TTE__.arena.step(1)');
   expect(await foeDazed(), 'the first daze wore off').toBe(false);
+  // The first Tornado and the foe's own moves may have shifted both fighters: put them back in range, facing each other, before the second cast.
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [m, f] = a.characters(); a.place(m.id, 300, 360, 0); a.place(f.id, 520, 360, 4); })()`);
   await cast();
   await page.evaluate('window.__TTE__.arena.step(2)');
   const immune = await chips();
