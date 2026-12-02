@@ -16,7 +16,8 @@ test('Versus picker: Locked and Done tile badges do not cover the tile name (128
   // Done: the real path (click the hero, open "Learn this hero").
   const done = tiles.filter({ hasText: 'Fiara' });
   await done.click();
-  await page.locator('details.heroLesson summary').first().click();
+  // Opening the block fires the real `toggle` handler that marks the lesson done (set `open` directly: the summary sits below the fold).
+  await page.locator('details.heroLesson').first().evaluate((d) => { (d as HTMLDetailsElement).open = true; });
   await expect(done.locator('.heroTileDone')).toBeVisible();
   // Locked: force the state on another tile in the same row so both badges are in one frame.
   const locked = tiles.filter({ hasText: 'Treenoc' });
