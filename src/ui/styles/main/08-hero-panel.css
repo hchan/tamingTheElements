@@ -334,7 +334,7 @@
   position: absolute;
   /* Centred over the lower face, clear of the weapon icon and the pick flags in the top corners and of the name below. */
   left: 50%;
-  top: 20px;
+  top: 21px;
   line-height: 1.1;
   transform: translateX(-50%);
   white-space: nowrap;
