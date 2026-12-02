@@ -46,8 +46,9 @@ export function localStamp(d: Date): string {
   return `${String(d.getFullYear())}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}${off < 0 ? '-' : '+'}${p(Math.trunc(Math.abs(off) / 60))}:${p(Math.abs(off) % 60)}`;
 }
 
-/** The `sha X, <time>` tail of the `e2e ran on:` parentheses; `sha unknown` when the job recorded none. */
-export const ranOnTail = (sha: string | undefined, now: Date = new Date(), reason?: string): string => `sha ${sha ? sha.slice(0, 7) : `unknown${reason ? ` (${reason})` : ''}`}, ${localStamp(now)}`;
+/** The `sha X, <time>` tail of the `e2e ran on:` parentheses; `sha unknown` when the job recorded none. `snapshotOf` (the worktree HEAD, passed only when the run was a same-tree snapshot commit with another sha) adds `= snapshot of HEAD <7>`. */
+export const ranOnTail = (sha: string | undefined, now: Date = new Date(), reason?: string, snapshotOf?: string): string =>
+  `sha ${sha ? sha.slice(0, 7) : `unknown${reason ? ` (${reason})` : ''}`}${sha && snapshotOf ? ` = snapshot of HEAD ${snapshotOf.slice(0, 7)}` : ''}, ${localStamp(now)}`;
 
 /** WARN text when the tested sha is not the worktree HEAD (and not the same tree); undefined when they agree or either is unknown. */
 export function headWarn(ran: string | undefined, head: string | undefined, sameTree = false): string | undefined {
