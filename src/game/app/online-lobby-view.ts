@@ -68,10 +68,13 @@ export function createLobbyView(h: LobbyHandlers): LobbyView {
   cancelBtn.type = 'button';
   cancelBtn.id = 'lobbyCancel';
   cancelBtn.addEventListener('click', h.cancel);
-  root.append(heading, note, list, mine, hostBtn, cancelBtn);
-  // Tab wraps inside the panel: last stop to first, Shift+Tab first stop to last.
+  root.append(heading, note, mine, hostBtn, cancelBtn, list);
+  // Focus order: Host / Cancel first, then the Join rows. Tab wraps inside the panel only when it stands alone (the demo); embedded
+  // in the Online screen, the screen wraps around all its stops, Back included, so the panel must not wrap early and skip Back.
   root.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab') return;
+    const outside = [...(root.parentElement?.querySelectorAll<HTMLButtonElement>('button') ?? [])].some((b) => !root.contains(b));
+    if (outside) return;
     const stops = [...root.querySelectorAll<HTMLButtonElement>('button')].filter((b) => !b.hidden && !b.disabled);
     const first = stops[0];
     const last = stops[stops.length - 1];

@@ -47,3 +47,7 @@ Done: the row being joined gets class `onlineLobbyJoining` and the list `aria-bu
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: share-code and remaining blocked polish items, plus the owed router run (PC unreachable, exit 94).
+
+## Progress (2026-12-01, branch worktree-agent-a629137cf1ff8b5f4, focus-order slice)
+
+Done: DOM order in online-lobby-view.ts is now heading, note, chip, Host / Cancel, then the Join list, so Tab runs Host/Cancel, rows, then the screen's Back. The panel's own Tab wrap now stands down when the panel sits beside other buttons (the Online screen's installTabWrap wraps over everything, Back included; the old panel wrap sent Tab from the last panel stop back to the first and skipped Back). Standalone (the demo) it still wraps. dom tests pin order, the wrap both ways, and the embedded Host, rows, Back order. Screenshot not retaken (PC route not tried: dom-level check only). Still open: private-game share code. Idea stays in brainstorm.
