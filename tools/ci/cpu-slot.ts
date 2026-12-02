@@ -73,6 +73,14 @@ export function decideWait(load1: number, cap: number, waitedMs: number, loadWai
 /** Printed when the automatic fallback passed in place of the full gate. */
 export const FALLBACK_PASS_LINE = 'NOT a full gate:commit: cpu-fallback pass only (manual fallback, targeted checks)';
 
+/** Exit when `--pc-only` was requested but the cpu-slot wait timed out (the PC never ran the checks); same code as the router's PC-down 94. */
+export const EXIT_PC_ONLY_NOT_RUN = 94;
+
+/** Pure: the RED line when a `--pc-only` command would otherwise be replaced by the Mac cpu-fallback; null when the fallback is fine. */
+export function pcOnlyFallbackRed(cmd: readonly string[]): string | null {
+  return cmd.includes('--pc-only') ? 'RED check: pc-only requested but ran cpu-fallback: waited too long for a CPU slot, the PC never ran the checks (exit 94, not a pass)' : null;
+}
+
 export const MANUAL_FALLBACK = [
   'cpu-slot: manual fallback (state it in your report): run by hand, one after another,',
   '  corepack pnpm exec eslint <changed files>',
@@ -266,6 +274,8 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
     process.stderr.write('cpu-slot: waited long enough for a CPU slot; running the manual fallback now (state it in your report)\n' + MANUAL_FALLBACK + '\n');
     const fb = env['TTE_CPU_FALLBACK_CMD'];
     if (fb === '') return EXIT_CPU_SLOT_TIMEOUT; // tests only: no fallback
+    const red = pcOnlyFallbackRed(cmd);
+    if (red) { process.stdout.write(red + '\n'); return EXIT_PC_ONLY_NOT_RUN; }
     const code = await run(fb ? fb.split(' ') : ['corepack', 'pnpm', 'exec', 'tsx', 'tools/ci/cpu-fallback.ts'], { ...env, TTE_CPU_SLOT_HELD: '1', TTE_CPU_FALLBACK_AUTO: '1' });
     if (!fb && currentPlatform() === 'darwin') (await import('./pc-run-ledger')).recordMacRun(process.cwd(), { kind: 'gate-fast', verdict: 'not-run', code, stage: 'cpu-fallback' });
     // Exit 0 only when the fallback passed, and always say it was the fallback, never the full gate.
