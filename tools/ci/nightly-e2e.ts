@@ -306,7 +306,7 @@ export function collect(d: Deps): number {
   writeStatus(d.statusDir, next);
   if (next.state !== 'pending') {
     const knownRed = next.state === 'red' && next.failed.length > 0 && next.unrecorded.length === 0;
-    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: 'full', ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
+    recordEvidence(d.statusDir, { sha: next.sha, check: 'e2e-full', verdict: next.state === 'pass' ? 'ok' : next.state === 'red' ? 'red' : 'not-run', coverage: tierOf(next), ranOn: next.ranOn !== '' ? next.ranOn : 'pc', at: next.finishedAt, logRef: 'nightly-results.json', ...(knownRed ? { knownRed: true } : {}) }, () => treeOf(d, next.sha));
   }
   e2eEnd(d.statusDir, next);
   if (next.state !== 'pending') {
@@ -316,7 +316,7 @@ export function collect(d: Deps): number {
   if (next.state === 'pass') {
     // A full green run makes known-red entries closable. The tracked file is NOT edited here (a dirty main checkout can block the push): the proposal goes to the status dir. Never breaks collect, no effect on red.
     try {
-      const closed = proposeClose(d.repo, d.statusDir, { sha: next.sha, finishedAt: next.finishedAt }, gitIsAfter(d.repo));
+      const closed = proposeClose(d.repo, d.statusDir, { sha: next.sha, finishedAt: next.finishedAt }, gitIsAfter(d.repo), tierSpecs(tierOf(next)));
       if (closed.length > 0) d.out(`known-red: ${String(closed.length)} entries closable after the green run; in a worktree run 'tsx tools/ci/known-red.ts close' and commit\n`);
     } catch { /* no known-red file or unreadable: nothing to close */ }
   }

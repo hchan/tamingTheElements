@@ -2,7 +2,8 @@
 import { E2E_EXITS } from './e2e-result';
 
 export type Verdict = 'ok' | 'red' | 'infra-lost' | 'not-run' | 'usage';
-export type Coverage = 'full' | 'partial';
+/** `important` / `rest` are the nightly e2e tiers (tools/ci/e2e-nightly-set.ts); only `full` and (for e2e-full push proof) `important` count. */
+export type Coverage = 'full' | 'partial' | 'important' | 'rest';
 
 export interface Result {
   verdict: Verdict;

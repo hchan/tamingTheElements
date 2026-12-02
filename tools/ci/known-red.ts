@@ -94,8 +94,11 @@ export function applyClose(root: string, passes: readonly PassRecord[], isAfter:
  * Nightly collect on a green run: never touches the tracked file (a dirty main checkout can block the 02:00 push or a merge).
  * Records the closable entries in `<statusDir>/known-red-closable.json` (untracked) and returns them; a worktree then runs `known-red.ts close`.
  */
-export function proposeClose(root: string, statusDir: string, pass: PassRecord, isAfter: (a: string, b: string) => boolean): KnownRedEntry[] {
-  const closed = applyClose(root, [pass], isAfter, false);
+export function proposeClose(root: string, statusDir: string, pass: PassRecord, isAfter: (a: string, b: string) => boolean, tierFiles?: readonly string[]): KnownRedEntry[] {
+  // A tiered green (nightly important/rest) only proves the specs it ran: close only entries whose spec file was in the tier's list.
+  const base = (f: string): string => f.replace(/^.*\//, '');
+  const ran = tierFiles === undefined ? undefined : new Set(tierFiles.map(base));
+  const closed = applyClose(root, [pass], isAfter, false).filter((e) => ran === undefined || ran.has(base(e.file)));
   if (closed.length > 0) writeFileSync(join(statusDir, 'known-red-closable.json'), JSON.stringify({ pass, closable: closed.map((e) => ({ file: e.file, titleIncludes: e.titleIncludes })) }, null, 2) + '\n');
   return closed;
 }
