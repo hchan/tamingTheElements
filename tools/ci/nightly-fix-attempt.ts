@@ -328,7 +328,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         blockers.push(`the collateral full run did not finish (${fr.why}); nothing pushed`);
         break;
       }
-      const incomplete = fullRunIncomplete(fr.json, fr.results, json);
+      const incomplete = fullRunIncomplete(fr.json, fr.results, json, fullSuite ? undefined : confirmSpecs);
       if (incomplete) {
         blockers.push(`the collateral full run is incomplete (${incomplete}); not verified, nothing pushed, the fixes stay on a local branch`);
         forced = 'needs-human';

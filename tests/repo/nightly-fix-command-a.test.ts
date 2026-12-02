@@ -150,7 +150,7 @@ describe('nightly-fix command (fake runner)', () => {
     expect(status().blockers.join(' ')).toContain('did not finish');
   });
   it.each([
-    ['fewer specs than the pre-fix nightly', { preSpecs: 3 }, 'specs ran'],
+    ['fewer specs than the pre-fix nightly', { preSpecs: 3, env: { TTE_NIGHTLY_FIX_FULL: '1' } }, 'specs ran'], // whole-suite count; the important-set count is in nightly-fix-full-run-incomplete.test.ts
     ['an interrupted run', { fullStats: { interrupted: 1 } }, 'interrupted'],
     ['a surge of skipped tests', { fullStats: { skipped: 40 } }, 'skipped'],
   ])('an incomplete full run (%s) is not verified: no push, needs-human, branch kept', (_n, sc, why) => {
