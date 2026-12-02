@@ -251,6 +251,7 @@ export function tourPickView(o: TourPickOptions): HTMLElement {
   page.id = 'tourPick';
   page.append(el('h1', 'heading', 'World Tour'));
   const intro = el('p', 'tourIntro', TOUR_INTRO);
+  intro.title = TOUR_INTRO; // the line is ellipsis-clipped on narrow menus (tour-pick.css); hover shows it whole
   const races = [{ value: '', label: 'Empty' }, ...o.races.map((r) => ({ value: r, label: raceLabel(r) }))];
   const form = el('form', 'settingsForm heroSelect');
   const hidden = el('fieldset', 'settingsGroup srOnly');
