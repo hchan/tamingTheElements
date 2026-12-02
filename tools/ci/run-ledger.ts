@@ -75,7 +75,7 @@ export function lineFor(row: RunRow): string {
 }
 
 /** One appendFileSync per row. Refuses off macOS (the ledger has one writer machine); `platform` is injectable for tests. */
-export function appendRun(dir: string, row: RunRow, platform: string = process.platform): void {
+export function appendRun(dir: string, row: RunRow, platform: string = process.env['TTE_PLATFORM'] ?? process.platform): void {
   if (platform !== 'darwin') throw new Error(`run-ledger: appends are Mac-only (platform ${platform})`);
   const line = lineFor(row);
   mkdirSync(dir, { recursive: true });
