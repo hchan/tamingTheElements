@@ -36,12 +36,20 @@ export function parseKnownRed(v: unknown): KnownRedEntry[] {
   return out;
 }
 
-/** Load tools/ci/known-red.json under `root`; a missing or unreadable file means no entries. */
+/**
+ * Load tools/ci/known-red.json under `root`. A missing file means no entries; a present file that cannot be read or parsed
+ * (torn write, corrupt JSON) is loud: one stderr line naming the file, then a throw, so callers fail instead of treating
+ * every red as unrecorded.
+ */
 export function loadKnownRed(root: string): KnownRedEntry[] {
+  const file = join(root, 'tools/ci/known-red.json');
+  if (!existsSync(file)) return [];
   try {
-    return parseKnownRed(JSON.parse(readFileSync(join(root, 'tools/ci/known-red.json'), 'utf8')) as unknown);
-  } catch {
-    return [];
+    return parseKnownRed(JSON.parse(readFileSync(file, 'utf8')) as unknown);
+  } catch (err) {
+    const msg = `known-red: cannot parse ${file}: ${err instanceof Error ? err.message : String(err)}`;
+    process.stderr.write(`${msg}\n`);
+    throw new Error(msg, { cause: err });
   }
 }
 

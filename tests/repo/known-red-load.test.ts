@@ -27,8 +27,7 @@ describe('loadKnownRed', () => {
     expect(loadKnownRed(fakeRoot())).toEqual([]);
   });
 
-  // KNOWN-BUG:known-red-torn-json-silent
-  it.fails('does not turn torn JSON into an empty list silently', () => {
+  it('throws on torn JSON instead of returning an empty list', () => {
     const root = fakeRoot('{"entries": [{"file": "a.spec.ts", "titleIncl');
     expect(() => loadKnownRed(root)).toThrow();
   });
