@@ -454,10 +454,9 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   emitSloBreaches(d);
   emitStalledAlarms(d);
   const load = d.load1?.();
-  if (load !== undefined && load >= LOAD_SKIP && !gateDue(d)) {
-    d.out(`${loadSkipLine(load)}\n`);
-    return 0;
-  }
+  // Under load a due submit still runs (gateDue); otherwise only the cheap collect step runs, never a submit or cancel.
+  const collectOnly = load !== undefined && load >= LOAD_SKIP && !gateDue(d);
+  if (collectOnly) d.out(`pc-gate: Mac load1 ${load.toFixed(1)} >= ${String(LOAD_SKIP)}: collect-only (no submit, no cancel)\n`);
   const down = await downLine(d);
   if (down) {
     d.out(`pc-gate: ${down}; tick does nothing (no cancel, no submit)\n`);
@@ -479,6 +478,10 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
       const force = o.force === true && dec.action !== 'collect' && dec.action !== 'cancel-stale';
       if (dec.action === 'skip' && !force) {
         d.out(`pc-gate: skip (${dec.reason})\n`);
+        break;
+      }
+      if (collectOnly && dec.action !== 'collect' && dec.action !== 'cancel-stale') {
+        d.out(`pc-gate: ${dec.action} not run under load; ${loadSkipLine(load ?? 0)}\n`);
         break;
       }
       if (dec.action === 'collect') {
@@ -532,10 +535,18 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
             o = { force: false };
             continue;
           }
+          if (collectOnly) {
+            d.out(`pc-gate: pending job not finished; cancel skipped under load (${loadSkipLine(load ?? 0)})\n`);
+            break;
+          }
           if (!mayCancelPending(isQueued, runMs)) {
             d.out(`pc-gate: pending job is already executing: left to finish (cancelled only past ${String(RUNNING_CANCEL_MS / 60_000)} min)\n`);
             break;
           }
+        }
+        if (collectOnly) {
+          d.out(`pc-gate: ${dec.reason}: cancel skipped under load (${loadSkipLine(load ?? 0)})\n`);
+          break;
         }
         let unreachable = false;
         try {
