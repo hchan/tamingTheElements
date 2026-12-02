@@ -67,6 +67,6 @@ describe('coord:show pc channel section', () => {
     expect(pcOverdueText(common, now)).toMatch(/pc-run OVERDUE/);
     upsert(ledgerPath(common), run('e2e-nightly', at(0, 30)));
     upsert(ledgerPath(common), run('gate', at(11, 30)));
-    expect(pcOverdueText(common, now)).toBe('(on time)');
+    expect(pcOverdueText(common, now)).toBe('(main time unknown: gate overdue rule skipped)'); // .scratch dir is no git repo
   });
 });

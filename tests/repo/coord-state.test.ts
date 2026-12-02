@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { sloText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
@@ -172,6 +172,13 @@ describe('coord:show merge runner block', () => {
     mlock(common, 999_999_999, 'merge:queue br-dead', 0);
     expect(mergeRunnerText(common, 1)).toBe('merging: (none)\nqueued: (none)');
   });
+  it('reports an unreadable lock instead of idle', () => {
+    const common = tmp();
+    const d = join(common, 'tte-locks', 'merge.lock');
+    mkdirSync(d, { recursive: true });
+    writeFileSync(join(d, 'owner.json'), '{not json');
+    expect(mergeRunnerText(common, 1)).toBe('merging: (lock unreadable)\nqueued: (none)');
+  });
   it('shows a non-queue lock holder by its command', () => {
     const common = tmp();
     mlock(common, process.pid, 'nightly-fix integrateMain', 1000);
@@ -209,5 +216,13 @@ describe('coord show: redmain and unreadable state files', () => {
     mkdirSync(join(d, 'tte-gate'), { recursive: true });
     writeFileSync(join(d, 'tte-gate', 'redmain-status.json'), 'oops');
     expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== redmain ==\nUNREADABLE');
+  });
+});
+
+describe('coord:show pc channel with unknown main time', () => {
+  it('never prints (on time) when git log fails', () => {
+    const common = tmp();
+    expect(pcOverdueText(common, 1_000_000)).toContain('(main time unknown: gate overdue rule skipped)');
+    expect(pcOverdueText(common, 1_000_000)).not.toBe('(on time)');
   });
 });
