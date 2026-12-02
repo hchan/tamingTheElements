@@ -32,7 +32,7 @@ function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string 
 describe('check:pc', () => {
   it('builds tsc, eslint and vitest related for live changed files only', () => {
     const c = buildCheckCommand(['src/a.ts', 'gone.ts', 'README.md'], (p) => p !== 'gone.ts');
-    expect(c).toContain('tsc -b');
+    expect(c).toContain('pnpm typecheck');
     expect(c).toContain('eslint');
     expect(c).toContain('vitest related --run --passWithNoTests');
     expect(c).toContain('src/a.ts');
@@ -56,7 +56,7 @@ describe('check:pc', () => {
     const g = mk();
     expect(await runCheckPc(g.d)).toBe(0);
     expect(g.lines.join('')).toContain('check:pc ran on: PC');
-    expect(g.cmds[0]).toContain('tsc -b');
+    expect(g.cmds[0]).toContain('pnpm typecheck');
     const r = mk({ rc: 1, log: 'src/q.ts(3,1): error TS1005: x\n' });
     expect(await runCheckPc(r.d)).toBe(1);
     expect(r.lines.join('')).toContain('FIRST FAILURE: src/q.ts:3');

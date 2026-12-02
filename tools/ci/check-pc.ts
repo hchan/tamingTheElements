@@ -27,7 +27,7 @@ export function buildCheckCommand(changed: readonly string[], exists: (p: string
   const live = changed.filter((p) => exists(p));
   const q = (xs: readonly string[]): string => xs.map(shellQuote).join(' ');
   const pnpm = 'corepack pnpm exec';
-  const steps = [`${pnpm} tsc -b`];
+  const steps = ['corepack pnpm typecheck']; // the command merge:queue runs
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(`${pnpm} eslint ${q(lint)}`);
   const tests = live.filter((p) => TESTABLE.test(p));
