@@ -11,7 +11,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCK_STALE_MS } from './nightly-fix-logic-schedule';
 import { osOffsetMin, shiftLocal } from './pc-gate-logic';
@@ -70,6 +70,8 @@ export interface DiagInput {
   readonly logPath: string;
   /** PC gate note read from the PC status file; used when the push status carries none. Label only: never changes needsFix. */
   readonly pcGate?: PcGateNote;
+  /** Status files that exist but failed to parse (file name plus parse error); the cause names them instead of saying "no nightly status". */
+  readonly unreadable?: readonly { readonly file: string; readonly error: string }[];
 }
 export interface Diagnosis {
   readonly needsFix: boolean;
@@ -142,7 +144,9 @@ export function diagnose(i: DiagInput): Diagnosis {
       }
     }
   } else if (shiftLocal(i.now, off).getHours() >= MISSED_PUSH_CHECK_HOUR && i.mainAhead && i.originMovedAt && i.originMovedAt.getTime() < slotOf(i.now, off).getTime()) {
-    cause = `no nightly status for ${night}; past ${String(MISSED_PUSH_CHECK_HOUR).padStart(2, '0')}:00, origin/main has not moved since before the ${String(PUSH_SLOT_HOUR).padStart(2, '0')}:00 slot while main is ahead`;
+    const bad = (i.unreadable ?? []).map((u) => `${u.file} (${u.error})`);
+    const missing = bad.length > 0 ? `nightly status unreadable for ${night}: ${bad.join(', ')}` : `no nightly status for ${night}`;
+    cause = `${missing}; past ${String(MISSED_PUSH_CHECK_HOUR).padStart(2, '0')}:00, origin/main has not moved since before the ${String(PUSH_SLOT_HOUR).padStart(2, '0')}:00 slot while main is ahead`;
   }
   const pcLine = describePcGate(push?.pcGate ?? i.pcGate).map((l) => l.trim()).join('\n');
   const needsFix = cause !== '';
@@ -160,10 +164,11 @@ export function diagnose(i: DiagInput): Diagnosis {
   return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine };
 }
 
-function readJson<T>(p: string): T | undefined {
+function readJson<T>(p: string, bad?: { file: string; error: string }[]): T | undefined {
   try {
     return existsSync(p) ? (JSON.parse(readFileSync(p, 'utf8')) as T) : undefined;
-  } catch {
+  } catch (e) {
+    bad?.push({ file: basename(p), error: e instanceof Error ? e.message : String(e) });
     return undefined;
   }
 }
@@ -203,8 +208,9 @@ export function main(argv: readonly string[]): number {
   // Decision (2026-11-30): an empty reflog (fresh clone) or a missing origin/main cannot show whether origin moved, and alerting there would
   // fire on every tick of a clone that never pushes, so the missed-push check is skipped (exit 0) with a loud stderr line; status-file checks still run.
   if (moved === undefined || count === undefined) process.stderr.write(`${SKIP_NOTE}\n`);
-  const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'));
-  const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'));
+  const unreadable: { file: string; error: string }[] = [];
+  const fix = readJson<StatusLite>(join(dir, 'nightly-fix-status.json'), unreadable);
+  const push = readJson<StatusLite>(join(dir, 'nightly-push-status.json'), unreadable);
   const lock = lockFacts(join(dir, 'nightly-fix.lock'));
   const head = git(['rev-parse', 'main']) ?? '';
   const off = offsetFromEnv(process.env, () => osOffsetMin(osLocalMinutes(), new Date()));
@@ -215,6 +221,7 @@ export function main(argv: readonly string[]): number {
     ...(fix ? { fix } : {}),
     ...(push ? { push } : {}),
     ...(moved ? { originMovedAt: moved } : {}),
+    ...(unreadable.length > 0 ? { unreadable } : {}),
     mainAhead: Number(count ?? '0') > 0,
     lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid, undefined, off),
     marker: readJson<{ night?: string }>(markerPath)?.night,
