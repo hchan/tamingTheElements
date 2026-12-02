@@ -1,7 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
@@ -9,7 +11,7 @@ import { sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, 
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-coord-')); dirs.push(d); return d; };
+const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-coord-')); dirs.push(d); return d; };
 
 const q: QueueRow[] = [
   { done: false, branch: 'wt-a', id: 'S16', risk: 'normal', wt: '/w/a', head: 'abc123', gate: 'fast', added: '2026-11-27T10:00:00Z' },

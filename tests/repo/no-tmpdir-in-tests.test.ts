@@ -4,16 +4,7 @@ import { join } from 'node:path';
 
 /** Tests must not use os.tmpdir() (repo rule: no /tmp); fixtures go under the gitignored .scratch/. */
 const LEGACY_TMPDIR_USERS = [
-  'browser-slot-owner.test.ts',
-  'check-pc.test.ts',
-  'coord-state-lease.test.ts',
-  'cpu-slot-pc-only.test.ts',
-  'cpu-slot.test.ts',
-  'coord-state.test.ts',
-  'e2e-failure-detail.test.ts',
-  'gate-pc-slot-release.test.ts',
-  'gate-locks.test.ts',
-  'gate-pc.test.ts',
+  'browser-slot-owner.test.ts', // gitDirOf test needs a dir outside any git checkout
   'gpu-client-reply-token.test.ts',
   'gate.test.ts',
   'idea-claim.test.ts',
