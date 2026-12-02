@@ -13,7 +13,7 @@ import { priorityFor } from './pc-priority';
 import { redSpecs } from './pc-priority-red';
 import { CtlError, userToken, type QueueClient } from '../gpu-queue/client';
 import { UsageError, type Env, type Parsed } from './e2e-route-args';
-import { ranShaOf, shaLine, shaMismatch } from './e2e-run-sha';
+import { ranShaOf, shaLine, shaMismatch, shaReasonOf } from './e2e-run-sha';
 import { dropFlags, kindArgs, pickLane, type Counter } from './e2e-route-lanes';
 import { SSH_RETRIES, SSH_RETRY_DELAY_MS } from './ssh-retry';
 
@@ -165,9 +165,11 @@ function report(id: string, sha: string, lane: LaneName, workers: number, st: Jo
   const w = (s: string): unknown => d.out.write(redact(s));
   const ran = ranShaOf(dir);
   note.ran = ran;
+  const reason = ran ? undefined : shaReasonOf(dir);
+  note.shaReason = reason;
   // A deduped/reused job (jobKey hashes the tree) ran another snapshot commit of the same tree: that is not a mismatch.
   const sameTree = !!ran && shaMismatch(sha, ran) && !!note.tree && (d.treeOf ?? gitTreeOf)(ran, dir) === note.tree;
-  w(sameTree && ran ? `e2e sha: requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)} (same tree, reused job)\n` : shaLine(sha, ran));
+  w(sameTree && ran ? `e2e sha: requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)} (same tree, reused job)\n` : shaLine(sha, ran, reason));
   if (ran && !sameTree && shaMismatch(sha, ran)) {
     note.shaMismatch = `requested ${sha.slice(0, 7)}, ran ${ran.slice(0, 7)}`;
     d.err.write(`WARNING: sha mismatch, PC job ${id} ran ${ran.slice(0, 7)} but ${sha.slice(0, 7)} was requested\n`);
@@ -205,6 +207,8 @@ export interface Note {
   tree?: string;
   /** Set when the job ran a different sha than requested: `requested X, ran Y`. */
   shaMismatch?: string;
+  /** Why the job recorded no sha (set only when `ran` is undefined). */
+  shaReason?: string | undefined;
   /** The sha the job recorded as run (undefined when none). */
   ran?: string | undefined;
 }
