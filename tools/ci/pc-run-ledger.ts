@@ -142,7 +142,7 @@ function ackLocked(file: string, runIds: readonly string[], at: string, acked: P
 }
 
 /** One line per row for `== pc runs ==`; `(none)` when empty. */
-export const unseenText = (rows: readonly PcRun[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.runId}  ${r.kind} ${r.verdict} code ${String(r.code)}  ${r.sha.slice(0, 7)}  ${r.finishedAt}${r.failing.length ? `  ${r.failing.join(', ')}` : ''}${r.logPath ? `  log ${r.logPath}` : ''}`).join('\n');
+export const unseenText = (rows: readonly PcRun[]): string => rows.length === 0 ? '(none)' : rows.map((r) => `${r.runId}  ${r.kind}${r.tier && r.tier !== 'full' ? ` (${r.tier})` : ''} ${r.verdict} code ${String(r.code)}  ${r.sha.slice(0, 7)}  ${r.finishedAt}${r.failing.length ? `  ${r.failing.join(', ')}` : ''}${r.logPath ? `  log ${r.logPath}` : ''}`).join('\n');
 
 /** Unseen rows, then (with ack) marks exactly those seen. Returns the rows printed. */
 export function unseenAck(file: string, doAck: boolean, at: string): PcRun[] {

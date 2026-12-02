@@ -15,3 +15,13 @@ nightly-tier-evidence-coverage made `pushable`/`explainPush` accept `important` 
 ## Test
 
 A rest-tier green status is not pushable by nightly-push; ledger rows of a tiered run carry the tier.
+
+## Findings (2026-12-01)
+
+Item 1 done: `fromNightly` (tools/ci/pc-run.ts) sets `tier` (via `tierOf`, absent reads `full`); `unseenText` (tools/ci/pc-run-ledger.ts) prints `e2e-nightly (rest)` for non-full tiers. Item 2 still OPEN (frozen files, read-only check):
+
+- A `rest`-only green WOULD be treated as pushable by nightly-push. `nightVerdict` (tools/ci/nightly-push-history.ts:22-26) uses `state` alone: `pass` -> `green`. `pushRoute` (tools/ci/nightly-push.ts:258-259) returns `clean` for green/known-red; `pushCleanNight` (nightly-push.ts:304) starts from the same verdict; `lastCleanRun` (nightly-push-history.ts:32-41) picks the second-chance sha by `nightVerdict` too. None of them reads `tier`/coverage.
+- The ledger projection drops the tier: `project` in tools/ci/nightly-push-source.ts:59-79 builds a NightlyStatus without `tier`, so a ledger-sourced rest-tier run would read as `full` (tierOf default) even if the check existed.
+- The evidence check (`pushable`/`explainPush`, tools/ci/evidence.ts:103-111) is only SHADOW in tools/ci/pusher.ts:127-134 ("would refuse", never blocks). So nothing blocks a rest-tier-only push today.
+- merge-queue*: no reference to nightly state/tier/evidence-coverage (grep of pushable|explainPush|coverage|tierOf in merge-queue*.ts: no hits).
+- Fix to do after the 02:00 push: in `nightVerdict` (or pushRoute) treat `tierOf(s) === 'rest'` pass as `not-run`/not clean; carry `tier` in `project` (nightly-push-source.ts); test: rest-tier green status is not pushable.

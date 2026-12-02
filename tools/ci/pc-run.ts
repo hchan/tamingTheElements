@@ -1,6 +1,6 @@
 /** One pure record per PC result (PcRun): built on the Mac at collect from data the PC job already wrote. No IO, no clock. */
 import { classify } from './e2e-result';
-import type { NightlyStatus } from './nightly-status';
+import { tierOf, type NightlyStatus, type NightlyTier } from './nightly-status';
 import type { StoredStatus } from './pc-gate';
 import type { Verdict } from './result';
 
@@ -30,6 +30,8 @@ export interface PcRun {
   resolvedBy?: string;
   /** The night was skipped: its sha equals the previous night's tested sha; verdict is that earlier result. */
   skipped?: true;
+  /** Nightly e2e rows only: which spec tier the run covered (absent on gate rows). */
+  tier?: NightlyTier;
 }
 
 /** What the caller knows and this module may not look up: commits in lastGreenSha..sha (git is IO). */
@@ -87,6 +89,7 @@ export function fromNightly(s: NightlyStatus, ctx: RunContext = {}): PcRun {
     stage: null,
     next: s.state === 'pending' ? 'none' : nextFor(verdict),
     finishedAt: ctx.finishedAt ?? s.finishedAt,
+    tier: tierOf(s),
   };
 }
 
