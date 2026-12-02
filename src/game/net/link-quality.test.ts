@@ -18,6 +18,11 @@ describe('link quality words', () => {
     expect(linkQuality(30, { updates: 100, stalls: 50 })).toBe('good');
   });
 
+  it('the stall-rate floor starts at exactly 250 updates', () => {
+    expect(linkQuality(30, { updates: 249, stalls: 25 })).toBe('good');
+    expect(linkQuality(30, { updates: 250, stalls: 25 })).toBe('poor');
+  });
+
   it('the line has words and a rounded number, and a placeholder before the first pong', () => {
     expect(linkLine(48.4)).toBe('Link: good, 48 ms');
     expect(linkLine(250, { updates: 10, stalls: 0 })).toBe('Link: poor, 250 ms');
