@@ -20,6 +20,13 @@ export const pollMsOf = (env: Record<string, string | undefined>): number => {
   return v >= POLL_MS_FLOOR ? v : POLL_MS_DEFAULT;
 };
 
+/** How long a poll loop tolerates an unreachable PC before giving up (time-based; env TTE_JOBS_UNREACHABLE_MS overrides). */
+export const UNREACHABLE_GRACE_MS = 120_000;
+export const graceMsOf = (env: Record<string, string | undefined>): number => {
+  const raw = env['TTE_JOBS_UNREACHABLE_MS'];
+  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : UNREACHABLE_GRACE_MS;
+};
+
 export class UsageError extends Error {}
 export const PROTO = 1;
 export const CTL = 'tte-jobs/bin/ctl.py';
@@ -143,7 +150,8 @@ export type QueueClient = {
   /** Optional: whether the server advertises this cap (one cached `version` call). */
   hasCap?(cap: string): Promise<boolean>;
   /** `high` (retry of a red) is queued ahead of routine jobs when the server has the raw-priority cap, else plain FIFO. */
-  submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority): Promise<string>;
+  /** `force` passes `--force` to submit-raw (no dedupe or reuse: a fresh run). */
+  submitRaw(lane: RawLane, id: string, dir: string, priority?: RawPriority, force?: boolean): Promise<string>;
   /** Single-flight per job id: a repeat call joins the one poll loop; it stops once every caller's `signal` has aborted (that caller rejects). */
   waitRaw(rawId: string, signal?: AbortSignal): Promise<number>;
   fetchRaw(rawId: string, dest: string): Promise<void>;
@@ -181,14 +189,21 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
       const poll = pollMsOf(env);
       const queuedPoll = env['TTE_JOBS_POLL_MS'] === undefined ? POLL_MS_QUEUED : poll;
       let offset = 0;
-      let fails = 0;
+      const grace = graceMsOf(env);
+      let downSince = 0;
+      let lastState = 'queued';
       while (sub.live > 0) {
         let r: Reply;
         try {
           r = await ask(c, ['log', rawName(rawId), '--offset', String(offset), ...((await capList()).includes('raw-dedupe') ? ['--owner', c.owner] : [])]);
-          fails = 0;
+          downSince = 0;
         } catch (e) {
-          if (!(e instanceof CtlError) || e.code !== EXIT.unreachable || ++fails > 10) throw e;
+          if (!(e instanceof CtlError) || e.code !== EXIT.unreachable) throw e;
+          downSince ||= Date.now();
+          if (Date.now() - downSince >= grace) {
+            if (lastState === 'queued') c.err.write(`job ${rawId} may still be queued on the PC: attach later with pnpm gpu:wait ${rawId}, or cancel with pnpm gpu:cancel ${rawId}\n`);
+            throw e;
+          }
           await sleep(poll);
           continue;
         }
@@ -196,20 +211,30 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         if (text) c.out.write(text);
         offset = Number(r['offset'] ?? offset);
         const state = String(r['state']);
+        lastState = state;
         if (FINAL.has(state)) return finalExit(state, r['rc']);
         await sleep(state === 'queued' ? queuedPoll : poll);
       }
       throw new CtlError('wait aborted', 130);
     });
+  // Only a successful `version` is cached: a failed call (ssh drop) must not hide the caps for the rest of the run.
   let capCache: Promise<string[]> | undefined;
-  const capList = (): Promise<string[]> =>
-    (capCache ??= call(c, ['version'], tokenLine(c)).then(
+  const capList = (): Promise<string[]> => {
+    if (capCache) return capCache;
+    const p = call(c, ['version'], tokenLine(c)).then(
       (raw) => {
-        const v = raw.code === 0 ? parseReply(raw)['caps'] : [];
+        if (raw.code !== 0) throw new Error('version failed');
+        const v = parseReply(raw)['caps'];
         return Array.isArray(v) ? v.map(String) : [];
       },
-      () => [] as string[],
-    ));
+    );
+    capCache = p;
+    const forget = (): void => {
+      if (capCache === p) capCache = undefined;
+    };
+    p.catch(forget);
+    return p.catch(() => [] as string[]);
+  };
   const waits = new Map<string, { live: number; p: Promise<number> }>();
   const joinWait = (rawId: string, signal?: AbortSignal): Promise<number> => {
     let sub = waits.get(rawId);
@@ -228,7 +253,10 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         mine.live--;
         rej(new CtlError('wait aborted', 130));
       };
-      if (signal.aborted) return onAbort();
+      if (signal.aborted) {
+        mine.p.catch(() => undefined); // the poll loop may still reject ('wait aborted'); nobody else handles it
+        return onAbort();
+      }
       signal.addEventListener('abort', onAbort, { once: true });
       mine.p.then(res, rej).finally(() => signal.removeEventListener('abort', onAbort));
     });
@@ -245,7 +273,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
         return false;
       }
     },
-    submitRaw: (lane, id, dir, priority = 'normal') =>
+    submitRaw: (lane, id, dir, priority = 'normal', force = false) =>
       guarded(async () => {
         let more: string[] = [];
         let useLane = lane;
@@ -255,7 +283,7 @@ export function queueClient(remote: Remote, env: Env, cwd: string, err: NodeJS.W
           more = plan.flags;
           useLane = plan.lane;
         }
-        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, rawName(id)], tokenLine(c));
+        const { raw, tcode } = await uploadTar(c, dir, ['python3', CTL, 'submit-raw', '--owner', c.owner, '--lane', useLane, ...more, ...(force ? ['--force'] : []), rawName(id)], tokenLine(c));
         if (raw.code === EXIT.ssh) throw new CtlError('PC unreachable (ssh failed)', EXIT.unreachable);
         if (raw.code !== 0) throw new CtlError(`submit-raw exited ${String(raw.code)}`, raw.code);
         if (tcode !== 0) throw new CtlError('could not pack the job dir', 1);
