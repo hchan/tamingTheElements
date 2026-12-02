@@ -23,6 +23,9 @@ describe('statusProblem', () => {
     expect(statusProblem('null', null)).toBe('not a JSON object');
     expect(statusProblem('"x"', null)).toBe('not a JSON object');
   });
+  it('reports an empty object as missing state (was accepted before a907f526; now intentionally a problem)', () => {
+    expect(statusProblem('{}', null)).toBe('missing state');
+  });
   it('reports an object without a state', () => {
     expect(statusProblem('{"sha":"abc"}', null)).not.toBeNull();
   });
