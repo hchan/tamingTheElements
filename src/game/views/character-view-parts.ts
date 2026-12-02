@@ -215,3 +215,22 @@ export function softGlowTexture(scene: Phaser.Scene): string | undefined {
     return undefined;
   }
 }
+
+/** Ground shadow boost on the pale floors (display only): water and air blend with pale fighters (Echo, Curomo), so the shadow is darker and wider there; fire and earth keep 1. */
+export const GROUND_SHADOW_BOOST: Readonly<Record<string, { readonly alpha: number; readonly width: number }>> = {
+  water: { alpha: 1.3, width: 1.15 },
+  air: { alpha: 1.5, width: 1.2 },
+};
+export const GROUND_SHADOW_MAX_ALPHA = 0.9;
+
+/** Base ground-shadow alpha times the floor boost, clamped. `floor` is the floor element, or 'air' on the bright air stage. Pure. */
+export function groundShadowAlpha(base: number, floor: string | undefined): number {
+  const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
+  return b ? Math.min(GROUND_SHADOW_MAX_ALPHA, base * b.alpha) : base;
+}
+
+/** Ground-shadow width multiplier for the floor (1 off water and air). Pure. */
+export function groundShadowWidth(floor: string | undefined): number {
+  const b = floor === undefined ? undefined : GROUND_SHADOW_BOOST[floor];
+  return b ? b.width : 1;
+}

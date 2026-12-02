@@ -9,7 +9,7 @@ import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import { floorRim } from './floor-rim';
 import {
-  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, groundShadowAlpha, groundShadowWidth, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -389,11 +389,12 @@ export class CharacterView {
       this.shadow = this.scene.add.image(0, 0, key);
     }
     this.shadow.setTint(this.foe ? FOE_SHADOW_TINT : 0x000000);
-    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1);
+    const floor = brightFloor ? 'air' : floorElement;
+    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1) * groundShadowWidth(floor);
     this.shadowX = cx;
     this.shadowY = feetY - 2;
     this.shadowW = sw;
-    this.shadowA = ghost ? 0.25 : this.foe ? 0.95 : 0.55;
+    this.shadowA = groundShadowAlpha(ghost ? 0.25 : this.foe ? 0.95 : 0.55, floor);
     this.shadow
       .setVisible(true)
       .setDepth(this.image.depth - 0.6)
