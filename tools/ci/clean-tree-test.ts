@@ -48,6 +48,11 @@ export function withCleanWorktree<T>(root: string, fn: (dir: string, home: strin
 
 const git = (a: string[]): string => execFileSync('git', a, { encoding: 'utf8' }).trim();
 
+/** Paths changed against `base`, listed NUL-separated so non-ASCII and spaced names stay raw. */
+export function changedPaths(base: string, cwd?: string): string[] {
+  return execFileSync('git', ['diff', '-z', '--no-renames', '--name-only', base], { encoding: 'utf8', cwd }).split('\0').filter(Boolean);
+}
+
 export function main(argv: readonly string[] = process.argv.slice(2)): number {
   const i = argv.indexOf('--base');
   const base = i >= 0 ? (argv[i + 1] ?? 'main') : 'main';
@@ -56,7 +61,7 @@ export function main(argv: readonly string[] = process.argv.slice(2)): number {
     console.log('test:clean-tree: uncommitted tracked changes; commit first (the clean tree is HEAD)');
     return 2;
   }
-  const changed = git(['diff', '-z', '--no-renames', '--name-only', base]).split('\0').filter(Boolean);
+  const changed = changedPaths(base);
   if (!needsCleanTree(changed)) { console.log('test:clean-tree: no tools/ci or tests/repo change; skipped'); return 0; }
   const args = vitestArgs(changed, (p) => existsSync(join(root, p)));
   return withCleanWorktree(root, (dir, home) => {
