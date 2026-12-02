@@ -39,10 +39,11 @@ export function tileGrid(stage: number, seed: number, cols: number, rows: number
 /**
  * Per-stage floor contrast (view only), index = stage - 1 (fire, water, earth, air). The air stage's painted floor is pale and
  * busy, so fighters and hit flashes read poorly on it: its sparse detail tiles are drawn fainter and a veil in the stage's own
- * edge colour is laid over the painted floor, flattening its light and dark. 1 / 0 leave a stage as painted.
+ * edge colour is laid over the painted floor, flattening its light and dark. The water floor gets a veil too (arena-floor-contrast-air-water,
+ * art-director follow-up a: darker, less saturated air and water floors). 1 / 0 leave a stage as painted.
  */
 export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
-export const FLOOR_VEIL_ALPHA: readonly number[] = [0.14, 0, 0, 0.6]; // fire 0.14 (flat; the veil has no gradient): art-director REVISE, Sindarosa did not separate from the fire floor
+export const FLOOR_VEIL_ALPHA: readonly number[] = [0.14, 0.4, 0, 0.6]; // fire 0.14 (flat; no gradient): Sindarosa did not separate from the fire floor; water 0.4: Curomo contrast
 /** Patch border strength (alpha at the patch edge) and fade width (px) of the border atlas (terrain-floor.ts); picked from the tuning shots. */
 export const BORDER_STRENGTH = 0.34;
 export const BORDER_FADE = 14;
