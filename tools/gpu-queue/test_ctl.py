@@ -951,6 +951,29 @@ class RawDedupe(Base):
         self.assertEqual((rc, o["state"]), (0, "queued"))
 
 
+class RamPeaks(Base):
+    def test_peak_is_largest_drop_and_summary_prints_lane_max(self):
+        self.submit("a")
+        self.set_status(0, "Running")
+        jid = os.listdir(ctl.jobs_dir())[0]
+        for i, mb in enumerate((16000, 12000, 9000, 14000)):  # baseline 16000, deepest 9000, recovers
+            self.setproc(avail_kb=mb * 1024)
+            ctl.watchdog_tick(1000 + 15 * i)
+        m = ctl.read_meta(jid)
+        self.assertEqual((m["peak_mb"], m["peak_kind"]), (7000, "gpu"))
+        ctl.write_meta({"id": "x1", "lane": "gpu", "created": 1, "peak_mb": 100})
+        rc, o, _ = self.call(["ram-summary", "--last", "5"])
+        self.assertEqual(rc, 0)
+        self.assertEqual(o["lanes"]["gpu"]["max_mb"], 7000)
+        self.assertEqual(o["lanes"]["gpu"]["n"], 2)
+
+    def test_summary_p50_per_lane_and_last_n(self):
+        ms = [{"id": f"a{i}", "lane": "e2e", "created": i, "peak_mb": v} for i, v in enumerate((9000, 1000, 2000, 3000))]
+        ms.append({"id": "b", "lane": "unit", "created": 1, "peak_mb": 500})
+        self.assertEqual(ctl.peak_summary(ms, 3)["e2e"], {"n": 3, "p50_mb": 2000, "max_mb": 3000})
+        self.assertEqual(ctl.peak_summary(ms)["unit"]["max_mb"], 500)
+
+
 class RawAndSelftest(Base):
     def test_selftest_ok(self):
         rc, o, _ = self.call(["selftest"])

@@ -413,6 +413,41 @@ def track_running(p, st, ts):
     return out
 
 
+def sample_peaks(p, st, avail, metas):
+    """Peak RAM drop per running job: the first avail seen while a task runs is its baseline (pause state `ram_base`), the largest
+    drop below it is recorded as meta `peak_mb` (with kind and lane). Approximate: other jobs' use in the same window counts too."""
+    base, tasks = p.get("ram_base") or {}, (st or {"tasks": {}})["tasks"]
+    keep = {}
+    by_tid = {m.get("tid"): m for m in metas}
+    for tid, t in tasks.items():
+        if t["kind"] != "Running" or avail is None:
+            continue
+        keep[str(tid)] = b = base.get(str(tid), avail)
+        m = by_tid.get(tid)
+        drop = max(0, b - avail) // 1024
+        if m is not None and drop > (m.get("peak_mb") or 0):
+            m["peak_mb"], m["peak_kind"] = drop, m.get("kind", "gpu")
+            write_meta(m)
+    p["ram_base"] = keep
+
+
+def peak_summary(metas, last=20):
+    """{lane: {n, p50_mb, max_mb}} over the newest `last` jobs per lane that have a recorded peak. Pure."""
+    by = {}
+    for m in sorted((m for m in metas if m.get("peak_mb") is not None), key=lambda x: x.get("created") or 0, reverse=True):
+        by.setdefault(m.get("lane", "?"), []).append(m["peak_mb"])
+    out = {}
+    for lane, v in sorted(by.items()):
+        v = sorted(v[:last])
+        out[lane] = {"n": len(v), "p50_mb": v[len(v) // 2], "max_mb": v[-1]}
+    return out
+
+
+def cmd_ram_summary(args):
+    emit({"last": args.last, "lanes": peak_summary(all_meta(), args.last)})
+    return 0
+
+
 def queued_cand_kb(st, lane=None):
     """Smallest reservation among queued cpu jobs (the pause is group-wide, so the cheapest waiting job decides); `lane` = a job being added."""
     c = [LANE_RESERVE_MB.get(t["group"], 0) * 1024 for t in (st or {"tasks": {}})["tasks"].values() if t["group"] in CPU_GROUPS and t["kind"] != "Running"]
@@ -465,6 +500,7 @@ def watchdog_tick(ts=None):
     st = pq_state()
     running = track_running(p, st, ts)
     cpu_ram_gate(p, avail, reserved_kb(running, ts), queued_cand_kb(st), [l for l, _ in running])
+    sample_peaks(p, st, avail, all_meta())
     cpu_hold = bool(p.get("thermal") or p.get("ram") or p["hot"] or p.get("cpu_ram"))  # admin pause stays gpu-only
     if cpu_hold and not p.get("cpu_paused"):
         for g in CPU_GROUPS:
@@ -1171,6 +1207,7 @@ def build_parser():
     lg = sp.add_parser("log"); lg.add_argument("id"); lg.add_argument("--offset", type=int, default=0); lg.add_argument("--owner", default="")
     f = sp.add_parser("fetch"); f.add_argument("id")
     sp.add_parser("pause"); sp.add_parser("resume")
+    rs = sp.add_parser("ram-summary"); rs.add_argument("--last", type=int, default=20)
     i = sp.add_parser("init"); i.add_argument("--rotate", action="store_true")
     ro = sp.add_parser("reorder"); ro.add_argument("id"); ro.add_argument("--before", required=True)
     return ap
@@ -1214,6 +1251,8 @@ def main(argv=None, stdin=None):
             return cmd_status(args)
         if args.verb == "list":
             return cmd_list(args)
+        if args.verb == "ram-summary":
+            return cmd_ram_summary(args)
         if args.verb == "log":
             return cmd_log(args)
         if args.verb == "fetch":
