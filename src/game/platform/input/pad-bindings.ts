@@ -104,7 +104,8 @@ type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
   try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
+    // globalThis, not window: tests/ (a no-DOM project) type-check this module through src/ui/screens/help-controls.
+    return (globalThis as { localStorage?: Store }).localStorage;
   } catch {
     return undefined;
   }

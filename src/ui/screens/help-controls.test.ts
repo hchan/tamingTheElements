@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, bindSteal } from '../../game/platform/input/bindings';
-import { controlSections, player1Rows } from './help-controls';
+import { padBind, type PadOverrides } from '../../game/platform/input/pad-bindings';
+import { controlSections, gamepadRows, player1Rows } from './help-controls';
 
 const BANNED = /classic|arcade|ruleset|capture/i;
 
@@ -34,5 +35,26 @@ describe('help controls', () => {
     expect(sections.map((s) => s.title)).not.toContain('Touch');
     const text = sections.flatMap((s) => [s.title, ...s.rows.flatMap((r) => [r.action, r.keys])]).join(' | ');
     expect(text).not.toMatch(BANNED);
+  });
+});
+
+describe('help gamepad rows follow rebinds', () => {
+  const by = (o: PadOverrides): Record<string, string> => Object.fromEntries(gamepadRows(o).map((r) => [r.action, r.keys]));
+  it('shows the default buttons, with Snag and Tag 2 rows', () => {
+    const r = by({});
+    expect(r['Attack']).toBe('A');
+    expect(r['Snag (some heroes)']).toBe('Y');
+    expect(r['Tag']).toBe('Left bumper');
+    expect(r['Tag 2']).toBe('Right bumper');
+    expect(r['Move']).toBe('Left stick or d-pad');
+  });
+  it('shows a rebound button', () => {
+    expect(by(padBind({}, 'weather', 17).overrides)['Weather']).toBe('Button 17');
+    expect(by(padBind({}, 'primary', 2).overrides)['Attack']).toBe('X');
+    expect(by(padBind({}, 'primary', 2).overrides)['Weather']).toBe('A');
+  });
+  it('shows a rebound Snag and Tag 2', () => {
+    expect(by(padBind({}, 'capture', 20).overrides)['Snag (some heroes)']).toBe('Button 20');
+    expect(by(padBind({}, 'swap2', 21).overrides)['Tag 2']).toBe('Button 21');
   });
 });
