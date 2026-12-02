@@ -97,6 +97,8 @@ export interface VerdictInput {
   readonly ignore: boolean;
   readonly headSha: string;
   readonly isAncestor: (older: string, newer: string) => boolean;
+  /** Parse error when the status file exists but is not valid JSON (distinct from a missing file). */
+  readonly corrupt?: string;
 }
 export interface Verdict {
   readonly deploy: boolean;
@@ -130,6 +132,7 @@ function enforced(raw: unknown, v: VerdictInput): Verdict {
 export function verdict(raw: unknown, v: VerdictInput): Verdict {
   if (!SHA_RE.test(v.headSha)) return { deploy: false, sha: '', reason: 'HEAD sha is not 40 hex characters', level: 'error', fail: true };
   if (v.ignore) return { deploy: true, sha: v.headSha, reason: 'ignore_long_gate is set: deploying HEAD without the long gate', level: 'warning', fail: false };
+  if (v.corrupt !== undefined) return { deploy: false, sha: '', reason: `long-gate-status.json is corrupt (not valid JSON: ${v.corrupt})`, level: 'error', fail: true };
   const valid = validateStatus(raw);
   // Shadow mode: deploy exactly as before, but say what enforcement would have done.
   if (valid.ok && !valid.status.enforce) {
