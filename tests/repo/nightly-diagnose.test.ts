@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
@@ -271,6 +271,22 @@ describe('nightly:diagnose CLI main()', () => {
     expect(r.code).toBe(0);
     expect(r.err).toContain(SKIP_NOTE);
     expect(r.out).toContain('night is fine');
+  });
+
+  it('rev-list fails while origin/main resolves: reason line on stderr and exit 22, not a silent skip', () => {
+    const err: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => (err.push(String(c)), true));
+    try {
+      const fake = (a: string[]): string | undefined => {
+        if (a[0] === 'rev-list') return undefined;
+        if (a[0] === 'rev-parse' && a.includes('--git-common-dir')) return join(root, 'fake-common');
+        return a[0] === 'reflog' ? '' : 'abc123';
+      };
+      expect(main([], fake)).toBe(22);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(err.join('')).toContain(REVLIST_FAIL_NOTE);
   });
 
   it('red night: brief + exit 20, --mark writes the marker (21), a rerun reports already launched (21)', () => {
