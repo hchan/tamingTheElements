@@ -8,6 +8,13 @@
   <key>ProgramArguments</key>
   <array>
     <string>/bin/sh</string>
+    <string>{{REPO}}/tools/ci/launchd/tte-run.sh</string>
+    <string>--label</string>
+    <string>dev.tte.disk-guard</string>
+    <string>--timeout</string>
+    <string>{{TIMEOUT}}</string>
+    <string>--</string>
+    <string>/bin/sh</string>
     <string>{{REPO}}/tools/ci/disk-guard-90pct.sh</string>
   </array>
   <key>WorkingDirectory</key>

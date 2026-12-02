@@ -73,6 +73,10 @@ export const METRICS_TMPL = 'tools/ci/launchd/dev.tte.always5-metrics.plist.tmpl
 const INTERVALS = new Map<Job, number>([[WATCH_JOB, WATCH_INTERVAL_SEC], [PC_GATE_JOB, PC_GATE_INTERVAL_SEC], [REDMAIN_JOB, REDMAIN_INTERVAL_SEC], [DISK_GUARD_JOB, DISK_GUARD_INTERVAL_SEC], [DETECT_JOB, DETECT_INTERVAL_SEC], [METRICS_JOB, METRICS_INTERVAL_SEC]]);
 const intervalSec = (job: Job): number => INTERVALS.get(job) ?? METRICS_INTERVAL_SEC;
 
+/** tte-run.sh timeout per interval job, in seconds, each below its interval (the wrapper kills a hung run so the next one starts and the beat shows exit 124). Calendar jobs are not wrapped, so they have none. */
+const TIMEOUTS = new Map<Job, number>([[WATCH_JOB, 600], [PC_GATE_JOB, 240], [REDMAIN_JOB, 480], [DISK_GUARD_JOB, 1200], [METRICS_JOB, 240]]);
+const timeoutSec = (job: Job): number => TIMEOUTS.get(job) ?? METRICS_INTERVAL_SEC - 60;
+
 const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** Fill `{{KEY}}` placeholders (XML-escaped, except keys ending `_XML`, which are trusted markup built here); throws on a placeholder left unfilled. */
@@ -90,6 +94,7 @@ export function varsFor(job: Job, o: { repo: string; corepack: string; path: str
     SUBCOMMAND: job.subcommand,
     HOUR: String(job.hour),
     INTERVAL: String(intervalSec(job)),
+    TIMEOUT: String(timeoutSec(job)),
     MINUTE: String(job.minute),
     ARGS_XML: (job.args ?? []).map((a) => `\n    <string>${esc(a)}</string>`).join(''),
     WEEKDAY_XML: job.weekday === undefined ? '' : `\n    <key>Weekday</key>\n    <integer>${String(job.weekday)}</integer>`,
