@@ -1,0 +1,76 @@
+import { describe, expect, it, vi } from 'vitest';
+import type { OnlineClient, OnlineEvent } from '../net/ws/online-client';
+import { ACK_STATUS } from '../net/ws/match-report';
+import { GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, RESULT_DISAGREE_TEXT, type QuickState } from './online-quick-model';
+import { handleQuickEvent, type QuickHost } from './online-quick-flow';
+
+/** A fake host: only the members handleQuickEvent touches for these events are real. */
+function kit(state: QuickState) {
+  const c = { joinQueue: vi.fn() } as unknown as OnlineClient;
+  const say = vi.fn();
+  const reportButton = vi.fn();
+  const set = vi.fn();
+  const failWith = vi.fn();
+  const setPeerAway = vi.fn();
+  const h = {
+    gen: 1, state, base: 'base', stoppedMatch: -1, client: c, connected: true, queueConfirmed: false,
+    dropPending: false, restAfter: false, peerAway: false, current: { matchId: 7 }, session: { setPeerAway, status: 'live' },
+    view: { say, reportButton }, chat: undefined, set, failWith, dropMatch: vi.fn(), showRest: vi.fn(),
+    store: { rest: vi.fn() }, deps: { wallNow: () => 0 },
+  } as unknown as QuickHost;
+  return { h, c, say, reportButton, set, failWith, setPeerAway };
+}
+const ev = (e: unknown): OnlineEvent => e as OnlineEvent;
+
+describe('handleQuickEvent', () => {
+  it('ignores a stale generation or client', () => {
+    const k = kit('queued');
+    handleQuickEvent(k.h, ev({ t: 'queue', waitingSec: 3 }), k.c, 2);
+    handleQuickEvent(k.h, ev({ t: 'queue', waitingSec: 3 }), {} as OnlineClient, 1);
+    expect(k.h.queueConfirmed).toBe(false);
+    expect(k.set).not.toHaveBeenCalled();
+  });
+
+  it('queue confirms and refreshes the wait text while queued', () => {
+    const k = kit('queued');
+    handleQuickEvent(k.h, ev({ t: 'queue', waitingSec: 3 }), k.c, 1);
+    expect(k.h.queueConfirmed).toBe(true);
+    expect(k.set).toHaveBeenCalledWith('queued', expect.any(String));
+  });
+
+  it('result-ack disagreed shows the disagree note and the report button; a stale match is ignored', () => {
+    const k = kit('ended');
+    handleQuickEvent(k.h, ev({ t: 'result-ack', matchId: 8, status: ACK_STATUS.disagreed }), k.c, 1);
+    expect(k.say).not.toHaveBeenCalled();
+    handleQuickEvent(k.h, ev({ t: 'result-ack', matchId: 7, status: ACK_STATUS.disagreed }), k.c, 1);
+    expect(k.say).toHaveBeenCalledWith(RESULT_DISAGREE_TEXT);
+    expect(k.reportButton).toHaveBeenCalledWith(true);
+  });
+
+  it('gateway notice is shown unless the match has ended', () => {
+    const a = kit('playing');
+    handleQuickEvent(a.h, ev({ t: 'gateway-notice' }), a.c, 1);
+    expect(a.say).toHaveBeenCalledWith(GATEWAY_NOTICE_TEXT);
+    const b = kit('ended');
+    handleQuickEvent(b.h, ev({ t: 'gateway-notice' }), b.c, 1);
+    expect(b.say).not.toHaveBeenCalled();
+  });
+
+  it('closed while queued fails with a network failure; while playing it does not', () => {
+    const a = kit('queued');
+    handleQuickEvent(a.h, ev({ t: 'closed' }), a.c, 1);
+    expect(a.h.connected).toBe(false);
+    expect(a.failWith).toHaveBeenCalledWith({ kind: 'network' });
+    const b = kit('playing');
+    handleQuickEvent(b.h, ev({ t: 'closed' }), b.c, 1);
+    expect(b.failWith).not.toHaveBeenCalled();
+  });
+
+  it('peer disconnected marks the session away and says so', () => {
+    const k = kit('playing');
+    handleQuickEvent(k.h, ev({ t: 'peer', matchId: 7, status: 'disconnected' }), k.c, 1);
+    expect(k.h.peerAway).toBe(true);
+    expect(k.setPeerAway).toHaveBeenCalledWith(true);
+    expect(k.say).toHaveBeenCalledWith(OPPONENT_AWAY_TEXT);
+  });
+});

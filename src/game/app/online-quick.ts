@@ -2,22 +2,21 @@ import type { MatchSetup } from '@core/index';
 import { navigateHash } from '@ui/dom';
 import type { Screen } from '@ui/screens/screen';
 import { buildDesyncReport } from '../net/desync-report';
-import { linkLine } from '../net/link-quality';
-import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
-import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
+import { MatchReporter } from '../net/ws/match-report';
+import { type MatchEndRecord } from '../net/match-end';
 import { restingSec, type OnlineClient, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 import { downloadReport } from './download';
 import { createLadderRecorder, showRankRow } from './online-ladder';
 import { createSaveStore } from '../platform/storage/create-save-store';
 import { destroyGame } from './game-handle';
-import { launchOnlineArena, type OnlineArena } from './online-arena';
+import { type OnlineArena } from './online-arena';
 import {
-  checkMatch, CHECKING_TEXT, GATEWAY_NOTICE_TEXT, CONNECTING_TEXT, endText, IDLE_TEXT, MATCHED_TEXT, OPPONENT_AWAY_TEXT,
-  OPPONENT_LEFT_TEXT, GENERIC_TEXT, reconnectText, RESULT_DISAGREE_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
+  checkMatch, CHECKING_TEXT, CONNECTING_TEXT, IDLE_TEXT, MATCHED_TEXT,
+  GENERIC_TEXT, restStore, waitText, WAITING_PICK_TEXT, type QuickState,
 } from './online-quick-model';
 import { browserDeps, type QuickDeps } from './online-quick-deps';
 import {
-  applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, TICK_MS, type MatchEvent, type Session,
+  TICK_MS, type MatchEvent, type Session,
 } from './online-quick-logic';
 import { failurePlan, rejectState, restText } from './online-quick-fail';
 import { QuickSetup } from './online-quick-setup';
@@ -25,6 +24,7 @@ import { createQuickRematch } from './online-quick-rematch';
 import type { OnlineChat } from './online-chat';
 import type { LobbyChatDock } from './lobby-chat-dock';
 import type { MountedLobby } from './online-lobby';
+import { handleQuickEvent, startQuickArena, type QuickHost } from './online-quick-flow';
 import { mountQuickExtras } from './online-quick-mount';
 import type { QuickLobby } from './online-lobby-link';
 import { openQuickLive } from './online-quick-live';
@@ -37,56 +37,56 @@ import { createQuickView, type QuickView } from './online-quick-view';
  */
 export type { QuickDeps };
 
-class QuickScreen implements Screen {
-  private gen = 0;
-  private view: QuickView | undefined;
+class QuickScreen implements Screen, QuickHost {
+  gen = 0;
+  view: QuickView | undefined;
   private lobby: MountedLobby | undefined;
   private live: QuickLobby | undefined;
   private liveWanted = false;
-  private state: QuickState = 'idle';
-  private stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
-  private client: OnlineClient | undefined;
-  private connected = false;
-  private queueConfirmed = false;
+  state: QuickState = 'idle';
+  stoppedMatch = -1; // the match id the lockstep session stopped (forfeit or desync): its end line is already on screen
+  client: OnlineClient | undefined;
+  connected = false;
+  queueConfirmed = false;
   /** The text the state shows; overlays (reconnecting, opponent away) put it back when they clear. */
-  private base = IDLE_TEXT;
+  base = IDLE_TEXT;
   private ticker: (() => void) | undefined;
-  private linkTimer: (() => void) | undefined;
+  linkTimer: (() => void) | undefined;
   private restTimer: (() => void) | undefined;
   private qs: QuickSetup | undefined;
-  private current: MatchEvent | undefined;
-  private setup: MatchSetup | undefined;
-  private side: 0 | 1 = 0;
-  private arena: OnlineArena | undefined;
-  private session: Session | undefined;
+  current: MatchEvent | undefined;
+  setup: MatchSetup | undefined;
+  side: 0 | 1 = 0;
+  arena: OnlineArena | undefined;
+  session: Session | undefined;
   /** The relay said the peer is disconnected; applied to the session (now, or on its first status if the arena is not up yet). */
-  private peerAway = false;
-  private reporter: MatchReporter | undefined;
+  peerAway = false;
+  reporter: MatchReporter | undefined;
   /** How the last match ended; survives dropMatch (which clears the live reporter). */
-  private lastEnd: MatchEndRecord | undefined;
+  lastEnd: MatchEndRecord | undefined;
   /** A resting notice that arrived during a match: shown when it ends. */
-  private restAfter = false;
+  restAfter = false;
   private readonly ladder = createLadderRecorder(() => createSaveStore(() => this.deps.wallNow()), () => this.deps.wallNow());
   /** Records the match, then (read back from what was saved) shows the new rank title if this match is still the one on screen. */
-  private rank(g: number, m: MatchEvent, winner: number | null): void {
+  rank(g: number, m: MatchEvent, winner: number | null): void {
     void this.ladder(m.matchId, this.side, winner).then((l) => { if (g === this.gen && this.current === m) showRankRow(this.view?.root ?? document.body, l); });
   }
   private onPageHide: (() => void) | undefined;
-  private chat: OnlineChat | undefined;
+  chat: OnlineChat | undefined;
   private dock: LobbyChatDock | undefined;
   private myName: string | undefined;
   private readonly nameNow = (): string => this.myName ?? this.deps.liveLobby?.name() ?? this.deps.lobby?.name() ?? '';
   private offTab: (() => void) | undefined;
-  private readonly store: ReturnType<typeof restStore>;
+  readonly store: ReturnType<typeof restStore>;
 
-  private readonly set = (s: QuickState, text?: string): void => {
+  readonly set = (s: QuickState, text?: string): void => {
     this.state = s;
     if (text !== undefined) this.base = text;
     this.view?.say(this.base);
     this.view?.show(s);
     this.chat?.show(s);
   };
-  private readonly rematch: ReturnType<typeof createQuickRematch>;
+  readonly rematch: ReturnType<typeof createQuickRematch>;
   private readonly stopTicker = (): void => { this.ticker?.(); this.ticker = undefined; };
   private readonly stopArena = (): void => {
     this.linkTimer?.();
@@ -99,8 +99,8 @@ class QuickScreen implements Screen {
     this.view?.reportButton(false);
   };
   /** Play again was asked: the arena lingers (hidden) until the queue frame is actually out, so RESULT can still be ACKed (see ResultPoll.defer). */
-  private dropPending = false;
-  private readonly dropMatch = (): void => {
+  dropPending = false;
+  readonly dropMatch = (): void => {
     this.dropPending = false;
     this.rematch.disarm();
     this.lastEnd = this.reporter?.end ?? this.lastEnd;
@@ -119,7 +119,7 @@ class QuickScreen implements Screen {
     c?.close();
   };
 
-  private readonly showRest = (): void => {
+  readonly showRest = (): void => {
     const left = this.store.remainingMs(this.deps.wallNow());
     this.dropMatch();
     this.closeClient();
@@ -133,7 +133,7 @@ class QuickScreen implements Screen {
       if (g === this.gen && this.state === 'resting') this.set('idle', IDLE_TEXT);
     });
   };
-  private readonly failWith = (f: OnlineFailure): void => {
+  readonly failWith = (f: OnlineFailure): void => {
     if (f.kind === 'resting') {
       this.store.rest(f, this.deps.wallNow());
       this.showRest();
@@ -166,64 +166,9 @@ class QuickScreen implements Screen {
     void this.startArena(g, r.setup);
   };
 
-  private readonly startArena = async (g: number, s: MatchSetup | undefined): Promise<void> => {
-    const c = this.client;
-    const m = this.current;
-    const ok = m === undefined ? undefined : checkMatch(m, this.deps.simVersion);
-    if (s === undefined || c === undefined || m === undefined || ok === undefined || !ok.ok) return;
-    this.setup = s;
-    this.side = ok.slot;
-    const rep = new MatchReporter(c.transport, m.matchId, this.deps.now);
-    this.reporter = rep;
-    this.lastEnd = undefined;
-    this.set('playing', '');
-    showRankRow(this.view?.root ?? document.body, null);
-    this.view?.fail('');
-    const a = await launchOnlineArena(arenaOptions({
-      node: this.view?.root ?? document.body,
-      setup: s,
-      slot: ok.slot,
-      matchId: m.matchId,
-      input: c.transport,
-      inputDelay: ok.inputDelay,
-      batchEvery: ok.batchEvery,
-      onEnd: (end) => {
-        if (g !== this.gen || this.current !== m) return;
-        if (this.session !== undefined) rep.finish(this.session, end.winner);
-        this.rank(g, m, end.winner);
-        // The finished arena stays up (its session keeps answering the opponent) until the next match or the screen closes.
-        if (this.restAfter) {
-          this.restAfter = false;
-          this.showRest();
-          return;
-        }
-        this.set('ended', endText(end.winner, this.side, end.rounds));
-        this.rematch.arm(c);
-      },
-      onStatus: (st, sess) => {
-        if (g !== this.gen || this.current !== m) return;
-        const first = this.session === undefined;
-        this.session = sess;
-        if (first && this.peerAway) sess.setPeerAway(true);
-        rep.update(sess);
-        if (st === 'forfeit') this.rank(g, m, sess.winner);
-        if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: this.view, set: this.set }).stopped) this.stoppedMatch = m.matchId;
-      },
-    }));
-    if (g !== this.gen || this.current !== m) {
-      destroyGame(a.game, a.holder);
-      return;
-    }
-    this.arena = a;
-    startLinkRefresh({
-      after: this.deps.after,
-      alive: () => g === this.gen && this.arena === a,
-      paint: () => { this.view?.link(linkLine(c.rttMs(), this.session?.stats)); },
-      keep: (stop) => { this.linkTimer = stop; },
-    });
-  };
+  private readonly startArena = (g: number, s: MatchSetup | undefined): Promise<void> => startQuickArena(this, g, s);
 
-  private readonly onMatch = (e: MatchEvent, g: number): void => {
+  readonly onMatch = (e: MatchEvent, g: number): void => {
     if (e.resumed || (this.current !== undefined && this.current.matchId === e.matchId)) {
       // The same match again after a reconnect: only the note goes away.
       if (this.current !== undefined) this.view?.say(this.base);
@@ -251,82 +196,7 @@ class QuickScreen implements Screen {
     this.ticker = this.deps.after(TICK_MS, again);
   };
 
-  private readonly onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => {
-    if (g !== this.gen || c !== this.client) return;
-    switch (e.t) {
-      case 'queue':
-        this.queueConfirmed = true;
-        if (this.dropPending) this.dropMatch(); // The deferred queue frame went out: the old match is over.
-        if (this.state === 'queued') this.set('queued', waitText(e.waitingSec));
-        break;
-      case 'match':
-        this.rematch.matchStart();
-        this.onMatch(e, g);
-        break;
-      case 'peer': {
-        const act = peerAction(e, this.current, this.state, this.stoppedMatch);
-        if (act === 'ignore') break;
-        this.chat?.peerAway(e.status !== 'back');
-        if (act === 'away') {
-          this.peerAway = true;
-          this.session?.setPeerAway(true);
-          this.view?.say(OPPONENT_AWAY_TEXT);
-        } else if (act === 'back') {
-          this.peerAway = false;
-          this.session?.setPeerAway(false);
-          this.view?.say(this.base);
-        } else {
-          this.reporter?.left(this.session?.simTick ?? 0);
-          this.dropMatch();
-          this.set('ended', OPPONENT_LEFT_TEXT);
-        }
-        break;
-      }
-      case 'result-ack':
-        // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
-        if (this.current === undefined || e.matchId !== this.current.matchId || this.dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
-        // After a timeout or forfeit the peer never sent a RESULT (a gone peer is answered "disagreed"): nothing differed, so the end line stays.
-        if (e.status === ACK_STATUS.disagreed && this.session?.status !== 'forfeit') {
-          this.view?.say(RESULT_DISAGREE_TEXT);
-          this.view?.reportButton(true);
-        }
-        break;
-      case 'gateway-notice':
-        if (this.state === 'ended') break; // a throttle notice after the end must not replace the end line
-        this.view?.say(GATEWAY_NOTICE_TEXT);
-        break;
-      case 'reconnecting':
-        this.chat?.reconnecting();
-        if (this.state === 'ended') break; // a redial note after the end must not replace the end line
-        this.view?.say(reconnectText(e.attempt));
-        break;
-      case 'reconnected':
-        this.chat?.reconnected();
-        switch (reconnectAction(e, this.state, this.current !== undefined)) {
-          case 'note': this.view?.say(this.base); break;
-          case 'rejoin': this.queueConfirmed = false; c.joinQueue(); this.view?.say(this.base); break;
-          case 'lost': this.failWith({ kind: 'network' }); break;
-          default: break;
-        }
-        break;
-      case 'resting':
-        this.store.rest(e.failure.kind === 'resting' ? e.failure : { retryAfterSec: 0 }, this.deps.wallNow());
-        if (this.state === 'playing') this.restAfter = true;
-        else this.showRest();
-        break;
-      case 'error':
-        if (errorShown(e, this.state, this.queueConfirmed)) this.failWith(e.failure);
-        break;
-      case 'closed':
-        this.connected = false;
-        if (this.state === 'playing') this.reporter?.noteLink(END_DETAIL.relayClosed);
-        if (this.state === 'playing' || this.state === 'ended' || this.state === 'idle') break;
-        this.failWith(e.failure ?? { kind: 'network' });
-        break;
-      default:
-        break;
-    }
-  };
+  private readonly onEvent = (e: OnlineEvent, c: OnlineClient, g: number): void => { handleQuickEvent(this, e, c, g); };
 
   private readonly stopLive = (): void => { this.live?.stop(); this.live = undefined; };
   /** Open games on their own socket; a match there makes that socket this screen's client. */
@@ -439,7 +309,7 @@ class QuickScreen implements Screen {
     this.view = undefined;
   };
 
-  constructor(private readonly deps: QuickDeps) {
+  constructor(readonly deps: QuickDeps) {
     this.store = restStore(deps.storage);
     this.rematch = createQuickRematch({
       now: deps.now, after: (ms, fn) => deps.after(ms, fn), requeue: () => { this.requeue(); },
