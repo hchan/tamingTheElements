@@ -5,12 +5,13 @@ import { CHIP_RECTS_KEY, COMBO_RECTS_KEY, comboAlpha, comboLabel, comboScale, pr
 import { HUD_WIDTH } from './bars';
 import { comboCutFadeOf } from './combo-cut';
 import { styleCombatText } from './combat-text';
-import { COMBO_GAP, comboMode, overlapsAny, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
+import { COMBO_GAP, comboMode, newPlaceOut, newPlaceState, numberLane, placeCombo, resetPlaceState, stuckAlpha, stuckMix, type NumberLane, type PlaceInput } from './combo-anchor';
 import type { PlaceOut, PlaceState } from './combo-anchor';
 import { hudText, type HudFlags } from './hud-ctx';
 import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
 import type { HudNumbers } from './hud-numbers';
-import { chipBar, chipRect, chipSize, tagPill } from './slim-hud';
+import { benchChipCeil, coveredBy, comboProbeEntry, textBox } from './hud-combo-probe';
+import { chipSize, tagPill } from './slim-hud';
 
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
@@ -149,7 +150,7 @@ export class HudCombo {
       tr.baseY = b0;
       tr.fresh = fresh;
     }
-    if (out.stuck && hudAvoid && this.coveredBy(hudAvoid, out.x, out.y, t.width, t.height)) {
+    if (out.stuck && hudAvoid && coveredBy(hudAvoid, out.x, out.y, t.width, t.height)) {
       // Stuck under a tutorial lesson card: take the band slot (clear of the card) at full strength instead of a faint, overlapped counter.
       this.stuckMixes[team] = 0;
       this.modes[team] = 'band';
@@ -166,12 +167,6 @@ export class HudCombo {
       .setAlpha(stuckAlpha(alpha, mix))
       .setVisible(true);
     t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
-  }
-
-  /** True when the bottom-centre-anchored box (x, y, w, h) overlaps any published HUD avoid rect (the tutorial card). */
-  private coveredBy(hudAvoid: HudRect[][], x: number, y: number, w: number, h: number): boolean {
-    for (const list of hudAvoid) if (overlapsAny(x, y, w / 2, h, list, list.length, 0)) return true;
-    return false;
   }
 
   /** The HUD furniture an anchored counter stays under, in `ceilRects`: status chips, name/life labels, SUPER labels, bench chips and the tag pill. */
@@ -194,9 +189,7 @@ export class HudCombo {
     for (const team of TEAMS) {
       const bench = this.deps.benchCount[team] ?? 0;
       for (let i = 0; i < bench; i++) {
-        const r = chipRect(team, i);
-        const bar = chipBar(team, i);
-        add(r.x - 2, r.y - 2, r.size + 4, bar.y + bar.lineMax / 2 + 2 - (r.y - 2));
+        benchChipCeil(team, i, add);
       }
       if (bench > 0) {
         const pill = tagPill(team);
@@ -209,49 +202,17 @@ export class HudCombo {
   /** Test probe: one entry per visible combo counter with its placement, the lane, ceiling and obstacles, in Hud px (and `css` in page px). */
   boxes(arcade: ArcadeHudModel | undefined): ComboProbe[] {
     const page = hudOnPage(this.scene.game.canvas.getBoundingClientRect(), coreDisplayWidth(this.scene), viewHeight(this.scene));
-    const rect = (r: { x: number; y: number; w: number; h: number }): { x: number; y: number; w: number; h: number } => ({ x: r.x, y: r.y, w: r.w, h: r.h });
     const out: ComboProbe[] = [];
     for (const team of TEAMS) {
       const t = this.texts[team];
       const c = arcade?.combos[team];
       if (!t?.visible || !c) continue;
-      const tr = this.trace[team];
-      const o = this.placeOuts[team];
-      const st = this.placeStates[team];
-      const box = { x: t.x - t.originX * t.displayWidth, y: t.y - t.originY * t.displayHeight, w: t.displayWidth, h: t.displayHeight };
-      const lane = this.lanes[team];
-      const mode = this.modes[team];
-      out.push({
-        team,
-        hits: c.hits,
-        live: c.live,
-        anchored: c.anchored,
-        mode,
-        stuck: mode === 'anchored' && o.stuck,
-        settled: mode !== 'anchored' || o.settled,
-        ...box,
-        base: { x: tr.baseX, y: tr.baseY },
-        target: { x: o.targetX, y: o.targetY },
-        scale: t.scaleX,
-        popMax: o.popMax,
-        alpha: t.alpha,
-        dx: st.dx,
-        dy: st.dy,
-        ax: tr.ax,
-        ay: tr.ay,
-        headX: tr.headX,
-        headY: tr.headY,
-        lane: rect(lane),
-        laneTop: lane.y,
-        ceil: o.ceil,
-        numberH: this.deps.numbers.numberH,
-        maxSlide: o.maxSlide,
-        avoid: this.avoid[team].map(rect),
-        frame: rect(this.deps.viewFrame),
-        view: rect(this.deps.arenaView() ?? { x: 0, y: 0, w: 0, h: 0 }),
-        s: tr.s,
-        css: hudToDom(box, page),
-      });
+      const box = textBox(t);
+      out.push(comboProbeEntry({
+        team, combo: c, box, scale: t.scaleX, alpha: t.alpha, mode: this.modes[team], out: this.placeOuts[team], state: this.placeStates[team],
+        trace: this.trace[team], lane: this.lanes[team], numberH: this.deps.numbers.numberH, avoid: this.avoid[team], frame: this.deps.viewFrame,
+        view: this.deps.arenaView() ?? { x: 0, y: 0, w: 0, h: 0 }, css: hudToDom(box, page),
+      }));
     }
     return out;
   }
