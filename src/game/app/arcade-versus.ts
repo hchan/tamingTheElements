@@ -48,20 +48,37 @@ let flagStarted = false;
 
 /** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
 const KEYS_HINT_MS = 8000;
+/** Shows the hint anyway when no FIGHT! banner ever ends (a round that starts mid-way); same as the first-run card's fallback. */
+const KEYS_HINT_FALLBACK_MS = 7000;
 
 /**
  * Both players' keys as words, along the bottom-left of a local two-player battle, just above the action bar (the bar is 80 of
  * the 720 logical px high, so a percentage keeps it clear at any size). Fades out after `KEYS_HINT_MS`.
  */
 export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
-  const p = el('p', undefined, `${controlsHint('Player 1', getBindings())}. ${controlsHint('Player 2', P2_BINDINGS)}.`);
+  // One line per player, core keys only (the full list stays on the pause screen and Help): at Smallest it was six wrapped lines.
+  const p = el('p', undefined, '');
+  p.append(el('span', undefined, controlsHint('Player 1', getBindings(), true)), el('br', undefined, ''), el('span', undefined, controlsHint('Player 2', P2_BINDINGS, true)));
   p.id = 'arcadeKeysHint';
   p.style.cssText =
-    'position:absolute;left:4px;bottom:34%;right:40%;margin:0;z-index:4;font-size:max(14px,11px);line-height:1.2;padding:3px 6px;background:rgba(10,10,14,.78);border-radius:4px;pointer-events:none;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;transition:opacity 1s';
-  // Harmless if the battle view has gone by then (the timer only touches this detached node).
-  window.setTimeout(() => {
-    p.style.opacity = '0';
-  }, fadeMs);
+    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(14,12,32,.92);z-index:4;font-size:14px;line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
+  // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
+  // run out and fades `fadeMs` later. The event name is a literal (as in round-view.ts) to keep first-run-hint out of this chunk.
+  p.style.visibility = 'hidden';
+  let shown = false;
+  const reveal = (): void => {
+    if (shown) return;
+    shown = true;
+    window.removeEventListener('tte:fight-over', reveal);
+    window.clearTimeout(fallback);
+    p.style.visibility = '';
+    // Harmless if the battle view has gone by then (the timer only touches this detached node).
+    window.setTimeout(() => {
+      p.style.opacity = '0';
+    }, fadeMs);
+  };
+  const fallback = window.setTimeout(reveal, KEYS_HINT_FALLBACK_MS);
+  window.addEventListener('tte:fight-over', reveal);
   return p;
 }
 

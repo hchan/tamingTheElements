@@ -12,20 +12,29 @@ const MESSAGES = {
   rude: 'Please pick a friendlier name.',
 } as const;
 
+// The first control in a document keeps the id `displayName`; later ones get `displayName-2`, ... so ids never clash.
+function freeId(base: string): string {
+  let id = base;
+  for (let n = 2; document.getElementById(id) || document.getElementById(`${id}Msg`); n++) id = `${base}-${String(n)}`;
+  return id;
+}
+
 export function createDisplayNameControl(storage: NameStorage | undefined, current: string, onSaved: (name: string) => void): DisplayNameControl {
   const root = document.createElement('label');
   root.className = 'display-name';
   root.textContent = 'Your name ';
   const input = document.createElement('input');
   input.type = 'text';
-  input.id = 'displayName';
+  const id = freeId('displayName');
+  root.htmlFor = id;
+  input.id = id;
+  input.setAttribute('aria-describedby', `${id}Msg`);
   input.maxLength = NAME_MAX;
   input.value = current;
   const msg = document.createElement('span');
   msg.className = 'display-name-msg';
-  msg.id = 'displayNameMsg';
+  msg.id = `${id}Msg`;
   msg.setAttribute('role', 'status');
-  input.setAttribute('aria-describedby', msg.id);
   input.addEventListener('change', () => {
     const c = checkDisplayName(input.value);
     if (!c.ok) {

@@ -4,13 +4,18 @@
  * Usage: tsx tools/ci/builder-result.ts --gate gate:commit --gate-log <path> --exit 0 --reason <why, required with --gate skipped, max 200 chars> [--e2e-result <json> | --e2e "e2e ran on: PC"] [--followups "a,b"]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { E2eResult } from './e2e-result';
 import { NO_GATE_LOG, defaultGateLog } from './gate-fast-log';
+import { staleSrcTests } from './e2e-durations';
+import { buildTestsIn } from './touched-specs';
 
 export const RESULT_KEYS = ['sha', 'gate', 'e2e', 'followups', 'worktree clean'] as const;
+/** Sixth line, written since builder-result-clean-recheck; older five-line files still parse. */
+export const STATUS_HASH_KEY = 'status hash';
 export const RESULT_FILE = join('.scratch', 'builder-result.txt');
 
 export const GATE_LABELS = ['gate:commit', 'gate:fast', 'check:builder', 'check:pc', 'fallback', 'skipped'] as const;
@@ -42,31 +47,60 @@ export interface BuilderResult {
   e2e: string;
   followups: string[];
   clean: boolean;
+  /** `stray helper: <pid> <command>` lines (see strayHelperLines); kept on the clean line so the file stays five lines. */
+  strays?: string[];
+  /** `statusHash(porcelain)` taken when the result was written. */
+  statusHash?: string;
 }
 
-/** Pure: exactly five lines, keys in RESULT_KEYS order. */
+/** Pure: short fingerprint of `git status --porcelain` text, so a later tree change shows up even when clean stays "no". */
+export function statusHash(porcelain: string): string {
+  return createHash('sha1').update(porcelain.trim()).digest('hex').slice(0, 12);
+}
+
+/** Pure: the five RESULT_KEYS lines in order, plus a `status hash` line when the result carries one. */
 export function formatBuilderResult(r: BuilderResult): string {
   const lines = [
     `sha: ${r.sha}`,
     `gate: ${r.gate} | exit ${r.exit}`,
     `e2e: ${r.e2e || 'none'}`,
     `followups: ${r.followups.length ? r.followups.join(', ') : 'none'}`,
-    `worktree clean: ${r.clean ? 'yes' : 'no'}`,
+    `worktree clean: ${r.clean ? 'yes' : 'no'}${r.strays?.length ? ` | ${r.strays.join(' | ')}` : ''}`,
+    ...(r.statusHash ? [`${STATUS_HASH_KEY}: ${r.statusHash}`] : []),
   ];
   return lines.join('\n') + '\n';
 }
 
-/** Pure: reads the five lines back; null when the text is not a well-formed result. */
-export function parseBuilderResult(text: string): Record<(typeof RESULT_KEYS)[number], string> | null {
+export type ParsedBuilderResult = Record<(typeof RESULT_KEYS)[number], string> & { 'status hash'?: string };
+
+/** Pure: reads the lines back (five, or six with the status hash); null when the text is not a well-formed result. */
+export function parseBuilderResult(text: string): ParsedBuilderResult | null {
   const lines = text.trimEnd().split('\n');
-  if (lines.length !== RESULT_KEYS.length) return null;
-  const out = {} as Record<(typeof RESULT_KEYS)[number], string>;
+  if (lines.length !== RESULT_KEYS.length && lines.length !== RESULT_KEYS.length + 1) return null;
+  const out = {} as ParsedBuilderResult;
   for (const [i, k] of RESULT_KEYS.entries()) {
     const l = lines[i] ?? '';
     if (!l.startsWith(`${k}: `)) return null;
     out[k] = l.slice(k.length + 2);
   }
+  if (lines.length > RESULT_KEYS.length) {
+    const h = lines[RESULT_KEYS.length] ?? '';
+    if (!h.startsWith(`${STATUS_HASH_KEY}: `)) return null;
+    out[STATUS_HASH_KEY] = h.slice(STATUS_HASH_KEY.length + 2);
+  }
   return out;
+}
+
+/**
+ * Pure: true when the stored result no longer matches the worktree (HEAD moved, the tree changed, or the clean flag flipped
+ * since `builder:result` ran). A reader should report "stale" instead of trusting the stored "worktree clean" line.
+ * `porcelain` is the live `git status --porcelain` text; a five-line legacy result is checked on sha and clean only.
+ */
+export function isBuilderResultStale(result: ParsedBuilderResult, headSha: string, porcelain: string): boolean {
+  if (result.sha !== headSha.trim()) return true;
+  if (result['worktree clean'] !== (porcelain.trim() === '' ? 'yes' : 'no')) return true;
+  const h = result[STATUS_HASH_KEY];
+  return h !== undefined && h !== statusHash(porcelain);
 }
 
 /** Writes `<root>/.scratch/builder-result.txt` via a temp name in the same dir plus rename, so a crash never leaves a half-written result. */
@@ -131,6 +165,77 @@ export function loadGateLog(gate: string, path: string | undefined, read: (p: st
   }
 }
 
+export const SRC_TESTS_FIX = 'corepack pnpm e2e:durations -- --sync-src --write';
+
+/**
+ * Pure: when the branch diff touches a `tests/e2e/` spec file, one line per spec whose recorded `srcTests` in tools/ci/e2e-durations.json
+ * differs from the tree, plus the fix command (a stale count turns main red via tests/repo/touched-specs.test.ts; idea e2e-srctests-stale-detect-early).
+ * No spec in the diff: nothing is checked, `[]`.
+ */
+export function srcTestsStaleLines(changed: string[], durations: Parameters<typeof staleSrcTests>[0], testsIn: (spec: string) => number): string[] {
+  if (!changed.some((f) => /^tests\/e2e\/.+\.spec\.ts$/.test(f))) return [];
+  const stale = staleSrcTests(durations, testsIn);
+  if (!stale.length) return [];
+  return [...stale.map((r) => `error: stale srcTests in tools/ci/e2e-durations.json: ${r.spec} recorded ${String(r.recorded ?? 'none')}, tree has ${r.actual}`), `fix: ${SRC_TESTS_FIX} (then commit tools/ci/e2e-durations.json)`];
+}
+
+/** Reads the branch diff against main and the durations file; any git or read failure checks nothing (this guard never blocks on its own errors). */
+function checkSrcTestsInBranch(): string[] {
+  try {
+    const changed = execFileSync('git', ['diff', '--name-only', 'main...HEAD'], { encoding: 'utf8' }).split('\n').filter(Boolean);
+    const durations = JSON.parse(readFileSync('tools/ci/e2e-durations.json', 'utf8')) as Parameters<typeof staleSrcTests>[0];
+    return srcTestsStaleLines(changed, durations, buildTestsIn());
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Warn when a commit subject on the branch ends `(<slug>)` and the idea file is still under ideas/brainstorm (or in-progress): the builder skipped
+ * `idea:move <slug> done`, so the merge leaves a "merged but idea not moved to done" line in `pool:check --next` (idea merged-ideas-housekeeping).
+ * Filing commits (Add/File/Close idea) are exempt, as is an idea whose status is partial or open.
+ */
+export function unmovedIdeaWarnings(subjects: readonly string[], exists: (rel: string) => boolean, read: (rel: string) => string = () => ''): string[] {
+  const out = new Set<string>();
+  for (const s of subjects) {
+    const m = /\(([a-z0-9][a-z0-9-]*)\)\s*$/.exec(s);
+    if (!m || /^(?:Add|File|Close) (?:idea|ideas)\b/i.test(s)) continue;
+    const slug = m[1] as string;
+    for (const dir of ['brainstorm', 'in-progress']) {
+      const rel = `ideas/${dir}/${slug}.md`;
+      if (exists(rel) && !/^status:\s*(?:partial|open)/im.test(read(rel))) out.add(`warning: ${slug} is merged-by-subject but ${rel} is not moved to done; run: pnpm idea:move ${slug} done`);
+    }
+  }
+  return [...out];
+}
+
+/**
+ * Pure: `stray helper: <pid> <command>` for each process in a `ps -Ao pid,command` listing whose command line holds `wait-until.sh` and the
+ * worktree path (a polling helper a builder started and left running, which notifies the coordinator after the final report). Warn only.
+ * `ownPid` is skipped.
+ */
+export function strayHelperLines(psOutput: string, root: string, ownPid: number = process.pid): string[] {
+  const out: string[] = [];
+  for (const line of psOutput.split('\n')) {
+    const m = /^\s*(\d+)\s+(.*\S)\s*$/.exec(line);
+    if (!m) continue;
+    const pid = Number(m[1]);
+    const cmd = m[2] as string;
+    if (pid === ownPid || !cmd.includes('wait-until.sh') || !cmd.includes(root)) continue;
+    out.push(`stray helper: ${pid} ${cmd}`);
+  }
+  return out;
+}
+
+/** Default process lister; a failure lists nothing (the check never blocks the result). */
+function listProcesses(): string {
+  try {
+    return execFileSync('ps', ['-Ao', 'pid,command'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  } catch {
+    return '';
+  }
+}
+
 function arg(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 ? argv[i + 1] : undefined;
@@ -166,6 +271,11 @@ function main(): number {
     console.error(log.error);
     return 1;
   }
+  const stale = checkSrcTestsInBranch();
+  if (stale.length) {
+    for (const l of stale) console.error(l);
+    return 1;
+  }
   const e2eResultPath = arg(argv, 'e2e-result');
   const e2e = e2eResultPath ? renderE2eResult(readFileSync(e2eResultPath, 'utf8')) : (arg(argv, 'e2e') ?? '');
   if (e2e === null) {
@@ -173,14 +283,22 @@ function main(): number {
     return 2;
   }
   const root = git(['rev-parse', '--show-toplevel']).trim();
+  const strays = strayHelperLines(listProcesses(), root);
+  for (const l of strays) console.error(l);
+  const porcelain = git(['status', '--porcelain']);
   const text = formatBuilderResult({
     sha: git(['rev-parse', 'HEAD']).trim(),
     gate,
     exit,
     e2e,
     followups: (arg(argv, 'followups') ?? '').split(',').map((s) => s.trim()).filter(Boolean),
-    clean: git(['status', '--porcelain']).trim() === '',
+    clean: porcelain.trim() === '',
+    strays,
+    statusHash: statusHash(porcelain),
   });
+  let branchSubjects: string[] = [];
+  try { branchSubjects = git(['log', '--format=%s', 'main..HEAD']).split('\n'); } catch { /* no main branch (a scratch repo): nothing to check */ }
+  for (const w of unmovedIdeaWarnings(branchSubjects, (rel) => existsSync(join(root, rel)), (rel) => readFileSync(join(root, rel), 'utf8'))) console.error(w);
   writeResultAtomic(root, text);
   process.stdout.write(text);
   return 0;

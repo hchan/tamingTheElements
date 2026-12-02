@@ -47,14 +47,6 @@ export const tryReadMainLog = (repo: string): MainCommit[] | undefined => {
   return r.ok ? r.log : undefined;
 };
 
-/** Same log, empty on git failure; the failure is never silent: one RED line on stderr (callers that can, use readMainLogChecked). */
-export function readMainLog(repo: string): MainCommit[] {
-  const r = readMainLogChecked(repo);
-  if (r.ok) return r.log;
-  process.stderr.write(`RED gate-miss: git log failed: ${r.error}\n`);
-  return [];
-}
-
 /** Consecutive missed gate slots, newest first. */
 export function missedGateSlots(f: GateMissFacts, params: SloParams = loadSloTable().params): SlotMiss[] {
   const facts: SloFacts = { nowMs: f.nowMs, localOffsetMin: f.localOffsetMin, mainLog: f.mainLog, verdicts: f.verdicts };

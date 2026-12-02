@@ -1,6 +1,6 @@
 /**
  * Rewrites `tools/ci/e2e-durations.json` (seconds and test count per spec) from a Playwright `results.json`.
- *   corepack pnpm e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
+ *   corepack pnpm e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound a.spec.ts,b.spec.ts]
  * `--sync-src [--write]` re-stamps each spec's `srcTests` (static `test(` count) after a spec is trimmed or grown, without a results.json,
  * and adds an entry (sec = median of existing, estimated) for each tests/e2e spec missing from the file.
  * Without `--write` it prints the diff against the current file and changes nothing.
@@ -130,14 +130,25 @@ function main(argv: string[]): number {
   }
   const from = val('--from');
   if (!from) {
-    console.error('usage: e2e:durations -- --from <results.json> [--write] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
+    console.error('usage: e2e:durations -- --from <results.json> [--write [--force]] [--orphans] [--sha <sha>] [--upper-bound <ids,comma>]');
     return 2;
   }
+  const outPath = process.env.TTE_DURATIONS_PATH ?? durationsPath;
   let oldD: Durations | undefined;
+  let corrupt = false;
   try {
-    oldD = JSON.parse(readFileSync(durationsPath, 'utf8')) as Durations;
-  } catch {
+    oldD = JSON.parse(readFileSync(outPath, 'utf8')) as Durations;
+  } catch (e) {
     oldD = undefined;
+    // A missing file is the first run and stays quiet; anything else is reported.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+      corrupt = true;
+      console.error(`e2e:durations: cannot read ${outPath}: ${(e as Error).message}`);
+    }
+  }
+  if (corrupt && args.includes('--write') && !args.includes('--force')) {
+    console.error(`e2e:durations: refusing to overwrite the unreadable ${outPath} (the upperBound flags would be lost); fix the file or pass --force`);
+    return 1;
   }
   const sha = val('--sha') ?? execFileSync('git', ['rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).trim();
   const upper = val('--upper-bound')?.split(',').filter(Boolean) ?? Object.entries(oldD?.specs ?? {}).filter(([, v]) => v.upperBound).map(([k]) => k);
@@ -159,8 +170,8 @@ function main(argv: string[]): number {
     console.log(`specs no rule reaches: ${orphanSpecs(all, loadRules(), listSrc()).join(', ') || 'none'}`);
   }
   if (args.includes('--write')) {
-    writeFileSync(durationsPath, renderDurations(next));
-    console.log(`wrote ${durationsPath}`);
+    writeFileSync(outPath, renderDurations(next));
+    console.log(`wrote ${outPath}`);
   }
   return 0;
 }

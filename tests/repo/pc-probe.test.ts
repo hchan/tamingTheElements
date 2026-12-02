@@ -8,6 +8,7 @@ import type { Remote } from '../../tools/ci/pc-remote';
 import { decide } from '../../tools/ci/pc-decide';
 import { skipReason } from '../../tools/ci/nightly-flake';
 import { pcDownVerdict } from '../../tools/ci/gate-pc-down';
+import { gitInit } from './helpers/git-fixture';
 
 const FAKE = resolve('tests/repo/fixtures/fake-ssh.sh');
 const ALIAS = 'secret-pc-alias';
@@ -329,7 +330,7 @@ describe('pc:probe CLI', () => {
   beforeEach(() => {
     repo = join(root, 'repo');
     mkdirSync(repo);
-    execFileSync('git', ['init', '-q', repo]);
+    gitInit(repo);
     mkClones();
   });
   const env = (): NodeJS.ProcessEnv => ({ ...process.env, TTE_REMOTE: ALIAS, TTE_SSH: FAKE, TTE_PC_PROBE_NO_QUEUE: '1' });

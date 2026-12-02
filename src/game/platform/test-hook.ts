@@ -264,6 +264,8 @@ export interface TestHook {
   benchSupport?: (raw: readonly { tick: number; team: number; benchSlot: number; effect: string; value: number }[]) => void;
   /** Texts of the bench support number labels currently visible (test builds only). */
   benchSupportLabels?: () => string[];
+  /** Both players' top HUD bars (life and SUPER) as Hud logical px rects, team 0 first (test builds only; set while the Hud scene runs). A spec reads `await page.evaluate('window.__TTE__.hudBars()')`. */
+  hudBars?: () => import('../hud/hud-bar-rects').HudBarRects;
   /** Mounts a SpriteGPULayer rain of `count` quads over the arena (test builds only; frame-cost probe). */
   gpuLayer?: (count: number) => { count: number; setVisible(v: boolean): void; destroy(): void };
   state(): HookState;

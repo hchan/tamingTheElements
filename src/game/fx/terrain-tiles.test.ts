@@ -44,15 +44,15 @@ describe('tileGrid', () => {
 });
 
 describe('floor contrast per stage', () => {
-  it('lowers the air stage (4) only: fainter details and a veil over the painted floor', () => {
+  it('lowers the air stage (4): fainter details and a veil over the painted floor', () => {
     expect(tileDetailAlpha(4)).toBeLessThan(0.6);
-    expect(floorVeilAlpha(4)).toBe(0.6); // was 0.5 (shots 0 / 0.32 / 0.5); art-director REVISE (Echo vanishes on air) +0.1
+    expect(floorVeilAlpha(4)).toBe(0.6); // was 0.5; art-director REVISE (Echo vanishes on air) +0.1
     expect(BORDER_STRENGTH).toBe(0.34);
     expect(BORDER_FADE).toBe(14);
-    for (const s of [1, 2, 3]) {
-      expect(tileDetailAlpha(s)).toBe(1);
-      expect(floorVeilAlpha(s)).toBe(0);
-    }
+    for (const s of [1, 2, 3]) expect(tileDetailAlpha(s)).toBe(1);
+    expect(floorVeilAlpha(1)).toBe(0.14); // fire: Sindarosa did not separate from the fire floor (art-director REVISE)
+    expect(floorVeilAlpha(2)).toBe(0.4); // the water floor gets a darker, less saturated veil so Curomo reads
+    expect(floorVeilAlpha(3)).toBe(0);
     expect(TILE_DETAIL_ALPHA).toHaveLength(4);
     expect(FLOOR_VEIL_ALPHA).toHaveLength(4);
     expect(floorVeilAlpha(0)).toBe(0);

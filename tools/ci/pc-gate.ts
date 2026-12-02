@@ -23,7 +23,7 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { behindMainNote, hourStartMs, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
-import { ledgerVerdicts, missedGateSlots, readMainLog, type GateMissFacts } from './gate-miss';
+import { ledgerVerdicts, missedGateSlots, readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
@@ -69,7 +69,8 @@ export interface Deps {
   localOffsetMin?: () => number;
   mainSha: () => string;
   /** Main log and gate verdicts for the MISSED alarm; absent in tests that do not care (no alarm: nothing is known to be owed). */
-  gateFacts?: () => Pick<GateMissFacts, 'mainLog' | 'verdicts'>;
+  /** `{ error }` = the main log is unknown (git failed): alarmed as UNKNOWN, never counted as zero misses. */
+  gateFacts?: () => Pick<GateMissFacts, 'mainLog' | 'verdicts'> | { error: string };
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
   prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
   queue: GateQueue;
@@ -409,9 +410,10 @@ export function emitMissedAlarm(d: Deps): void {
     const now = d.now();
     const main = d.mainSha();
     const gf = d.gateFacts?.();
-    const n = gf ? missedGateSlots({ nowMs: now.getTime(), localOffsetMin: d.localOffsetMin?.() ?? 0, ...gf }).length : 0;
-    const line = missedLine(now, n, main, s.lastSubmitAt ?? null);
-    const key = line ? `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}` : null;
+    const unknown = gf && 'error' in gf ? gf.error : null;
+    const n = gf && !('error' in gf) ? missedGateSlots({ nowMs: now.getTime(), localOffsetMin: d.localOffsetMin?.() ?? 0, ...gf }).length : 0;
+    const line = unknown !== null ? missedUnknownLine(now, unknown, main) : missedLine(now, n, main, s.lastSubmitAt ?? null);
+    const key = line ? (unknown !== null ? 'missed:unknown' : `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}`) : null;
     if (key === (s.missedKey ?? null)) return;
     if (line) {
       mkdirSync(dirname(file), { recursive: true });
@@ -420,6 +422,10 @@ export function emitMissedAlarm(d: Deps): void {
     writeStored(d.dir, { ...s, missedKey: key });
   } catch (e) { d.out(`pc-gate: missed-slot alarm failed (${errText(e)})\n`); }
 }
+
+/** RED line when the main log cannot be read: the miss count is UNKNOWN (never zero). */
+export const missedUnknownLine = (now: Date, error: string, mainSha: string | null): string =>
+  `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED UNKNOWN (git log of main failed: ${error}), main=${(mainSha ?? '?').slice(0, 7)}`;
 
 /**
  * Append `pc-gate SLO BREACH <stage> missed=N` lines for unacked breaches in slo-status.json (written by slo:check), once per stage+count,
@@ -694,8 +700,9 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
 }
 
 
-function realDeps(): Deps {
-  const repo = resolve(import.meta.dirname, '../..');
+/** `repoOverride` is a test seam (a fixture repo); production passes nothing. */
+export function realDeps(repoOverride?: string): Deps {
+  const repo = repoOverride ?? resolve(import.meta.dirname, '../..');
   const common = git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const dir = join(common, 'tte-gate');
   const log = join(dir, 'pc-gate.log');
@@ -708,7 +715,10 @@ function realDeps(): Deps {
     exit: (c) => process.exit(c),
     localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     mainSha: () => git(repo, ['rev-parse', 'main']),
-    gateFacts: () => ({ mainLog: readMainLog(repo), verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) }),
+    gateFacts: () => {
+      const log = readMainLogChecked(repo);
+      return log.ok ? { mainLog: log.log, verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) } : { error: log.error };
+    },
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo, { reserved: true }),

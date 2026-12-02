@@ -205,16 +205,50 @@ describe('arcade versus screen', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  it('the key hint sits above the action bar and fades out after a few seconds', () => {
+  it('the key hint has a solid backing and text of at least 14px, so it reads over any floor', () => {
+    const p = keysHint(5000);
+    expect(Number.parseFloat(p.style.fontSize)).toBeGreaterThanOrEqual(14);
+    const bg = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(p.style.backgroundColor);
+    expect(bg).not.toBeNull();
+    expect(Number(bg?.[4] ?? 1)).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it('the key hint is compact: one short line per player, core keys only, so it stays small at the Smallest display size', () => {
+    const p = keysHint(5000);
+    const lines = [...p.querySelectorAll('span')].map((s) => s.textContent);
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(/^Player 1: /);
+    expect(lines[1]).toMatch(/^Player 2: I J K L move, U attack/);
+    for (const l of lines) expect(l.length).toBeLessThanOrEqual(110);
+    expect(p.textContent).not.toMatch(/weather|charge|cleanse|\(hold\)|second attack/);
+  });
+
+  it('the key hint sits above the action bar, stays hidden under the FIGHT! banner and fades out a few seconds after it', () => {
     vi.useFakeTimers();
     try {
       const p = keysHint(5000);
       expect(p.style.bottom).toBe('34%');
+      expect(p.style.visibility).toBe('hidden');
+      vi.advanceTimersByTime(6000);
+      expect(p.style.visibility).toBe('hidden'); // fallback is later than that
+      window.dispatchEvent(new Event('tte:fight-over'));
+      expect(p.style.visibility).toBe('');
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(4999);
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(1);
       expect(p.style.opacity).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint still shows when no FIGHT! banner ever ends (fallback)', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      vi.advanceTimersByTime(7000);
+      expect(p.style.visibility).toBe('');
     } finally {
       vi.useRealTimers();
     }

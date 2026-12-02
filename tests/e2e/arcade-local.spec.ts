@@ -6,6 +6,8 @@ import { waitForArena } from './support/wait';
 // I J K L / U / O / Y / N / B (src/game/input/local-two.ts). Both fighters are driven by real key presses (the arena reads the
 // keyboard on each live tick); `manual=1` starts the arena paused, so every tick is stepped. Page-side code is passed as strings.
 const INTRO = 91;
+/** Ticks past the intro that carry the FIGHT! banner to its end, when the key hint appears (it stays hidden under the banner). */
+const AFTER_BANNER = 200;
 const stepLive = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.stepLive(${String(n)})`);
 
 async function start(page: Page): Promise<{ p1: number; p2: number }> {
@@ -131,6 +133,7 @@ test('local Versus HUD: the key hint clears both action bars, Player 2 has a rea
   const errors = collectErrors(page);
   await start(page);
   const hint = page.locator('#arcadeKeysHint');
+  await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
   await expect(hint).toBeVisible();
   const box = await hint.boundingBox();
   const canvas = await page.locator('#game canvas').boundingBox();
@@ -188,5 +191,65 @@ for (const { w, h } of SIZES) {
         expect(hit, `touch button ${JSON.stringify(b)} covers P2 slot ${JSON.stringify(r)}`).toBe(false);
       }
     }
+  });
+}
+
+// The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
+// (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
+// (the real life and SUPER bar rects from __TTE__.hudBars(), scaled like the action slots). The screenshots are attached to the test result.
+interface Rect { x: number; y: number; w: number; h: number }
+type HudBars = { life: Rect; super: Rect | null }[];
+/** True when the two rects share area (touching edges do not count). */
+const rectsIntersect = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const HINT_SIZES = [
+  { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
+  { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
+  { w: 1280, h: 720, fraction: 1, name: 'full-1280x720' },
+];
+for (const { w, h, fraction, name } of HINT_SIZES) {
+  test(`local Versus HUD at ${String(w)}x${String(h)} (${name}): the key hint covers no action bar and no HUD bar`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: w, height: h });
+    await start(page);
+    await page.evaluate(`document.documentElement.style.setProperty('--canvas-fraction', '${String(fraction)}')`);
+    await page.evaluate(`window.dispatchEvent(new Event('resize'))`);
+    await page.evaluate(`window.__TTE__.arena.step(2)`);
+    const hint = page.locator('#arcadeKeysHint');
+    if (w > 1100) {
+      // The banner is up (or has just ended): the hint is hidden until it is over, so it never covers "FIGHT!" at the Smallest size.
+      await expect(hint).toBeHidden();
+      await page.evaluate(`window.__TTE__.arena.step(${String(AFTER_BANNER)})`);
+    }
+    if (w <= 1100) {
+      // 05-action-bar.css hides the hint under 1100 px wide, so on a 960 px window it covers nothing (the keys stay on pause and Help).
+      await expect(hint).toBeHidden();
+      await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
+      return;
+    }
+    await expect(hint).toBeVisible();
+    const box = await hint.boundingBox();
+    const canvas = await page.locator('#game canvas').boundingBox();
+    if (!box || !canvas) throw new Error('hint and canvas must be laid out');
+    const k = canvas.height / 720;
+    const ox = canvas.x + (canvas.width - 1280 * k) / 2;
+    interface Slot { x: number; y: number; size: number }
+    const slots = [...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBarScreen()`)), ...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBar2Screen()`))];
+    expect(slots.length).toBeGreaterThan(0);
+    const hit = (r: Rect): boolean => rectsIntersect({ x: box.x, y: box.y, w: box.width, h: box.height }, r);
+    for (const s of slots) {
+      const r = { x: ox + s.x * k, y: canvas.y + s.y * k, w: s.size * k, h: s.size * k };
+      expect(hit(r), `hint ${JSON.stringify(box)} vs action slot ${JSON.stringify(r)}`).toBe(false);
+    }
+    const bars = await page.evaluate<HudBars>(`window.__TTE__.hudBars()`);
+    let barCount = 0;
+    bars.forEach((side, i) => {
+      for (const [kind, lr] of [['life', side.life], ['super', side.super]] as const) {
+        if (!lr) continue;
+        barCount++;
+        const r = { x: ox + lr.x * k, y: canvas.y + lr.y * k, w: lr.w * k, h: lr.h * k };
+        expect(hit(r), `hint ${JSON.stringify(box)} vs P${String(i + 1)} ${kind} bar ${JSON.stringify(r)}`).toBe(false);
+      }
+    });
+    expect(barCount, 'the arcade HUD reports a life and a super rect per side').toBe(4);
+    await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
