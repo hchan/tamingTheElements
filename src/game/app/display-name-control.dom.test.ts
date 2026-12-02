@@ -32,5 +32,16 @@ describe('display name control', () => {
     expect(t.data.size).toBe(0);
     expect(t.saved).toEqual([]);
     expect(t.msg.textContent).toContain('friendlier');
+    expect(t.input.getAttribute('aria-invalid')).toBe('true');
+    expect(t.msg.id).not.toBe('');
+    expect(t.input.getAttribute('aria-describedby')).toBe(t.msg.id);
+  });
+  it('clears aria-invalid after a valid edit', () => {
+    const t = setup();
+    t.type(rot13(words[0] as string));
+    expect(t.input.getAttribute('aria-invalid')).toBe('true');
+    t.type('Good Name');
+    expect(t.input.hasAttribute('aria-invalid')).toBe(false);
+    expect(t.input.getAttribute('aria-describedby')).toBe(t.msg.id);
   });
 });
