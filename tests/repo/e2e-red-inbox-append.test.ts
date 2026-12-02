@@ -1,7 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { appendE2eRed, inboxPath, type RedRow } from '../../tools/ci/e2e-red-inbox';
+import { appendE2eRed, inboxPath, readE2eRedInbox, type RedRow } from '../../tools/ci/e2e-red-inbox';
 
 const INFO = { machine: 'pc', lane: 'short', sha: 'abc1234' };
 
@@ -31,6 +31,23 @@ describe('appendE2eRed and inboxPath (e2e-red-inbox-append-test)', () => {
     expect(row).toMatchObject({ code: 1, lane: 'short', machine: 'pc', sha: 'abc1234', worktree: root });
     expect(row.files).toContain('menu.spec.ts:42');
     expect(readFileSync(inbox, 'utf8').endsWith('\n')).toBe(true);
+  });
+
+  it('a red stores the failing test title aligned with files', () => {
+    appendE2eRed(root, 1, INFO, env);
+    const row = JSON.parse(lines()[0] ?? '') as RedRow;
+    expect(row.titles).toEqual(['opens settings']);
+    expect(row.files).toEqual(['menu.spec.ts:42']);
+  });
+
+  it('an old row without titles still parses', () => {
+    mkdirSync(join(root, 'missing-dir', 'nested'), { recursive: true });
+    const old = { at: 't', sha: 's', branch: 'b', lane: 'short', machine: 'pc', code: 1, files: ['a.spec.ts:1'], worktree: root };
+    writeFileSync(inbox, `${JSON.stringify(old)}\n`);
+    const rows = readE2eRedInbox(root, env);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.files).toEqual(['a.spec.ts:1']);
+    expect(rows[0]?.titles).toBeUndefined();
   });
 
   it('two reds give two lines and the first is not overwritten', () => {
