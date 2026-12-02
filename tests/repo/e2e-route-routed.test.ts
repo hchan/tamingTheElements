@@ -100,7 +100,7 @@ describe('runPc against the fake ssh', () => {
     it('PC lock busy (exit 95): falls back to the Mac; the job waited only the busy cap for the lock', async () => {
       const waits: (number | undefined)[] = [];
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, busyDeps(waits), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, busyDeps(waits), io)).toBe(0);
       expect(waits).toEqual([600]);
       expect(io.noted).toEqual([95]);
       expect(io.macRuns[0]).toContain('exit 95');
@@ -124,7 +124,7 @@ describe('runPc against the fake ssh', () => {
     it('a lost job (93) is retried once on the PC, then goes to the Mac', async () => {
       process.env['TTE_LOST_POLLS'] = '3';
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, deps('exit 0'), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps('exit 0'), io)).toBe(0);
       expect(io.noted).toEqual([93, 93]);
       expect(io.macRuns).toHaveLength(1);
     });
@@ -147,7 +147,7 @@ describe('runPc against the fake ssh', () => {
 
     it('frames stall (96) goes to the Mac', async () => {
       const io = fakeIo([UP], [0]);
-      expect(await runRouted(P('run'), {}, root, deps(rcBody(96)), io)).toBe(0);
+      expect(await runRouted(P('run'), { TTE_ALLOW_MAC_E2E: '1' }, root, deps(rcBody(96)), io)).toBe(0);
       expect(io.noted).toEqual([96]);
       expect(io.macRuns[0]).toContain('frames');
     });

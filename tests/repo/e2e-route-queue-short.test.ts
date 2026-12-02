@@ -6,7 +6,7 @@ import { CtlError, type QueueClient } from '../../tools/gpu-queue/client';
 import { fakeIo, makeDeps, okBody, P, ranOn, sink, UP } from './e2e-route-testkit';
 import type { Remote } from '../../tools/ci/pc-remote';
 
-const ENV = { TTE_E2E_VIA_QUEUE: 'short', TTE_JOBS_TOKEN: 'tok-secret-1234', TTE_E2E_FALLBACK: 'mac' }; // these tests cover the Mac fallback; the router default is wait
+const ENV = { TTE_E2E_VIA_QUEUE: 'short', TTE_JOBS_TOKEN: 'tok-secret-1234', TTE_E2E_FALLBACK: 'mac', TTE_ALLOW_MAC_E2E: '1' }; // these tests cover the Mac fallback; the router default is wait
 interface FQ extends QueueClient {
   submits: string[];
   cancels: string[];
