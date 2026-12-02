@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runRouted } from '../../tools/ci/e2e-route';
@@ -40,6 +40,26 @@ describe('router exits 99 when the PC job tested another sha than HEAD', () => {
   it('job ran the requested sha but it is not the worktree HEAD: exit 99', async () => {
     const r = await run('abcdef0123456789', 'abcdef0123456789');
     expect(r.code).toBe(99);
+  });
+
+  // idea e2e-router-sha-mismatch: the ran-on line must say MISMATCH and name HEAD, and the result file must name the tested sha, not HEAD.
+  it('job ran a non-snapshot sha: the ran-on line says MISMATCH with both shas and the result file names the tested sha', async () => {
+    const r = await run('abcdef0123456789', 'abcdef0123456789');
+    const line = /e2e ran on: .*/.exec(r.err)?.[0] ?? '';
+    expect(line).toContain('MISMATCH');
+    expect(line).toContain('abcdef0');
+    expect(line).toContain(head.slice(0, 7));
+    const res = JSON.parse(readFileSync(join(root, '.scratch/e2e-result.json'), 'utf8')) as Record<string, unknown>;
+    expect(res).toMatchObject({ code: 99, verdict: 'not-run', runSha: 'abcdef0123456789', headSha: head });
+  });
+
+  it('a red run of a non-snapshot sha is not recorded against HEAD', async () => {
+    const err = sink();
+    const d = { ...makeDeps(remote, `${okNoShaBody}\necho '{"sha":"abcdef0123456789"}' > out/meta.json\nexit 1`, sink(), err), plan: () => ({ sha: 'abcdef0123456789', bytes: 0 }), treeOf: () => 'other-tree' };
+    await runRouted(P('run'), {}, root, d, fakeIo([UP]));
+    const res = JSON.parse(readFileSync(join(root, '.scratch/e2e-result.json'), 'utf8')) as Record<string, unknown>;
+    expect(res['runSha']).toBe('abcdef0123456789');
+    expect(res['verdict']).toBe('not-run');
   });
 
   it('job ran the worktree HEAD: exit 0', async () => {
