@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { parseArgs } from '../../tools/ci/merge-queue';
 import { cheapCheckSteps, ratchetTestsFor, flagExists, isFrozen, OPTIMISTIC_FLAG, postMergeMode } from '../../tools/ci/merge-queue-pure';
 
@@ -31,16 +31,25 @@ describe('optimistic merge switch', () => {
     expect(postMergeMode({ ...base, fix: true }).mode).toBe('optimistic');
     expect(postMergeMode({ ...base, fix: true, frozen: true, changed: ['src/core/sim.ts'] }).mode).toBe('optimistic');
   });
-  it('reads the freeze from pc-gate-status.json; missing or broken file is not frozen', () => {
+  it('reads the freeze from pc-gate-status.json; missing is not frozen (silent), corrupt fails closed with one stderr line', () => {
     const d = mkdtempSync(join(tmpdir(), 'tte-frz-'));
-    expect(isFrozen(d)).toBe(false);
-    mkdirSync(join(d, 'tte-gate'));
-    writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), 'not json');
-    expect(isFrozen(d)).toBe(false);
-    writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ freeze: { on: false, reason: '' } }));
-    expect(isFrozen(d)).toBe(false);
-    writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ freeze: { on: true, reason: 'red' } }));
-    expect(isFrozen(d)).toBe(true);
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(isFrozen(d)).toBe(false);
+      expect(err).not.toHaveBeenCalled();
+      mkdirSync(join(d, 'tte-gate'));
+      writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), 'not json');
+      expect(isFrozen(d)).toBe(true);
+      const lines = err.mock.calls.map((c) => String(c[0]));
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines[0]).toContain('pc-gate-status.json');
+      writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ freeze: { on: false, reason: '' } }));
+      expect(isFrozen(d)).toBe(false);
+      writeFileSync(join(d, 'tte-gate', 'pc-gate-status.json'), JSON.stringify({ freeze: { on: true, reason: 'red' } }));
+      expect(isFrozen(d)).toBe(true);
+    } finally {
+      err.mockRestore();
+    }
   });
   it('cheap check is typecheck plus eslint of existing changed source files', () => {
     expect(cheapCheckSteps(['a.ts', 'gone.ts', 'b.md'], (p) => p !== 'gone.ts')).toEqual([['pnpm', 'typecheck'], ['pnpm', 'depcruise'], ['pnpm', 'exec', 'eslint', 'a.ts']]);
