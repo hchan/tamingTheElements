@@ -8,7 +8,7 @@ import { hash01 } from './grim-fx';
  */
 type Gfx = Phaser.GameObjects.Graphics;
 
-export const CLOUDS = 4;
+export const CLOUDS = 5;
 const WORLD_W = 1920;
 /** Floor band the shadows cross (under the wall, to the bottom of the arena). */
 const Y0 = 230;
