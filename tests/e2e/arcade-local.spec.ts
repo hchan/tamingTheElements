@@ -196,7 +196,11 @@ for (const { w, h } of SIZES) {
 
 // The 14 px key hint (with its backing panel) must not wrap onto a control on a small window: 960x540 with the Smallest display size
 // (the canvas container shrinks to --canvas-fraction) and 1280x720. It is checked against both action bars and the top HUD bars
-// (the top 100 of the 720 logical px). The screenshots are attached to the test result.
+// (the real life and SUPER bar rects from __TTE__.hudBars(), scaled like the action slots). The screenshots are attached to the test result.
+interface Rect { x: number; y: number; w: number; h: number }
+type HudBars = { life: Rect; super: Rect | null }[];
+/** True when the two rects share area (touching edges do not count). */
+export const rectsIntersect = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const HINT_SIZES = [
   { w: 960, h: 540, fraction: 1 / 1.6, name: 'smallest-960x540' },
   { w: 1280, h: 720, fraction: 1 / 1.6, name: 'smallest-1280x720' },
@@ -230,13 +234,22 @@ for (const { w, h, fraction, name } of HINT_SIZES) {
     interface Slot { x: number; y: number; size: number }
     const slots = [...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBarScreen()`)), ...(await page.evaluate<Slot[]>(`window.__TTE__.arena.actionBar2Screen()`))];
     expect(slots.length).toBeGreaterThan(0);
-    const hit = (r: { x: number; y: number; w: number; h: number }): boolean => box.x < r.x + r.w && box.x + box.width > r.x && box.y < r.y + r.h && box.y + box.height > r.y;
+    const hit = (r: Rect): boolean => rectsIntersect({ x: box.x, y: box.y, w: box.width, h: box.height }, r);
     for (const s of slots) {
       const r = { x: ox + s.x * k, y: canvas.y + s.y * k, w: s.size * k, h: s.size * k };
       expect(hit(r), `hint ${JSON.stringify(box)} vs action slot ${JSON.stringify(r)}`).toBe(false);
     }
-    const hud = { x: ox, y: canvas.y, w: 1280 * k, h: 100 * k };
-    expect(hit(hud), `hint ${JSON.stringify(box)} vs HUD bars ${JSON.stringify(hud)}`).toBe(false);
+    const bars = await page.evaluate<HudBars>(`window.__TTE__.hudBars()`);
+    let barCount = 0;
+    bars.forEach((side, i) => {
+      for (const [kind, lr] of [['life', side.life], ['super', side.super]] as const) {
+        if (!lr) continue;
+        barCount++;
+        const r = { x: ox + lr.x * k, y: canvas.y + lr.y * k, w: lr.w * k, h: lr.h * k };
+        expect(hit(r), `hint ${JSON.stringify(box)} vs P${String(i + 1)} ${kind} bar ${JSON.stringify(r)}`).toBe(false);
+      }
+    });
+    expect(barCount, 'the arcade HUD reports a life and a super rect per side').toBe(4);
     await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' });
   });
 }
