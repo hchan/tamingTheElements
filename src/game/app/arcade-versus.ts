@@ -57,7 +57,7 @@ export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
   const p = el('p', undefined, `${controlsHint('Player 1', getBindings())}. ${controlsHint('Player 2', P2_BINDINGS)}.`);
   p.id = 'arcadeKeysHint';
   p.style.cssText =
-    'position:absolute;left:4px;bottom:34%;right:40%;margin:0;z-index:4;font-size:max(14px,11px);line-height:1.2;padding:3px 6px;background:rgba(10,10,14,.78);border-radius:4px;pointer-events:none;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000;transition:opacity 1s';
+    'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(14,12,32,.92);z-index:4;font-size:14px;line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
   // Harmless if the battle view has gone by then (the timer only touches this detached node).
   window.setTimeout(() => {
     p.style.opacity = '0';

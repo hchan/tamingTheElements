@@ -205,6 +205,14 @@ describe('arcade versus screen', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it('the key hint has a solid backing and text of at least 14px, so it reads over any floor', () => {
+    const p = keysHint(5000);
+    expect(Number.parseFloat(p.style.fontSize)).toBeGreaterThanOrEqual(14);
+    const bg = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(p.style.backgroundColor);
+    expect(bg).not.toBeNull();
+    expect(Number(bg?.[4] ?? 1)).toBeGreaterThanOrEqual(0.8);
+  });
+
   it('the key hint sits above the action bar and fades out after a few seconds', () => {
     vi.useFakeTimers();
     try {
