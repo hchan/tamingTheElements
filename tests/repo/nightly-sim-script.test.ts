@@ -10,7 +10,7 @@ describe('nightly:sim npm script', () => {
       scripts: Record<string, string>;
     };
     const cmd = pkg.scripts['nightly:sim'];
-    expect(cmd).toBeDefined();
+    expect(cmd).toMatch(/^tsx \S+$/);
     const file = /^tsx (\S+)$/.exec(cmd ?? '')?.[1] ?? '';
     expect(file, 'script is `tsx <file>`').not.toBe('');
     expect(existsSync(join(ROOT, file))).toBe(true);

@@ -88,7 +88,7 @@ describe('shadowEvidenceLine', () => {
       line({ rows: [row('gate-commit'), row('e2e-full')] }).out,
     ];
     for (const o of outs) {
-      expect(o).toBeDefined();
+      expect(o).toMatch(/^evidence \(shadow\): \S/);
       expect(o).not.toMatch(/https?:|:\/\/|@|\.(com|org|net|local)\b/i);
     }
   });
