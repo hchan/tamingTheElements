@@ -214,6 +214,41 @@ function buildBattle(
   appendBattleExtras(host, game, pick, buttons);
 }
 
+/** Escape returns to the menu and Tab wraps inside `getView()`; returns the remover. */
+function listenEscapeAndTab(navigate: ArcadeVersusDeps['navigate'], getView: () => HTMLElement | null, extra?: (e: KeyboardEvent) => void): () => void {
+  const onKey = (e: KeyboardEvent): void => {
+    escapeToMenu(e, navigate);
+    extra?.(e);
+  };
+  document.addEventListener('keydown', onKey);
+  const offTab = installTabWrap(getView);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    offTab();
+  };
+}
+
+/** Fill `battle` with the Loading heading, or the WebGL error (false) when the browser has no WebGL. */
+function showLoadingOrWebglError(battle: HTMLElement, forceNoWebgl: boolean): boolean {
+  if (!detectWebgl(forceNoWebgl, () => document.createElement('canvas'))) {
+    showWebglError(battle);
+    return false;
+  }
+  battle.append(el('h1', 'heading', 'Loading...'));
+  focusHeading(battle);
+  return true;
+}
+
+/** The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser. */
+async function loadBattleModules(): Promise<{
+  arcadeLaunch: typeof import('./arcade-setup').arcadeLaunch;
+  createGame: typeof import('../boot/phaser-config').createGame;
+}> {
+  const { arcadeLaunch } = await import('./arcade-setup');
+  const { createGame } = await import('../boot/phaser-config');
+  return { arcadeLaunch, createGame };
+}
+
 export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   let container: HTMLElement | undefined;
   let view: HTMLElement | undefined;
@@ -239,16 +274,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
   };
 
   const listenEscape = (extra?: (e: KeyboardEvent) => void): void => {
-    const onKey = (e: KeyboardEvent): void => {
-      escapeToMenu(e, deps.navigate);
-      extra?.(e);
-    };
-    document.addEventListener('keydown', onKey);
-    const offTab = installTabWrap(() => view ?? null);
-    offKeys = () => {
-      document.removeEventListener('keydown', onKey);
-      offTab();
-    };
+    offKeys = listenEscapeAndTab(deps.navigate, () => view ?? null, extra);
   };
 
   const showPick = (): void => {
@@ -262,18 +288,19 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     listenEscape();
   };
 
+  /** Join-in: a second player picks a hero and the match restarts (on `matchSeed` when given) with them on the AI's side. */
+  const joinIn = (parent: HTMLElement, mine: number, base: ArcadePick, matchSeed?: number): (() => void) =>
+    mountJoinIn(parent, ARCADE_RACES, raceLabel, (hero) => {
+      if (epoch !== mine) return;
+      lastPick = joinedPick(base, hero);
+      startBattle(matchSeed);
+    });
+
   const showResults = (r: ArcadeResult): void => {
     show(resultsScreenView(r, startBattle, showPick));
     if (view) loadResultFx(view, r);
     // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
-    if (view && canJoinIn(r.pick)) {
-      const mine = epoch;
-      offJoin = mountJoinIn(view, ARCADE_RACES, raceLabel, (hero) => {
-        if (epoch !== mine) return;
-        lastPick = joinedPick(r.pick, hero);
-        startBattle();
-      });
-    }
+    if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
     view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
@@ -285,16 +312,10 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     battle.id = 'battle';
     show(battle);
     const mine = epoch;
-    if (!detectWebgl(deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
-      showWebglError(battle);
-      return;
-    }
-    battle.append(el('h1', 'heading', 'Loading...'));
-    focusHeading(battle);
+    if (!showLoadingOrWebglError(battle, deps.flags.forceNoWebgl)) return;
     const pick = lastPick;
-    // The match builder (`arcade-setup`, WP-arcade-tag-view) is its own chunk, loaded with Phaser.
-    import('./arcade-setup')
-      .then(({ arcadeLaunch }) => import('../boot/phaser-config').then(({ createGame }) => {
+    loadBattleModules()
+      .then(({ arcadeLaunch, createGame }) => {
         if (epoch !== mine) return;
         buildBattle(arcadeLaunch, createGame, deps, battle, pick, seed, {
           onRestart: () => { if (epoch === mine) startBattle(); },
@@ -302,15 +323,9 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
             if (epoch === mine) showResults(r);
           },
           onGame: (g) => { game = g; },
-          onHost: (host, matchSeed) => {
-            offJoin = mountJoinIn(host, ARCADE_RACES, raceLabel, (hero) => {
-              if (epoch !== mine) return;
-              lastPick = joinedPick(pick, hero);
-              startBattle(matchSeed);
-            });
-          },
+          onHost: (host, matchSeed) => { offJoin = joinIn(host, mine, pick, matchSeed); },
         });
-      }))
+      })
       .catch((e: unknown) => {
         if (epoch !== mine) return;
         if (game) destroyGame(game, undefined);
