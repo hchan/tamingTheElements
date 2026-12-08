@@ -26,7 +26,7 @@ describe('kit names', () => {
       for (const id of c.abilities) {
         const sprite = SPRITES[id];
         if (sprite === undefined) continue;
-        expect(abilityNameOfSprite(sprite), id).toBeTruthy();
+        expect(abilityNameOfSprite(sprite), id).toMatch(/^\S/);
         expect((abilityShortOfSprite(sprite) ?? '').length, id).toBeLessThanOrEqual(10);
       }
     }
