@@ -4,7 +4,7 @@ import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { browserStorage, createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el, navigateHash } from '../dom';
+import { backLink, el, navigateHash } from '../dom';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
 
@@ -135,9 +135,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           go.setAttribute('href', '#garrison');
           page.append(go);
         }
-        const back = el('a', 'menuLink', 'Back');
-        back.setAttribute('href', '#main');
-        page.append(back);
+        page.append(backLink());
       };
       void d.store.load().then((r) => {
         if (node !== page) return;
