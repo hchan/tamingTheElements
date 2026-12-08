@@ -12,6 +12,8 @@ import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el, statusEl } from '../dom';
 
+export const TESTER_CODE_STATUS_ID = 'testerCodeStatus';
+
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
 export function applyA11y(save: SaveV2): void {
   setSavedPrefs(savedPrefs(save));
@@ -147,7 +149,7 @@ export function testerControls(store: SaveStore): HTMLElement {
   input.id = 'unlockGarrison';
   input.checked = tester.enabled;
   const status = statusEl('div', 'settingsStatus');
-  status.id = 'testerCodeStatus';
+  status.id = TESTER_CODE_STATUS_ID;
   input.addEventListener('change', () => {
     if (!input.checked) {
       tester.disable();

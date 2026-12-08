@@ -71,9 +71,11 @@ function browserDeps(): ObjectivesDeps {
   };
 }
 
+export const CAPTURE_NOTICE_ID = 'captureNotice';
+
 function noticeBox(n: AbilityNotice): HTMLElement {
   const box = el('div', 'abilityNotice');
-  box.id = 'captureNotice';
+  box.id = CAPTURE_NOTICE_ID;
   box.setAttribute('role', 'status');
   const icon = el('img', 'abilityNoticeIcon');
   icon.src = new URL(`assets/img/${n.sprite}.png`, document.baseURI).href;
