@@ -4,12 +4,12 @@
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { dirtyPaths, readStamp } from '../../tools/ci/gate-git';
+import { repoRoot as root } from './helpers/repo-root';
 
-const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+
 const base = join(root, '.scratch', 'gate-git-dirty-paths-stamp-test', `repo-${String(process.pid)}`);
 
 const sh = (args: string[]): void => {
