@@ -23,10 +23,10 @@ const deps = (branch: string, porcelain: string, calls: string[][]): PusherDeps 
 
 describe('push:main CLI', () => {
   it('requires exactly one full hex sha', () => {
-    expect(parseArgs([]).error).toBeDefined();
-    expect(parseArgs(['HEAD']).error).toBeDefined();
-    expect(parseArgs(['abc123']).error).toBeDefined();
-    expect(parseArgs([SHA, SHA]).error).toBeDefined();
+    expect(parseArgs([]).error).toMatch(/^usage: push:main/);
+    expect(parseArgs(['HEAD']).error).toBe('refusing "HEAD": not a full hex sha');
+    expect(parseArgs(['abc123']).error).toBe('refusing "abc123": not a full hex sha');
+    expect(parseArgs([SHA, SHA]).error).toMatch(/^usage: push:main/);
     expect(parseArgs([SHA]).sha).toBe(SHA);
   });
   it('maps every outcome kind to an exit code; only pushed and already-on-origin are 0', () => {
