@@ -106,9 +106,10 @@ export function helpScreen(): Screen {
 }
 
 /** In-page jump targets. Buttons, not `#id` anchors: the hash router owns location.hash, so an anchor would leave the page. */
+export const HELP_CONTROLS_HEADING_ID = 'helpControlsHeading';
 const HELP_SECTIONS: readonly { readonly label: string; readonly id: string }[] = [
   { label: 'How to fight', id: 'helpLessonsHeading' },
-  { label: 'Controls', id: 'helpControlsHeading' },
+  { label: 'Controls', id: HELP_CONTROLS_HEADING_ID },
   { label: 'Choosing your heroes', id: 'helpPickerHeading' },
   { label: 'Moves', id: 'helpMovesHeading' },
   { label: 'Ways to play', id: 'helpModesHeading' },
@@ -265,5 +266,5 @@ function controlsSection(b: Bindings = getBindings()): HTMLElement {
     table.append(thead, tbody);
     body.push(table);
   }
-  return collapsible('helpControls', 'helpControlsHeading', 'Controls', false, body);
+  return collapsible('helpControls', HELP_CONTROLS_HEADING_ID, 'Controls', false, body);
 }
