@@ -4,7 +4,7 @@ import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
-import { actionKeyLabel, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
+import { actionKeyOrUnbound as key, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 
 /** First-run battle hint: a short, dismissible card shown in the first battle only (flag kept in localStorage, never the save). */
 
@@ -53,8 +53,6 @@ export function markFirstRunSeen(store: Store | undefined = defaultStore()): voi
   markSeen(store);
 }
 
-/** The key as the action bar labels it (one source: `actionKeyLabel`), so the card and the bar agree. */
-const key = (b: Bindings, a: GameAction): string => actionKeyLabel(b, a) ?? 'unbound';
 
 /** The action-bar key, plus the other key bound to the same action when there is one ("1 or Space"), so the card and the Versus key list read the same. */
 function keyAlso(b: Bindings, a: GameAction): string {
