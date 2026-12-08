@@ -17,6 +17,7 @@ export interface MapPin {
   readonly state: PinState;
 }
 
+export const TOUR_PINS_ID = 'tourPins';
 export const MAP_W = 360;
 export const MAP_H = 200;
 
@@ -138,7 +139,7 @@ export function tourMapView(pins: readonly MapPin[], reducedMotion: boolean): HT
   }));
   for (const p of pins) root.append(pinGroup(p, !reducedMotion));
   const list = el('ol');
-  list.id = 'tourPins';
+  list.id = TOUR_PINS_ID;
   for (const p of pins) {
     // Visible tile text is short ("Stage 1  Air"); the comma phrase is the accessible name only.
     const li = el('li');
