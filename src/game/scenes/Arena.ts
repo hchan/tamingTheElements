@@ -64,7 +64,7 @@ import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, wipeReduced } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -145,7 +145,7 @@ export class Arena extends Phaser.Scene {
 
   /** One reduced-motion decision (the resolved pref: Settings choice, else the OS) for every scene wipe and stage fade. */
   private wipeIsReduced(): boolean {
-    return wipeReduced(getPrefs().reduceMotion);
+    return getPrefs().reduceMotion;
   }
 
   create(): void {
