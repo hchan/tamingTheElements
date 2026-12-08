@@ -4,6 +4,7 @@ import { formatRoomCode, privateStep, ROOM_CREATE_TYPE } from './lobby-private';
 import { initialLobbyState, lobbyStep, type LobbyConfig, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
 import { encodeFrame } from './wire';
+import { ERR_NO_ROOM } from './relay-errors';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
 const welcome = (caps: number): Uint8Array => Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, caps, 0);
@@ -37,7 +38,7 @@ describe('private room code in the lobby', () => {
     expect(host.hosted?.private).toBe(true);
     expect(host.rows).toEqual([]);
     const joined = privateStep(ready(), { t: 'join', nowMs: 0, text: 'zzzzzz' }, cfg).state;
-    const err = lobbyStep(joined, { t: 'frame', nowMs: 1, bytes: encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }) }, cfg).state;
+    const err = lobbyStep(joined, { t: 'frame', nowMs: 1, bytes: encodeFrame({ t: 'error', code: ERR_NO_ROOM, retryAfterSec: 0, detail: 0 }) }, cfg).state;
     expect(err.issue).toBe('no-room');
     expect(err.joining).toBeUndefined();
   });

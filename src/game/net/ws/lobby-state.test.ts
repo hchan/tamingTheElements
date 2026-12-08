@@ -4,6 +4,7 @@ import { FakeLobbyRelay, type FakeLobbyConnection } from './fake-lobby-relay';
 import { LOBBY_POLL_MIN_MS, nameText } from './lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, isAgingRow, lobbyStep, openGames, type LobbyConfig, type LobbyEvent, type LobbyState } from './lobby-state';
 import { PROTOCOL_VERSION } from './online-client';
+import { ERR_BUSY, ERR_FULL, ERR_NO_ROOM, ERR_RATE_LIMITED, ERR_SIM_MISMATCH } from './relay-errors';
 import { encodeFrame } from './wire';
 
 const cfg: LobbyConfig = { protocol: PROTOCOL_VERSION, sim: SIM_VERSION, flags: 1 };
@@ -85,7 +86,7 @@ describe('lobby state', () => {
   it('ERROR 9 backs the poll off by retryAfterSec, never below the floor', () => {
     const clock = { t: 0 };
     const c = rig(new FakeLobbyRelay({ now: () => clock.t }), clock);
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 9, retryAfterSec: 30, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_RATE_LIMITED, retryAfterSec: 30, detail: 0 }));
     c.push({ t: 'tick', nowMs: 100 });
     expect(c.state.nextPollMs).toBe(30_000);
     c.push({ t: 'tick', nowMs: 29_999 });
@@ -93,7 +94,7 @@ describe('lobby state', () => {
     c.push({ t: 'tick', nowMs: 29_999 });
     expect(c.conn.sent.length).toBe(n);
     clock.t = 40_000;
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 9, retryAfterSec: 1, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_RATE_LIMITED, retryAfterSec: 1, detail: 0 }));
     c.push({ t: 'tick', nowMs: 40_000 });
     expect(c.state.nextPollMs).toBe(45_000);
   });
@@ -105,7 +106,7 @@ describe('lobby state', () => {
     const ok = lobbyStep(initialLobbyState(), { t: 'frame', nowMs: 0, bytes: welcome(PROTOCOL_VERSION, 2) }, cfg).state;
     const match = new Uint8Array(11); match[0] = 0x30; new DataView(match.buffer).setUint16(8, SIM_VERSION + 1);
     expect(lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: match }, cfg).state.mismatch).toBe('sim');
-    const e10 = lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: encodeFrame({ t: 'error', code: 10, retryAfterSec: 0, detail: 0 }) }, cfg).state;
+    const e10 = lobbyStep(ok, { t: 'frame', nowMs: 0, bytes: encodeFrame({ t: 'error', code: ERR_SIM_MISMATCH, retryAfterSec: 0, detail: 0 }) }, cfg).state;
     expect(e10.mismatch).toBe('sim');
   });
 
@@ -128,7 +129,7 @@ describe('lobby state', () => {
     expect(c.state.joining).toBe(code);
     // A second guest wins the race for the same room: the relay answers 7.
     relay.connect().send(Uint8Array.of(0x22, ...Array.from(code, (ch) => ch.charCodeAt(0))));
-    c.conn.sent.push(encodeFrame({ t: 'error', code: 7, retryAfterSec: 0, detail: 0 }));
+    c.conn.sent.push(encodeFrame({ t: 'error', code: ERR_FULL, retryAfterSec: 0, detail: 0 }));
     c.push({ t: 'tick', nowMs: 0 });
     expect(c.state.joining).toBeUndefined();
     expect(c.state.issue).toBe('room-full');
@@ -171,11 +172,11 @@ describe('lobby state', () => {
     const clock = { t: 0 };
     const h = rig(new FakeLobbyRelay({ now: () => clock.t }), clock);
     h.push({ t: 'host', nowMs: 0, name: 'mine', element: 1, pingHint: 0 });
-    h.conn.sent.push(encodeFrame({ t: 'error', code: 6, retryAfterSec: 0, detail: 0 }));
+    h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_NO_ROOM, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.expired).toBe(true);
     h.push({ t: 'join', nowMs: 0, code: 'ABCDEF' });
-    h.conn.sent.push(encodeFrame({ t: 'error', code: 5, retryAfterSec: 0, detail: 0 }));
+    h.conn.sent.push(encodeFrame({ t: 'error', code: ERR_BUSY, retryAfterSec: 0, detail: 0 }));
     h.push({ t: 'tick', nowMs: 0 });
     expect(h.state.joining).toBeUndefined();
   });
