@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { JOIN_KEY, JOIN_IN_TOP_PCT, TIMER_BAND_BOTTOM, canJoinIn, joinInKeyEvent, joinedPick, mountJoinIn } from './join-in-screen';
+import { JOIN_IN_ID, JOIN_KEY, JOIN_IN_TOP_PCT, TIMER_BAND_BOTTOM, canJoinIn, joinInKeyEvent, joinedPick, mountJoinIn } from './join-in-screen';
 import { DEFAULT_PICK, VOID_BOSS } from './arcade-pick';
 import { JOIN_IN_START } from './join-in-model';
 
@@ -29,12 +29,12 @@ describe('join-in screen', () => {
     host.querySelectorAll('button')[1]?.click();
     expect(onJoin).toHaveBeenCalledWith(DEFAULT_PICK.enemy);
     off();
-    expect(host.querySelector('#joinIn')).toBeNull();
+    expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
   });
   it('sits below the round timer band, not over it', () => {
     const host = document.createElement('div');
     const off = mountJoinIn(host, [DEFAULT_PICK.player], (h) => h, vi.fn());
-    const top = parseFloat(host.querySelector<HTMLElement>('#joinIn')?.style.top ?? '0');
+    const top = parseFloat(host.querySelector<HTMLElement>(`#${JOIN_IN_ID}`)?.style.top ?? '0');
     expect((top / 100) * 720).toBeGreaterThanOrEqual(TIMER_BAND_BOTTOM);
     expect(top).toBe(JOIN_IN_TOP_PCT);
     off();
