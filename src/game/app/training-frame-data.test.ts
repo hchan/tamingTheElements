@@ -10,9 +10,11 @@ import {
 } from './training-frame-data';
 
 const sprite = ALL_ABILITIES[0]?.sprite ?? '';
+/** Partial fake view to RenderView (the one cast in this file). */
+const asView = (partial: object): RenderView => partial as unknown as RenderView;
 const viewOf = (
   slots: { sprite: string; readyTick: number; cooldownTicks: number }[],
-): RenderView => ({ actionBar: () => ({ abilities: slots }), arcade: () => undefined }) as unknown as RenderView;
+): RenderView => asView({ actionBar: () => ({ abilities: slots }), arcade: () => undefined });
 
 describe('frameDataFor', () => {
   it('maps delay, duration and the rest of the cooldown', () => {
@@ -56,7 +58,7 @@ describe('LastCastTracker', () => {
   });
   it('ignores a view without an action bar', () => {
     expect(
-      new LastCastTracker().poll({ actionBar: () => undefined, arcade: () => undefined } as unknown as RenderView),
+      new LastCastTracker().poll(asView({ actionBar: () => undefined, arcade: () => undefined })),
     ).toBeUndefined();
   });
 });
@@ -68,13 +70,13 @@ interface Fake {
   arcade?: boolean;
 }
 const fullView = (f: Fake, slots: { sprite: string; readyTick: number; cooldownTicks: number }[] = []) =>
-  ({
+  asView({
     actionBar: () => ({ abilities: slots, capture: f.capture }),
     arcade: () =>
       f.arcade === false
         ? undefined
         : { active: () => 3, dashIn: () => f.dash ?? 0, guarding: () => f.guarding ?? false },
-  }) as unknown as RenderView;
+  });
 
 describe('Dash and Guard frame data', () => {
   it('reads the real core constants', () => {
@@ -107,13 +109,13 @@ describe('Dash and Guard frame data', () => {
 describe('slots beyond team 0', () => {
   it('reads the tracker team and tags the cast with it', () => {
     const asked: number[] = [];
-    const view = {
+    const view = asView({
       actionBar: (team: number) => {
         asked.push(team);
         return { abilities: [] };
       },
       arcade: () => ({ active: () => 5, dashIn: () => (asked.length > 1 ? 30 : 0), guarding: () => false }),
-    } as unknown as RenderView;
+    });
     const t = new LastCastTracker(1);
     t.poll(view);
     expect(t.poll(view)?.team).toBe(1);
