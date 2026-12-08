@@ -2,7 +2,7 @@ import {
   execFileSync, spawnSync,
 } from 'node:child_process';
 import {
-  mkdirSync, mkdtempSync, rmSync, writeFileSync,
+  mkdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -17,12 +17,12 @@ import {
 import {
   slugDoneReason, directCommitDone, queuedDoneReason, CLAIM_STALE_MS, doneReason, EXIT_NO_IDEA, ideaGate, firstReader, ideaFiles, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapHolders, filesOverlap, EXIT_FILES_OVERLAP, releaseClaims, writeClaims, type Brief,
 } from '../../tools/ci/pool-check';
-import { scratchRoot } from './helpers/scratch-root';
+import { scratchDir } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-check-')); });
+beforeEach(() => { root = scratchDir('pool-check-'); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const T0 = 1_000_000_000;
