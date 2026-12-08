@@ -22,6 +22,15 @@ export const HAZARD_COLORS: readonly number[] = [0xffffff, 0xc4481c, 0x2f7394, 0
  */
 export const GALE_WARN = { fillAlpha: 0.4, edgeAlpha: 0.6, edgeWidth: 3, chevronAlpha: 0.16 } as const;
 
+/**
+ * Warning outline per hazard kind (index 0 unused): dark underlay width and alpha, then the coloured line width and alpha. Water (2) and
+ * air (4) sat on a busy pale or blue floor with a thin border (old: water 6 / 0.5 / 3 / 1), so they are firmer now; the gale line keeps
+ * GALE_WARN's width and alpha because its rails cut across fighters (qa-r33).
+ */
+export const WARN_OUTLINE: readonly (readonly [number, number, number, number])[] = [
+  [6, 0.5, 3, 1], [6, 0.5, 3, 1], [8, 0.75, 4, 1], [6, 0.5, 3, 1], [8, 0.6, GALE_WARN.edgeWidth, GALE_WARN.edgeAlpha],
+];
+
 export interface HazardMarker {
   readonly kind: number;
   /** 'warn' before the strike, 'active' after it. */

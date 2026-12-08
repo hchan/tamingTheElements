@@ -4,6 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { defaultShadowPath, reportFile } from './evidence-shadow-report';
 import { agentBranchLines, collectAgentBranches, type AgentBranch, type AgentBranchError } from './coord-tick-branches';
 
 export interface StepResult {
@@ -23,6 +24,13 @@ export interface TickDeps {
   agentBranches?: () => AgentBranch[] | AgentBranchError;
   /** Optional: raw `pool:check --locks` JSON, for the builders/scouts count line. */
   liveClaims?: () => string;
+  /** Optional: evidence-shadow report lines (`reportFile`), for the one summary line. */
+  shadowReport?: () => string[];
+}
+
+/** One line from the evidence-shadow report: its summary line (`N rows, A allow, R refuse, ...`) or `no shadow rows yet`. */
+export function shadowLine(report: readonly string[]): string {
+  return `evidence-shadow: ${report[report.length - 1] ?? 'no shadow rows yet'}`;
 }
 
 /** `pool:check --locks` output: the live claims. Not part of STEPS (it is an optional extra line). */
@@ -157,6 +165,7 @@ export function tick(deps: TickDeps): string[] {
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
+    ...(deps.shadowReport ? [shadowLine(deps.shadowReport())] : []),
     `launchable (pool:check --next): ${first(next.out.split('\n').filter((l) => !STALE_RE.test(l.trim()) && !HELD_RE.test(l.trim())).join('\n'))}`,
   ];
   const starved = starvedLine(next.out);
@@ -181,7 +190,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out, shadowReport: () => reportFile(defaultShadowPath()) });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
