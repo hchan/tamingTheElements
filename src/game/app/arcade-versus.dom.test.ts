@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import type { ArenaLaunch } from '../scenes/launch';
+import { JOIN_IN_ID } from './join-in-screen';
 import type { ArcadeLaunchOptions, ArcadeResult } from './arcade-setup';
 
 const h = vi.hoisted(() => ({
@@ -314,11 +315,11 @@ describe('arcade versus screen', () => {
     expect(host.textContent).toContain('Press to join in');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
     expect(host.textContent).toContain('Pick your hero');
-    (host.querySelector('#joinIn button') as HTMLElement).click();
+    (host.querySelector(`#${JOIN_IN_ID} button`) as HTMLElement).click();
     await flush();
     expect(h.launches).toHaveLength(2);
     expect(h.launches[1]?.pick).toMatchObject({ local: true });
-    expect(host.querySelector('#joinIn')).toBeNull();
+    expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
   });
 
   it('a stale Phaser import is ignored after unmount', async () => {
