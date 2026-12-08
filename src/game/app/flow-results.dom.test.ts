@@ -7,6 +7,7 @@ import { createMemoryStorage, type Result, type SaveStore } from '../platform/st
 import type { ArenaLaunch } from '../scenes/launch';
 import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -76,6 +77,7 @@ describe('results screen', () => {
     s.mount(page);
     expect(page.textContent).toContain('Victory!');
     expect(page.textContent).toContain('XP');
+    expect(page.querySelector(`.${WIN_QUOTE_CLASS}`)).not.toBeNull();
     expect(page.querySelectorAll('a.menuLink').length).toBe(3);
     expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
