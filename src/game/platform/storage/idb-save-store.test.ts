@@ -48,6 +48,18 @@ describe('idb save store', () => {
     expect(again.ok && again.value.chapter).toBe(3);
   });
 
+  it('clear resolves and swallows a throwing mirror removeItem', async () => {
+    const throwing = {
+      getItem: () => null,
+      setItem: () => undefined,
+      removeItem: () => {
+        throw new DOMException('denied', 'SecurityError');
+      },
+    };
+    const s = createIdbSaveStore(throwing, () => 1);
+    await expect(s.clear()).resolves.toBeUndefined();
+  });
+
   it('save writes the mirror and keeps only 5 backups', async () => {
     const mem = createMemoryStorage();
     const s = createIdbSaveStore(mem, () => 2);

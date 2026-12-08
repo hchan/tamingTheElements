@@ -32,6 +32,20 @@ describe('sim:net main() argument handling', () => {
     expect(main(['--bogus'])).toBe(2);
     expect(errors.some((l) => l.startsWith('usage: pnpm sim:net'))).toBe(true);
   });
+  it.each([
+    ['--loss', '10'],
+    ['--dup', '1.5'],
+    ['--reorder', '2'],
+    ['--ticks', '2.5'],
+    ['--delay', '1.5'],
+    ['--rollback', '0.5'],
+  ])('rejects %s %s', (flag, value) => {
+    expect(main([flag, value])).toBe(2);
+    expect(errors).toContain(`bad ${flag}`);
+  });
+  it('still accepts --loss 1 with whole ticks', () => {
+    expect(main(['--ticks', '50', '--loss', '1', '--json'])).toBe(0);
+  });
   it('runs a short lossless match and prints in-sync JSON', () => {
     expect(main(['--ticks', '50', '--loss', '0', '--json'])).toBe(0);
     const out = JSON.parse(logs.join('\n')) as { hashesEqual: boolean; desync: unknown };
