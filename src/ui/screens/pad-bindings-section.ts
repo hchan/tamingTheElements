@@ -22,6 +22,9 @@ export interface PadSection {
   dispose(): void;
 }
 
+/** DOM id of the stick deadzone slider (its hint is `${PAD_DEADZONE_ID}-hint`); not the storage key. */
+export const PAD_DEADZONE_ID = 'padDeadzone';
+
 const POLL_MS = 50;
 
 function pads(): readonly (Gamepad | null)[] {
@@ -52,7 +55,7 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
   const dzLabel = el('label', 'settingsOption', 'Stick deadzone: ');
   const dz = el('input');
   dz.type = 'range';
-  dz.id = 'padDeadzone';
+  dz.id = PAD_DEADZONE_ID;
   dz.min = String(PAD_DEADZONE_MIN);
   dz.max = String(PAD_DEADZONE_MAX);
   dz.step = '0.05';
@@ -73,7 +76,7 @@ function deadzoneBox(status: HTMLElement): HTMLElement {
     undefined,
     'A higher deadzone ignores small stick movements (drift); a lower one reacts sooner.',
   );
-  dzHelp.id = 'padDeadzone-hint';
+  dzHelp.id = `${PAD_DEADZONE_ID}-hint`;
   dz.setAttribute('aria-describedby', dzHelp.id);
   const dzReset = el('button', 'menuButton', 'Reset stick deadzone');
   dzReset.type = 'button';
