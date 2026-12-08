@@ -3,10 +3,10 @@
  * file, or on a branch whose name contains the slug, e.g. wt-<slug>). Dry-run by default; --apply git mv's them back to
  * ideas/brainstorm with a note.
  */
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { moveBlocker, returnedToBrainstormText } from '../ci/ideas-stale';
+import { moveBlocker, moveToBrainstorm } from '../ci/ideas-stale';
 
 export const STALE_HOURS = 6;
 
@@ -56,15 +56,13 @@ if (process.argv[1]?.endsWith('idea-audit.ts')) {
     if (!isStale(last, now)) continue;
     const why = moveBlocker(slug, readFileSync(join(dir, f), 'utf8'), done, [], 'in-progress');
     if (why) { console.log(`${slug}: skipped, ${why}`); continue; }
-    stale++;
     const hrs = Math.floor((now - (last as number)) / 3600);
-    console.log(`${slug}: idle ${hrs} h${apply ? ' -> brainstorm' : ''}`);
     if (apply) {
-      const dst = `ideas/brainstorm/${f}`;
-      const txt = returnedToBrainstormText(readFileSync(join(root, rel), 'utf8'), `- Returned to brainstorm by idea:audit: no activity for ${hrs} h (limit ${STALE_HOURS} h).`);
-      git('mv', rel, dst);
-      writeFileSync(join(root, dst), txt);
+      const note = `- Returned to brainstorm by idea:audit: no activity for ${hrs} h (limit ${STALE_HOURS} h).`;
+      if (moveToBrainstorm(root, slug, note) === 'skipped') { console.log(`${slug}: skipped, already in ideas/brainstorm`); continue; }
     }
+    stale++;
+    console.log(`${slug}: idle ${hrs} h${apply ? ' -> brainstorm' : ''}`);
   }
   console.log(`${stale} stale of ${files.length} in progress${apply ? '' : ' (dry run, pass --apply to move)'}`);
 }
