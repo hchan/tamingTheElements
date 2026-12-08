@@ -1,7 +1,7 @@
 /**
  * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
  * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
- * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
+ * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out: under pacing it records the claim anyway (the builder is already running) and still returns 19): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--claim-batch slug1,slug2,...`: coordinator claim before launching N builders (pool-claim-batch.ts): launch pacing once for the batch (exit 19 claims nothing), then every slug is claimed on its own (`--claim --no-wait --launched`), so a refused slug (11/12/13...) never drops the others; one JSON line per slug plus a summary line; exit 0 only when all were recorded, else the first refusal's code; empty list is a no-op.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
@@ -645,8 +645,11 @@ function main(seams: PoolCheckSeams = {}): number {
     // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
     const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
     if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
+    // `--no-wait` is the running builder's own claim (the coordinator waits): record it despite pacing, but keep exit 19 so the report shows it.
+    const lateRecord = !p.wait && !p.launched && pv.code === EXIT_PACING;
+    if (lateRecord) console.error(`pacing ${pv.busy ?? ''}: claim recorded anyway for the running builder (--no-wait); exit 19`);
     const v = p.launched && pv.code === EXIT_PACING ? { code: 0 } : pv;
-    if (v.code === 0 && p.claim) {
+    if ((v.code === 0 || lateRecord) && p.claim) {
       seams.beforeClaimWrite?.();
       // A re-claim keeps the original `since`, so it does not count again toward other slugs' pacing.
       writeClaims(root, p.brief, process.cwd(), recentOwnClaim(p.brief.slug, readClaims(root, Date.now()), Date.now())?.since ?? Date.now());

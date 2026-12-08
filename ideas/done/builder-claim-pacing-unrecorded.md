@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -19,3 +19,7 @@ The code supports recording late: `writeClaims` exists (tools/ci/pool-check.ts:1
 ## Test
 
 tests/repo/pool-claim-no-wait-record.test.ts with a temp TTE_LOCK_ROOT: pacing state refuses, `--claim --no-wait` exits 19 and claims/<slug>.json exists; with pacing clear behaviour is unchanged.
+
+## Resolution
+
+`pool:check --claim --no-wait` under pacing now records the claim anyway (running builder) and still exits 19; tests/repo/pool-claim-no-wait-record.test.ts.
