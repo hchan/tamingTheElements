@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Cmd, RoundPhase, SwapBlock } from '@core/index';
-import { arcadeMeterSlots, centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
+import { Cmd, RoundPhase, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, SwapBlock } from '@core/index';
+import { ACTION_COMMAND } from '../input/key-map';
+import { CLEANSE_LABEL } from './action-bar-layout';
+import { arcadeTailSlots, arcadeMeterSlots, centreRows, DEFAULT_KEY_LABELS, ACTION_ICON, arcadeBarOf, slotLayout, barTop, slotSide, MAX_SLOTS, MIN_TOUCH_PX, cooldownLook, READY_FLASH_MS, SLOT_SIDE, buildSlots, slotParts, slotTip, slotWord, type ActionSlot } from './action-bar';
 import { bar, arc } from './action-bar-testkit';
 
 describe('Arcade boxes (one consistent bar)', () => {
@@ -173,5 +175,59 @@ describe('dressed bar parts (key badge, icon, label strip)', () => {
     expect(withC[0]?.label).toBe('1 C');
     expect(withC[1]?.label).toBe('2');
     expect(buildSlots(b)[0]?.label).toBe('1');
+  });
+});
+
+describe('arcadeTailSlots (Cleanse, then Run)', () => {
+  const run = (over: Partial<NonNullable<ReturnType<typeof bar>['run']>> = {}): NonNullable<ReturnType<typeof bar>['run']> => ({
+    away: true, readyTick: 0, cooldownTicks: 500, activeUntil: 0, ...over,
+  });
+
+  it('lists only Cleanse, on its own key label, when the hero has no run', () => {
+    const tail = arcadeTailSlots(arc(), bar());
+    expect(tail).toHaveLength(1);
+    expect(tail[0]?.[0].kind).toBe('cleanse');
+    expect(tail[0]?.[1]).toBe(CLEANSE_LABEL);
+  });
+  it('shows Cleanse full when ready (cleanseIn <= 0) and partial while it cools down', () => {
+    expect(arcadeTailSlots(arc({ cleanseIn: 0 }), bar())[0]?.[0].progress).toBe(1);
+    expect(arcadeTailSlots(arc({ cleanseIn: -5 }), bar())[0]?.[0].progress).toBe(1);
+    const part = arcadeTailSlots(arc({ cleanseIn: 250 }), bar())[0]?.[0];
+    expect(part?.progress).toBeGreaterThan(0);
+    expect(part?.progress).toBeLessThan(1);
+  });
+  it('adds Run after Cleanse, on the run command', () => {
+    const tail = arcadeTailSlots(arc(), bar({ run: run() }));
+    expect(tail.map(([s]) => s.kind)).toEqual(['cleanse', 'run']);
+    expect(tail[1]?.[1]).toBe(ACTION_COMMAND.run);
+  });
+  it('highlights Run and drains its progress while the run is active', () => {
+    const at = (until: number) => arcadeTailSlots(arc(), bar({ tick: 100, run: run({ activeUntil: until }) }))[1]?.[0];
+    const full = at(100 + RUN_TICKS);
+    const half = at(100 + RUN_TICKS / 2);
+    expect(full).toMatchObject({ highlight: true, disabled: false, note: 'Running', progress: 1 });
+    expect(half?.highlight).toBe(true);
+    expect(half?.note).toBe('Running');
+    expect(half?.progress).toBeCloseTo(0.5);
+  });
+  it('disables Run with a reason when rooted or stunned and not running', () => {
+    const rooted = arcadeTailSlots(arc({ runBlock: 'rooted' }), bar({ run: run() }))[1]?.[0];
+    expect(rooted).toMatchObject({ disabled: true, highlight: false, note: "Can't run: rooted" });
+    const stunned = arcadeTailSlots(arc({ runBlock: 'stunned' }), bar({ run: run() }))[1]?.[0];
+    expect(stunned).toMatchObject({ disabled: true, note: "Can't run: stunned" });
+    const free = arcadeTailSlots(arc(), bar({ run: run() }))[1]?.[0];
+    expect(free?.disabled).toBe(false);
+  });
+  it('ignores a block while the run is active', () => {
+    const s = arcadeTailSlots(arc({ runBlock: 'stunned' }), bar({ tick: 100, run: run({ activeUntil: 150 }) }))[1]?.[0];
+    expect(s).toMatchObject({ disabled: false, highlight: true, note: 'Running' });
+  });
+  it('names Run Away or Run Towards by r.away, and sets runAway', () => {
+    const away = arcadeTailSlots(arc(), bar({ run: run({ away: true }) }))[1]?.[0];
+    const towards = arcadeTailSlots(arc(), bar({ run: run({ away: false }) }))[1]?.[0];
+    expect(away?.runAway).toBe(true);
+    expect(towards?.runAway).toBe(false);
+    expect(away?.note).toBe(RUN_AWAY_NAME);
+    expect(towards?.note).toBe(RUN_TOWARDS_NAME);
   });
 });
