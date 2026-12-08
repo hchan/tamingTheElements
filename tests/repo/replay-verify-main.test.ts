@@ -7,11 +7,12 @@ const FIXTURE = resolve('tests/fixtures/replays/arcade-1v1.replay.json');
 
 describe('replay-verify main', () => {
   let dir = '';
-  let log: ReturnType<typeof vi.spyOn>;
+  let lines: string[] = [];
   beforeEach(() => {
     mkdirSync(resolve('.scratch'), { recursive: true });
     dir = mkdtempSync(join(resolve('.scratch'), 'replay-verify-'));
-    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    lines = [];
+    vi.spyOn(console, 'log').mockImplementation((m: unknown) => void lines.push(String(m)));
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -25,7 +26,6 @@ describe('replay-verify main', () => {
     const sub = join(dir, 'a-directory');
     mkdirSync(sub);
     expect(main([missing, sub, good])).toBe(1);
-    const lines = log.mock.calls.map((c) => String(c[0]));
     expect(lines.some((l) => l.startsWith(`FAIL ${missing}: ERROR `))).toBe(true);
     expect(lines.some((l) => l.startsWith(`FAIL ${sub}: ERROR `))).toBe(true);
     expect(lines.some((l) => l.startsWith(`PASS ${good}: `))).toBe(true);
