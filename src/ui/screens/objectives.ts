@@ -3,7 +3,7 @@ import type { SaveV2 } from '@core/menu-index';
 import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { browserStorage, createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
-import type { SaveStore } from '../../game/platform/storage/save-store';
+import type { Result, SaveStore } from '../../game/platform/storage/save-store';
 import { backLink, el, navigateHash } from '../dom';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
@@ -132,7 +132,9 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
             btn.disabled = true;
             saveStatus.textContent = '';
             const next = advancedSave(save);
-            void d.store.save(next).then((s) => {
+            const failed: Result<SaveV2> = { ok: false, error: { kind: 'storage', message: 'save rejected' } };
+            // A rejecting store is treated like a failed save so the button never stays disabled.
+            void d.store.save(next).catch(() => failed).then((s) => {
               // Unmounted while the save was pending: nothing to update or navigate from.
               if (node !== page) return;
               if (!s.ok) {
@@ -154,9 +156,12 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         }
         page.append(backLink());
       };
-      void d.store.load().then((r) => {
+      void d.store.load().then(
+        (r) => (r.ok ? r.value : null),
+        () => null,
+      ).then((loaded) => {
         if (node !== page) return;
-        show(r.ok ? r.value : null, false);
+        show(loaded, false);
       });
     },
     unmount() {

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: coordinator c4
 sim: no
@@ -22,3 +22,5 @@ Options:
 Recommendation: (a), only if it does not delay the nightly e2e. The owner decides, because the window is an owner rule.
 
 Test idea: a `decide()` unit case (night, open red, main moved) asserting the chosen behaviour.
+
+Resolution: option (a) built. decide() re-gates an open red inside the window from 01:00 when the nightly is idle (REGATE_IN_WINDOW_FROM_H). Owner may move the hour.

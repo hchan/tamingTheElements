@@ -80,16 +80,42 @@ export function runAndRecord(specs: readonly string[], repeat: number, d: Record
   return status ?? 1;
 }
 
-function main(): void {
-  const argv = process.argv.slice(2);
-  let budget = 60;
-  let repeat = 5;
-  const dry = argv.includes('--dry-run');
+export interface HuntArgs {
+  budget: number;
+  repeat: number;
+  dry: boolean;
+}
+
+/** Parses argv (after the script name); accepts `--flag value` and `--flag=value`, throws `Unknown argument: X` otherwise. */
+export function parseArgs(argv: readonly string[]): HuntArgs {
+  const out: HuntArgs = { budget: 60, repeat: 5, dry: false };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === '--budget-min') budget = Number(argv[++i]);
-    else if (argv[i] === '--repeat') repeat = Number(argv[++i]);
+    const a = argv[i] as string;
+    const eq = a.indexOf('=');
+    const name = eq < 0 ? a : a.slice(0, eq);
+    if (name === '--dry-run' && eq < 0) {
+      out.dry = true;
+    } else if (name === '--budget-min' || name === '--repeat') {
+      let v: string | undefined = eq < 0 ? argv[++i] : a.slice(eq + 1);
+      if (v?.startsWith('--')) v = undefined;
+      const n = v === undefined || v === '' ? NaN : Number(v);
+      if (name === '--budget-min') out.budget = n;
+      else out.repeat = n;
+    } else throw new Error(`Unknown argument: ${a}`);
   }
-  if (!(budget > 0) || !Number.isInteger(repeat) || repeat < 1) throw new Error('--budget-min needs a positive number, --repeat a positive integer');
+  if (!(out.budget > 0) || !Number.isInteger(out.repeat) || out.repeat < 1) throw new Error('--budget-min needs a positive number, --repeat a positive integer');
+  return out;
+}
+
+function main(): void {
+  let args: HuntArgs;
+  try {
+    args = parseArgs(process.argv.slice(2));
+  } catch (e) {
+    process.stderr.write(`flake hunt: ${(e as Error).message}\n`);
+    process.exit(2);
+  }
+  const { budget, repeat, dry } = args;
   const all = readdirSync('tests/e2e')
     .filter((f) => f.endsWith('.spec.ts'))
     .sort()

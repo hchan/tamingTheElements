@@ -129,19 +129,32 @@ export function formatTable(rows: readonly Tally[]): string {
   return lines.join('\n');
 }
 
-function main(): void {
-  const argv = process.argv.slice(2);
+export interface FlakeArgs {
+  repeat: number;
+  summaryJson: string | undefined;
+  pass: string[];
+}
+
+/** Parses argv (after the script name); throws when a value flag is missing its value or is followed by another `--flag`. */
+export function parseArgs(argv: readonly string[]): FlakeArgs {
   let repeat = 5;
   const pass: string[] = [];
   let summaryJson: string | undefined;
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
-    if (a === '--repeat') repeat = Number(argv[++i]);
-    else if (a === '--summary-json') summaryJson = argv[++i];
-    else pass.push(a);
+    if (a === '--repeat' || a === '--summary-json') {
+      const v = argv[++i];
+      if (v === undefined || v.startsWith('--')) throw new Error(a === '--repeat' ? '--repeat needs a positive integer' : '--summary-json needs a file');
+      if (a === '--repeat') repeat = Number(v);
+      else summaryJson = v;
+    } else pass.push(a);
   }
   if (!Number.isInteger(repeat) || repeat < 1) throw new Error('--repeat needs a positive integer');
-  if (summaryJson === undefined && argv.includes('--summary-json')) throw new Error('--summary-json needs a file');
+  return { repeat, summaryJson, pass };
+}
+
+function main(): void {
+  const { repeat, summaryJson, pass } = parseArgs(process.argv.slice(2));
   const dir = process.env['TTE_RESULTS'] ?? '.scratch/e2e-flake';
   mkdirSync(dir, { recursive: true });
   const out = resolve(dir, `e2e-flake-${String(Date.now())}.json`);

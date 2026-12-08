@@ -192,7 +192,7 @@ class TourController {
     void import('@ui/screens/tour-select').then((m) => {
       if (this.epoch !== mine) return;
       m.enhanceStage(card, stage, r.continues, TOUR_CONTINUES, raceLabel, r.hero);
-    });
+    }, () => undefined); // optional decoration: keep the plain stage card if the chunk fails
   }
 
   private showRun(): void {

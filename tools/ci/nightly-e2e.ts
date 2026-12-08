@@ -28,7 +28,7 @@ import { fileAlarmWriter, lostAlarm, notRunAlarm, type AlarmWriter } from './nig
 import { e2eEnd, e2eNotRun, e2eStart, precheckRow } from './nightly-e2e-ledger';
 import { lastCleanRun, readPushStatus } from './nightly-push';
 import { describePrecheck, makePrecheck, recordEvidence, PRECHECK_TIMEOUT_MS, readPrecheck, writePrecheck } from './nightly-precheck';
-import { decidePrecheckRetry, readRetryState, writeRetryState } from './nightly-precheck-retry';
+import { decidePrecheckRetry, readRetryState, readRetryStateChecked, writeRetryState } from './nightly-precheck-retry';
 import { noPushEnv, originUrl } from './nightly-fix-logic';
 import { morningReport, type FixStatus } from './nightly-fix-logic';
 import { restAlarmLine, restDeps } from './nightly-rest';
@@ -185,10 +185,12 @@ export function submitRetry(d: Deps, tier?: NightlyTier): number {
 
 function submitRetryOn(d: Deps, tier?: NightlyTier): number {
   const prev = readStatus(d.statusDir);
-  const st = readRetryState(d.statusDir);
+  const read = readRetryStateChecked(d.statusDir);
+  // An unreadable file counts as one retry used (fewer retries is the safe direction), never a silent reset of the cap.
+  const st = read.corrupt && prev ? { failedSha: prev.sha, count: 1, lastStartMs: undefined as number | undefined } : read.state;
   const same = st && prev && st.failedSha === prev.sha;
   const mainSha = d.run('git', ['rev-parse', 'main'], d.repo, d.env).stdout.trim();
-  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same ? { lastStartMs: st.lastStartMs } : {}) });
+  const dec = decidePrecheckRetry({ status: prev, mainSha, now: d.now(), localOffsetMin: d.localOffsetMin?.() ?? 0, retriesDone: same ? st.count : 0, ...(same && st.lastStartMs !== undefined ? { lastStartMs: st.lastStartMs } : {}) });
   d.out(`nightly: ${dec.line}\n`);
   if (dec.action !== 'retry' || !prev) return 0;
   mkdirSync(d.statusDir, { recursive: true });

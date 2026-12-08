@@ -27,3 +27,16 @@ describe('ideas-stale', () => {
     expect(moveBlocker('a', open, [], [], 'in-progress')).toMatch(/Still open/);
   });
 });
+
+describe('returnedToBrainstormText', () => {
+  it('sets status: idea and appends the note', async () => {
+    const { returnedToBrainstormText } = await import('../../tools/ci/ideas-stale');
+    const out = returnedToBrainstormText('---\nstatus: in-progress\npriority: low\n---\n\n# x\n', '- note');
+    expect(out).toMatch(/^status: idea$/m);
+    expect(out).not.toMatch(/in-progress/);
+    expect(out).toMatch(/- note\n$/);
+  });
+  it('treats "- OPEN slice" in Progress as still open', () => {
+    expect(progressStillOpen('# x\n## Progress\n- OPEN slice A (sim no): foo\n')).toBe(true);
+  });
+});

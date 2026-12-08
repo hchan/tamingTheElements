@@ -92,3 +92,38 @@ describe('training page when the session chunk fails to load', () => {
     expect(page.root.querySelector('h1')?.textContent).toBe('Training');
   });
 });
+
+const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
+describe('training page when the hitbox overlay chunk fails to load', () => {
+  const fakeRunner: TrainingRunner = () => ({ run: () => undefined, stop: () => undefined });
+  const rejections: unknown[] = [];
+  const onReject = (e: unknown): void => { rejections.push(e); };
+  afterEach(() => {
+    proc.off('unhandledRejection', onReject);
+    vi.doUnmock('./training-setup');
+    vi.doUnmock('../fx/hitbox-overlay');
+    document.body.replaceChildren();
+  });
+
+  it('carries on without the overlay and raises no unhandled rejection', async () => {
+    rejections.length = 0;
+    proc.on('unhandledRejection', onReject);
+    vi.resetModules();
+    const events = { on: vi.fn() };
+    vi.doMock('./training-setup', () => ({
+      trainingSession: (_run: unknown, _seed: number, _o: unknown, onScene: (a: unknown, v: unknown, al: unknown) => void) => {
+        onScene({ events }, {}, 1);
+        return { setMode: () => undefined, setClip: () => undefined, setGhost: () => undefined, reset: () => undefined, start: () => undefined };
+      },
+    }));
+    vi.doMock('../fx/hitbox-overlay', () => { throw new Error('chunk gone'); });
+    const { createTrainingPage } = await import('./training');
+    const page = createTrainingPage(document, fakeRunner, { list: () => Promise.resolve([]) });
+    document.body.append(page.root);
+    await vi.waitFor(() => { expect(events.on).toHaveBeenCalled(); });
+    await new Promise((r) => setTimeout(r, 30));
+    expect(rejections).toEqual([]);
+    expect(page.root.querySelector('[role="alert"]')).toBeNull();
+    page.dispose();
+  });
+});

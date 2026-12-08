@@ -275,6 +275,24 @@ describe('replay viewer screen', () => {
     expect(host.textContent).not.toContain('Recent');
   });
 
+  it('shows no recent list and raises no unhandled rejection when the store list rejects', async () => {
+    const seen: unknown[] = [];
+    const onRejection = (reason: unknown): void => { seen.push(reason); };
+    const proc = (globalThis as unknown as { process: { on: (e: string, f: (r: unknown) => void) => void; off: (e: string, f: (r: unknown) => void) => void } }).process;
+    proc.on('unhandledRejection', onRejection);
+    try {
+      mount({ replays: { list: () => Promise.reject(new Error('idb')) } as unknown as ReplayStore });
+      await flush();
+      await new Promise((r) => setTimeout(r, 0));
+    } finally {
+      proc.off('unhandledRejection', onRejection);
+    }
+    expect(seen).toEqual([]);
+    expect(host.querySelector('#replayViewer')).not.toBeNull();
+    expect(host.querySelector('input[type="file"]')).not.toBeNull();
+    expect(host.textContent).not.toContain('Recent');
+  });
+
   describe('share link', () => {
     const writes: string[] = [];
     beforeEach(() => {

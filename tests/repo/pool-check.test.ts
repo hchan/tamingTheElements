@@ -29,6 +29,13 @@ const T0 = 1_000_000_000;
 const brief = (slug: string, o: Partial<Brief> = {}): Brief => ({ slug, files: [], shared: [], sim: false, ...o });
 
 describe('pool-check', () => {
+  it('parseArgs rejects a --sim value that is not exactly yes or no', () => {
+    for (const bad of [['x', '--sim', 'yse'], ['x', '--sim'], ['x', '--sim', '--claim'], ['x', '--sim=']]) expect(parseArgs(bad)).toBeUndefined();
+    expect(parseArgs(['x', '--sim', 'yes'])).toMatchObject({ brief: { sim: true }, simNo: false });
+    expect(parseArgs(['x', '--sim', 'no'])).toMatchObject({ simNo: true });
+    expect(parseArgs(['x', '--sim=no', '--claim'])).toMatchObject({ simNo: true, claim: true });
+  });
+
   it('parseArgs takes a path or .md slug and --flag=value; missing idea names slug and folders', () => {
     expect(parseArgs(['ideas/brainstorm/zz.md', '--files=a', '--sim=no'])).toMatchObject({ simNo: true, brief: { slug: 'zz', files: ['a'] } });
     expect(parseArgs(['zz', '--files', 'a', '--bogus'])).toBeUndefined();

@@ -96,7 +96,7 @@ function attachViewProbes(
   const combos = new ComboTracker();
   void import('../fx/hitbox-overlay').then(({ mountHitboxOverlay }) => {
     if (!isDisposed()) mountHitboxOverlay(arena, view, alpha, () => panel.state().showHitboxes);
-  });
+  }, () => undefined); // optional decoration: carry on without the overlay if its chunk fails
   arena.events.on('update', () => {
     const fd = casts.poll(view);
     if (fd) panel.setFrameData(fd, 0);
