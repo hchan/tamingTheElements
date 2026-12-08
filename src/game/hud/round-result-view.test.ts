@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, type RenderView } from '@core/index';
 import { ev, fakeScene } from '../fx/terrain-view-testkit';
+import { BANNER_BONE } from './round-cards';
 import { RESULT_TICKS } from './round-result';
 import { mountResultView } from './round-result-view';
 
@@ -70,6 +71,7 @@ describe('round result view', () => {
     hud.events.emit('update');
     expect(colours.length).toBeGreaterThan(0);
     expect(new Set(colours).size).toBe(1);
+    expect(colours[0]).toBe(BANNER_BONE);
   });
 
   it('hides again after RESULT_TICKS view ticks', () => {
