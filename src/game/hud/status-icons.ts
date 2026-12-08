@@ -7,7 +7,7 @@ import { stunWord } from './stun-secs';
 import { CC_DR_RESET_TICKS, type CcDrState } from './cc-dr-tracker';
 
 /**
- * Arcade status chips (ideas/brainstorm/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
+ * Arcade status chips (ideas/done/health-bar-status-icons): every buff and debuff on a hero as one small chip under its
  * health bar. Pure (no Phaser) and read-only: it reads statuses, the Arcade read-outs, the weather and the elemental buff
  * from the RenderView and invents nothing the sim does not already expose. A chip is a shape (plus for a buff, cross for a
  * debuff), a short word and the seconds left, so it never relies on colour; the time bar under it drains as the effect runs out.

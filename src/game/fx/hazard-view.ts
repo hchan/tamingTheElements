@@ -18,7 +18,7 @@ export {
 };
 
 /**
- * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/in-progress/stage-selection-hazards.md), mounted in every Arcade
+ * Phaser side of the Arcade stage hazard (systems/arcade/hazard.ts; ideas/done/stage-selection-hazards.md), mounted in every Arcade
  * match (a lazy chunk): draws `RenderArcade.hazard`. Warning: a pulsing outline with a fill that firms up toward the strike (shape and motion
  * as well as colour) plus one countdown chip; then the element's look (lava column, fallen rock, tide or gust chevrons). Reduced motion holds
  * the pulse steady and stops the chevrons. One Graphics pair, one `postupdate` listener, removed with the scene.

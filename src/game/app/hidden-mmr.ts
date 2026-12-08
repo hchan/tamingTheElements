@@ -2,7 +2,7 @@
  * Hidden matchmaking rating (MMR), separate from the visible ladder rating in rating-elo.ts. Pure: no clock, no storage,
  * no network. The visible rank may be soft-reset each season; the hidden rating is never shown and never reset, so
  * pairing stays honest. New players move fast (high K) and settle as games accumulate.
- * See ideas/brainstorm/wow-matchmaking-hidden-mmr.md.
+ * See ideas/done/wow-matchmaking-hidden-mmr.md.
  */
 import { expectedScore, RATING_FLOOR, RATING_START, type MatchResult } from './rating-elo';
 
