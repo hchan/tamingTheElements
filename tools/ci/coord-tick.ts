@@ -103,6 +103,13 @@ export function countMerges(run: Runner, prev: string): MergeCount {
 const STALE_RE = /^stale-ideas \d+:/;
 /** The `stale-ideas N: ...` line `pool:check --next` prints first, if any. */
 export const staleIdeasOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => STALE_RE.test(l));
+/** `stale-ideas: N (fix: <fix line>)` from the `stale-ideas N:` and `fix: ...idea:move` lines `pool:check --next` prints (staleIdeasLine, staleFixLine); undefined when N is 0. */
+export const staleFixSummaryOf = (nextOut: string): string | undefined => {
+  const lines = nextOut.split('\n').map((l) => l.trim());
+  const n = /^stale-ideas (\d+):/.exec(lines.find((l) => STALE_RE.test(l)) ?? '')?.[1];
+  const fix = lines.find((l) => /^fix: corepack pnpm -s idea:move /.test(l));
+  return n && fix ? `stale-ideas: ${n} (${fix})` : undefined;
+};
 const HELD_RE = /^held-done \d+:/;
 /** The `held-done N: <slug> (<branch>), ...` line `pool:check --next` prints after the stale-ideas line, if any. */
 export const heldDoneOf = (nextOut: string): string | undefined => nextOut.split('\n').map((l) => l.trim()).find((l) => HELD_RE.test(l));
@@ -170,7 +177,7 @@ export function tick(deps: TickDeps): string[] {
   ];
   const starved = starvedLine(next.out);
   const agents = deps.agentBranches ? agentBranchLines(deps.agentBranches()) : [];
-  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
+  return [...summary, ...(starved ? [starved] : []), ...(staleIdeasOf(next.out) ? [staleIdeasOf(next.out) as string] : []), ...(staleFixSummaryOf(next.out) ? [staleFixSummaryOf(next.out) as string] : []), ...(heldDoneOf(next.out) ? [heldDoneOf(next.out) as string] : []), ...agents, ...details];
 }
 
 function shell(cmd: string): StepResult {

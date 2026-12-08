@@ -118,6 +118,17 @@ describe('coord:tick slo step', () => {
   });
 });
 
+describe('coord:tick stale-idea fix line', () => {
+  const stale = 'stale-ideas 2: a, b (merged, run idea:move <slug> done)\nfix: corepack pnpm -s idea:move a done && corepack pnpm -s idea:move b done\ncandidate idea-x [small]';
+  it('prints stale-ideas: N (fix: ...) when N > 0', () => {
+    const lines = tick(deps({ [STEPS.next]: [0, stale] }));
+    expect(lines).toContain('stale-ideas: 2 (fix: corepack pnpm -s idea:move a done && corepack pnpm -s idea:move b done)');
+  });
+  it('prints nothing when N is 0', () => {
+    expect(tick(deps({ [STEPS.next]: [0, 'candidate idea-x [small]'] })).some((l) => l.startsWith('stale-ideas:'))).toBe(false);
+  });
+});
+
 describe('coord:tick starved pool', () => {
   const cand = (n: number): string => Array.from({ length: n }, (_, i) => `candidate idea-${String(i)} [small]`).join('\n');
   it('flags 1 candidate and none', () => {
