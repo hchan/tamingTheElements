@@ -185,7 +185,7 @@ function validName(b: Uint8Array): boolean {
   if (b.length < 1 || b.length > LOBBY_NAME_MAX) return false;
   let s: string;
   try { s = new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return false; }
-  // eslint-disable-next-line no-control-regex
+  // eslint-disable-next-line no-control-regex -- rejects C0/C1 control characters in lobby text
   return !/[\u0000-\u001f\u007f-\u009f]/.test(s) && s.trim().length > 0;
 }
 

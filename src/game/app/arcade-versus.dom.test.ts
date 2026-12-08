@@ -337,7 +337,7 @@ describe('arcade versus screen', () => {
     arcadeVersusScreen(
       deps({
         now: () => {
-          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
           throw 'plain';
         },
       }),

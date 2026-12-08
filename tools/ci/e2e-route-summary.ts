@@ -49,7 +49,7 @@ export interface Summary {
   failures: { file: string; line: number; title: string; error: string }[];
 }
 type Json = Record<string, unknown>;
-// eslint-disable-next-line no-control-regex
+// eslint-disable-next-line no-control-regex -- matches the ESC byte of ANSI colour codes
 const ANSI = /\u001b\[[0-9;]*m/g;
 /** Summarise a Playwright JSON report. */
 export function summarize(report: unknown): Summary {

@@ -61,7 +61,7 @@ function mount(over: Partial<ViewerDeps> = {}): { unmount: () => void } {
   unmounts.push(() => { screen.unmount(); });
   return screen;
 }
-// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+// eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- test helper: the caller names the element type
 const $ = <T extends HTMLElement>(id: string): T => {
   const e = host.querySelector<T>(`#${id}`);
   if (!e) throw new Error(id);
@@ -148,7 +148,7 @@ describe('replay viewer screen', () => {
     await chooseFile('junk');
     expect($('replayStatus').textContent).toBe('Invalid replay: bad json');
     h.parse = () => {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
       throw 'oops';
     };
     await chooseFile('junk');
