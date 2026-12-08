@@ -105,6 +105,20 @@ const ROWS = 6;
 /** Run entries kept per side in live use; older ones are dropped. */
 const LIVE_RUNS = 32;
 
+/** Appends one tick of `cmd` to a live RLE stream: extends the last run or starts a new one, dropping the oldest run past `maxRuns`. */
+export function pushLiveCmd(rle: number[], cmd: number, maxRuns = LIVE_RUNS): void {
+  if (rle.length >= 2 && rle[rle.length - 2] === cmd) rle[rle.length - 1] = (rle[rle.length - 1] as number) + 1;
+  else {
+    rle.push(cmd, 1);
+    if (rle.length > maxRuns * 2) rle.splice(0, 2);
+  }
+}
+
+/** Total ticks covered by an RLE stream (the sum of its counts). */
+export function rleTicks(rle: readonly number[]): number {
+  return rle.reduce((n, v, i) => (i % 2 === 1 ? n + v : n), 0);
+}
+
 export function createInputDisplay(): InputDisplay {
   const root = el('div');
   root.id = INPUT_DISPLAY_ID;
@@ -165,15 +179,9 @@ export function createInputDisplay(): InputDisplay {
       inputs = liveRle;
       const live: number[][] = liveRle;
       live.forEach((rle, side) => {
-        const cmd = cmds[side as 0 | 1];
-        if (rle.length >= 2 && rle[rle.length - 2] === cmd) rle[rle.length - 1] = (rle[rle.length - 1] as number) + 1;
-        else {
-          rle.push(cmd, 1);
-          if (rle.length > LIVE_RUNS * 2) rle.splice(0, 2);
-        }
+        pushLiveCmd(rle, cmds[side as 0 | 1]);
       });
-      const sum = (rle: number[]): number => rle.reduce((n, v, i) => (i % 2 === 1 ? n + v : n), 0);
-      update(Math.max(sum(live[0] as number[]), sum(live[1] as number[])));
+      update(Math.max(rleTicks(live[0] as number[]), rleTicks(live[1] as number[])));
     },
     setVisible: (visible) => {
       root.hidden = !visible;
