@@ -8,7 +8,7 @@ import type { ReplayStore } from '../platform/storage/replay-store';
 import { teardown } from '../platform/test-hook';
 import type { PlaybackControls, PlaybackStatus } from '../scenes/launch';
 import { destroyGame, type GameHandle } from './game-handle';
-import type { InputDisplay } from './input-display';
+import { INPUT_DISPLAY_ID, type InputDisplay } from './input-display';
 import { decodeShareText, encodeShareLink, encodeShareText, readShareLink } from './replay-share';
 
 export interface ViewerDeps {
@@ -68,7 +68,7 @@ function inputsToggle(inputs: { current: InputDisplay | undefined }, view: { sho
   toggle.type = 'button';
   toggle.id = 'replayInputs';
   toggle.setAttribute('aria-pressed', 'true');
-  toggle.setAttribute('aria-controls', 'inputDisplay');
+  toggle.setAttribute('aria-controls', INPUT_DISPLAY_ID);
   toggle.addEventListener('click', () => {
     view.showInputs = !view.showInputs;
     toggle.setAttribute('aria-pressed', String(view.showInputs));

@@ -98,6 +98,8 @@ export interface InputDisplay {
 
 /** Accessible name of the input display group (also the training panel's toggle label). */
 export const INPUT_DISPLAY_LABEL = 'Input display';
+/** DOM id of the input display root (the training panel's toggle points `aria-controls` at it). */
+export const INPUT_DISPLAY_ID = 'inputDisplay';
 
 const ROWS = 6;
 /** Run entries kept per side in live use; older ones are dropped. */
@@ -105,7 +107,7 @@ const LIVE_RUNS = 32;
 
 export function createInputDisplay(): InputDisplay {
   const root = el('div');
-  root.id = 'inputDisplay';
+  root.id = INPUT_DISPLAY_ID;
   root.setAttribute('role', 'group');
   root.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
   let inputs: readonly [Rle, Rle] | undefined;
