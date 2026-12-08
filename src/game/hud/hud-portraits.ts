@@ -21,6 +21,16 @@ const PORTRAIT_BACK = 0x070a12;
 const PORTRAIT_BACK_CSS = '#070a12';
 /** Portrait image depth: sits under the HUD text. */
 const PORTRAIT_DEPTH = 99;
+/** Saturation and lightness the element colour is muted to for portrait rings. */
+export const RING_MUTE_SAT = 0.55;
+export const RING_MUTE_LIGHT = 0.72;
+/** Alpha of the portrait rings. */
+export const RING_ALPHA = 0.9;
+
+/** The muted element colour of a portrait ring. */
+function ringTint(element: HudCharacter['element']): number {
+  return mute(ELEMENT_COLORS[element], RING_MUTE_SAT, RING_MUTE_LIGHT);
+}
 
 /** The pooled portrait images (active heroes, then bench chips) and their frames, marks and crosses. */
 export class HudPortraits {
@@ -87,7 +97,7 @@ export class HudPortraits {
     const bar = view?.actionBar(team);
     const ready = !c.dead && !!bar && bar.swapReadyTick <= bar.tick;
     const pulse = ready && !this.flags.reduceMotion ? 0.6 + 0.4 * Math.abs(((this.flags.frame % 60) - 30) / 30) : 1;
-    gfx.lineStyle(this.flags.highContrast || ready ? 3 : 2, c.dead ? 0x777777 : this.flags.highContrast ? 0xffffff : ready ? 0xb39653 : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), ready ? pulse : 0.95);
+    gfx.lineStyle(this.flags.highContrast || ready ? 3 : 2, c.dead ? 0x777777 : this.flags.highContrast ? 0xffffff : ready ? 0xb39653 : ringTint(c.element), ready ? pulse : 0.95);
     gfx.strokeRect(r.x - 2, r.y - 2, r.size + 4, r.size + 4);
     this.drawMark(gfx, c.element, r.x + 8, r.y + r.size - 8, 4);
     if (c.dead) {
@@ -130,7 +140,7 @@ export class HudPortraits {
     const a = slimPortrait(team);
     this.back()?.fillStyle(PORTRAIT_BACK, 0.78).fillRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.placePortrait(this.images[team], c, a.x, a.y, a.size, team === 1);
-    gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
+    gfx.lineStyle(this.flags.highContrast ? 3 : 2, this.flags.highContrast ? 0xffffff : ringTint(c.element), RING_ALPHA);
     gfx.strokeRoundedRect(a.x - 2, a.y - 2, a.size + 4, a.size + 4, 4);
     this.drawMark(gfx, c.element, a.x + 8, a.y + 8, 6);
   }
@@ -160,7 +170,7 @@ export class HudPortraits {
     back?.fillStyle(PORTRAIT_BACK, 0.78);
     back?.fillRoundedRect(x - 3, PORTRAIT_Y - 3, PORTRAIT + 6, PORTRAIT + 6, 6);
     this.placePortrait(this.images[team], c, x, PORTRAIT_Y, PORTRAIT, team === 1);
-    gfx.lineStyle(2, this.flags.highContrast ? 0xffffff : mute(ELEMENT_COLORS[c.element], 0.55, 0.72), 0.9);
+    gfx.lineStyle(2, this.flags.highContrast ? 0xffffff : ringTint(c.element), RING_ALPHA);
     gfx.strokeRoundedRect(x - 3, PORTRAIT_Y - 3, PORTRAIT + 6, PORTRAIT + 6, 6);
     this.drawMark(gfx, c.element, x + 10, PORTRAIT_Y + 10, 8);
     // Benched teammates: their picture sits in the slot just left of their own bar.
@@ -176,7 +186,7 @@ export class HudPortraits {
       back?.fillRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.placePortrait(im, b, bx, by, s, team === 1);
       im?.setAlpha(b.dead ? 0.35 : 1);
-      gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : mute(ELEMENT_COLORS[b.element], 0.55, 0.72), 0.9);
+      gfx.lineStyle(2, b.dead ? 0x777777 : this.flags.highContrast ? ELEMENT_COLORS[b.element] : ringTint(b.element), RING_ALPHA);
       gfx.strokeRoundedRect(bx - 2, by - 2, s + 4, s + 4, 4);
       this.drawMark(gfx, b.element, bx + 6, by + s - 6, 5);
       this.drawMarkers(gfx, team, i, { x: bx, y: by, size: s });
