@@ -1,4 +1,5 @@
 import { hash01 } from './grim-fx';
+import { lerp } from '../views/character-view-parts';
 import { gemOutline, type GemElement, type GemPoint } from './gem-shapes';
 
 /**
@@ -71,7 +72,6 @@ export interface BurstShard {
 /** Eight unit vectors (no trig); a per-shard skew keeps the fan irregular. */
 const DIRS: readonly (readonly [number, number])[] = [[1, 0], [0.924, 0.383], [0.707, 0.707], [0.383, 0.924], [0, 1], [-0.383, 0.924], [-0.707, 0.707], [-0.924, 0.383]];
 const SALT: Readonly<Record<GemElement, number>> = { fire: 300, water: 400, air: 500, earth: 600 };
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 export const burstCount = (element: GemElement, kind: BurstKind): number => (kind === 'pickup' ? BURST_SPECS[element].pickupCount : BURST_SPECS[element].fizzleCount);
 export const burstLife = (kind: BurstKind): number => BURST_LIFE[kind];
