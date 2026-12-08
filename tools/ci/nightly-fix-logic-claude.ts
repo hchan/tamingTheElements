@@ -83,7 +83,8 @@ export function noPushEnv(env: Readonly<Record<string, string | undefined>>, ori
     : { GIT_CONFIG_KEY_0: 'remote.origin.pushurl', GIT_CONFIG_VALUE_0: 'disabled:' };
   return { ...out, GIT_CONFIG_COUNT: '1', ...block, TTE_CPU_SLOT_SKIP: '1' };
 }
-const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+)$/;
+// AZURE_CONFIG_DIR is a directory path, not a secret: Foundry sign-in reads the az login from it, and launchd has no such variable (a bare launchd env looks in ~/.azure, which holds no login).
+const FILE_KEY = /^(ANTHROPIC_[A-Z_]+|CLAUDE_CODE_USE_[A-Z_]+|AZURE_CONFIG_DIR)$/;
 /** Provider settings launchd does not have: an optional KEY=VALUE file (TTE_CLAUDE_ENV_FILE, else ~/.config/tte/claude-env, outside the repo). Only provider keys are taken; missing or unreadable means none. Values are never logged. */
 export function readClaudeEnvFile(env: Readonly<Record<string, string | undefined>>, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): Record<string, string> {
   const path = env['TTE_CLAUDE_ENV_FILE'] ?? (env['HOME'] ? `${env['HOME']}/.config/tte/claude-env` : '');
