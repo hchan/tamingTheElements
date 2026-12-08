@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPauseDialog, pauseHint, type PauseDialog } from './pause-dialog';
+import { createPauseDialog, pauseHint, PAUSE_GIVE_UP_ID, PAUSE_OVERLAY_ID, type PauseDialog } from './pause-dialog';
 
 let dialog: PauseDialog | undefined;
 afterEach(() => {
@@ -29,10 +29,10 @@ describe('createPauseDialog (DOM)', () => {
     dialog = open();
     const box = document.querySelector('[role="dialog"]');
     expect(box?.getAttribute('aria-modal')).toBe('true');
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(true);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(true);
     dialog.open();
     expect(dialog.isOpen).toBe(true);
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(false);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(false);
     expect(active()).toBe('pauseResume');
   });
 
@@ -44,7 +44,7 @@ describe('createPauseDialog (DOM)', () => {
     dialog.open();
     dialog.close();
     expect(document.activeElement).toBe(opener);
-    expect(document.getElementById('pauseOverlay')?.hidden).toBe(true);
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(true);
   });
 
   it('Escape resumes (and is prevented) only while open', () => {
@@ -98,7 +98,7 @@ describe('createPauseDialog (DOM)', () => {
     document.getElementById('pauseResume')?.click();
     expect(onResume).toHaveBeenCalledTimes(1);
     dialog.destroy();
-    expect(document.getElementById('pauseOverlay')).toBeNull();
+    expect(document.getElementById(PAUSE_OVERLAY_ID)).toBeNull();
     key('Escape');
     expect(onResume).toHaveBeenCalledTimes(1);
     expect(dialog.isOpen).toBe(false);
@@ -133,7 +133,7 @@ describe('createPauseDialog (DOM)', () => {
   it('Give up shows only when offered, keeps Resume first and calls onConcede', () => {
     const onConcede = vi.fn();
     dialog = open({ onConcede });
-    const btn = document.getElementById('pauseGiveUp');
+    const btn = document.getElementById(PAUSE_GIVE_UP_ID);
     expect(btn?.textContent).toBe('Give up');
     dialog.open();
     expect(active()).toBe('pauseResume');
@@ -147,7 +147,7 @@ describe('createPauseDialog (DOM)', () => {
   it('Give up disarms when the dialog closes and reopens', () => {
     const onConcede = vi.fn();
     dialog = open({ onConcede });
-    const btn = document.getElementById('pauseGiveUp');
+    const btn = document.getElementById(PAUSE_GIVE_UP_ID);
     dialog.open();
     btn?.click();
     dialog.close();
@@ -164,7 +164,7 @@ describe('createPauseDialog (DOM)', () => {
     expect(status?.getAttribute('aria-live')).toBe('polite');
     expect(status?.textContent).toBe('');
     dialog.open();
-    document.getElementById('pauseGiveUp')?.click();
+    document.getElementById(PAUSE_GIVE_UP_ID)?.click();
     expect(status?.textContent).toBe('Press Give up again to confirm.');
     dialog.close();
     expect(status?.textContent).toBe('');
@@ -172,7 +172,7 @@ describe('createPauseDialog (DOM)', () => {
 
   it('has no Give up button without onConcede (tour, tester, Online)', () => {
     dialog = open();
-    expect(document.getElementById('pauseGiveUp')).toBeNull();
+    expect(document.getElementById(PAUSE_GIVE_UP_ID)).toBeNull();
   });
 
   it('has no Restart or Pause button without the options (Online)', () => {
