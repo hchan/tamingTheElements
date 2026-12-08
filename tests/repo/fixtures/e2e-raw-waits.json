@@ -501,7 +501,7 @@
     "poll": 0,
     "waitForFunction": 0,
     "waitForTimeout": 0,
-    "expects": 25
+    "expects": 20
   },
   "stage-ambient.spec.ts": {
     "poll": 0,
@@ -513,7 +513,7 @@
     "poll": 0,
     "waitForFunction": 1,
     "waitForTimeout": 0,
-    "expects": 13
+    "expects": 6
   },
   "status-fx.spec.ts": {
     "poll": 0,
