@@ -79,7 +79,7 @@ export interface Box {
 export const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
 /** A Hud text in the grim serif style, hidden until used. */
-export function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
+function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
   return hud.add
     .text(0, 0, '', {
       fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
