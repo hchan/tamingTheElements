@@ -8,7 +8,7 @@ export const isValidSlug = (slug: string): boolean => /^[\w.-]+$/.test(slug) && 
 /** Pure: idea file text for a title and an ISO date (`status: idea`, as ideas/README.md requires). */
 export function ideaTemplate(title: string, date: string): string {
   const t = title.replace(/\s+/g, ' ').trim();
-  return `---\nstatus: idea\nadded: ${date}\n---\n\n# ${t}\n\n## Problem\n\nTODO\n\n## Proposed fix\n\nTODO\n\n## Test\n\nTODO\n`;
+  return `---\nstatus: idea\npriority: low\nadded: ${date}\n---\n\n# ${t}\n\n## Problem\n\nTODO\n\n## Proposed fix\n\nTODO\n\n## Test\n\nTODO\n`;
 }
 
 export type ScaffoldResult = { ok: true; path: string } | { ok: false; reason: string };
