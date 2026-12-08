@@ -83,4 +83,18 @@ describe('installTabWrap', () => {
     expect(document.activeElement?.id).toBe('h');
     off();
   });
+
+  it('skips a CSS-hidden stop (checkVisibility false) when wrapping both ways', () => {
+    const root = page('<a href="#t" id="t">t</a><button id="b">b</button><button id="z">z</button>');
+    const hidden = root.querySelector<HTMLElement>('#t');
+    if (hidden) hidden.checkVisibility = () => false;
+    expect(tabStops(root).map((n) => n.id)).toEqual(['b', 'z']);
+    const off = installTabWrap(() => root);
+    root.querySelector<HTMLElement>('#z')?.focus();
+    expect(pressTab(false)).toBe(true);
+    expect(document.activeElement?.id).toBe('b');
+    expect(pressTab(true)).toBe(true);
+    expect(document.activeElement?.id).toBe('z');
+    off();
+  });
 });
