@@ -176,6 +176,13 @@ export const SLOTS_PER_ACTION = 2;
 
 function withSlot(keys: readonly string[], slot: number, code: string): string[] {
   const next = [...keys];
+  const held = next.indexOf(code);
+  // The code already sits in the other slot of this action: swap the two instead of dropping the old key.
+  if (held >= 0 && held !== slot && slot < next.length) {
+    next[held] = next[slot] as string;
+    next[slot] = code;
+    return next;
+  }
   while (next.length < slot) next.push(code);
   next[slot] = code;
   return next.filter((c, i) => next.indexOf(c) === i);

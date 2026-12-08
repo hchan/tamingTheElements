@@ -37,6 +37,16 @@ describe('tryBind', () => {
   it('rebinding an action to a key it already owns is fine', () => {
     expect(tryBind(DEFAULT_BINDINGS, 'up', 1, 'KeyW').ok).toBe(true);
   });
+  it('swaps the slots when the primary is bound to the same action\'s alternate key', () => {
+    const r = tryBind(DEFAULT_BINDINGS, 'up', 0, 'KeyW');
+    expect(r.ok && r.bindings.up).toEqual(['KeyW', 'ArrowUp']);
+    const s = tryBind(DEFAULT_BINDINGS, 'slot1', 0, 'Space');
+    expect(s.ok && s.bindings.slot1).toEqual(['Space', 'Digit1']);
+  });
+  it('swaps the slots when the alternate is bound to the same action\'s primary key', () => {
+    const r = tryBind(DEFAULT_BINDINGS, 'up', 1, 'ArrowUp');
+    expect(r.ok && r.bindings.up).toEqual(['KeyW', 'ArrowUp']);
+  });
   it('rejects reserved and malformed codes', () => {
     for (const c of ['Escape', 'KeyF', 'Tab', 'ShiftLeft', 'ControlRight', '', 'a b', 'x'.repeat(40)]) {
       expect(tryBind(DEFAULT_BINDINGS, 'up', 0, c)).toEqual({ ok: false, reason: 'reserved' });
