@@ -2,7 +2,7 @@ import { el } from '@ui/dom';
 import { TICK_MS } from '@core/menu-index';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
-import { createInputDisplay } from './input-display';
+import { createInputDisplay, INPUT_DISPLAY_LABEL } from './input-display';
 import { heldInput } from './training-input-model';
 import { listGhostChoices, pickGhostAgent, type GhostPickEntry } from './training-ghost-pick';
 import { createReplayStore, type ReplayStore } from '../platform/storage/replay-store';
@@ -64,7 +64,7 @@ function buildKeysDisplay(): { display: HTMLElement; keys: HTMLElement } {
   const display = el('div', 'trainingInput');
   display.id = 'trainingInput';
   display.setAttribute('role', 'group');
-  display.setAttribute('aria-label', 'Input display');
+  display.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
   const keys = el('output', 'trainingInputKeys', '·');
   keys.id = 'trainingInputKeys';
   keys.dataset['empty'] = 'true';

@@ -96,6 +96,9 @@ export interface InputDisplay {
   setVisible(visible: boolean): void;
 }
 
+/** Accessible name of the input display group (also the training panel's toggle label). */
+export const INPUT_DISPLAY_LABEL = 'Input display';
+
 const ROWS = 6;
 /** Run entries kept per side in live use; older ones are dropped. */
 const LIVE_RUNS = 32;
@@ -104,7 +107,7 @@ export function createInputDisplay(): InputDisplay {
   const root = el('div');
   root.id = 'inputDisplay';
   root.setAttribute('role', 'group');
-  root.setAttribute('aria-label', 'Input display');
+  root.setAttribute('aria-label', INPUT_DISPLAY_LABEL);
   let inputs: readonly [Rle, Rle] | undefined;
   let tickNow = 0;
 
