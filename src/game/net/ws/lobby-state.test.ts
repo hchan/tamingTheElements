@@ -50,7 +50,7 @@ describe('lobby state', () => {
     expect(h.state.rows).toHaveLength(1);
     expect(openGames(h.state)).toHaveLength(0);
     clock.t = 599_999; h.push({ t: 'tick', nowMs: clock.t });
-    expect(h.state.hosted).toBeDefined();
+    expect(h.state.hosted?.expiresMs).toBe(600_000);
     clock.t = 600_000; h.push({ t: 'tick', nowMs: clock.t });
     expect(h.state.hosted).toBeUndefined();
     expect(h.state.expired).toBe(true);
@@ -63,12 +63,14 @@ describe('lobby state', () => {
 
   it('a rejected name is an issue and the link stays usable', () => {
     const clock = { t: 0 };
-    const h = rig(new FakeLobbyRelay(), clock);
+    const relay = new FakeLobbyRelay();
+    const h = rig(relay, clock);
     h.push({ t: 'host', nowMs: 0, name: '   ', element: 1, pingHint: 0 });
     expect(h.state.issue).toBe('name-rejected');
     expect(h.state.opening).toBe(false);
     h.push({ t: 'host', nowMs: 0, name: 'ok', element: 1, pingHint: 0 });
-    expect(h.state.hosted).toBeDefined();
+    expect(h.state.hosted?.code).toBe(relay.roomCodes()[0]);
+    expect(h.state.issue).toBeUndefined();
   });
 
   it('joining an unknown code ends in no-room and drops the row', () => {
@@ -161,7 +163,6 @@ describe('lobby state', () => {
     expect(h.state.expired).toBe(true);
     h.push({ t: 'rehost', nowMs: clock.t });
     expect(h.state.expired).toBe(false);
-    expect(h.state.hosted).toBeDefined();
     expect(relay.roomCodes()).toContain(h.state.hosted?.code);
     expect(h.state.hosted?.expiresMs).toBe(1_200_000);
   });

@@ -25,15 +25,15 @@ const char = (sprite: string): RenderCharacter => ({
 
 describe('floor rim light (QA r57)', () => {
   it('only Kindrel on fire and Nykra on void get a rim', () => {
-    expect(floorRim('kindrel', 'fire')).toBeDefined();
-    expect(floorRim('nykra', 'void')).toBeDefined();
+    expect(floorRim('kindrel', 'fire')).toEqual({ tint: 0xbfe8ff, alpha: 0.55 });
+    expect(floorRim('nykra', 'void')).toEqual({ tint: 0xe6d2ff, alpha: 0.6 });
     expect(floorRim('kindrel', 'water')).toBeUndefined();
     expect(floorRim('nykra', 'fire')).toBeUndefined();
     expect(floorRim('kindrel', undefined)).toBeUndefined();
   });
 
   it('Abyssor on water gets a rim, and not on the air floor', () => {
-    expect(floorRim('abyssor', 'water')).toBeDefined();
+    expect(floorRim('abyssor', 'water')).toEqual({ tint: 0xffe6b0, alpha: 0.85 });
     expect(floorRim('abyssor', 'air')).toBeUndefined();
     expect(floorRim('zephra', 'water')).toBeUndefined();
   });
@@ -47,7 +47,7 @@ describe('floor rim light (QA r57)', () => {
     for (const pair of added) {
       expect(have, pair).toContain(pair);
       const [f, h] = pair.split('/') as [string, string];
-      expect(floorRim(h, f), pair).toBeDefined();
+      expect(floorRim(h, f), pair).toEqual({ tint: f === 'void' ? 0xe6d2ff : f === 'water' ? 0xffe6b0 : 0xbfe8ff, alpha: f === 'void' ? 0.6 : f === 'water' ? 0.85 : 0.55 });
     }
     expect(have).toHaveLength(added.length + 3); // + kindrel/fire, nykra/void, abyssor/water
   });
