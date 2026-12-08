@@ -119,17 +119,24 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'clickable', view.advanceLabel);
           btn.type = 'button';
+          const saveStatus = el('p', 'saveStatus');
+          saveStatus.id = 'saveStatus';
+          saveStatus.setAttribute('role', 'status');
           btn.addEventListener('click', () => {
             btn.disabled = true;
+            saveStatus.textContent = '';
             const next = advancedSave(save);
             void d.store.save(next).then((s) => {
-              if (!s.ok) btn.disabled = false;
+              if (!s.ok) {
+                btn.disabled = false;
+                saveStatus.textContent = 'Could not save. Try again.';
+              }
               // Chapter 2 is where Capture is gained: stay here so the notice is seen, then continue to the garrison.
               else if (next.chapter === 2) show(next, true);
               else d.navigate('battleground');
             });
           });
-          page.append(btn);
+          page.append(btn, saveStatus);
         }
         if (justAdvanced) {
           const go = el('a', 'menuLink', 'Continue to the Garrison');
