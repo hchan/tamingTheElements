@@ -10,4 +10,10 @@ describe('action-bar-layout', () => {
     expect(cooldownProgress(0, 50, 49)).toBe(0);
     expect(cooldownProgress(25, 50, 49)).toBeCloseTo(0.5);
   });
+  it('cooldownProgress edge cases: no cooldown, negative cooldown, overdue, far from ready', () => {
+    expect(cooldownProgress(5, 10, 0)).toBe(1);
+    expect(cooldownProgress(5, 10, -3)).toBe(1);
+    expect(cooldownProgress(20, 10, 50)).toBe(1);
+    expect(cooldownProgress(0, 100, 10)).toBe(0);
+  });
 });
