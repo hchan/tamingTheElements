@@ -18,6 +18,12 @@ export const FIRST_RUN_KEY = 'tte.firstRunHint';
 export const FIRST_RUN_HINT_ID = 'firstRunHint';
 /** After this long the card fades and counts as seen; Got it marks it seen at once. */
 export const FIRST_RUN_MS = 2500;
+/** Phaser scene status 4 = CREATING (5 = RUNNING); the value is not imported so unit tests run without Phaser. */
+export const SCENE_STATUS_CREATING = 4;
+/** True while the scene has not started creating, so its 'create' event is still to come. */
+export function arenaCreatePending(status: number): boolean {
+  return status < SCENE_STATUS_CREATING;
+}
 /** Windows this short or shorter get the compact card (smaller text, no footer line); matches the `max-height: 800px` media query checked by tests/repo/first-run-hint-css.test.ts. */
 const COMPACT_BELOW = 800;
 
@@ -193,8 +199,8 @@ export function afterArenaCreate(game: object): (go: (busy?: () => boolean) => v
         cancelIntro = stop;
         window.addEventListener(FIGHT_OVER_EVENT, reveal);
       };
-      // Status 4 = CREATING, 5 = RUNNING: the arena is already being built, so its 'create' event may have fired.
-      if (scene && scene.sys.settings.status < 4) {
+      // From CREATING on the arena is already being built, so its 'create' event may have fired.
+      if (scene && arenaCreatePending(scene.sys.settings.status)) {
         const sceneEvents = scene.events;
         sceneEvents.once('create', later);
         cancelIntro = () => sceneEvents.off('create', later);
