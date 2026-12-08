@@ -54,6 +54,7 @@ is `ai.arcade.p1, ai.arcade.p2`. Each stream is seeded by `seedSfc32` (`src/core
 ([ADR 0003](adr/0003-sfc32-rng-streams.md)). `Sfc32.int(n)` is exact because `u32 * n < 2^53` for `n <= 2^21`.
 
 - Sim code draws only from the stream that names its purpose; adding a draw to a stream changes every later draw in it.
+- `tests/repo/sim-feed-no-wallclock.test.ts` bans `Math.random(`, `Date.now(` and `new Date(` in the modules that feed the sim input stream (`src/game/net`, `loop`, `replay`, `input`, `platform/input`); ESLint covers `src/core` only.
 - Cosmetic code (fx, shake, particles) must never draw from a sim stream. `src/game/fx/event-fx.ts` uses its own private
   generator for that reason.
 - The sim stream words live in `SimState.rng`, so they are part of the snapshot and the hash. The agent streams do not
