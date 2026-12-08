@@ -1,10 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { repoRoot as root } from './helpers/repo-root';
-import { readMainCss } from './css-source';
-const css = readFileSync(resolve(root, 'src/ui/styles/main/22-online-live.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments, readMainCss } from './css-source';
+const css = readCssNoComments('src/ui/styles/main/22-online-live.css');
 
 function sizeOf(selector: string): string | undefined {
   const i = css.indexOf(selector);
