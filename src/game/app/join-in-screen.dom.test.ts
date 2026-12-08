@@ -30,6 +30,22 @@ describe('join-in screen', () => {
     expect(onJoin).toHaveBeenCalledWith(DEFAULT_PICK.enemy);
     off();
     expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
+    const late = new KeyboardEvent('keydown', { key: JOIN_KEY, cancelable: true });
+    document.dispatchEvent(late);
+    expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
+    expect(onJoin).toHaveBeenCalledTimes(1);
+    expect(late.defaultPrevented).toBe(false);
+    // The leaked handler would be inert (model is in fightEnd), so assert the removal itself.
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    const off2 = mountJoinIn(document.createElement('div'), [DEFAULT_PICK.player], (h) => h, vi.fn());
+    const handler = add.mock.calls.find((c) => c[0] === 'keydown')?.[1];
+    expect(handler).toBeTypeOf('function');
+    expect(remove).not.toHaveBeenCalledWith('keydown', handler);
+    off2();
+    expect(remove).toHaveBeenCalledWith('keydown', handler);
+    add.mockRestore();
+    remove.mockRestore();
   });
   it('draws the prompt on the shared hint plate (plate, bone text, outline)', () => {
     const host = document.createElement('div');
