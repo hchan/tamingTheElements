@@ -47,6 +47,18 @@ function heldButtons(): Set<number> {
   return held;
 }
 
+/**
+ * One poll of a capture in progress. `ignore` holds the buttons that were already down when capture began; a button leaves
+ * it once released, and the first held button not in it is the fresh hit. Pure: returns the next `ignore` set.
+ */
+export function freshPadHit(
+  ignore: ReadonlySet<number>,
+  held: ReadonlySet<number>,
+): { hit: number | undefined; ignore: Set<number> } {
+  const next = new Set([...ignore].filter((i) => held.has(i)));
+  return { hit: [...held].find((i) => !next.has(i)), ignore: next };
+}
+
 function buildTable(): { table: HTMLElement; body: HTMLElement } {
   const table = bindingTable('Gamepad controls', ['Action', 'Button']);
   const body = el('tbody');
@@ -183,7 +195,7 @@ export function padBindingsSection(): PadSection {
     btn.classList.add('keyCapturing');
     status.textContent = captureStatus(label);
     // Buttons already down when capture starts (the one that was just used to confirm) never count.
-    const ignore = heldButtons();
+    let ignore: ReadonlySet<number> = heldButtons();
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
         finish(null);
@@ -196,9 +208,9 @@ export function padBindingsSection(): PadSection {
       finish(btn.id);
     };
     const timer = setInterval(() => {
-      const held = heldButtons();
-      for (const i of [...ignore]) if (!held.has(i)) ignore.delete(i);
-      const hit = [...held].find((i) => !ignore.has(i));
+      const polled = freshPadHit(ignore, heldButtons());
+      ignore = polled.ignore;
+      const hit = polled.hit;
       if (hit === undefined) return;
       const r = padBind(overrides, id, hit);
       save(r.overrides);
