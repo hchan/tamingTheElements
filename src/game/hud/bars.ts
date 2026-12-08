@@ -253,7 +253,7 @@ export function criticalPulse(timeMs: number, reduced: boolean): number {
   return 0.45 + 0.55 * (t < 0.5 ? t * 2 : 2 - t * 2);
 }
 
-/** Rest heal (sim `restSystem`): a benched, living character heals 0.5% of max health every second up to its rest cap. */
+/** Rest heal (sim `restSystem`): a benched, living character heals 0.5% of max health every second up to its rest cap. Pinned to the sim constants by tests/repo/classic-regen-rate-drift.test.ts. */
 const REST_HEAL_PER_SEC = 0.005;
 
 /** `healing` on the bench below its cap, `capped` on the bench at its cap, `inPlay` for the fighter (no regen), `none` when knocked out. */
