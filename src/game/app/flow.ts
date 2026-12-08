@@ -19,6 +19,7 @@ import { avatarCss, garrisonScreen } from '@ui/screens/garrison';
 import type { MatchSetup as UiSetup } from '@ui/screens/garrison-model';
 import { loadSave } from '@ui/screens/main-menu';
 import type { Screen } from '@ui/screens/screen';
+import { WIN_QUOTE_CLASS } from '@ui/screens/results';
 import { winQuote } from '@ui/screens/win-quotes';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -428,7 +429,7 @@ export class AppFlow {
       page.append(note);
     }
     if (r.victory) {
-      const q = el('p', 'winQuote', `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
+      const q = el('p', WIN_QUOTE_CLASS, `“${winQuote(r.xp?.characterName ?? null, r.xp?.after ?? 0, this.opponentName)}”`);
       page.append(q);
     }
     if (r.gameCompleted) page.append(el('p', undefined, 'You completed the game!'));
