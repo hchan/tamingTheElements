@@ -56,4 +56,19 @@ describe('rating-elo', () => {
     expect(r.rating).toBeGreaterThan(1600);
     expect(ratingLine(r)).toBe(`Rating ${String(r.rating)} (1-0)`);
   });
+
+  it('keeps the record when the season is older than the record (clock moved back)', () => {
+    const rec = { season: '2027-S1', rating: 1700, wins: 5, losses: 2 };
+    const r = recordMatch(rec, '2026-S4', 1700, 'win');
+    expect(r.season).toBe('2027-S1');
+    expect(r.wins).toBe(6);
+    expect(r.losses).toBe(2);
+    expect(r.rating).toBeGreaterThan(1700);
+  });
+
+  it('rejects day 00 and days over 31', () => {
+    expect(seasonId('2026-02-00')).toBeNull();
+    expect(seasonId('2026-02-32')).toBeNull();
+    expect(seasonId('2026-02-31')).toBe('2026-S1');
+  });
 });
