@@ -22,6 +22,7 @@ export const FIGHT_BANNER_TICKS = 30;
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
 export { TICK_MS };
+const TICKS_PER_SEC = 1000 / TICK_MS;
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
 const BANNER_IN_SCALE = 1;
@@ -169,7 +170,7 @@ export function bannerScale(ageMs: number, reduced: boolean): number {
 
 /** Whole seconds left on the round timer (rounded up), two digits: 4500 ticks is "90". */
 export function timerLabel(ticks: number): string {
-  return String(Math.ceil(Math.max(0, ticks) / (1000 / TICK_MS))).padStart(2, '0');
+  return String(Math.ceil(Math.max(0, ticks) / TICKS_PER_SEC)).padStart(2, '0');
 }
 
 /** The sudden-death round's timer: a word (not only a colour) in front of the seconds, a smaller size and its own colour. */
