@@ -1,5 +1,5 @@
 ---
-status: in-progress
+status: done
 priority: medium
 added: 2026-12-08
 sim: no
