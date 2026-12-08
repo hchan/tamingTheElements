@@ -17,6 +17,8 @@ const METER_COLOR = 0x4fc3ff;
 const METER_LABEL_GAP = 8;
 /** Largest phone boost for the slim Arcade HUD text (life line, SUPER label): about 12 CSS px at 844x390 (qa-r15: was 1.4 and an unboosted SUPER, 6 px), still clear of the bars. */
 const PHONE_ARCADE_BOOST = 1.7;
+/** Canvas width (CSS px of the 1280 box) from which the slim Arcade HUD text needs no boost. */
+const SLIM_TEXT_REF_CSS_PX = 1100;
 
 /** The SUPER label's own phone boost cap: between the life bar and the bench portraits there is room for about 21 logical px of text (qa-r12: at 1.7 it sat on the portraits; `meterLabelY` now lifts it clear, so r20 raised it to 1.7 again for ~11 CSS px on a phone). */
 const SUPER_LABEL_BOOST = 1.95;
@@ -73,16 +75,16 @@ export class HudLifeRow {
     this.meterTexts = [];
   }
 
-  /** Text multiplier for the slim Arcade HUD: 1 from 1100 CSS px of (1280-box) canvas width up, to PHONE_ARCADE_BOOST (about 12 CSS px of text) on a phone. */
+  /** Text multiplier for the slim Arcade HUD: 1 from SLIM_TEXT_REF_CSS_PX of (1280-box) canvas width up, to PHONE_ARCADE_BOOST (about 12 CSS px of text) on a phone. */
   private arcadeBoost(): number {
     const w = coreDisplayWidth(this.scene);
-    return w > 0 ? Math.min(PHONE_ARCADE_BOOST, Math.max(1, 1100 / w)) : 1;
+    return w > 0 ? Math.min(PHONE_ARCADE_BOOST, Math.max(1, SLIM_TEXT_REF_CSS_PX / w)) : 1;
   }
 
   /** The SUPER label's multiplier: the arcade boost's rule, but allowed past PHONE_ARCADE_BOOST (the label is short, so it can be the bigger text: about 12 CSS px on a 667 px phone). */
   private superBoost(): number {
     const w = coreDisplayWidth(this.scene);
-    return w > 0 ? Math.max(1, 1100 / w) : 1;
+    return w > 0 ? Math.max(1, SLIM_TEXT_REF_CSS_PX / w) : 1;
   }
 
   /** One life format on both sides: when one label had to drop "/max" to keep its whole name, the other drops it too (r103 P2: "286" beside "547/547"). */
