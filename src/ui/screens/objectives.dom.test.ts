@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { levelFromXp, newEmptyState, type SaveV2 } from '@core/menu-index';
-import type { Result, SaveStore } from '../../game/platform/storage/save-store';
+import type { Result } from '../../game/platform/storage/save-store';
 import { objectivesScreen, type ObjectivesDeps } from './objectives';
+import { fakeStore, type FakeStore } from './settings-kit';
 
 const member = (xp: number): SaveV2['garrison'][number] => ({
   id: 'a',
@@ -23,22 +24,11 @@ function chapter2Met(): SaveV2 {
   return { ...newEmptyState(), chapter: 2, garrison };
 }
 
-function store(
-  initial: Result<SaveV2>,
-  saveResult: Result<SaveV2> | null = null,
-): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve(initial),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve(saveResult ?? { ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '{}' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
+function store(initial: Result<SaveV2>, saveResult: Result<SaveV2> | null = null): FakeStore {
+  const s = fakeStore();
+  s.loadResult = initial;
+  s.saveResult = saveResult;
+  return s;
 }
 
 let host: HTMLElement | null = null;
