@@ -244,6 +244,18 @@ describe('online chat glue', () => {
     chat.destroy();
     expect(parent.querySelector('#chatDock')).toBeNull();
   });
+
+  it('destroy unbinds the document open key', () => {
+    const t = (): KeyboardEvent => new KeyboardEvent('keydown', { code: 'KeyT', key: 't', bubbles: true, cancelable: true });
+    const before = t();
+    document.body.dispatchEvent(before);
+    expect(before.defaultPrevented).toBe(true);
+    chat.destroy();
+    const after = t();
+    document.body.dispatchEvent(after);
+    expect(after.defaultPrevented).toBe(false);
+    expect(parent.querySelector('#chatDock')).toBeNull();
+  });
 });
 
 describe('online chat report and prefs', () => {
