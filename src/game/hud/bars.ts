@@ -1,5 +1,6 @@
 import type { Element, RenderCharacter, RenderView } from '@core/index';
 import { EntityFlag } from '@core/index';
+import { cap } from '../platform/text';
 
 /**
  * Pure HUD geometry and data (no Phaser). Geometry is legacy `topHUD.js` at the 1280 logical width:
@@ -294,7 +295,7 @@ export function lifeReadout(c: Pick<HudCharacter, 'hp' | 'maxHp'>): string {
 const ELEMENT_GLYPH: Readonly<Record<Element, string>> = { fire: '▲', air: '≈', earth: '■', water: '●', void: '◆' };
 export const elementGlyph = (e: Element): string => ELEMENT_GLYPH[e];
 export function elementCue(e: Element): string {
-  return `${ELEMENT_GLYPH[e]} ${e.charAt(0).toUpperCase()}${e.slice(1)}`;
+  return `${ELEMENT_GLYPH[e]} ${cap(e)}`;
 }
 
 export function restCapPct(c: Pick<HudCharacter, 'restCap' | 'maxHp'>): number {
