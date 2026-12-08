@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale } from '../views/hero-scale';
+import { onSceneEnd } from '../views/scene-end';
 import { WINDUP_TICKS } from './tour-match';
 
 /**
@@ -54,6 +55,5 @@ export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () 
     scene.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     g.destroy();
   };
-  scene.events.once('shutdown', off);
-  scene.events.once('destroy', off);
+  onSceneEnd(scene, off);
 }

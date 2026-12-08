@@ -3,6 +3,7 @@ import type { SimEvent } from '@core/index';
 import type { ArenaAudio } from './arena-audio';
 import type { AudioManager } from './audio-manager';
 import { whiteNoise } from './white-noise';
+import { onSceneEnd } from '../views/scene-end';
 import { CUES, KO, ELEMENTAL_CAST, READY_PITCH, READY_TEAM, ROUND_STARTED, ReloadChime, KO_CUT_MS, KO_DUCK_MS, SUPER_STARTED, SUPER_DUCK_MS, BEAT_DUCK_MS, NOISE, heartbeatGap, Voices, WAVES, pickCues, type CueName, type Layer } from './arcade-cues';
 
 /**
@@ -233,5 +234,5 @@ export function mountArcadeAudio(arena: Phaser.Scene & { readonly audio?: ArenaA
     arena.events.off('shutdown', off).off('destroy', off);
     dispose();
   };
-  arena.events.once('shutdown', off).once('destroy', off);
+  onSceneEnd(arena, off);
 }

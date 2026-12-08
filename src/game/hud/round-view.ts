@@ -13,6 +13,7 @@ import {
 } from './round-announcer';
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
+import { onSceneEnd } from '../views/scene-end';
 import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
@@ -339,7 +340,7 @@ export function mountRoundView(
   };
   if (hud.sys.isActive()) build();
   else hud.events.once('create', build);
-  for (const s of [arena, hud]) s.events.once('shutdown', off).once('destroy', off);
+  for (const s of [arena, hud]) onSceneEnd(s, off);
   return (events) => {
     notifyRoundOver(events);
     for (const e of events) if (e.kind === SimEventKind.roundEnded) c.cardEnd = e.tick + RESULT_TICKS;

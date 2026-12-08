@@ -12,6 +12,7 @@ import { CALL_MARGIN, HUD_DEPTH, cloneOf, clampCall, drawActiveFrame, drawBarFla
 import { styleCombatText } from './combat-text';
 import { COMBO_RECTS_KEY, TAG_CALL_KEY, hudFrame, viewOfCamera } from './arcade-hud';
 import { arcadeHeroScale } from '../views/hero-scale';
+import { onSceneEnd } from '../views/scene-end';
 import { TAG_CALL_EVENT } from '../platform/battle-window-events';
 
 /**
@@ -371,7 +372,7 @@ export function mountTagView(
   if (hud.sys.isActive()) build();
   else hud.events.once('create', build);
   arena.events.on('postupdate', draw);
-  for (const s of [arena, hud]) s.events.once('shutdown', off).once('destroy', off);
+  for (const s of [arena, hud]) onSceneEnd(s, off);
   states.set(arena, () => {
     draw();
     return readState(parts, ctx.lines, flashes, headX, headY);
