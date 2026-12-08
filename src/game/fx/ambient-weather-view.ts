@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
 import { arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
+import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
 import { createWeatherParticles } from './weather-particles-view';
@@ -32,7 +33,6 @@ export const AMBIENT_SHARE = 0.6;
 const SKY_DEPTH = -0.76;
 /** The day/night tint sits just under the ambient tint. */
 const LIGHT_DEPTH = -0.77;
-const ARENA_H = 720;
 const TALL_EXTRA = 2000;
 
 /**
@@ -154,7 +154,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     if (lk !== lightKey) {
       lightKey = lk;
       lightSky.clear();
-      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+      if (light) lightSky.fillStyle(lt.color, lt.alpha).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
     }
     let s: AmbientSample = { state: 'clear', prev: 'clear', blend: BLEND_FULL };
     let d = BLEND_FULL;
@@ -186,7 +186,7 @@ export function mountAmbientWeatherView(arena: Phaser.Scene, view: RenderView, s
     const key = `${String(kind)}:${tint.toFixed(4)}`;
     if (key === lastKey) return;
     lastKey = key;
-    sky.clear().fillStyle(tintDef[0], tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, ARENA_H + 2 * TALL_EXTRA);
+    sky.clear().fillStyle(tintDef[0], tint).fillRect(0, -TALL_EXTRA, arcadePlayfield().w, LOGICAL_HEIGHT + 2 * TALL_EXTRA);
   };
 
   const off = (): void => {
