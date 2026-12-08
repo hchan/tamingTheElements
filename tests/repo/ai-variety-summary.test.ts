@@ -53,7 +53,7 @@ suite('ai-variety-summary', () => {
     };
     const withClassic = (meanTicks: number): string => {
       const dir = scratchDir();
-      const t: Tournament = { ...fixture, pairs: [{ ...fixture.pairs[0]!, meanTicks }] };
+      const t: Tournament = { ...fixture, pairs: [{ a: 'fire', b: 'water', endReasons: { ko: 3, timeout: 1, stalemate: 2 }, meanTicks, matches: 6 }] };
       writeFileSync(join(dir, 'classic-s2.json'), JSON.stringify(t));
       writeFileSync(join(dir, 'classic-s6.json'), JSON.stringify({ tournament: t }));
       return dir;
