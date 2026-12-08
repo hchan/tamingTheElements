@@ -25,6 +25,12 @@ export function diskVerdict(freeGb: number, want: number): DiskVerdict {
   return { freeGb, floorGb: LAUNCH_FLOOR_GB, low, maxLaunch, emergency, line };
 }
 
+/** Pure: the `--want` value. 1 when absent, N for a positive integer, undefined (usage, exit 2) for anything else (-3, 2.5, abc, 0). */
+export function parseWant(raw: string | undefined): number | undefined {
+  if (raw === undefined) return 1;
+  return /^[1-9]\d*$/.test(raw) ? Number(raw) : undefined;
+}
+
 /** Parses `df -Pk <path>` output (second line, Available column) to GB; undefined when unparsable. */
 export function parseDfGb(out: string): number | undefined {
   const kb = Number(out.split('\n')[1]?.trim().split(/\s+/)[3]);

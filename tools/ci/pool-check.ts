@@ -28,7 +28,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
 import { releaseAbandonedLine, releaseVerdicts, worktreeActivity } from './pool-release-abandoned';
 import { EXIT_BATTERY_LOW, batteryPct, batteryVerdict } from './pool-battery';
-import { EXIT_DISK_LOW, diskVerdict, freeGb } from './pool-disk';
+import { EXIT_DISK_LOW, diskVerdict, freeGb, parseWant } from './pool-disk';
 import { isValidSlug, scaffoldIdea } from './pool-scaffold-idea';
 import { localDate } from './local-date';
 import { claimWithWait, HEARTBEAT_MS, randomJitterMs, WAIT_CAP_MS } from './pool-claim-wait';
@@ -420,7 +420,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     if (a === '--files') { const m = multi(i + 1); o.files = m.vals; i = m.next; o.filesGiven = true; }
     else if (a === '--shared') { const m = multi(i + 1); o.shared = m.vals; i = m.next; }
     else if (a === '--probe') o.probes = list(argv[++i]);
-    else if (a === '--sim') { const v = argv[++i]; o.sim = v === 'yes'; o.simNo = v === 'no'; }
+    else if (a === '--sim') { const v = argv[++i]; if (v !== 'yes' && v !== 'no') return undefined; o.sim = v === 'yes'; o.simNo = v === 'no'; }
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
     else if (a === '--no-wait') o.wait = false;
@@ -445,7 +445,9 @@ function main(seams: PoolCheckSeams = {}): number {
   const common = resolve(git(['rev-parse', '--git-common-dir']).trim());
   if (process.argv[2] === '--disk') {
     const wi = process.argv.indexOf('--want');
-    const v = diskVerdict(freeGb(dirname(common)), wi > 0 ? Number(process.argv[wi + 1]) || 1 : 1);
+    const want = wi > 0 ? parseWant(process.argv[wi + 1]) : 1;
+    if (want === undefined) { console.error('usage: pnpm pool:check --disk [--want N] (N a positive integer)'); return 2; }
+    const v = diskVerdict(freeGb(dirname(common)), want);
     console.log(JSON.stringify(v));
     return v.low ? EXIT_DISK_LOW : 0;
   }
