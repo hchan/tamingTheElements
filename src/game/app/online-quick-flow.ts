@@ -107,6 +107,26 @@ export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | u
   });
 }
 
+/** The opponent's link state changed: show away/back, or end the match when they left. */
+function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
+  const act = peerAction(e, h.current, h.state, h.stoppedMatch);
+  if (act === 'ignore') return;
+  h.chat?.peerAway(e.status !== 'back');
+  if (act === 'away') {
+    h.peerAway = true;
+    h.session?.setPeerAway(true);
+    h.view?.say(OPPONENT_AWAY_TEXT);
+  } else if (act === 'back') {
+    h.peerAway = false;
+    h.session?.setPeerAway(false);
+    h.view?.say(h.base);
+  } else {
+    h.reporter?.left(h.session?.simTick ?? 0);
+    h.dropMatch();
+    h.set('ended', OPPONENT_LEFT_TEXT);
+  }
+}
+
 /** One relay event for the screen (ignored when `g` or `c` is stale). */
 export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, g: number): void {
   if (g !== h.gen || c !== h.client) return;
@@ -120,25 +140,9 @@ export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, 
       h.rematch.matchStart();
       h.onMatch(e, g);
       break;
-    case 'peer': {
-      const act = peerAction(e, h.current, h.state, h.stoppedMatch);
-      if (act === 'ignore') break;
-      h.chat?.peerAway(e.status !== 'back');
-      if (act === 'away') {
-        h.peerAway = true;
-        h.session?.setPeerAway(true);
-        h.view?.say(OPPONENT_AWAY_TEXT);
-      } else if (act === 'back') {
-        h.peerAway = false;
-        h.session?.setPeerAway(false);
-        h.view?.say(h.base);
-      } else {
-        h.reporter?.left(h.session?.simTick ?? 0);
-        h.dropMatch();
-        h.set('ended', OPPONENT_LEFT_TEXT);
-      }
+    case 'peer':
+      applyPeer(h, e);
       break;
-    }
     case 'result-ack':
       // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
       if (h.current === undefined || e.matchId !== h.current.matchId || h.dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
