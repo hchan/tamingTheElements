@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import type Phaser from 'phaser';
 import type { Command, RenderActionBar, RenderArcade } from '@core/index';
 import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
@@ -187,7 +188,6 @@ export function arcadeBarOf(ar: RenderArcade, team: 0 | 1, keepCharge: boolean, 
 export const DASH_COOLDOWN = 30;
 export const CHARGE_COOLDOWN = 300;
 
-const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
 /** Words for a filling meter: the name when full, else the name and its percent. */
 function fillNote(name: string, v: number, full: number): string {
   return v >= full ? name : `${name} ${String(Math.floor((Math.max(0, v) * 100) / full))}%`;

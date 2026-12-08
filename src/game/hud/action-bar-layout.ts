@@ -1,3 +1,4 @@
+import { clamp01 } from '../views/pose-math';
 import { Cmd } from '@core/index';
 import { ACTION_COMMAND } from '../input/key-map';
 import { actionKeyLabel, DEFAULT_BINDINGS, GAME_ACTIONS, type Bindings } from '../platform/input/bindings';
@@ -116,6 +117,6 @@ export function slotParts(x: number, y: number, size: number, keyLen: number): S
 /** Elapsed fraction of a cooldown that ends (becomes usable) at `readyTick`; 1 once ready. */
 export function cooldownProgress(tick: number, readyTick: number, cooldownTicks: number): number {
   if (tick >= readyTick || cooldownTicks <= 0) return 1;
-  return Math.min(1, Math.max(0, 1 - (readyTick - tick) / (cooldownTicks + 1)));
+  return clamp01(1 - (readyTick - tick) / (cooldownTicks + 1));
 }
 
