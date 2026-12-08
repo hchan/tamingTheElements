@@ -15,6 +15,22 @@ const page = (html: string): HTMLElement => {
 };
 
 describe('installTabWrap', () => {
+  it('keeps one stop per radio group and wraps Shift+Tab from the checked radio', () => {
+    const root = page(
+      '<input type="radio" name="g" id="a"><input type="radio" name="g" id="b" checked><button id="z">z</button>',
+    );
+    expect(tabStops(root).map((n) => n.id)).toEqual(['b', 'z']);
+    installTabWrap(() => root);
+    root.querySelector<HTMLElement>('#b')?.focus();
+    expect(pressTab(true)).toBe(true);
+    expect(document.activeElement?.id).toBe('z');
+  });
+
+  it('treats controls inside a disabled fieldset as unreachable', () => {
+    const root = page('<button id="a">a</button><fieldset disabled><button id="x">x</button></fieldset><button id="z">z</button>');
+    expect(tabStops(root).map((n) => n.id)).toEqual(['a', 'z']);
+  });
+
   it('skips hidden, disabled and closed-details stops, and wraps both ways', () => {
     const root = page(
       '<a href="#a" id="a">a</a><button hidden>h</button><button disabled>d</button><details><summary id="s">s</summary><button id="in">x</button></details><button id="z">z</button>',
