@@ -1,3 +1,8 @@
+/** Oscillator types by layer wave 0..3; wave 4 is band-passed white noise. */
+export const WAVES = ['sine', 'triangle', 'square', 'sawtooth'] as const;
+/** The layer wave index that means noise. */
+export const NOISE = 4;
+
 /** The least a context must offer to make the shared noise buffer (both synth contexts satisfy it structurally). */
 export interface NoiseContext {
   readonly sampleRate: number;
