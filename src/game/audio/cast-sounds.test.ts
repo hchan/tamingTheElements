@@ -43,7 +43,7 @@ const ROSTER_24_SPRITES = ['emberBite', 'cinderSpray', 'hoofCrash', 'kelpLash', 
 
 describe('cast sounds per ability vs legacy abilities.js', () => {
   it('every roster-24 ability has a cast sound', () => {
-    for (const sprite of ROSTER_24_SPRITES) expect(castSoundFor(sprite), sprite).toBeDefined();
+    for (const sprite of ROSTER_24_SPRITES) expect(castSoundFor(sprite), sprite).toEqual(expect.any(String));
   });
 
   const legacy = legacySounds.sounds as Record<string, string | null>;

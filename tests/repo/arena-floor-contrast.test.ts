@@ -99,7 +99,7 @@ describe('air floor readability', () => {
   it('Echo body and rim read against the air floor (flat-mean WCAG ratio)', () => {
     const sheets = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };
     const sheet = sheets.sheets.find((s) => s.sprite === 'echo');
-    expect(sheet?.url).toBeTruthy();
+    expect(sheet?.url).toBe('img/sheets/echo.png');
     const sl = spriteLum(sheet as SheetInfo, decodePng(readFileSync(resolve(ROOT, 'public/assets', sheet?.url ?? ''))));
     expect(sl).not.toBeNull();
     expect(ratio(sl?.body ?? 0, airMean), 'Echo body vs air floor').toBeGreaterThanOrEqual(MIN_ECHO_RATIO);

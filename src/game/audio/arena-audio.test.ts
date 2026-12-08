@@ -64,7 +64,7 @@ describe('createArenaAudio', () => {
     const ctx = fakeCtx(resume);
     const storage = store();
     const a = createArenaAudio({ ctx, buffer: (id) => (id === 'damage' ? { id } : undefined), gestures: target, storage });
-    expect(a).toBeDefined();
+    expect(a?.audio.isUnlocked).toBe(false);
     const audio = a?.audio;
     expect(audio?.isUnlocked).toBe(false);
     target.fire('pointerdown');
