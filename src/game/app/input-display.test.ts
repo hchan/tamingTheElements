@@ -84,6 +84,12 @@ describe('recentRuns', () => {
     expect(recentRuns(rle, 0, 8)).toEqual([]);
     expect(recentRuns([], 10, 8)).toEqual([]);
   });
+
+  it('returns no rows for a zero, negative or non-finite limit', () => {
+    expect(recentRuns(rle, 99, 0)).toEqual([]);
+    expect(recentRuns(rle, 99, -1)).toEqual([]);
+    expect(recentRuns(rle, 99, Number.NaN)).toEqual([]);
+  });
 });
 
 describe('createInputDisplay', () => {

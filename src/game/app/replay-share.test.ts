@@ -41,6 +41,13 @@ describe('replay share link', () => {
     expect(readShareLink('#replay?t=')).toEqual({ ok: false, message: 'Paste replay text first.' });
   });
 
+  it('reads a link whose + was left unescaped by a chat app', () => {
+    const json = '{"a":">>>"}';
+    const text = encodeShareText(json);
+    expect(text).toContain('+');
+    expect(readShareLink(`#replay?t=${text}`)).toEqual({ ok: true, json });
+  });
+
   it('returns undefined over the length cap so the caller falls back to copy text', () => {
     expect(encodeShareLink('https://x.test/', 'x'.repeat(MAX_LINK_LENGTH))).toBeUndefined();
   });

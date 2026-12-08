@@ -45,7 +45,8 @@ export function pairingDistance(a: number, b: number): number {
 
 /** Acceptable gap for a player who has waited `waitedSeconds`; widens so nobody queues forever. */
 export function pairingWindow(waitedSeconds: number): number {
-  const w = PAIR_BASE_WINDOW + PAIR_WINDOW_PER_SECOND * Math.max(0, Math.floor(waitedSeconds));
+  const waited = Number.isFinite(waitedSeconds) ? Math.max(0, Math.floor(waitedSeconds)) : 0;
+  const w = PAIR_BASE_WINDOW + PAIR_WINDOW_PER_SECOND * waited;
   return Math.min(PAIR_MAX_WINDOW, w);
 }
 
