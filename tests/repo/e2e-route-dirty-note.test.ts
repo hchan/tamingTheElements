@@ -5,7 +5,8 @@ import { dirtyWorktreeNote } from '../../tools/ci/e2e-route';
 describe('dirtyWorktreeNote', () => {
   it('warns on tracked changes', () => {
     expect(dirtyWorktreeNote(' M src/a.ts\n')).toMatch(/uncommitted changes.*commit first for proof/);
-    expect(dirtyWorktreeNote('A  src/b.ts\n?? x.txt\n')).toBeDefined();
+    expect(dirtyWorktreeNote('A  src/b.ts\n?? x.txt\n')).toMatch(/uncommitted changes.*commit first for proof/);
+    expect(dirtyWorktreeNote('A  src/b.ts\n?? x.txt\n')).toBe(dirtyWorktreeNote(' M src/a.ts\n'));
   });
   it('is silent when clean', () => {
     expect(dirtyWorktreeNote('')).toBeUndefined();
@@ -13,5 +14,8 @@ describe('dirtyWorktreeNote', () => {
   it('ignores untracked-only and .scratch', () => {
     expect(dirtyWorktreeNote('?? new.ts\n?? .scratch/x\n')).toBeUndefined();
     expect(dirtyWorktreeNote(' M .scratch/log.txt\n')).toBeUndefined();
+  });
+  it('still warns when a real change sits next to a .scratch line', () => {
+    expect(dirtyWorktreeNote(' M .scratch/log.txt\n M src/a.ts\n')).toMatch(/uncommitted changes.*commit first for proof/);
   });
 });
