@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byId, el, ensureCss, markMoreBelow } from './dom';
+import { byId, el, ensureCss, markMoreBelow, menuButton } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -97,5 +97,22 @@ describe('ensureCss', () => {
     expect(links[0]?.rel).toBe('stylesheet');
     expect(links[0]?.getAttribute('href')).toMatch(/assets\/css\/x\.css$/);
     links[0]?.remove();
+  });
+});
+
+describe('menuButton', () => {
+  it('builds a typed menuButton with optional id and click handler', () => {
+    const onClick = vi.fn();
+    const b = menuButton('Go', onClick, 'goBtn');
+    expect(b.tagName).toBe('BUTTON');
+    expect(b.className).toBe('menuButton');
+    expect(b.type).toBe('button');
+    expect(b.textContent).toBe('Go');
+    expect(b.id).toBe('goBtn');
+    b.click();
+    expect(onClick).toHaveBeenCalledTimes(1);
+    const bare = menuButton('Bare');
+    expect(bare.id).toBe('');
+    bare.click();
   });
 });

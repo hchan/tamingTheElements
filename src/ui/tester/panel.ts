@@ -11,7 +11,7 @@ import {
   type SaveV2,
 } from '@core/menu-index';
 import type { TesterAwareStore, TesterSession } from '../../game/platform/tester/session';
-import { el } from '../dom';
+import { el, menuButton } from '../dom';
 import { buildOptionBoxes } from './panel-options';
 import '../styles/tester-panel.css';
 
@@ -43,13 +43,6 @@ const LEVELS: readonly { label: string; edit: LevelEdit }[] = [
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), select:not([disabled])';
 
-function button(label: string, id?: string): HTMLButtonElement {
-  const b = el('button', 'menuButton', label);
-  b.type = 'button';
-  if (id !== undefined) b.id = id;
-  return b;
-}
-
 let open: { close: () => void } | undefined;
 
 export function isTesterPanelOpen(): boolean {
@@ -70,7 +63,7 @@ function buildMatchBox(
   const matchNote = el('p', 'info');
   const cheatButtons: HTMLButtonElement[] = [];
   for (const c of CHEATS) {
-    const b = button(c.label, `tester-cheat-${c.cheat}`);
+    const b = menuButton(c.label, undefined, `tester-cheat-${c.cheat}`);
     b.addEventListener('click', () => {
       session.arena?.cheat(c.cheat);
       status.textContent = `${c.label}: done.`;
@@ -123,17 +116,17 @@ function buildSaveBox(
     deps.refresh();
   };
   for (const l of LEVELS) {
-    const b = button(l.label, `tester-level-${l.label.replace(/\W+/g, '-').toLowerCase()}`);
+    const b = menuButton(l.label, undefined, `tester-level-${l.label.replace(/\W+/g, '-').toLowerCase()}`);
     b.addEventListener('click', () => {
       void edit(l.label, (s) => levelHero(s, Number(hero.value), l.edit));
     });
     saveBox.append(b);
   }
-  const advance = button('Advance chapter', 'tester-advance-chapter');
+  const advance = menuButton('Advance chapter', undefined, 'tester-advance-chapter');
   advance.addEventListener('click', () => {
     void edit('Advance chapter', advanceChapterCheat);
   });
-  const races = button('Add every race to the garrison', 'tester-add-races');
+  const races = menuButton('Add every race to the garrison', undefined, 'tester-add-races');
   races.addEventListener('click', () => {
     const now = deps.now();
     void edit('Add every race', (s) => addEveryRace(s, now, metaIdSource(seedSfc32(now >>> 0, 'meta'))));
@@ -217,14 +210,14 @@ export function openTesterPanel(deps: PanelDeps): void {
   const { backdrop, box } = createDialogShell();
   const { title, warn, godState, status } = createHeadParts();
   const showGod = makeShowGod(session, godState);
-  const fullBtn = button('Full cheat (everything on, full garrison at level 15)', 'tester-full-cheat');
+  const fullBtn = menuButton('Full cheat (everything on, full garrison at level 15)', undefined, 'tester-full-cheat');
   const { options, arcadeBox, inputs } = buildOptionBoxes(deps, { status, showGod, fullBtn });
   const { match, matchNote, cheatButtons } = buildMatchBox(session, status);
   const { saveBox, reload } = buildSaveBox(deps, { status, fullBtn, inputs, showGod });
   if (deps.fullCheat === true) fullBtn.click();
 
-  const close = button('Close', 'testerClose');
-  const turnOff = button('Turn tester mode off', 'testerOff');
+  const close = menuButton('Close', undefined, 'testerClose');
+  const turnOff = menuButton('Turn tester mode off', undefined, 'testerOff');
 
   showGod();
   mountPanel(backdrop, box, [title, warn, godState], [options, arcadeBox, match, saveBox], [status, close, ' ', turnOff]);

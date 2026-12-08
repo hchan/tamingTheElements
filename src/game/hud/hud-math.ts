@@ -8,6 +8,11 @@ import { BENCH_SPRITE, HUD_WIDTH, benchBar, sideOffset, type BarGeometry } from 
  * only draws what these return.
  */
 
+/** Near-black ink used for HUD grain, strokes and banner bands. */
+export const HUD_INK = 0x0a0806;
+/** Dim warm grey for HUD edge strokes. */
+export const HUD_EDGE_DIM = 0x6b6558;
+
 /** Classic portrait: the active monster beside its health bar (left of the player's, right of the enemy's). */
 export const PORTRAIT = 52;
 /** Below the fullscreen button in the top-right corner. */
@@ -56,7 +61,7 @@ export function barGrain(g: Pick<BarGeometry, 'y' | 'line'>, segs: readonly (rea
       const h = Math.imul(x, 2654435761) >>> 28;
       if (h > 5) continue;
       const dy = (h % 3) - 1;
-      out.push({ x, y: g.y + dy * (g.line / 3) - 1, color: h < 4 ? 0x0a0806 : 0xcfc4a8, alpha: h < 4 ? 0.35 : 0.14 });
+      out.push({ x, y: g.y + dy * (g.line / 3) - 1, color: h < 4 ? HUD_INK : 0xcfc4a8, alpha: h < 4 ? 0.35 : 0.14 });
     }
   }
   return out;

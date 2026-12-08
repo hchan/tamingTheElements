@@ -19,7 +19,7 @@ import {
 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, menuButton } from '../dom';
 import type { Screen } from './screen';
 
 export type Preset = 2 | 3 | 4 | 'complete';
@@ -132,13 +132,6 @@ async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV2 | n
   }
   const r = await store.save(save);
   status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
-}
-
-function menuButton(label: string, onClick: () => void): HTMLButtonElement {
-  const b = el('button', 'menuButton', label);
-  b.type = 'button';
-  b.addEventListener('click', onClick);
-  return b;
 }
 
 function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
