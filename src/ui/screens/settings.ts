@@ -229,6 +229,9 @@ function submitHandler(
       writeTouchLayout(touch);
       applyTouchLayout(touch);
       navigateHash('main');
+    }).catch(() => {
+      // A rejecting store (not a failed Result) must still tell the user the save did not happen.
+      if (isAlive()) status.textContent = 'Could not save settings.';
     });
   };
 }
@@ -288,17 +291,22 @@ export function settingsScreen(store: SaveStore = createSaveStore(() => Date.now
       container.append(page);
       offTab = installTabWrap(() => node);
       page.append(el('h1', 'heading', 'Settings'), el('p', undefined, 'Loading...'));
+      const showLoadError = (detail: string): void => {
+        const msg = el('div', 'settingsStatus', `Could not load your save. ${detail}`);
+        msg.setAttribute('role', 'alert');
+        const back = el('a', 'menuLink', 'Back');
+        back.href = '#main';
+        page.replaceChildren(el('h1', 'heading', 'Settings'), msg, back);
+      };
       void store.load().then((r) => {
         if (!alive) return;
         if (r.ok) {
           renderForm(page, r.value);
           return;
         }
-        const msg = el('div', 'settingsStatus', `Could not load your save. ${describeError(r.error)}`);
-        msg.setAttribute('role', 'alert');
-        const back = el('a', 'menuLink', 'Back');
-        back.href = '#main';
-        page.replaceChildren(el('h1', 'heading', 'Settings'), msg, back);
+        showLoadError(describeError(r.error));
+      }).catch(() => {
+        if (alive) showLoadError('');
       });
     },
     unmount() {
