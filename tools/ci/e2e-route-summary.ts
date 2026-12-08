@@ -1,3 +1,4 @@
+// Pure report helpers split out of e2e-route-remote.ts: fetch plan, server-trouble lines, run summary.
 import { existsSync, readFileSync, statfsSync } from 'node:fs';
 import { redact } from './redact';
 
