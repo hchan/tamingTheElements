@@ -10,6 +10,13 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** An `el` that is a polite live region (role=status). */
+export function statusEl<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string): HTMLElementTagNameMap[K] {
+  const node = el(tag, className);
+  node.setAttribute('role', 'status');
+  return node;
+}
+
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /** Create an SVG element with attributes and optional text (textContent, never innerHTML). */
