@@ -1,4 +1,5 @@
 import { seedSfc32 } from '@core/index';
+import { TAU } from './tau';
 
 /**
  * The Arcade arena floor as a tile index grid (WP-tile-floor, view only). Pure: (stage, match seed, size) in, indices out,
@@ -193,7 +194,7 @@ function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: n
   const blob = (x: number, y: number, rx: number, ry: number, rot: number, fill: string): void => {
     ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
     ctx.fill();
     if (rx >= 2 * u) outline(1.1 * u);
   };
@@ -239,7 +240,7 @@ function paintDecor(ctx: CanvasRenderingContext2D, row: number, k: number, x0: n
       ctx.strokeStyle = c;
       ctx.lineWidth = lw * u;
       ctx.beginPath();
-      ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, TAU);
       ctx.stroke();
     }
   };
