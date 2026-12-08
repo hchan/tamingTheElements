@@ -45,7 +45,7 @@ vi.mock('./download', () => ({
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
-import { keysHint } from './arcade-keys-hint';
+import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
 import { flush } from './flow-kit';
@@ -127,7 +127,7 @@ describe('arcade versus screen', () => {
     expect(h.launches[0]?.seed).toBe(1234);
     expect(h.created).toHaveLength(1);
     expect(host.querySelector('#battle #game')).not.toBeNull();
-    expect(host.querySelector('#arcadeKeysHint')).toBeNull();
+    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)).toBeNull();
     expect(lastOpts().cheats).toBe(false);
     expect(lastOpts().record).toBe(false);
     expect(lastOpts().replays.add).toBeTypeOf('function');
@@ -273,7 +273,7 @@ describe('arcade versus screen', () => {
     setSel('arcadeMode', 'local');
     submit();
     await flush();
-    expect(host.querySelector('#arcadeKeysHint')).not.toBeNull();
+    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)).not.toBeNull();
     lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
     expect(host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');
