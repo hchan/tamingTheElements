@@ -1,5 +1,5 @@
 // Shared harness for the RelayCore tests (core.test.ts, core-match.test.ts).
-import { encodePacket } from '../net/packet';
+import { batchFrame } from './conformance-helpers';
 import { encodeFrame, type Frame } from './codec';
 import { encodeText } from './text-codec';
 import { PROTOCOL_VERSION } from './constants';
@@ -41,16 +41,4 @@ export function harness() {
   return { clock, store, sender, events, core, ctx, send, hello, last, count, start };
 }
 
-export const batch = (seq: number, match: number): Frame => ({
-  t: 'batch',
-  seq,
-  match,
-  packet: encodePacket({
-    match,
-    flags: 0,
-    ack: 0,
-    firstTick: seq,
-    inputs: [seq & 0xff],
-    hashes: [],
-  }),
-});
+export const batch = batchFrame;
