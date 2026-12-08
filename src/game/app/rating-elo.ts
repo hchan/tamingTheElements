@@ -5,10 +5,10 @@
  */
 
 export const RATING_START = 1500;
-const RATING_K = 32;
+export const RATING_K = 32;
 export const RATING_FLOOR = 0;
 /** A new season pulls a rating this fraction (percent) of the way back to the start. */
-const SEASON_RESET_PERCENT = 50;
+export const SEASON_RESET_PERCENT = 50;
 
 export type MatchResult = 'win' | 'loss' | 'draw';
 
