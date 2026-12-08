@@ -76,7 +76,7 @@ describe('createInputDisplay', () => {
     d.update(1);
     const key = (): string | undefined => d.root.querySelector<HTMLElement>('#inputList1')?.dataset['key'];
     const before = key();
-    expect(before).toBeDefined();
+    expect(before).toEqual(expect.any(String));
     d.update(1);
     expect(key()).toBe(before);
     d.update(31);

@@ -281,8 +281,8 @@ describe('arcade versus screen', () => {
     await flush();
     const first = h.launches[0]?.pick as { level: string; partner?: string; partner2?: string };
     expect(first.level).toBe('hard');
-    expect(first.partner).toBeDefined();
-    expect(first.partner2).toBeDefined();
+    expect(first.partner).toEqual(expect.any(String));
+    expect(first.partner2).toEqual(expect.any(String));
     lastOpts().onResult(result());
     (host.querySelector('#arcadeRematch') as HTMLElement).click();
     await flush();
