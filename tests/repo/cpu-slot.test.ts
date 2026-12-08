@@ -87,6 +87,16 @@ describe('cpu-slot', () => {
     expect(slotCount({ TTE_CPU_SLOTS: 'x' })).toBe(2);
   });
 
+  it('adaptive 3rd slot only when load1 < 20 and env unset', () => {
+    expect(slotCount({}, 19.9)).toBe(3);
+    expect(slotCount({}, 20)).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '2' }, 5)).toBe(2);
+    expect(slotCount({ TTE_CPU_SLOTS: '1' }, 5)).toBe(1);
+    expect(slotCount({}, Number.NaN)).toBe(2);
+    expect(slotCount({}, -1)).toBe(2);
+    expect(slotCount({})).toBe(2);
+  });
+
   it('with slots=1 a second caller waits until the first releases', async () => {
     expect(await acquireSlot(wait(), 'a')).toBe('cpu-slot-1');
     let polls = 0;

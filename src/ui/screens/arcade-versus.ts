@@ -1,16 +1,14 @@
 import { type CharacterId } from '@core/index';
 import { CHARACTERS } from '@core/menu-index';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
-import { faceUrl } from './hero-panel';
-import { leadBackdrop, resultBackdrop } from './select-backdrop';
+import { leadBackdrop } from './select-backdrop';
 import { heroLife, raceLabel, rosterView } from './roster-view';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
-import '../styles/match-end.css';
-import '../styles/match-end-backdrop.css';
 
 // Moved to roster-view.ts (shared with the tour); callers keep importing them from here.
 export { heroLife, raceLabel };
+export { arcadeResultsView, type ResultsViewOptions } from './arcade-versus-results';
 
 /**
  * Battle keys for the two-player option, as (action word, keys) pairs for the cheat sheet (Player 1's are the defaults and can be
@@ -343,74 +341,5 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     o.onStart(Object.fromEntries(new FormData(form)) as unknown as PickValues);
   });
   page.append(form);
-  return page;
-}
-
-export interface ResultsViewOptions {
-  readonly heading: string;
-  readonly summary: string;
-  readonly onRematch: () => void;
-  readonly onChange: () => void;
-  /** The hero shown large (portrait and name): the winner, or the player's own hero on a loss or draw. */
-  readonly winner?: { readonly id: CharacterId; readonly name: string };
-  /** The other side's hero, shown smaller beside the first (equal size on a draw). */
-  readonly opponent?: { readonly id: CharacterId; readonly name: string };
-  /** Styles the result word; defaults to the neutral look. */
-  readonly tone?: 'win' | 'loss' | 'draw';
-  /** Local 2-player Versus: which player won (1 or 2); the ribbon names them and Player 2 gets a distinct icon and frame. */
-  readonly player?: 1 | 2;
-  /** Short stat chips such as `Rounds 2-0`. */
-  readonly stats?: readonly string[];
-  /** Present when a replay was recorded. */
-  readonly onDownload?: () => void;
-}
-
-export function arcadeResultsView(o: ResultsViewOptions): HTMLElement {
-  const page = el('div', 'menuPage matchEnd');
-  page.id = 'arcadeResults';
-  const hero = el('div', 'matchEndHero');
-  const card = (h: { readonly id: CharacterId; readonly name: string }, cls: string): HTMLElement => {
-    const c = el('div', `matchEndCard ${cls}`);
-    const face = el('span', 'heroFace matchEndFace');
-    face.setAttribute('aria-hidden', 'true');
-    face.style.backgroundImage = faceUrl(h.id);
-    c.append(face, el('p', 'matchEndName', h.name));
-    return c;
-  };
-  if (o.winner) hero.append(card(o.winner, 'matchEndMain'));
-  if (o.opponent) hero.append(card(o.opponent, o.tone === 'draw' ? 'matchEndMain' : 'matchEndSide'));
-  if (o.tone) page.dataset['tone'] = o.tone;
-  const stats = el('ul', 'matchEndStats');
-  stats.setAttribute('aria-label', 'Match stats');
-  for (const t of o.stats ?? []) stats.append(el('li', undefined, t));
-  if (o.tone === 'win' && o.player) page.dataset['player'] = String(o.player);
-  const ribbon =
-    o.tone === 'win' ? (o.player ? `P${String(o.player)} Winner` : 'Winner') : o.tone === 'loss' ? 'You lost' : o.tone === 'draw' ? 'No winner' : null;
-  if (ribbon !== null) {
-    const r = el('p', 'matchEndRibbon');
-    const icon = o.tone === 'win' ? (o.player === 2 ? '\u25C6' : '\u2605') : o.tone === 'draw' ? '\u2261' : '\u2716';
-    const i = el('span', 'matchEndIcon', icon);
-    i.setAttribute('aria-hidden', 'true');
-    r.append(i, ribbon);
-    page.append(r);
-  }
-  page.append(hero, el('h1', 'heading matchEndWord', o.heading), stats, el('p', 'matchEndSummary', o.summary));
-  const button = (id: string, label: string, onClick: () => void, cls = 'menuButton'): HTMLButtonElement => {
-    const b = el('button', cls, label);
-    b.type = 'button';
-    b.id = id;
-    b.addEventListener('click', onClick);
-    return b;
-  };
-  const actions = el('div', 'matchEndActions');
-  actions.setAttribute('role', 'group');
-  actions.setAttribute('aria-label', 'Match actions');
-  actions.append(button('arcadeRematch', 'Rematch', o.onRematch, 'menuButton matchEndCta'), button('arcadeChange', 'Change fighters', o.onChange));
-  if (o.onDownload) actions.append(button('downloadReplay', 'Download replay', o.onDownload));
-  const menu = el('a', 'menuButton', 'Main Menu');
-  menu.href = '#main';
-  actions.append(menu);
-  page.append(actions);
-  resultBackdrop(page, o.tone, o.winner?.id);
   return page;
 }

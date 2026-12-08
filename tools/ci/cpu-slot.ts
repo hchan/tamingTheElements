@@ -50,10 +50,13 @@ export function loadWaitMs(cmd: readonly string[], cwd: string, env: Env): numbe
   return loadWaitDefault(cmd, cwd, env) && isBuilderGate(cmd, cwd) ? CPU_BUILDER_LOAD_WAIT_MS : CPU_LOAD_WAIT_MS;
 }
 
-/** Slot count from TTE_CPU_SLOTS: unset -> 2, 0 -> 0 (passthrough), garbage -> 2. */
-export function slotCount(env: Env): number {
+/** Mac load1 below this allows one extra slot when TTE_CPU_SLOTS is not set. */
+export const CPU_ADAPTIVE_LOAD1 = 20;
+
+/** Slot count from TTE_CPU_SLOTS: unset -> 2 (3 when load1 < 20), 0 -> 0 (passthrough), garbage -> 2. An explicit env value always wins. */
+export function slotCount(env: Env, load1?: number): number {
   const raw = env['TTE_CPU_SLOTS'];
-  if (raw === undefined || raw === '') return 2;
+  if (raw === undefined || raw === '') return typeof load1 === 'number' && Number.isFinite(load1) && load1 >= 0 && load1 < CPU_ADAPTIVE_LOAD1 ? 3 : 2;
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 ? n : 2;
 }
@@ -256,7 +259,7 @@ async function withSlot(cmd: readonly string[], env: Env, root: string): Promise
   const capEnv = Number(env['TTE_CPU_LOAD_CAP']);
   const cap = Number.isFinite(capEnv) && env['TTE_CPU_LOAD_CAP'] ? capEnv : 1.5 * cpus().length;
   const name = await acquireSlot({
-    root, slots: slotCount(env), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
+    root, slots: slotCount(env, loadavg()[0]), cap, queue: env['TTE_CPU_SLOT_QUEUE'] === '1', priority: env['TTE_CPU_SLOT_PRIORITY'] === 'high' ? 'high' : undefined, load: () => loadavg()[0] ?? 0, now: Date.now,
     pollMs: Number(env['TTE_CPU_SLOT_POLL_MS'] ?? CPU_POLL_MS),
     timeoutMs: Number(env['TTE_CPU_SLOT_TIMEOUT_MS'] ?? CPU_WAIT_TIMEOUT_MS),
     skipLoadWait: !loadWaitDefault(cmd, process.cwd(), env),
