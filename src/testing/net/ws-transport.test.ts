@@ -13,7 +13,8 @@ import {
 } from '@core/index';
 import { CALM_RELAY, FakeRelay, type RelayConditions } from './fake-relay';
 import { botScripts, referenceHash } from './net-match';
-import { medianRtt } from '../../game/net/link-quality';
+import { TICK_MS } from '../../core/data/types';
+import { medianRtt, RTT_WINDOW } from '../../game/net/link-quality';
 import { NetsimTransport, type NetsimConfig } from '../../game/net/netsim';
 import { WebSocketTransport } from '../../game/net/ws/transport';
 import { encodeText } from '../../game/net/ws/text-codec';
@@ -30,7 +31,6 @@ const SETUP: MatchSetup = {
 };
 const LIMIT = 500;
 const SCRIPT = botScripts(SETUP, LIMIT + 200);
-const TICK_MS = 20;
 
 interface Run {
   readonly cond?: RelayConditions;
@@ -232,7 +232,7 @@ describe('WebSocketTransport unit behaviour', () => {
     expect(medianRtt(a.rtts)).toBe(30);
     for (let i = 0; i < 8; i++) a.ping();
     relay.advance();
-    expect(a.rtts.length).toBeLessThanOrEqual(5);
+    expect(a.rtts.length).toBeLessThanOrEqual(RTT_WINDOW);
     a.sendPause(0, 1);
     relay.advance();
     b.receive();
