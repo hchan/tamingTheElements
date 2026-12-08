@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { VOLUME_KEY } from '../platform/volume-setting';
+import { settle } from './audio-testkit';
 import { MAX_SAMPLE_VOICES, createSampler, fetchAsset, type SampleContext } from './sample-sfx';
 import { SFX_MUTE_KEY, createSfx } from './sfx';
 
@@ -62,7 +63,6 @@ describe('sampler', () => {
 });
 
 describe('playSfx with samples', () => {
-  const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
   function setup(store: Record<string, string> = {}, samplesFail = false) {
     const { ctx, started } = fakeCtx();
     const listeners = new Map<string, () => void>();
