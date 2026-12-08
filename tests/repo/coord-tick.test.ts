@@ -42,6 +42,18 @@ describe('coord:tick agent counts', () => {
   });
 });
 
+describe('coord:tick evidence-shadow line', () => {
+  it('shows the report summary with the row counts, after the diagnose line', () => {
+    const report = ['t abc1234 allow', '2 rows, 1 allow, 1 refuse, 0 unknown/unavailable; last at t'];
+    const lines = tick({ ...deps(), shadowReport: () => report });
+    expect(lines).toContain('evidence-shadow: 2 rows, 1 allow, 1 refuse, 0 unknown/unavailable; last at t');
+    expect(lines.findIndex((l) => l.startsWith('evidence-shadow:'))).toBe(lines.findIndex((l) => l.startsWith('nightly:diagnose')) + 1);
+  });
+  it('says no shadow rows yet for an empty report', () => {
+    expect(tick({ ...deps(), shadowReport: () => ['no shadow rows yet'] })).toContain('evidence-shadow: no shadow rows yet');
+  });
+});
+
 describe('coord:tick summary', () => {
   it('prints at most 5 lines naming each field when all green', () => {
     const lines = tick(deps());
