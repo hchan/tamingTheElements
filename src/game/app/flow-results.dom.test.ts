@@ -21,7 +21,7 @@ vi.mock('../platform/storage/idb-save-store', () => ({ requestPersistence: m.per
 vi.mock('./download', () => ({ downloadReplay: m.download }));
 vi.mock('../platform/record-setting', () => ({ getRecordSetting: () => false }));
 
-const { AppFlow, enemyAgent, toCoreSetup } = await import('./flow');
+const { AppFlow, enemyAgent, RETRY_SAVE_ID, toCoreSetup } = await import('./flow');
 const { rig, pendingRig } = createRigs(AppFlow);
 const started = (): Promise<void> => startedKit(m);
 const launchOf = (): ArenaLaunch => launchOfKit(m);
@@ -76,7 +76,7 @@ describe('results screen', () => {
     expect(page.textContent).toContain('Victory!');
     expect(page.textContent).toContain('XP');
     expect(page.querySelectorAll('a.menuLink').length).toBe(3);
-    expect(page.querySelector('#retrySave')).toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector('#downloadReplay')).toBeNull();
     s.unmount();
     expect(page.querySelector('.menuPage')).toBeNull();
@@ -94,9 +94,9 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.querySelector('[role=alert]')?.textContent).toContain('injected save failure');
-    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
     await flush();
-    expect(page.querySelector('#retrySave')).toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).toBeNull();
     expect(page.querySelector('[role=alert]')).toBeNull();
   });
 
@@ -118,9 +118,9 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
-    page.querySelector<HTMLButtonElement>('#retrySave')?.click();
+    page.querySelector<HTMLButtonElement>(`#${RETRY_SAVE_ID}`)?.click();
     await flush();
-    expect(page.querySelector('#retrySave')).not.toBeNull();
+    expect(page.querySelector(`#${RETRY_SAVE_ID}`)).not.toBeNull();
     expect(page.querySelector('[role=alert]')?.textContent).toContain('disk full');
   });
 
