@@ -3,6 +3,7 @@ import type { Command, RenderView } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W, coreDisplayWidth, crisp, phoneBoost, resolutionOf, viewHeight, viewWidth } from '../boot/viewport';
 import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
+import { HUD_FONT } from './hud-ctx';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
 import { mute } from '../fx/grim-fx';
@@ -345,7 +346,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.tipText ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, {
-        fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(16 * Math.min(1.8, phoneBoost(this.scene))))}px`, color: '#e8dfc8',
+        fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * Math.min(1.8, phoneBoost(this.scene))))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
     ).setDepth(103);
@@ -366,7 +367,7 @@ export class ActionBarView extends ActionBarSlotArt {
     }
     this.stunText ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(26 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#ffe08a', backgroundColor: '#3a0d0dee', padding: { x: 14, y: 5 } }),
     ).setDepth(104).setOrigin(0.5, 1);
     this.stunText.setVisible(true).setPosition(this.wx(LOGICAL_W / 2), this.wy(this.panelTop - 6)).setScale(this.box.scale);
     if (this.stunText.text !== line) this.stunText.setText(line);
@@ -380,7 +381,7 @@ export class ActionBarView extends ActionBarSlotArt {
     }
     this.hint ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#d8c89a', backgroundColor: '#0b0a09e0', padding: { x: 8, y: 3 } }),
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#d8c89a', backgroundColor: '#0b0a09e0', padding: { x: 8, y: 3 } }),
     ).setDepth(102);
     this.hint.setVisible(true).setPosition(this.wx(h.x), this.wy(h.y)).setScale(this.box.scale);
     if (this.hint.text !== h.text) this.hint.setText(h.text);
