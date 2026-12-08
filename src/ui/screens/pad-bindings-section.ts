@@ -13,7 +13,7 @@ import {
   type PadOverrides,
 } from '../../game/platform/input/pad-bindings';
 import { percentWords } from '../../game/platform/text';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
 import { bindingTable } from './binding-table';
 
 export interface PadSection {
@@ -138,8 +138,7 @@ export function padBindingsSection(): PadSection {
     undefined,
     'Choose an action, then press the new button on your gamepad. Escape cancels. A button used by another action is swapped with it.',
   );
-  const status = el('div', 'menuStatus');
-  status.setAttribute('role', 'status');
+  const status = statusEl('div', 'menuStatus');
   const { table, body } = buildTable();
 
   const save = (next: PadOverrides): void => {
