@@ -330,6 +330,12 @@ async function runRoutedCore(p: Parsed, env: Env, cwd: string, d: Deps, io: Io, 
   return code;
 }
 
+/** One-line warning when `git status --porcelain` shows tracked changes (untracked `??` and .scratch ignored); else undefined. */
+export function dirtyWorktreeNote(statusPorcelain: string): string | undefined {
+  const dirty = statusPorcelain.split('\n').some((l) => l.trim() !== '' && !l.startsWith('??') && !l.includes('.scratch/'));
+  return dirty ? 'worktree has uncommitted changes: the run tests a snapshot, not HEAD; commit first for proof' : undefined;
+}
+
 export async function main(argv: readonly string[], env: Env = process.env, cwd = process.cwd()): Promise<number> {
   try {
     const p = parseArgs(argv);
@@ -357,6 +363,8 @@ export async function main(argv: readonly string[], env: Env = process.env, cwd 
       }
     }
     if (p.attach !== undefined || p.cancel !== undefined || p.jobs || p.status) return await runPc(p, env, cwd, d, ctl.signal);
+    const dirty = dirtyWorktreeNote(spawnSync('git', ['status', '--porcelain'], { cwd, encoding: 'utf8' }).stdout ?? '');
+    if (dirty) process.stderr.write(`${dirty}\n`);
     const file = cacheFile(cwd);
     const flag = flagVerdict(flagFileFor(file), Date.now(), keyOf(alias as string));
     if (flag) {
