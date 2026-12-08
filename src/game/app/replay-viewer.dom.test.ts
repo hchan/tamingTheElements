@@ -36,7 +36,7 @@ vi.mock('@core/lazy-index', () => ({
   setupFromHeader: (hd: unknown) => ({ fromHeader: hd }),
 }));
 
-import { replayViewerScreen, type ViewerDeps } from './replay-viewer';
+import { REPLAY_PROMPT, REPLAY_STATUS_ID, replayViewerScreen, type ViewerDeps } from './replay-viewer';
 import { MAX_LINK_LENGTH, encodeShareText } from './replay-share';
 import { flush } from './flow-kit';
 
@@ -92,8 +92,8 @@ const status = (over: Partial<PlaybackStatus> = {}): PlaybackStatus => ({ tick: 
 describe('replay viewer screen', () => {
   it('mounts the bar with the file input and an idle status', () => {
     mount();
-    expect($('replayStatus').textContent).toBe('Choose a .replay.json file.');
-    expect($('replayStatus').getAttribute('role')).toBe('status');
+    expect($(REPLAY_STATUS_ID).textContent).toBe(REPLAY_PROMPT);
+    expect($(REPLAY_STATUS_ID).getAttribute('role')).toBe('status');
     expect($<HTMLInputElement>('replayFile').accept).toContain('.json');
     expect($<HTMLInputElement>('replayFile').getAttribute('aria-label')).toBe('Replay file');
     expect(host.querySelector('a[href="#main"]')).not.toBeNull();
@@ -127,29 +127,29 @@ describe('replay viewer screen', () => {
 
     pb?.onStatus(status());
     expect($('replayProgress').textContent).toBe('Playing 1x, tick 5 / 100 (0:00 / 0:02)');
-    expect($('replayStatus').textContent).toBe('Playing 1x');
-    expect($('replayStatus').dataset['state']).toBe('playing');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Playing 1x');
+    expect($(REPLAY_STATUS_ID).dataset['state']).toBe('playing');
     pb?.onStatus(status({ state: 'diverged', divergentTick: 50 }));
-    expect($('replayStatus').textContent).toBe('DIVERGED at tick 50');
-    expect($('replayStatus').dataset['state']).toBe('diverged');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('DIVERGED at tick 50');
+    expect($(REPLAY_STATUS_ID).dataset['state']).toBe('diverged');
   });
 
   it('reports a parse failure and an unexpected exception', async () => {
     mount();
     h.parse = () => ({ ok: false, message: 'Not a replay.' });
     await chooseFile('junk');
-    expect($('replayStatus').textContent).toBe('Not a replay.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Not a replay.');
     h.parse = () => {
       throw new Error('bad json');
     };
     await chooseFile('junk');
-    expect($('replayStatus').textContent).toBe('Invalid replay: bad json');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Invalid replay: bad json');
     h.parse = () => {
       // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
       throw 'oops';
     };
     await chooseFile('junk');
-    expect($('replayStatus').textContent).toBe('Invalid replay: oops');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Invalid replay: oops');
     expect(h.created).toHaveLength(0);
   });
 
@@ -177,11 +177,11 @@ describe('replay viewer screen', () => {
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { writes.push(t); return Promise.resolve(); } }, configurable: true });
     mount();
     $('replayCopyText').click();
-    expect($('replayStatus').textContent).toBe('Open a replay first.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Open a replay first.');
     await chooseFile(JSON.stringify(replayOf(SIM_VERSION, 77)));
     $('replayCopyText').click();
     await flush();
-    expect($('replayStatus').textContent).toBe('Replay text copied.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Replay text copied.');
     expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
 
     const paste = $<HTMLTextAreaElement>('replayPaste');
@@ -193,7 +193,7 @@ describe('replay viewer screen', () => {
 
     paste.value = 'nonsense';
     $('replayLoadText').click();
-    expect($('replayStatus').textContent).toBe('Not replay text.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Not replay text.');
     expect(h.created).toHaveLength(2);
   });
 
@@ -203,21 +203,21 @@ describe('replay viewer screen', () => {
     Object.defineProperty(input, 'files', { value: [], configurable: true });
     input.dispatchEvent(new Event('change'));
     await flush();
-    expect($('replayStatus').textContent).toBe('Choose a .replay.json file.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe(REPLAY_PROMPT);
   });
 
   it('shows the validation message when the replay is invalid', async () => {
     mount();
     h.validate = () => ({ ok: false, message: 'Header is damaged.' });
     await chooseFile(JSON.stringify(replayOf()));
-    expect($('replayStatus').textContent).toBe('Header is damaged.');
+    expect($(REPLAY_STATUS_ID).textContent).toBe('Header is damaged.');
     expect(h.created).toHaveLength(0);
   });
 
   it('refuses a replay from another sim version', async () => {
     mount();
     await chooseFile(JSON.stringify(replayOf(SIM_VERSION - 1)));
-    expect($('replayStatus').textContent).toBe(`Replay is for simVersion ${String(SIM_VERSION - 1)}; this build is ${String(SIM_VERSION)}.`);
+    expect($(REPLAY_STATUS_ID).textContent).toBe(`Replay is for simVersion ${String(SIM_VERSION - 1)}; this build is ${String(SIM_VERSION)}.`);
     expect(h.created).toHaveLength(0);
   });
 
@@ -284,12 +284,12 @@ describe('replay viewer screen', () => {
     it('Copy replay link copies a #replay?t= link with the encoded text', async () => {
       mount();
       $('replayCopyLink').click();
-      expect($('replayStatus').textContent).toBe('Open a replay first.');
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Open a replay first.');
       const json = JSON.stringify(replayOf(SIM_VERSION, 77));
       await chooseFile(json);
       $('replayCopyLink').click();
       await flush();
-      expect($('replayStatus').textContent).toBe('Replay link copied.');
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay link copied.');
       expect(writes[0]).toContain(`#replay?t=${encodeURIComponent(encodeShareText(json))}`);
     });
 
@@ -299,7 +299,7 @@ describe('replay viewer screen', () => {
       await chooseFile(JSON.stringify(big));
       $('replayCopyLink').click();
       await flush();
-      expect($('replayStatus').textContent).toBe('Replay too long for a link; replay text copied.');
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay too long for a link; replay text copied.');
       expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
       expect(writes[0]).not.toContain('#replay');
     });
@@ -307,7 +307,7 @@ describe('replay viewer screen', () => {
     it('a damaged link shows the damaged message and opens nothing', async () => {
       mount({ hash: () => `#replay?t=${encodeURIComponent('TTE-REPLAY1:!!!')}` });
       await flush();
-      expect($('replayStatus').textContent).toBe('Replay text is damaged.');
+      expect($(REPLAY_STATUS_ID).textContent).toBe('Replay text is damaged.');
       expect(h.created).toHaveLength(0);
     });
 
