@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { FakeLobbyRelay } from './fake-lobby-relay';
+import { FakeLobbyRelay, fakeWelcome } from './fake-lobby-relay';
+import { decodeLobby } from './lobby-codec';
 import {
   LOBBY_CAP_BIT, LOBBY_NAME_DETAIL, LOBBY_RATE_LIMITED, decodeLobbyRows, encodeLobbyList, encodeRoomLeave, encodeRoomJoin, encodeRoomOpen, lobbySupported, nameBytes, nameText,
 } from './lobby-protocol';
@@ -10,6 +11,11 @@ const list = (flags = 1): Uint8Array => encodeLobbyList(flags) as Uint8Array;
 const rows = (b: Uint8Array | undefined) => decodeLobbyRows(b as Uint8Array) ?? [];
 
 describe('fake lobby relay', () => {
+  it('fakeWelcome decodes as a WELCOME with the given ver and caps', () => {
+    expect(decodeLobby(fakeWelcome(2, 7))).toEqual({ t: 'welcome', ver: 7, sessionId: 1, caps: 2, resumed: false });
+    expect(decodeLobby(fakeWelcome(0, 3))).toMatchObject({ t: 'welcome', ver: 3, caps: 0 });
+  });
+
   it('advertises caps bit 1 only when the lobby is on', () => {
     expect(lobbySupported(new FakeLobbyRelay().caps)).toBe(true);
     expect(new FakeLobbyRelay().caps & LOBBY_CAP_BIT).toBe(2);

@@ -10,6 +10,14 @@ import {
 } from './lobby-protocol';
 import { decodeFrame, encodeFrame } from './wire';
 
+/**
+ * A raw WELCOME frame (type 0x02, 9 bytes) as `decodeLobby` reads it: `ver` at byte 1, session id (u32 big-endian, fixed 1) at bytes 2-5,
+ * resumed flag (0) at byte 6, `caps` at byte 7, one reserved byte. The caller passes PROTOCOL_VERSION as `ver`.
+ */
+export function fakeWelcome(caps: number, ver: number): Uint8Array {
+  return Uint8Array.of(0x02, ver, 0, 0, 0, 1, 0, caps, 0);
+}
+
 const FAKE_LOBBY_LIST_GAP_MS = 2000;
 export const FAKE_ROOM_CREATED_TYPE = 0x21;
 const FAKE_ROOM_TTL_SEC = 600;

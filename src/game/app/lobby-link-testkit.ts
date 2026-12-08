@@ -1,4 +1,4 @@
-import type { FakeLobbyConnection } from '../net/ws/fake-lobby-relay';
+import { fakeWelcome, type FakeLobbyConnection } from '../net/ws/fake-lobby-relay';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import type { LobbyLink } from './online-lobby';
 
@@ -15,4 +15,4 @@ export function relayLink(conn: FakeLobbyConnection): { link: LobbyLink; deliver
 }
 
 /** The relay's welcome frame advertising `caps`. */
-export const welcomeFrame = (caps: number): Uint8Array => Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, caps, 0);
+export const welcomeFrame = (caps: number): Uint8Array => fakeWelcome(caps, PROTOCOL_VERSION);
