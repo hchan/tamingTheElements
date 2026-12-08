@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { ARCADE_RANDOM_ID, ARCADE_START_ID, arcadeResultsView } from './arcade-versus';
 import { mount } from './arcade-versus-kit';
-import { ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID, MATCH_END_RIBBON_CLASS } from './arcade-versus-results';
+import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID, MATCH_END_RIBBON_CLASS } from './arcade-versus-results';
 import type { CharacterId } from '@core/index';
 
 // resultBackdrop fetches the splash index; never touch the network (it printed ECONNREFUSED ::1:3000)
@@ -29,7 +29,7 @@ describe('arcadeResultsView (DOM)', () => {
     document.body.append(page);
     expect(page.querySelector('h1')?.textContent).toBe('You win');
     expect(page.querySelector('p')?.textContent).toBe('Won in 30s');
-    document.getElementById('arcadeRematch')?.click();
+    document.getElementById(ARCADE_REMATCH_ID)?.click();
     document.getElementById(ARCADE_CHANGE_ID)?.click();
     expect(calls).toEqual(['r', 'c']);
     expect(document.getElementById(DOWNLOAD_REPLAY_ID)).toBeNull();
@@ -58,7 +58,7 @@ describe('arcadeResultsView (DOM)', () => {
     expect(page.querySelector('.matchEndName')?.textContent).toBe('Sindarosa');
     expect(page.querySelector('.matchEndFace')).not.toBeNull();
     expect(page.querySelector('.matchEndStats')?.textContent).toBe('Rounds 2-0');
-    expect(page.querySelector('#arcadeRematch')?.className).toContain('matchEndCta');
+    expect(page.querySelector(`#${ARCADE_REMATCH_ID}`)?.className).toContain('matchEndCta');
   });
 
   it('shows both heroes: the opponent smaller after the main hero, equal on a draw', () => {
