@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CHAT_LOG_CAP, CHAT_MAX_BYTES, createChatView, type ChatView } from './online-chat-view';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const q = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T; // eslint-disable-line @typescript-eslint/no-unnecessary-type-parameters
 let view: ChatView | undefined;
 const make = (): ChatView => {

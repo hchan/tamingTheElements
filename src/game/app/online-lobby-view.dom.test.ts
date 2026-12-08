@@ -4,8 +4,8 @@ import { nameBytes } from '../net/ws/lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
 import { createLobbyView, LOBBY_ELEMENTS, LOBBY_LONG_ROWS, lobbyElementName, pingWord } from './online-lobby-view';
+import { FORBIDDEN_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture)\b/i;
 
 const live = (over: Partial<LobbyState> = {}): LobbyState => ({ ...initialLobbyState(), connected: true, supported: true, ...over });
 const row = (code: string, element: number, pingHint: number, name = 'Ann') => ({ code, element, pingHint, ageSec: 0, name: nameBytes(name) });

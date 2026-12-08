@@ -6,8 +6,8 @@ import { nameBytes } from '../net/ws/lobby-protocol';
 import { encodeRoomOpen } from '../net/ws/lobby-protocol';
 import { PROTOCOL_VERSION } from '../net/ws/online-client';
 import { mountLobby, LOBBY_TICK_MS, type LobbyLink, type MountedLobby } from './online-lobby';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const welcome = (caps: number): Uint8Array => Uint8Array.of(0x02, PROTOCOL_VERSION, 0, 0, 0, 1, 0, caps, 0);
 
 interface Rig { relay: FakeLobbyRelay; conn: FakeLobbyConnection; clock: { t: number }; lobby: MountedLobby; root: HTMLElement; tick: () => void; matches: number[] }

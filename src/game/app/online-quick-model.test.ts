@@ -6,8 +6,8 @@ import {
   CONNECTION_LOST_TEXT, netStatusText, RECONNECTING_PREFIX, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, REST_KEY, resetRestMemory, restStore, rejectText, UPDATE_TEXT,
   WAITING_PICK_TEXT, waitText, GATEWAY_NOTICE_TEXT, type QuickState,
 } from './online-quick-model';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const STATES: readonly QuickState[] = ['idle', 'connecting', 'queued', 'matched', 'waiting-pick', 'checking', 'playing', 'ended', 'resting', 'update', 'busy', 'failed', 'unavailable'];
 
 const match = (o: Partial<{ slot: number; inputDelay: number; batchEvery: number; simVersion: number }> = {}) => ({
