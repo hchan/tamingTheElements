@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byId, el, markMoreBelow } from './dom';
+import { byId, el, ensureCss, markMoreBelow } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -81,5 +81,21 @@ describe('markMoreBelow', () => {
     b.remove();
     cbs[0]?.();
     expect(disconnect).toHaveBeenCalled();
+  });
+});
+
+describe('ensureCss', () => {
+  it('adds one stylesheet link per id and points at assets/css/<file>', () => {
+    // happy-dom cannot load stylesheets; treat the disabled load as a success so it stays quiet.
+    (
+      window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }
+    ).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+    ensureCss('ensureCssTest', 'x.css');
+    ensureCss('ensureCssTest', 'x.css');
+    const links = document.head.querySelectorAll<HTMLLinkElement>('#ensureCssTest');
+    expect(links).toHaveLength(1);
+    expect(links[0]?.rel).toBe('stylesheet');
+    expect(links[0]?.getAttribute('href')).toMatch(/assets\/css\/x\.css$/);
+    links[0]?.remove();
   });
 });
