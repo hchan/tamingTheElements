@@ -90,7 +90,7 @@ describe('first-run card font (qa-r119 N1)', () => {
 describe('firstRunPickArgs', () => {
   it("passes the controlled hero's action-bar names so the card never says Attack / Second attack", () => {
     const a = firstRunPickArgs('lavax');
-    expect(a.names).toBeDefined();
+    expect(a.names).toHaveLength(2);
     const text = firstRunLines(DEFAULT_BINDINGS, false, undefined, false, a.names).join(' ');
     expect(text).not.toContain('Second attack');
     expect(text).toContain(`${a.names?.[1] ?? ''} with`);
