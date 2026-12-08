@@ -9,6 +9,12 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
 export const PAUSE_OVERLAY_ID = 'pauseOverlay';
 export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
 
+/** True while the pause backdrop is mounted and shown (other Escape handlers stand down so Escape only resumes). */
+export function isPauseDialogOpen(): boolean {
+  const backdrop = document.getElementById(PAUSE_OVERLAY_ID);
+  return backdrop !== null && !backdrop.hidden;
+}
+
 const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The pause hint: the keyboard line. */

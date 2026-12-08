@@ -2,6 +2,7 @@ import type { CharacterId } from '@core/index';
 import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { leaveOnEscape, ringBox, tutorialOverlay, type TutorialOverlay } from '@ui/screens/tutorial-overlay';
+import { isPauseDialogOpen } from '../a11y/pause-dialog';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -207,7 +208,7 @@ export function mountTutorial(container: HTMLElement): void {
       });
   };
 
-  const offEscape = leaveOnEscape(document, leave);
+  const offEscape = leaveOnEscape(document, leave, isPauseDialogOpen);
   window.addEventListener(SIM_EVENT, onSim);
   timer = window.setInterval(place, RING_POLL_MS);
   startBattle();
