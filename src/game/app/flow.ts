@@ -39,6 +39,9 @@ import { replayViewerScreen } from './replay-viewer';
 import { enemyAgent, toCoreSetup, toOutcome } from './flow-helpers';
 export { slugOf, toCoreSetup, toOutcome, enemyAgent } from './flow-helpers';
 
+/** DOM id of the "Retry saving" button on the results screen. */
+export const RETRY_SAVE_ID = 'retrySave';
+
 export interface FlowDeps {
   readonly store: SaveStore;
   readonly flags: UiFlags;
@@ -387,7 +390,7 @@ export class AppFlow {
       warn.setAttribute('role', 'alert');
       const retry = el('button', 'menuButton', 'Retry saving');
       retry.type = 'button';
-      retry.id = 'retrySave';
+      retry.id = RETRY_SAVE_ID;
       retry.addEventListener('click', () => {
         void this.persist(unsaved).then((ok) => {
           if (ok) {
