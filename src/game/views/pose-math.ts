@@ -117,7 +117,7 @@ export function applyPose(p: Pose, kind: number, ageMs: number, dir: number, pow
   if (kind === PoseKind.none || dur <= 0 || ageMs >= dur) return;
   const t = ageMs / dur;
   if (kind === PoseKind.tagIn) {
-    p.alpha *= tagInAlpha(Math.min(1, Math.max(0, fadeAgeMs / dur)));
+    p.alpha *= tagInAlpha(clamp01(fadeAgeMs / dur));
     if (!reduced) {
       p.ox += -dir * tagEntrySlide(t) * Math.max(1, power); // power: slide scale from tagEntryPower
       if (dir === 0) p.oy -= tagEntryDrop(t); // dir 0: no room at a wall, drop in from above
