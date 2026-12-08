@@ -127,7 +127,7 @@
   },
   "battle-failures.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 9
   },
@@ -415,7 +415,7 @@
   },
   "pseudo3d-rope.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 13
   },
@@ -475,7 +475,7 @@
   },
   "signature-fx.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 2
   },
@@ -493,7 +493,7 @@
   },
   "smooth-movement.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
@@ -523,7 +523,7 @@
   },
   "storage-guards.spec.ts": {
     "poll": 0,
-    "waitForFunction": 1,
+    "waitForFunction": 0,
     "waitForTimeout": 0,
     "expects": 6
   },
