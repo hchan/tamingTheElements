@@ -1,6 +1,7 @@
 import type { Element } from '@core/index';
 import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
 
@@ -72,7 +73,7 @@ export function dashes(from: number, to: number, [on, off]: readonly [number, nu
 
 /** The red-life span [health end, rest-cap end] on bar `b`, as `barFill` places its two strokes (lower x first; on a mirrored bar the span lies left of the anchor, so it is [rest-cap end, health end]). */
 export function redSpan(b: Bar, h: TagHero): [number, number] {
-  const at = (v: number): number => Math.ceil((b.maxX - b.minX) * (h.maxHp > 0 ? Math.min(1, Math.max(0, v / h.maxHp)) : 0) + b.minX);
+  const at = (v: number): number => Math.ceil((b.maxX - b.minX) * (h.maxHp > 0 ? clamp01(v / h.maxHp) : 0) + b.minX);
   if (b.mirror) return [b.maxX - (at(h.restCap) - b.minX), b.maxX - (at(h.hp) - b.minX)];
   return [at(h.hp), at(h.restCap)];
 }
@@ -154,11 +155,11 @@ export const callFit = (width: number, scale: number, ko: boolean): number => (k
 
 /** The call's scale (scales in from 1.6x, a KO entrance from 1.25x, unless reduced) and alpha (fades out at the end) at view-tick age `t`. */
 export function callPose(t: number, reduced: boolean, ko = false): { readonly scale: number; readonly alpha: number } {
-  const k = Math.max(0, Math.min(1, t / CALL_IN_TICKS));
+  const k = clamp01(t / CALL_IN_TICKS);
   const from = ko ? CALL_KO_IN_SCALE : CALL_IN_SCALE;
   return {
     scale: reduced ? 1 : from - (from - 1) * k * (2 - k),
-    alpha: Math.max(0, Math.min(1, (CALL_TICKS - t) / CALL_OUT_TICKS)),
+    alpha: clamp01((CALL_TICKS - t) / CALL_OUT_TICKS),
   };
 }
 
@@ -168,7 +169,7 @@ export function callPose(t: number, reduced: boolean, ko = false): { readonly sc
  * close in from the team's side (`slide` px from the centre, 0 once arrived; none with reduced motion).
  */
 export function flashPose(t: number, h: number, reduced: boolean): { readonly core: number; readonly ring: number; readonly alpha: number; readonly slide: number } {
-  const p = Math.min(1, Math.max(0, t / FLASH_TICKS));
+  const p = clamp01(t / FLASH_TICKS);
   const ease = 1 - (1 - p) * (1 - p);
   return {
     core: Math.max(0, 1 - t / 6) * 0.7,
