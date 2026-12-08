@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { redBlock } from './gate-red';
 import { writeStamp } from './gate-git';
 import { buildGateSummary } from './gate-pure';
-import { writeGateResult } from './gate-result';
+import { redDetailFromReport, writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
 import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
@@ -198,7 +198,7 @@ if (process.argv[1]?.endsWith('gate-fast.ts')) {
       mkdirSync(resolve(process.cwd(), '.scratch'), { recursive: true });
       writeFileSync(resolve(process.cwd(), GATE_FAST_LOG), gateFastLogText(captured, c));
     } catch { /* evidence only */ }
-    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
+    if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs, c !== 0 ? redDetailFromReport(captured) : undefined);
     process.exit(c);
   });
 }

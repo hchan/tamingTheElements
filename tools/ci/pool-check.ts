@@ -503,7 +503,7 @@ function main(seams: PoolCheckSeams = {}): number {
     const claims = readClaims(lockRootFor(common), Date.now());
     const topEarly = resolve(git(['rev-parse', '--show-toplevel']).trim());
     const readTopEarly = (rel: string): string | undefined => (existsSync(join(topEarly, rel)) ? readFileSync(join(topEarly, rel), 'utf8') : undefined);
-    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git);
+    const queuedEarly = queuedDoneChecker(git(['branch', '--show-current']).trim(), git, undefined, true); // launch pick: UNKNOWN refuses
     const mainFiles = new Set(git(['ls-tree', '-r', '--name-only', 'main', 'ideas/']).split('\n')); // one call; exists/read below hit git only for a listed file
     const existsMain = (rel: string): boolean => mainFiles.has(rel);
     const readMain = (rel: string): string | undefined => (mainFiles.has(rel) ? readOnMain(rel) : undefined);
@@ -602,7 +602,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git)); // plain form too: it vets briefs, so it must match --claim's exit 10
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git, undefined, true)); // plain form too: it vets briefs, so it must match --claim's exit 10
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];

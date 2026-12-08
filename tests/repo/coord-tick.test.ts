@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { agentBranchLines, type AgentBranch } from '../../tools/ci/coord-tick-branches';
-import { countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
+import { agentCountsLine, countMerges, mergesLine, redLine, STARVED_EXIT, STEPS, starvedLine, tick, type Runner } from '../../tools/ci/coord-tick';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
 const read = (p: string): string => readFileSync(join(ROOT, p), 'utf8');
@@ -28,6 +28,18 @@ const deps = (over?: Record<string, [number, string]>) => ({
   run: runner(over),
   load1: () => 4.2,
   mergesSinceLastTick: () => 2,
+});
+
+describe('coord:tick agent counts', () => {
+  it('counts distinct builder slugs and scout slugs from the live claims', () => {
+    const claims = JSON.stringify([{ slug: 'a' }, { slug: 'a' }, { slug: 'b' }, { slug: 'scout-x' }]);
+    expect(agentCountsLine(claims)).toBe('agents (live claims): 2 builders, 1 scouts');
+  });
+  it('says unknown, not 0, for unreadable output, and tick prints the line right after load1', () => {
+    expect(agentCountsLine('boom')).toContain('unknown');
+    const lines = tick({ ...deps(), liveClaims: () => '[{"slug":"a"}]' });
+    expect(lines[1]).toBe('agents (live claims): 1 builders, 0 scouts');
+  });
 });
 
 describe('coord:tick summary', () => {

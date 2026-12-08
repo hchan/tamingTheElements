@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Bottom-hint contrast shots (ideas/brainstorm/arena-tutorial-hint-text-contrast.md): the first-fight card (#firstRunHint) and the Snag
+// Bottom-hint contrast shots (ideas/done/arena-tutorial-hint-text-contrast.md): the first-fight card (#firstRunHint) and the Snag
 // line above the bar, on the warm fire and earth stages (stage swapped by the hero's own weather, as arcade-floor-contrast-shots.spec.ts).
 // Full-page shots go to .scratch/hint-contrast/ (or $SHOT_DIR). Long gate (visual, no @smoke).
 const WEATHER = 1 << 14;
