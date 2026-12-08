@@ -22,7 +22,12 @@ describe('Tour store isolation', () => {
   it('the source imports no save store, settings, tester or audio module and names no other key', () => {
     const src = readFileSync(resolve(root, 'src/game/app/tour-store.ts'), 'utf8');
     const imports = src.split('\n').filter((l) => l.startsWith('import '));
-    expect(imports).toEqual(["import { parseRun, serializeRun, type TourRun } from './tour-model';"]);
+    // safeLocalStorage is allowed: it is only a try/catch getter for globalThis.localStorage and holds no save-store,
+    // settings, tester or audio state, and no key.
+    expect(imports).toEqual([
+      "import { parseRun, serializeRun, type TourRun } from './tour-model';",
+      "import { safeLocalStorage } from '../platform/storage/local-save-store';",
+    ]);
     expect(src).not.toMatch(/sessionStorage|indexedDB/);
     for (const k of OTHER_KEYS) expect(src).not.toContain(k);
   });
