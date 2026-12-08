@@ -5,7 +5,25 @@ import type { Announcement } from '../a11y/announcer';
 import { Emitter } from '../fx/terrain-view-testkit';
 import { CALL_TICKS, FLASH_TICKS, pillFrame } from './tag-fx';
 import { PILL_BAR_H, tagPill } from './slim-hud';
-import { mountTagView, tagState } from './tag-view';
+import { mountTagView, tagScale, tagState } from './tag-view';
+
+describe('tagScale', () => {
+  it('is 1 at and above the reference width, and for width 0', () => {
+    expect(tagScale(1280).boost).toBe(1);
+    expect(tagScale(900).boost).toBe(1);
+    expect(tagScale(0).boost).toBe(1);
+  });
+  it('clamps to 1.3 on narrow displays', () => {
+    expect(tagScale(600).boost).toBe(1.3);
+  });
+  it('row height is the rounded line height plus 5', () => {
+    for (const w of [0, 600, 900, 1280]) {
+      const { boost, rowH } = tagScale(w);
+      expect(rowH).toBe(Math.round(16 * boost) + 5);
+    }
+    expect(tagScale(900).rowH).toBe(21);
+  });
+});
 
 interface Fake {
   kind: string;
