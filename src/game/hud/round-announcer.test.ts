@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ROUND_INTRO_TICKS, RoundPhase, SimEventKind, type SimEvent } from '@core/index';
+import { ROUND_INTRO_TICKS, RoundPhase, SimEventKind, TICK_MS as CORE_TICK_MS, type SimEvent } from '@core/index';
 import { announcementsFor, type Announcement } from '../a11y/announcer';
 import {
   BANNER_IN_MS, FIGHT_BANNER_TICKS, FIGHT_CUT_TICKS, HOLD, PIP_INNER, PIP_STEP, ROUND_EVENT_KINDS, RoundAnnouncer, TICK_MS, TIMER_X, bannerScale, pipPairCentre, PIP_R, pips,
@@ -235,5 +235,9 @@ describe('pip size and captions', () => {
     expect(pipPairCentre(0) + pipPairCentre(1)).toBe(2 * TIMER_X);
     const left = pips([0, 0]).filter((p) => p.team === 0).map((p) => p.x);
     expect(pipPairCentre(0)).toBe((Math.min(...left) + Math.max(...left)) / 2);
+  });
+
+  it('re-exports TICK_MS from core', () => {
+    expect(TICK_MS).toBe(CORE_TICK_MS);
   });
 });

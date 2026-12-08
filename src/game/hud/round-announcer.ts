@@ -1,4 +1,4 @@
-import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
+import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, TICK_MS, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 
 /**
@@ -21,7 +21,7 @@ export const FIGHT_BANNER_TICKS = 30;
 /** A first hit during FIGHT! shortens it to end this many ticks later (0.12 s, the banner's fade-out), so it never sits over the action. */
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
-export const TICK_MS = 20;
+export { TICK_MS };
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
 const BANNER_IN_SCALE = 1;
