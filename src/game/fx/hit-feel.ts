@@ -1,4 +1,5 @@
 import type { Element } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /** Pure view-only hit-feel rules (element spark shapes, KO punch-in). No Phaser, no sim state. */
 
@@ -94,7 +95,7 @@ export const SUPER_GOLD_SPARKS = 12;
 /** Share of the victim's max life a hit took, 0..1 (SUPER_FRACTION_FALLBACK without a usable max). */
 export function lifeFraction(amount: number, maxLife: number | undefined): number {
   if (maxLife === undefined || !Number.isFinite(maxLife) || maxLife <= 0 || !Number.isFinite(amount)) return SUPER_FRACTION_FALLBACK;
-  return Math.min(1, Math.max(0, amount / maxLife));
+  return clamp01(amount / maxLife);
 }
 
 /** Font size in logical px of the super number: 44 up to 92 as the hit takes 0 to 30+ percent of the victim's life. */
@@ -172,7 +173,7 @@ const STREAK_REACH = [58, 78, 104, 136] as const;
 export function streakFrame(ageMs: number, strength: number, unit: number): StreakFrame | null {
   if (!Number.isFinite(ageMs) || ageMs < 0 || ageMs >= STREAK_MS) return null;
   const s = Math.min(3, Math.max(0, Math.floor(Number.isFinite(strength) ? strength : 0)));
-  const reach = (STREAK_REACH[s] ?? 34) * (0.7 + 0.3 * Math.min(1, Math.max(0, unit)));
+  const reach = (STREAK_REACH[s] ?? 34) * (0.7 + 0.3 * clamp01(unit));
   const t = ageMs / STREAK_MS;
   const head = 1 - (1 - Math.min(1, t * 2.2)) ** 3;
   const tail = t * t;
@@ -249,7 +250,7 @@ export function coreFrame(ageMs: number, strength: number): CoreFrame | null {
 
 /** Mixes `color` towards white by `k` 0..1 (the core's pale tint of the element colour). */
 export function tintTowardsWhite(color: number, k: number): number {
-  const m = (c: number): number => Math.round(c + (255 - c) * Math.min(1, Math.max(0, k)));
+  const m = (c: number): number => Math.round(c + (255 - c) * clamp01(k));
   return (m((color >> 16) & 255) << 16) | (m((color >> 8) & 255) << 8) | m(color & 255);
 }
 
