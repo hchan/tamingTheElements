@@ -34,7 +34,7 @@ function svgEl(tag: string, attrs: Readonly<Record<string, string>>, text?: stri
 }
 
 /** The damage wheel: four element discs, an arrow from each element to the one it beats, the multiplier on the arrow. */
-export function wheelSvg(): SVGSVGElement {
+function wheelSvg(): SVGSVGElement {
   const svg = svgEl('svg', { viewBox: '0 0 400 400', class: 'guideWheel', role: 'img', 'aria-label': 'Element damage wheel' }) as SVGSVGElement;
   svg.append(svgEl('defs', {}));
   const defs = svg.firstChild as SVGElement;
