@@ -7,13 +7,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
 import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
-import { scratchRoot } from './helpers/scratch-root';
+import { scratchDir, scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 // Stub the unfinished-builders probe: the real one runs `git worktree list` + `status` in every linked worktree of the enclosing repo (tmp dirs live under .scratch), which takes minutes with ~190 worktrees.
 const show = (common: string, nowMs?: number, ledgerPath?: string): string => showCoord(common, nowMs, ledgerPath, () => '(none)');
-const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-coord-')); dirs.push(d); return d; };
+const tmp = (): string => { const d = scratchDir('tte-coord-'); dirs.push(d); return d; };
 
 const q: QueueRow[] = [
   { done: false, branch: 'wt-a', id: 'S16', risk: 'normal', wt: '/w/a', head: 'abc123', gate: 'fast', added: '2026-11-27T10:00:00Z' },
@@ -96,7 +96,7 @@ describe('coord:show nightly line', () => {
 });
 
 describe('coord:show nightly line after a push', () => {
-  const wt = (): string => mkdtempSync(join(process.cwd(), '.scratch/stale-push-alarm-'));
+  const wt = (): string => scratchDir('stale-push-alarm-');
   it('says pushed since (status stale) when origin/main descends from the status sha', () => {
     const repo = wt();
     try {
