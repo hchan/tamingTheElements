@@ -1,5 +1,5 @@
 import { LOGICAL_WIDTH } from '../boot/viewport';
-import { elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
+import { clampFraction, elementCue, healthCue, lifeReadout, type HudCharacter } from './bars';
 
 /**
  * The slim Arcade top bar (Street Fighter / MvC style): a big life bar per side with the hero portrait at its outer end, a name
@@ -132,7 +132,7 @@ const lerpRgb = (a: number, b: number, k: number): number => {
  * by a quarter. `pulse` (0..1) lifts a critical bar toward a bright red, the low-health flash. Pure.
  */
 export function lifeFill(elementColor: number, fractionValue: number, pulse = 0): number {
-  const p = Number.isNaN(fractionValue) ? 1 : Math.min(1, Math.max(0, fractionValue));
+  const p = clampFraction(fractionValue);
   if (p <= LOW_FLASH_AT) return lerpRgb(EMBER, 0xe0402e, pulse);
   if (p >= 0.5) return elementColor;
   return lerpRgb(EMBER, WOUND, (p - LOW_FLASH_AT) / (0.5 - LOW_FLASH_AT));
