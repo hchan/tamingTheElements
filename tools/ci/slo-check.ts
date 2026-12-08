@@ -73,7 +73,10 @@ export const loadTable = (): SloTable => JSON.parse(readFileSync(join(TOOLS_DIR,
 
 function diagnoseExit(repo: string, argv: readonly string[]): number {
   const i = argv.indexOf('--diagnose-exit');
-  if (i >= 0) return Number(argv[i + 1]);
+  if (i >= 0) {
+    const v = argv[i + 1] ?? '';
+    return /^\d{1,3}$/.test(v) && Number(v) <= 255 ? Number(v) : 22; // missing or not a whole 0..255: unknown (22), never ok
+  }
   const bin = join(repo, 'node_modules', '.bin', 'tsx');
   if (!existsSync(bin)) return 22; // tsx missing: the probe cannot run, unknown (22), never ok
   const r = spawnSync(bin, [join(TOOLS_DIR, 'nightly-diagnose.ts')], { cwd: repo, stdio: 'ignore', timeout: 60_000 });
