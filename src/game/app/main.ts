@@ -1,5 +1,5 @@
 import { SIM_VERSION } from '@core/menu-index';
-import { navigateHash } from '@ui/dom';
+import { el, navigateHash } from '@ui/dom';
 import { startRouter } from '@ui/router';
 import '@ui/styles/main.css';
 import '@ui/styles/menu-motion.css';
@@ -38,7 +38,7 @@ async function enterPlay(app: HTMLElement): Promise<void> {
   }
   applyUiScale(loadSave().displaySettings);
   app.replaceChildren();
-  const game = document.createElement('div');
+  const game = el('div');
   game.id = 'game';
   app.append(game);
   // Phaser is loaded lazily so it stays in its own chunk and out of the menu path.
@@ -96,7 +96,7 @@ if (root) {
   if (flags.play || flags.arenaDemo || flags.cinematicDemo || flags.forceNoWebgl) {
     void enterPlay(root);
   } else {
-    const menu = document.createElement('main');
+    const menu = el('main');
     menu.id = 'menu';
     menu.dataset.simVersion = String(SIM_VERSION);
     root.replaceChildren(menu);
