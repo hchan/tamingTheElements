@@ -255,7 +255,7 @@ export interface LiveRegion {
 
 /** Visually hidden polite and assertive regions. Text is re-inserted so an identical line is read again. */
 /** How long an assertive line stays in its region before it is cleared (ms), so "Fight!" does not sit there for the whole match. */
-export const ASSERTIVE_CLEAR_MS = 4000;
+const ASSERTIVE_CLEAR_MS = 4000;
 
 export function createLiveRegion(
   doc: Document = document,

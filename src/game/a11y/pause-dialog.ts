@@ -45,10 +45,10 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
-export const GIVE_UP_LABEL = 'Give up';
-export const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+const GIVE_UP_LABEL = 'Give up';
+const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
 
-export const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
+const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
 function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
