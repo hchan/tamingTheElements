@@ -116,6 +116,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (notice) page.append(noticeBox(notice));
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'clickable', view.advanceLabel);
+          btn.type = 'button';
           btn.addEventListener('click', () => {
             btn.disabled = true;
             const next = advancedSave(save);
