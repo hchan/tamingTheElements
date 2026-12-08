@@ -2,7 +2,7 @@ import type { Element } from '@core/index';
 import { NOISE, WAVES, whiteNoise } from './white-noise';
 
 /**
- * The elemental sound vocabulary (ideas/brainstorm/audio-and-music.md): every element has its own short synthesised
+ * The elemental sound vocabulary (ideas/done/audio-and-music.md): every element has its own short synthesised
  * voice for each `SfxKind`, played by oscillators and band-passed noise (no audio files, zero asset weight). This is the
  * lazy `element-sfx` chunk behind `sfx.ts`; it imports only types plus the tiny shared `white-noise` module, so it needs no preload list. View-only: the sim never
  * reads it, so `Math.random` for the noise buffer is fine.

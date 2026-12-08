@@ -57,7 +57,7 @@ export const DEFAULT_BINDINGS: Bindings = {
   // Arcade only (FUN-DESIGN 2.24): the elemental ability. V next to Z X C; Minus after Digit0, as the digit row is full.
   // Shares the sim's command bit 10 with the fourth swap, which Arcade (three heroes at most) never has.
   elemental: ['KeyV', 'Minus'],
-  // Arcade only (ideas/brainstorm/elemental-cleanse.md): the common Cleanse, clearing your own bad statuses. Equal, next to Minus.
+  // Arcade only (ideas/done/elemental-cleanse.md): the common Cleanse, clearing your own bad statuses. Equal, next to Minus.
   // Shares the sim's command bit 9 with the third swap, which Arcade (three heroes at most) never has.
   cleanse: ['Equal'],
   // Arcade only (ideas/done/run-away-run-towards.md): Run Away (ranged) / Run Towards (melee). Backquote; Tab also runs in a live match (keyboard-agent `tabRun`, not a binding: Tab stays reserved).

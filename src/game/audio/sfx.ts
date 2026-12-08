@@ -6,7 +6,7 @@ import type { SampleContext, Sampler } from './sample-sfx';
 
 /**
  * `playSfx(kind, element)`: the one call UI clicks, sim-event views and future abilities (a Cleanse, see
- * ideas/brainstorm/elemental-cleanse.md) use for the elemental sound vocabulary. This file is tiny and eager; the
+ * ideas/done/elemental-cleanse.md) use for the elemental sound vocabulary. This file is tiny and eager; the
  * synth is the lazy `element-sfx` chunk, fetched on the first gesture. Nothing is created before a user gesture
  * (autoplay policy): until then `playSfx` is a silent no-op, and the first pointer, key or touch creates and resumes
  * the AudioContext and loads the synth (that gesture's own cue is skipped). Honours the saved mute flag and the

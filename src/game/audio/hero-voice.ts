@@ -2,7 +2,7 @@ import { CHARACTERS, SimEventKind, type Element, type SimEvent } from '@core/ind
 import type { SfxKind, Tune } from './element-sfx';
 
 /**
- * Per-hero synth signature (ideas/brainstorm/audio-and-music.md, slice per-hero SFX). A hero's hurt, KO and tag-in cue is
+ * Per-hero synth signature (ideas/done/audio-and-music.md, slice per-hero SFX). A hero's hurt, KO and tag-in cue is
  * its element's voice (`element-sfx` VOICES) bent by this fixed table: a pitch factor, a filter factor (the low-pass
  * on oscillator layers) and an envelope factor (layer length). No audio files; view-only, the sim never reads it.
  */
