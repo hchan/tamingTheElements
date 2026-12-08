@@ -52,5 +52,8 @@ describe('parseBase (tools/ci/changed-files.ts)', () => {
     expect(parseBase(['--base', 'abc'])).toBe('abc');
     expect(parseBase([], 'HEAD~1')).toBe('HEAD~1');
     expect(parseBase(['--base'], 'HEAD~1')).toBe('HEAD~1');
+    expect(parseBase(['--base', '--json'])).toBe('main');
+    expect(parseBase(['--base=abc'])).toBe('abc');
+    expect(parseBase(['--base', '--x'], 'HEAD~1')).toBe('HEAD~1');
   });
 });
