@@ -245,8 +245,9 @@ export function bindingsToSave(bindings: Bindings): Record<string, string[]> | u
 /**
  * Sanitises whatever the save holds. Unknown actions, non-strings, reserved or malformed codes and codes
  * already claimed by an earlier action are dropped; an action left with no key falls back to its default
- * (unless that default is claimed, in which case the whole map falls back to the defaults; an action the save does not
- * name, such as one added after it was written, stays unbound instead so the player's keys survive).
+ * (unless that default is claimed, in which case the action stays unbound, `[]`, exactly like an action the save does not
+ * name, such as one added after it was written; a Key Bindings steal can leave an action empty, and the player's other keys
+ * must survive a reload).
  */
 export function parseBindings(raw: unknown): Bindings {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return DEFAULT_BINDINGS;
@@ -267,10 +268,7 @@ export function parseBindings(raw: unknown): Bindings {
   for (const a of GAME_ACTIONS) {
     if (out[a].length > 0) continue;
     const fallback = DEFAULT_BINDINGS[a].filter((c) => !taken.has(c) || (a === 'charge' && c === SHARED_CODE && out.slot5.includes(c)));
-    if (fallback.length === 0) {
-      if (a in src) return DEFAULT_BINDINGS;
-      continue;
-    }
+    if (fallback.length === 0) continue;
     out[a] = fallback;
     for (const c of fallback) taken.add(c);
   }
