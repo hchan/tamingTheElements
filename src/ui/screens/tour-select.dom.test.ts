@@ -5,7 +5,7 @@ import { allowDisabledFileLoads } from './splash-backdrop-testkit';
 import { LOC } from './tour-testkit';
 import { enhanceStage, TS_FACE_CLASS, TS_ROSTER_CLASS } from './tour-select';
 import { tourCardView } from './tour';
-import { mapLayout, tourMapView } from './tour-map';
+import { TOUR_PINS_ID, mapLayout, tourMapView } from './tour-map';
 
 // happy-dom cannot load stylesheets; treat the disabled load as a success so it stays quiet.
 allowDisabledFileLoads();
@@ -48,7 +48,7 @@ describe('enhanceStage', () => {
       'Stage 2  Earth',
     ])
       expect(c.textContent).toContain(w);
-    expect(c.querySelector('#tourPins li[data-state="current"]')?.getAttribute('aria-label')).toBe(
+    expect(c.querySelector(`#${TOUR_PINS_ID} li[data-state="current"]`)?.getAttribute('aria-label')).toBe(
       'Stage 2: Earth, Next',
     );
     enhanceStage(card(), { location: 'fire', aiLevel: 'easy', opponents: [] }, 3, 3, (id) => id);
@@ -76,7 +76,7 @@ describe('enhanceStage', () => {
     expect(c.querySelectorAll('.tsPips[aria-hidden="true"]')).toHaveLength(2);
   });
   it('keeps one focusable aria-current stage tile', () => {
-    expect(c.querySelectorAll('#tourPins li[tabindex="0"][aria-current="step"]')).toHaveLength(1);
+    expect(c.querySelectorAll(`#${TOUR_PINS_ID} li[tabindex="0"][aria-current="step"]`)).toHaveLength(1);
   });
 });
 
