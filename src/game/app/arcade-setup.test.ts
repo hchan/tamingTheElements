@@ -21,7 +21,7 @@ import {
   type ReplayFile,
 } from '@core/index';
 import { ARCADE_RACES, DEFAULT_PICK, parsePick, type ArcadePick } from './arcade-pick';
-import { heroLife } from '../../ui/screens/arcade-versus';
+import { heroLife } from '@ui/screens/arcade-versus';
 import { arcadeEnemy, arcadeLaunch, arcadeSetup, type ArcadeResult } from './arcade-setup';
 
 const pick: ArcadePick = { player: characterId('sindarosa'), enemy: characterId('pax'), level: 'normal' };
