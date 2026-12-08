@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { queuePosition, slotCount } from './cpu-slot';
+import { flagValue } from './flag-arg';
 
 /** ESTIMATE, not a measurement (idea queue-depth-cap-measure: gate wait versus depth over a day is still owed). At or above this many waiting gates a launch only deepens the queue: launch at most QUEUE_DEPTH_MAX_LAUNCH. */
 export const QUEUE_DEPTH_CAP = 4;
@@ -82,8 +83,7 @@ if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('-
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts') && process.argv.includes('--target')) {
   process.stdout.write(`${String(resolvePoolTarget(slotCount(process.env), process.env['TTE_POOL_TARGET'], readTargetFile()))}\n`);
 } else if (process.argv[1]?.endsWith('pool-queue-depth.ts')) {
-  const wi = process.argv.indexOf('--want');
-  const want = wi > 0 ? Number(process.argv[wi + 1]) : 0;
+  const want = process.argv.includes('--want') ? Number(flagValue(process.argv, '--want')) : 0;
   let depth = 0;
   try { depth = queueDepth(lockRoot()); } catch { /* no git: depth 0 */ }
   process.stdout.write(`${JSON.stringify({ depth, cap: QUEUE_DEPTH_CAP, maxLaunch: launchCap(want, depth) })}\n`);
