@@ -8,6 +8,8 @@ import { cueFor, type Bus } from './sound-map';
 export interface GainLike {
   gain: { value: number };
   connect(dest: unknown): void;
+  /** Optional so minimal fakes work; the real node has it. */
+  disconnect?(): void;
 }
 export interface SourceLike {
   buffer: unknown;
@@ -68,6 +70,16 @@ export class AudioManager {
     this.buses = { music: this.ctx.createGain(), sfx: this.ctx.createGain(), ui: this.ctx.createGain() };
     for (const b of Object.values(this.buses)) b.connect(this.master);
     this.applyMute();
+  }
+
+  private disposed = false;
+
+  /** Disconnects the master and bus gains from the shared context (idempotent); the manager is unusable for output afterwards. */
+  dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    for (const b of Object.values(this.buses)) b.disconnect?.();
+    this.master.disconnect?.();
   }
 
   get muted(): boolean {

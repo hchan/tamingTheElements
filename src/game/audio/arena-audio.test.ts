@@ -135,3 +135,22 @@ describe('createArenaAudio', () => {
     expect(play('1')).toBe(0);
   });
 });
+
+describe('createArenaAudio dispose', () => {
+  it('disconnects the master and the three buses exactly once, and a second dispose does nothing', () => {
+    const nodes: { disconnect: ReturnType<typeof vi.fn> }[] = [];
+    const ctx: AudioContextLike = {
+      ...fakeCtx(),
+      createGain: () => {
+        const n = { gain: { value: 1 }, connect: vi.fn(), disconnect: vi.fn() };
+        nodes.push(n);
+        return n;
+      },
+    };
+    const a = createArenaAudio({ ctx, buffer: () => undefined, gestures: fakeTarget() });
+    expect(nodes).toHaveLength(4);
+    a?.dispose();
+    a?.dispose();
+    for (const n of nodes) expect(n.disconnect).toHaveBeenCalledTimes(1);
+  });
+});
