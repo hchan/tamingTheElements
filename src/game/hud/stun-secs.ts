@@ -1,5 +1,7 @@
-/** Game ticks per second (the 50 Hz sim; same value as `TICKS_PER_SEC` in status-icons.ts, kept local so the two files do not import each other). */
-const TICKS_PER_SEC = 50;
+import { TICK_MS } from '@core/menu-index';
+
+/** Game ticks per second (from TICK_MS). */
+const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /** Remaining stun as seconds with one decimal, rounded up so a running stun never reads 0.0s ("0.6s"). */
 export function stunSecs(ticks: number): string {
