@@ -167,7 +167,10 @@ function onError(s: LobbyState, code: number, retryAfterSec: number, detail: num
       // The room filled between the list and my join: drop the row, the player may pick another.
       return s.joining ? { ...s, joining: undefined, issue: 'room-full', rows: s.rows.filter((r) => r.code !== s.joining) } : s;
     case 8: return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, issue: 'full' };
-    case ERR_BUSY: return { ...s, joining: undefined, issue: 'already-open' };
+    case ERR_BUSY:
+      if (s.joining) return { ...s, joining: undefined, issue: 'already-open' };
+      // No join pending: the relay refused my ROOM_OPEN / ROOM_CREATE (or one I already cancelled); free the Host buttons.
+      return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, openingPrivate: false, issue: 'already-open' };
     case 1:
       if (detail !== LOBBY_NAME_DETAIL) return s;
       return s.staleCreates > 0 ? { ...s, staleCreates: s.staleCreates - 1 } : { ...s, opening: false, issue: 'name-rejected' };
