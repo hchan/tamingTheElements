@@ -1,11 +1,19 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetSplashIndexCache } from '../../game/platform/splash-art';
 import { arcadeResultsView } from './arcade-versus';
 import { mount } from './arcade-versus-kit';
 import type { CharacterId } from '@core/index';
 
+// resultBackdrop fetches the splash index; never touch the network (it printed ECONNREFUSED ::1:3000)
+const offline = vi.fn(() => Promise.reject(new Error('offline')));
+beforeEach(() => {
+  resetSplashIndexCache();
+  vi.stubGlobal('fetch', offline);
+});
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 describe('arcadeResultsView (DOM)', () => {
