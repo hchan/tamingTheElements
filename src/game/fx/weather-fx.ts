@@ -1,5 +1,6 @@
 import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
  * Pure rules of the Arcade weather view (FUN-DESIGN 2.14 and section 3, WP-arcade-weather-view): what each weather event
@@ -36,8 +37,8 @@ export const CALL_OUT_TICKS = 15;
 export const TINT_RAMP_TICKS = 25;
 
 /** Arena size (logical px) the particles cover. */
-const W = 1280;
-const H = 720;
+const W = LOGICAL_WIDTH;
+const H = LOGICAL_HEIGHT;
 
 /**
  * Live-region line when a team calls weather `kind` (team 0 is the player). Keys differ per weather, side and kind of
