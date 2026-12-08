@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { flagValue } from './flag-arg';
 import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
-import { HOUR_MS } from './time-units';
+import { HOUR_MS, pad2 } from './time-units';
 
 export const DEFAULT_N = 24;
 
@@ -118,14 +118,13 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   };
 }
 
-const pad = (n: number): string => String(n).padStart(2, '0');
 /** OS-local stamp (`offsetMin` = OS minus Node clock, `osOffsetMin`); '-' for an unparsable time. */
 export const localStamp = (iso: string, offsetMin = 0): string => (Number.isFinite(new Date(iso).getTime()) ? osStamp(iso, offsetMin) : '-');
 /** h:mm; a `~` prefix marks the fallback (collect time minus start), which is not the run time. */
 const dur = (s: number | null, recorded: boolean): string => {
   if (s === null) return '-';
   const m = Math.floor(s / 60);
-  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad(m % 60)}`;
+  return `${recorded ? '' : '~'}${String(Math.floor(m / 60))}:${pad2(m % 60)}`;
 };
 
 export function tableText(rep: E2eReport, offsetMin = 0): string {
