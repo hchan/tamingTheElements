@@ -10,9 +10,9 @@ import {
 } from './lobby-protocol';
 import { decodeFrame, encodeFrame } from './wire';
 
-export const FAKE_LOBBY_LIST_GAP_MS = 2000;
+const FAKE_LOBBY_LIST_GAP_MS = 2000;
 export const FAKE_ROOM_CREATED_TYPE = 0x21;
-export const FAKE_ROOM_TTL_SEC = 600;
+const FAKE_ROOM_TTL_SEC = 600;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export interface FakeLobbyOptions {
@@ -26,7 +26,7 @@ export interface FakeLobbyOptions {
 }
 
 export const FAKE_MATCH_START_TYPE = 0x30;
-export const FAKE_SIM_VERSION = SIM_VERSION;
+const FAKE_SIM_VERSION = SIM_VERSION;
 
 interface Room { readonly code: string; readonly element: number; readonly flags: number; readonly pingHint: number; readonly name: Uint8Array; readonly openedMs: number; readonly host: FakeLobbyConnection; guest?: FakeLobbyConnection }
 
