@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { crisp } from '../boot/viewport';
 import { HUD_LABEL } from './hud-depths';
+import { HUD_INK_CSS } from './hud-math';
 
 /** Mutable per-frame HUD state shared by reference between the `Hud` scene and its view helpers (which never import the scene). */
 export interface HudFlags {
@@ -26,6 +27,6 @@ export const HUD_FONT = 'Georgia, "Times New Roman", serif';
 
 /** A pooled HUD text (depth 102, 3 px outline) of the given size. */
 export function hudText(scene: Phaser.Scene, size: number): Phaser.GameObjects.Text {
-  const style = { fontFamily: HUD_FONT, fontSize: `${String(size)}px`, color: '#e0d8c6', fontStyle: 'bold', stroke: '#0a0806', strokeThickness: 3 };
+  const style = { fontFamily: HUD_FONT, fontSize: `${String(size)}px`, color: '#e0d8c6', fontStyle: 'bold', stroke: HUD_INK_CSS, strokeThickness: 3 };
   return scene.add.text(0, 0, '', crisp(scene, style)).setDepth(HUD_LABEL);
 }
