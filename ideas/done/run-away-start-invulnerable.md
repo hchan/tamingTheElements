@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-27
 priority: medium
 ---
@@ -27,3 +27,7 @@ Recommended plan (for the Opus planner, not built):
 - Tests: a test that fails without it (a projectile through a ranged hero's first run ticks, and a melee hit that does not land); a test that a Run Towards does not get it; `arcade-run.test.ts` AI cases still pass.
 - Sim/golden impact: changes hashed Arcade state on any replay with a Run press (golden re-record, stated reason in the commit); AI run decisions shift, so `pnpm balance:compare` is required before `balance:record`. Classic is untouched (`isArcade` guard). Risk row: src/core, goldens, balance.
 - Size: Medium-to-large by the tier rules (src/core and goldens), so Opus plans at max effort, then Sonnet builds.
+
+## Done (SIM_VERSION 125)
+
+`RUN_INVULN_TICKS` 6 in `src/core/data/arcade.ts`; `startRun` sets `invulnUntil` to max(current, now + 6) on a Run Away only. Run Towards unchanged. Arcade 1v1 balance:compare max move rokcore +3.2 pp.

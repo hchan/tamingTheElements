@@ -263,6 +263,8 @@ SIM_VERSION 122 (Arcade only; Classic bit-identical): morblass-only super damage
 
 SIM_VERSION 123 (Arcade only; Classic bit-identical): weather side effects. A projectile spawned while the cast weather is Sandstorm gets `speed * SANDSTORM_SHOT_SPEED_PM / 1000` (900; `spawnBulletId`, spawn time only, exact float like `damagePm`, `vx`/`vy` follow the scaled speed). `setKnockback` under Gale uses `Math.trunc(speedQ4 * GALE_KNOCKBACK_PM / 1000)` (1100) before the size weight; `setLunge` is untouched. Both teams. The unread weather effects table and its switch are removed. Goldens `arcade-weather` and `arcade-roster24-b2` change; every other golden changes only in the simVersion header; the three Arcade baselines are re-recorded. Details: docs/BALANCE.md "Weather side effects (SIM_VERSION 123)".
 
+SIM_VERSION 125 (Arcade only; Classic bit-identical): a Run Away starts invulnerable (`RUN_INVULN_TICKS` 6 in `src/core/data/arcade.ts`; `startRun` sets `invulnUntil` to max(current, now + 6); Run Towards unchanged). Arcade goldens/baselines with a Run press are re-recorded; Classic goldens change only in the simVersion header.
+
 ## Changing the contract or data
 
 Any change to this contract, to a system or its order in `src/core/sim/step.ts`, to a state layout, or to any sim data value
