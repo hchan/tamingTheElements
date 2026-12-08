@@ -4,7 +4,7 @@ import { BAR_Y, SLOT_SIDE, slotX } from './action-bar';
 import { barFill, dashSegments, sideOffset } from './bars';
 import { chipBar, slimBar } from './slim-hud';
 import {
-  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
+  CALL_HEAD_GAP, CALL_TICKS, GLINT_TICKS, GLINT_W, CALL_TOP_MIN, FLASH_TICKS, TAG_BAR_H, TAG_BAR_W, activeLabel, barFlashPose, barFlashRect, benchBarOf, benchLabel, benchLeftX, callFit, callPose, callText, CALL_KO_MAX_W, dashes, flashPose,
   heroName, mainBarOf, placeCall, redPct, redSpan, tagLayout, tagLine, tagReadout, teamX, type TagHero,
 } from './tag-fx';
 import { viewOfCamera } from './arcade-hud';
@@ -66,6 +66,7 @@ describe('tag view rules: geometry and motion', () => {
         expect(redSpan(benchBarOf(team, 0), h)).toEqual([f.curX, f.restX]);
       }
     }
+    expect([0, 1, 2].map(benchLeftX)).toEqual([442, 378, 314]);
     expect(dashes(10, 40, [6, 4])).toEqual(dashSegments(10, 40, [6, 4]));
     expect(dashes(10, 10, [6, 4])).toEqual([]);
   });

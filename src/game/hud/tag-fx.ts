@@ -1,9 +1,10 @@
 import type { Element } from '@core/index';
 import { CHARACTERS, CHARACTER_TEXT, TAG_COOLDOWN_TICKS } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { LOGICAL_WIDTH } from '../boot/viewport';
 import { clamp01 } from '../views/pose-math';
 import { elementGlyph } from './bars';
-import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
+import { PILL_BAR_H, PILL_W, PILL_X0, tagPill } from './slim-hud';
 import { TICKS_PER_SEC } from './stun-secs';
 
 /**
@@ -38,12 +39,17 @@ export interface Bar {
 }
 
 /** A side's block: team 0 on the left half of the 1280 px HUD, team 1 on the right. */
-export const teamX = (team: number): number => team * 640;
+export const teamX = (team: number): number => team * (LOGICAL_WIDTH / 2);
 /** The slim HUD's bars (`slim-hud.ts` `slimBar` and `chipBar`; a test pins the numbers). */
 export const mainBarOf = (team: number): Bar => ({ minX: team === 0 ? 120 : 700, maxX: team === 0 ? 580 : 1160, y: 20, line: 16, ...(team === 0 ? {} : { mirror: true }) });
+const BENCH_BAR_W = 60;
+const BENCH_STEP = 64;
+const BENCH_GAP = 4;
+/** Left edge of team 0's bench bar `i` (left of the pill, `BENCH_STEP` apart); team 1 mirrors it. */
+export const benchLeftX = (i: number): number => PILL_X0 - BENCH_GAP - BENCH_BAR_W - i * BENCH_STEP;
 export const benchBarOf = (team: number, i: number): Bar => {
-  const x = team === 0 ? 506 - 4 - 60 - i * 64 : 1280 - (506 - 4 - 60 - i * 64) - 60;
-  return { minX: x, maxX: x + 60, y: 123, line: 6 };
+  const x = team === 0 ? benchLeftX(i) : LOGICAL_WIDTH - benchLeftX(i) - BENCH_BAR_W;
+  return { minX: x, maxX: x + BENCH_BAR_W, y: 123, line: 6 };
 };
 
 /** The tag-cooldown bar's size. */
