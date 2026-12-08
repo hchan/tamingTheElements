@@ -2,8 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OnlineClient } from '../net/ws/online-client';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 
 class FakeClient {
   supported = true;

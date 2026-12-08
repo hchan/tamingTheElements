@@ -4,8 +4,8 @@ import { ABILITY_LESSONS, SNAG_LESSON } from '@ui/screens/ability-lessons';
 import { ARCADE_RACES } from './arcade-pick';
 import { advanceDrill, drillHash, drillHeroFromHash, heroDrillScene, heroDrillSteps } from './hero-drill-steps';
 import { initialProgress, type TutorialEvent } from './tutorial-steps';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from './forbidden-words-testkit';
 
-const BANNED = /classic|arcade|ruleset|capture/i;
 const titleCase = (id: string): string =>
   id
     .split('-')

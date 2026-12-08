@@ -5,8 +5,8 @@ import {
   ONLINE_INTRO, ONLINE_LINE_MAX, OPPONENT_AWAY_TEXT, rejectText, RESULT_DISAGREE_TEXT, UPDATE_TEXT, WAITING_PICK_TEXT,
 } from './online-quick-model';
 import { createQuickView } from './online-quick-view';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from './forbidden-words-testkit';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 const noop = (): void => undefined;
 
 function view() {
