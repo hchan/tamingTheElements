@@ -259,6 +259,8 @@ function syncFields(form: HTMLElement, f: Fields): { local: boolean; size: strin
 export const ARCADE_INTRO_ID = 'arcadeIntro';
 export const ARCADE_STAGE_HINT_ID = 'arcadeStageHint';
 export const ARCADE_TEAM_HINT_ID = 'arcadeTeamHint';
+export const ARCADE_START_ID = 'arcadeStart';
+export const ARCADE_RANDOM_ID = 'arcadeRandom';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
@@ -276,7 +278,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   const set = el('fieldset', 'settingsGroup vsFieldset');
   const start = el('button', 'menuButton vsFight', 'Fight!');
   start.type = 'submit';
-  start.id = 'arcadeStart';
+  start.id = ARCADE_START_ID;
   const fightHint = el('p', 'heroHint');
   fightHint.id = 'arcadeFightHint';
   start.setAttribute('aria-describedby', 'arcadeFightHint');
@@ -301,7 +303,7 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
   const random = el('button', 'menuButton vsRandom', 'Random');
   random.type = 'button';
-  random.id = 'arcadeRandom';
+  random.id = ARCADE_RANDOM_ID;
   random.addEventListener('click', () => {
     roster.randomAimed();
   });
