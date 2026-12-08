@@ -73,7 +73,7 @@ export function latestResult(log: string, branch: string): WaitResult | undefine
 export function statusReport(log: string, queueText: string, branch: string): { rc: number; text: string } {
   const r = latestResult(log, branch);
   const queued = queueText.split('\n').some((l) => l.split('\t')[0] === branch);
-  if (queued && !r) return { rc: EXIT_STATUS_QUEUED, text: `${branch}: queued, runner not done` };
+  if (queued) return { rc: EXIT_STATUS_QUEUED, text: `${branch}: queued, runner not done${r ? ` (earlier result: ${r.line})` : ''}` };
   if (r) return { rc: r.rc, text: rcReport(branch, r) };
   return { rc: EXIT_STATUS_UNKNOWN, text: `${branch}: no result in the runner log and not queued` };
 }
