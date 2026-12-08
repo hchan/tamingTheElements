@@ -7,12 +7,13 @@ import { appendRun, runsPath, type RunRow } from '../../tools/ci/run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 import { repoRoot as ROOT } from './helpers/repo-root';
+import { fakeSha } from './helpers/fake-sha';
 mkdirSync(join(ROOT, '.scratch'), { recursive: true });
 const scratch = mkdtempSync(join(ROOT, '.scratch/push-source-'));
 afterAll(() => { rmSync(scratch, { recursive: true, force: true }); });
 let n = 0;
 const fresh = (): string => { const d = join(scratch, `d${String(n++)}`); mkdirSync(d, { recursive: true }); return d; };
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const row = (over: Partial<RunRow> = {}): RunRow => ({ v: 1, runId: 'r1', event: 'end', kind: 'e2e', lane: 'full', machine: 'pc', sha: SHA, startedAt: '2026-12-01T00:00:00.000Z', endedAt: '2026-12-01T01:00:00.000Z', verdict: 'ok', code: 0, ...over });
 const ok = (d: string): LedgerOk => { const l = loadLedger(d); if (!l.ok) throw new Error(l.why); return l; };
 
