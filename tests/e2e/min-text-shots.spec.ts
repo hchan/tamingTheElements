@@ -1,11 +1,11 @@
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
-import { createServer } from 'node:net';
 import { type Browser, type BrowserContext, expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { RelayCore, type RelayCtx, type Sender } from '../../src/core/relay';
 import { InMemoryStore } from '../../src/core/relay/testing';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
+import { freePort } from './support/free-port';
 import { waitUp } from './support/wait-up';
 
 // min-text-shots (ideas/brainstorm/min-text-shots.md): real-game screenshots and computed-style checks for the 14 px text floor on
@@ -24,17 +24,6 @@ let preview: ChildProcess | undefined;
 let origin = '';
 const opened: BrowserContext[] = [];
 
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const s = createServer();
-    s.once('error', reject);
-    s.listen(0, '127.0.0.1', () => {
-      const addr = s.address();
-      const port = typeof addr === 'object' && addr !== null ? addr.port : 0;
-      s.close(() => { resolve(port); });
-    });
-  });
-}
 
 test.beforeAll(async () => {
   test.setTimeout(240_000);
