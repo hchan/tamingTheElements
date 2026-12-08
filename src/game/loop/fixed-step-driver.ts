@@ -1,8 +1,9 @@
+import { TICK_MS } from '@core/menu-index';
 import { effectiveGameSpeed, readGameSpeed } from '../platform/game-speed-setting';
 import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 /** Fixed 50 Hz step driver: accumulates real time and runs whole ticks; the clock is injected. */
-export const STEP_MS = 20;
+export const STEP_MS = TICK_MS;
 export const MAX_FRAME_MS = 250;
 export const MAX_STEPS_PER_FRAME = 5;
 
