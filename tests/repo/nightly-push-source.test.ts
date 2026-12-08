@@ -55,7 +55,7 @@ describe('nightly-push-source', () => {
     const out = e2eLines([old, legacyLine, 'garbage'], ok(d));
     expect(out.backfill.map((s) => s.rawId)).toEqual(['raw-old']);
     expect(out.projected.map((s) => s.rawId)).toEqual(['raw-1', 'r3']);
-    for (const s of out.lines) expect(validateStatus(JSON.parse(JSON.stringify(s)))).toBeDefined();
+    for (const s of out.lines) expect(validateStatus(JSON.parse(JSON.stringify(s)))).toMatchObject({ sha: SHA });
     expect(out.projected[0]?.unrecorded).toEqual([{ file: 'a.spec.ts', title: 't' }]);
     expect(out.projected[1]?.state).toBe('pending');
   });
@@ -65,7 +65,7 @@ describe('nightly-push-source', () => {
     appendRun(d, row({ runId: 'r9', verdict: 'red', code: 1, counts: { total: 9, passed: 6, failed: 3, flaky: 0, skipped: 0, knownRed: 0, unrecorded: 3 } }), 'darwin');
     const s = e2eLines([], ok(d)).projected[0];
     expect(s?.unrecorded.map((u) => u.file)).toEqual(['<ledger:r9:0>', '<ledger:r9:1>', '<ledger:r9:2>']);
-    expect(validateStatus(s)).toBeDefined();
+    expect(validateStatus(s)).toMatchObject({ sha: SHA });
     const d2 = fresh();
     appendRun(d2, row({ runId: 'r8', verdict: 'red', code: 1 }), 'darwin');
     expect(e2eLines([], ok(d2)).projected[0]?.unrecorded).toHaveLength(1);

@@ -101,7 +101,7 @@ describe('nightly status tier', () => {
   it('old rows without a tier read as full; a bad tier is invalid', () => {
     const old = pendingStatus(SHA, 'r', 't');
     expect(tierOf(old)).toBe('full');
-    expect(validateStatus(old)).toBeDefined();
+    expect(validateStatus(old)).toMatchObject({ state: 'pending', sha: SHA });
     expect(validateStatus(pendingStatus(SHA, 'r', 't', undefined, 'important'))?.tier).toBe('important');
     expect(validateStatus({ ...old, tier: 'x' })).toBeUndefined();
   });
