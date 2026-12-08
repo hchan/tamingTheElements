@@ -5,7 +5,8 @@ import { mountTagView, tagState, type TagFighters } from '../hud/tag-view';
 import { FIGHT_BANNER_TICKS } from '../hud/round-announcer';
 import { mute } from './grim-fx';
 import { createWeatherParticles } from './weather-particles-view';
-import { createWeatherPaint, hex, makeParts, type WeatherParts } from './weather-paint';
+import { hex } from './color-css';
+import { createWeatherPaint, makeParts, type WeatherParts } from './weather-paint';
 import { TICK_MS, WEATHER_COLORS, WEATHER_NAMES, WeatherFx, weatherAlpha } from './weather-fx';
 
 /**
