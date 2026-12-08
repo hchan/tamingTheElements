@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,7 @@ Add an optional `titles: string[]` (parallel to files) filled from the same resu
 ## Test
 
 Unit test: appendE2eRed with a results fixture containing a failing test writes a row whose titles include that test's title; an old row without titles still parses and renders.
+
+## Outcome
+
+Duplicate: already built by e2e-red-inbox-test-title (be480a9ac, titles stored) and e2e-red-inbox-summary-titles (bed4bfba0, titles shown). No code change.

@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-01
 source: careful-cleanup-of-4060-files
 ---

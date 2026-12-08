@@ -221,6 +221,68 @@ class Submit(Base):
         self.assertEqual(self.submit("a b;rm")[0], 2)
 
 
+class Remove(Base):
+    def mk(self, jid, **kw):
+        os.makedirs(os.path.join(self.home, "jobs", jid, "sub"), exist_ok=True)
+        wr(os.path.join(self.home, "jobs", jid, "sub", "f"), "x")
+        ctl.write_meta({"id": jid, "owner": "a", "state": "done", "created": 1, **kw})
+        return os.path.join(self.home, "jobs", jid)
+
+    def test_yes_without_referenced_is_refused_and_deletes_nothing(self):
+        d = self.mk("j1")
+        self.assertEqual(self.call(["remove", "--owner", "a", "--yes", "j1"])[0], 2)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_referenced_id_is_refused_78(self):
+        d = self.mk("j1")
+        self.assertEqual(self.call(["remove", "--owner", "a", "--yes", "--referenced=j1", "j1"])[0], 78)
+        self.assertEqual(self.call(["remove", "--owner", "a", "--referenced=j1", "j1"])[0], 78)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_dry_run_keeps_and_yes_removes(self):
+        d = self.mk("j1")
+        rc, o, _ = self.call(["remove", "--owner", "a", "j1"])
+        self.assertEqual((rc, o["removed"]), (0, False))
+        self.assertTrue(os.path.isdir(d))
+        rc, o, _ = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual((rc, o["removed"]), (0, True))
+        self.assertFalse(os.path.exists(d))
+
+    def test_follower_joining_before_the_lock_is_refused(self):
+        d = self.mk("j1")
+        real = ctl.queue_lock
+
+        class Racing:  # a submit-raw dedupe wins the lock first and adds a follower
+            def __enter__(self_):
+                m = ctl.read_meta("j1")
+                m["followers"] = {"b": 1}
+                ctl.write_meta(m)
+                return real().__enter__()
+
+            def __exit__(self_, *a):
+                return False
+
+        with mock.patch.object(ctl, "queue_lock", Racing):
+            rc, _, _ = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 2)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_failed_delete_is_not_reported_removed(self):
+        d = self.mk("j1")
+        with mock.patch.object(ctl.shutil, "rmtree", side_effect=PermissionError(13, "Permission denied")):
+            rc, o, err = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("removed", o)
+        self.assertTrue(os.path.isdir(d))
+
+    def test_dir_still_present_after_rmtree_is_an_error(self):
+        d = self.mk("j1")
+        with mock.patch.object(ctl.shutil, "rmtree", lambda p: None):
+            rc, o, _ = self.call(["remove", "--owner", "a", "--yes", "--referenced=", "j1"])
+        self.assertEqual(rc, 1)
+        self.assertNotIn("removed", o)
+
+
 class OwnershipAndList(Base):
     def test_cancel_not_yours_77(self):
         _, o, _ = self.submit("a")
