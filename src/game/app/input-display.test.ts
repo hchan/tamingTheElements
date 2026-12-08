@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { Cmd } from '@core/index';
 import { INPUT_BUTTONS, INPUT_DISPLAY_LABEL, createInputDisplay, describeCommand, pushLiveCmd, recentRuns, rleTicks } from './input-display';
+import { DIR_ARROWS } from './training-input-model';
 
 describe('pushLiveCmd and rleTicks', () => {
   it('extends the last run on a repeat and pushes a pair for a new command', () => {
@@ -24,6 +25,19 @@ describe('pushLiveCmd and rleTicks', () => {
   it('sums the counts of [cmd, count, ...] pairs', () => {
     expect(rleTicks([5, 2, 0, 3])).toBe(5);
     expect(rleTicks([])).toBe(0);
+  });
+});
+
+describe('direction glyphs', () => {
+  it('come from DIR_ARROWS for all nine axis pairs', () => {
+    const bits: Record<string, number> = { '-1': 4, '1': 8 };
+    const ybits: Record<string, number> = { '-1': 1, '1': 2 };
+    for (const key of Object.keys(DIR_ARROWS)) {
+      const [x, y] = key.split(',') as [string, string];
+      const cmd = (bits[x] ?? 0) | (ybits[y] ?? 0);
+      expect(describeCommand(cmd).text, key).toBe(DIR_ARROWS[key] === '' ? '·' : DIR_ARROWS[key]);
+    }
+    expect(Object.keys(DIR_ARROWS)).toHaveLength(9);
   });
 });
 

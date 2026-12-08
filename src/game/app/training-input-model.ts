@@ -2,7 +2,8 @@ import { ACTION_LABELS, GAME_ACTIONS, actionForCode, type Bindings, type GameAct
 
 /** Pure model of the read-only input display on the training page: which actions the held key codes drive. */
 
-const ARROWS: Readonly<Record<string, string>> = {
+/** Direction glyph by "x,y" axis pair; the single source for the training and replay input displays. */
+export const DIR_ARROWS: Readonly<Record<string, string>> = {
   '0,0': '',
   '0,-1': '↑',
   '0,1': '↓',
@@ -35,7 +36,7 @@ export function heldInput(codes: Iterable<string>, bindings: Bindings): HeldInpu
     if (a !== undefined) actions.add(a);
   }
   const axis = (neg: GameAction, pos: GameAction): number => (actions.has(pos) ? 1 : 0) - (actions.has(neg) ? 1 : 0);
-  const arrow = ARROWS[`${String(axis('left', 'right'))},${String(axis('up', 'down'))}`] ?? '';
+  const arrow = DIR_ARROWS[`${String(axis('left', 'right'))},${String(axis('up', 'down'))}`] ?? '';
   const buttons = GAME_ACTIONS.filter((a) => actions.has(a) && !DIRECTIONS.has(a));
   const joined = [arrow, ...buttons.map((b) => ACTION_LABELS[b])].filter((s) => s !== '').join(' + ');
   return { arrow, buttons, text: joined === '' ? '·' : joined, spoken: joined === '' ? 'no input' : joined };
