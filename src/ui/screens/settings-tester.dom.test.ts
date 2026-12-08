@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_CHEAT_OPTIONS, tester } from '../../game/platform/tester/session';
-import { cheatsButton, testerControls } from './settings-sections';
+import { TESTER_CODE_STATUS_ID, cheatsButton, testerControls } from './settings-sections';
 import { fakeStore, flush } from './settings-kit';
 
 const opener = vi.hoisted(() => vi.fn());
@@ -40,7 +40,7 @@ describe('testerControls', () => {
     await flush();
     expect(store.saved).toHaveLength(1);
     expect(store.saved[0]?.garrison.length).toBeGreaterThan(0);
-    expect(box.querySelector('#testerCodeStatus')?.textContent).toContain('Full garrison unlocked');
+    expect(box.querySelector(`#${TESTER_CODE_STATUS_ID}`)?.textContent).toContain('Full garrison unlocked');
   });
 
   it('unticking turns tester mode off and says so, without saving again', async () => {
@@ -51,7 +51,7 @@ describe('testerControls', () => {
     await flush();
     toggle(input, false);
     expect(tester.enabled).toBe(false);
-    expect(box.querySelector('#testerCodeStatus')?.textContent).toBe('Tester mode is off.');
+    expect(box.querySelector(`#${TESTER_CODE_STATUS_ID}`)?.textContent).toBe('Tester mode is off.');
     expect(store.saved).toHaveLength(1);
   });
 
