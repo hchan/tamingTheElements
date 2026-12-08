@@ -3,6 +3,8 @@ const STOPS = 'a[href], button, input:not([type="hidden"]), select, textarea, su
 
 function reachable(el: HTMLElement, root: HTMLElement): boolean {
   if (Number(el.getAttribute('tabindex') ?? 0) < 0 || el.closest('[hidden], [inert]') !== null) return false;
+  // display:none and visibility:hidden stops (engines without checkVisibility skip this).
+  if (typeof el.checkVisibility === 'function' && !el.checkVisibility()) return false;
   if ((el as HTMLButtonElement).disabled || el.closest('fieldset[disabled]') !== null) return false;
   const closed = el.closest('details:not([open])');
   // A closed section only exposes its own summary.
