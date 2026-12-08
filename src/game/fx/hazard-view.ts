@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { EntityFlag, HAZARD_VIEW_STRIDE, type RenderView } from '@core/index';
 import { chevrons, edgeArrows, edgeChevron, rockChevrons, tideCountdown, vChevrons, type Gfx } from './hazard-marks';
@@ -240,7 +241,7 @@ export function mountHazardView(arena: Phaser.Scene, view: RenderView, reduceMot
   const chip = (label: string, x: number, y: number, w: number, alpha: number): void => {
     if (label === '' && !text) return;
     text ??= arena.add
-      .text(0, 0, '', { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '26px', fontStyle: 'bold', color: '#f4ead2', stroke: '#0a0806', strokeThickness: 5, backgroundColor: '#0a0806c0', padding: { x: 10, y: 4 }, resolution: resolutionOf(arena) })
+      .text(0, 0, '', { fontFamily: SERIF_FONT, fontSize: '26px', fontStyle: 'bold', color: '#f4ead2', stroke: '#0a0806', strokeThickness: 5, backgroundColor: '#0a0806c0', padding: { x: 10, y: 4 }, resolution: resolutionOf(arena) })
       .setOrigin(0.5, 0.5)
       .setDepth(CHIP_DEPTH);
     text.setVisible(label !== '');

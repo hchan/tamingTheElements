@@ -1,3 +1,4 @@
+import { SERIF_FONT } from './fx-font';
 import type Phaser from 'phaser';
 import { WEATHER_CHARGE_FULL, arcadePlayfield } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
@@ -82,7 +83,7 @@ export interface Box {
 function weatherText(hud: Phaser.Scene, px: number, stroke: number): Phaser.GameObjects.Text {
   return hud.add
     .text(0, 0, '', {
-      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
+      fontFamily: SERIF_FONT, fontSize: `${String(px)}px`, fontStyle: 'normal', color: '#cfc8b8', stroke: '#0a0806', strokeThickness: stroke,
       resolution: resolutionOf(hud),
     })
     .setDepth(HUD_DEPTH)
