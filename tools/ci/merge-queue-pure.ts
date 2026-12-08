@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { acquireLock, lockHolder, makeOwner, releaseLock, type GateLockOptions } from './gate-locks';
 import { classify } from './risk-paths';
 import { parseOwed, type OwedRerun } from './owed-reruns';
+import { dataFileTests } from './data-file-tests';
 import { isTestFile } from './redmain-fix-logic';
-import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
+import { EXIT_CONFLICT, EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED, EXIT_INVALID_JSON, EXIT_MERGE_LOCKED, EXIT_NEW_RED, EXIT_PC_FROZEN, EXIT_STALE_FORK } from './mq-rc';
 
 export const MERGE_LOCK = 'merge';
 /** A live merge can wait up to 30 min for a gate and then run checks: the merge lock only counts as stale after 4 h (estimate; gate-locks DEFAULT_MAX_AGE_MS stays 30 min for cpu-slot). A dead pid is still reclaimed at once. */
@@ -44,6 +45,21 @@ export function withMergeLock<T>(o: GateLockOptions, cmd: string, fn: () => T): 
   }
 }
 
+/** True when a live merge holds the lock (owner pid alive and younger than the 4 h stale age). Read-only: never takes or reclaims the lock, never looks at process command lines (a `pgrep -f merge-queue` matches unrelated greps). */
+export function mergeLockBusy(o: GateLockOptions, now: number = Date.now(), isAlive: (pid: number) => boolean = pidAlive): boolean {
+  const h = lockHolder(o, MERGE_LOCK);
+  return h !== undefined && isAlive(h.pid) && now - h.startedAt <= (o.maxAgeMs ?? MERGE_LOCK_MAX_AGE_MS);
+}
+
+function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 export async function withMergeLockAsync<T>(o: GateLockOptions, cmd: string, fn: () => Promise<T>): Promise<{ locked: false; value: T } | { locked: true; message: string }> {
   const opts = mergeLockOpts(o);
   mkdirSync(opts.root, { recursive: true });
@@ -61,13 +77,21 @@ export const NO_LAPTOP_GATES_FLAG = '.claude/no-laptop-gates.on';
 
 export type PostMergeMode = { mode: 'optimistic' | 'full' | 'skip'; reason: string };
 
-/** Reads the PC gate freeze from `<git-common-dir>/tte-gate/pc-gate-status.json`; a missing or unreadable file means not frozen. */
+let warnedUnreadableFreeze = false;
+
+/** Reads the PC gate freeze from `<git-common-dir>/tte-gate/pc-gate-status.json`. A missing file means not frozen (normal before the first PC run); an unreadable or unparsable file fails closed (frozen) with one stderr line per process. */
 export function isFrozen(gitCommonDir: string, read: (p: string) => string = (p) => readFileSync(p, 'utf8')): boolean {
+  const file = join(gitCommonDir, 'tte-gate', 'pc-gate-status.json');
   try {
-    const s = JSON.parse(read(join(gitCommonDir, 'tte-gate', 'pc-gate-status.json'))) as { freeze?: { on?: unknown } };
-    return s.freeze?.on === true;
-  } catch {
-    return false;
+    const s = JSON.parse(read(file)) as { freeze?: { on?: unknown } } | null;
+    return s?.freeze?.on === true;
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if (!warnedUnreadableFreeze) {
+      warnedUnreadableFreeze = true;
+      process.stderr.write(`merge:queue: ${file} is unreadable (${e instanceof Error ? e.message : String(e)}); treating the PC gate as frozen (fail closed)\n`);
+    }
+    return true;
   }
 }
 
@@ -171,6 +195,8 @@ export const RATCHET_TESTS_BY_PATH: readonly (readonly [RegExp, readonly string[
 export function ratchetTestsFor(changed: readonly string[]): string[] {
   const out = new Set<string>();
   for (const [re, tests] of RATCHET_TESTS_BY_PATH) if (changed.some((p) => re.test(p))) for (const t of tests) out.add(t);
+  // Data files read at runtime (durations.json -> e2e-p0.test.ts) that no import trace reaches.
+  for (const t of dataFileTests(changed)) out.add(t);
   return [...out];
 }
 
@@ -388,7 +414,7 @@ export function preexistingVerdict(i: { merged: readonly string[]; parent: reado
   return { preexisting: i.parentStepFailed && newSignatures.length === 0, newSignatures };
 }
 
-export { EXIT_DELETED_TESTS, EXIT_DONE_TWIN };
+export { EXIT_DELETED_TESTS, EXIT_DONE_TWIN, EXIT_IDEA_NOT_MOVED };
 
 const OPEN_IDEA_RE = /^ideas\/(?:brainstorm|in-progress)\/([^/]+)\.md$/;
 
@@ -400,6 +426,15 @@ export function doneTwinMessage(branch: string, added: readonly string[], doneEx
   const slugs = added.map((f) => OPEN_IDEA_RE.exec(f)?.[1]).filter((s): s is string => s !== undefined && doneExists(s));
   if (!slugs.length) return undefined;
   return `${branch} adds idea file(s) whose slug is already in ideas/done: ${[...new Set(slugs)].sort().join(', ')}; refusing. Delete the brainstorm/in-progress stub (or pick a new slug) and requeue.`;
+}
+/**
+ * Refusal text when the merge subject's WP id (the last `(<slug>)`) names a slug whose idea file is still in ideas/brainstorm on the
+ * branch tip (`brainstormOnTip(slug)`), i.e. the work is merged but the idea was never moved to done; else undefined.
+ */
+export function ideaNotMovedMessage(subject: string, brainstormOnTip: (slug: string) => boolean): string | undefined {
+  const slug = /\(([a-z0-9][a-z0-9-]*)\)\s*$/.exec(subject.trim())?.[1];
+  if (!slug || !brainstormOnTip(slug)) return undefined;
+  return `merge:queue: subject names WP ${slug} but ideas/brainstorm/${slug}.md is still on the branch; refusing. Fix: pnpm idea:move ${slug} done (commit it on the branch) and requeue.`;
 }
 const DELETE_OK = /split|delete|remove|drop|move/i;
 

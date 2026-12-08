@@ -1,15 +1,16 @@
 import type Phaser from 'phaser';
 import { EntityFlag, type RenderCharacter, type RenderView } from '@core/index';
 import { arcadeHeroScale } from '../views/hero-scale';
+import { onSceneEnd } from '../views/scene-end';
 import { WINDUP_TICKS } from './tour-match';
 
 /**
- * Tour stage 1 wind-up cue (ideas/in-progress/tour-opening-telegraph.md): a warm pulse ring around the foe for the
+ * Tour stage 1 wind-up cue (ideas/done/tour-opening-telegraph.md): a warm pulse ring around the foe for the
  * WINDUP_TICKS before its opening rush walks. View only; it reads the rush agent's counter and draws one Graphics.
  */
-export const WINDUP_NAME = 'tour-windup';
+const WINDUP_NAME = 'tour-windup';
 /** Over the characters (0), under the aim arrow (4). */
-export const WINDUP_DEPTH = 3;
+const WINDUP_DEPTH = 3;
 const COLOUR = 0xff7a2e;
 const BENCHED_OR_DEAD = EntityFlag.benched | EntityFlag.dead;
 
@@ -54,6 +55,5 @@ export function mountWindupCue(scene: Phaser.Scene, view: RenderView, alpha: () 
     scene.events.off('postupdate', draw).off('shutdown', off).off('destroy', off);
     g.destroy();
   };
-  scene.events.once('shutdown', off);
-  scene.events.once('destroy', off);
+  onSceneEnd(scene, off);
 }

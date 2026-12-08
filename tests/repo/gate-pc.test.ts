@@ -1,12 +1,15 @@
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
+import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-pc-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'gate-pc-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(o: { ready?: boolean; rc?: number | undefined; polls?: (number | undefined)[]; submitErr?: Error } = {}): { d: PcDeps; lines: string[] } {
@@ -18,7 +21,7 @@ function mk(o: { ready?: boolean; rc?: number | undefined; polls?: (number | und
     poll: () => Promise.resolve(polls.length > 1 ? polls.shift() : polls[0]),
     fetch: () => Promise.resolve(), cancel: () => Promise.resolve(),
   };
-  return { d: { queue, prepare: () => undefined, sha: 'abc1234def', dir, newId: () => 'u1', out: (s) => { lines.push(s); } }, lines };
+  return { d: { queue, prepare: () => undefined, sha: 'abc1234def', dir, newId: () => 'u1', out: (s) => { lines.push(s); }, sleep: () => Promise.resolve() }, lines };
 }
 
 describe('gate:fast PC offload', () => {
@@ -32,6 +35,11 @@ describe('gate:fast PC offload', () => {
     expect(wantPc([], {}, 0, 14, true)).toBe(true);
     expect(wantPc(['--mac'], {}, 0, 14, true)).toBe(false);
     expect(wantPc([], { TTE_GATE_FAST_PC: '0' }, 0, 14, true)).toBe(false);
+    // builders send no unit work to the PC: docs-only diffs and linked worktrees stay off it
+    expect(wantPc(['--pc'], { TTE_GATE_FAST_DOCS_ONLY: '1' }, 0, 12, true)).toBe(false);
+    expect(wantPc([], {}, 0, 12, true, { linked: true })).toBe(false);
+    expect(wantPc(['--pc'], {}, 0, 12, true, { linked: true })).toBe(false);
+    expect(wantPc([], {}, 0, 12, true, { linked: false })).toBe(true);
   });
   it('prints the ran-on line and returns the PC verdict', async () => {
     const g = mk({ polls: [undefined, 0] });
@@ -64,5 +72,38 @@ describe('gate:fast PC offload', () => {
   });
   it('pcNotRunExit keeps 93/94/97 and maps anything else to 94', () => {
     expect([93, 94, 97, undefined, 1].map(pcNotRunExit)).toEqual([93, 94, 97, 94, 94]);
+  });
+
+  it('gate:fast uses its own cpu-unit lane, so it never waits behind e2e or pc-gate (cpu-short / cpu-full)', () => {
+    expect(UNIT_LANE).toBe('cpu-unit');
+    expect(readFileSync('tools/ci/gate-pc.ts', 'utf8')).toContain('realQueue(env, repo, UNIT_LANE)');
+  });
+
+  it('a dirty watched tree exits 90 with the commit-first line and never submits; a clean tree submits as before', async () => {
+    let submits = 0;
+    const g = mk();
+    g.d.queue = { ...g.d.queue, submit: (id) => { submits++; return Promise.resolve(`raw-${id}`); } };
+    g.d.tree = () => ({ dirty: ['src/core/x.ts'], sameAsMain: false });
+    expect(await runOnPc(g.d)).toBe(EXIT_GATE_DIRTY_TREE);
+    expect(submits).toBe(0);
+    expect(g.lines.join('')).toContain('gate:fast: commit first — the PC tests HEAD abc1234, uncommitted changes would be ignored');
+    const c = mk();
+    c.d.tree = () => ({ dirty: [], sameAsMain: true });
+    expect(await runOnPc(c.d)).toBe(0);
+    expect(c.lines.join('')).toContain('WARNING HEAD abc1234 equals main');
+    expect(c.lines.join('')).toContain('submitted raw-u1');
+  });
+  it('dirtyWatched flags tracked and untracked edits under watched folders, ignores .scratch/ and other paths', () => {
+    expect(dirtyWatched([' M src/a.ts', '?? tools/ci/n.ts', 'R  docs/a.md -> docs/b.md', '?? .claude/x.md', ' M tests/t.ts'])).toEqual(['src/a.ts', 'tools/ci/n.ts', 'docs/b.md', '.claude/x.md', 'tests/t.ts']);
+    expect(dirtyWatched(['?? .scratch/a.txt', ' M package.json', '?? ideas/brainstorm/x.md'])).toEqual([]);
+  });
+  it('a red PC result names why the log tail is unavailable (fetch failed, or output.log missing)', async () => {
+    const bad = mk({ rc: 1 });
+    bad.d.queue.fetch = () => Promise.reject(new Error('scp: connection refused'));
+    expect(await runOnPc(bad.d)).toBe(1);
+    expect(bad.lines.join('')).toContain('PC job log tail unavailable: fetch failed: scp: connection refused');
+    const none = mk({ rc: 1 });
+    expect(await runOnPc(none.d)).toBe(1);
+    expect(none.lines.join('')).toContain('PC job log tail unavailable: output.log missing');
   });
 });

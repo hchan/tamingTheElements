@@ -4,12 +4,15 @@ import type { RenderView } from '@core/index';
 import { StatusId } from '@core/index';
 
 vi.mock('phaser', () => ({ default: {} }));
+vi.mock('../boot/viewport', () => ({ LOGICAL_WIDTH: 1280, LOGICAL_HEIGHT: 720, phoneBoost: () => 1, crisp: (_s: unknown, st: unknown) => st }));
 
 import { HudStatusChips } from './hud-status-chips';
 import { BUFF_SLOT, FRIENDLY_COLOR, HOSTILE_COLOR, HC_FRIENDLY_COLOR } from './buffs';
 import { CHIP_RECTS_KEY } from './arcade-hud';
 import { newHudFlags } from './hud-ctx';
 import type { HudCharacter } from './bars';
+import type { HudRect } from './arcade-hud';
+import { CC_STARTED_KIND, CcDrTracker } from './cc-dr-tracker';
 
 type Call = [string, ...number[]];
 
@@ -88,5 +91,25 @@ describe('HudStatusChips.destroy', () => {
     const { chips, removed } = make();
     expect(() => { chips.destroy(); }).not.toThrow();
     expect(removed).toEqual([CHIP_RECTS_KEY]);
+  });
+});
+
+describe('HudStatusChips DR feed (cc-dr-hud-feed-wiring)', () => {
+  const drView = (tick: number): RenderView => ({ tick, forEachStatus: () => undefined, actionBar: () => undefined, arcade: () => undefined }) as unknown as RenderView;
+  function drawKeys(tracker: CcDrTracker | undefined, tick: number): string[] {
+    const text: unknown = new Proxy({ height: 12 }, { get: (t, n: string) => (n in t ? (t as Record<string, unknown>)[n] : () => text) });
+    const store = new Map<string, unknown>();
+    const scene = { registry: { get: (k: string) => store.get(k), set: (k: string, v: unknown) => store.set(k, v), remove: () => undefined }, add: { text: () => text } } as unknown as Phaser.Scene;
+    const chips = new HudStatusChips(scene, newHudFlags(), { label: () => undefined, dr: () => tracker });
+    chips.drawStatusChips(fakeGfx().gfx, drView(tick), 0, hero, 0, false);
+    return ((store.get(CHIP_RECTS_KEY) as HudRect[][] | undefined)?.[0] ?? []).map(() => 'chip');
+  }
+  it('a ccStarted event yields a DR chip after the feed, and reset clears it', () => {
+    const tracker = new CcDrTracker();
+    tracker.onEvent({ kind: CC_STARTED_KIND, tick: 10, id: 0, cc: 1, ticks: 50, level: 0 });
+    expect(drawKeys(tracker, 20)).toHaveLength(1);
+    tracker.reset();
+    expect(drawKeys(tracker, 20)).toHaveLength(0);
+    expect(drawKeys(undefined, 20)).toHaveLength(0);
   });
 });

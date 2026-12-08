@@ -1,5 +1,6 @@
-import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, type RenderArcade, type SimEvent } from '@core/index';
+import { METER_BAR, ROUND_INTRO_TICKS, ROUNDS_TO_WIN, RoundPhase, SimEventKind, TICK_MS, type RenderArcade, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { ceilSecs } from './stun-secs';
 
 /**
  * Pure Arcade round announcer (FUN-DESIGN 2.10 and section 3, WP-arcade-announcer-view; no Phaser): turns the round
@@ -21,10 +22,10 @@ export const FIGHT_BANNER_TICKS = 30;
 /** A first hit during FIGHT! shortens it to end this many ticks later (0.12 s, the banner's fade-out), so it never sits over the action. */
 export const FIGHT_CUT_TICKS = 6;
 export const HOLD = Number.MAX_SAFE_INTEGER;
-export const TICK_MS = 20;
+export { TICK_MS };
 /** Scale-in of a new banner: from 1 + BANNER_IN_SCALE down to 1 over BANNER_IN_MS (ease-out); none with reduced motion. */
 export const BANNER_IN_MS = 600;
-export const BANNER_IN_SCALE = 1;
+const BANNER_IN_SCALE = 1;
 /** The timer turns to its warning style from this many game ticks left (10 s). */
 export const TIMER_LOW_TICKS = 500;
 
@@ -169,14 +170,14 @@ export function bannerScale(ageMs: number, reduced: boolean): number {
 
 /** Whole seconds left on the round timer (rounded up), two digits: 4500 ticks is "90". */
 export function timerLabel(ticks: number): string {
-  return String(Math.ceil(Math.max(0, ticks) / (1000 / TICK_MS))).padStart(2, '0');
+  return String(ceilSecs(ticks)).padStart(2, '0');
 }
 
 /** The sudden-death round's timer: a word (not only a colour) in front of the seconds, a smaller size and its own colour. */
-export const SUDDEN_TIMER_COLOR = '#c07ab0';
+const SUDDEN_TIMER_COLOR = '#c07ab0';
 export const TIMER_COLOR = '#e0dacb';
 export const LOW_TIMER_COLOR = '#d98a78';
-export const SUDDEN_TIMER_PX = 32;
+const SUDDEN_TIMER_PX = 32;
 
 /** Text, colour and font size of the round timer: `SUDDEN 59` in magenta in the sudden-death round, red under 10 s otherwise. */
 export function timerStyle(ticks: number, sudden: boolean): { text: string; color: string; px: number } {
@@ -223,7 +224,7 @@ export function pips(won: readonly [number, number]): Pip[] {
 /** The cue shown next to the timer in the final seconds. */
 export const FINAL_SECONDS_CUE = 'FINAL SECONDS';
 /** One pulse of the timer lasts this many view ticks (1 s); it grows by up to FINAL_PULSE_SCALE. */
-export const FINAL_PULSE_TICKS = 50;
+const FINAL_PULSE_TICKS = 50;
 export const FINAL_PULSE_SCALE = 0.15;
 
 /** True while a fight (normal or sudden-death round) has TIMER_LOW_TICKS or fewer game ticks left. */

@@ -93,7 +93,7 @@ describe('TesterSession', () => {
     });
     session.enable();
     const off = session.attachArena({ cheat: () => undefined, bench: () => [] });
-    expect(session.arena).toBeDefined();
+    expect(session.arena?.bench()).toEqual([]);
     off();
     expect(session.arena).toBeUndefined();
     expect(n).toBeGreaterThanOrEqual(3);

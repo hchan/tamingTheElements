@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { hermetic } from './disk-guard-hermetic';
+import { scratchGit } from './scratch-git-testkit';
 
 const GUARD = join(process.cwd(), 'tools/ci/disk-guard-90pct.sh');
 const RM = join(process.cwd(), 'tools/ci/rm-merged-worktrees.sh');
@@ -22,8 +23,7 @@ function fixture(): Fixture {
   const dir = mkdtempSync(join(process.cwd(), '.scratch', 'dg90-'));
   const repo = join(dir, 'repo');
   mkdirSync(repo, { recursive: true });
-  const git = (cwd: string, ...a: string[]): string =>
-    execFileSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { cwd, encoding: 'utf8' });
+  const git = (cwd: string, ...a: string[]): string => scratchGit(cwd)(...a);
   git(repo, 'init', '-q', '-b', 'main');
   git(repo, 'commit', '-q', '--allow-empty', '-m', 'base');
   return { dir, repo, wt: (n) => join(repo, '.claude', 'worktrees', n), git };
@@ -87,6 +87,30 @@ describe('disk-guard-90pct.sh', () => {
     try {
       git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
       expect(run(dir, repo, 79)).toBe('');
+      expect(existsSync(wt('agent-m'))).toBe(true);
+      expect(existsSync(join(dir, 'tick.txt'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('exits 3 with one stderr line when df output cannot be parsed, and cleans nothing', () => {
+    const { dir, repo, wt, git } = fixture();
+    try {
+      git(repo, 'worktree', 'add', '-q', '-b', 'agent-m', wt('agent-m'), 'main');
+      for (const text of ['garbage\nnot a df line at all\n', '']) {
+        writeFileSync(join(dir, 'df.txt'), text);
+        const r = spawnSync('sh', [GUARD], {
+          encoding: 'utf8',
+          env: {
+            ...hermetic(process.env), DISK_GUARD_DF: join(dir, 'df.txt'), DISK_GUARD_REPO: repo, DISK_GUARD_STATE: join(dir, 'state'),
+            DISK_GUARD_TICK_CMD: `echo tick-ran > '${join(dir, 'tick.txt')}'`,
+          },
+        });
+        expect(r.status).toBe(3);
+        expect(r.stderr).toBe('disk-guard: cannot read disk usage\n');
+        expect(r.stdout).toBe('');
+      }
       expect(existsSync(wt('agent-m'))).toBe(true);
       expect(existsSync(join(dir, 'tick.txt'))).toBe(false);
     } finally {

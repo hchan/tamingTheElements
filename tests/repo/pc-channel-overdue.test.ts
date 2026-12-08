@@ -32,10 +32,26 @@ describe('pc channel overdue', () => {
     expect(out.join('\n')).toMatch(/nightly e2e/);
     expect(overdueLines({ nowMs: at(6, 29), runs: [run('gate', at(5))] })).toEqual([]);
   });
+  it('injected OS local minutes win over the Date hours', () => {
+    const runs = [run('gate', at(5))];
+    expect(overdueLines({ nowMs: at(6, 29), runs })).toEqual([]);
+    expect(overdueLines({ nowMs: at(6, 29), localMinutes: 6 * 60 + 31, runs }).join('\n')).toMatch(/nightly e2e/);
+    expect(overdueLines({ nowMs: at(6, 31), localMinutes: 6 * 60 + 29, runs })).toEqual([]);
+  });
   it('a 26 h silent or empty ledger is OVERDUE', () => {
     const now = at(12);
     expect(overdueLines({ nowMs: now, runs: [run('gate', now - 27 * 3_600_000)] }).join('\n')).toMatch(/no PcRun record in 26 h/);
     expect(overdueLines({ nowMs: now, runs: [] }).join('\n')).toMatch(/ledger empty/);
+  });
+});
+
+describe('overdue keyed on the oldest untested commit', () => {
+  it('merges every 20 min with a 2 h old verdict is OVERDUE even though main HEAD is fresh', () => {
+    const now = at(14);
+    const commitsMs = [1, 2, 3, 4, 5, 6].map((k) => now - k * 20 * 60_000);
+    const runs = [nightly, run('gate', now - 2 * 3_600_000 - 5 * 60_000)];
+    expect(overdueLines({ nowMs: now, mainMovedMs: commitsMs[0], runs }).join('\n')).toBe('');
+    expect(overdueLines({ nowMs: now, mainMovedMs: commitsMs[0], mainCommitsMs: commitsMs, runs }).join('\n')).toMatch(/pc-run OVERDUE: gate/);
   });
 });
 
@@ -51,6 +67,6 @@ describe('coord:show pc channel section', () => {
     expect(pcOverdueText(common, now)).toMatch(/pc-run OVERDUE/);
     upsert(ledgerPath(common), run('e2e-nightly', at(0, 30)));
     upsert(ledgerPath(common), run('gate', at(11, 30)));
-    expect(pcOverdueText(common, now)).toBe('(on time)');
+    expect(pcOverdueText(common, now)).toBe('(main time unknown: gate overdue rule skipped)'); // .scratch dir is no git repo
   });
 });

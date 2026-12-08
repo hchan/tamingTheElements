@@ -6,22 +6,28 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { PcRun } from './pc-run';
+import type { TriageResult } from './red-triage';
 import { redact } from './redact';
+import { localDate } from './local-date';
 
 export interface RedNotice { id: string; at: string; sha: string; failed: string[]; acked: boolean; redmain: boolean; /** Stage, cause and parsed failing lines (max 10, redacted). */ detail?: string[] }
 
 export const noticeFile = (dir: string): string => join(dir, 'red-notices.jsonl');
 const key = (failed: readonly string[]): string => [...failed].sort().join('|');
 
-export function readNotices(dir: string): RedNotice[] {
-  if (!existsSync(noticeFile(dir))) return [];
-  const out: RedNotice[] = [];
+/** Notices plus the count of lines that were not valid JSON (a torn line must stay visible). */
+export function readNoticesWithTorn(dir: string): { notices: RedNotice[]; torn: number } {
+  const notices: RedNotice[] = [];
+  let torn = 0;
+  if (!existsSync(noticeFile(dir))) return { notices, torn };
   for (const l of readFileSync(noticeFile(dir), 'utf8').split('\n')) {
     if (!l.trim()) continue;
-    try { out.push(JSON.parse(l) as RedNotice); } catch { /* skip a torn line */ }
+    try { notices.push(JSON.parse(l) as RedNotice); } catch { torn++; }
   }
-  return out;
+  return { notices, torn };
 }
+
+export const readNotices = (dir: string): RedNotice[] => readNoticesWithTorn(dir).notices;
 
 /** Append a notice unless the newest notice has the same failure set (no repeats). Returns it, or null. */
 export function addNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; redmain: boolean; detail?: readonly string[] }): RedNotice | null {
@@ -66,7 +72,7 @@ export function briefText(n: RedNotice): string {
 /** Write ideas/brainstorm/red-<id>-<sha>.md for a notice; returns the path. Frontmatter starts with `---`, status: idea. */
 export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new Date()): string {
   const file = join(brainstormDir, `red-${n.id}-${n.sha}.md`);
-  const body = `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
+  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
   mkdirSync(brainstormDir, { recursive: true });
   writeFileSync(file, body);
   return file;
@@ -88,7 +94,7 @@ export function writeRunBrief(r: PcRun, brainstormDir: string, today: Date = new
   const file = join(brainstormDir, `${slug}.md`);
   if (existsSync(file)) return null;
   mkdirSync(brainstormDir, { recursive: true });
-  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${today.toISOString().slice(0, 10)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
+  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
   return slug;
 }
 
@@ -104,4 +110,15 @@ if (process.argv[1]?.endsWith('red-notices.ts')) {
     if (!n) { process.stderr.write('no such notice\n'); process.exit(1); }
     process.stdout.write(cmd === 'brief' ? briefText(n) : `${redact(writeIdea(n, c ?? resolve('ideas/brainstorm')))}\n`);
   } else process.stdout.write(cmd === 'ack' ? (ackNotice(dir, a ?? '') ? 'acked\n' : 'nothing to ack\n') : `${noticesText(dir)}\n`);
+}
+
+/** One notice line per triage result (class, top suspect, idea slug). */
+export function triageLine(r: TriageResult): string {
+  const top = r.suspects[0];
+  return redact(`triage ${r.class}: ${top ? `top suspect ${top.sha.slice(0, 7)} ${top.subject}` : 'no suspect'}; idea ${r.ideaSlug}`);
+}
+
+/** Append the triage line as a notice (deduped by failure set like any notice). */
+export function addTriageNotice(dir: string, n: { at: Date; sha: string; failed: readonly string[]; triage: TriageResult }): RedNotice | null {
+  return addNotice(dir, { at: n.at, sha: n.sha, failed: n.failed, redmain: true, detail: [triageLine(n.triage)] });
 }

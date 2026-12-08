@@ -2,6 +2,9 @@
 // The status file lives in `<git common dir>/tte-gate/nightly-status.json`; see tools/ci/nightly-e2e.ts and docs/TESTING.md.
 import { errorLinesOf } from './e2e-report';
 import { redact } from './redact';
+import { ageText, briefLine, otherErrorsNote, type TouchedSince } from './nightly-status-lines';
+
+export * from './nightly-status-lines';
 
 export const STALE_HOURS = 36;
 export const HISTORY_MAX = 60;
@@ -17,11 +20,13 @@ export interface TestRef {
   /** Spec line and first error line of a failed test (from the JSON report); absent in older statuses. */
   readonly line?: number;
   readonly error?: string;
+  /** Distinct first-error lines of collapsed repeats that differ from `error` (dedupeByTitle); absent when all repeats agree. */
+  readonly otherErrors?: readonly string[];
 }
 
 /** `file:line` plus the first error line, e.g. for "Do next" lines; just the file when no detail was recorded. */
 export function refWhere(t: TestRef): string {
-  return `${t.file}${t.line ? `:${String(t.line)}` : ''}${t.error ? ` ${t.error}` : ''}`;
+  return `${t.file}${t.line ? `:${String(t.line)}` : ''}${t.error ? ` ${t.error}` : ''}${otherErrorsNote(t)}`;
 }
 export interface Counts {
   readonly total: number;
@@ -32,8 +37,13 @@ export interface Counts {
   /** Failed entries matching tools/ci/known-red.json. */
   readonly knownRed: number;
 }
+/** Which spec set a nightly ran: the whole suite, or the important / rest half (e2e-nightly-set.ts). */
+export type NightlyTier = 'full' | 'important' | 'rest';
+export const NIGHTLY_TIERS: readonly NightlyTier[] = ['full', 'important', 'rest'];
 export interface NightlyStatus {
   readonly schema: 1;
+  /** Absent in rows written before tiers existed: those read as `full` (see tierOf). */
+  readonly tier?: NightlyTier;
   readonly state: NightlyState;
   readonly sha: string;
   readonly rawId: string;
@@ -139,14 +149,17 @@ export function unrecordedFailures(failed: readonly TestRef[], known: readonly K
 
 /** One entry per file+title; collapsed repeats are kept as `times` so the list still adds up to the raw counts. */
 export function dedupeByTitle<T extends TestRef>(refs: readonly T[]): T[] {
-  const byKey = new Map<string, { ref: T; n: number }>();
+  const byKey = new Map<string, { ref: T; n: number; others: string[] }>();
   for (const t of refs) {
     const k = `${t.file}\0${t.title}`;
     const e = byKey.get(k);
-    if (e) e.n += t.times ?? 1;
-    else byKey.set(k, { ref: t, n: t.times ?? 1 });
+    const errs = [...(t.error ? [t.error] : []), ...(t.otherErrors ?? [])];
+    if (e) {
+      e.n += t.times ?? 1;
+      for (const x of errs) if (x !== e.ref.error && !e.others.includes(x)) e.others.push(x);
+    } else byKey.set(k, { ref: t, n: t.times ?? 1, others: [...(t.otherErrors ?? [])] });
   }
-  return [...byKey.values()].map(({ ref, n }) => (n > 1 ? { ...ref, times: n } : ref));
+  return [...byKey.values()].map(({ ref, n, others }) => ({ ...ref, ...(n > 1 ? { times: n } : {}), ...(others.length ? { otherErrors: others } : {}) }));
 }
 
 /** Map a router exit code to a state. Only a completed run with results can be pass or red; everything else is not-run. */
@@ -198,24 +211,45 @@ export function validateStatus(v: unknown): NightlyStatus | undefined {
   if (ct !== undefined && !(Array.isArray(ct) && ct.every((l) => typeof l === 'string'))) return undefined;
   const dbr = o['diedBeforeReport'];
   if (dbr !== undefined && !(Array.isArray(dbr) && dbr.every((l) => typeof l === 'string'))) return undefined;
+  if (o['tier'] !== undefined && !NIGHTLY_TIERS.includes(o['tier'] as NightlyTier)) return undefined;
   for (const k of ['durationMs', 'prevTotal', 'previewExited']) if (o[k] !== undefined && typeof o[k] !== 'number') return undefined;
   const c = o['counts'];
   if (c !== undefined && (typeof c !== 'object' || c === null || !['total', 'passed', 'failed', 'flaky', 'skipped', 'knownRed'].every((k) => typeof (c as Record<string, unknown>)[k] === 'number'))) return undefined;
   return o as unknown as NightlyStatus;
 }
 
-export function pendingStatus(sha: string, rawId: string, startedAt: string): NightlyStatus {
-  return { schema: 1, state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: '', failed: [], flaky: [], unrecorded: [], reason: 'submitted, not collected yet' };
+/** The PC is the only e2e host, so a status that records no router line still ran there. */
+export const NIGHTLY_HOST = 'pc';
+
+/** The tier a row ran; rows without one are full runs. */
+export const tierOf = (s: { readonly tier?: NightlyTier }): NightlyTier => s.tier ?? 'full';
+
+export function pendingStatus(sha: string, rawId: string, startedAt: string, reason = 'submitted, not collected yet', tier?: NightlyTier): NightlyStatus {
+  return { schema: 1, ...(tier ? { tier } : {}), state: 'pending', sha, rawId, startedAt, finishedAt: '', exit: null, ranOn: NIGHTLY_HOST, failed: [], flaky: [], unrecorded: [], reason };
 }
 
-export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = ''): NightlyStatus {
-  return { schema: 1, state: 'not-run', sha, rawId, startedAt, finishedAt, exit, ranOn: '', failed: [], flaky: [], unrecorded: [], reason };
+/** Router exits of an attach that mean the PC was busy or unreachable, not that the job ended (94 unreachable, 95 busy). */
+const STILL_RUNNING_EXITS: readonly number[] = [94, 95];
+
+/**
+ * The status to keep when a collect gave up while the job may still be executing on the PC (retry cutoff reached, or the PC could not be
+ * asked): pending with the job id and an explicit "still running" reason, never not-run or lost, so a later collect (the 05:00 slot) attaches
+ * again. Undefined when the collect really ended (results, or job lost 93, or any other exit): that status stands.
+ */
+export function stillRunningStatus(prev: NightlyStatus, after: NightlyStatus | undefined, at: string): NightlyStatus | undefined {
+  if (prev.state !== 'pending' || prev.rawId === '' || !after) return undefined;
+  const open = after.state === 'pending' || (after.state === 'not-run' && after.exit !== null && STILL_RUNNING_EXITS.includes(after.exit));
+  return open ? pendingStatus(prev.sha, prev.rawId, prev.startedAt, `still running at ${at}: not collected yet (job ${prev.rawId} is not cancelled; collect again later)`, prev.tier) : undefined;
+}
+
+export function notRunStatus(sha: string, startedAt: string, finishedAt: string, exit: number | null, reason: string, rawId = '', tier?: NightlyTier): NightlyStatus {
+  return { schema: 1, ...(tier ? { tier } : {}), state: 'not-run', sha, rawId, startedAt, finishedAt, exit, ranOn: '', failed: [], flaky: [], unrecorded: [], reason };
 }
 
 /** Status after collecting a finished job. */
 export function finishStatus(prev: NightlyStatus, exit: number, results: Results | undefined, known: readonly KnownRed[], finishedAt: string, ranOn: string, prevTotal?: number, previewExited?: number, collectTail?: readonly string[], diedBeforeReport?: readonly string[]): NightlyStatus {
   const ms = Date.parse(finishedAt) - Date.parse(prev.startedAt);
-  const base = { ...prev, finishedAt, exit, ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
+  const base = { ...prev, finishedAt, exit, ranOn: ranOn.trim() === '' ? NIGHTLY_HOST : ranOn, ...(Number.isFinite(ms) && ms >= 0 ? { durationMs: ms } : {}), ...(previewExited !== undefined ? { previewExited } : {}) };
   if (!results) return { ...base, state: 'not-run', failed: [], flaky: [], unrecorded: [], reason: exitReason(exit), ...(collectTail?.length ? { collectTail } : {}), ...(diedBeforeReport?.length ? { diedBeforeReport } : {}) };
   const rawUnrecorded = unrecordedFailures(results.failed, known);
   const unrecorded = dedupeByTitle(rawUnrecorded);
@@ -248,77 +282,22 @@ export function summaryLine(s: NightlyStatus): string | undefined {
   if (!c) return undefined;
   const dur = s.durationMs !== undefined ? `${formatDuration(s.durationMs)}, ` : '';
   const prev = s.prevTotal !== undefined ? ` (prev ${String(s.prevTotal)})` : '';
-  return `full e2e: ${dur}${String(c.total)} tests: ${String(c.passed)} passed, ${String(c.failed)} failed (${String(c.knownRed)} known-red), ${String(c.flaky)} flaky, ${String(c.skipped)} skipped${prev}`;
+  return `${tierOf(s)} e2e: ${dur}${String(c.total)} tests: ${String(c.passed)} passed, ${String(c.failed)} failed (${String(c.knownRed)} known-red), ${String(c.flaky)} flaky, ${String(c.skipped)} skipped${prev}`;
 }
 
 /** Total specs of the newest history line that has counts (history is newest-last JSONL). */
-export function prevTotalFromHistory(lines: readonly string[]): number | undefined {
+export function prevTotalFromHistory(lines: readonly string[], tier: NightlyTier = 'full'): number | undefined {
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
-      const t = (JSON.parse(lines[i] ?? '') as { counts?: { total?: unknown } }).counts?.total;
+      const row = JSON.parse(lines[i] ?? '') as { tier?: NightlyTier; counts?: { total?: unknown } };
+      if (tierOf(row) !== tier) continue; // a tiered run is only compared with the same tier
+      const t = row.counts?.total;
       if (typeof t === 'number') return t;
     } catch {
       /* skip corrupt line */
     }
   }
   return undefined;
-}
-
-/** `N h old` from finishedAt (startedAt while unfinished); `age unknown` when unparseable. */
-export function ageText(s: NightlyStatus, nowMs: number): string {
-  const t = Date.parse(s.finishedAt || s.startedAt);
-  return Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
-}
-
-/** One line telling a stale red from a live one; undefined when the sha is main HEAD (ahead 0). `ahead` undefined = unknown. */
-export function staleRedNote(sha: string, finishedAt: string, ahead: number | undefined, nowMs: number): string | undefined {
-  if (ahead === 0) return undefined;
-  const short = sha.slice(0, 7);
-  const t = Date.parse(finishedAt);
-  const age = Number.isFinite(t) ? `${String(Math.max(0, Math.round((nowMs - t) / 3600_000)))} h old` : 'age unknown';
-  const n = ahead === undefined ? '?' : String(ahead);
-  return `  ${short} is ${age}, main is ${n} commit${ahead === 1 ? '' : 's'} ahead; ${short} is not main HEAD: rerun the failing files before treating this as live`;
-}
-
-/** Unique vitest test files named by the failing entries of a red precheck (tsc and e2e entries are skipped). */
-export function precheckTestFiles(failing: readonly string[] | undefined): string[] {
-  const out = new Set<string>();
-  for (const f of failing ?? []) {
-    const m = /^(\S+\.test\.ts)\b/.exec(f.trim());
-    if (m?.[1]) out.add(m[1]);
-  }
-  return [...out];
-}
-
-/** Both shas and, after `rerun` (the named files on main; true = pass), a STALE or RED marker. undefined when no rerun applies. */
-export function precheckRerunLine(preSha: string, mainSha: string, files: readonly string[], rerun: (files: readonly string[]) => boolean): string | undefined {
-  if (preSha === mainSha || files.length === 0) return undefined;
-  const ok = rerun(files);
-  const head = `  precheck ${preSha.slice(0, 7)} vs main ${mainSha.slice(0, 7)}: rerun of ${String(files.length)} file${files.length === 1 ? '' : 's'} on main`;
-  return ok ? `${head} PASSED: precheck is STALE (no longer applies)` : `${head} FAILED: precheck is still RED`;
-}
-
-/** Short sha of the newest commit that touched a spec file since the nightly sha, or undefined. */
-export type TouchedSince = (file: string) => string | undefined;
-
-/** Builds a TouchedSince from an injected git runner (args after `git`, returns stdout). A git failure means "unknown", never an error. */
-export function makeTouchedSince(git: (args: readonly string[]) => string, nightlySha: string): TouchedSince {
-  return (file) => {
-    // Playwright reports the file relative to testDir.
-    const path = file.startsWith('tests/') ? file : `tests/e2e/${file}`;
-    try {
-      const sha = git(['log', '-1', '--format=%H', `${nightlySha}..main`, '--', path]).trim();
-      return /^[0-9a-f]{7,40}$/.test(sha) ? sha.slice(0, 7) : undefined;
-    } catch {
-      return undefined;
-    }
-  };
-}
-
-/** One ready S-brief line for an unrecorded red: spec, title, exact rerun, and the commit that touched the spec since the nightly (when known). */
-export function briefLine(t: TestRef, since?: string): string {
-  const path = t.file.startsWith('tests/') ? t.file : `tests/e2e/${t.file}`;
-  return `spec ${path}${t.line ? `:${String(t.line)}` : ''} | title "${t.title}"${t.error ? ` | first error: ${t.error}` : ''} | rerun \`pnpm e2e -- ${path}\`${since ? ` | commit since nightly: ${since}` : ''}`;
 }
 
 /**
@@ -367,9 +346,12 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
       if (unrec) out.push(`    brief: ${briefLine(t, since)}`);
     }
   } else out.push(`nightly e2e: not-run (${s.reason}) for ${short}`);
-  if (s.collectTail?.length) {
+  // The died block already prints the log tail; show only collect lines it did not.
+  const shown = new Set((s.diedBeforeReport ?? []).map((l) => l.trim()));
+  const tailOnce = (s.collectTail ?? []).filter((l) => !shown.has(l.trim()));
+  if (tailOnce.length) {
     out.push('  collect stderr tail:');
-    for (const l of s.collectTail) out.push(`    ${l}`);
+    for (const l of tailOnce) out.push(`    ${l}`);
   }
   if (s.diedBeforeReport?.length) for (const l of s.diedBeforeReport) out.push(`  ${l}`);
   const sum = summaryLine(s);
@@ -381,37 +363,8 @@ export function describeStatus(s: NightlyStatus | undefined, nowMs: number, touc
   return out;
 }
 
-export const PREP_REASON_PREFIX = 'could not prepare the fix worktree: ';
-
-/** The fix-prep failure reason (nightly-fix-prep.ts stores `could not prepare the fix worktree: <why>` as a blocker) on its own labelled line; empty when none. */
-export function prepReasonLines(blockers: readonly string[]): string[] {
-  const b = blockers.find((x) => x.startsWith(PREP_REASON_PREFIX));
-  return b ? [`fix worktree prep failed: ${b.slice(PREP_REASON_PREFIX.length)}`] : [];
-}
-
 /** Newest-last history, trimmed to HISTORY_MAX lines. */
 export function appendHistory(lines: readonly string[], s: NightlyStatus): string[] {
   return [...lines, JSON.stringify(s)].slice(-HISTORY_MAX);
 }
 
-export interface VerdictInput {
-  /** Newest full run with no new reds (green or known-red only); undefined when none is recorded. */
-  readonly greenSha?: string;
-  /** `git merge-base --is-ancestor origin/main <greenSha>`: the green run is newer than origin/main (a plain fast-forward). */
-  readonly originIsAncestor?: boolean;
-  /** `git merge-base --is-ancestor <greenSha> origin/main`: the green run is already contained in origin/main. */
-  readonly greenInOrigin?: boolean;
-  /** `git rev-list --count origin/main..main`; undefined when unknown. */
-  readonly ahead?: number;
-}
-
-/** The one line `pnpm nightly:status` prints first: last green full run, newer than origin/main or not, commits ahead, and the push blocker in words. */
-export function verdictLine(i: VerdictInput): string {
-  const ahead = i.ahead === undefined ? 'unknown number of' : String(i.ahead);
-  if (!i.greenSha) return `verdict: no green full run recorded; main is ${ahead} commits ahead of origin/main; blocker: need a green full run before anything can be pushed`;
-  const g = i.greenSha.slice(0, 7);
-  const head = `verdict: last green full run ${g}`;
-  if (i.originIsAncestor && !i.greenInOrigin) return `${head} is newer than origin/main; main is ${ahead} commits ahead; blocker: none, the push of ${g} can fast-forward origin/main`;
-  if (i.greenInOrigin) return `${head} is not newer than origin/main (already contained in it); main is ${ahead} commits ahead; blocker: last green ${g} is older than origin/main; need a green full run on a newer commit`;
-  return `${head} is not newer than origin/main (diverged); main is ${ahead} commits ahead; blocker: origin/main is not an ancestor of ${g}; need a green full run on a commit that contains origin/main`;
-}

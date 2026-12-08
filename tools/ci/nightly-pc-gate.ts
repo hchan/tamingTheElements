@@ -116,3 +116,43 @@ export function describePcGate(n: PcGateNote | undefined): string[] {
     n.failing.length ? `failing: ${n.failing.join(', ')}` : '', n.freeze.on ? `freeze on (${n.freeze.reason || 'no reason'}${n.freeze.stale ? ', stale' : ''})` : '', n.ageMin !== null ? `status ${String(n.ageMin)} min old` : ''].filter(Boolean);
   return [`  pc gate note: ${n.label}${bits.length ? ` - ${bits.join('; ')}` : ''}`];
 }
+
+/**
+ * D2 (coordinator, 2026-11-30): the redClass verdicts that do NOT block the 02:00 push, so a flaky PC red cannot stall a night.
+ * The ledger row has no class; the class is read from the status file (latest PC sha only), so an older flaky red blocks until
+ * a later green resolves it.
+ */
+export const PUSH_EXEMPT_RED_CLASSES: readonly string[] = ['flaky'];
+
+export interface PushBlockRow { readonly kind: string; readonly verdict: string; readonly sha: string; readonly runId: string; readonly resolvedBy?: string; readonly machine?: string; /** Per-row exemption (ledger rows): an exempt class skips this row only, not the whole sha. */ readonly redClass?: string }
+
+/** Owner default (2026-12-01): only PC rows (or legacy rows without a machine field) count; Mac gate rows never block or clear. */
+const isPcRow = (r: { readonly machine?: string }): boolean => r.machine === undefined || r.machine === 'pc';
+
+/**
+ * Reasons not to push: open (no resolvedBy, no later green gate row at a descendant inside the push) gate reds in the ledger whose
+ * sha is in the push range (ancestor of `tested`, not of origin/main) and is not exempt. Pure given `isAncestor`; empty means push.
+ */
+export function pcGateRedBlockers(allRows: readonly PushBlockRow[], tested: string, isAncestor: IsAncestor, exemptShas: ReadonlySet<string> = new Set()): string[] {
+  const rows = allRows.filter(isPcRow);
+  const within = (s: string): boolean => s === tested || isAncestor(s, tested);
+  const greens = rows.filter((r) => r.kind.startsWith('gate') && r.verdict === 'ok' && within(r.sha));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const r of rows) {
+    if (!r.kind.startsWith('gate') || r.verdict !== 'red' || r.resolvedBy || r.sha === '' || seen.has(r.sha)) continue;
+    if (r.redClass !== undefined && PUSH_EXEMPT_RED_CLASSES.includes(r.redClass)) continue;
+    if (exemptShas.has(r.sha) || !within(r.sha) || isAncestor(r.sha, 'origin/main')) continue;
+    if (greens.some((g) => g.sha !== r.sha && isAncestor(r.sha, g.sha))) continue;
+    seen.add(r.sha);
+    out.push(`open PC gate red ${r.sha.slice(0, 7)} (run ${r.runId}) is in the push range and not flaky; no push until a green gate follows it`);
+  }
+  return out;
+}
+
+/** The status file's latest sha when its red class is exempt (flaky); empty set otherwise. Never throws. */
+export function exemptRedShas(statusDir: string): Set<string> {
+  const s = readPcGateFile(statusDir) as (PcFileStatus & { redClass?: { verdict?: string } | null }) | undefined;
+  const v = s?.redClass?.verdict;
+  return new Set(typeof s?.sha === 'string' && typeof v === 'string' && PUSH_EXEMPT_RED_CLASSES.includes(v) ? [s.sha] : []);
+}

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stop hook: before the coordinator ends a turn, check that enough builder agents of THIS session are still running.
-# Target = $TTE_POOL_TARGET (default 15). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) without an end_turn/SubagentStop line, written within the last 6 hours (quiet is fine);
+# Target = $TTE_POOL_TARGET, else the integer in <project>/.claude/agent-pool.target (gitignored, clamped to 20; $TTE_POOL_TARGET_FILE overrides the path), else poolTarget(TTE_CPU_SLOTS) from tools/ci/pool-queue-depth.ts (slots + 5, default 2 slots -> 7, max 20; owner 2026-12-01, builders beyond slot capacity only queue). "Running" = this session's builder agent-*.output files (<root>/<project>/<session_id>/tasks/) without an end_turn/SubagentStop line, written within the last 6 hours (quiet is fine);
 # planners and reviewers (non-builder agentType in the sibling .meta.json) are skipped.
 # Root: $TTE_AGENT_OUTPUT_ROOT, else the first of $TMPDIR/claude-<uid>, /private/tmp/claude-<uid>, /tmp/claude-<uid> that holds this session (override list: $TTE_AGENT_OUTPUT_ROOTS, colon-separated). Unknown root or session -> allow the stop.
 # Never blocks when 1-min load >= 27 (one under the coordinator-loop cap of 28; $TTE_POOL_LOAD1, or the older $TTE_POOL_LOAD, overrides the reading) or battery < 10% off AC ($TTE_POOL_BATTERY overrides).
@@ -9,11 +9,52 @@
 # gate:fast/gate:commit, both registered by tools/ci/e2e-bgjob.ts) counts as running.
 # Lock root: $TTE_LOCK_ROOT, else <git common dir>/tte-locks of the project dir.
 # Below EMERGENCY_FLOOR_GB (pool-disk.ts) free it prints 'disk emergency: free space first' and does not block.
+# Exits 0 silently while the cpu-slot queue is at or over its cap (pool-queue-depth.ts --at-cap), or while launch pacing holds (pool-check.ts --pacing exits 19: a --claim would be refused, so the order cannot be obeyed).
 # Blocks the stop once per turn (stop_hook_active honoured).
 # At 0 builders it appends push-alarm.mjs's line and counts idle turns in $root/tte-idle-<session>; 3 or more adds ESCALATE.
 # Opt-in: does nothing unless TTE_AGENT_POOL=1 or the marker file .claude/agent-pool.on exists in the project dir.
 in=$(cat)
 if [ "${TTE_AGENT_POOL:-}" != 1 ] && [ ! -f "${CLAUDE_PROJECT_DIR:-$PWD}/.claude/agent-pool.on" ]; then exit 0; fi
+# SLO gate (slo:check, tools/ci/slo-check.ts): an unacked breach/escalate finding in tte-gate/slo-status.json, or a status file older than
+# 15 min while the pool is on, blocks the stop with exit 2, even at high load (owner decision). sed/grep only (10 s hook timeout).
+# Status dir: $TTE_SLO_DIR, else <git common dir>/tte-gate of the project dir. A missing file is not a block (slo:check never ran here).
+sdir="${TTE_SLO_DIR:-}"
+if [ -z "$sdir" ]; then sgc=$(git -C "${CLAUDE_PROJECT_DIR:-$PWD}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null); [ -n "$sgc" ] && sdir="$sgc/tte-gate"; fi
+sf="$sdir/slo-status.json"
+if [ -n "$sdir" ] && [ -f "$sf" ]; then
+  sflat=$(tr -d '\n' < "$sf" 2>/dev/null | sed 's/  */ /g; s/}, */}\
+/g')
+  smsg=""; sesc=""
+  while IFS= read -r sl; do
+    [ -n "$sl" ] || continue
+    case "$sl" in *'"acked": false'*|*'"acked":false'*) ;; *) continue;; esac
+    slv=$(printf '%s' "$sl" | sed -n 's/.*"level" *: *"\([a-z]*\)".*/\1/p')
+    case "$slv" in breach|escalate) ;; *) continue;; esac
+    sst=$(printf '%s' "$sl" | sed -n 's/.*"stage" *: *"\([^"]*\)".*/\1/p')
+    sms=$(printf '%s' "$sl" | sed -n 's/.*"missed" *: *\([0-9]*\).*/\1/p')
+    sca=$(printf '%s' "$sl" | sed -n 's/.*"cause" *: *"\(.*\)", *"next".*/\1/p')
+    snx=$(printf '%s' "$sl" | sed -n 's/.*"next" *: *"\(.*\)", *"acked".*/\1/p')
+    smsg="$smsg
+SLO $slv $sst (missed $sms): $sca. Next: $snx. Ack once handled: pnpm slo:check --ack $sst \"<what you did>\" (a higher missed count un-acks)."
+    [ "$slv" = escalate ] && sesc="$sesc $sst:$sms"
+  done <<EOF
+$sflat
+EOF
+  if [ -n "$smsg" ]; then
+    for e in $sesc; do
+      shd="${TTE_HANDOFF_DIR:-$HOME/claudetmp/handoff}"
+      shf=$(ls -t "$shd"/*.md 2>/dev/null | head -n 1)
+      [ -n "$shf" ] || { shf="$HOME/claudetmp/coordinator-handoff.md"; mkdir -p "$(dirname "$shf")" 2>/dev/null; }
+      grep -qF "SLO ESCALATE $e " "$shf" 2>/dev/null || printf '\n## SLO ESCALATE %s (%s)\nUnacked SLO escalation; Stop hook blocks until `pnpm slo:check --ack <stage> "<what you did>"`.\n' "$e" "$(date '+%Y-%m-%d %H:%M')" >> "$shf" 2>/dev/null
+    done
+    echo "SLO gate: unacked breach, ending the turn is blocked (applies at any load).$smsg" >&2
+    exit 2
+  fi
+  if [ -n "$(find "$sf" -mmin +15 2>/dev/null)" ]; then
+    echo "SLO gate: slo-status.json is older than 15 min while the pool is on. Run pnpm slo:check (fix whatever stops it from running) before ending the turn." >&2
+    exit 2
+  fi
+fi
 # Re-block while the pool is short, up to $TTE_POOL_MAX_BLOCKS (default 4) times per turn, so launching ONE builder
 # does not satisfy the hook (owner, 2026-11-28: "you made this mistake MANY times"). The counter resets once the pool is full.
 active=0
@@ -30,21 +71,28 @@ if [ -n "${TTE_AGENT_OUTPUT_ROOT:-}" ]; then root="$TTE_AGENT_OUTPUT_ROOT"; else
   done
 fi
 [ -n "$root" ] && [ -d "$root" ] || exit 0
-target="${TTE_POOL_TARGET:-15}"
-case "$target" in ''|*[!0-9]*) target=15;; esac
+target="${TTE_POOL_TARGET:-}"
+if [ -z "$target" ] || [ "$target" != "${target#*[!0-9]}" ]; then
+  target=7  # POOL_DEFAULT_TARGET (2 slots + 5); replaced by the helper below, which also reads .claude/agent-pool.target
+  hr="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+  if [ -n "$hr" ] && [ -x "$hr/node_modules/.bin/tsx" ]; then
+    tt=$(cd "$hr" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --target 2>/dev/null | head -n 1)
+    case "$tt" in ''|*[!0-9]*) ;; *) target="$tt";; esac
+  fi
+fi
 load="${TTE_POOL_LOAD1:-${TTE_POOL_LOAD:-$(uptime 2>/dev/null | sed -n 's/.*load averages*: *\([0-9.]*\).*/\1/p' | head -n 1)}}"
 load="${load%%.*}"
 case "$load" in ''|*[!0-9]*) load=0;; esac
 [ "$load" -ge 27 ] && exit 0
 batt="${TTE_POOL_BATTERY:-}"
-if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then
-  b=$(pmset -g batt 2>/dev/null)
+if [ -z "$batt" ] && command -v pmset >/dev/null 2>&1; then # portable-ok: command -v guard
+  b=$(pmset -g batt 2>/dev/null) # portable-ok: inside command -v guard
   case "$b" in *"AC Power"*) ;; *) batt=$(printf '%s' "$b" | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1);; esac
 fi
 case "$batt" in ''|*[!0-9]*) ;; *) [ "$batt" -lt 10 ] && exit 0;; esac
 # Battery floor (pool-battery.ts BATTERY_FLOOR_PCT, owner 2026-11-29): at or below 20% launches are off, even on AC; says so once per low spell.
 bp="${TTE_POOL_BATTERY:-}"
-if [ -z "$bp" ] && command -v pmset >/dev/null 2>&1; then bp=$(pmset -g batt 2>/dev/null | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1); fi
+if [ -z "$bp" ] && command -v pmset >/dev/null 2>&1; then bp=$(pmset -g batt 2>/dev/null | sed -n 's/.* \([0-9]*\)%.*/\1/p' | head -n 1); fi # portable-ok: command -v guard
 case "$bp" in ''|*[!0-9]*) ;; *)
   if [ "$bp" -le 20 ]; then
     bf="$root/tte-battery-said-$sid"
@@ -70,7 +118,9 @@ for d in "$root"/*/"$sid"/tasks; do
       t=$(sed -n 's/.*"agentType" *: *"\([^"]*\)".*/\1/p' "$mf" 2>/dev/null | head -n 1)
       case "$t" in small-planner|Plan|Explore|art-director|gameplay-balance-analyst|repo-score|parity-verifier|hero-artist|*-reviewer) np=$((np+1)); continue;; esac
       # A general-purpose agent is a builder only when it has its own worktree (read-only planners and scouts have none).
-      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null; then np=$((np+1)); continue; fi
+      # Hand-made worktrees (.claude/worktrees/<slug>, claudetmp/wt-*) set no meta flag: also accept a first prompt line (first .jsonl line) that names one.
+      if [ "$t" = general-purpose ] && ! grep -q '"spawnedWithWorktree" *: *true\|"worktreePath"' "$mf" 2>/dev/null \
+        && ! head -n 1 "$lt" 2>/dev/null | grep -q '\.claude/worktrees/\|claudetmp/wt-'; then np=$((np+1)); continue; fi
     fi
     n=$((n+1))
   done
@@ -97,6 +147,13 @@ fi
 maxb="${TTE_POOL_MAX_BLOCKS:-4}"; case "$maxb" in ''|*[!0-9]*) maxb=4;; esac
 blk="$root/tte-blocks-$sid"; bn=$(cat "$blk" 2>/dev/null); case "$bn" in ''|*[!0-9]*) bn=0;; esac
 if [ "$n" -ge "$target" ]; then printf '0\n' > "$blk" 2>/dev/null; exit 0; fi
+# cpu-slot queue at or over QUEUE_DEPTH_CAP (pool-queue-depth.ts --at-cap, exit 0): a launch only deepens the queue, so stay silent (token efficiency, owner 2026-12-01).
+qh="$(cd "$(dirname "$0")/../.." 2>/dev/null && pwd)"
+if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ] && (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --at-cap >/dev/null 2>&1); then exit 0; fi
+# Launch pacing holds (pool-check.ts --pacing exits 19, pacingVerdict): claims are refused for a few minutes, so an order to launch only costs tokens.
+if [ -n "$qh" ] && [ -x "$qh/node_modules/.bin/tsx" ]; then
+  (cd "$qh" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-check.ts --pacing >/dev/null 2>&1); [ $? -eq 19 ] && exit 0
+fi
 if [ "$active" -eq 1 ] && [ "$bn" -ge "$maxb" ]; then exit 0; fi
 if [ "$active" -eq 0 ]; then bn=0; fi
 printf '%s\n' "$((bn+1))" > "$blk" 2>/dev/null
@@ -113,19 +170,17 @@ if [ "$n" -lt "$target" ]; then
     gb=$(printf '%s' "$dj" | sed -n 's/.*"freeGb" *: *\([0-9.]*\).*/\1/p')
     case "$dj" in *'"emergency":true'*) echo "disk emergency: free space first (${gb} GB free, under the emergency floor); not blocking the stop." >&2; exit 0;; esac
     if [ -n "$ml" ] && [ "$ml" -lt "$want" ]; then want=$ml; dnote=" Disk low (${gb} GB free, floor 20 GB): launch at most $ml."; fi
-    # cpu-slot queue depth (pool-queue-depth.ts QUEUE_DEPTH_CAP): waiting gates are invisible to load1; at the cap launch at most 1.
+    # cpu-slot queue depth (pool-queue-depth.ts): waiting gates are invisible to load1; the at-cap case already exited above.
     qj=$(cd "$hroot" && perl -e 'alarm 5; exec @ARGV' node_modules/.bin/tsx tools/ci/pool-queue-depth.ts --want "$want" 2>/dev/null | head -n 1)
     qd=$(printf '%s' "$qj" | sed -n 's/.*"depth" *: *\([0-9][0-9]*\).*/\1/p')
-    qm=$(printf '%s' "$qj" | sed -n 's/.*"maxLaunch" *: *\([0-9][0-9]*\).*/\1/p')
     [ -n "$qd" ] && dnote="$dnote cpu-slot queue depth $qd (load1 $load)."
-    if [ -n "$qm" ] && [ "$qm" -lt "$want" ]; then want=$qm; dnote="$dnote Queue at cap: launch at most $qm."; fi
   fi
   pnote=""; [ "$np" -gt 0 ] && pnote=" ($np planners excluded)"
   {
     echo "Agent pool low (~$n of $target of this session's builders still writing; planners do not count)$pnote. Launch $want builders in ONE message (parallel Agent calls; pool:check --claim each; it waits through exit-19 pacing by default, --no-wait opts out) before ending this turn; one launch is not enough.$dnote Start with pnpm pool:check --next (Sonnet builder, own worktree + E2E_PORT)."
     echo "Nothing launchable means generate work in THIS turn (coordinator-loop.md rule 8): diagnose a failed or NOT PUSHED night and start its fix; file follow-ups from finished builders' reports in one worktree commit; turn the night's Do next lines and unrecorded reds into S briefs; launch. 'Nothing changed', 'waiting' and 'ideas exhausted' do not end a turn."
     [ "$n" -eq 0 ] && node "$(dirname "$0")/push-alarm.mjs" </dev/null 2>/dev/null
-    if [ "$s" -ge 3 ]; then
+    if [ "$s" -ge 3 ] && [ "$np" -eq 0 ]; then # a running planner/scout is progress: no ESCALATE
       echo "ESCALATE: $s turns in a row at 0 builders. Start one read-only Opus planner now for 10 launchable S briefs (no sim files while NOT PUSHED, no claimed shared file) and launch builders from its list before this turn ends."
       # Record the stuck state in the newest handoff file so SessionStart prints it after a compaction or restart.
       hdir="${TTE_HANDOFF_DIR:-$HOME/claudetmp/handoff}"

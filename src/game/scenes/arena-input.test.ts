@@ -4,6 +4,7 @@ import type { RenderView, SimWorld } from '@core/index';
 const bars: { team: number }[] = [];
 const agents: { clock?: () => number }[] = [];
 const benchTeams: number[] = [];
+const order: string[] = [];
 
 vi.mock('../hud/action-bar-view', () => ({
   ActionBarView: class {
@@ -12,15 +13,16 @@ vi.mock('../hud/action-bar-view', () => ({
 }));
 vi.mock('../input/keyboard-agent', () => ({
   KeyboardAgent: class {
-    constructor(o: { clock?: () => number }) { agents.push(o); }
-    attach(): () => void { return () => undefined; }
+    readonly name: string;
+    constructor(o: { clock?: () => number; cheatsEnabled?: boolean }) { agents.push(o); this.name = o.cheatsEnabled ? 'p1' : 'p2'; }
+    attach(): () => void { return () => { order.push(`keys-${this.name}`); }; }
     currentBindings(): object { return {}; }
   },
 }));
-vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => undefined }) }));
+vi.mock('../a11y/pause-dialog', () => ({ createPauseDialog: () => ({ destroy: () => { order.push('dialog'); } }) }));
 vi.mock('../a11y/announcer', () => ({
   MATCH_START: 'start',
-  createLiveRegion: () => ({ speak: () => undefined, destroy: () => undefined }),
+  createLiveRegion: () => ({ speak: () => undefined, destroy: () => { order.push('live'); } }),
   Announcer: class { say(): void { /* none */ } },
 }));
 vi.mock('../platform/input/bindings', () => ({ getBindings: () => ({}) }));
@@ -65,5 +67,23 @@ describe('mountArenaInput local side', () => {
     expect(bars.map((b) => b.team)).toEqual([0]);
     expect(clock).toBe(100);
     expect(benchTeams).toEqual([0]);
+  });
+});
+
+describe('mountArenaInput cleanups', () => {
+  it('runs teardown in mount order: tester, dialog and live region, second player, player one', () => {
+    order.length = 0;
+    const cleanups: (() => void)[] = [];
+    mountArenaInput({
+      scene: {} as never,
+      launch: { local2: true, tester: { openPanel: () => undefined, session: { attachArena: () => () => { order.push('tester'); } } } } as never,
+      world: { state: { arcade: new Int32Array(0) } } as unknown as SimWorld,
+      view: { actionBar: () => ({ tick: 0 }) } as unknown as RenderView,
+      arcade: false, online: false,
+      swapNotice: () => undefined, audio: () => undefined, togglePause: () => undefined, cheat: () => undefined,
+      clicks: [], cleanups,
+    });
+    for (const off of cleanups) off();
+    expect(order).toEqual(['tester', 'dialog', 'live', 'keys-p2', 'keys-p1']);
   });
 });

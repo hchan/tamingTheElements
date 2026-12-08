@@ -5,12 +5,13 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { JOBS, render, varsFor, WATCH_INTERVAL_SEC, WATCH_JOB } from '../../tools/ci/nightly-install';
 import { submit, type RunResult } from '../../tools/ci/nightly-e2e';
 import { pendingStatus } from '../../tools/ci/nightly-status';
-import { acquireWatchLock, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
+import { acquireWatchLock, MAX_RUN_H, watch, watchLockPath, type WatchDeps } from '../../tools/ci/nightly-watch';
 
 let dir: string;
 let calls: string[];
 let sleeps: number[];
 let out: string;
+let timeouts: (number | undefined)[];
 
 const statusFile = (): string => join(dir, 'gate', 'nightly-status.json');
 function setPending(rawId = 'raw-9'): void {
@@ -23,10 +24,11 @@ function deps(codes: number[], opts: { alive?: boolean; onWait?: () => void } = 
     repo: join(dir, 'repo'),
     statusDir: join(dir, 'gate'),
     now: () => new Date('2026-11-28T01:00:00Z'),
-    run: (cmd, args): RunResult => {
+    run: (cmd, args, _cwd, _env, timeoutMs): RunResult => {
       const line = `${cmd} ${args.join(' ')}`;
       calls.push(line);
       if (line.includes('gpu:wait')) {
+        timeouts.push(timeoutMs);
         opts.onWait?.();
         return { code: codes.shift() ?? 0, stdout: '', stderr: '' };
       }
@@ -48,6 +50,7 @@ beforeEach(() => {
   mkdirSync(resolve('.scratch'), { recursive: true });
   dir = mkdtempSync(join(resolve('.scratch'), 'nightly-watch-'));
   calls = [];
+  timeouts = [];
   sleeps = [];
   out = '';
 });
@@ -74,6 +77,22 @@ describe('nightly watcher', () => {
     expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(3);
     expect(sleeps).toEqual([60_000, 60_000]);
     expect(calls[3]).toMatch(/collect-and-fix/);
+  });
+  it('caps each gpu:wait at MAX_RUN_H; a wait that only looks running (timed out) leads to exactly one collect', () => {
+    setPending();
+    expect(MAX_RUN_H).toBe(3);
+    watch(deps([124, 124, 124]));
+    expect(timeouts).toEqual([MAX_RUN_H * 3_600_000]);
+    expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
+    expect(out).toMatch(/still pending after 3 h/);
+  });
+  it('a lost reply (exit 93) leads to exactly one collect, no more waiting', () => {
+    setPending();
+    watch(deps([93, 93]));
+    expect(calls.filter((c) => c.includes('gpu:wait'))).toHaveLength(1);
+    expect(calls.filter((c) => c.includes('collect-and-fix'))).toHaveLength(1);
+    expect(out).toMatch(/lost/);
   });
   it('does nothing without a pending run', () => {
     expect(watch(deps([0]))).toBe(0);

@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
-import { depthLine, launchCap, queueDepth, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { atCap, depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
+const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-qd-')); dirs.push(d); return d; };
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 const waiter = (root: string, n: number): void => {
@@ -16,12 +18,38 @@ const waiter = (root: string, n: number): void => {
   writeFileSync(join(root, `${name}.lock`, 'owner.json'), JSON.stringify({ pid: process.pid, startedAt: 1000 + n, cwd: '/w/x', cmd: 'gate' }));
 };
 
+describe('pool target precedence', () => {
+  it('env beats file beats slots + 5; invalid falls through; clamps to 20', () => {
+    expect(resolvePoolTarget(2, undefined, undefined)).toBe(7);
+    expect(resolvePoolTarget(2, undefined, '10\n')).toBe(10);
+    expect(resolvePoolTarget(2, '4', '10')).toBe(4);
+    expect(resolvePoolTarget(2, 'x', '10')).toBe(10);
+    expect(resolvePoolTarget(2, '', 'junk')).toBe(7);
+    expect(resolvePoolTarget(2, undefined, '99')).toBe(20);
+    expect(resolvePoolTarget(2, '99', undefined)).toBe(20);
+  });
+});
+
 describe('cpu-slot queue depth in refill decisions', () => {
   it('counts live waiters; missing root is 0', () => {
     const root = tmp();
     expect(queueDepth(join(root, 'none'))).toBe(0);
     waiter(root, 1);
     expect(queueDepth(root)).toBe(1);
+  });
+  it('an unreadable root (a regular file) is -1 with a stderr WARN, not 0', () => {
+    const f = join(tmp(), 'file');
+    writeFileSync(f, 'x');
+    const w = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(queueDepth(f)).toBe(-1);
+      expect(String(w.mock.calls[0]?.[0])).toContain(`WARN pool-queue-depth: unreadable ${f}:`);
+    } finally { w.mockRestore(); }
+  });
+  it('unknown depth: UNKNOWN line, not at cap, one launch at most', () => {
+    expect(depthLine(-1, 3)).toContain('UNKNOWN');
+    expect(atCap(-1)).toBe(false);
+    expect(launchCap(5, -1)).toBe(1);
   });
   it('launchCap limits launches at the cap only', () => {
     expect(launchCap(5, QUEUE_DEPTH_CAP - 1)).toBe(5);
@@ -32,7 +60,7 @@ describe('cpu-slot queue depth in refill decisions', () => {
     expect(showCoord(common, 1)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 0 \(cap 4\)/);
     expect(depthLine(3, 1.25)).toBe('load1 1.3, cpu-slot queue depth 3 (cap 4)');
   });
-  it('Stop hook message names the queue depth and caps the launch at the cap', () => {
+  it('Stop hook is silent at the cap (the queue is at its cap, no launch demand)', () => {
     const out = tmp();
     mkdirSync(join(out, 'proj', 's1', 'tasks'), { recursive: true });
     const locks = tmp();
@@ -42,9 +70,26 @@ describe('cpu-slot queue depth in refill decisions', () => {
       env: { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), TTE_AGENT_POOL: '1', CLAUDE_PROJECT_DIR: out, TTE_LOCK_ROOT: tmp(), TTE_AGENT_OUTPUT_ROOT: out,TTE_POOL_LOAD1: '0', TTE_POOL_BATTERY: '100', TTE_POOL_TARGET: '9', TTE_POOL_FAKE_FREE_GB: '500', TTE_CPU_LOCK_ROOT: locks, TTE_HANDOFF_DIR: out },
       encoding: 'utf8',
     });
-    expect(r.status).toBe(2);
-    expect(r.stderr).toContain(`cpu-slot queue depth ${String(QUEUE_DEPTH_CAP)}`);
-    expect(r.stderr).toContain('Launch 1 builders');
+    expect(r.status).toBe(0);
+    expect(r.stderr).toBe('');
+  });
+});
+
+describe('pool target follows cpu-slot capacity', () => {
+  it('is slots + 5, capped at 20, and 20 when slots are off', () => {
+    expect(poolTarget(2)).toBe(7);
+    expect(poolTarget(4)).toBe(9);
+    expect(poolTarget(20)).toBe(20);
+    expect(poolTarget(0)).toBe(20);
+  });
+  it('--target prints it from TTE_CPU_SLOTS (default 2 -> 7)', () => {
+    const base = Object.fromEntries(Object.entries(process.env).filter(([k]) => k !== 'TTE_POOL_TARGET'));
+    const run = (slots?: string): string => spawnSync(resolve(import.meta.dirname, '../../node_modules/.bin/tsx'), ['tools/ci/pool-queue-depth.ts', '--target'], {
+      cwd: resolve(import.meta.dirname, '../..'), encoding: 'utf8',
+      env: { ...base, TTE_CPU_SLOTS: slots ?? '', TTE_POOL_TARGET_FILE: join(tmp(), 'absent.target') },
+    }).stdout.trim();
+    expect(run()).toBe('7');
+    expect(run('3')).toBe('8');
   });
 });
 

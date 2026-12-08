@@ -1,8 +1,10 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { CtlError, PROTO, parseReply, userToken } from '../../tools/gpu-queue/client';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const raw = (s: string, code = 0) => ({ code, stdout: Buffer.from(s, 'utf8') });
 
@@ -28,7 +30,8 @@ describe('parseReply', () => {
 });
 
 describe('userToken', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'tte-token-'));
+  const dir = mkdtempSync(join(scratchRoot(), 'tte-token-'));
+  afterAll(() => { rmSync(dir, { recursive: true, force: true }); });
 
   it('prefers the trimmed env token', () => {
     expect(userToken({ TTE_JOBS_TOKEN: '  abc \n', TTE_JOBS_CONFIG_DIR: dir })).toBe('abc');

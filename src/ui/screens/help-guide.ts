@@ -1,3 +1,5 @@
+import { TICK_MS } from '@core/menu-index';
+import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
 /** The short "how to fight" lessons, the numbered action bar and the hero picker steps, as words (Help page). */
@@ -6,6 +8,11 @@ interface HelpLesson {
   readonly title: string;
   readonly text: string;
 }
+
+/** Sim ticks per second (from TICK_MS); the repeat-stun reset is shown in seconds. */
+const TICKS_PER_SECOND = 1000 / TICK_MS;
+/** Seconds until a stun chain forgets itself, from the tracker's constant so the copy cannot drift. */
+const REPEAT_STUN_RESET_SECONDS = CC_DR_RESET_TICKS / TICKS_PER_SECOND;
 
 /** The core loop in the order a new fighter needs it; each lesson is one or two plain sentences. */
 export const LESSONS: readonly HelpLesson[] = [
@@ -21,6 +28,10 @@ export const LESSONS: readonly HelpLesson[] = [
   { title: 'Super', text: 'Fills as you hit and get hit. At full, one blow turns the fight.' },
   { title: 'Tag', text: 'Swap a wounded hero for a fresh one. Tagging has a cooldown.' },
   { title: 'Trap and Element', text: "Trap: let the enemy walk into it. Element: your hero's own power." },
+  {
+    title: 'Repeat stuns',
+    text: `Same stun again: half as long (HALF), then blocked (IMMUNE). Resets in about ${String(REPEAT_STUN_RESET_SECONDS)} s.`,
+  },
   { title: 'Cleanse', text: 'Shake off roots and slows. About ten seconds to be ready again.' },
 ];
 

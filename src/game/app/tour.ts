@@ -3,7 +3,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
-import { tourStageChip } from '@ui/screens/tour';
+import { TOUR_AGAIN_ID, tourStageChip } from '@ui/screens/tour';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -61,17 +61,18 @@ function tourLaunch(
     replays: { add: () => Promise.reject(new Error('The Tour does not record replays')) },
     onResult: (res) => { onResult(res.outcome === 'win'); },
   });
+  const faded: ArenaLaunch = { ...base, stageFade: true };
   const rush = fight.stage.index === 0 && base.enemy ? openingRush(base.enemy) : undefined;
   const rushed: ArenaLaunch = rush
     ? {
-        ...base,
+        ...faded,
         enemy: rush,
         arcadeView: (arena, v, alpha) => {
           base.arcadeView?.(arena, v, alpha);
           mountWindupCue(arena, v, alpha, rush.windupLeft, () => getPrefs().reduceMotion, () => { playSfx('cast', 'fire'); });
         },
       }
-    : base;
+    : faded;
   return tester.enabled ? { ...rushed, tester: { session: tester, openPanel: requestOpenTesterPanel } } : rushed;
 }
 
@@ -121,11 +122,15 @@ class TourController {
 
   /** Saves the run after a transition and shows the card it lands on. */
   private readonly set = (next: TourRun): void => {
-    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
+    this.countClear(next);
     this.run = next;
     saveRun(this.deps.storage, next);
     this.showRun();
   };
+  /** Adds one to the clear counter when `next` is the transition into 'won' (call before `this.run = next`), so a win counts once. */
+  private countClear(next: TourRun): void {
+    if (next.status === 'won' && this.run?.status !== 'won') this.clearCounted = recordTourClear();
+  }
   /** The pending clear-counter save, so the victory card reads the count after it lands. */
   private clearCounted: Promise<unknown> = Promise.resolve();
 
@@ -137,6 +142,7 @@ class TourController {
       this.set(next);
       return;
     }
+    this.countClear(next);
     this.run = next;
     saveRun(this.deps.storage, next);
     const stage = bonusStageView({
@@ -170,7 +176,7 @@ class TourController {
     this.show(victory);
     void appendEarnedTitle(victory);
     void appendTourClearTitle(victory, this.clearCounted);
-    victory.querySelector<HTMLElement>('#tourAgain')?.focus();
+    victory.querySelector<HTMLElement>(`#${TOUR_AGAIN_ID}`)?.focus();
   }
 
   private showStage(r: TourRun, stage: TourStage, n: string): void {
@@ -227,7 +233,7 @@ class TourController {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        go();
+        if (!e.repeat) go();
       }
     };
     const timer = this.deps.flags.holdSplash ? undefined : window.setTimeout(go, SPLASH_MS);
@@ -248,7 +254,7 @@ class TourController {
     battle.id = 'battle';
     this.show(battle);
     const mine = this.epoch;
-    if (!detectWebgl(this.deps.flags.forceNoWebgl, () => document.createElement('canvas'))) {
+    if (!detectWebgl(this.deps.flags.forceNoWebgl)) {
       showWebglError(battle);
       return;
     }

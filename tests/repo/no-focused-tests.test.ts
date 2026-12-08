@@ -1,0 +1,56 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+// A committed `.only` silently turns the rest of a file into no-ops; a bare `.skip` hides a test.
+// Only statements that start a line count (string fixtures in tooling tests do not).
+// Conditional `test.skip(cond, reason)` and `it.fails` are allowed.
+const OWNERS = '(?:it|test|describe|test\\.describe)';
+const ONLY = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.only\\(`);
+// Bare skip: no argument, or a string/template title as first argument (a condition is never a string).
+const SKIP = new RegExp(`^\\s*${OWNERS}(?:\\.(?:serial|parallel))?\\.skip\\(\\s*(?:\\)|['"\`])`);
+
+/** `file:line` entries that may match, each with a reason. */
+export const ALLOWLIST: Record<string, string> = {
+  'tests/oracle/oracle-absent.test.ts:4': 'placeholder shown when the gitignored .oracle/ is absent; skipping is its purpose',
+};
+
+const SELF = 'tests/repo/no-focused-tests.test.ts';
+
+export function findFocused(files: string[], read: (f: string) => string): string[] {
+  const hits: string[] = [];
+  for (const f of files) {
+    if (f === SELF) continue;
+    read(f).split('\n').forEach((line, i) => {
+      const key = `${f}:${String(i + 1)}`;
+      if ((ONLY.test(line) || SKIP.test(line)) && !(key in ALLOWLIST)) hits.push(`${key}: ${line.trim()}`);
+    });
+  }
+  return hits;
+}
+
+describe('no committed focused or bare-skipped tests', () => {
+  it('detector flags only and bare skip, allows conditional skip and fails', () => {
+    const run = (s: string) => findFocused(['x.ts'], () => s).length;
+    expect(run("it.only('a', () => {});")).toBe(1);
+    expect(run("test.describe.only('a', () => {});")).toBe(1);
+    expect(run("it.skip('a', () => {});")).toBe(1);
+    expect(run("test.skip();")).toBe(1);
+    expect(run("test.skip(!wanted('x'), 'why');")).toBe(0);
+    expect(run("it.fails('a', () => {});")).toBe(0);
+  });
+
+  it('allowlist entries still match a line', () => {
+    for (const key of Object.keys(ALLOWLIST)) {
+      const i = key.lastIndexOf(':');
+      const line = readFileSync(key.slice(0, i), 'utf8').split('\n')[Number(key.slice(i + 1)) - 1] ?? '';
+      expect(ONLY.test(line) || SKIP.test(line), key).toBe(true);
+    }
+  });
+
+  it('tracked tests and sources contain none', () => {
+    const files = execFileSync('git', ['ls-files', 'tests', 'src'], { encoding: 'utf8' })
+      .split('\n').filter((f) => f.endsWith('.ts'));
+    expect(findFocused(files, (f) => readFileSync(f, 'utf8'))).toEqual([]);
+  });
+});

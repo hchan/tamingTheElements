@@ -32,6 +32,8 @@ export interface SourcePlan {
   /** Bundle size in bytes; 0 in sha mode. */
   bytes: number;
   sha256?: string;
+  /** git tree of the source (snapshot write-tree, or `<sha>^{tree}` in sha mode). */
+  tree?: string;
 }
 
 /** Repo-selecting variables a git hook or wrapper exports; they would point every call at the wrong repo or index. */
@@ -92,7 +94,7 @@ export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): S
   const hasOrigin = gitOk(cwd, ['rev-parse', '--verify', '-q', 'origin/main']);
   const clean = git(cwd, ['status', '--porcelain', '--', '.', ':(exclude).scratch']).trim() === '';
   if (clean && include.length === 0 && hasOrigin && gitOk(cwd, ['merge-base', '--is-ancestor', 'HEAD', 'origin/main'])) {
-    return { sha: head, bytes: 0 };
+    return { sha: head, bytes: 0, tree: git(cwd, ['rev-parse', `${head}^{tree}`]).trim() };
   }
 
   const gitDir = resolve(cwd, git(cwd, ['rev-parse', '--git-dir']).trim());
@@ -126,7 +128,7 @@ export function planSource(cwdIn: string, id: string, opts: PlanOptions = {}): S
       throw new Error(`snapshot bundle is ${bytes} bytes, over the ${maxBytes} cap. Biggest untracked files:\n${big || '  (none)'}`);
     }
     const sha256 = createHash('sha256').update(readFileSync(bundle)).digest('hex');
-    return { sha: commit, bundle, ref, bytes, sha256 };
+    return { sha: commit, bundle, ref, bytes, sha256, tree };
   } finally {
     if (refMade) gitOk(cwd, ['update-ref', '-d', ref]);
     rmSync(index, { force: true });

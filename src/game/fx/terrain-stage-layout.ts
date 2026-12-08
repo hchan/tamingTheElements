@@ -81,3 +81,63 @@ export function flyOffset(ms: number, which: number, still: boolean): number {
 export function flyIndex(ms: number, which: number, still: boolean): number {
   return still ? 0 : Math.floor(ms / 170 + which) % 2;
 }
+
+/**
+ * The stage foreground (view only): natural terrain tufts along the arena's bottom edge, in front of the world. Pure numbers:
+ * where each tuft stands, how big it is and how it leans. Drawn once per stage by terrain-stage.ts; no buildings, only
+ * shards (fire), reeds (water), rocks with grass (earth) and wind-bent grass (air). Stage order as STAGE_ELEMENTS.
+ */
+export const FG_COUNT = 22;
+export const FG_FACTOR = 1.25;
+/** World y of the foreground's baseline (the Hud ability bar starts at 640 of the 720 high canvas) and its tallest tuft. */
+export const FG_BASE_Y = 640;
+export const FG_MAX_H = 44;
+/** The span the tufts cover in world px: wide enough for the pan at `FG_FACTOR`. */
+export const FG_SPAN = WORLD_W + 600;
+/** Base and lit colour per stage (index stage - 1). */
+export const FG_COLORS: readonly (readonly [number, number])[] = [
+  [0x2a1410, 0x7a2a12], // fire: dark basalt shards with a dull ember side
+  [0x16343a, 0x2f6a5c], // water: reeds
+  [0x2b2a14, 0x5f6b2a], // earth: grass and stones
+  [0x3a4a58, 0x7e96a8], // air: wind-bent pale grass
+];
+
+export interface FgTuft {
+  /** Left of the tuft in world px, relative to the layer's origin. */
+  readonly x: number;
+  readonly w: number;
+  readonly h: number;
+  /** Sideways lean of the tip in px (negative left). */
+  readonly lean: number;
+  /** 0 base colour, 1 lit side. */
+  readonly tone: 0 | 1;
+}
+
+/** A small integer hash (no Math.random): the same inputs always give the same tuft. */
+function mix(a: number, b: number): number {
+  let h = Math.imul(a + 1, 0x9e3779b1) ^ Math.imul(b + 7, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  return (h ^ (h >>> 12)) >>> 0;
+}
+
+/** The foreground tufts of `stage` (1 fire, 2 water, 3 earth, 4 air; anything else gives none), evenly spread with jitter. */
+export function foregroundTufts(stage: number): FgTuft[] {
+  if (!Number.isInteger(stage) || stage < 1 || stage > 4) return [];
+  const out: FgTuft[] = [];
+  const step = FG_SPAN / FG_COUNT;
+  for (let i = 0; i < FG_COUNT; i++) {
+    const a = mix(stage, i);
+    const b = mix(i, stage * 31);
+    const rock = stage === 3 && i % 5 === 0;
+    const h = rock ? 14 + (a % 8) : 16 + (a % (FG_MAX_H - 15));
+    const w = rock ? 26 + (b % 14) : stage === 1 ? 14 + (b % 10) : 6 + (b % 8);
+    const lean = stage === 4 ? 6 + (b % 8) : rock ? 0 : (b % 9) - 4;
+    out.push({ x: Math.round(i * step + (a % Math.round(step))) - 300, w, h, lean, tone: ((a >>> 8) & 1) as 0 | 1 });
+  }
+  return out;
+}
+
+/** The foreground layer's left edge in world px for a camera centred on `centerX` (it follows more than the world, so it slides past). */
+export function foregroundX(centerX: number): number {
+  return (1 - FG_FACTOR) * (centerX - WORLD_W / 2);
+}

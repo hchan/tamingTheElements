@@ -10,6 +10,8 @@ export interface FixDeps extends Omit<Deps, 'run'> {
   run: (cmd: string, args: readonly string[], cwd: string, env: Env, timeoutMs?: number) => FixRun;
   /** Block for `ms` (the collect retry wait); injected so tests do not wait. */
   sleep: (ms: number) => void;
+  /** OS-minus-Node local clock shift in minutes (default 0), see `osOffsetMin`; the hard stop and day keys read local hours. */
+  localOffsetMin?: () => number;
 }
 export interface FixOpts {
   /** collect-and-fix: the status must have been finished by this run's collect (finishedAt >= this). */

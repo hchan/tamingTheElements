@@ -5,7 +5,8 @@
  * not proof. Pure helpers are exported for tests/repo/gate.test.ts; the I/O sits below them.
  */
 import { registerBgjob } from './e2e-bgjob';
-import { withGateResult } from './gate-result';
+import { redDetail, withGateResult } from './gate-result';
+import { recordGateEvidence } from './gate-evidence';
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, statfsSync } from 'node:fs';
 import { freemem } from 'node:os';
@@ -14,10 +15,11 @@ import { lintPlan } from './lint-targets';
 import { remoteAlias } from './redact';
 import { buildImporters, buildTestsIn, changedFiles, isE2eRelevant, listSpecs, loadDurations, loadRules, selectSpecs, type Selection } from './touched-specs';
 import {
-  buildGateSummary, childEnv, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
+  buildGateSummary, childEnv, SKIPPED_EXIT, skipReason, e2eFingerprint, hookMayRunT1, isT1Neutral, parseArgs, parseRanOn, pushVerify, refusal, routerArgv, summaryLine, T1_STEPS, UsageError, WARN_SEC,
   type Args, type Env,
 } from './gate-pure';
 import { dirtyPaths, git, gitOk, readStamp, recentCommitStamps, stampDir, treeKey, writeStamp } from './gate-git';
+import { recordMacRun } from './pc-run-ledger';
 import { redBlock } from './gate-red';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { CONCURRENT, PNPM_RUN, rerunLoneRed, runConcurrent, runStep } from './gate-steps';
@@ -84,6 +86,7 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   progress(results, tails, [...CONCURRENT]);
   const pair = await runConcurrent(cwd, CONCURRENT, a.keepGoing, (step, r) => {
     shown.push({ name: step, out: r.out, code: r.code });
+    if (r.clock) log(r.clock);
   }, PNPM_RUN, a.hook ? {} : lintOverride(a, cwd, log), stepLogger(cwd, live));
   for (const r of pair) {
     const s = shown.find((x) => x.name === r.name);
@@ -110,9 +113,17 @@ async function runT1Steps(a: Args, cwd: string, log: (s: string) => void, progre
   if (!pairFail || a.keepGoing) {
     for (const s of T1_STEPS) {
       if ((CONCURRENT as readonly string[]).includes(s)) continue;
+      const skip = skipReason(s, results);
+      if (skip) {
+        log(`gate:commit: ${s} ${skip}`);
+        results.push({ name: s, sec: 0, code: SKIPPED_EXIT });
+        tails[s] = skip;
+        continue;
+      }
       log(`gate:commit: ${s} ...`);
       progress(results, tails, [s]);
       const r = runStep(cwd, s, a.hook);
+      if (r.clock) log(r.clock);
       results.push({ name: s, sec: r.sec, code: r.code });
       tails[s] = r.tail;
       if (r.code !== 0) {
@@ -136,7 +147,7 @@ function printCommitReport(a: Args, r: { results: StepRow[]; failed: StepRow[]; 
   }
 }
 
-async function runCommit(a: Args, cwd: string): Promise<number> {
+async function runCommit(a: Args, cwd: string, setDetail: (d: string) => void = () => undefined): Promise<number> {
   const log = (s: string): void => {
     if (!a.json) console.log(s);
   };
@@ -148,7 +159,7 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
     return 0;
   }
   const dirty = dirtyPaths(cwd).filter((p) => !isT1Neutral(p));
-  const wall0 = Date.now();
+  const wall0 = performance.now();
   if (a.hook) {
     if (dirty.length > 0) {
       console.error(`no gate:commit stamp for HEAD and the tree is dirty (${dirty.slice(0, 5).join(', ')}); commit or stash these first`);
@@ -164,19 +175,22 @@ async function runCommit(a: Args, cwd: string): Promise<number> {
   const sys = (): { freeRamMb: number; freeDiskGb: number } => ({ freeRamMb: Math.round(freemem() / 2 ** 20), freeDiskGb: freeDisk() });
   // An in-progress summary is written before every stage: a run killed mid-stage leaves it (complete:false) so the report says where it died.
   const progress: Progress = (res, tl, running) => {
-    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((Date.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
+    try { writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results: res, tails: tl, totalSec: Math.round((performance.now() - wall0) / 1000), head, finishedAt: new Date().toISOString(), complete: false, running, ...sys() })); } catch { /* evidence only */ }
   };
   const { results, tails, failedTail } = await runT1Steps(a, cwd, log, progress);
   results.sort((x, y) => (T1_STEPS as readonly string[]).indexOf(x.name) - (T1_STEPS as readonly string[]).indexOf(y.name));
   const failed = results.filter((r) => r.code !== 0);
-  const totalSec = Math.round((Date.now() - wall0) / 1000);
+  const totalSec = Math.round((performance.now() - wall0) / 1000);
   try {
     writeStamp(cwd, 'gate-summary.json', buildGateSummary({ results, tails, totalSec, head, finishedAt: new Date().toISOString(), ...sys() }));
   } catch {
     // the summary is evidence only; never change the gate result
   }
   printCommitReport(a, { results, failed, totalSec, key: key0, dirty });
+  if (!a.hook && process.platform === 'darwin') recordMacRun(cwd, { kind: 'gate', verdict: failed.length ? 'red' : 'ok', code: failed.length ? 1 : 0, ...(failed[0] ? { stage: failed[0].name } : {}) });
   if (failed.length) {
+    const first = (failed.find((r) => r.code !== SKIPPED_EXIT) ?? failed[0]) as StepRow;
+    setDetail(redDetail(first.name, tails[first.name] ?? failedTail));
     if (failedTail && (a.hook || (failed[0] as { name: string }).name === 'size:check')) console.error(`${(failed[0] as { name: string }).name} failed, last lines:\n${failedTail}`);
     return a.hook ? 2 : 1;
   }
@@ -347,7 +361,10 @@ export async function main(argv: string[], env: Env = process.env, cwd = process
     if (stale.message) console.log(stale.message);
     if (stale.refuse) return EXIT_GATE_STALE_BASE;
   }
-  return a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd)) : runPush(a, cwd, env);
+  let detail: string | undefined;
+  const code = a.kind === 'commit' ? await withGateResult(cwd, 'commit', () => runCommit(a, cwd, (d) => { detail = d; }), () => detail) : await runPush(a, cwd, env);
+  if (!a.dryRun && !a.verify) recordGateEvidence(cwd, a.kind === 'commit' ? 'gate-commit' : 'e2e-specs', code);
+  return code;
 }
 
 if (process.argv[1]?.endsWith('gate.ts')) {

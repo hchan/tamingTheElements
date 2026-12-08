@@ -6,7 +6,7 @@ sim: no
 ---
 # PC gate collect writes a ledger row for every outcome
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 3 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 3 of the PC-to-Mac plan.
 
 ## Goal
 In `collect` of tools/ci/pc-gate.ts, every finished, not-run and unreachable outcome upserts a PcRun row. `addNotice` fires on every new red sha, not only on the non-red to red transition (drops silent drop e: a second red on a new sha while red gave a notify line but no red-notice). Fetch failure records the failure detail instead of a bare red (drop d).

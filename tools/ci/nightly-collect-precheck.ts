@@ -1,6 +1,7 @@
 // Pre-steps of the 02:00 collect-and-fix job: `nightly:claude-check` and `nightly:fix --dry-run`, run by the job itself so a broken claude
 // (auth, PATH, env drift) or a broken fix prep shows in the log and in the nightly-fix status blockers before the fix loop starts.
 // A failed pre-step never stops the job; it only makes the cause visible (one line each, redacted).
+import { appendRunSafe } from './run-ledger-safe';
 import { readFixStatus, writeFixStatus } from './nightly-fix-state';
 import type { FixDeps } from './nightly-fix-types';
 import { redact } from './redact';
@@ -27,6 +28,7 @@ export const fixDryRunStep = (d: FixDeps): string[] => step(d, 'fix-dry-run', 'c
 /** Put the pre-step blockers into nightly-fix-status.json (a fresh needs-human status when the loop wrote none this run). */
 export function recordPrecheckBlockers(d: FixDeps, sha: string, blockers: readonly string[], notBefore: string): void {
   if (blockers.length === 0) return;
+  appendRunSafe(d.statusDir, { runId: `precheck-${sha.slice(0, 12)}-${d.now().toISOString()}`, kind: 'precheck', sha, startedAt: d.now().toISOString(), endedAt: d.now().toISOString(), verdict: 'red', code: 1, blockers: [...blockers], reason: blockers[0] ?? '' });
   const fx = readFixStatus(d.statusDir);
   if (fx && fx.finishedAt >= notBefore) {
     const { schema: _s, state, sha: fsha, finishedAt: _f, pushed, results, blockers: old, ...extra } = fx;

@@ -19,6 +19,7 @@ import { createMatch } from '../../src/core/sim/match';
 import { CHARGE_DEF, SUPER_DEF, TRAP_BOMB_DEF, TRAP_SPIKE_DEF } from '../../src/core/sim/systems/arcade/hit';
 import { ABILITY_DEFS } from '../../src/core/sim/systems/projectile';
 import { step } from '../../src/core/sim/step';
+import { parseIntFlag } from './cli-flags';
 import { ARCADE_MAX_TICKS, FULL_RACES, makeTeamAgent, xpForLevel } from './run-match';
 
 /** Every non-void hero (24); the probe covers the whole roster, not only the legacy 12. */
@@ -126,8 +127,18 @@ export function kitTable(): string[] {
 
 function main(): void {
   const { values } = parseArgs({ options: { seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, out: { type: 'string' } } });
-  const seeds = Number(values.seeds ?? 4);
-  const res = probe(seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3));
+  let seeds: number;
+  let seed: number;
+  let level: number;
+  try {
+    seeds = parseIntFlag('seeds', values.seeds, 4, 1, 10000);
+    seed = parseIntFlag('seed', values.seed, 1, 0, 0x7fffffff);
+    level = parseIntFlag('ai-level', values['ai-level'], 3, 0, 10);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
+  const res = probe(seeds, seed, level);
   console.log(kitTable().join('\n'));
   console.log(`\nHits by centre distance (px) per attacker race, ${String(seeds)} seeds x all pairings. Columns: ${BUCKET_EDGES.map((_, i) => bucketLabel(i)).concat(bucketLabel(BUCKET_EDGES.length)).join(' | ')}`);
   for (const r of res.values()) {

@@ -1,27 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import type { WeatherLayer } from './weather-particles';
-import { createWeatherParticles, emitterConfig, softenHaze } from './weather-particles-view';
+import { WEATHER_TEXTURES, type WeatherLayer } from './weather-particles';
+import { createWeatherParticles, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
+
+const asEmitter = (stub: object): Emitter => stub as unknown as Emitter;
 
 describe('softenHaze', () => {
   it('enables filters then adds an internal blur at the given strength', () => {
     const addBlur = vi.fn();
     const e = { enableFilters: vi.fn(), filters: { internal: { addBlur } } };
-    softenHaze(e as unknown as Emitter, 1.5);
+    softenHaze(asEmitter(e), 1.5);
     expect(e.enableFilters).toHaveBeenCalledOnce();
     expect(addBlur).toHaveBeenCalledWith(0, 2, 2, 1.5);
   });
 
   it('does nothing at strength 0 or without filter support, and swallows a throw', () => {
     const e = { enableFilters: vi.fn() };
-    softenHaze(e as unknown as Emitter, 0);
+    softenHaze(asEmitter(e), 0);
     expect(e.enableFilters).not.toHaveBeenCalled();
-    expect(() => { softenHaze({} as Emitter, 1); }).not.toThrow();
+    expect(() => { softenHaze(asEmitter({}), 1); }).not.toThrow();
     const dbg = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     const bad = { enableFilters: () => { throw new Error('x'); } };
-    expect(() => { softenHaze(bad as unknown as Emitter, 1); }).not.toThrow();
+    expect(() => { softenHaze(asEmitter(bad), 1); }).not.toThrow();
     expect(dbg).toHaveBeenCalled();
     dbg.mockRestore();
   });
@@ -32,7 +34,7 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     const made: Array<Record<string, ReturnType<typeof vi.fn>>> = [];
     const make = (): Record<string, ReturnType<typeof vi.fn>> => {
       const e: Record<string, ReturnType<typeof vi.fn>> = {};
-      for (const k of ['setDepth', 'setAlpha']) e[k] = vi.fn(() => e);
+      for (const k of ['setDepth', 'setAlpha', 'setPosition']) e[k] = vi.fn(() => e);
       for (const k of ['start', 'pause', 'resume', 'destroy']) e[k] = vi.fn();
       made.push(e);
       return e;
@@ -53,6 +55,26 @@ describe('createWeatherParticles (the view hook weather-view and ambient-weather
     wp.set(0, false, 960);
     expect(wp.count()).toBe(0);
     for (const e of made) expect(e['destroy']).toHaveBeenCalled();
+  });
+
+  it('puts emitters at the camera scroll and follows it as the camera pans', () => {
+    const { scene, made } = fakeScene();
+    const wp = createWeatherParticles(scene);
+    wp.set(1, false, 1920, { scrollX: 700, viewW: 640 });
+    for (const e of made) expect(e['setPosition']).toHaveBeenLastCalledWith(700, 0);
+    wp.setWindow({ scrollX: 900, viewW: 640 });
+    for (const e of made) expect(e['setPosition']).toHaveBeenLastCalledWith(900, 0);
+  });
+
+  it('resizes the spawn band when the camera zoom changes the visible width', () => {
+    const { scene, made } = fakeScene();
+    const wp = createWeatherParticles(scene);
+    wp.set(1, false, 1920, { scrollX: 700, viewW: 640 });
+    wp.setWindow({ scrollX: 700, viewW: 1280 });
+    const wide = made.map((e) => e['particleX'] as unknown as { min: number; max: number });
+    for (const b of wide) expect(b.max - b.min).toBeGreaterThan(0);
+    wp.setWindow({ scrollX: 700, viewW: 640 });
+    made.forEach((e, i) => { expect((e['particleX'] as unknown as { max: number }).max).toBeLessThan((wide[i] as { max: number }).max); });
   });
 
   it('makes nothing with reduced motion, and fade and freeze reach every emitter', () => {
@@ -89,5 +111,25 @@ describe('emitterConfig', () => {
     expect(c.tint).toEqual([0x112233, 0x445566]);
     expect(c.tint).not.toBe(layer.tint);
     expect(c.scale).toEqual({ start: 2, end: 1 });
+  });
+
+  it('spans only the camera view when given its width (the emitter carries the scroll)', () => {
+    expect(emitterConfig(layer, 1920, 640).x).toEqual({ min: -64, max: 320 });
+  });
+});
+
+describe('ensureWeatherTextures', () => {
+  it('creates each texture once; a second call with them present creates nothing', () => {
+    const have = new Set<string>();
+    const createCanvas = vi.fn((key: string) => {
+      have.add(key);
+      return { getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() }), refresh: vi.fn() };
+    });
+    const scene = { textures: { exists: (k: string) => have.has(k), createCanvas } } as unknown as Phaser.Scene;
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
+    expect(have.has(weatherTexKey(WEATHER_TEXTURES[0] as never))).toBe(true);
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
   });
 });

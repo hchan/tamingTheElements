@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { RenderActionBar, RenderArcade } from '@core/index';
 import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
+import { ceilSecs } from './stun-secs';
 import { slimBar } from './slim-hud';
 
 /**
@@ -10,17 +11,16 @@ import { slimBar } from './slim-hud';
  * here (the meter above shows it). View only: it reads the render view's existing action bar and Arcade read-outs, never sim state.
  */
 
-export interface FoeChip {
+interface FoeChip {
   readonly name: string;
   /** Game ticks until usable (0: ready now). */
   readonly left: number;
 }
 
-/** Game ticks per second (50 Hz). */
-const TPS = 50;
+/** Game ticks per second (50 Hz), derived from the tick length. */
 /** Where the tray sits (HUD px): right-aligned to the foe's bar end, a 6-7 px gap under the name line. */
-export const FOE_TRAY_Y = 60;
-export const FOE_FONT_PX = 10;
+const FOE_TRAY_Y = 60;
+const FOE_FONT_PX = 10;
 /** Whole-tray opacity, and the FOE label's own opacity on top of it. */
 export const FOE_TRAY_ALPHA = 0.7;
 export const FOE_LABEL_ALPHA = 0.5;
@@ -44,10 +44,10 @@ export function foeChips(bar: RenderActionBar | undefined, ar: Pick<RenderArcade
 
 /** One chip in words, never colour alone: the name and "ok" when ready, else the name and whole seconds left. */
 export function foeChipText(c: FoeChip): string {
-  return c.left > 0 ? `${c.name} ${String(Math.ceil(c.left / TPS))}s` : `${c.name} ok`;
+  return c.left > 0 ? `${c.name} ${String(ceilSecs(c.left))}s` : `${c.name} ok`;
 }
 
-export interface FoeSegment {
+interface FoeSegment {
   readonly text: string;
   readonly color: string;
   readonly alpha: number;

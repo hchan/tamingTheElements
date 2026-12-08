@@ -66,7 +66,9 @@ export const IDLE_LOOKS: Readonly<Record<string, IdleLook>> = {
 
 /** The row for `sprite`, else the default of `element`, else nothing. */
 export function idleLookOf(sprite: string, element: string): IdleLook {
-  const row = IDLE_LOOKS[sprite];
-  if (row) return row;
-  return (ELEMENT_IDLE_DEFAULTS as Readonly<Record<string, IdleLook | undefined>>)[element] ?? NONE;
+  const own = Object.hasOwn(IDLE_LOOKS, sprite) ? IDLE_LOOKS[sprite] : undefined;
+  if (own) return own;
+  const defaults: Readonly<Record<string, IdleLook>> = ELEMENT_IDLE_DEFAULTS;
+  const el = Object.hasOwn(defaults, element) ? defaults[element] : undefined;
+  return el ?? NONE;
 }

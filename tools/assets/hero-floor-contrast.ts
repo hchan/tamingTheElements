@@ -9,13 +9,14 @@ import { resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { inflateSync } from 'node:zlib';
 import { CHARACTERS } from '../../src/core/data/characters';
+import { parseMin } from './hero-floor-args';
+import { repoRoot as ROOT } from '../repo-root';
 
-const ROOT = resolve(import.meta.dirname, '../..');
 const FLOOR_W = 1920;
 const FLOOR_H = 536;
 const STAGES = ['fire', 'water', 'earth', 'air'] as const;
 
-interface Png {
+export interface Png {
   readonly w: number;
   readonly h: number;
   /** RGBA, 4 bytes per pixel. */
@@ -23,7 +24,7 @@ interface Png {
 }
 
 /** Minimal non-interlaced 8-bit decoder for colour types 3 (palette) and 6 (RGBA). */
-function decodePng(buf: Buffer): Png {
+export function decodePng(buf: Buffer): Png {
   let pos = 8;
   let w = 0;
   let h = 0;
@@ -85,13 +86,13 @@ const lin = (c: number): number => {
 export const lum = (r: number, g: number, b: number): number => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 export const ratio = (a: number, b: number): number => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-interface Floor {
+export interface Floor {
   readonly mean: number;
   readonly p10: number;
   readonly p90: number;
 }
 
-function floorStats(png: Png, stage: number): Floor {
+export function floorStats(png: Png, stage: number): Floor {
   const ls: number[] = [];
   for (let y = stage * FLOOR_H; y < (stage + 1) * FLOOR_H; y += 2) {
     for (let x = 0; x < FLOOR_W; x += 2) {
@@ -104,11 +105,11 @@ function floorStats(png: Png, stage: number): Floor {
   return { mean: ls.reduce((s, v) => s + v, 0) / ls.length, p10: at(0.1), p90: at(0.9) };
 }
 
-interface SheetRow {
+export interface SheetRow {
   readonly key: string;
   readonly frames: readonly (readonly [number, number])[];
 }
-interface SheetInfo {
+export interface SheetInfo {
   readonly sprite: string;
   readonly url?: string;
   /** Absent on 80 px sheets (spec default). */
@@ -117,7 +118,7 @@ interface SheetInfo {
 }
 
 /** Body and rim mean luminance over all idle frames; null when there are no opaque pixels. */
-function spriteLum(sheet: SheetInfo, png: Png): { body: number; rim: number } | null {
+export function spriteLum(sheet: SheetInfo, png: Png): { body: number; rim: number } | null {
   let bSum = 0;
   let bN = 0;
   let rSum = 0;
@@ -156,8 +157,8 @@ interface Out {
 }
 
 function main(): void {
-  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string', default: '1.5' } } });
-  const MIN = Number(values.min);
+  const { values } = parseArgs({ options: { json: { type: 'boolean' }, 'all-floors': { type: 'boolean' }, min: { type: 'string' } } });
+  const MIN = parseMin(values.min);
   const floorPng = decodePng(readFileSync(resolve(ROOT, 'public/assets/img/arenafloor.png')));
   const floors = STAGES.map((_, i) => floorStats(floorPng, i));
   const manifest = JSON.parse(readFileSync(resolve(ROOT, 'src/game/assets/sheets.generated.json'), 'utf8')) as { sheets: SheetInfo[] };

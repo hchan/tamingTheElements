@@ -5,15 +5,19 @@ import type { Announcement } from '../a11y/announcer';
 import {
   addSpark, chipProbe, createHeroFinder, createSparkPool, destroyParts, drawBackdrops, drawSparks, hasVoidFighter, heroBadge, layoutChanged, makeTerrainParts, mountLayers, scanEvents, type EventClocks,
 } from './terrain-view-frame';
-import { LABEL_COLOR, hex, icon } from './terrain-chip-icons';
+import { hex } from './color-css';
+import { LABEL_COLOR, icon } from './terrain-chip-icons';
 import { createChipArrays, placeChipsIn, type ChipArrays } from './terrain-view-chips';
 import { drawBadgeArt, drawFloorArt, paintChip, type TerrainParts } from './terrain-view-draw';
+import { mountFloorLight } from './floor-light';
+import { mountStageNoise } from './stage-noise';
 import { paintParticles } from './terrain-particle-paint';
 import {
   ARENA_H, ARENA_W, CHIP_DEPTH, CHIP_GAP, FIELD_BOTTOM_Y, FIELD_MID_Y, FIELD_TOP_Y,
   LABEL_DEPTH, labelHintAlpha, type TerrainPrefs, type TerrainState,
 } from './terrain-view-consts';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { cutUp } from '../hud/banner-lanes';
 import {
   MAX_PATCHES, PATCH_COLORS, PATCH_WORDS, TICK_MS,
   TerrainFx, chipLayout, chipOwner, glowAlpha, patchAlpha, progress, type Particle,
@@ -185,6 +189,7 @@ export function mountTerrainView(
   let reduced = prefs().reduceMotion;
   let highContrast = prefs().highContrast;
   const layers = mountLayers(arena, base, seed);
+  const noise = mountStageNoise(arena, ARENA_W, ARENA_H); const floorLight = mountFloorLight(arena, ARENA_W, ARENA_H);
   /** True when the Void character is on the field (the Tour's last boss): its arena has no element scenery, only the void backdrop. */
   let voidFight = false;
   let voidChecked = false;
@@ -260,6 +265,7 @@ export function mountTerrainView(
     drawn.glow = glowAlpha(clock, drawn.alpha, reduced);
     p.floor.setAlpha(drawn.alpha);
     layers.update({ scenery, stage, voidFight, alpha: drawn.alpha, ms: clock * TICK_MS, reduced, highContrast, midX: arena.cameras.main.midPoint.x, patches: ar.patches, count });
+    noise.update(scenery, drawn.alpha, clock * TICK_MS, reduced);
     p.ambient.update(scenery, (clock * TICK_MS) / 1000, reduced, drawn.alpha);
     p.glow.setAlpha(drawn.glow);
     // The words on the floor are a first-encounter hint (the badge and Help keep naming the buff): shown for a few seconds the first
@@ -271,8 +277,8 @@ export function mountTerrainView(
     const ease = Math.min(Math.max(delta, 0), 50);
     cameraSpan(arena, viewRect);
     refreshChips(view, p, count, chipArrays, chipNear, bodyTrack, viewRect);
-    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count());
-    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: hud.registry.get('tte.cut') === true, owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
+    layers.shade.update(scenery, drawn.alpha, highContrast, bodyBox, bodyTrack.count()); floorLight.update(highContrast ? 0 : scenery, drawn.alpha, bodyBox, bodyTrack.count());
+    fadeChips({ p, count, stage, hint, ease, bannerUp, cut: cutUp(hud.registry), owner: chipOwnerIdx, alpha: drawn.alpha, near: chipNear, shown: chipShown, fade: chipFade, out: chipAlpha });
     // Particles (motion only) and sparks.
     const f = p.fx.clear();
     drawn.particles = paintParticles(f, stage, count, clock, ar.patches, drawn.alpha, reduced, highContrast, pt);
@@ -292,6 +298,7 @@ export function mountTerrainView(
     states.delete(arena);
     publishAvoid(hud, undefined);
     layers.destroy();
+    noise.destroy(); floorLight.destroy();
     if (parts) destroyParts(parts);
     parts = undefined;
   };
@@ -302,7 +309,7 @@ export function mountTerrainView(
     labels: [...labels], alpha: drawn.alpha, glow: drawn.glow, particles: drawn.particles, sparks: sparks.count, backdrop: drawn.backdrop,
     nextBackdrop: drawn.nextBackdrop, badge: drawn.badge, chipDepth: CHIP_DEPTH, labelDepth: LABEL_DEPTH,
     ...chipProbe(chipBox, chipAlpha, chipSlot, drawn.count, bodyBox, bodyTrack.count()),
-    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H },
+    view: { x: viewRect.x, y: 0, w: viewRect.w, h: ARENA_H }, noise: noise.probe(), floorLight: floorLight.probe(),
   }));
   return (events) => {
     tick = view.tick;

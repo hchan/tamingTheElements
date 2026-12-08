@@ -6,7 +6,7 @@ sim: no
 ---
 # Nightly e2e collect writes a ledger row
 
-Parent: [pc-channel-open-decisions](../brainstorm/pc-channel-open-decisions.md). Brief 4 of the PC-to-Mac plan.
+Parent: [pc-channel-open-decisions](pc-channel-open-decisions.md). Brief 4 of the PC-to-Mac plan.
 
 ## Goal
 When nightly-e2e collects the 23:00 PC run, build a PcRun (`kind: e2e-nightly`, via `fromNightly`) and upsert it, so the nightly result sits in the same ledger as gate runs and the overdue check can see "no e2e record by 06:30".

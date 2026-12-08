@@ -1,3 +1,4 @@
+import { clamp01 } from './clamp01';
 import { bobOffset, lungeOffset, popScale } from './pose-anim';
 import { tagEntryDrop, tagEntrySlide } from './tag-entry';
 
@@ -12,6 +13,9 @@ export const STRIDE_PX = 30;
 export const TELEPORT_PX = 90;
 /** Under this many px per second a character counts as standing. */
 export const STAND_SPEED = 20;
+/** Time constants (ms) of the move-cue ease: in while walking, out while standing (the idle motif weight is 1 - move). */
+export const MOVE_IN_TAU_MS = 60;
+export const MOVE_OUT_TAU_MS = 140;
 /** Largest frame time the layer integrates, so a stalled tab cannot fling an animation to its end state. */
 export const MAX_DT_MS = 100;
 
@@ -35,9 +39,7 @@ export function follow(dtMs: number, tauMs: number): number {
   return 1 - Math.exp(-dtMs / tauMs);
 }
 
-export function clamp01(t: number): number {
-  return t < 0 ? 0 : t > 1 ? 1 : t;
-}
+export { clamp01 };
 
 export function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
@@ -91,7 +93,6 @@ export function resetPose(p: Pose): Pose {
 
 /** Transient poses a sim event can trigger (the others, walking, idling and guarding, are continuous states). */
 export const PoseKind = { none: 0, cast: 1, hurt: 2, dash: 3, tagIn: 4, victory: 5 } as const;
-export type PoseKindValue = (typeof PoseKind)[keyof typeof PoseKind];
 
 /** Length of each transient pose in ms (indexed by `PoseKind`). */
 export const POSE_MS: readonly number[] = [0, 220, 300, 200, 320, 900];
@@ -115,7 +116,7 @@ export function applyPose(p: Pose, kind: number, ageMs: number, dir: number, pow
   if (kind === PoseKind.none || dur <= 0 || ageMs >= dur) return;
   const t = ageMs / dur;
   if (kind === PoseKind.tagIn) {
-    p.alpha *= tagInAlpha(Math.min(1, Math.max(0, fadeAgeMs / dur)));
+    p.alpha *= tagInAlpha(clamp01(fadeAgeMs / dur));
     if (!reduced) {
       p.ox += -dir * tagEntrySlide(t) * Math.max(1, power); // power: slide scale from tagEntryPower
       if (dir === 0) p.oy -= tagEntryDrop(t); // dir 0: no room at a wall, drop in from above

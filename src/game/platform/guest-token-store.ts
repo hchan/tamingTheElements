@@ -39,7 +39,8 @@ export function guestTokenStore(storage: Pick<Storage, 'getItem' | 'setItem' | '
   };
 }
 
-/** Settings "forget": removes the stored guest token. */
-export function clearGuestToken(storage: Pick<Storage, 'removeItem'> | undefined): void {
-  try { storage?.removeItem(GUEST_TOKEN_KEY); } catch { /* nothing stored */ }
+/** Settings "forget": removes the stored guest token. False when storage is missing or removing threw. */
+export function clearGuestToken(storage: Pick<Storage, 'removeItem'> | undefined): boolean {
+  if (storage === undefined) return false;
+  try { storage.removeItem(GUEST_TOKEN_KEY); return true; } catch { return false; }
 }

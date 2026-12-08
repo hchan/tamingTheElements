@@ -2,6 +2,7 @@
 // The address comes only from env TTE_RELAY_URL (https, no path); it is never printed. Traffic is light: one match, ~20 batches per side
 // paced at BATCH_GAP_MS (an estimate chosen to stay well under the stage's 10 frames/s limit, not a measurement). Exit: 0 ok, 1 step failed, 2 bad config.
 import { pathToFileURL } from 'node:url';
+import { sleep } from './sleep';
 import { SIM_VERSION } from '../src/core/version';
 import { Cmd, type Command } from '../src/core/sim/commands';
 import { encodePacket } from '../src/core/net/packet';
@@ -10,6 +11,7 @@ import { decodeText } from '../src/core/relay/text-codec';
 import { encodeText as encodeWsText, decodeText as decodeWsText } from '../src/game/net/ws/text-codec';
 import { runLobbyJoinSmoke, runLobbyPass, type LobbyLink, type LobbyRig } from './live-lobby-smoke';
 import { parseOnlineUrl } from '../src/game/net/ws/config';
+import { parseBatches } from './live-match-args';
 import { BATCH_GAP_MS, DRAIN_MAX_MS, INPUT_GAP_MS, LOBBY_PASS_RUNS, STEP_TIMEOUT_MS } from './live-match-constants';
 import { badVersion, HELP, runPaired, SCENARIOS, type Peer, type Rig, type Scenario } from './live-match-scenarios';
 import { OnlineClient, type FetchLike, type OnlineEvent, type WsCtor } from '../src/game/net/ws/online-client';
@@ -19,8 +21,7 @@ const SCRIPT: Record<string, readonly Command[]> = {
   A: [Cmd.right, Cmd.right, Cmd.right | Cmd.up, Cmd.right | Cmd.primary, Cmd.primary, 0],
   B: [Cmd.left, Cmd.left, Cmd.secondary, Cmd.left | Cmd.primary, 0, Cmd.down],
 };
-export const BATCHES_PER_SIDE = Number(process.env['TTE_BATCHES'] ?? '20');
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+export const BATCHES_PER_SIDE = parseBatches(process.env['TTE_BATCHES']) ?? 20;
 const redact = (s: string): string => s.replace(/https?:\/\/\S+|wss?:\/\/\S+/g, '<url>');
 
 
@@ -160,6 +161,7 @@ export async function main(env: Readonly<Record<string, string | undefined>>, ou
   if (flags.some((x) => !known.has(x)) || scenarios.length > 1 || lobbyMode === 'bad' || ((scenarios.length === 1 || lobbyMode !== undefined) && (scripted || flags.length > 1 + Number(traceFlag)))) { out(`bad flags (see --help): ${redact(flags.join(' '))}`); return 2; }
   const scenario = scenarios[0]?.slice(2) as Scenario | undefined;
   traceOn = process.argv.includes('--trace') || env['TTE_TRACE'] === '1';
+  if (parseBatches(env['TTE_BATCHES']) === undefined) { out('TTE_BATCHES must be a positive integer (digits only); unset means 20'); return 2; }
   const cfg = parseOnlineUrl(env['TTE_RELAY_URL']);
   if (!cfg.configured) { out('TTE_RELAY_URL is not an https base URL'); return 2; }
   const a = side('A', cfg.httpUrl);

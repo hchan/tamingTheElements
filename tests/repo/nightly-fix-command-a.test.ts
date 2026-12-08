@@ -117,7 +117,7 @@ describe('nightly-fix command (fake runner)', () => {
   it('the full run goes through the queue without credentials, never forcing the Mac', () => {
     go({ mergedNames: WIDE, env: { SSH_AUTH_SOCK: '/s', GITHUB_TOKEN: 't' } });
     for (const k of ['detach', 'attach']) {
-      expect(envs[k]).toBeDefined();
+      expect(envs[k]).toMatchObject({ TTE_E2E_VIA_QUEUE: '1' });
       for (const bad of ['SSH_AUTH_SOCK', 'GITHUB_TOKEN', 'TTE_ALLOW_MAC_E2E', 'TTE_E2E_LOCAL', 'CI']) expect(envs[k]).not.toHaveProperty(bad);
       expect(envs[k]?.['TTE_E2E_VIA_QUEUE']).toBe('1');
     }
@@ -150,7 +150,7 @@ describe('nightly-fix command (fake runner)', () => {
     expect(status().blockers.join(' ')).toContain('did not finish');
   });
   it.each([
-    ['fewer specs than the pre-fix nightly', { preSpecs: 3 }, 'specs ran'],
+    ['fewer specs than the pre-fix nightly', { preSpecs: 3, env: { TTE_NIGHTLY_FIX_FULL: '1' } }, 'specs ran'], // whole-suite count; the important-set count is in nightly-fix-full-run-incomplete.test.ts
     ['an interrupted run', { fullStats: { interrupted: 1 } }, 'interrupted'],
     ['a surge of skipped tests', { fullStats: { skipped: 40 } }, 'skipped'],
   ])('an incomplete full run (%s) is not verified: no push, needs-human, branch kept', (_n, sc, why) => {

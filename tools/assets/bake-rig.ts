@@ -20,6 +20,7 @@ import { resolveRig } from './bake-rig-resolve';
 import { renderFrame } from './bake-rig-render';
 import { renderSmooth } from './bake-rig-smooth';
 import { expandAction, LOOPING, sampOf } from './bake-rig-sub';
+import { repoRoot as root } from '../repo-root';
 
 // The pieces live in bake-rig-*.ts (types, math, schema, resolve, render, smooth, sub); this file keeps the original public API.
 export { BAKE_DIRS, BAKE_VERSION, CHANNELS, LIGHT_CHANNELS, LOCK_NAME, RIGS_DIR } from './bake-rig-types';
@@ -29,7 +30,6 @@ export { sinQ16 } from './bake-rig-math';
 export { parseRig } from './bake-rig-schema';
 export { sampOf, subWeights, type Samp } from './bake-rig-sub';
 
-const root = resolve(import.meta.dirname, '../..');
 
 export interface BakeResult {
   /** Bytes by path relative to the sheets source dir, e.g. `fiara/idle/E/00.png`, `fiara/license.txt`. */
@@ -38,6 +38,8 @@ export interface BakeResult {
   readonly lock: string | undefined;
   readonly rigs: readonly string[];
   readonly errors: readonly string[];
+  /** Rigs not re-baked because their inputs and the baker version match `reuseLock`: rig -> the locked output hashes (outputs stay empty for them). */
+  readonly skipped: ReadonlyMap<string, Readonly<Record<string, string>>>;
 }
 
 const FILE_RE = /^(_?[A-Za-z0-9]+)\/(rig\.json|license\.txt|prep\.lock\.json|parts\/[A-Za-z0-9_-]+\.png|keys\/([A-Za-z]+)\/([A-Z]+)\/(\d{2})\.png)$/;
@@ -45,7 +47,9 @@ const sha256 = (b: Uint8Array): string => createHash('sha256').update(b).digest(
 const byPath = <T>([x]: [string, T], [y]: [string, T]): number => (x < y ? -1 : x > y ? 1 : 0);
 
 /** Bakes every concrete rig (names starting with `_` are bases only). Pure: files in, bytes out. */
-export function bakeRigs(files: SourceFiles): BakeResult {
+export function bakeRigs(files: SourceFiles, reuseLock?: string): BakeResult {
+  const prev = parseLock(reuseLock);
+  const skipped = new Map<string, Record<string, string>>();
   const errors: string[] = [];
   const byRig = new Map<string, Map<string, Uint8Array>>();
   for (const [path, bytes] of [...files].sort(byPath)) {
@@ -98,7 +102,18 @@ export function bakeRigs(files: SourceFiles): BakeResult {
       return undefined;
     };
     const license = find('license.txt');
-    if (license === undefined) errors.push(`${name}: no license.txt in the rig or its bases (every new asset needs a licence note)`);
+    if (license === undefined) {
+      errors.push(`${name}: no license.txt in the rig or its bases (every new asset needs a licence note)`);
+      continue;
+    }
+    const inputs = r.chain.flatMap((n) => [...(byRig.get(n) ?? [])].map(([rel, b]): [string, string] => [`${n}/${rel}`, sha256(b)])).sort(byPath);
+    const inputsObj = Object.fromEntries(inputs);
+    const locked = prev?.version === BAKE_VERSION ? prev.rigs?.[name] : undefined;
+    if (locked?.outputs !== undefined && JSON.stringify(locked.inputs) === JSON.stringify(inputsObj)) {
+      skipped.set(name, locked.outputs);
+      lock[name] = { inputs: inputsObj, outputs: locked.outputs };
+      continue;
+    }
     const own = byRig.get(name) ?? new Map<string, Uint8Array>();
     const keys = new Map<string, Image>();
     for (const [rel, bytes] of own) {
@@ -150,16 +165,28 @@ export function bakeRigs(files: SourceFiles): BakeResult {
       }
       if (errors.length > n0) break;
     }
-    if (errors.length > n0 || license === undefined) continue;
+    if (errors.length > n0) continue;
     out.set(`${name}/license.txt`, license[1]);
     if (r.box !== undefined) out.set(`${name}/box.json`, new TextEncoder().encode(`${JSON.stringify(r.box)}\n`));
     const sorted = [...out].sort(byPath);
     for (const [p, b] of sorted) outputs.set(p, b);
-    const inputs = r.chain.flatMap((n) => [...(byRig.get(n) ?? [])].map(([rel, b]): [string, string] => [`${n}/${rel}`, sha256(b)])).sort(byPath);
-    lock[name] = { inputs: Object.fromEntries(inputs), outputs: Object.fromEntries(sorted.map(([p, b]) => [p, sha256(b)])) };
+    lock[name] = { inputs: inputsObj, outputs: Object.fromEntries(sorted.map(([p, b]) => [p, sha256(b)])) };
   }
   const text = rigs.length === 0 ? undefined : `${JSON.stringify({ generatedBy: 'pnpm assets:bake', version: BAKE_VERSION, rigs: lock }, null, 2)}\n`;
-  return { outputs, lock: text, rigs, errors };
+  return { outputs, lock: text, rigs, errors, skipped };
+}
+
+interface LockRig {
+  inputs?: Record<string, string>;
+  outputs?: Record<string, string>;
+}
+function parseLock(lock: string | undefined): { version?: unknown; rigs?: Record<string, LockRig> } | undefined {
+  if (lock === undefined) return undefined;
+  try {
+    return JSON.parse(lock) as { version?: unknown; rigs?: Record<string, LockRig> };
+  } catch {
+    return undefined;
+  }
 }
 
 const lockedOutputs = (lock: string | undefined): string[] => {
@@ -179,7 +206,15 @@ export function staleFiles(res: BakeResult, prevLock: string | undefined, readOu
     const cur = readOutput(rel);
     if (cur === undefined || !Buffer.from(cur).equals(bytes)) stale.push(rel);
   }
-  for (const rel of lockedOutputs(prevLock)) if (!res.outputs.has(rel) && readOutput(rel) !== undefined) stale.push(rel);
+  // A skipped rig is verified against the locked output hashes (a missing or edited file is stale).
+  const covered = new Set<string>();
+  for (const outs of res.skipped.values())
+    for (const [rel, hash] of Object.entries(outs)) {
+      covered.add(rel);
+      const cur = readOutput(rel);
+      if (cur === undefined || sha256(cur) !== hash) stale.push(rel);
+    }
+  for (const rel of lockedOutputs(prevLock)) if (!res.outputs.has(rel) && !covered.has(rel) && readOutput(rel) !== undefined) stale.push(rel);
   return stale;
 }
 
@@ -188,14 +223,14 @@ export function runBake(opts: { readonly check: boolean; readonly rigsDir?: stri
   const sheetsDir = opts.sheetsDir ?? resolve(root, SOURCE_DIR);
   const lockPath = join(rigsDir, LOCK_NAME);
   const prevLock = existsSync(lockPath) ? readFileSync(lockPath, 'utf8') : undefined;
-  const res = bakeRigs(readSources(rigsDir));
+  const res = bakeRigs(readSources(rigsDir), opts.check ? prevLock : undefined);
   if (res.errors.length > 0) return { code: 1, message: res.errors.join('\n') };
   const read = (rel: string): Uint8Array | undefined => (existsSync(join(sheetsDir, rel)) ? new Uint8Array(readFileSync(join(sheetsDir, rel))) : undefined);
   const stale = staleFiles(res, prevLock, read);
   const full = (rel: string): string => (rel === LOCK_NAME ? lockPath : join(sheetsDir, rel));
   if (res.rigs.length === 0 && stale.length === 0)
     return { code: 0, message: `assets:bake: no rigs under ${RIGS_DIR}, nothing to bake${opts.check ? ' (check ok)' : ''}` };
-  const summary = `${String(res.rigs.length)} rig(s), ${String(res.outputs.size)} file(s)`;
+  const summary = `${String(res.rigs.length)} rig(s), ${String(res.outputs.size + [...res.skipped.values()].reduce((n, o) => n + Object.keys(o).length, 0))} file(s)`;
   if (opts.check)
     return stale.length === 0
       ? { code: 0, message: `assets:bake: ${summary} up to date (check ok)` }

@@ -44,6 +44,9 @@ Invoke with `/<name>`. Skills marked user-only set `disable-model-invocation: tr
 | `/add-character`, `/add-ability` | Guided additions to the sim data; need design approval; user-only for add-character |
 | `/mermaid` | Rendering rules for diagrams in docs |
 | `/status` | Git, CI and open items |
+| `/list-table-of-last-gate-commits` | Table of the last N green gate commits with times, machine, behind-main and nightly use |
+| `/list-table-of-last-e2e-commits` | Table of the last N nightly e2e runs with times, state, failed/flaky counts, machine and behind-main |
+| `/list-table-of-push-status` | One table row per commit: PC gate, nightly e2e, pushed or not, blocker, behind-main |
 
 ## Workflow
 

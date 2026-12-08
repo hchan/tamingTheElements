@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { Deps, Io, Parsed } from '../../tools/ci/e2e-route';
@@ -12,10 +13,13 @@ export const sink = (): { write(c: Buffer | string): void; text(): string } => {
   return { write: (c) => void chunks.push(c.toString()), text: () => chunks.join('') };
 };
 
+// The fake plan sha is not the worktree HEAD; a green run of another sha is exit 99, so fakes report HEAD's tree (same tree = not a mismatch).
+const headTree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
 export const makeDeps = (remote: Remote, body: string, out = sink(), err = sink()): Deps => ({
   remote,
   plan: () => ({ sha: 'abcdef0123456789', bytes: 0 }),
   count: () => 3,
+  treeOf: () => headTree,
   render: () => ({
     jobSh: `#!/bin/bash\necho $$ > pid\nmkdir -p out\n${body}\n`,
     startSh: '#!/bin/bash\ncd "$(dirname "$0")"\nset -m\nbash job.sh >/dev/null 2>&1 </dev/null &\n',
@@ -24,7 +28,11 @@ export const makeDeps = (remote: Remote, body: string, out = sink(), err = sink(
   err,
   follow: { caffeinate: false, backoffMs: 20 },
 });
-export const okBody = `echo hello > out/output.log\necho '{"stats":{"expected":2,"unexpected":0,"flaky":0,"skipped":0,"duration":1500},"suites":[]}' > out/results.json\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > status.json`;
+/** A green job whose fetched status.json carries no sha (an old job script, or a lost record): the router exits 99 on it. */
+export const okNoShaBody = `echo hello > out/output.log\necho '{"stats":{"expected":2,"unexpected":0,"flaky":0,"skipped":0,"duration":1500},"suites":[]}' > out/results.json\necho '{"state":"done","rc":0,"result":"ok","queueSec":4}' > status.json`;
+/** A green job as a real PC job now writes it: status.json carries the tested sha, delivered next to out/ as the fetch does. */
+export const okBody = `${okNoShaBody}\necho '{"state":"done","rc":0,"result":"ok","queueSec":4,"sha":"abcdef0123456789","shaReason":""}' > out/status.json`;
+export const okShaBody = okBody;
 
 export const UP: PcView = { state: 'up', lanes: { short: 'idle', full: 'idle', unit: 'idle' }, gpuJobs: 0, young: false };
 export const BUSY: PcView = { state: 'busy', why: 'load', lanes: { short: 'busy', full: 'busy', unit: 'idle' }, gpuJobs: 0, young: false };

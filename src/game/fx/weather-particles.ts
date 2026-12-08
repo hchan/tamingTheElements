@@ -5,6 +5,7 @@
  * Eclipse keeps its old motes). Every colour is a desaturated mid-to-dark tone: smoke, ash, grit and mist, never glow.
  * Reduced motion gets no layers at all (the sky tint, badge and called line carry the information).
  */
+import { clamp01 } from '../views/pose-math';
 
 export type WeatherTex = 'smoke' | 'speck' | 'streak' | 'leaf';
 export const WEATHER_TEXTURES: readonly WeatherTex[] = ['smoke', 'speck', 'streak', 'leaf'];
@@ -127,7 +128,7 @@ export function kindBudget(kind: number): number {
 
 /** Emitter alpha for the weather's fade: the sky tint's progress (0..1) so particles ride its fade in and out. */
 export function emitterFade(tint: number, base: number): number {
-  return base > 0 ? Math.min(1, Math.max(0, tint / base)) : 0;
+  return base > 0 ? clamp01(tint / base) : 0;
 }
 
 /**
@@ -136,6 +137,21 @@ export function emitterFade(tint: number, base: number): number {
  */
 export function emittersFrozen(stalledMs: number, tickMs: number): boolean {
   return stalledMs >= tickMs - 1;
+}
+
+/** The part of the playfield the camera shows, in world px: where it starts and how wide it is. */
+export interface CameraWindow { readonly scrollX: number; readonly viewW: number }
+
+/**
+ * Spawn band of `l` along x in world px. A layer's `x` fractions span the visible window, not the whole playfield, so on the
+ * narrow-view pan camera (view much narrower than the world) the particles stay on screen and follow the camera scroll
+ * instead of thinning out across the full world width. With no window, or one as wide as the playfield, it is the old
+ * `fraction * playfieldW` band. The window is clamped into the playfield.
+ */
+export function spawnBandX(l: WeatherLayer, playfieldW: number, cam?: CameraWindow): Range {
+  const viewW = cam ? Math.min(Math.max(cam.viewW, 1), playfieldW) : playfieldW;
+  const scrollX = cam ? Math.min(Math.max(cam.scrollX, 0), playfieldW - viewW) : 0;
+  return { min: scrollX + l.x.min * viewW, max: scrollX + l.x.max * viewW };
 }
 
 /** Cheap deterministic hash noise in 0..1 from integer coordinates and a seed (texture grain only). */
@@ -197,7 +213,7 @@ export function texturePixels(id: WeatherTex): Uint8ClampedArray {
       px[o] = g;
       px[o + 1] = g;
       px[o + 2] = g;
-      px[o + 3] = Math.round(Math.min(1, Math.max(0, a)) * 255);
+      px[o + 3] = Math.round(clamp01(a) * 255);
     }
   }
   return px;

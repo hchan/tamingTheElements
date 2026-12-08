@@ -6,10 +6,13 @@
  */
 import { spawnSync, execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { changedFiles, parseBase } from './changed-files';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 import { loadEnv } from './gate-steps';
 import { classify } from './risk-paths';
+import { dataFileTests } from './data-file-tests';
 import { decidePlacement } from './check-builder-route';
+import { needsCleanTree } from './clean-tree-test';
 import { realPcDeps, remoteConfigured, repoRoot, runOnPc } from './gate-pc';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -30,26 +33,23 @@ export function planBuilder(changed: readonly string[], exists: (p: string) => b
   const steps: string[][] = [];
   const tests = live.filter((p) => TESTABLE.test(p));
   if (tests.length) steps.push(['exec', 'vitest', 'related', '--run', '--passWithNoTests', ...tests]);
-  steps.push(['exec', 'tsc', '-b']);
+  // JSON read at runtime is invisible to `related`: run the repo tests that name it (data-file-tests.ts).
+  const dataTests = dataFileTests(live);
+  if (dataTests.length) steps.push(['exec', 'vitest', 'run', '--project', 'repo', ...dataTests]);
+  // `pnpm typecheck`, the command merge:queue runs (pinned by tests/repo/builder-typecheck-matches-merge.test.ts).
+  steps.push(['typecheck']);
   const lint = live.filter((p) => LINTABLE.test(p));
   if (lint.length) steps.push(['exec', 'eslint', '--cache', '--cache-strategy', 'content', '--cache-location', '.scratch/eslintcache', ...lint]);
   return { risky: false, reason: verdict.reason, steps };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'main') : 'main';
-}
-
-function changedFiles(base: string): string[] {
-  const git = (a: string[]): string[] => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-  return [...new Set([...git(['diff', '--no-renames', '--name-only', base]), ...git(['ls-files', '--others', '--exclude-standard'])])];
-}
+export { parseBase };
 
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
   const base = parseBase(argv);
-  const plan = planBuilder(changedFiles(base));
+  const changed = changedFiles(base);
+  const plan = planBuilder(changed);
   if (plan.risky) console.log(`risky: run full gate:fast (${plan.reason})`);
   // The risky path delegates to gate:fast, which has its own cache; the builder stamp is only for the targeted run.
   const ctx = plan.risky || cacheDisabled(argv, process.env) ? undefined : makeCtx(process.cwd(), base);
@@ -62,7 +62,16 @@ async function main(): Promise<number> {
   // (returns undefined) when the PC is unreachable or busy, and a red PC result is final.
   const pcOnly = argv.includes('--pc-only');
   const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() !== '';
-  const where = decidePlacement({ remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac', pcOnly });
+  // Risk rows under tools/ci or tests/repo: also run the related repo tests in a clean Linux-like worktree of HEAD (clean-tree-test.ts).
+  if (plan.risky && needsCleanTree(changed)) {
+    if (dirty) console.log('check:builder: tree not committed; skipping test:clean-tree (commit first)');
+    else {
+      const ct = spawnSync('corepack', ['pnpm', 'test:clean-tree', '--base', base], { stdio: 'inherit', env: loadEnv() });
+      if (ct.status !== 0) { console.log('check:builder FAIL: pnpm test:clean-tree'); return ct.status ?? 1; }
+    }
+  }
+  if (pcOnly && !plan.risky) { console.log('check:builder: not a risk row; use check:pc'); return 2; }
+  const where = decidePlacement({ risky: plan.risky, remoteConfigured: remoteConfigured(repoRoot()), pcReachable: true, treeCommitted: !dirty, forceMac: argv.includes('--mac') || process.env['TTE_BUILDER_PLACEMENT'] === 'mac', pcOnly });
   console.log(`check:builder placement: ${where.placement} (${where.reason})`);
   if (where.placement === 'none') return 94;
   if (where.placement === 'pc') {

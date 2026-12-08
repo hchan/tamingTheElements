@@ -6,7 +6,7 @@ import type { Announcement } from '../a11y/announcer';
  * Pure model of the ambient sky badge, announcer line and their rules (weather D5, design note decision 9). The badge is
  * distinct from the cast weather badge: it reads "SKY <word>" (no seconds, the sky is not on a timer a player controls),
  * and it yields to the cast badge while a cast weather is up. Reduced motion keeps it static (no fade). No Phaser, no DOM;
- * the Phaser view and its wiring come later (ideas/brainstorm/weather-d5-badge-wiring.md).
+ * the Phaser view and its wiring come later (ideas/done/weather-d5-badge-wiring.md).
  */
 
 /** Badge word per non-clear state. */
@@ -29,7 +29,7 @@ export const AMBIENT_LINES: Readonly<Record<AmbientState, string>> = {
   lightning: 'Lightning crackles overhead.',
 };
 
-export interface AmbientBadge {
+interface AmbientBadge {
   readonly state: Exclude<AmbientState, 'clear'>;
   readonly label: string;
   /** 0..1; 1 always under reduced motion. */
@@ -63,7 +63,7 @@ export function ambientAnnouncer(): (state: AmbientState) => Announcement | unde
 }
 
 /** What the Hud does with the sky each frame: the badge to draw and, on a change of state, the line to speak. */
-export interface AmbientHudFrame {
+interface AmbientHudFrame {
   readonly badge: AmbientBadge | undefined;
   readonly line: Announcement | undefined;
 }
@@ -78,7 +78,7 @@ export function ambientHud(): (s: AmbientSample | undefined, castActive: boolean
 }
 
 /** Badge word and announcer line per light phase (slice A of archon-light-dark-cycle). */
-export const LIGHT_WORDS: Readonly<Record<LightPhase, string>> = { day: 'DAY', night: 'NIGHT' };
+const LIGHT_WORDS: Readonly<Record<LightPhase, string>> = { day: 'DAY', night: 'NIGHT' };
 export const LIGHT_LINES: Readonly<Record<LightPhase, string>> = { day: 'Day breaks over the arena.', night: 'Night falls over the arena.' };
 
 /** The light badge: the phase named from the crossfade's midpoint on (the old one before it); static under reduced motion. */

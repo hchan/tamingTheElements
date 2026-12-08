@@ -61,6 +61,17 @@
   font-weight: bold;
   text-transform: capitalize;
 }
+.heroStats dd.heroLifeHint {
+  font-weight: normal;
+  text-transform: none;
+  opacity: 0.75;
+}
+.heroStats dd.heroLifeHint::before {
+  content: '(';
+}
+.heroStats dd.heroLifeHint::after {
+  content: ')';
+}
 .heroStatHint {
   flex-basis: 100%;
   margin: 0 0 0.5em;
@@ -207,45 +218,6 @@
   font-family: monospace;
   font-size: 0.85em;
 }
-.heroSlots {
-  display: flex;
-  gap: 6px;
-  margin: 0 0 0.5em;
-  padding: 0;
-  list-style: none;
-}
-.heroSlots li {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
-}
-.heroSlot {
-  display: flex;
-  align-items: center;
-  gap: 0.5em;
-  width: 100%;
-  min-height: 48px;
-  margin: 0;
-  padding: 0.2em 0.4em;
-  text-align: left;
-  border-width: 2px;
-}
-.heroSlot.heroActive {
-  border-color: #d9c27a;
-  box-shadow: 0 0 0 2px #d9c27a;
-}
-.heroSlotFace {
-  width: 40px;
-  height: 40px;
-}
-.heroSlotLabel {
-  display: block;
-  font-size: 0.7em;
-  opacity: 0.8;
-}
-.heroSlotName {
-  display: block;
-}
 .heroStage {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -321,8 +293,13 @@
 }
 .heroTileDone {
   position: absolute;
-  top: 2px;
-  right: 2px;
+  /* Centred over the lower face, clear of the weapon icon and the pick flags in the top corners and of the name below. */
+  left: 50%;
+  top: 21.8px;
+  line-height: 1;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  z-index: 1;
   padding: 0 0.4em;
   border: 1px solid #6f9a6f;
   border-radius: 0.8em;

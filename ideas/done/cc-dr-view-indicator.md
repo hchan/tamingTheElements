@@ -27,3 +27,5 @@ Progress (2026-11-30, presentation slice): done. `ccDrRaws` and the optional tra
 ## Findings
 
 - 2026-11-30: merged by 9d8cb943b.
+
+Progress (2026-12-01, cc-dr-export-reset-ticks): `CC_DR_RESET_TICKS` is exported from the core barrel; `platform/cc-dr-window.ts` now re-exports it (no duplicated constant) and the drift test pins barrel equals core. The tracker itself was already built.

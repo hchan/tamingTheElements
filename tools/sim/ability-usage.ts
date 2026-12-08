@@ -207,13 +207,43 @@ export function perMinute(m: MoveUsage, n: number): number {
   return m.ticks === 0 ? 0 : (n / m.ticks) * TICKS_PER_MINUTE;
 }
 
+/** Parse `--seeds`: a positive integer, else throw a clear error (NaN used to run zero matches silently). */
+export function parseSeeds(raw: string | undefined): number {
+  if (raw === undefined) return 4;
+  const n = Number(raw);
+  if (raw.trim() === '' || !Number.isInteger(n) || n <= 0) throw new Error(`--seeds must be a positive integer, got "${raw}"`);
+  return n;
+}
+
+export interface UsageArgs { seed: number; aiLevel: number; ruleset: UsageRuleset }
+
+/** Validate `--seed` (digits), `--ai-level` (1..5) and `--ruleset` (arcade|classic); throws a message naming the flag. */
+export function parseUsageArgs(values: { seed?: string; 'ai-level'?: string; ruleset?: string }): UsageArgs {
+  const seedRaw = values.seed ?? '1';
+  if (!/^\d+$/.test(seedRaw.trim())) throw new Error(`--seed must be a non-negative integer, got "${seedRaw}"`);
+  const levelRaw = values['ai-level'] ?? '3';
+  const aiLevel = Number(levelRaw);
+  if (levelRaw.trim() === '' || !Number.isInteger(aiLevel) || aiLevel < 1 || aiLevel > 5) throw new Error(`--ai-level must be an integer from 1 to 5, got "${levelRaw}"`);
+  const ruleset = values.ruleset ?? 'arcade';
+  if (ruleset !== 'arcade' && ruleset !== 'classic') throw new Error(`--ruleset must be arcade or classic, got "${ruleset}"`);
+  return { seed: Number(seedRaw), aiLevel, ruleset };
+}
+
 function main(): void {
   const { values } = parseArgs({ options: { ruleset: { type: 'string' }, seeds: { type: 'string' }, seed: { type: 'string' }, 'ai-level': { type: 'string' }, roster: { type: 'string' }, out: { type: 'string' } } });
-  const ruleset: UsageRuleset = values.ruleset === 'classic' ? 'classic' : 'arcade';
-  const seeds = Number(values.seeds ?? 4);
+  let seeds: number;
+  let args: UsageArgs;
+  try {
+    seeds = parseSeeds(values.seeds);
+    args = parseUsageArgs(values);
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
+  const { ruleset } = args;
   const races = values.roster === 'full' ? FULL_RACES : values.roster === 'released' ? RELEASED_RACES : RACES;
   const moves = emptyMoves(races);
-  const res = measure(ruleset, seeds, Number(values.seed ?? 1), Number(values['ai-level'] ?? 3), races, moves);
+  const res = measure(ruleset, seeds, args.seed, args.aiLevel, races, moves);
   const { rows, dead, overused } = report(res);
   console.log(`Ability usage (${ruleset}, ${String(seeds)} seeds x 66 pairings, scripted AI). casts/min = rises of the cooldown deadline per fighter-minute.`);
   console.log('race            slot ability            kind    casts  /min  uptime  hits  hit/cast  dmg    share  verdict');

@@ -6,7 +6,7 @@ sim: no
 ---
 # check:builder --pc-only
 
-Parent: [hourly-pc-gate-and-e2e-comms](../brainstorm/hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
+Parent: [hourly-pc-gate-and-e2e-comms](hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
 
 ## Goal
 Add --pc-only to check:builder so a risk-row branch runs the full gate:commit on the PC in its worktree and exits 94/95 (report) instead of falling back to the Mac. Needed for coordinator decision 2.

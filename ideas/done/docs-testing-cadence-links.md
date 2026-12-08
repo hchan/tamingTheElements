@@ -6,7 +6,7 @@ sim: no
 ---
 # TESTING.md: cadence links
 
-Parent: [hourly-pc-gate-and-e2e-comms](../brainstorm/hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
+Parent: [hourly-pc-gate-and-e2e-comms](hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
 
 ## Goal
 docs/TESTING.md L56, L321-325 (cpu-slot fallback paragraphs become a history note), L360, L367: link to OPTIMISTIC-CI.md#cadence instead of restating.

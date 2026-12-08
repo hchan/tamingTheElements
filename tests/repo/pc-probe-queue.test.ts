@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { queueClient } from '../../tools/gpu-queue/client';
-import { formatQueue, readQueue } from '../../tools/ci/pc-probe-queue';
+import { formatQueue, readQueue, recordLaneState, updateLaneState, LANE_STATE_FILE } from '../../tools/ci/pc-probe-queue';
 
 describe('pc:probe router queue clause', () => {
   it('reports busy with queued count and holder', () => {
@@ -45,5 +45,22 @@ describe('pc:probe router queue clause', () => {
       }
     }
     expect(alive).toBe(false);
+  });
+
+  it('probes cpu-unit and records when a lane first got stuck, keeping it across snapshots', () => {
+    const dir = join(process.cwd(), '.scratch', 'pc-probe-queue-test', 'state');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, LANE_STATE_FILE), '');
+    const stuck = { 'cpu-unit': { running: [], queued: [{}, {}, {}] } };
+    expect(formatQueue(stuck)).toBe('router queue busy (3 queued, holder none)');
+    recordLaneState(dir, stuck, 1000);
+    recordLaneState(dir, stuck, 5000);
+    const st = JSON.parse(readFileSync(join(dir, LANE_STATE_FILE), 'utf8')) as ReturnType<typeof updateLaneState>;
+    expect(st.lanes['cpu-unit']?.sinceMs).toBe(1000);
+    recordLaneState(dir, { 'cpu-unit': { running: [{ owner: 'a' }], queued: [{}] } }, 9000);
+    expect((JSON.parse(readFileSync(join(dir, LANE_STATE_FILE), 'utf8')) as { lanes: object }).lanes).toEqual({});
+  });
+  it('a RAM-floor hold counts as stuck', () => {
+    expect(updateLaneState(undefined, { 'cpu-full': { hold: 'ram', running: [{}], queued: [] } }, 7).lanes['cpu-full']?.reason).toBe('RAM-floor hold');
   });
 });

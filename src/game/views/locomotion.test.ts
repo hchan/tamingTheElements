@@ -5,9 +5,9 @@ import {
 } from './locomotion';
 import { ACTIONS } from '../assets/sheet-spec';
 import { frameIndex } from '../assets/sheet-frames';
-import { STRIDE_PX, resetPose, type Pose } from './pose-math';
+import { STRIDE_PX, type Pose } from './pose-math';
+import { freshPose as fresh } from './pose-math-kit';
 
-const fresh = (): Pose => resetPose({ sx: 1, sy: 1, rot: 0, ox: 0, oy: 0, alpha: 1 });
 const WINGS = { wings: true, legs: false };
 const LEGS = { wings: false, legs: true };
 
@@ -236,6 +236,19 @@ describe('backward gait per hero', () => {
       }
     });
   }
+});
+
+describe('backward gait roster coverage', () => {
+  /** Sprite ids come from the roster (core CHARACTERS), never from BACK_GAIT; only the training dummy is exempt (no transform by design). */
+  const NO_GAIT_EXEMPT = new Set(['dummyTarget']);
+  it('every roster sprite has a BACK_GAIT entry (the dummy is exempt)', async () => {
+    const { CHARACTERS } = await import('@core/index');
+    const { BACK_GAIT } = await import('./locomotion');
+    const sprites = CHARACTERS.map((c) => c.sprite).filter((s) => !NO_GAIT_EXEMPT.has(s));
+    expect(sprites.length).toBeGreaterThanOrEqual(25);
+    const missing = sprites.filter((s) => !Object.hasOwn(BACK_GAIT, s));
+    expect(missing).toEqual([]);
+  });
 });
 
 describe('foot-slide check', () => {

@@ -1,8 +1,9 @@
 // Fun metrics (docs/FUN-DESIGN.md section 4): a pure reducer over sim events. No sim access, so it measures bot matches,
 // golden replays and playtest replays alike. Only metrics the shipped Arcade events can produce are computed.
-import { TrapKind } from '../../src/core/data/arcade';
+import { percentile, r3, countTrapTrigger, summariseDamage } from './fun-metrics-helpers';
 import { SimEventKind } from '../../src/core/sim/events';
 import type { SimEvent } from '../../src/core/sim/events';
+export { percentile } from './fun-metrics-helpers';
 
 /** Arcade event kinds the reducer reads beyond `SimEventKind` (docs/FUN-DESIGN.md 2.1 table). */
 const K = { guarded: 43, parried: 44, dashed: 46, perfectDodge: 47, clash: 48, tagIn: 52, weatherChanged: 59 } as const;
@@ -69,38 +70,6 @@ export interface FunMetrics {
   /** Seconds from `fight` to the first weather cast of each round, by the caster's kind (WP 35: ranged / melee). */
   readonly firstWeatherRanged: readonly number[];
   readonly firstWeatherMelee: readonly number[];
-}
-
-export function percentile(values: readonly number[], p: number): number {
-  if (values.length === 0) return 0;
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] ?? 0;
-}
-
-const r3 = (n: number): number => Math.round(n * 1000) / 1000;
-
-interface TrapCounts { trapHits: number; trapTimeouts: number; trapPuddleDryups: number; trapDouses: number }
-
-/** Classify one trapTriggered event (reason 0 hit, 1 expiry, else doused) into the running counts. */
-function countTrapTrigger(count: TrapCounts, reason: number, trap: number | undefined): void {
-  if (reason === 0) count.trapHits++;
-  else if (reason === 1) {
-    if (trap === TrapKind.puddle) count.trapPuddleDryups++;
-    else count.trapTimeouts++;
-  }
-  else count.trapDouses++;
-}
-
-/** Damage-by-ability totals plus the inverse-Simpson diversity and top share. */
-function summariseDamage(dmg: Record<string, number>): { damageByAbility: Record<string, number>; diversity: number; topSourceShare: number } {
-  const total = Object.values(dmg).reduce((x, y) => x + y, 0);
-  const shares = Object.values(dmg).map((v) => (total === 0 ? 0 : v / total));
-  const sq = shares.reduce((x, p) => x + p * p, 0);
-  return {
-    damageByAbility: Object.fromEntries(Object.entries(dmg).map(([k, v]) => [k, r3(v)])),
-    diversity: sq === 0 ? 0 : r3(1 / sq),
-    topSourceShare: r3(shares.reduce((m, p) => Math.max(m, p), 0)),
-  };
 }
 
 export function reduceFunMetrics(events: Iterable<SimEvent>, meta: FunMatchMeta): FunMetrics {

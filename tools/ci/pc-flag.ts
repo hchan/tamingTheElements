@@ -8,8 +8,9 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-/** Short on purpose (was 600): one failed probe under Mac load must not block builders for 10 minutes. */
-export const FLAG_TTL_SEC = 90;
+/** Short on purpose (was 600, then 90): equals DOWN_TTL_SEC in pc-probe.ts (the probe cache's down entry, 15 s), so one
+ * false "down" probe blocks gates no longer than the cache would. Local constant: keep in step by hand. */
+export const FLAG_TTL_SEC = 15;
 export const EXIT_FLAG_PC_DOWN = 94;
 
 export interface Flag {

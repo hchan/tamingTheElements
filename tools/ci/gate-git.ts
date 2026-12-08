@@ -49,8 +49,9 @@ export function treeKey(cwd: string, mode: 'worktree' | 'head'): string {
 
 export function dirtyPaths(cwd: string): string[] {
   const out = [
-    ...git(cwd, ['diff', '--no-renames', '--name-only', 'HEAD']).split('\n'),
-    ...git(cwd, ['ls-files', '--others', '--exclude-standard']).split('\n'),
+    // -z: without it git quotes non-ASCII paths ("a\303\251.ts") and they match nothing
+    ...git(cwd, ['diff', '-z', '--no-renames', '--name-only', 'HEAD']).split('\0'),
+    ...git(cwd, ['ls-files', '-z', '--others', '--exclude-standard']).split('\0'),
   ];
   return [...new Set(out.filter(Boolean))].sort();
 }
@@ -63,7 +64,8 @@ export function readStamp(cwd: string, name: string): Stamp | undefined {
   const p = join(stampDir(cwd), name);
   if (!existsSync(p)) return undefined;
   try {
-    return JSON.parse(readFileSync(p, 'utf8')) as Stamp;
+    const v: unknown = JSON.parse(readFileSync(p, 'utf8'));
+    return typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Stamp) : undefined;
   } catch {
     return undefined;
   }

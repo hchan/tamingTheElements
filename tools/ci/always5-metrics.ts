@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 
 export const SAMPLE_INTERVAL_SEC = 300;
 
@@ -15,24 +16,19 @@ export interface Sample {
   readonly load1: number;
   /** Hint for live agents: linked git worktrees under .claude/worktrees. */
   readonly worktrees: number;
-  readonly mainRed: boolean;
+  /** true = red, false = green (or no summary yet), 'unknown' = summary unreadable. */
+  readonly mainRed: boolean | 'unknown';
 }
 
 /** Parse JSONL leniently: bad or malformed lines are skipped. */
 export function parseSamples(text: string): Sample[] {
-  const out: Sample[] = [];
-  for (const line of text.split('\n')) {
-    if (!line.trim()) continue;
-    try {
-      const o = JSON.parse(line) as Partial<Sample>;
-      if (typeof o.t === 'string' && Number.isFinite(Date.parse(o.t)) && typeof o.load1 === 'number' && Number.isFinite(o.load1)) {
-        out.push({ t: o.t, load1: o.load1, worktrees: typeof o.worktrees === 'number' ? o.worktrees : 0, mainRed: o.mainRed === true });
-      }
-    } catch {
-      /* skip */
+  return parseJsonl<Sample>(text, (v) => {
+    const o = v as Partial<Sample>;
+    if (typeof o.t === 'string' && Number.isFinite(Date.parse(o.t)) && typeof o.load1 === 'number' && Number.isFinite(o.load1)) {
+      return { t: o.t, load1: o.load1, worktrees: typeof o.worktrees === 'number' ? o.worktrees : 0, mainRed: o.mainRed === 'unknown' ? 'unknown' : o.mainRed === true };
     }
-  }
-  return out;
+    return undefined;
+  }).rows;
 }
 
 /** Nearest-rank percentile (p in 0..100) of a number list; 0 for an empty list. */
@@ -47,6 +43,8 @@ export interface Report {
   readonly medianLoad: number;
   readonly p95Load: number;
   readonly redMinutes: number;
+  /** Minutes where the gate summary was unreadable: neither red nor green. */
+  readonly unknownMinutes: number;
   readonly medianWorktrees: number;
 }
 
@@ -57,14 +55,15 @@ export function buildReport(samples: readonly Sample[], intervalSec: number = SA
     samples: samples.length,
     medianLoad: percentile(loads, 50),
     p95Load: percentile(loads, 95),
-    redMinutes: Math.round((samples.filter((s) => s.mainRed).length * intervalSec) / 60),
+    redMinutes: Math.round((samples.filter((s) => s.mainRed === true).length * intervalSec) / 60),
+    unknownMinutes: Math.round((samples.filter((s) => s.mainRed === 'unknown').length * intervalSec) / 60),
     medianWorktrees: percentile(samples.map((s) => s.worktrees), 50),
   };
 }
 
 export function formatReport(r: Report): string {
   if (r.samples === 0) return 'always5 metrics: no samples yet';
-  return `always5 metrics: ${String(r.samples)} samples, load1 median ${r.medianLoad.toFixed(1)} p95 ${r.p95Load.toFixed(1)}, red ${String(r.redMinutes)} min (estimate), worktrees median ${String(r.medianWorktrees)}`;
+  return `always5 metrics: ${String(r.samples)} samples, load1 median ${r.medianLoad.toFixed(1)} p95 ${r.p95Load.toFixed(1)}, red ${String(r.redMinutes)} min (estimate)${r.unknownMinutes > 0 ? `, main state unknown ${String(r.unknownMinutes)} min` : ''}, worktrees median ${String(r.medianWorktrees)}`;
 }
 
 /** One launch measurement the coordinator appends to launch-load.jsonl: load1 just before a builder launch and 2 min after. */
@@ -78,18 +77,13 @@ export interface LaunchRow {
 export const MIN_LAUNCH_ROWS = 5;
 
 export function parseLaunchRows(text: string): LaunchRow[] {
-  const out: LaunchRow[] = [];
-  for (const line of text.split('\n')) {
-    try {
-      const o = JSON.parse(line) as Record<string, unknown>;
-      if (typeof o.launchAt === 'string' && typeof o.load1Before === 'number' && typeof o.load1After2min === 'number') {
-        out.push({ launchAt: o.launchAt, load1Before: o.load1Before, load1After2min: o.load1After2min });
-      }
-    } catch {
-      /* skip blank or corrupt lines */
+  return parseJsonl<LaunchRow>(text, (v) => {
+    const o = v as Record<string, unknown>;
+    if (typeof o.launchAt === 'string' && typeof o.load1Before === 'number' && typeof o.load1After2min === 'number') {
+      return { launchAt: o.launchAt, load1Before: o.load1Before, load1After2min: o.load1After2min };
     }
-  }
-  return out;
+    return undefined;
+  }).rows;
 }
 
 /** Per-launch load1 deltas (measurement). `enough` is false below MIN_LAUNCH_ROWS: do not change the cap yet. */
@@ -103,15 +97,21 @@ function git(cwd: string, args: string[]): string {
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
-/** Main is red when the latest gate:commit summary exists and failed. */
-function readMainRed(dir: string): boolean {
+/**
+ * Main state from the latest gate:commit summary. A missing file is green (no gate has run, nothing known red). A corrupt
+ * file or a summary without a boolean `pass` is 'unknown' (stderr names the path): never counted as green.
+ */
+export function readMainRed(dir: string): boolean | 'unknown' {
   const f = join(dir, 'gate-summary.json');
   if (!existsSync(f)) return false;
   try {
-    return (JSON.parse(readFileSync(f, 'utf8')) as { pass?: unknown }).pass === false;
+    const pass = (JSON.parse(readFileSync(f, 'utf8')) as { pass?: unknown } | null)?.pass;
+    if (typeof pass === 'boolean') return !pass;
   } catch {
-    return false;
+    /* fall through */
   }
+  process.stderr.write(`always5 metrics: ${f} is unreadable, main state unknown\n`);
+  return 'unknown';
 }
 
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {

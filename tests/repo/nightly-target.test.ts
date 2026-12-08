@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
-import { chooseTarget, LAST_GREEN_MAX_AGE_MS, LAST_GREEN_MAX_BEHIND } from '../../tools/ci/nightly-target';
+import { chooseTarget, LAST_GREEN_MAX_AGE_MS } from '../../tools/ci/nightly-target';
 import { LEDGER_FILE, readLedger } from '../../tools/ci/pc-run-ledger';
 import { overdueLines } from '../../tools/ci/pc-channel-overdue';
 
@@ -18,13 +18,15 @@ describe('chooseTarget (pure)', () => {
     expect(chooseTarget({ ...fresh, lastGreenAgeMs: LAST_GREEN_MAX_AGE_MS + 1 })).toMatchObject({ sha: TIP, source: 'tip', precheck: true });
     expect(chooseTarget({ ...fresh, lastGreenAgeMs: LAST_GREEN_MAX_AGE_MS })).toMatchObject({ sha: GREEN });
   });
-  it('unknown age or distance: tip + precheck', () => {
+  it('unknown age: tip + precheck', () => {
     expect(chooseTarget({ ...fresh, lastGreenAgeMs: undefined })).toMatchObject({ sha: TIP, precheck: true });
-    expect(chooseTarget({ ...fresh, commitsBehind: undefined })).toMatchObject({ sha: TIP, precheck: true });
   });
-  it('too far behind main: tip + precheck', () => {
-    expect(chooseTarget({ ...fresh, commitsBehind: LAST_GREEN_MAX_BEHIND + 1 })).toMatchObject({ sha: TIP, precheck: true });
-    expect(chooseTarget({ ...fresh, commitsBehind: LAST_GREEN_MAX_BEHIND })).toMatchObject({ sha: GREEN });
+  it('age-only limit: 111 behind and 1.5 h old is chosen; 7 h old is not; distance may be unknown', () => {
+    const r = chooseTarget({ ...fresh, commitsBehind: 111, lastGreenAgeMs: 1.5 * 3_600_000 });
+    expect(r).toMatchObject({ sha: GREEN, source: 'last-green', precheck: false });
+    expect(r.reason).toContain('111 behind');
+    expect(chooseTarget({ ...fresh, commitsBehind: 111, lastGreenAgeMs: 7 * 3_600_000 })).toMatchObject({ sha: TIP, source: 'tip', precheck: true });
+    expect(chooseTarget({ ...fresh, commitsBehind: undefined })).toMatchObject({ sha: GREEN });
   });
   it('not an ancestor of main: tip + precheck', () => {
     expect(chooseTarget({ ...fresh, isAncestor: false })).toMatchObject({ sha: TIP, source: 'tip', precheck: true });

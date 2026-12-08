@@ -1,28 +1,30 @@
 /**
  * Client for the shared GPU job server on the PC (tools/gpu-queue/ctl.py). One CLI, `pnpm gpu:<verb>`:
  *   gpu:submit <queue.json> [--with <path>]... [--now] [--wait]   upload and queue (--now is admin only)
- *   gpu:status | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
+ *   gpu:status | gpu:ram-summary [--last N] | gpu:list [--all] | gpu:cancel <id> [--force] | gpu:log <id> [--follow] | gpu:wait <id>
+ *   gpu:remove <id> [--yes]       delete ONE final job of this owner; dry run unless --yes; refuses a job named by the nightly status, pc:gate, known-red, the red inbox or the last 14 days of the pc-run ledger (exit 78, also from the server)
  *   gpu:fetch <id> <dest-dir>      results (out/, meta.jsonl, progress.log)
  *   gpu:setup [--rotate]           upload ctl.py + gpu-queue.py, create tokens (the admin token is printed once, never stored)
  *   gpu:admin pause|resume|reorder <id> --before <id>     needs TTE_JOBS_ADMIN_TOKEN (coordinator session only)
  * Add --json for the raw reply. The PC alias comes from TTE_REMOTE or `git config tte.remote` (never printed: output is redacted).
  * Owner id: TTE_JOBS_OWNER, else `<worktree name>-<8 hex of sha256(toplevel)>`. User token: TTE_JOBS_TOKEN or
  * `<config dir>/token` (config dir: TTE_JOBS_CONFIG_DIR, default ~/.config/tte-jobs).
- * Exit codes: 0 ok, 1 job failed, 2 usage, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
+ * Exit codes: 0 ok, 1 job failed, 2 usage (also a remove of a non-final or shared job), 78 job still referenced, 6 invalid queue, 77 not yours / admin needed, 93 lost, 94 PC unreachable, 97 not set up / disk low.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { redact, remoteAlias } from '../ci/redact';
 import { EXIT, type Remote } from '../ci/pc-remote';
+import { loadRefSources, referencesOf } from './remove-refs';
 import { ask, call, callRemote, configDir, CtlError, CTL, FINAL, finalExit, ID_RE, ownerId, parseReply, tokenLine, UsageError, userToken, type Ctx, type Env, type Raw, type Reply } from './client';
 
 export { CtlError, ID_RE, ownerId, UsageError, userToken, type Ctx, type Env, type Reply };
 const HERE = dirname(new URL(import.meta.url).pathname);
 
-type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string };
+type Flags = { pos: string[]; json: boolean; now: boolean; wait: boolean; all: boolean; force: boolean; yes: boolean; follow: boolean; rotate: boolean; with: string[]; before?: string; last?: string };
 export function parseArgs(argv: string[]): Flags {
-  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, follow: false, rotate: false, with: [] };
+  const f: Flags = { pos: [], json: false, now: false, wait: false, all: false, force: false, yes: false, follow: false, rotate: false, with: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i] as string;
     if (a === '--json') f.json = true;
@@ -30,12 +32,14 @@ export function parseArgs(argv: string[]): Flags {
     else if (a === '--wait') f.wait = true;
     else if (a === '--all') f.all = true;
     else if (a === '--force') f.force = true;
+    else if (a === '--yes') f.yes = true;
     else if (a === '--follow') f.follow = true;
     else if (a === '--rotate') f.rotate = true;
-    else if (a === '--with' || a === '--before') {
+    else if (a === '--with' || a === '--before' || a === '--last') {
       const v = argv[++i];
       if (!v) throw new UsageError(`${a} needs a value`);
       if (a === '--with') f.with.push(v);
+      else if (a === '--last') f.last = v;
       else f.before = v;
     } else if (a.startsWith('--')) throw new UsageError(`unknown flag ${a}`);
     else f.pos.push(a);
@@ -173,7 +177,7 @@ async function setup(c: Ctx, f: Flags): Promise<number> {
 
 export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.WritableStream, err: NodeJS.WritableStream): Promise<number> {
   const verb = argv[0];
-  if (!verb) throw new UsageError('usage: gpu:<submit|status|list|cancel|log|fetch|wait|setup|admin> ...');
+  if (!verb) throw new UsageError('usage: gpu:<submit|status|ram-summary|list|cancel|remove|log|fetch|wait|setup|admin> ...');
   const f = parseArgs(argv.slice(1));
   const alias = remoteAlias(env, cwd);
   if (!alias) throw new UsageError('no PC configured (git config tte.remote <ssh alias> or TTE_REMOTE)');
@@ -201,6 +205,15 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
       return 0;
     }
+    case 'remove': {
+      need(f, 1, 'gpu:remove <id> [--yes]');
+      const id = needId(f.pos[0]);
+      const refs = referencesOf(id, loadRefSources(c.cwd, c.env));
+      if (refs.length) throw new CtlError(`job ${id} is still referenced by: ${refs.join(', ')}; keeping it`, 78);
+      const r = await ask(c, ['remove', '--owner', c.owner, `--referenced=${refs.length ? id : ''}`, ...(f.yes ? ['--yes'] : []), id]);
+      print(c, f, r, r['removed'] ? `${id}: removed` : `${id}: dry run, would remove ${String(r['would_remove'])}; rerun with --yes to delete`);
+      return 0;
+    }
     case 'list': {
       const r = await ask(c, ['list', '--owner', c.owner, ...(f.all ? ['--all'] : [])]);
       const rows = (r['jobs'] as Record<string, unknown>[]) ?? [];
@@ -215,12 +228,23 @@ export async function run(argv: string[], env: Env, cwd: string, out: NodeJS.Wri
       print(c, f, r, `gpu ${String(g['temp'])} C util ${String(g['util'])}%, load ${JSON.stringify(r['load'])}, disk ${String(r['disk_free_gb'])} GB free, art window ${r['window_open'] ? 'open' : 'closed'}, ${laneText}`);
       return 0;
     }
+    case 'ram-summary': {
+      if (f.last !== undefined && !/^[1-9][0-9]{0,3}$/.test(f.last)) throw new UsageError('usage: gpu:ram-summary [--last N]');
+      const r = await ask(c, ['ram-summary', ...(f.last ? ['--last', f.last] : [])]);
+      const lanes = (r['lanes'] as Record<string, { n: number; p50_mb: number; max_mb: number }>) ?? {};
+      const rows = Object.entries(lanes).map(([k, v]) => `${k}  n ${String(v.n)}  p50 ${String(v.p50_mb)} MB  max ${String(v.max_mb)} MB`);
+      print(c, f, r, rows.length ? rows.join('\n') : 'no recorded peaks');
+      return 0;
+    }
     case 'admin': {
       const sub = f.pos[0];
       if (!c.admin) throw new CtlError('admin verbs need TTE_JOBS_ADMIN_TOKEN (coordinator session only)', 77);
       if (sub === 'pause' || sub === 'resume') print(c, f, await ask(c, [sub], { admin: true }), `gpu lane ${sub}d`);
       else if (sub === 'reorder' && f.pos[1] && f.before) print(c, f, await ask(c, ['reorder', needId(f.pos[1]), '--before', needId(f.before)], { admin: true }), 'reordered');
-      else throw new UsageError('usage: gpu:admin pause|resume|reorder <id> --before <id>');
+      else if (sub === 'cancel' && f.pos[1]) {
+        const r = await ask(c, ['cancel', '--owner', c.owner, '--force', needId(f.pos[1])], { admin: true });
+        print(c, f, r, `${String(r['id'])}: ${String(r['state'])}`);
+      } else throw new UsageError('usage: gpu:admin pause|resume|reorder <id> --before <id>|cancel <id>');
       return 0;
     }
     default:

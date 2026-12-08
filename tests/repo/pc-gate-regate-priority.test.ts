@@ -1,15 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { statusFile, tick, type Deps } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { LEDGER_FILE, readLedger, upsert } from '../../tools/ci/pc-run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const NOON = new Date(2026, 10, 30, 12, 0);
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-rgp-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-rgp-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const sha = (c: string): string => c.repeat(40);
@@ -31,7 +33,7 @@ describe('pc-gate re-gate priority and resolvedBy', () => {
     writeFileSync(statusFile(dir), JSON.stringify({ ...EMPTY_STATUS, sha: sha('b'), state: 'red', firstRedSha: sha('a'), redSince: NOON.getTime() - 3_600_000, lastSubmitAt: NOON.getTime() - 10 * 60_000, freeze: { on: true, reason: 'red on main' } }));
     const prios: string[] = [];
     await tick(mk(sha('c'), 0, prios));
-    expect(prios).toEqual(['high']);
+    expect(prios).toEqual(['top']);
   });
   it('a green clears the open red record with resolvedBy', async () => {
     upsert(join(dir, LEDGER_FILE), redRow('r1', sha('a')));

@@ -1,4 +1,5 @@
 // usage (from repo root): tsx tools/sim/low-races/lowraces.mts <seeds> <aiLevel> <out.json>
+import { parseIntArg } from '../cli-int.mts';
 import { writeFileSync } from 'node:fs';
 const R = process.cwd() + '/';
 const rm = await import(R + 'tools/sim/run-match.ts');
@@ -12,8 +13,8 @@ const { step } = await import(R + 'src/core/sim/step.ts');
 const { SimEventKind: K } = await import(R + 'src/core/sim/events.ts');
 const { cooldownIdx } = await import(R + 'src/core/sim/state.ts');
 const hit = await import(R + 'src/core/sim/systems/arcade/hit.ts');
-const seeds = Number(process.argv[2] ?? 24);
-const aiLevel = Number(process.argv[3] ?? 3);
+const seeds = parseIntArg(process.argv[2], 'seeds', { min: 1, fallback: 24 });
+const aiLevel = parseIntArg(process.argv[3], 'aiLevel', { min: 1, max: 5, fallback: 3 });
 const RACES: string[] = rm.RACES;
 const abilityDefs: any = (await import(R + 'src/core/sim/systems/projectile.ts')).ABILITY_DEFS ?? rm.ABILITY_DEFS;
 const bump = (o: any, k: string, v = 1) => { o[k] = (o[k] ?? 0) + v; };

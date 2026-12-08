@@ -5,7 +5,7 @@ import { loadKnownRed } from './known-red';
 import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
-  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
+  blockingReds, buildPrompt, claudeEnv, preflightArgs, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
   GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
@@ -52,6 +52,23 @@ export function prepOnlyFailure(s: Pick<FixStatus, 'results' | 'blockers' | 'pus
   return !s.pushed && s.results.length === 0 && s.blockers.length > 0 && s.blockers.every((b) => b.startsWith('could not prepare the fix worktree') || b.startsWith('blocked: disk'));
 }
 
+type NightSt = NonNullable<ReturnType<typeof readStatus>>;
+
+/** Why the nightly gave the fix loop nothing to work on, in one line (the blocker text and the NO VERDICT notify line). */
+export function nightlyReason(st: Pick<NightSt, 'state' | 'reason' | 'unrecorded'> | undefined, extra = ''): string {
+  if (!st) return 'nightly: no status recorded';
+  const why = st.reason || `${String(st.unrecorded.length)} unrecorded failure(s)`;
+  return `nightly ${st.state}: ${why}${extra ? ` (${extra})` : ''}`;
+}
+
+/** An early return of prepNight: write a fresh `nothing-to-fix` status carrying the nightly reason, so the push blocker is the real cause. A green night and a dry run write nothing. */
+function nothingToFix(d: FixDeps, dry: boolean, st: NightSt | undefined, results: FailureResult[], extra = '', notBefore?: string): number {
+  const prior = readFixStatus(d.statusDir);
+  if (notBefore !== undefined && prior && prior.finishedAt >= notBefore) return 0; // tonight's run already recorded its own reason
+  if (!dry && st?.state !== 'pass') writeFixStatus(d, st?.sha ?? '', results, false, [nightlyReason(st, extra)], 'nothing-to-fix');
+  return 0;
+}
+
 /** The dry run's plan printout: nothing is launched or pushed. */
 function printDryRun(d: FixDeps, sha: string, failures: Failure[], branch: string, fixWt: string, mergeWt: string): void {
     d.out(`nightly:fix dry run for ${sha.slice(0, 7)}: ${String(failures.length)} failure(s); nothing is launched or pushed\n`);
@@ -70,11 +87,11 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (!dry) for (const i of takeGateReds(d.statusDir, d.now().toISOString())) d.out(`nightly:fix: work item: ${gateRedLine(i)}\n`);
   if (!shouldRun(st) || !st) {
     d.out(`nightly:fix: nothing to do (${st ? `${st.state}, ${String(st.unrecorded.length)} unrecorded` : 'no status'})\n`);
-    return 0;
+    return nothingToFix(d, dry, st, results, '', opts.notBefore);
   }
   if (!statusUsable(st, d.now().getTime(), opts.notBefore)) {
     d.out('nightly:fix: the status is stale or was not collected by this run; nothing to do\n');
-    return 0;
+    return nothingToFix(d, dry, st, results, 'status is stale or was not collected by this run', opts.notBefore);
   }
   const prior = readFixStatus(d.statusDir);
   const resumable = opts.resumeNight === true && prior !== undefined && !prior.pushed && !prior.pushedSha && d.now().getTime() - new Date(prior.finishedAt).getTime() < LOCK_STALE_MS;
@@ -86,8 +103,9 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const failures = extractFailures(json, dedupeRefs(st.unrecorded));
   const fixWt = resolve(d.repo, FIX_WT);
   const mergeWt = resolve(d.repo, MERGE_WT);
+  const off = d.localOffsetMin?.() ?? 0;
   const startMs = opts.startMs ?? d.now().getTime();
-  const stamp = localDay(new Date(startMs)); // local date of the night (branch names and spend key)
+  const stamp = localDay(new Date(startMs), off); // local date of the night (branch names and spend key)
   const branch = `nightly-fix/${stamp}`;
   life.branch = branch;
   keptName = `nightly-fix-kept/${stamp}`;
@@ -101,7 +119,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (dry) {
     printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
     // Cheap auth probe (same call as the real preflight, cwd = repo); prints no output of claude, so no credentials can leak.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now()));
+    const pf = d.run('claude', preflightArgs(d.env['HOME']), d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
     d.out(preflightBlocker(pf) === '' ? 'auth: ok\n' : 'auth: FAILED (re-authenticate claude)\n');
     return 0;
   }
@@ -150,10 +168,10 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
       add = retry.code === 0 ? retry : { ...add, stderr: `${add.stderr}\n${retry.stderr}`, stdout: `${add.stdout}\n${retry.stdout}` };
     }
     if (add.code !== 0) return stepWhy('git worktree add', add);
-    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now()));
+    let inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off));
     if (inst.code !== 0 && !inst.timedOut) {
       rmSync(join(wt, 'node_modules'), { recursive: true, force: true }); // a half-written tree (ENOSPC, killed install) of a reused worktree would fail every later night: retry from a clean one
-      inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now())); // one retry
+      inst = sh(wt, 'corepack', ['pnpm', 'install', '--frozen-lockfile', '--prefer-offline'], capTimeout(GATE_TIMEOUT_MS, startMs, d.now(), off)); // one retry
     }
     return inst.code === 0 ? '' : stepWhy('pnpm install', inst);
   };
@@ -176,7 +194,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   const retryJson = join(d.statusDir, 'nightly-fix-classify.json');
   rmSync(retryJson, { force: true });
   const specs = [...new Set(stillRed.map((f) => specPath(f.file)))];
-  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now()), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
+  const rr = sh(fixWt, 'corepack', ['pnpm', 'exec', 'tsx', 'tools/ci/e2e-route.ts', 'run', '--pc', '--', ...specs], capTimeout(RERUN_TIMEOUT_MS, startMs, d.now(), off), pcRetryEnv({ ...noPushEnv(d.env), PLAYWRIGHT_JSON_OUTPUT_FILE: retryJson }));
   let retry: RetryOutcome;
   if (rerunStops(rr)) retry = { kind: 'stopped', reason: `router exit ${String(rr.code)}${rr.signal ? ` (${rr.signal})` : ''}${rr.timedOut ? ' (timed out)' : ''}: the retry could not run` };
   else {

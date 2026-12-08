@@ -9,7 +9,7 @@ import { ghostAlpha, shimmerEndFlash } from './shimmer';
 import { SHADOW_ALPHA_CAP } from './pose-depth';
 import { floorRim } from './floor-rim';
 import {
-  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
+  AURA_ALPHA, AURA_TINT, FOE_MARK_KEY, FOE_RING_KEY, foeCueTextures, FOE_AURA_BOOST, FOE_AURA_TINT, FOE_PIP_ALPHA, FOE_PIP_GAP, FOE_PIP_SIZE, FOE_PIP_TINT, FOE_FLOOR_ALPHA, FOE_FLOOR_H, FOE_FLOOR_SCALE_W, FOE_FLOOR_TINT, FOE_RIM_ALPHA, FOE_RIM_SCALE_H, FOE_RIM_SCALE_W, FOE_RIM_TINT, FOE_SHADOW_TINT, groundShadowAlpha, groundShadowWidth, BRIGHT_AURA_ALPHA, BRIGHT_PALE, FLASH_FILL_FRAMES, FLASH_TINT_FRAMES, FROZEN_TINT, GLOW_ALPHA, GLOW_KEY, GLOW_SPRITES, GLOW_TINT,
   GLOW_TINT_BY_SPRITE, HALO_ALPHA, JITTER_PX, LAVAX_GLOW_ALPHA, LAVAX_HALO_ALPHA, MAP_SPRITES, MAX_HOLD_FRAMES, TINT_MULTIPLY, ensureFrames, flashWashAlpha,
   frameName, glowTexture, lerp, liftToWhite, softGlowTexture, tintStage, type MapSprite,
 } from './character-view-parts';
@@ -17,20 +17,8 @@ export {
   CLASSIC_SPRITE_SCALE, FLASH_FILL_FRAMES, FLASH_TAIL_ALPHA, FLASH_TINT_FRAMES, FLASH_WASH_ALPHA, FROZEN_TINT, GLOW_SPRITES, JITTER_PX, MAP_SPRITES, MAX_HOLD_FRAMES,
   flashWashAlpha, flipForDir, frameName, frameSetFor, framesOf, frozenTintOf, lerp, liftToWhite, tintStage, type FrameSet, type MapSprite, type TintStage,
 } from './character-view-parts';
-
-let brightFloor = false;
-let floorElement: string | undefined;
-/** The element of the floor drawn this frame (display only); Kindrel on lava and Nykra on Void get a rim light (floor-rim.ts). */
-export function setFloorElement(el: string | undefined): void {
-  floorElement = el;
-}
-/** The floor element last set (test probe only). */
-export const floorElementNow = (): string | undefined => floorElement;
-/** The Arena says whether the floor this frame is the bright air stage (display only; one view per scene, so a module flag is enough). */
-export function setBrightFloor(on: boolean): void {
-  brightFloor = on;
-}
-
+import { brightFloorNow, floorElementNow, setBrightFloor, setFloorElement } from './floor-state';
+export { floorElementNow, setBrightFloor, setFloorElement };
 
 /** One pooled character sprite; `apply` is the only thing that touches Phaser state each frame. */
 export class CharacterView {
@@ -301,8 +289,8 @@ export class CharacterView {
 
   /** A soft ellipse of pale light under the feet for `GLOW_SPRITES`, so they read on dark floors. */
   private placeGlow(sprite: string, x: number, y: number, w: number, h: number): void {
-    const rim = floorRim(sprite, floorElement);
-    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloor && BRIGHT_PALE.has(sprite))) {
+    const rim = floorRim(sprite, floorElementNow());
+    if ((!GLOW_SPRITES.has(sprite) && !rim) || (brightFloorNow() && BRIGHT_PALE.has(sprite))) {
       this.glow?.setVisible(false);
       this.halo?.setVisible(false);
       return;
@@ -332,7 +320,7 @@ export class CharacterView {
       this.aura = this.scene.add.image(0, 0, key);
     }
     this.aura.setTint(this.foe ? FOE_AURA_TINT : AURA_TINT);
-    const pale = brightFloor && BRIGHT_PALE.has(this.spriteName);
+    const pale = brightFloorNow() && BRIGHT_PALE.has(this.spriteName);
     // Wispera is a small translucent mist: a wider, denser dark pool so it holds a silhouette on the pale ice (QA r22); Echo, a near-white tornado, gets a milder version (QA r129).
     const wisp = pale && this.spriteName === 'wispera';
     this.aura
@@ -389,11 +377,12 @@ export class CharacterView {
       this.shadow = this.scene.add.image(0, 0, key);
     }
     this.shadow.setTint(this.foe ? FOE_SHADOW_TINT : 0x000000);
-    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1);
+    const floor = brightFloorNow() ? 'air' : floorElementNow();
+    const sw = w * k * 0.95 * (this.foe ? 1.25 : 1) * groundShadowWidth(floor);
     this.shadowX = cx;
     this.shadowY = feetY - 2;
     this.shadowW = sw;
-    this.shadowA = ghost ? 0.25 : this.foe ? 0.95 : 0.55;
+    this.shadowA = groundShadowAlpha(ghost ? 0.25 : this.foe ? 0.95 : 0.55, floor);
     this.shadow
       .setVisible(true)
       .setDepth(this.image.depth - 0.6)

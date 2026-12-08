@@ -6,7 +6,7 @@ sim: no
 ---
 # e2e result contract (tools/ci/e2e-result.ts)
 
-Parent: [hourly-pc-gate-and-e2e-comms](../brainstorm/hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
+Parent: [hourly-pc-gate-and-e2e-comms](hourly-pc-gate-and-e2e-comms.md). Cadence baseline: per-merge gate:fast; gate:commit hourly on the PC only if main changed (quiet 22:30-07:00); full e2e nightly on the PC, then the 02:00 push.
 
 ## Goal
 New pure module: E2E_EXITS record code -> {name, verdict (Verdict from tools/ci/result.ts), builderNext, coordNext}; E2eResult {code, verdict, runSha, headSha, machine 'pc'|'mac', lane, failing string[] (file:line), flaky, knownRed, next}; classify(code). Codes per the failure-path table (0,1,2,3,89,92,93,94,95,96,97,98,124,130,255, plus a new run-sha-mismatch code). Builds on result.ts and evidence.ts (rearch slice 5a).

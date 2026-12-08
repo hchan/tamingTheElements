@@ -5,6 +5,7 @@ interface Route {
   job: string;
   placement: string;
   fallback?: string;
+  group?: string;
   note?: string;
 }
 const data = JSON.parse(readFileSync('tools/ci/offload-routes.json', 'utf8')) as { placements: string[]; routes: Route[] };
@@ -23,8 +24,9 @@ describe('offload-routes.json', () => {
   });
   it('keeps long browser jobs PC only', () => {
     const by = new Map(data.routes.map((r) => [r.job, r]));
-    for (const j of ['e2e:full', 'e2e:flake', 'gate:long']) expect(by.get(j)?.placement).toBe('pc');
-    expect(by.get('e2e:short')?.placement).toBe('pc-first');
+    for (const j of ['e2e:full', 'e2e:flake', 'gate:long', 'e2e:short']) expect(by.get(j)?.placement).toBe('pc');
+    expect(by.get('e2e:short')?.placement).toBe('pc');
+    expect(by.get('e2e:short')?.fallback).toBeUndefined();
     expect(by.get('gate:push')?.placement).toBe('pc-first');
   });
   it('keeps the plan routing for GPU and Mac jobs', () => {
@@ -40,6 +42,11 @@ describe('offload-routes.json', () => {
     expect(cb).toContain('runOnPc(');
     expect(readFileSync('tools/ci/gate-fast.ts', 'utf8')).toContain('remoteConfigured(');
   });
+  it('pins check:builder to risk rows on the PC and e2e:short to the queue first', () => {
+    const by = new Map(data.routes.map((r) => [r.job, r]));
+    expect(by.get('check:builder')?.note).toContain('PC for risk rows only');
+    expect(by.get('e2e:short')?.note).toContain('queue-first');
+  });
   it('routes the unit gate PC first through the existing gate-pc router, while gate:commit and goldens stay on the Mac', () => {
     const by = new Map(data.routes.map((r) => [r.job, r]));
     expect(by.get('unit-gate')?.placement).toBe('pc-first');
@@ -48,5 +55,11 @@ describe('offload-routes.json', () => {
     const gp = readFileSync('tools/ci/gate-pc.ts', 'utf8');
     expect(gp).toContain('export async function runOnPc(');
     expect(gp).toContain('cpu-short');
+  });
+  it('gives every measure route the cpu group (measure jobs run in the job server cpu group)', () => {
+    const measure = data.routes.filter((r) => r.placement === 'measure');
+    expect(measure.length).toBeGreaterThan(0);
+    for (const r of measure) expect(r.group, `${r.job} needs group "cpu"`).toBe('cpu');
+    for (const r of data.routes) if (r.placement !== 'measure') expect(r.group).toBeUndefined();
   });
 });

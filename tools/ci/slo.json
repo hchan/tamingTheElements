@@ -1,0 +1,12 @@
+{
+  "params": { "maxRunH": 3, "stuckMin": 20, "mergeLockMin": 20, "slotFirstHour": 7, "slotLastHour": 22, "restDay": 0, "restHour": 10, "restWaitH": 6 },
+  "rows": [
+    { "stage": "gate", "cadence": "Hourly, 07:00-22:30, only if main changed", "servedBy": "pc-gate tick (launchd) submits gate:commit on main; a pass or red verdict finished inside the slot serves it", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm pc:gate status" },
+    { "stage": "nightly", "cadence": "23:00", "servedBy": "nightly e2e submit + collect; must be collected by 07:00, and by day a pending job older than maxRunH is a miss", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm nightly:status" },
+    { "stage": "push", "cadence": "02:00", "servedBy": "nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm nightly:diagnose" },
+    { "stage": "merge", "cadence": "Every merge", "servedBy": "merge:queue; a merge lock held longer than mergeLockMin is stuck", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm coord:show" },
+    { "stage": "lanes", "cadence": "Hourly, 07:00-22:30, only if main changed", "servedBy": "PC job-server lanes (status unknown until the lane snapshot exists)", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm pc:probe" },
+    { "stage": "rest", "cadence": "Sunday 10:00", "servedBy": "weekly rest-tier e2e submit + 14:00 collect (own status dir tte-gate/rest); no pass or red status started since the slot by slot + restWaitH is a miss", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm nightly:install --check" },
+    { "stage": "detect", "cadence": "Every 5 min", "servedBy": "pnpm detect:tick (red detector) writes tte-gate/detect-runs.json; no file, or a newest run older than 2x its 300 s interval, is a breach (a silent detector is itself a red)", "owner": "coordinator", "warn": 1, "breach": 2, "escalate": 3, "next": "pnpm detect:tick" }
+  ]
+}

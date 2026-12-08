@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-12
+priority: medium
 ---
 
 Status: partly built: parallax stage backdrop and the reacting crowd shipped (src/game/fx/terrain-stage*.ts, 63ca7525e); open: stage foreground, fades, arms-up reaction art, hazards.
@@ -28,3 +29,7 @@ Progress (2026-11-28, ideas hygiene): 9da6bd0b7 shipped the Arcade stage backdro
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
 - OPEN slice: more parallax layers, stage foreground, ambient props, per-element hazards, arms-up reaction art.
+
+## Progress (2026-12-01, sf-stage-backgrounds-crowds)
+
+Stage foreground slice built: per-element natural tufts (fire shards, water reeds, earth rocks and grass, air bent grass) along the Hud-top edge, layout in terrain-stage-layout.ts (foregroundTufts), drawn once by terrain-stage.ts, static under reduced motion. Still open: more parallax layers, ambient props, hazards, arms-up crowd art, fades; tufts are small (a taller or textured foreground needs art).

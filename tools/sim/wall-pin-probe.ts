@@ -4,6 +4,7 @@
 // scripted:3 (Normal) P1 vs level 4 (Hard) -> at-wall <= 8%, max stuck <= 2.0 s, swallowed <= 350 px.
 // Usage: pnpm ai:wallpin [--p1 idle|scripted:<level>] [--p1races fiara,sindarosa] [--p2races rokcore,fiara,curomo]
 //                        [--seeds 6] [--level 4] [--trace]
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { collectCommands } from '../../src/core/agents/agent';
 import { arcadePlayfield } from '../../src/core/data/arcade';
@@ -19,23 +20,59 @@ import { step } from '../../src/core/sim/step';
 import { wallHoldBypass } from './wall-pin-cmd';
 import { makeAgent, matchSeed, xpForLevel } from './run-match';
 
-const { values } = parseArgs({
-  options: {
-    p1: { type: 'string', default: 'idle' },
-    p1races: { type: 'string', default: 'fiara,sindarosa' },
-    p2races: { type: 'string', default: 'rokcore,fiara,curomo' },
-    seeds: { type: 'string', default: '6' },
-    level: { type: 'string', default: '4' },
-    trace: { type: 'boolean', default: false },
-  },
-});
-const p1Races = (values.p1races ?? '').split(',');
-const p2Races = (values.p2races ?? '').split(',');
-const seeds = Number(values.seeds);
-const aiLevel = Number(values.level);
-const p1Mode = values.p1 ?? 'idle';
-const p1Level = p1Mode.startsWith('scripted:') ? Number(p1Mode.slice('scripted:'.length)) : -1;
-if (p1Mode !== 'idle' && !(p1Level >= 0)) throw new Error('--p1 must be idle or scripted:<level>');
+export interface ProbeArgs {
+  p1: string; p1Races: string[]; p2Races: string[]; seeds: number; level: number; trace: boolean; p1Level: number;
+}
+export type ProbeArgsResult = { ok: true; args: ProbeArgs } | { ok: false; error: string };
+const PROBE_USAGE = 'usage: pnpm ai:wallpin [--p1 idle|scripted:<level>] [--p1races a,b] [--p2races a,b] [--seeds N>=1] [--level 1..5] [--trace]';
+// Digit-only integer in [min, max]; '', 'abc', '-1', '1e2', '0x2' and '1.5' are all rejected.
+const digits = (flag: string, raw: string, min: number, max: number): number | string => {
+  if (!/^[0-9]+$/.test(raw)) return `--${flag} must be a whole number (digits only), got '${raw}'`;
+  const n = Number(raw);
+  return n >= min && n <= max ? n : `--${flag} must be ${min}..${max}, got '${raw}'`;
+};
+// Pure: argv (without node and script) to validated args, or a usage error naming the flag.
+export function parseProbeArgs(argv: string[]): ProbeArgsResult {
+  let values;
+  try {
+    values = parseArgs({
+      args: argv,
+      options: {
+        p1: { type: 'string', default: 'idle' },
+        p1races: { type: 'string', default: 'fiara,sindarosa' },
+        p2races: { type: 'string', default: 'rokcore,fiara,curomo' },
+        seeds: { type: 'string', default: '6' },
+        level: { type: 'string', default: '4' },
+        trace: { type: 'boolean', default: false },
+      },
+    }).values;
+  } catch (e) {
+    return { ok: false, error: (e as Error).message };
+  }
+  const seeds = digits('seeds', values.seeds ?? '6', 1, 1_000_000);
+  if (typeof seeds === 'string') return { ok: false, error: seeds };
+  const level = digits('level', values.level ?? '4', 1, 5);
+  if (typeof level === 'string') return { ok: false, error: level };
+  const p1 = values.p1 ?? 'idle';
+  let p1Level = -1;
+  if (p1 !== 'idle') {
+    const m = /^scripted:(.*)$/.exec(p1);
+    if (!m) return { ok: false, error: `--p1 must be idle or scripted:<level>, got '${p1}'` };
+    const l = digits('p1 level', m[1] ?? '', 1, 5);
+    if (typeof l === 'string') return { ok: false, error: `--p1 ${l}` };
+    p1Level = l;
+  }
+  return {
+    ok: true,
+    args: { p1, p1Races: (values.p1races ?? '').split(','), p2Races: (values.p2races ?? '').split(','), seeds, level, trace: values.trace === true, p1Level },
+  };
+}
+
+function main(): void {
+const parsed = parseProbeArgs(process.argv.slice(2));
+if (!parsed.ok) { console.error(`${parsed.error}\n${PROBE_USAGE}`); process.exit(2); }
+const { p1Races, p2Races, seeds, level: aiLevel, p1: p1Mode, p1Level } = parsed.args;
+const values = { trace: parsed.args.trace };
 const PF = arcadePlayfield();
 const idle = { id: 'idle', observe: () => NO_COMMAND, save: () => null, load: () => undefined };
 
@@ -133,3 +170,5 @@ const pooled = (label: string, rs: Row[]): void => {
 pooled('ALL', rows);
 for (const p2 of p2Races) pooled(p2, rows.filter((r) => r.p2 === p2));
 for (const [hero, m] of bypassTally) console.log(`OVERLAP-CMD ${hero.padEnd(10)} ${[...m].map(([k, n]) => `${k}=${n}`).join(' ')}`);
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

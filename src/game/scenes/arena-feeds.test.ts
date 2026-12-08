@@ -14,6 +14,11 @@ vi.mock('../hud/cleanse-clock', () => ({ cleanseClockOf: () => ({ consume }) }))
 import { LOW_HEALTH } from '../a11y/announcer';
 import { announceEarlyTag, announceEvents, feedCleanse, feedMotion, playCasts, pollLowHealth } from './arena-feeds';
 
+// Test doubles are partial shapes; one cast site instead of repeated double casts.
+const asView = (v: unknown): RenderView => v as RenderView;
+const asEvent = (v: unknown): SimEvent => v as SimEvent;
+const asAnnouncer = (v: unknown): Announcer => v as Announcer;
+
 const say = vi.fn();
 const announcer = { say } as never;
 const viewWith = (swapReadyTick: number, tick: number, swaps: number[]) => ({ actionBar: () => ({ swapReadyTick, tick, swaps }) }) as never;
@@ -44,7 +49,7 @@ describe('announceEarlyTag', () => {
 
 describe('feedMotion', () => {
   const smoother = () => ({ clear: vi.fn(), consume: vi.fn() });
-  const ev = (kind: number) => ({ kind }) as unknown as SimEvent;
+  const ev = (kind: number) => asEvent({ kind });
 
   it('does nothing without a smoother or events', () => {
     const m = smoother();
@@ -75,17 +80,17 @@ describe('announceEvents', () => {
 
 function fakeAnnouncer(): { say: ReturnType<typeof vi.fn>; a: Announcer } {
   const say = vi.fn();
-  return { say, a: { say } as unknown as Announcer };
+  return { say, a: asAnnouncer({ say }) };
 }
 
 function fakeView(swaps: number[], swapReadyTick: number, tick: number): RenderView {
-  return { actionBar: () => ({ swaps, swapReadyTick, tick }) } as unknown as RenderView;
+  return asView({ actionBar: () => ({ swaps, swapReadyTick, tick }) });
 }
 
 describe('announceEarlyTag side', () => {
   it('reads the local side action bar (guest = team 1)', () => {
     const { say, a } = fakeAnnouncer();
-    const view = { actionBar: (t: number) => (t === 1 ? { swaps: [1], swapReadyTick: 100, tick: 0 } : { swaps: [1], swapReadyTick: 0, tick: 0 }) } as unknown as RenderView;
+    const view = asView({ actionBar: (t: number) => (t === 1 ? { swaps: [1], swapReadyTick: 100, tick: 0 } : { swaps: [1], swapReadyTick: 0, tick: 0 }) });
     announceEarlyTag(a, view, Cmd.swap1, 1);
     expect(say).toHaveBeenCalledWith(expect.objectContaining({ text: 'Tag ready in 2 seconds.' }));
     say.mockClear();
@@ -130,8 +135,8 @@ describe('announceEarlyTag (announcer fake)', () => {
 
 type Ch = { id: number; team: number; element: string; flags: number };
 const viewOf = (chars: Ch[]): RenderView =>
-  ({ tick: 7, forEachCharacter: (fn: (c: Ch) => void): void => { chars.forEach(fn); } }) as unknown as RenderView;
-const ev = (kind: number, extra: Record<string, number> = {}): SimEvent => ({ kind, ...extra }) as unknown as SimEvent;
+  asView({ tick: 7, forEachCharacter: (fn: (c: Ch) => void): void => { chars.forEach(fn); } });
+const ev = (kind: number, extra: Record<string, number> = {}): SimEvent => asEvent({ kind, ...extra });
 
 beforeEach(() => { playSfx.mockClear(); consume.mockClear(); });
 
@@ -230,5 +235,18 @@ describe('pollLowHealth', () => {
     const v = stubs(false);
     poll(a, stubs(false), v);
     expect(v.set).toHaveBeenCalledWith(undefined);
+  });
+});
+
+describe('feedCcDr', () => {
+  it('feeds cc events to the tracker and a new round resets it', async () => {
+    const { CcDrTracker, CC_STARTED_KIND } = await import('../hud/cc-dr-tracker');
+    const { feedCcDr } = await import('./arena-feeds');
+    const t = new CcDrTracker();
+    feedCcDr(t, [asEvent({ kind: CC_STARTED_KIND, tick: 5, sourceId: 1, seq: 1, id: 0, cc: 3, ticks: 40, level: 1 })]);
+    expect(t.state(0, 2, 10).level).toBe(2);
+    feedCcDr(t, [{ kind: SimEventKind.roundStarted, tick: 11, sourceId: -1, seq: 2 }]);
+    expect(t.state(0, 2, 12).level).toBe(0);
+    expect(() => { feedCcDr(undefined, []); }).not.toThrow();
   });
 });

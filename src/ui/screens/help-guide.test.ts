@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { TICK_MS } from '@core/index';
 import { DEFAULT_BINDINGS, codeLabel } from '../../game/platform/input/bindings';
+import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { LESSONS, PICKER_STEPS, actionBarKeys } from './help-guide';
 
 describe('help guide data', () => {
@@ -59,5 +61,11 @@ describe('help guide data', () => {
     expect(picker).toMatch(/Drag/);
     expect(picker).toMatch(/gamepad/);
     expect(`${titles} ${LESSONS.map((l) => l.text).join(' ')} ${picker}`).not.toMatch(/classic|arcade|ruleset|capture/i);
+  });
+  it('has a repeat-stun lesson with HALF, IMMUNE and the reset seconds from the tracker constant', () => {
+    const t = LESSONS.find((l) => l.title === 'Repeat stuns');
+    expect(t?.text).toMatch(/\bHALF\b/);
+    expect(t?.text).toMatch(/\bIMMUNE\b/);
+    expect(t?.text).toContain(`about ${String(CC_DR_RESET_TICKS / (1000 / TICK_MS))} s`);
   });
 });

@@ -2,8 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OnlineClient } from '../net/ws/online-client';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
+import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
+import { CHAT_REPORT_KEY } from '../net/ws/chat-report';
+import { ERR_CHAT_LIMIT, ERR_CHAT_UNDELIVERED, ERR_RATE_LIMITED } from '../net/ws/relay-errors';
 
-const FORBIDDEN = /\b(classic|arcade|ruleset|capture|room|friend)\b/i;
 
 class FakeClient {
   supported = true;
@@ -112,7 +114,7 @@ describe('online chat glue', () => {
 
   it('marks a refused line and restores the text when too fast', () => {
     send('hey');
-    c.onChatError({ seq: 0, code: 9, retryAfterSec: 1 });
+    c.onChatError({ seq: 0, code: ERR_RATE_LIMITED, retryAfterSec: 1 });
     expect(lines()[0]).toContain('Not sent');
     expect(q('chatNote').textContent).toBe('Not sent (too fast)');
     expect(qi('chatInput').value).toBe('hey');
@@ -120,11 +122,11 @@ describe('online chat glue', () => {
 
   it('notes an undelivered line and disables input at the limit', () => {
     send('x');
-    c.onChatError({ seq: 0, code: 0x0e, retryAfterSec: 0 });
+    c.onChatError({ seq: 0, code: ERR_CHAT_UNDELIVERED, retryAfterSec: 0 });
     expect(q('chatNote').textContent).toBe('Opponent is away; not delivered');
     clock += 5000;
     send('y');
-    c.onChatError({ seq: 1, code: 0x0d, retryAfterSec: 0 });
+    c.onChatError({ seq: 1, code: ERR_CHAT_LIMIT, retryAfterSec: 0 });
     expect(qi('chatInput').disabled).toBe(true);
     expect(q('chatNote').textContent).toBe('Chat limit reached for this match');
   });
@@ -193,7 +195,7 @@ describe('online chat glue', () => {
     const next = new FakeClient();
     attach(next);
     old.onChat({ seq: 0, text: 'stale' });
-    old.onChatError({ seq: 0, code: 9, retryAfterSec: 1 });
+    old.onChatError({ seq: 0, code: ERR_RATE_LIMITED, retryAfterSec: 1 });
     expect(lines()).toEqual([]);
     next.onChat({ seq: 0, text: 'fresh' });
     expect(lines()).toEqual(['Opponent: fresh']);
@@ -264,7 +266,7 @@ describe('online chat report and prefs', () => {
     send('mine');
     c.onChat({ seq: 0, text: 'rude one' });
     q('chatReport').click();
-    const saved = JSON.parse(store.map.get('tte.chatReports') ?? '[]') as { matchId: number; lines: string[] }[];
+    const saved = JSON.parse(store.map.get(CHAT_REPORT_KEY) ?? '[]') as { matchId: number; lines: string[] }[];
     expect(saved).toHaveLength(1);
     expect(saved[0]?.matchId).toBe(7);
     expect(saved[0]?.lines).toEqual(['rude one']);
@@ -272,12 +274,21 @@ describe('online chat report and prefs', () => {
     expect(parent.textContent).not.toMatch(FORBIDDEN);
   });
 
+  it('report button has an accessible name and points at the note', () => {
+    remount(memory());
+    const b = q('chatReport');
+    expect(b.textContent).toBe('Report');
+    expect(b.getAttribute('aria-label')).toBe('Report opponent chat');
+    expect(b.getAttribute('aria-describedby')).toBe('chatNote');
+    expect(parent.querySelector('#chatNote')).not.toBeNull();
+  });
+
   it('report with no opponent lines files nothing', () => {
     const store = memory();
     remount(store);
     send('mine');
     q('chatReport').click();
-    expect(store.map.has('tte.chatReports')).toBe(false);
+    expect(store.map.has(CHAT_REPORT_KEY)).toBe(false);
     expect(q('chatNote').textContent).toBe('Nothing to report');
   });
 

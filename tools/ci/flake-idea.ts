@@ -1,7 +1,7 @@
 // Auto-idea for chronically flaky specs: flake-ledger.ts merge also appends one per-spec row per night to
 // tools/ci/flake-nights.json, then files `ideas/brainstorm/flaky-<spec-slug>.md` for a spec under 90% on its last 3 nights.
 // Pure functions are exported; only fileFlakyIdeas() touches the disk. Never files twice for a spec with an open idea.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { SpecStat } from './flake-ledger';
 
@@ -31,14 +31,25 @@ export function recordNight(nights: Nights, stats: readonly SpecStat[], date: st
   return out;
 }
 
-/** Specs whose last STREAK nights are each under MIN_RATE. */
+/** Specs whose last STREAK nights are each under MIN_RATE, with at least one pass in the window (0 passes is a real red, see realRedSpecs). */
 export function flakySpecs(nights: Nights): { spec: string; last: Night[] }[] {
   const res: { spec: string; last: Night[] }[] = [];
   for (const [spec, list] of Object.entries(nights)) {
     const last = list.slice(-STREAK);
-    if (last.length === STREAK && last.every((n) => n.runs > 0 && n.passes / n.runs < MIN_RATE)) res.push({ spec, last });
+    if (last.length !== STREAK || !last.every((n) => n.runs > 0 && n.passes / n.runs < MIN_RATE)) continue;
+    if (last.some((n) => n.passes > 0)) res.push({ spec, last });
   }
   return res.sort((a, b) => (a.spec < b.spec ? -1 : 1));
+}
+
+/** Specs that failed every run on each of their last STREAK nights: a real red, not a flake; callers may log them. */
+export function realRedSpecs(nights: Nights): string[] {
+  const res: string[] = [];
+  for (const [spec, list] of Object.entries(nights)) {
+    const last = list.slice(-STREAK);
+    if (last.length === STREAK && last.every((n) => n.runs > 0 && n.passes === 0)) res.push(spec);
+  }
+  return res.sort();
 }
 
 /** `tests/e2e/foo.spec.ts` -> `tests-e2e-foo-spec-ts`. */
@@ -52,6 +63,7 @@ export function ideaText(spec: string, last: readonly Night[], today: string): s
     '---',
     'status: idea',
     `added: ${today}`,
+    'priority: low',
     '---',
     '',
     `# Flaky spec: ${spec}`,
@@ -75,17 +87,40 @@ export function fileFlakyIdeas(nights: Nights, root: string, today: string): str
     if (['brainstorm', 'in-progress'].some((d) => existsSync(resolve(root, 'ideas', d, name)))) continue;
     const dir = resolve(root, 'ideas', 'brainstorm');
     mkdirSync(dir, { recursive: true });
-    writeFileSync(resolve(dir, name), ideaText(spec, last, today));
+    writeFileAtomic(resolve(dir, name), ideaText(spec, last, today));
     made.push(`ideas/brainstorm/${name}`);
   }
   return made;
 }
 
+/** Temp file in the same dir plus rename: a crash mid-write leaves the old file whole, never torn JSON. */
+export function writeFileAtomic(path: string, text: string, write: (p: string, d: string) => void = writeFileSync): void {
+  const tmp = `${path}.${String(process.pid)}.tmp`;
+  try {
+    write(tmp, text);
+    renameSync(tmp, path);
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+
+/** Reads the history; a missing file is empty, an unreadable (torn) one is reported on stderr and rethrown, never reset. */
+export function readNights(path: string): Nights {
+  if (!existsSync(path)) return {};
+  try {
+    return JSON.parse(readFileSync(path, 'utf8')) as Nights;
+  } catch (e) {
+    process.stderr.write(`flake-idea: ${path} is unreadable (${e instanceof Error ? e.message : String(e)}); history NOT reset, fix or restore it\n`);
+    throw e;
+  }
+}
+
 /** CLI hook: record tonight's roll-up in the nights file and file the ideas. */
 export function recordAndFile(stats: readonly SpecStat[], now: string, root = '.'): string[] {
   const path = resolve(root, NIGHTS_PATH);
-  const prev: Nights = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as Nights) : {};
+  const prev = readNights(path);
   const nights = recordNight(prev, stats, now.slice(0, 10));
-  writeFileSync(path, `${JSON.stringify(nights, null, 2)}\n`);
+  writeFileAtomic(path, `${JSON.stringify(nights, null, 2)}\n`);
   return fileFlakyIdeas(nights, root, now.slice(0, 10));
 }

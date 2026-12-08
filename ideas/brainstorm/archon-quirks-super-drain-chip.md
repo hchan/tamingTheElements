@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-29
+priority: medium
 ---
 
 # Quirks chip row: super drain and Fiara falloff

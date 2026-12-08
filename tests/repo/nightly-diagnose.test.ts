@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
+import { gitInit } from './helpers/git-fixture';
 
 const at = (h: number, m = 0, day = 30): Date => new Date(2026, 10, day, h, m, 0);
 const base: DiagInput = { now: at(8), mainAhead: true, logPath: 'LOG' };
@@ -24,6 +25,15 @@ describe('nightly:diagnose', () => {
     expect(exitFor({ needsFix: true, alreadyMarked: false }, [])).toBe(20);
     expect(exitFor({ needsFix: true, alreadyMarked: true }, [])).toBe(21);
     expect(exitFor({ needsFix: true, alreadyMarked: false }, ['--mark'])).toBe(21);
+  });
+
+  it('a precheck blocker carries its recorded time and a recheck hint; other blockers and the verdict are unchanged', () => {
+    const fix = { ...red(), blockers: ['precheck: claude-check failed: x', 'gate:commit red'] };
+    const d = diagnose({ ...base, fix });
+    expect(d.brief).toContain(`blocker: precheck: claude-check failed: x (recorded ${fix.finishedAt}; recheck now with: pnpm nightly:claude-check)`);
+    expect(d.brief).toContain('blocker: gate:commit red\n');
+    expect(d.brief).not.toContain('gate:commit red (recorded');
+    expect(d.needsFix).toBe(true);
   });
 
   it('pushed:false with blockers yields a brief with reason, error tail, log path and slug', () => {
@@ -102,7 +112,7 @@ describe('nightly:diagnose', () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env });
+    gitInit(root, ['-b', 'main'], env);
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate, { recursive: true });
     const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
@@ -191,9 +201,29 @@ describe('nightly:diagnose DST', () => {
   });
 });
 
+describe('nightly:diagnose unreadable status', () => {
+  const stale = { originMovedAt: new Date(2026, 10, 29, 12, 0, 0) };
+  it('a corrupt status file is named with its parse error in the cause, exit stays 20', () => {
+    const unreadable = [{ file: 'nightly-fix-status.json', error: 'Unexpected end of JSON input' }];
+    const d = diagnose({ ...base, ...stale, unreadable });
+    expect(d.needsFix).toBe(true);
+    expect(d.cause).toContain('unreadable');
+    expect(d.cause).toContain('nightly-fix-status.json');
+    expect(d.cause).toContain('Unexpected end of JSON input');
+    expect(d.cause).not.toContain('no nightly status');
+    expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+  });
+  it('a missing file keeps the "no nightly status" cause', () => {
+    const d = diagnose({ ...base, ...stale });
+    expect(d.cause).toContain('no nightly status');
+    expect(d.cause).not.toContain('unreadable');
+    expect(exitFor(d, [])).toBe(EXIT_NEEDS_FIX);
+  });
+});
+
 describe('nightly:diagnose CLI main()', () => {
   const root = join(process.cwd(), '.scratch', 'nightly-diagnose-cli');
-  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = process.env): { code: number | null; out: string; err: string } => {
+  const run = (cwd: string, args: string[], env: NodeJS.ProcessEnv = { ...process.env, TTE_LOCAL_OFFSET_MIN: '0' }): { code: number | null; out: string; err: string } => {
     const r = spawnSync(process.execPath, ['--import', 'tsx', join(process.cwd(), 'tools/ci/nightly-diagnose.ts'), ...args], { cwd, env, encoding: 'utf8' });
     return { code: r.status, out: r.stdout, err: r.stderr };
   };
@@ -202,7 +232,7 @@ describe('nightly:diagnose CLI main()', () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env });
+    gitInit(dir, ['-b', 'main'], env);
     return dir;
   };
   afterAll(() => {
@@ -211,9 +241,39 @@ describe('nightly:diagnose CLI main()', () => {
 
   it('git failure: prints the rev-parse note on stderr and exits 22 (unavailable, not fine)', () => {
     mkdirSync(root, { recursive: true });
-    const r = run(root, [], { ...process.env, PATH: '/nonexistent' });
+    const r = run(root, [], { ...process.env, TTE_LOCAL_OFFSET_MIN: '0', PATH: '/nonexistent' });
     expect(r.code).toBe(22);
     expect(r.err).toContain('git failed (rev-parse --git-common-dir)');
+  });
+
+  it('corrupt status alone (nothing else wrong, any hour): RED line on stderr and exit 22, not 0', () => {
+    const dir = mkRepo('corrupt');
+    const gate = join(dir, '.git', 'tte-gate');
+    mkdirSync(gate, { recursive: true });
+    writeFileSync(join(gate, 'nightly-push-status.json'), '{ not json');
+    const r = run(dir, []);
+    expect(r.code).toBe(22);
+    expect(r.err).toMatch(/RED nightly:diagnose: status unreadable nightly-push-status\.json: .+/);
+    expect(r.out).not.toContain('night is fine');
+  });
+
+  it.each([['null', 'null'], ['empty object', '{}'], ['array', '[]'], ['no finishedAt', '{"pushed":true}'], ['bad finishedAt', '{"pushed":true,"finishedAt":"soon"}'], ['empty file', '']])(
+    'well-formed but unusable status (%s): RED line and exit 22, not 0',
+    (name, body) => {
+      const dir = mkRepo(`shape-${name.replace(/\W/g, '')}`);
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), body);
+      const r = run(dir, []);
+      expect(r.code).toBe(22);
+      expect(r.err).toMatch(/RED nightly:diagnose: status unreadable nightly-fix-status\.json: .+/);
+      expect(r.out).not.toContain('night is fine');
+    },
+  );
+
+  it('exitWithUnreadable: only a would-be 0 turns into 22', () => {
+    const u = [{ file: 'x', error: 'e' }];
+    expect([exitWithUnreadable(0, u), exitWithUnreadable(20, u), exitWithUnreadable(21, u), exitWithUnreadable(0, [])]).toEqual([22, 20, 21, 0]);
   });
 
   it('fresh clone: SKIP_NOTE on stderr, fine on stdout, exit 0', () => {
@@ -221,6 +281,44 @@ describe('nightly:diagnose CLI main()', () => {
     expect(r.code).toBe(0);
     expect(r.err).toContain(SKIP_NOTE);
     expect(r.out).toContain('night is fine');
+  });
+
+  it('rev-list fails while origin/main resolves: reason line on stderr and exit 22, not a silent skip', () => {
+    const err: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => (err.push(String(c)), true));
+    try {
+      const fake = (a: string[]): string | undefined => {
+        if (a[0] === 'rev-list') return undefined;
+        if (a[0] === 'rev-parse' && a.includes('--git-common-dir')) return join(root, 'fake-common');
+        return a[0] === 'reflog' ? '' : 'abc123';
+      };
+      expect(main([], fake)).toBe(22);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(err.join('')).toContain(REVLIST_FAIL_NOTE);
+  });
+
+  it('nothing ahead of origin/main: a pushed:false status is exit 0 with the blockers as a NOTE; ahead keeps exit 20', () => {
+    const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_CEILING_DIRECTORIES: root };
+    const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
+    const mk = (name: string, ahead: boolean): string => {
+      const dir = mkRepo(name);
+      const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, env, encoding: 'utf8' });
+      sh('commit', '--allow-empty', '-m', 'a');
+      sh('update-ref', 'refs/remotes/origin/main', 'main');
+      if (ahead) sh('commit', '--allow-empty', '-m', 'b');
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['precheck: claude-check failed'] }));
+      return dir;
+    };
+    const none = run(mk('nothing-ahead', false), []);
+    expect(none.code).toBe(0);
+    expect(none.out).toContain('NOTE:');
+    expect(none.out).toContain('claude-check failed');
+    expect(run(mk('ahead', true), []).code).toBe(20);
+    expect(diagnose({ ...base, nothingToPush: true, fix: red() }).needsFix).toBe(false);
   });
 
   it('red night: brief + exit 20, --mark writes the marker (21), a rerun reports already launched (21)', () => {
@@ -269,5 +367,34 @@ describe('nightly:diagnose CLI main()', () => {
     expect(d.brief).toContain('nightly logs');
     expect(d.brief).not.toMatch(/run `?corepack pnpm gate:commit/);
     expect(d.brief).toContain('do not re-run gate:commit');
+  });
+
+  it('offsetFromEnv: TTE_LOCAL_OFFSET_MIN integer wins over the OS offset; near 02:00 offset 0 and 60 give different nights', () => {
+    const os = (): number => 60;
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '0' }, os)).toBe(0);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '-30' }, os)).toBe(-30);
+    expect(offsetFromEnv({}, os)).toBe(60);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: 'abc' }, os)).toBe(60);
+    expect(offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '1.5' }, os)).toBe(60);
+    const now = at(1, 30);
+    expect(nightKey(now, offsetFromEnv({ TTE_LOCAL_OFFSET_MIN: '0' }, os))).toBe('2026-11-29');
+    expect(nightKey(now, offsetFromEnv({}, os))).toBe('2026-11-30');
+  });
+
+  it('localOffsetMin: Node 01:30 with offset +60 (OS 02:30) is past the push slot; fails without the offset', () => {
+    const now = at(1, 30);
+    expect(nightKey(now)).toBe('2026-11-29');
+    expect(nightKey(now, 60)).toBe('2026-11-30');
+    expect(slotOf(now, 60).getTime()).toBe(at(1, 0).getTime());
+    expect(statusNight(at(1, 45), 60)).toBe('2026-11-30');
+    expect(statusNight(at(23, 30), 60)).toBe('2026-12-01'); // OS 00:30 next day
+    // a red status written at OS 02:45 belongs to the OS night; judged against the same night only with the offset
+    const input = { ...base, now: at(1, 50), push: red(1, 45) };
+    expect(diagnose({ ...input, localOffsetMin: 60 }).needsFix).toBe(true);
+    expect(diagnose(input).needsFix).toBe(false);
+    // missed-push check: Node 04:10 is OS 05:10, so it is due
+    const stale = { originMovedAt: new Date(2026, 10, 29, 12, 0, 0) };
+    expect(diagnose({ ...base, ...stale, now: at(4, 10), localOffsetMin: 60 }).needsFix).toBe(true);
+    expect(diagnose({ ...base, ...stale, now: at(4, 10) }).needsFix).toBe(false);
   });
 });

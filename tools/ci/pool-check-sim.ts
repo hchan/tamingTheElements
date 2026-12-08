@@ -9,6 +9,7 @@ const SIM_YES = /SIM_VERSION|src\/core|\bgoldens?\b|\bbaselines?\b|balance:(?:re
 const SIM_VAGUE = /\bsim(?:ulation)?\b|\bbalance\b|\babilit(?:y|ies)\b|\bdeterminis|\breplays?\b|\bcooldowns?\b/i;
 
 export function inferSim(text: string): SimFlag {
+  if (/^Sim-blocked:\s*yes\b/im.test(text)) return 'yes'; // body marker beats frontmatter `sim: no` (safer side)
   const m = EXPLICIT.exec(text);
   if (m) return m[1]!.toLowerCase() as 'yes' | 'no';
   if (SIM_YES.test(text)) return 'yes';

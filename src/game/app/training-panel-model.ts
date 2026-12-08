@@ -1,4 +1,7 @@
+import { TICKS_PER_SEC } from '../hud/stun-secs';
+import { INPUT_DISPLAY_LABEL } from './input-display';
 import { DUMMY_MODES, type DummyMode } from './training-dummy';
+import type { GhostChoice as ReplayChoice } from './training-ghost-pick';
 
 /** The practice options the panel edits. Pure data: wiring to the sim and the menu lives elsewhere. */
 export interface TrainingPanelState {
@@ -12,15 +15,18 @@ export interface TrainingPanelState {
   readonly ghost: GhostChoice;
   /** True when a replay is saved locally; without one the Ghost row is disabled. */
   readonly ghostAvailable: boolean;
+  /** Saved replays the Ghost row can pick from, newest first (from `listGhostChoices`). */
+  readonly ghostReplays: readonly ReplayChoice[];
+  /** Id of the picked replay; `undefined` follows the newest. */
+  readonly ghostReplayId: number | undefined;
 }
 
-export const GHOST_CHOICES = ['off', 'p1', 'p2'] as const;
-export type GhostChoice = (typeof GHOST_CHOICES)[number];
+type GhostChoice = 'off' | 'p1' | 'p2';
 
-export const GHOST_LABELS: Readonly<Record<GhostChoice, string>> = {
+const GHOST_LABELS: Readonly<Record<GhostChoice, string>> = {
   off: 'Off',
-  p1: 'Last replay P1',
-  p2: 'Last replay P2',
+  p1: 'P1',
+  p2: 'P2',
 };
 
 export const GHOST_NONE_NOTE = 'Play a match first to save a replay';
@@ -32,7 +38,26 @@ export const DEFAULT_TRAINING_PANEL: TrainingPanelState = {
   showInputs: true,
   ghost: 'off',
   ghostAvailable: false,
+  ghostReplays: [],
+  ghostReplayId: undefined,
 };
+
+/** Label of the picked replay: its place in the newest-first list and its save date (UTC); empty when none is listed. */
+export function ghostReplayLabel(replays: readonly ReplayChoice[], id: number | undefined): string {
+  const i = id === undefined ? 0 : replays.findIndex((r) => r.id === id);
+  const hit = replays[i < 0 ? 0 : i];
+  if (!hit) return '';
+  // U+2011 non-breaking hyphens keep the date whole when the panel button wraps.
+  const date = new Date(hit.savedAt).toISOString().slice(0, 10).replace(/-/g, '‑');
+  return `${i <= 0 ? 'Newest' : `Replay ${String(i + 1)} of ${String(replays.length)}`} (${date})`;
+}
+
+/** The one Ghost row's value: Off, or the picked replay (default newest) and the side it replays. */
+function ghostValueLabel(state: TrainingPanelState): string {
+  if (state.ghost === 'off') return GHOST_LABELS.off;
+  const replay = ghostReplayLabel(state.ghostReplays, state.ghostReplayId);
+  return replay ? `${replay} ${GHOST_LABELS[state.ghost]}` : `Newest ${GHOST_LABELS[state.ghost]}`;
+}
 
 export type TrainingPanelRow =
   | { readonly kind: 'action'; readonly id: 'reset'; readonly label: string }
@@ -68,6 +93,7 @@ export type TrainingPanelAction =
   | { readonly type: 'cycleDummyMode'; readonly step?: 1 | -1 }
   | { readonly type: 'setDummyMode'; readonly mode: DummyMode }
   | { readonly type: 'cycleGhost' }
+  | { readonly type: 'setGhostReplays'; readonly replays: readonly ReplayChoice[] }
   | { readonly type: 'setGhostAvailable'; readonly available: boolean };
 
 export const DUMMY_MODE_LABELS: Readonly<Record<DummyMode, string>> = {
@@ -92,20 +118,20 @@ export function trainingPanelRows(state: TrainingPanelState): readonly TrainingP
       valueLabel: DUMMY_MODE_LABELS[state.dummyMode],
     },
     { kind: 'toggle', id: 'showHitboxes', label: 'Hitboxes', on: state.showHitboxes },
-    { kind: 'toggle', id: 'showInputs', label: 'Input display', on: state.showInputs },
+    { kind: 'toggle', id: 'showInputs', label: INPUT_DISPLAY_LABEL, on: state.showInputs },
     {
       kind: 'ghost',
       id: 'ghost',
       label: 'Ghost',
       value: state.ghost,
-      valueLabel: GHOST_LABELS[state.ghost],
+      valueLabel: ghostValueLabel(state),
       disabled: !state.ghostAvailable,
       ...(state.ghostAvailable ? {} : { note: GHOST_NONE_NOTE }),
     },
   ];
 }
 
-export interface TrainingPanelResult {
+interface TrainingPanelResult {
   readonly state: TrainingPanelState;
   /** True when the caller must reset positions and health; the state itself does not change. */
   readonly resetRequested: boolean;
@@ -128,9 +154,21 @@ export function applyTrainingPanelAction(
       return { state: { ...state, dummyMode: action.mode }, resetRequested: false };
     case 'cycleGhost': {
       if (!state.ghostAvailable) return { state, resetRequested: false };
-      const i = GHOST_CHOICES.indexOf(state.ghost);
-      const next = GHOST_CHOICES[(i + 1) % GHOST_CHOICES.length] ?? 'off';
-      return { state: { ...state, ghost: next }, resetRequested: false };
+      // One walk: Off, then each saved replay (newest first) as P1 then P2, then Off again.
+      const ids: readonly (number | undefined)[] = state.ghostReplays.length > 0 ? state.ghostReplays.map((r) => r.id) : [undefined];
+      const sides = ['p1', 'p2'] as const;
+      const steps = [undefined, ...ids.flatMap((id) => sides.map((side) => ({ id, side })))];
+      const cur = state.ghost === 'off' ? 0 : steps.findIndex((t) => t !== undefined && t.side === state.ghost && (t.id === state.ghostReplayId || (state.ghostReplayId === undefined && t.id === ids[0])));
+      const next = steps[(Math.max(0, cur) + 1) % steps.length];
+      if (!next) return { state: { ...state, ghost: 'off', ghostReplayId: undefined }, resetRequested: false };
+      return { state: { ...state, ghost: next.side, ghostReplayId: next.id }, resetRequested: false };
+    }
+    case 'setGhostReplays': {
+      const keep = state.ghostReplayId !== undefined && action.replays.some((r) => r.id === state.ghostReplayId);
+      return {
+        state: { ...state, ghostReplays: action.replays, ghostReplayId: keep ? state.ghostReplayId : undefined, ghostAvailable: action.replays.length > 0, ghost: action.replays.length > 0 ? state.ghost : 'off' },
+        resetRequested: false,
+      };
     }
     case 'setGhostAvailable':
       if (action.available === state.ghostAvailable) return { state, resetRequested: false };
@@ -173,7 +211,7 @@ export type ClipSlot =
 
 export const EMPTY_CLIP_SLOT: ClipSlot = { phase: 'empty' };
 
-export type ClipSlotAction =
+type ClipSlotAction =
   | { readonly type: 'startRecording' }
   | { readonly type: 'stopRecording'; readonly ticks: number }
   | { readonly type: 'clear' };
@@ -199,7 +237,7 @@ export function clipSlotText(slot: ClipSlot): string {
     case 'recording':
       return 'Dummy clip: recording...';
     case 'ready':
-      return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / 50).toFixed(1)}s)`;
+      return `Dummy clip: ${String(slot.ticks)}f (${(slot.ticks / TICKS_PER_SEC).toFixed(1)}s)`;
   }
 }
 

@@ -4,8 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { acquireLease } from '../../tools/ci/lease';
 import { PUSH_LEASE, pushToMain, pushToMainSync, type PusherDeps } from '../../tools/ci/pusher';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const scratch = (): string => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   return mkdtempSync(join(process.cwd(), '.scratch', 'pusher-'));
@@ -148,10 +149,10 @@ describe('pushToMainSync', () => {
     const dir = scratch();
     let t = 0;
     expect(acquireLease(dir, PUSH_LEASE, { ttlHard: 1e12, heartbeatMs: 1e12, now: () => t, pidAlive: () => true })).not.toBeNull();
-    const t0 = Date.now();
+    const t0 = performance.now();
     const r = pushToMainSync(deps(dir, fake().run, { now: () => (t += 1), hardStopMs: 30 }), SHA, 'block');
     expect(r.kind).toBe('lease-held');
-    expect(Date.now() - t0).toBeGreaterThanOrEqual(20);
+    expect(performance.now() - t0).toBeGreaterThanOrEqual(20);
   });
 
   it('matches pushToMain outcome kinds for the same fakes', async () => {

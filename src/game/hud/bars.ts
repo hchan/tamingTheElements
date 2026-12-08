@@ -1,5 +1,8 @@
 import type { Element, RenderCharacter, RenderView } from '@core/index';
 import { EntityFlag } from '@core/index';
+import { cap } from '../platform/text';
+import { clamp01 } from '../views/clamp01';
+import { LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
  * Pure HUD geometry and data (no Phaser). Geometry is legacy `topHUD.js` at the 1280 logical width:
@@ -7,7 +10,7 @@ import { EntityFlag } from '@core/index';
  * Intentional divergence: the HUD only reads; legacy `refresh()` called `character.die()` from the
  * draw loop when health reached 0. Death is decided in the sim (see systems/death).
  */
-export const HUD_WIDTH = 1280;
+export const HUD_WIDTH = LOGICAL_WIDTH;
 export const HUD_HEIGHT = 100;
 export const BAR_LINE = 10;
 export const BAR_LINE_MAX = BAR_LINE + 1;
@@ -28,7 +31,7 @@ export function getHealthColor(fraction: number): number {
 /** Grim ramp (not the legacy neon one): sickly green when whole, tallow ochre at half, ember red near death. Same three stops as the cues. */
 const GRIM_STOPS: readonly (readonly [number, number])[] = [[0, 0x8a2b1c], [0.5, 0x9b8738], [1, 0x66803a]];
 export function grimHealthColor(fraction: number): number {
-  const p = Number.isNaN(fraction) ? 1 : Math.min(1, Math.max(0, fraction));
+  const p = clampFraction(fraction);
   const hi = GRIM_STOPS.findIndex(([at]) => at >= p);
   const [x1, c1] = GRIM_STOPS[Math.max(1, hi)] ?? [1, 0x66803a];
   const [x0, c0] = GRIM_STOPS[Math.max(1, hi) - 1] as readonly [number, number];
@@ -37,7 +40,7 @@ export function grimHealthColor(fraction: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-export type HealthState = 'healthy' | 'hurt' | 'critical';
+type HealthState = 'healthy' | 'hurt' | 'critical';
 
 /** At or below this fraction a hero is critical (the same 25% line that makes an opponent capturable). */
 export const CRITICAL_AT = 0.25;
@@ -60,7 +63,7 @@ export function healthState(fraction: number): HealthState {
  * Health is never shown by colour alone: every state also has a label and a stroke pattern
  * (solid, long dashes, short dashes), so it reads without telling red from green.
  */
-export interface HealthCue {
+interface HealthCue {
   readonly state: HealthState;
   readonly label: string;
   /** Dash on/off lengths in px, or null for a solid stroke. */
@@ -77,11 +80,12 @@ const CUES: Readonly<Record<HealthState, Pick<HealthCue, 'label' | 'dash'>>> = {
 
 export function healthCue(fraction: number): HealthCue {
   const state = healthState(fraction);
-  const pct = Math.ceil(clamp01(fraction) * 100);
+  const pct = Math.ceil(clampFraction(fraction) * 100);
   return { state, ...CUES[state], text: `${String(pct)}% ${CUES[state].label}` };
 }
 
-function clamp01(f: number): number {
+/** A fill fraction: NaN counts as full (1), else clamped to 0..1. */
+export function clampFraction(f: number): number {
   return Number.isNaN(f) ? 1 : Math.min(1, Math.max(0, f));
 }
 
@@ -103,7 +107,7 @@ export function dashSegments(fromX: number, toX: number, dash: readonly [number,
 /** Health as a 0..1 fraction (0 when maxHp is not positive), clamped. */
 export function fraction(value: number, max: number): number {
   if (max <= 0) return 0;
-  return Math.min(1, Math.max(0, value / max));
+  return clamp01(value / max);
 }
 
 export interface BarGeometry {
@@ -117,7 +121,7 @@ export interface BarGeometry {
   readonly mirror?: boolean;
 }
 
-export interface BarFill {
+interface BarFill {
   /** Where the fill starts: minX, or maxX on a mirrored bar (then restX/curX lie left of it). */
   readonly startX: number;
   /** Right end of the rest ceiling stroke and of the health stroke (equal to minX when empty). */
@@ -204,7 +208,7 @@ export interface HudCharacter {
   readonly benched: boolean;
 }
 
-export interface HudSide {
+interface HudSide {
   readonly team: number;
   readonly active: HudCharacter | undefined;
   /** Benched (and dead) teammates in entity id order. */
@@ -249,11 +253,11 @@ export function criticalPulse(timeMs: number, reduced: boolean): number {
   return 0.45 + 0.55 * (t < 0.5 ? t * 2 : 2 - t * 2);
 }
 
-/** Rest heal (sim `restSystem`): a benched, living character heals 0.5% of max health every second up to its rest cap. */
-export const REST_HEAL_PER_SEC = 0.005;
+/** Rest heal (sim `restSystem`): a benched, living character heals 0.5% of max health every second up to its rest cap. Pinned to the sim constants by tests/repo/classic-regen-rate-drift.test.ts. */
+const REST_HEAL_PER_SEC = 0.005;
 
 /** `healing` on the bench below its cap, `capped` on the bench at its cap, `inPlay` for the fighter (no regen), `none` when knocked out. */
-export type RegenState = 'healing' | 'capped' | 'inPlay' | 'none';
+type RegenState = 'healing' | 'capped' | 'inPlay' | 'none';
 
 export function regenState(c: Pick<HudCharacter, 'dead' | 'benched' | 'hp' | 'restCap'>): RegenState {
   if (c.dead) return 'none';
@@ -293,7 +297,7 @@ export function lifeReadout(c: Pick<HudCharacter, 'hp' | 'maxHp'>): string {
 const ELEMENT_GLYPH: Readonly<Record<Element, string>> = { fire: '▲', air: '≈', earth: '■', water: '●', void: '◆' };
 export const elementGlyph = (e: Element): string => ELEMENT_GLYPH[e];
 export function elementCue(e: Element): string {
-  return `${ELEMENT_GLYPH[e]} ${e.charAt(0).toUpperCase()}${e.slice(1)}`;
+  return `${ELEMENT_GLYPH[e]} ${cap(e)}`;
 }
 
 export function restCapPct(c: Pick<HudCharacter, 'restCap' | 'maxHp'>): number {

@@ -29,9 +29,14 @@ function lastCommit(file: string): number | null {
   return s ? Number(s) : null;
 }
 
+/** A branch is activity for a slug only if it equals the slug or ends with `-<slug>` (wt-idea-<slug>, wt-gap-<slug>). */
+export function branchMatchesSlug(branch: string, slug: string): boolean {
+  return branch === slug || branch.endsWith(`-${slug}`);
+}
+
 function branchActivity(slug: string): number | null {
   const out = git('for-each-ref', '--format=%(committerdate:unix) %(refname:short)', 'refs/heads');
-  return newestActivity(out.split('\n').filter((l) => l.split(' ')[1]?.includes(slug)).map((l) => Number(l.split(' ')[0])));
+  return newestActivity(out.split('\n').filter((l) => branchMatchesSlug(l.split(' ')[1] ?? '', slug)).map((l) => Number(l.split(' ')[0])));
 }
 
 if (process.argv[1]?.endsWith('idea-audit.ts')) {

@@ -131,6 +131,20 @@ describe('teamStack', () => {
     expect(s.el.querySelectorAll('.tsItem').length).toBe(1);
   });
 
+  it('sets the stats span title to its full text, also after an update', () => {
+    const stats = 'HP 100 / Speed 5 / a very long stats line that the CSS ellipsis would clip';
+    const { s } = make([{ state: 'mine', hero: { ...pax, stats }, id: 'a' }]);
+    const span = (): Element => {
+      const e = s.el.querySelector('.tsStats');
+      if (!e) throw new Error('missing .tsStats');
+      return e;
+    };
+    expect(span().textContent).toBe(stats);
+    expect(span().getAttribute('title')).toBe(stats);
+    s.update(props([{ state: 'mine', hero: { ...pax, stats: 'Other stats' }, id: 'a' }]));
+    expect(span().getAttribute('title')).toBe('Other stats');
+  });
+
   it('click calls onRowClick with the index; disabled rows do not', () => {
     const { s, onRowClick } = make([...rows3, { state: 'empty', hidden: true }]);
     btn(s, 1).click();

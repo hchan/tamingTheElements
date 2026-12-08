@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
-const css = readFileSync(resolve(root, 'src/ui/styles/team-stack.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments } from './css-source';
+const css = readCssNoComments('src/ui/styles/team-stack.css');
 
 function lum(hex: string): number {
   const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));

@@ -5,8 +5,9 @@ import type { FixDeps } from '../../tools/ci/nightly-fix-types';
 import { dryPush, dryPushArgs, dryDeps, main, DRY_DIR_REL, REAL_GIT_ALLOW } from '../../tools/ci/nightly-push-dry';
 import { pushArgsFor, pushRoute } from '../../tools/ci/nightly-push';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 
 describe('nightly:push --dry-run', () => {
   let dir: string;
@@ -90,6 +91,13 @@ describe('nightly:push --dry-run', () => {
     dryPush(deps());
     expect(out).toContain('WOULD NOT PUSH');
     expect(out).toContain('reason: the 23:00 precheck gate:commit failed');
+    expect(calls.some((c) => c.startsWith('git push'))).toBe(false);
+  });
+  it('copies the PC run ledger: an open PC gate red in the push range blocks the dry run', () => {
+    writeFileSync(join(dir, 'gate', 'pc-runs.jsonl'), JSON.stringify({ runId: 'r-red', kind: 'gate', verdict: 'red', sha: SHA }) + '\n');
+    dryPush(deps());
+    expect(out).toContain('WOULD NOT PUSH');
+    expect(out).toContain('open PC gate red ccccccc');
     expect(calls.some((c) => c.startsWith('git push'))).toBe(false);
   });
   it('dryPushArgs only ever yields a --dry-run push and throws on other commands', () => {

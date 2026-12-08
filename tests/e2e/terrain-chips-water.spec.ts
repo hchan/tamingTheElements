@@ -48,7 +48,8 @@ test('water stage: chips are solid plates under the fighters, and fade near a fi
   let t = await terrain(page);
   // A chip that flipped away from a head eases back in from 0.15 (about 13 frames); frames do not age the hint, only step does.
   for (let i = 0; i < 30 && t.chips.some((c) => c.alpha > 0 && c.alpha < 0.9); i++) t = await terrain(page);
-  for (const c of t.chips) for (const b of t.bodies) expect(meets(c, b), 'park spots clear of every chip').toBe(false);
+  // Only chips that are drawn: chipOwner shows one per arena and the rest sit at alpha 0, where a fighter standing over one is invisible and harmless.
+  for (const c of t.chips.filter((k) => k.alpha > 0)) for (const b of t.bodies) expect(meets(c, b), `park spots clear of every chip: chip ${JSON.stringify(c)} body ${JSON.stringify(b)} view ${JSON.stringify(t.view)}`).toBe(false);
   expect(t.stage).toBe(2);
   expect(t.labels.length).toBeGreaterThanOrEqual(3);
   expect(t.labels.every((l) => /WATER|HP|HEAL/i.test(l))).toBe(true);

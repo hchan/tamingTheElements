@@ -3,7 +3,7 @@
 Diagrams of the whole flow: [PROCESS-FLOW.md](PROCESS-FLOW.md).
 
 Plan: `ideas/done/always-5-agents.md` (owner, 2026-11-27: accept a buggy local main, keep 5 builders running (raised to 10 on 2026-11-28), let the PC gate hourly and fix reds). Everything here is **opt-in** behind a gitignored `.claude/*.on` file (`.gitignore` lists `.claude/*.on`) and
-is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd jobs for metrics and the PC gate are not installed (see "Known gaps").
+is **off by default**. Delete the file to switch a part off. The switch files are on; the launchd job for metrics is not installed; `dev.tte.pc-gate-tick` (every 300 s) and `dev.tte.redmain-fix-tick` (every 600 s, `redmain-fix.ts tick`, daytime-only guard inside) are installed by `pnpm nightly:install` (see "Known gaps"). A missed slot is counted by the [SLO](#slo).
 
 The origin side does not change: only the 02:00 job pushes (after a green or known-red-only full run), Pages deploys origin/main only,
 and the pre-push hook stays. A buggy local main costs at most one day without a deploy.
@@ -15,13 +15,38 @@ Owner decision 2026-11-30. One table; other docs link here instead of restating 
 
 | When | Check | Where | On red |
 |---|---|---|---|
-| Every merge | `pnpm gate:fast` (builder before queueing; `merge:queue` runs its cheap check) | worktree / Mac | builder fixes the branch |
+| Every merge | `pnpm gate:fast` (run by `merge:queue`, not by the builder; the builder runs only its own tests and eslint, owner 2026-12-01; risk rows still run `gate:commit` in the worktree) | `merge:queue` | builder fixes the branch |
 | Risk rows (`src/core`, goldens, baselines, sim data, test config, `tools/ci`, `package.json`) | full `gate:commit` before `merge:queue` | PC, in the worktree | do not merge |
 | Hourly, 07:00-22:30, only if main changed | `gate:commit` on the tip of main | PC | first red freezes main (only `--fix` merges land) |
-| 23:00 | full `pnpm e2e` of the newest PC-gate green sha (at most 24 h old, at most 60 commits behind main, an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
+| 23:00 | important-tier `pnpm e2e` (`nightly-e2e.ts submit --tier important`: P0/P1 plus cheap open reds, budget 4800 s; the weekly Sunday 10:00 job runs `--tier rest`; the full suite by hand is `pnpm nightly:submit` with no `--tier`) of the newest PC-gate green sha (at most 6 h old, any number of commits behind main (age is the only limit), an ancestor of main; no Mac precheck), else main's tip + Mac precheck; skipped when that sha is the one last night tested (`tools/ci/nightly-target.ts`; `TTE_NIGHTLY_TARGET=tip` restores tip + precheck) | PC | failures fixed or recorded in `known-red.json` |
+| Sunday 10:00 | weekly `--tier rest` e2e (the files outside the important set; 03:00 collides with the 02:00 collect retries until 04:30 and the 05:00 diagnose slot) | PC | failures fixed or recorded in `known-red.json` |
+| Every 5 min | `pnpm detect:tick` (red detector; writes `tte-gate/detect-runs.json`) | Mac | no run for 10 min or no file: `slo:check` detect breach |
 | 02:00 | push of main | nightly job | pushes on green or known-red-only; a freeze blocks the push |
 
+The hourly PC gate is always submitted `--priority high` (ahead of queued builder `gate:fast` jobs in `cpu-short`, behind running jobs and jobs queued 30 min or more; no server change, builder jobs stay normal). An hourly slot that ends with no pass or red verdict is a miss ([SLO](#slo)).
+
 The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant. Quiet window 22:30-07:00: the nightly owns the PC.
+
+PC load rules (4060 load plan T1-T5): builders send no PC unit work (`gate:fast` in a linked worktree stays on the Mac; `check:builder` goes to the PC only for risk rows); the hourly gate is the reserved path (RAM floor wait before it takes the unit lane lock, a pending marker that keeps other unit jobs off the lane, job key from the git tree so an unchanged tree dedupes); short e2e goes through the cpu-short queue by default (`TTE_E2E_VIA_QUEUE=0` for the direct path); the job server dedupes by `# tte-key:`, reuses a green of the same key for 12 h (`TTE_JOBS_REUSE_H`) and reaps non-top jobs queued over 3 h (`TTE_JOBS_STALE_QUEUED_H`). Details: [.claude/rules/gpu-pc.md](../.claude/rules/gpu-pc.md).
+
+## SLO (canonical)
+<a id="slo"></a>
+
+Each stage below has a cadence from the table above and a miss count. `pnpm slo:check` counts the misses and writes `slo-status.json`. One miss is a warn, two is a breach, three is an escalate. A cadence slot that ends with no verdict is a miss. The numbers live in `tools/ci/slo.json`; a test pins this table to that file.
+
+| Stage | Cadence | Served by | Owner | 1 missed | 2 missed | 3 missed | Next command |
+|---|---|---|---|---|---|---|---|
+| gate | Hourly, 07:00-22:30, only if main changed | pc-gate tick (launchd) submits gate:commit on main; a pass or red verdict finished inside the slot serves it | coordinator | warn | breach | escalate | `pnpm pc:gate status` |
+| nightly | 23:00 | nightly e2e submit + collect; must be collected by 07:00, and by day a pending job older than maxRunH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:status` |
+| push | 02:00 | nightly push job; pnpm nightly:diagnose exit 20 or 21 means the night is not pushed | coordinator | warn | breach | escalate | `pnpm nightly:diagnose` |
+| merge | Every merge | merge:queue; a merge lock held longer than mergeLockMin is stuck | coordinator | warn | breach | escalate | `pnpm coord:show` |
+| lanes | Hourly, 07:00-22:30, only if main changed | PC job-server lanes (status unknown until the lane snapshot exists) | coordinator | warn | breach | escalate | `pnpm pc:probe` |
+| rest | Sunday 10:00 | weekly rest-tier e2e submit + 14:00 collect (own status dir tte-gate/rest); no pass or red status started since the slot by slot + restWaitH is a miss | coordinator | warn | breach | escalate | `pnpm nightly:install --check` |
+| detect | Every 5 min | pnpm detect:tick (red detector) writes tte-gate/detect-runs.json; no file, or a newest run older than 2x its 300 s interval, is a breach (a silent detector is itself a red) | coordinator | warn | breach | escalate | `pnpm detect:tick` |
+
+`pnpm coord:tick`: one-command tick summary; prints `pool STARVED: N candidates; run rule 8 ...` and exits 23 when `pool:check --next` shows 2 or fewer candidates (diagnose uses 20-22, slo 30-32).
+
+How to ack: after you act on a finding, run `pnpm slo:check --ack <stage> "<what you did>"`. The ack covers the current missed count only. A higher count un-acks it.
 
 ## Switches (one per day, in this order)
 
@@ -29,8 +54,8 @@ The hourly `gate:fast` lane is retired: per-merge `gate:fast` makes it redundant
 |---|---|---|
 | 1 | `.claude/always5-metrics.on` | Baseline metrics sampler (launchd, every 300 s). The sampler as built gates on its launchd job; the file is the agreed switch for the rollout, unload the plist to stop it |
 | 2 | `.claude/pc-gate.on` | The hourly `gate:commit` on the tip of local main (only if main changed), run on the PC |
-| 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs |
-| 4 | `.claude/agent-pool.on` | Stop hook keeps 15 builders alive; `pool:check` claims |
+| 3 | `.claude/optimistic-merge.on` | `merge:queue` runs a cheap check instead of `gate:fast` for safe diffs, then (warn only, 60 s cap) re-runs the tests/repo files added or changed by the last `MQ_RECENT_MERGES` (default 10) merges, so a later merge breaking an earlier merge's test shows as a `WARN recent merged tests red` line naming file and test |
+| 4 | `.claude/agent-pool.on` | Stop hook keeps slots + 5 builders alive (7 at 2 cpu slots); `pool:check` claims |
 | 5 | `.claude/red-main.on` | Daytime red-main fixer `redmain:fix` |
 | - | `.claude/no-laptop-gates.on` | No checks on the laptop (owner 2026-11-29, until the 4060 offload lands): `merge:queue` skips its post-merge depcruise and eslint but still runs `tsc -b` (typecheck; a failure reverts the merge with exit 7 and prints the first 10 error lines; added 2026-11-30 after three test-file type errors reached main) and keeps the conflict-marker scan, the invalid-JSON refusal (exit 10: a changed `tools/ci/*.json` or `tests/fixtures/**/*.json` that does not `JSON.parse` resets main), the deleted-tests refusal and the done-twin refusal (exit 18: the diff adds `ideas/brainstorm|in-progress/<slug>.md` while `ideas/done/<slug>.md` exists); `pool:launch` briefs tell builders to run only touched unit tests, eslint and tsc on touched files, never `gate:fast`, `gate:commit` or `check:builder`; they run `pnpm check:pc` instead. Only the PC runs checks. The coordinator creates the file; delete it to restore the cheap check |
 
@@ -60,8 +85,8 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   a `pc-gate HEARTBEAT ... state=<state>` line every `HEARTBEAT_MIN` (4 h) in every state, so a missing heartbeat means a dead tick; the coordinator watches the file with a Monitor. No host, IP or URL in a line. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than 15 (`TTE_POOL_TARGET`, default 15) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
-  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check; exit codes
+  when fewer than the pool target (`TTE_POOL_TARGET`, else the one-integer gitignored file .claude/agent-pool.target (clamped to 20), default `poolTarget(TTE_CPU_SLOTS)` = slots + 5, so 7 at 2 slots, max 20) of this session's agents are active, unless load is 28 or more or the battery is at or below 20 % (any power source).
+  `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check (run `--claim` with run_in_background; a final exit 19 means no claim recorded); exit codes
   (pinned by `tests/repo/optimistic-ci-doc-exit-codes.test.ts`):
 
   | Exit | Meaning |
@@ -77,9 +102,10 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   | 17 | `--claim` of an owner/soak/verify-only gated idea (waits, not done) |
   | 18 | `--battery`, or `--claim`: battery at or below 20 % |
   | 19 | `--claim` refused by launch pacing; retry after the printed time |
+  | 23 | `--claim --files`: the files overlap a running claim held by another slug |
 
   Claims live in `<git common dir>/tte-locks/claims/`, expire
-  after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` BEFORE moving the idea to `ideas/done`
+  after 6 h and are released by `merge:queue`. Builders run `pool:check <slug> --claim --wait` with run_in_background or `sh tools/ci/wait-until.sh` (foreground Bash times out at 120 s; a final exit 19 means no claim recorded) BEFORE moving the idea to `ideas/done`
   (after that it exits 10 and records no claim); ideas in `ideas/brainstorm` use `status: idea`. `pnpm coord:show` prints `queue.md`, `live.md`, `ready.md` (in `tte-gate/coord/`, one writer
   each) and the PC gate status; the SessionStart hook prints it.
 - **Red-main fixer** (`tools/ci/redmain-state.ts`, `redmain-bisect.ts`, `redmain-fix.ts`, `redmain-fix-logic.ts`,
@@ -123,17 +149,22 @@ runs only the cheap check (the risk lane is information in the merge output; own
 | `pnpm redmain:fix [tick\|status] [--dry-run]` | red-main fixer |
 | `pnpm merge:queue ...` | serial merge, optimistic mode when on |
 | `pnpm check:pc [--base <ref>]` | builder targeted check on the PC unit lane (default for builders; PC only, exit 94 when the PC is down; live-verified 2026-11-30, `firstFailure` parsed tsc and vitest reds) |
-| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
+| `pnpm check:builder` | Mac fallback/legacy targeted check under the cpu slot; PC only for risk-row diffs (builders send no PC unit work, 4060 load plan T1; `tools/ci/check-builder-route.ts`); its PC path stays the full `gate:commit` on committed trees (decision 2026-11-30: not rerouted to `check:pc`, which also covers dirty trees) |
 | `pnpm always5:metrics [sample\|report]` | metrics |
+
+## Fresh coordinator session daily
+
+Start a fresh coordinator session once a day, suggested at 07:00 after the night. A long-lived session pays for compaction summaries that re-inject big skill bodies on every later turn. State lives in files, not in the session, so the new session runs `pnpm coord:tick` and `pnpm coord:show` and resumes from them. It also runs `pnpm slo:check` and acts on any warn, breach or escalate ([SLO](#slo)). Avoid invoking big skills inside the coordinator; delegate them to builder or planner agents.
 
 ## Known gaps
 
 - `pnpm pool:check --next`, `--report` and `pnpm pool:log` are built.
 - `pc:gate` has run live against the PC: the canary passed and a job is submitted for each new main sha.
 - The switch files `agent-pool`, `always5-metrics`, `pc-gate`, `optimistic-merge` and `red-main` (`.claude/*.on`) exist on the owner's Mac. Optimistic merge is in use; its cheap check is typecheck + depcruise + eslint of changed files.
-- The launchd plist for metrics is NOT installed, and `dev.tte.pc-gate-tick` (defined in `tools/ci/nightly-install.ts` as `PC_GATE_JOB`, installed by default) is uninstalled on this machine; both were removed at the owner's request because of macOS background-activity banners. The coordinator tick runs the PC gate; `pnpm nightly:install` would re-add the gate job. The nightly jobs are installed.
+- The launchd plist for metrics is NOT installed (removed at the owner's request because of macOS background-activity banners). `dev.tte.pc-gate-tick` (`PC_GATE_JOB`, every 300 s) is installed and runs `pc:gate tick`; `dev.tte.redmain-fix-tick` (`REDMAIN_JOB` in `tools/ci/nightly-install.ts`, every 600 s) runs one `redmain:fix tick` pass and is installed by `pnpm nightly:install` (the coordinator runs the installer). The nightly jobs are installed.
 - The `always5-metrics.on` switch is not read by the sampler yet.
 - `redmain:fix` has only been run with `--dry-run`.
 - Review loop is capped: fix only Blockers and Majors, Minors and nits go into one idea file per branch, a fix gets a regression-only check, at most 2 review rounds per branch, and a "NOT a full gate:commit" (cpu-fallback) result never counts as the full check; the hourly PC `gate:commit` is the full check (coordinator-loop rule 9).
 - The 02:00 push status carries a `pcGate` note (`tools/ci/nightly-pc-gate.ts`: PC gate verdict for the pushed sha next to the Mac `gate:commit` result, labelled e.g. `pc-only-red` or `mac-only-red`); it is a note only and changes no push or block decision.
+- Guarded re-run (`tools/ci/nightly-case-a.ts`, owner sign-off 2026-12-01): when the 23:00 Mac precheck `gate:commit` is red but the PC gate passed that exact sha (state green at it, or `lastGreenSha`), the 02:00 push may re-run `gate:commit` ONCE on the Mac after a clean install (marker `tte-gate/nightly-case-a-rerun.json`); the push still needs that re-run green. Any other case keeps the rule that a red precheck is final.
 - Handoff dir: `.claude/hooks/stop-agent-pool.sh` appends the ESCALATE stuck note to the newest `*.md` in `$TTE_HANDOFF_DIR` (default `$HOME/claudetmp/handoff`). The default stays outside the repo on purpose (decided 2026-11-30): handoff files are per-session runtime data written by the coordinator, they must outlive worktrees (which the disk guard removes) and must not be committed. Set `TTE_HANDOFF_DIR` to override; with no file there the hook writes nothing.

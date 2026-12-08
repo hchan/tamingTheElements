@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ATLAS_H, ATLAS_W, CROWD_FRAMES, CROWD_H, CROWD_Y0, FAR_H, FLY_H, FLY_W, FLY_Y0, ROUSE_MS, WORLD_W,
+  ATLAS_H, ATLAS_W, FG_BASE_Y, FG_COLORS, FG_COUNT, FG_MAX_H, FG_SPAN, foregroundTufts, foregroundX, CROWD_FRAMES, CROWD_H, CROWD_Y0, FAR_H, FLY_H, FLY_W, FLY_Y0, ROUSE_MS, WORLD_W,
   atlasFrames, crowdFrame, crowdHop, crowdIndex, farFrame, flyFrame, flyIndex, flyOffset, layerX,
 } from './terrain-stage-layout';
 
@@ -84,5 +84,43 @@ describe('terrain-stage-layout drifters', () => {
     expect(flyIndex(170, 0, false)).toBe(1);
     expect(flyIndex(0, 1, false)).toBe(1);
     expect(flyIndex(170, 1, true)).toBe(0);
+  });
+});
+
+describe('terrain-stage-layout foreground', () => {
+  it('gives FG_COUNT natural tufts per stage and none for stage 0 or beyond 4', () => {
+    for (let s = 1; s <= 4; s++) expect(foregroundTufts(s)).toHaveLength(FG_COUNT);
+    expect(foregroundTufts(0)).toEqual([]);
+    expect(foregroundTufts(5)).toEqual([]);
+  });
+
+  it('is deterministic and differs per element', () => {
+    expect(foregroundTufts(2)).toEqual(foregroundTufts(2));
+    expect(foregroundTufts(1)).not.toEqual(foregroundTufts(2));
+    expect(FG_COLORS).toHaveLength(4);
+  });
+
+  it('keeps every tuft inside the span and no taller than FG_MAX_H', () => {
+    for (let s = 1; s <= 4; s++) {
+      for (const t of foregroundTufts(s)) {
+        expect(t.x).toBeGreaterThanOrEqual(-300);
+        expect(t.x).toBeLessThanOrEqual(FG_SPAN);
+        expect(t.h).toBeGreaterThan(0);
+        expect(t.h).toBeLessThanOrEqual(FG_MAX_H);
+        expect(t.w).toBeGreaterThan(0);
+      }
+    }
+    expect(FG_BASE_Y).toBe(640);
+  });
+
+  it('bends air grass one way and builds earth rocks wider than its blades', () => {
+    expect(foregroundTufts(4).every((t) => t.lean > 0)).toBe(true);
+    const e = foregroundTufts(3);
+    expect(e[0]?.w ?? 0).toBeGreaterThan(e[1]?.w ?? 99);
+  });
+
+  it('slides faster than the world: at rest 0, panned right it moves left', () => {
+    expect(foregroundX(WORLD_W / 2)).toBeCloseTo(0);
+    expect(foregroundX(WORLD_W / 2 + 100)).toBeCloseTo(-25);
   });
 });

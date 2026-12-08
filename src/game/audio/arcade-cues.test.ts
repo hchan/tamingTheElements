@@ -1,12 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, TrapKind, TrapReason, type SimEvent } from '@core/index';
 import {
-  CUES, KIND_CUES, KO, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
+  CUES, KIND_CUES, KO, SUPER_STARTED, MAX_VOICES, MIN_GAP_MS, NOISE, PITCH_VARY, SILENT, STINGERS, THUMP_GAIN, Voices, WEATHER_CUES,
   BEAT_FAST_MS, BEAT_SLOW_MS, ELEMENTAL_CUES, LOW_LIFE, comboPitch, heartbeatGap, pickCues, type CueName,
 } from './arcade-cues';
-
-type Kind = SimEvent['kind'];
-const ev = (kind: Kind, extra: Record<string, number> = {}, tick = 100, seq = 0): SimEvent => ({ ...extra, tick, sourceId: 1, kind, seq });
+import { ev } from './arcade-audio-testkit';
 
 /** The cues `e` plays, as [name, pitch, gain]. */
 function cues(e: SimEvent): [CueName, number, number][] {
@@ -37,6 +35,7 @@ describe('Arcade cue coverage', () => {
     const expected = Object.fromEntries(Object.entries(byName).map(([n, c]) => [String(SimEventKind[n as keyof typeof SimEventKind]), c]));
     expect(KIND_CUES).toEqual(expected);
     expect(KO).toBe(SimEventKind.ko);
+    expect(SUPER_STARTED).toBe(SimEventKind.superStarted);
   });
 
   it('plays nothing for Classic-only events', () => {

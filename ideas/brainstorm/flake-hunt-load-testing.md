@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-22
 sim: no (tools/ci, package.json, offload-routes.json) | size: medium | blocked-by: PC availability (flake-ledger.ts and e2e-flake.ts already exist)
+priority: medium
 ---
 
 # Flake hunt: repeat and load runs of e2e on the 4060 PC

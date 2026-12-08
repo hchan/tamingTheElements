@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
-import type { RenderProjectile } from '@core/index';
+import { TICK_MS, type RenderProjectile } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
+import { TINT_FILL, TINT_MULTIPLY } from './character-view-parts';
+import { BLEND_ADD } from '../fx/blend';
 import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 import { hidesSporeSprite } from '../fx/spore-specks';
 import { PROCEDURAL_MELEE, SMOOTH_KIND, hurricaneSpin, meleeFadeOut, meleeGrowIn, pulseBump } from '../fx/ability-smooth';
@@ -14,11 +16,6 @@ const MAP_SPRITES = manifest.mapSprites as Readonly<Record<string, Entry>>;
 
 /** Legacy Tornado is created with `shouldNotRotateBullet`; every other bullet rotates to its direction. */
 const FRAME = 'proj';
-/** Phaser.BlendModes.ADD (a type-only Phaser import keeps this module unit-testable without the engine). */
-const BLEND_ADD = 1;
-/** Phaser.TintModes values (type-only Phaser import here). */
-const TINT_MULTIPLY = 0;
-const TINT_FILL = 1;
 /** Phaser.BlendModes.NORMAL. */
 const BLEND_NORMAL = 0;
 
@@ -45,7 +42,7 @@ export const MIN_BOLT_LONG_SIDE = 44;
  * View-only contrast boosts for the sprites the ability audit found weak (docs/ABILITY-AUDIT.md): a larger minimum long side, a
  * brighter and wider halo, and a halo tint that sets the art off from the arena floor. Hit boxes are untouched.
  */
-export interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
+interface SpriteBoost { readonly minLong: number; readonly glowAlpha: number; readonly glowScale: number; readonly glowTint: number;
   /** Draw the halo as a dark normal-blend outline instead of an additive glow (pale sprites on bright floors, e.g. the Stick dart on the fire floor). */
   readonly dark?: boolean }
 export const SPRITE_BOOST: Readonly<Record<string, SpriteBoost>> = {
@@ -103,10 +100,9 @@ export function lookup(sprite: string): { key: string; entry: Entry } | undefine
 }
 
 /** Render clock for age-based easing: the sim tick and the interpolation fraction. `remainingMs` (optional) is the melee box's time left, for the fade-out. */
-export interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
+interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
 /** Pixels to add to a melee box's drawn position so it follows the smoothly drawn caster (drawn body minus its sim position). */
-export interface ProjectileShift { readonly dx: number; readonly dy: number }
-const TICK_MS = 20;
+interface ProjectileShift { readonly dx: number; readonly dy: number }
 
 /** One pooled projectile sprite, drawn about its centre so rotation pivots like legacy `origin("center")`. */
 export class ProjectileView {

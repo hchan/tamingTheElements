@@ -1,8 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PcRun } from '../../tools/ci/pc-run';
-import { LEDGER_MAX, ack, readLedger, unseen, upsert } from '../../tools/ci/pc-run-ledger';
+import { acquireLease, releaseLease } from '../../tools/ci/lease';
+import { LEDGER_LEASE, LEDGER_LEASE_TTL_MS, LEDGER_MAX, ack, readLedger, recordMacRun, unseen, upsert } from '../../tools/ci/pc-run-ledger';
 
 const run = (id: string, extra: Partial<PcRun> = {}): PcRun => ({
   runId: id, kind: 'gate', sha: 'abc', lastGreenSha: null, suspect: { from: null, to: 'abc', count: 0 }, machine: 'pc',
@@ -40,5 +41,39 @@ describe('pc-run-ledger', () => {
     expect(unseen(file).map((r) => r.runId)).toEqual(['b']);
     upsert(file, run('a'));
     expect(unseen(file).map((r) => r.runId)).toEqual(['b']);
+  });
+});
+
+describe('pc-run-ledger lease', () => {
+  const hold = () => acquireLease(join(dir, 'tte-gate', 'locks'), LEDGER_LEASE, { ttlHard: LEDGER_LEASE_TTL_MS, heartbeatMs: LEDGER_LEASE_TTL_MS / 3 });
+  it('upsert and ack refuse while another holder has the lease, losing no row', () => {
+    upsert(file, run('a'));
+    const held = hold();
+    expect(held).not.toBeNull();
+    expect(() => upsert(file, run('b'), 60)).toThrow(/lease held/);
+    expect(() => ack(file, ['a'], 'now', 60)).toThrow(/lease held/);
+    expect(readLedger(file).map((r) => r.runId)).toEqual(['a']);
+    expect(unseen(file)).toHaveLength(1);
+    if (held) releaseLease(held.lease);
+    upsert(file, run('b'));
+    expect(ack(file, ['a'], 'now')).toBe(1);
+    expect(readLedger(file).map((r) => r.runId)).toEqual(['a', 'b']);
+  });
+  it('releases the lease after the write', () => {
+    upsert(file, run('a'));
+    const again = hold();
+    expect(again).not.toBeNull();
+    if (again) releaseLease(again.lease);
+  });
+});
+
+describe('recordMacRun failure', () => {
+  it('returns null and warns on stderr when the cwd does not exist', () => {
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      expect(recordMacRun(join(dir, 'missing'), { kind: 'gate', verdict: 'ok', code: 0 })).toBeNull();
+      const out = spy.mock.calls.map((c) => String(c[0])).join('');
+      expect(out).toMatch(/WARN pc-run-ledger: Mac run not recorded: /);
+    } finally { spy.mockRestore(); }
   });
 });

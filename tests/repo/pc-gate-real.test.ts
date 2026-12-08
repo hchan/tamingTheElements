@@ -95,9 +95,17 @@ describe('realQueue', () => {
     const q = realQueue({}, '/r');
     expect(await q.submit('id', '/d', 'high')).toBe('raw-1');
     await q.submit('id2', '/d2');
-    expect(c.submitRaw).toHaveBeenNthCalledWith(1, 'cpu-short', 'id', '/d', 'high');
-    expect(c.submitRaw).toHaveBeenNthCalledWith(2, 'cpu-short', 'id2', '/d2', undefined);
+    expect(c.submitRaw).toHaveBeenNthCalledWith(1, 'cpu-short', 'id', '/d', 'high', false, { kind: 'gate' });
+    expect(c.submitRaw).toHaveBeenNthCalledWith(2, 'cpu-short', 'id2', '/d2', undefined, false, { kind: 'gate' });
     expect(h.queueClient).toHaveBeenCalledTimes(1);
+  });
+
+  it('a unit-lane queue submits to cpu-unit, never cpu-short', async () => {
+    const c = fakeClient();
+    h.alias.mockReturnValue('pc');
+    h.queueClient.mockReturnValue(c);
+    await realQueue({}, '/r', 'cpu-unit').submit('id', '/d');
+    expect(c.submitRaw).toHaveBeenCalledWith('cpu-unit', 'id', '/d', undefined, false, { kind: 'gate' });
   });
 
   it('poll returns the exit code and undefined after the timeout', async () => {

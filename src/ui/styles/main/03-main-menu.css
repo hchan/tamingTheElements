@@ -61,12 +61,12 @@ the four element circles as the crest (see docs/VISUAL-QA.md). */
 .mainMenuList li button::after {
   content: attr(data-sub);
   display: block;
-  font-size: 0.72em;
+  font-size: max(14px, 0.72em);
   font-weight: normal;
   opacity: 0.85;
 }
 .mainMenuList li button.menuFeatured::after {
-  font-size: 0.7em;
+  font-size: max(14px, 0.7em);
   opacity: 0.9;
 }
 /* Settings and Help: a smaller two-up row under the three main entries. */

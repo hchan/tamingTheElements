@@ -29,15 +29,6 @@
       "note": "red again in nightly 2026-11-28; the linked idea is done but the spec failed again, recorded by known-red-record-2026-11-29; stress 2026-11-29 (PC, 10 repeats): 20/20 pass, load-dependent flake, watch the nightly; 2026-11-30 PC rerun (job 20261130-073135-short-a3dccc, main 0efbd0406): this test passed, kept open until a green nightly"
     },
     {
-      "file": "tests/e2e/weather-d5-help.spec.ts",
-      "titleIncludes": "Help lists the Sky lesson without banned words",
-      "tier": "P2",
-      "firstSeen": "2026-11-29",
-      "idea": "ideas/done/weather-d5-help-sky-lesson-red-2026-11-29.md",
-      "status": "open",
-      "note": "red in nightly 2026-11-29 full run; stress 2026-11-29 (PC, 10 repeats): 10/10 pass, load-dependent flake, watch the nightly; 2026-11-30 PC rerun (job 20261130-073135-short-a3dccc, main 0efbd0406): this test passed, kept open until a green nightly"
-    },
-    {
       "file": "tests/e2e/pseudo3d-orbit.spec.ts",
       "titleIncludes": "orbit",
       "tier": "P2",

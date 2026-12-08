@@ -4,7 +4,7 @@ import type { TourStorage } from './tour-store';
 /** Bonus Stage rewards earned so far: its own key, never the tour run, settings or Classic save. */
 export const BONUS_KEY = 'tte.tour.bonus.v1';
 
-export interface BonusRewards {
+interface BonusRewards {
   readonly gold: number;
   readonly silver: number;
   readonly bronze: number;

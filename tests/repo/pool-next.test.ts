@@ -1,14 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parseReady } from '../../tools/ci/coord-state';
 import { classedCandidates, nextOutput, doneReason, EXIT_DONE, lockVerdict, readClaims, writeClaims, type Brief } from '../../tools/ci/pool-check';
-import { hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { orderNextLines, hasDoneTwin, blockerKind, allFilesTouchedSince, appendPoolLog, ideaFiles, DRY_THRESHOLD, dryReport, finishedReason, gatedReason, blockerLines, hiddenLine, hasBlockedBy, hasSimYes, isGatedFinish, launchableIdeas, parseLogArgs, partitionNext, progressStop, pickNext, poolReport, readPoolLog, simHoldActive } from '../../tools/ci/pool-check-next';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 let root: string;
-beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'pool-next-')); });
+beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-next-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
 const T0 = 1_000_000_000;
@@ -316,5 +318,12 @@ describe('blockerKind', () => {
     expect(blockerKind('Touches src/core/sim.ts')).toBe('sim');
     expect(blockerKind('Small tooling tweak')).toBe('none');
     expect(blockerKind('x', 'roster24-foo')).toBe('owner');
+  });
+});
+
+describe('orderNextLines', () => {
+  it('prints candidates, then blocked lines, then summary lines, keeping text', () => {
+    const lines = orderNextLines({ candidates: 'candidate a [small]', blocked: ['blocked b: owner', 'blocked-by c: x'], summary: ['parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)'], rest: ['untested t.ts [small]'] });
+    expect(lines).toEqual(['candidate a [small]', 'blocked b: owner', 'blocked-by c: x', 'parallel cap: 1', 'hidden 0', 'in-flight d: slug-only (w)', 'untested t.ts [small]']);
   });
 });

@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { inFight, now } from '../../src/core/sim/clock';
 import { EntityFlag, EntityKind, MAX_ENTITIES } from '../../src/core/sim/state';
 import { isStunned } from '../../src/core/sim/systems/arcade/stun';
+import { parseIntFlag } from './cli-flags';
 import { matchSeed, RACES, RELEASED_RACES, runMatch } from './run-match';
 import { StunRunCounter } from './stun-run';
 
@@ -25,7 +26,7 @@ export interface StunLock {
   readonly supersPerMatch: number;
 }
 
-export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES): StunLock {
+function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES): StunLock {
   let stunned = 0;
   let total = 0;
   let longest = 0;
@@ -94,5 +95,11 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     process.exit(2);
   }
   const races = values.roster === 'released' ? RELEASED_RACES : RACES;
-  console.log(JSON.stringify(measureStunLock(Number(values.seeds ?? 2), values['team-size'] === '2' ? 2 : 1, races)));
+  try {
+    const seeds = parseIntFlag('seeds', values.seeds, 2, 1, 10000);
+    console.log(JSON.stringify(measureStunLock(seeds, values['team-size'] === '2' ? 2 : 1, races)));
+  } catch (e) {
+    console.error((e as Error).message);
+    process.exit(2);
+  }
 }

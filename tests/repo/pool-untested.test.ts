@@ -1,0 +1,44 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import * as barrel from '../../tools/ci/pool-check-next';
+import { UNTESTED_CAP, readTsTree, untestedLines, untestedModules } from '../../tools/ci/pool-untested';
+
+const dirs: string[] = [];
+afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+describe('pool-untested (split from pool-check-next)', () => {
+  it('pool-check-next still re-exports the same helpers', () => {
+    expect(barrel.untestedLines).toBe(untestedLines);
+    expect(barrel.untestedModules).toBe(untestedModules);
+    expect(barrel.readTsTree).toBe(readTsTree);
+    expect(barrel.UNTESTED_CAP).toBe(UNTESTED_CAP);
+  });
+
+  it('untestedLines caps and appends a count unless all is set', () => {
+    const many = Array.from({ length: UNTESTED_CAP + 3 }, (_, i) => `src/ui/m${String(i)}.ts`);
+    expect(untestedLines(many)).toHaveLength(UNTESTED_CAP + 1);
+    expect(untestedLines(many).at(-1)).toBe('untested: 3 more');
+    expect(untestedLines(many, true)).toHaveLength(UNTESTED_CAP + 3);
+  });
+
+  it('untestedModules lists a module no test imports', () => {
+    const files = new Map([
+      ['src/ui/used.ts', 'export const a = 1;'],
+      ['src/ui/gap.ts', 'export const b = 2;'],
+      ['tests/x.test.ts', 'import { a } from "../src/ui/used";'],
+    ]);
+    expect(untestedModules(files)).toEqual(['src/ui/gap.ts']);
+  });
+
+  it('readTsTree reads .ts files and skips node_modules and dot dirs', () => {
+    const top = mkdtempSync(join(process.cwd(), '.scratch', 'untested-'));
+    dirs.push(top);
+    mkdirSync(join(top, 'src', 'node_modules'), { recursive: true });
+    mkdirSync(join(top, 'src', '.hidden'), { recursive: true });
+    writeFileSync(join(top, 'src', 'a.ts'), 'export {};');
+    writeFileSync(join(top, 'src', 'node_modules', 'b.ts'), 'x');
+    writeFileSync(join(top, 'src', '.hidden', 'c.ts'), 'x');
+    expect([...readTsTree(top).keys()]).toEqual(['src/a.ts']);
+  });
+});

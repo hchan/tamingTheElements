@@ -13,7 +13,7 @@ describe('pc:gate has no hourly gate:fast lane (cadence: per-merge gate:fast; ho
   it('pc-gate.ts never submits a fast job', () => {
     expect(src('pc-gate.ts')).not.toMatch(/hourly/i);
   });
-  it('keeps the hourly gate:commit gap', () => {
-    expect(logic.GATE_MIN_GAP_MS).toBe(60 * 60_000);
+  it('keeps the 30-min floor between gate:commit runs (clock-hour cadence)', () => {
+    expect(logic.GATE_MIN_GAP_MS).toBe(30 * 60_000);
   });
 });

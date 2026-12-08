@@ -1,13 +1,15 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCheckCommand, firstFailure, parseBase, runCheckPc, type CheckDeps } from '../../tools/ci/check-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { renderJob } from '../../tools/ci/pc-job';
+import { scratchDir } from './helpers/scratch-root';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'check-pc-')); });
+beforeEach(() => { dir = scratchDir('check-pc-'); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string } = {}): { d: CheckDeps; lines: string[]; cmds: string[] } {
@@ -32,7 +34,7 @@ function mk(o: { ready?: boolean; rc?: number; log?: string; submitErr?: string 
 describe('check:pc', () => {
   it('builds tsc, eslint and vitest related for live changed files only', () => {
     const c = buildCheckCommand(['src/a.ts', 'gone.ts', 'README.md'], (p) => p !== 'gone.ts');
-    expect(c).toContain('tsc -b');
+    expect(c).toContain('pnpm typecheck');
     expect(c).toContain('eslint');
     expect(c).toContain('vitest related --run --passWithNoTests');
     expect(c).toContain('src/a.ts');
@@ -56,7 +58,7 @@ describe('check:pc', () => {
     const g = mk();
     expect(await runCheckPc(g.d)).toBe(0);
     expect(g.lines.join('')).toContain('check:pc ran on: PC');
-    expect(g.cmds[0]).toContain('tsc -b');
+    expect(g.cmds[0]).toContain('pnpm typecheck');
     const r = mk({ rc: 1, log: 'src/q.ts(3,1): error TS1005: x\n' });
     expect(await runCheckPc(r.d)).toBe(1);
     expect(r.lines.join('')).toContain('FIRST FAILURE: src/q.ts:3');
@@ -81,5 +83,19 @@ describe('check:pc', () => {
     const r = mk({ submitErr: 'tar: Write error' });
     expect(await runCheckPc(r.d)).toBe(94);
     expect(r.lines.join('')).toContain('gate infra failure: tar: Write error (not a test red)');
+  });
+  it('submits nothing for a docs-only diff', async () => {
+    const { d, lines, cmds } = mk();
+    let submits = 0;
+    const q = d.queue;
+    d.queue = { ...q, submit: (...a) => { submits++; return q.submit(...a); } };
+    d.changed = () => ['ideas/done/x.md'];
+    expect(await runCheckPc(d)).toBe(0);
+    expect(submits).toBe(0);
+    expect(cmds).toEqual([]);
+    expect(lines.join('')).toContain('docs-only');
+  });
+  it('uses the cpu-unit lane', () => {
+    expect(readFileSync('tools/ci/check-pc.ts', 'utf8')).toContain('realQueue(process.env, repo, UNIT_LANE)');
   });
 });

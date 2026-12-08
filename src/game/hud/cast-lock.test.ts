@@ -12,6 +12,11 @@ describe('castLockOf', () => {
     expect(castLockOf(SILENCE_TICKS, SILENCE_TICKS)).toEqual({ label: 'SILENCED 1.2s', note: "Can't cast: silenced", fraction: 1 });
     expect(castLockOf(30, SILENCE_TICKS)?.fraction).toBe(0.5);
   });
+  it('is absent for non-finite ticks', () => {
+    expect(castLockOf(Infinity, SILENCE_TICKS)).toBeUndefined();
+    expect(castLockOf(NaN, SILENCE_TICKS)).toBeUndefined();
+    expect(castLockOf(30, Infinity)).toBeUndefined();
+  });
   it('clamps the fraction to 1', () => {
     expect(castLockOf(90, SILENCE_TICKS)?.fraction).toBe(1);
   });

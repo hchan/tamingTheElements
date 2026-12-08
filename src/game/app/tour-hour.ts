@@ -1,11 +1,11 @@
 import type { Element } from '@core/index';
 
 /**
- * World Tour hour of the day (ideas/in-progress/archon-luminance-tour-view.md): view only, no sim number reads it. Each stage has an
+ * World Tour hour of the day (ideas/done/archon-luminance-tour-view.md): view only, no sim number reads it. Each stage has an
  * hour with a light tint and a one-line hint naming the element the hour favours (a flavour hint; fights are not changed).
  * Pure and deterministic: the hour is a function of the stage index. The tint is static, so reduced motion needs no special case.
  */
-export interface TourHour {
+interface TourHour {
   readonly label: string;
   /** Clock hour, 0..23. */
   readonly clock: number;

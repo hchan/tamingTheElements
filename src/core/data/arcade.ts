@@ -129,6 +129,8 @@ export const RUN_AWAY_SPEED_PM = 1000;
 export const RUN_TOWARDS_SPEED_PM = 1000;
 export const RUN_CONTACT_GAP_PX = 8;
 export const RUN_EDGE_PX = 8;
+/** A Run Away (not Run Towards) is invulnerable for its first RUN_INVULN_TICKS ticks (SF back-dash style; SIM_VERSION 125). */
+export const RUN_INVULN_TICKS = 6;
 export const RunEnd = { expired: 0, broken: 1, interrupted: 2, tagged: 3 } as const;
 
 export const RecoveredReason = { stunEnded: 0, juggleCap: 1, stunCap: 2 } as const;

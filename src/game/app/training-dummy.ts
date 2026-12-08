@@ -6,7 +6,7 @@ export const DUMMY_MODES = ['stand', 'guard', 'guardAfterHit', 'counter', 'dashA
 export type DummyMode = (typeof DUMMY_MODES)[number];
 
 /** The most ticks a recorded clip may hold (30 s at 50 Hz). */
-export const MAX_CLIP_TICKS = 1500;
+const MAX_CLIP_TICKS = 1500;
 
 /** Records the practice player's commands, one per tick, up to `limit` ticks; `clip()` is a copy to feed `loadClip`. */
 export class ClipRecorder {

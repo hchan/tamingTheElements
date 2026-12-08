@@ -5,7 +5,7 @@ import { runPc } from '../../tools/ci/e2e-route';
 import { ranShaOf, shaLine, shaMismatch } from '../../tools/ci/e2e-run-sha';
 import type { Note } from '../../tools/ci/e2e-route-remote';
 import type { Remote } from '../../tools/ci/pc-remote';
-import { FAKE, makeDeps, okBody, P, sink } from './e2e-route-testkit';
+import { FAKE, makeDeps, okNoShaBody, P, sink } from './e2e-route-testkit';
 
 describe('e2e run sha (pure)', () => {
   it('prints both shas and flags a mismatch', () => {
@@ -49,7 +49,7 @@ describe('runPc reports the sha the job ran', () => {
     const out = sink();
     const err = sink();
     const note: Note = {};
-    const body = `${okBody}\necho '{"sha":"fdce7820000"}' > out/meta.json`;
+    const body = `${okNoShaBody}\necho '{"sha":"fdce7820000"}' > out/meta.json`;
     await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, makeDeps(remote, body, out, err), undefined, { note });
     expect(out.text()).toContain('e2e sha: requested abcdef0, ran fdce782 -- sha mismatch');
     expect(err.text()).toContain('WARNING: sha mismatch');
@@ -59,9 +59,21 @@ describe('runPc reports the sha the job ran', () => {
   it('a job that ran the requested sha is not flagged', async () => {
     const out = sink();
     const note: Note = {};
-    const body = `${okBody}\necho '{"sha":"abcdef0"}' > out/meta.json`;
+    const body = `${okNoShaBody}\necho '{"sha":"abcdef0"}' > out/meta.json`;
     await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, makeDeps(remote, body, out, sink()), undefined, { note });
     expect(out.text()).toContain('e2e sha: requested abcdef0, ran abcdef0\n');
     expect(note.shaMismatch).toBeUndefined();
+  });
+
+  it('a reused job that ran another sha on the same tree is not a mismatch; another tree still is', async () => {
+    const body = `${okNoShaBody}\necho '{"sha":"fdce7820000"}' > out/meta.json`;
+    for (const [ranTree, mismatch] of [['T', false], ['U', true]] as const) {
+      const out = sink();
+      const err = sink();
+      const note: Note = { tree: 'T' };
+      await runPc(P('run', '--pc', 'a.spec.ts'), {}, root, { ...makeDeps(remote, body, out, err), treeOf: () => ranTree }, undefined, { note });
+      expect(note.shaMismatch !== undefined).toBe(mismatch);
+      expect(err.text().includes('WARNING: sha mismatch')).toBe(mismatch);
+    }
   });
 });

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-13
+priority: medium
 ---
 
 # Sindarosa slot 3: Ashen Maw (trap, fire)

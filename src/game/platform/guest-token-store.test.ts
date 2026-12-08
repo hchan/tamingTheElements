@@ -19,6 +19,13 @@ describe('guestTokenStore', () => {
     expect(st.load()).toBeUndefined();
   });
 
+  it('reads a token back through a second store instance on the same storage', () => {
+    const { s } = mem();
+    const now = 1000;
+    guestTokenStore(s, () => now).save('abc', 5000);
+    expect(guestTokenStore(s, () => now).load()).toBe('abc');
+  });
+
   it('removes an expired entry on load', () => {
     const { m, s } = mem();
     let now = 0;
@@ -62,5 +69,7 @@ describe('guestTokenStore', () => {
     clearGuestToken(s);
     expect(m.size).toBe(0);
     expect(() => { clearGuestToken(undefined); }).not.toThrow();
+    expect(clearGuestToken(undefined)).toBe(false);
+    expect(clearGuestToken({ removeItem: () => { throw new Error('denied'); } })).toBe(false);
   });
 });

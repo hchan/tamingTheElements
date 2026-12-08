@@ -40,3 +40,9 @@ describe('air stage cloud shadows', () => {
     expect(cleared).toBe(2);
   });
 });
+
+describe("arena-decor-nits-2 cloud count", () => {
+  it("draws five cloud shadows (one more than before, subtle)", () => {
+    expect(CLOUDS).toBe(5);
+  });
+});

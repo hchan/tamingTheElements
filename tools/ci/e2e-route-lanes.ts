@@ -5,6 +5,8 @@ import type { Parsed } from './e2e-route-args';
 
 const CONFIG: Record<'pages' | 'itch', string> = { pages: 'playwright.pages.config.ts', itch: 'playwright.itch.config.ts' };
 const LANE_TEST_LIMIT = 150;
+/** Generous per-spec-file test count used only when Playwright cannot count (estimate). */
+const SPEC_TESTS_ESTIMATE = 15;
 
 /** The Playwright (or flake) argv for a kind, without the leading `playwright test`. */
 export function kindArgs(p: Parsed): string[] {
@@ -45,9 +47,16 @@ export function testsOf(p: Parsed, count: Counter): number | undefined {
   const n = count(p.kind === 'flake' ? dropFlags(base, ['--repeat', '--summary-json']) : dropFlags(base, ['--repeat-each']));
   return n === undefined ? undefined : n * repeatOf(base);
 }
+/** An argv token naming one spec file (not a :LINE filter). */
+export const SPEC_FILE = /\.(spec|test)\.[cm]?[jt]sx?$/;
 export function pickLane(p: Parsed, count: Counter): LaneName {
   if (p.lane) return p.lane;
   if (p.full) return 'full';
   const n = testsOf(p, count);
-  return n === undefined || n > LANE_TEST_LIMIT ? 'full' : 'short';
+  if (n === undefined) {
+    // Counting failed: named spec files bound the run (never the full lane for a small named run), only an unbounded run is full.
+    const files = p.rest.filter((a) => SPEC_FILE.test(a)).length;
+    return files > 0 && files * repeatOf(kindArgs(p)) <= LANE_TEST_LIMIT / SPEC_TESTS_ESTIMATE ? 'short' : 'full';
+  }
+  return n > LANE_TEST_LIMIT ? 'full' : 'short';
 }

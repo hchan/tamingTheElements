@@ -4,7 +4,7 @@
  * or its worktree shows no activity (index/HEAD untouched) within that age. Dry-run unless `--yes`. Pure: all probes injected.
  */
 import { execFileSync } from 'node:child_process';
-import { statSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import type { Claim } from './pool-check';
 
 export const ABANDONED_MIN_AGE_MS = 60 * 60_000;
@@ -16,6 +16,8 @@ export interface ReleaseProbes {
   ideaDone: (slug: string) => boolean;
   /** Epoch ms of the newest activity in the claim's worktree, or undefined when the worktree is gone. */
   lastActivity: (worktree: string) => number | undefined;
+  /** Whether the worktree path exists; defaults to existsSync. An existing path with undefined activity means the git probe failed. */
+  worktreeExists?: (worktree: string) => boolean;
 }
 
 const minsAgo = (now: number, t: number): string => String(Math.floor((now - t) / 60_000));
@@ -28,6 +30,9 @@ export function releaseVerdicts(abandoned: readonly AbandonedLike[], claims: rea
     const newest = Math.max(...mine.map((c) => c.since));
     if (now - newest < minAgeMs) return { slug, release: false, why: `claim only ${minsAgo(now, newest)} min old` };
     if (p.ideaDone(slug)) return { slug, release: true, why: 'idea done' };
+    const exists = p.worktreeExists ?? existsSync;
+    const failed = mine.find((c) => p.lastActivity(c.worktree) === undefined && exists(c.worktree));
+    if (failed) return { slug, release: false, why: `kept: probe failed ${failed.worktree}` };
     const act = Math.max(0, ...mine.map((c) => p.lastActivity(c.worktree) ?? 0));
     if (now - act < minAgeMs) return { slug, release: false, why: `worktree active ${minsAgo(now, act)} min ago` };
     return { slug, release: true, why: act ? 'no worktree activity' : 'worktree gone' };
@@ -46,4 +51,4 @@ export function worktreeActivity(worktree: string): number | undefined {
 }
 
 export const releaseAbandonedLine = (v: ReleaseVerdict, apply: boolean): string =>
-  `${v.release ? (apply ? 'released' : 'would release') : 'kept'} ${v.slug}: ${v.why}`;
+  `${v.why.startsWith('kept: probe failed') ? '!! ' : ''}${v.release ? (apply ? 'released' : 'would release') : 'kept'} ${v.slug}: ${v.why}`;

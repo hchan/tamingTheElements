@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-29
 sim: yes (AI change in src/core/agents/scripted-ai/arcade.ts) | size: small | blocked-by: night NOT PUSHED (no sim change until it is pushed)
+priority: medium
 ---
 
 # Hard AI stalemate: diagnosis (nykra vs vortigal edge dither)

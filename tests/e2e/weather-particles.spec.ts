@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
-import { ARENA_READY, collectErrors } from './parity/helpers';
+import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitForArena } from './support/wait';
 
 // Weather particle art pass (view only): each element weather runs its grim textured emitter layers (set SHOT_DIR=<dir>
 // to save weather-art-<kind>.png there for a visual check; no screenshot is taken otherwise, so stalled frames cannot time the test out); reduced motion runs none; Eclipse has none.
@@ -61,6 +62,28 @@ test('reduced motion: no particle emitters, the tint stays', async ({ page }) =>
   if (SHOT_DIR) {
     mkdirSync(SHOT_DIR, { recursive: true });
     await page.screenshot({ path: `${SHOT_DIR}/weather-art-reduced.png` });
+  }
+  expect(errors).toEqual([]);
+});
+
+// Long gate (no @smoke tag): visual, one Arcade launch from the menu. The textured emitters spawn over the camera's
+// visible window and follow its scroll; SHOT_DIR (+ SHOT_TAG) saves the screenshot for a before/after look.
+test('pan camera scrolled right: textured weather layers run and (with SHOT_DIR) are captured', async ({ page }) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await step(page, INTRO);
+  await page.evaluate(`(() => { const a = window.__TTE__.arena; const [me, foe] = a.characters(); a.place(me.id, 1560, 380, 0); a.place(foe.id, 1700, 380, 4); })()`);
+  await expect.poll(async () => (await page.evaluate<{ scrollX: number }>(`window.__TTE__.arena.camera()`)).scrollX, { timeout: 15_000, message: 'camera pans right after fighters are placed' }).toBeGreaterThan(400);
+  await page.evaluate(`window.__TTE__.arena.setWeather(1, 0)`);
+  await step(page, 60);
+  await frames(page, 30);
+  expect(await state(page)).toMatchObject({ kind: 1, emitters: 3 });
+  if (SHOT_DIR) {
+    mkdirSync(SHOT_DIR, { recursive: true });
+    await page.screenshot({ path: `${SHOT_DIR}/weather-pan-right${process.env['SHOT_TAG'] ?? ''}.png` });
   }
   expect(errors).toEqual([]);
 });

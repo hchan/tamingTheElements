@@ -32,11 +32,16 @@ const HINT: readonly (readonly [GameAction, string])[] = [
   ['slot1', 'attack'], ['slot2', 'second attack'], ['dash', 'dash'], ['guard', 'guard (hold)'], ['super', 'super'], ['weather', 'weather'], ['charge', 'charge'], ['trap', 'trap'], ['elemental', 'element'], ['cleanse', 'cleanse'], ['run', 'run'], ['slot3', 'tag'], ['slot4', 'tag 2'],
 ];
 
-/** "Player 2: I J K L move, U attack, ...": the keys of one binding set, in words (never colour). */
-export function controlsHint(who: string, b: Bindings): string {
+/** The compact hint's actions and short labels (the rest stay on the pause screen and Help). */
+const COMPACT: readonly (readonly [GameAction, string])[] = [
+  ['slot1', 'attack'], ['slot2', 'attack 2'], ['dash', 'dash'], ['guard', 'guard'], ['super', 'super'], ['slot3', 'tag'], ['slot4', 'tag 2'],
+];
+
+/** "Player 2: I J K L move, U attack, ...": the keys of one binding set, in words (never colour). `compact` keeps the core keys only. */
+export function controlsHint(who: string, b: Bindings, compact = false): string {
   const keys = (a: GameAction): string => b[a].map(codeLabel).join('/');
   const move = (['up', 'left', 'down', 'right'] as const).map((a) => (b[a][b[a].length - 1] ? codeLabel(b[a][b[a].length - 1] as string) : '')).join(' ');
-  return `${who}: ${move} move, ${HINT.filter(([a]) => b[a].length > 0).map(([a, w]) => `${keys(a)} ${w}`).join(', ')}`;
+  return `${who}: ${move} move, ${(compact ? COMPACT : HINT).filter(([a]) => b[a].length > 0).map(([a, w]) => `${keys(a)} ${w}`).join(', ')}`;
 }
 
 /** Every key bound in a set, for the conflict checks. */

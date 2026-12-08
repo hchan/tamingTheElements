@@ -1,6 +1,8 @@
 ---
 status: idea
+class: art
 added: 2026-11-15
+priority: medium
 ---
 
 # Wispera: more fearful, with lightning

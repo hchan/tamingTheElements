@@ -1,7 +1,7 @@
 import type { Element } from '@core/index';
 
 /** A mark as plain geometry, so a test can pin it without Phaser: filled polygons, a filled circle, or open polylines (air). */
-export type ElementMark =
+type ElementMark =
   | { readonly kind: 'poly'; readonly pts: readonly number[]; readonly hole?: readonly number[] }
   | { readonly kind: 'circle'; readonly r: number }
   | { readonly kind: 'lines'; readonly runs: readonly (readonly number[])[] };

@@ -32,6 +32,13 @@ const tag = async (page: Page): Promise<Tag | undefined> => {
 const step = (page: Page, n: number): Promise<unknown> => page.evaluate(`window.__TTE__.arena.step(${String(n)})`);
 const live = (page: Page): Promise<string> =>
   page.evaluate<string>(`[document.getElementById('liveRegion'), document.getElementById('liveRegionAssertive')].map((n) => n ? n.textContent : '').join(' | ')`);
+/** Every text the live regions held from now on (a later "Healed." replaces the KO line within a few frames, so a poll of the current text can miss it). */
+const recordLive = (page: Page): Promise<unknown> =>
+  page.evaluate(`(() => { const log = (window.__liveLog = []); for (const id of ['liveRegion', 'liveRegionAssertive']) { const n = document.getElementById(id); if (n) new MutationObserver(() => { if (n.textContent) log.push(n.textContent); }).observe(n, { childList: true, characterData: true, subtree: true }); } })()`);
+const liveLog = async (page: Page): Promise<string> => {
+  await frames(page); // the announcer releases a queued line (1.5 s gap) on a rendered frame
+  return page.evaluate<string>(`(window.__liveLog || []).join(' | ')`);
+};
 const focusedId = (page: Page): Promise<string> => page.evaluate<string>(`document.activeElement ? document.activeElement.id : ''`);
 
 /** The picker in 2v2: Sindarosa and Pax against the AI's Fiara (its partner from seed 7); the arena after the intro. */
@@ -55,13 +62,13 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   // Heroes are chosen on the roster (slot buttons and a tile grid); the hero pulldowns stay in the form but are out of the Tab order.
   await page.getByLabel('Team').focus();
   const order: string[] = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     order.push(await focusedId(page));
     await page.keyboard.press('Tab');
   }
   // The "Jump to Fight" chip (678212b17) is the first stop after Team, then the segmented groups (one unnamed stop each: opponent,
-  // team, Level, Arena) over hidden selects, then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
-  expect(order).toEqual(['arcadeSize', '', '', '', '', '', 'roster-player']);
+  // team, Level, Handicap (6f553a02c), Arena) over hidden selects, then slot 1 on the roster; the hidden partner row and the hero pulldowns are skipped.
+  expect(order).toEqual(['arcadeSize', '', '', '', '', '', '', 'roster-player']);
   await expect(page.locator('#roster-partner')).toBeHidden();
   await page.getByLabel('Team').selectOption('2');
   await expect(partner).toBeEnabled();
@@ -82,7 +89,7 @@ test('picker: Team first, the partner only in 2v2 (disabled and out of the Tab o
   expect(errors).toEqual([]);
 });
 
-test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results with both heroes; 0 listeners after', async ({ page }) => {
+test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance', async ({ page }) => {
   const errors = collectErrors(page);
   await fight2v2(page);
   await expect(page.locator('#arcadeTag')).toBeVisible();
@@ -126,6 +133,7 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect((await tag(page))?.lines[0]?.[0]).toBe('IN Sindarosa');
   // KO entrance: the active hero is KO'd, the partner comes in at once (gold flash, "PAX IN!").
   const [active] = await characters(page, 0);
+  await recordLive(page);
   await page.evaluate(`window.__TTE__.arena.setHp(${String(active?.id)}, 0)`);
   await step(page, 1);
   const ko = await tag(page);
@@ -133,7 +141,14 @@ test('2v2: team HUD, tag on 3 and the touch Tag button, KO entrance, results wit
   expect(ko?.callSpan[0]).toBeGreaterThanOrEqual(0);
   expect(ko?.callSpan[1]).toBeLessThanOrEqual(1280);
   expect(ko?.lines[0]).toEqual(['IN Pax', expect.stringMatching(/^BENCH Sindarosa [▲≈■●◆] K\.O\.$/), 'NO TAG']);
-  await expect.poll(() => live(page), { timeout: 5000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+  await expect.poll(() => liveLog(page), { timeout: 10000, message: 'live region announces the KO swap' }).toContain('Sindarosa is down. Pax steps in.');
+  expect(errors).toEqual([]);
+});
+
+// Split from the test above (each half about 10-15 s on an idle PC; one test of 25-37 s hit the 60 s timeout at PC load1 above 40).
+test('2v2: two rounds won, results with both heroes; 0 listeners after', async ({ page }) => {
+  const errors = collectErrors(page);
+  await fight2v2(page);
   // Both AI heroes down twice: 2-0 and the results name every hero.
   for (let round = 0; round < 2; round++) {
     for (let k = 0; k < 2; k++) {

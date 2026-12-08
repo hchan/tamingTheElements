@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { POOL_BUFFER, POOL_DEFAULT_TARGET } from '../../tools/ci/pool-queue-depth';
 
 const doc = readFileSync('docs/OPTIMISTIC-CI.md', 'utf8');
 const sources = ['tools/ci/pool-check.ts', 'tools/ci/pool-disk.ts', 'tools/ci/pool-battery.ts'];
@@ -17,8 +18,8 @@ describe('OPTIMISTIC-CI.md pool:check exit-code table', () => {
   it.each(exits)('lists $name ($code)', ({ code }) => {
     expect(tableCodes.has(code), `exit ${code} missing from the table in docs/OPTIMISTIC-CI.md`).toBe(true);
   });
-  it('names the Stop hook default of 15 builders', () => {
-    expect(doc).toContain('keeps 15 builders alive');
-    expect(doc).not.toMatch(/keeps 10 builders/);
+  it('names the Stop hook pool target (slots + buffer)', () => {
+    expect(doc).toContain(`keeps slots + ${String(POOL_BUFFER)} builders alive (${String(POOL_DEFAULT_TARGET)} at 2 cpu slots)`);
+    expect(doc).not.toMatch(/keeps (10|15) builders/);
   });
 });
