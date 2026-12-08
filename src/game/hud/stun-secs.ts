@@ -3,6 +3,7 @@ const TICKS_PER_SEC = 50;
 
 /** Remaining stun as seconds with one decimal, rounded up so a running stun never reads 0.0s ("0.6s"). */
 export function stunSecs(ticks: number): string {
+  if (!Number.isFinite(ticks)) return '0.0s';
   return `${(Math.ceil((Math.max(0, ticks) * 10) / TICKS_PER_SEC) / 10).toFixed(1)}s`;
 }
 
