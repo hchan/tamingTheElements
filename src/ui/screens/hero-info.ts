@@ -14,6 +14,7 @@ import {
 } from '@core/menu-index';
 import type { AbilityDef, AbilityDefB, CharacterId, HeroStyle } from '@core/menu-index';
 import { cap } from '../../game/platform/text';
+import { KIND_MARKS, KIND_WORDS } from './hero-abilities';
 
 /**
  * What the hero select shows about a hero, generated from the character and ability data in `src/core/data` (never typed by hand),
@@ -68,15 +69,6 @@ export function heroesByElement(races: readonly CharacterId[]): CharacterId[] {
     .sort((a, b) => rank(a.id) - rank(b.id) || a.i - b.i)
     .map((r) => r.id);
 }
-
-/** Player-facing word for each ability kind (text, so the panel never leans on colour or an icon alone). */
-const KIND_WORDS: Readonly<Record<AbilityDef['kind'], string>> = {
-  range: 'Ranged', omni: 'All round', melee: 'Melee', buff: 'Buff', debuff: 'Debuff', heal: 'Heal', capture: 'Snag',
-};
-/** A decorative mark per kind, the fallback icon. */
-const KIND_MARKS: Readonly<Record<AbilityDef['kind'], string>> = {
-  range: '➤', omni: '✺', melee: '⚔', buff: '▲', debuff: '▼', heal: '✚', capture: '⌇',
-};
 
 /** Keys of the two ability slots on the keyboard (Player 1's defaults, Player 2's fixed keys; `src/game/input`). */
 const SLOT_KEYS: readonly (readonly [p1: string, p2: string])[] = [['Space', 'U'], ['Enter', 'O']];
