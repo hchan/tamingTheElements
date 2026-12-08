@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { OnlineClient } from '../net/ws/online-client';
 import { mountOnlineChat, type OnlineChat } from './online-chat';
 import { FORBIDDEN_ONLINE_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
+import { CHAT_REPORT_KEY } from '../net/ws/chat-report';
 import { ERR_CHAT_LIMIT, ERR_CHAT_UNDELIVERED, ERR_RATE_LIMITED } from '../net/ws/relay-errors';
 
 
@@ -265,7 +266,7 @@ describe('online chat report and prefs', () => {
     send('mine');
     c.onChat({ seq: 0, text: 'rude one' });
     q('chatReport').click();
-    const saved = JSON.parse(store.map.get('tte.chatReports') ?? '[]') as { matchId: number; lines: string[] }[];
+    const saved = JSON.parse(store.map.get(CHAT_REPORT_KEY) ?? '[]') as { matchId: number; lines: string[] }[];
     expect(saved).toHaveLength(1);
     expect(saved[0]?.matchId).toBe(7);
     expect(saved[0]?.lines).toEqual(['rude one']);
@@ -287,7 +288,7 @@ describe('online chat report and prefs', () => {
     remount(store);
     send('mine');
     q('chatReport').click();
-    expect(store.map.has('tte.chatReports')).toBe(false);
+    expect(store.map.has(CHAT_REPORT_KEY)).toBe(false);
     expect(q('chatNote').textContent).toBe('Nothing to report');
   });
 
