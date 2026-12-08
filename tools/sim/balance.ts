@@ -39,7 +39,7 @@ export const ARCADE_FULL_PARAMS = { ...ARCADE_PARAMS, roster: 'full' } as const;
 export type BalanceParams = typeof FULL_PARAMS | typeof ARCADE_PARAMS | typeof ARCADE_2V2_PARAMS | typeof ARCADE_FULL_PARAMS;
 
 /** A race may move by at most this much (absolute, 0.05 = 5 percentage points) before the compare fails. */
-const DEFAULT_TOLERANCE = 0.05;
+export const DEFAULT_TOLERANCE = 0.05;
 
 export const BASELINE_PATH = 'tests/fixtures/balance/baseline.json';
 export const ARCADE_BASELINE_PATH = 'tests/fixtures/balance/arcade-baseline.json';
@@ -109,6 +109,13 @@ export function formatDeltas(rows: readonly RaceDelta[], tolerance: number): str
   return [head, ...lines].join('\n');
 }
 
+/** `--tolerance` value: a plain decimal (no empty, hex, exponent or sign); undefined gives the default. */
+export function parseTolerance(raw: string | undefined): number {
+  if (raw === undefined) return DEFAULT_TOLERANCE;
+  if (!/^\d+(\.\d+)?$/.test(raw)) throw new Error(`--tolerance must be a non-negative number, got "${raw}"`);
+  return Number(raw);
+}
+
 export function main(argv: readonly string[]): number {
   try {
     const { values } = parseArgs({
@@ -134,8 +141,7 @@ export function main(argv: readonly string[]): number {
     const params = full ? ARCADE_FULL_PARAMS : tag ? ARCADE_2V2_PARAMS : arcade ? ARCADE_PARAMS : FULL_PARAMS;
     const baselinePath =
       values.baseline ?? (full ? ARCADE_FULL_BASELINE_PATH : tag ? ARCADE_2V2_BASELINE_PATH : arcade ? ARCADE_BASELINE_PATH : BASELINE_PATH);
-    const tolerance = values.tolerance === undefined ? DEFAULT_TOLERANCE : Number(values.tolerance);
-    if (!Number.isFinite(tolerance) || tolerance < 0) throw new Error('--tolerance must be a non-negative number');
+    const tolerance = parseTolerance(values.tolerance);
     const current = toReport(runTournament(params, full ? FULL_RACES : arcade ? RELEASED_RACES : RACES, true), params);
     if (values.record === true) {
       mkdirSync(dirname(baselinePath), { recursive: true });
