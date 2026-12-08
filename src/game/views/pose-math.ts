@@ -1,3 +1,4 @@
+import { clamp01 } from './clamp01';
 import { bobOffset, lungeOffset, popScale } from './pose-anim';
 import { tagEntryDrop, tagEntrySlide } from './tag-entry';
 
@@ -38,9 +39,7 @@ export function follow(dtMs: number, tauMs: number): number {
   return 1 - Math.exp(-dtMs / tauMs);
 }
 
-export function clamp01(t: number): number {
-  return t < 0 ? 0 : t > 1 ? 1 : t;
-}
+export { clamp01 };
 
 export function easeOutCubic(t: number): number {
   const u = 1 - clamp01(t);
