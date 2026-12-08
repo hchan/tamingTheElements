@@ -5,7 +5,7 @@ import { loadKnownRed } from './known-red';
 import { gateRedLine, takeGateReds } from './nightly-fix-gate-reds';
 import { readStatus } from './nightly-e2e';
 import {
-  blockingReds, buildPrompt, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
+  blockingReds, buildPrompt, claudeEnv, preflightArgs, preflightBlocker, byTier, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, capTimeout, classifyReds, claudeArgs, dedupeRefs, localDay, errorTail, extractFailures, LOCK_STALE_MS,
   GATE_TIMEOUT_MS, knownRedProposal, mergeSubject, noPushEnv, redsVerdict, RERUN_TIMEOUT_MS, rerunStops, shouldRun, specPath, statusUsable,
   type ClassifiedRed, type Failure, type FailureResult, type FixState, type FixStatus, type RetryOutcome,
 } from './nightly-fix-logic';
@@ -119,7 +119,7 @@ export function prepNight(d: FixDeps, dry: boolean, opts: FixOpts, results: Fail
   if (dry) {
     printDryRun(d, st.sha, failures, branch, fixWt, mergeWt);
     // Cheap auth probe (same call as the real preflight, cwd = repo); prints no output of claude, so no credentials can leak.
-    const pf = d.run('claude', [...PREFLIGHT_ARGS], d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
+    const pf = d.run('claude', preflightArgs(d.env['HOME']), d.repo, claudeEnv(d.env), capTimeout(120_000, startMs, d.now(), off));
     d.out(preflightBlocker(pf) === '' ? 'auth: ok\n' : 'auth: FAILED (re-authenticate claude)\n');
     return 0;
   }

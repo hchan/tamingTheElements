@@ -3,7 +3,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadKnownRed } from './known-red';
 import {
-  addsSkipMarkers, buildPrompt, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, claudeFailureFile, claudeFailureWhy, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, claudeArgs, claudeEnv, PREFLIGHT_ARGS, preflightBlocker, scrub, deadlineReached, deadlineFor, extractFailures,
+  addsSkipMarkers, buildPrompt, noProgress, spendAllowed, NIGHT_SPEND_CAP_USD, ROUND_BUDGET_USD, type RoundSig, canStartFullRun, claudeFailureFile, claudeFailureWhy, canStartRound, canStartVerify, errorSig, failureSpendAllowed, normalizeDiff, PER_FAILURE_SPEND_CAP_USD, capTimeout, childFailed, claudeArgs, claudeEnv, preflightArgs, preflightBlocker, scrub, deadlineReached, deadlineFor, extractFailures,
   forbiddenTouched, FULL_RUN_MS, fullRunIncomplete, GATE_TIMEOUT_MS, judgeFullRun, landBlockers, mergeSubject, needsFullRun, noPushEnv, originUrl, parseNulList, parseTriage,
   RERUN_TIMEOUT_MS, rerunStops, ROUND_TIMEOUT_MS, slug, specPath, titlePassed, triage, verifyVerdict,
   type Failure, type FailureResult, type FixState, type FixStatus, type VerifyRound,
@@ -78,7 +78,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
   };
   // Auth preflight: under launchd the provider settings may be missing; fail once, clearly, before any round is spent.
   if (todo.length > 0) {
-    const pf = sh(fixWt, 'claude', [...PREFLIGHT_ARGS], capTimeout(120_000, startMs, d.now(), off), claudeEnv(d.env));
+    const pf = sh(fixWt, 'claude', preflightArgs(d.env['HOME']), capTimeout(120_000, startMs, d.now(), off), claudeEnv(d.env));
     const blocker = preflightBlocker(pf);
     if (blocker) return done(false, [blocker], undefined, { preflightTail: scrub(`${pf.stdout}\n${pf.stderr}`).split('\n').map((l) => l.trim()).filter(Boolean).slice(-12) });
   }
@@ -136,7 +136,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
         writeSpent(d.statusDir, stamp, roundsStarted);
         const marker = join(d.statusDir, `nightly-fix-marker-${String(rounds)}`);
         writeFileSync(marker, '');
-        const cArgs = claudeArgs(buildPrompt(f, rounds, previous, gateNote));
+        const cArgs = claudeArgs(buildPrompt(f, rounds, previous, gateNote), d.env['HOME']);
         const callClaude = (): FixRun => sh(fixWt, 'claude', cArgs, capTimeout(ROUND_TIMEOUT_MS, startMs, d.now(), off), claudeEnv(d.env));
         let c = callClaude();
         // One retry for a non-timeout failure (a transient exit 1 stopped a whole night with no push, 2026-11-28).
@@ -154,7 +154,7 @@ export function attemptAndVerify(ctx: PrepCtx): number {
           // The full stderr/stdout of each failed call goes next to the status json (redacted), so an empty reason is still traceable.
           writeFileSync(join(d.statusDir, `nightly-fix-claude-fail-${String(rounds)}.txt`), dumps.join('\n'));
           const why = claudeFailureWhy(c, cArgs, whichClaude());
-          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', [...PREFLIGHT_ARGS], 120_000, claudeEnv(d.env)), { version: () => sh(d.repo, 'claude', ['--version'], 30_000, claudeEnv(d.env)).stdout.trim(), path: whichClaude, vars: claudeEnv(d.env) })}; stopping, nothing is recorded${gateNote ? `; needs-human: ${gateNote}` : ''}`;
+          stopped = `claude failed (exit ${String(c.code)}${c.signal ? `, ${c.signal}` : ''}${c.timedOut ? ', timed out' : ''}${why ? `: ${why}` : ''})${claudeExitDiag(c, () => sh(d.repo, 'claude', preflightArgs(d.env['HOME']), 120_000, claudeEnv(d.env)), { version: () => sh(d.repo, 'claude', ['--version'], 30_000, claudeEnv(d.env)).stdout.trim(), path: whichClaude, vars: claudeEnv(d.env) })}; stopping, nothing is recorded${gateNote ? `; needs-human: ${gateNote}` : ''}`;
           // A red precheck gives the human the failing names even though claude never answered (2026-11-28/29: nothing was recorded).
           put(gateNote ? 'needs-human' : 'unfixed', rounds, stopped);
           reset(head0);
