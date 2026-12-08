@@ -19,7 +19,7 @@ import {
 } from '@core/menu-index';
 import { createSaveStore } from '../../game/platform/storage/create-save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el, menuButton } from '../dom';
+import { el, menuButton, statusEl } from '../dom';
 import type { Screen } from './screen';
 
 export type Preset = 2 | 3 | 4 | 'complete';
@@ -112,8 +112,7 @@ function buildEditor(store: SaveStore): Editor {
   void readStored(store).then((t) => {
     if (!touched) area.value = t;
   });
-  const status = el('div', 'settingsStatus');
-  status.setAttribute('role', 'status');
+  const status = statusEl('div', 'settingsStatus');
   return {
     area,
     status,

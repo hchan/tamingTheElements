@@ -17,7 +17,7 @@ import {
   type GameAction,
 } from '../../game/platform/input/bindings';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
 import { SAVE_KEY } from '../../game/platform/storage/save-store';
 import { bindingTable } from './binding-table';
 import { loadSave } from './main-menu';
@@ -217,8 +217,7 @@ export function keyBindingsScreen(store?: SaveStore): Screen {
       const page = el('div', 'menuPage');
       node = page;
       appendHeader(page);
-      const status = el('div', 'menuStatus');
-      status.setAttribute('role', 'status');
+      const status = statusEl('div', 'menuStatus');
       const table = bindingTableShell();
       const body = el('tbody');
       table.append(body);
