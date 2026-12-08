@@ -101,7 +101,9 @@ export function createIdbSaveStore(
 ): SaveStore {
   const say = options.notify ?? notify;
   let dbPromise: Promise<Db> | undefined;
-  const db = (): Promise<Db> => (dbPromise ??= openDB<TteDb>(DB_NAME, DB_VERSION, {
+  const db = (): Promise<Db> => {
+    if (dbPromise) return dbPromise;
+    const p = openDB<TteDb>(DB_NAME, DB_VERSION, {
       upgrade: (d, old) => {
         upgrade(d, old);
       },
@@ -118,7 +120,14 @@ export function createIdbSaveStore(
       terminated: () => {
         dbPromise = undefined;
       },
-    }));
+    });
+    dbPromise = p;
+    // A failed open must not poison the store for the session: the next call retries.
+    p.catch(() => {
+      if (dbPromise === p) dbPromise = undefined;
+    });
+    return p;
+  };
   const self = typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(now());
   const channel = options.channel === undefined ? defaultChannel() : options.channel;
   warnOnOtherTabSave(channel, self, say);
