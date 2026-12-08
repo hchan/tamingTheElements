@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 // that touches DOM globals pulls that code into the node project and yields hundreds of "Cannot find name 'Document'"
 // errors (merge:queue rc=7). A test that needs DOM-dependent code belongs under src/ (see src/game/app/flow-reexports.test.ts).
 // Adding a module here means you checked it is DOM-free, transitively.
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const SAFE = new Set([
   'src/game/app/tour-model', 'src/game/app/tour-store', 'src/game/assets/manifest.generated.json', 'src/game/assets/native-facing', 'src/game/fx/gem-burst', 'src/game/fx/hazard-look', 'src/game/assets/sheet-frames',
   'src/game/assets/sheet-spec', 'src/game/audio/arcade-cues', 'src/game/audio/arena-audio', 'src/game/audio/sample-sfx',

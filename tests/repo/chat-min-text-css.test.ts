@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 const css = readFileSync(resolve(root, 'src/ui/styles/online-chat.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
 
 /** Smallest px a font-size value can resolve to (rem = 16 px; max() takes the largest arg, min() the smallest). */

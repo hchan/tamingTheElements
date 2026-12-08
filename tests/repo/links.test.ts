@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
+import { repoRoot as root } from './helpers/repo-root';
 function mdIn(dir: string): string[] {
   return readdirSync(resolve(root, dir), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory()
