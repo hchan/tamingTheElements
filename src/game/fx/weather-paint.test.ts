@@ -2,10 +2,11 @@ import type Phaser from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { CHIP_RECTS_KEY, type HudRect } from '../hud/arcade-hud';
 import type { Particle } from './weather-fx';
+import { hex } from './color-css';
 import type { WeatherParts } from './weather-paint';
 import {
   BADGE_SHIFT, BADGE_X, BADGE_Y, BAR_H, CHARGE_BAR_W, GLYPH, NOTCHES,
-  createHudBoxes, createWeatherPaint, glyph, hex, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
+  createHudBoxes, createWeatherPaint, glyph, layoutSkyBadge, paintBadge, paintCharge, paintParticle, plate,
 } from './weather-paint';
 
 /** A Graphics that records the name of every draw call (all setters chain). */
