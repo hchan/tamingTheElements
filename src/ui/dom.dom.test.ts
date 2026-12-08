@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { byId, el, ensureCss, markMoreBelow, menuButton, svgEl } from './dom';
+import { backLink, byId, el, ensureCss, markMoreBelow, menuButton, svgEl } from './dom';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -125,5 +125,20 @@ describe('menuButton', () => {
     const bare = menuButton('Bare');
     expect(bare.id).toBe('');
     bare.click();
+  });
+});
+
+describe('backLink', () => {
+  it('builds a menuLink anchor to #main by default', () => {
+    const a = backLink();
+    expect(a.tagName).toBe('A');
+    expect(a.textContent).toBe('Back');
+    expect(a.getAttribute('href')).toBe('#main');
+    expect(a.className).toBe('menuLink');
+  });
+  it('accepts an href and class override', () => {
+    const a = backLink('#settings', 'x');
+    expect(a.getAttribute('href')).toBe('#settings');
+    expect(a.className).toBe('x');
   });
 });
