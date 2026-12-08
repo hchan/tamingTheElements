@@ -198,7 +198,7 @@ export function padBindingsSection(): PadSection {
     let ignore: ReadonlySet<number> = heldButtons();
     const onKey = (e: KeyboardEvent): void => {
       if (e.code === 'Tab') {
-        finish(null);
+        finish(btn.id);
         return;
       }
       e.preventDefault();

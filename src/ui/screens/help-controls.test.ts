@@ -71,3 +71,11 @@ describe('help gamepad shared buttons say so', () => {
     expect(Object.values(PAD_SHARED_NOTES).join(' ')).not.toMatch(/classic|arcade|ruleset|capture/i);
   });
 });
+
+describe('help Move row with an unbound direction', () => {
+  it('names the unbound direction instead of leaving a blank gap', () => {
+    const move = player1Rows({ ...DEFAULT_BINDINGS, left: [] }).find((r) => r.action.startsWith('Move'))?.keys ?? '';
+    expect(move).not.toContain(', ,');
+    expect(move).toContain('unbound');
+  });
+});

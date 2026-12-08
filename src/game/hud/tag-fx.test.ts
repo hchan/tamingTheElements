@@ -39,6 +39,8 @@ describe('tag view rules: words', () => {
     expect(tagReadout(TAG_COOLDOWN_TICKS, false)).toEqual({ label: 'TAG 3.0s', fill: 0 });
     expect(tagReadout(30, false)).toEqual({ label: 'TAG 0.6s', fill: 0.8 });
     expect(tagReadout(0, true)).toEqual({ label: 'NO TAG', fill: 0 });
+    expect(tagReadout(2, false).label).toBe('TAG 0.1s');
+    expect(tagReadout(121, false).label).toBe('TAG 2.5s');
   });
 
   it('calls TAG! for a tag and the name for a KO entrance; live lines per side and kind', () => {

@@ -29,6 +29,7 @@ export function installTabWrap(getRoot: () => HTMLElement | null, selector?: str
     const inside = active instanceof HTMLElement && root.contains(active);
     if (!inside && active !== null && active !== document.body) return;
     const at = inside ? stops.indexOf(active) : -1;
+    if (inside && at === -1) return; // a focused non-stop (a heading with tabindex=-1): the browser moves on from it
     const last = stops.length - 1;
     const target = e.shiftKey ? (at <= 0 ? stops[last] : null) : at === -1 || at === last ? stops[0] : null;
     if (!target) return;
