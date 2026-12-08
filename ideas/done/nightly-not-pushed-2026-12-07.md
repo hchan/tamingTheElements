@@ -1,3 +1,10 @@
+---
+status: done
+added: 2026-12-07
+sim: no
+size: S
+---
+
 # nightly:diagnose flags NOT PUSHED when there is nothing to push
 
 On 2026-12-07 `pnpm nightly:diagnose` reported the night NOT PUSHED although `git rev-list --count origin/main..main` was 0 (main and origin/main both at c7e7fa5). The only blockers were "precheck: claude-check failed ... not authenticated in the nightly env" and "nightly not-run: precheck failed".
