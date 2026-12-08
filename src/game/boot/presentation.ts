@@ -13,7 +13,7 @@ function button(id: string, label: string, text: string): HTMLButtonElement {
 }
 
 /** True when the key event comes from a field the player types into (input, textarea, select, contenteditable). */
-export function isTypingTarget(t: EventTarget | null): boolean {
+function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;
   if (!el || typeof el.tagName !== 'string') return false;
   const ce = el.getAttribute('contenteditable');

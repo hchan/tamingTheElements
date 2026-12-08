@@ -102,7 +102,7 @@ export function elementGlyph(element: string, size = 48): SVGElement {
 const REGION_WORD: Readonly<Record<RegionStatus, string>> = { cleared: 'Cleared', current: 'Next', locked: 'Locked', partial: 'In progress' };
 
 /** Visible text of a region tile: the status is a word, never colour alone. */
-export const regionText = (r: MapRegion): string =>
+const regionText = (r: MapRegion): string =>
   `${word(r.element)}${r.boss ? ' (Boss)' : ''}: ${String(r.cleared)} of ${String(r.stages.length)} cleared, ${REGION_WORD[r.status]}`;
 
 /** Element regions in visit order plus a one-line path to the boss. The current region is a tab stop (no aria-current: the pin list owns it). */
