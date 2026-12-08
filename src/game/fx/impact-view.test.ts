@@ -13,7 +13,7 @@ describe('impactFrameAt', () => {
     expect(impactFrameAt(-1, 12)).toBe(-1);
   });
   it('has an impact sheet for every element', () => {
-    for (const e of ['Fire', 'Air', 'Earth', 'Water', 'Void']) expect(lookup(`impact${e}`)).toBeDefined();
+    for (const e of ['Fire', 'Air', 'Earth', 'Water', 'Void']) expect(lookup(`impact${e}`)?.entry.coords.length).toBeGreaterThan(0);
   });
 });
 
@@ -35,7 +35,7 @@ describe('looping projectile strips', () => {
     expect(loopFrameAt(500, 0)).toBe(0);
   });
   it('has a loop strip for the looping sprites', () => {
-    for (const k of ['fireball', 'hurlRock', 'icicles', 'chaosOrb', 'windCone']) expect(lookup(`${k}Loop`)).toBeDefined();
+    for (const k of ['fireball', 'hurlRock', 'icicles', 'chaosOrb', 'windCone']) expect(lookup(`${k}Loop`)?.entry.coords.length).toBeGreaterThan(0);
   });
 });
 

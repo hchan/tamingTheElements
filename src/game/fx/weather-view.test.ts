@@ -252,8 +252,8 @@ describe('weather view: objects, badge, tint and particles', () => {
     m.frame();
     const call = m.hud.made.find((o) => o.text === 'Gale!');
     const box = ((reg.get('tte.chipRects') as { x: number; y: number; w: number; h: number }[][])[2] ?? []).find((b) => b.w > 0 && b.x > 640);
-    expect(call).toBeDefined();
-    expect(box).toBeDefined();
+    expect(call?.text).toBe('Gale!');
+    expect(box?.w).toBeGreaterThan(0);
     expect(call?.pos[0]).toBeCloseTo((box?.x ?? 0) + (box?.w ?? 0) / 2, 0);
     expect(call?.pos[1]).toBeGreaterThan((box?.y ?? 0) + (box?.h ?? 0));
     expect(call?.pos[1]).toBeLessThan((box?.y ?? 0) + (box?.h ?? 0) + 60);
