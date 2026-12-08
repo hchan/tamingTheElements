@@ -4,11 +4,11 @@ import { ATLAS_KEY } from './idle-aura-atlas';
 import { CELL } from './idle-aura-paint';
 import { ELEMENT_COLORS } from './element-colors';
 import { mute } from './grim-fx';
+import { BLEND_ADD } from './blend';
 
 /** Drawing half of idle-aura-view.ts: tuning tables and the three per-frame draw passes (lines, halos, parts). Presentation only. */
 export const IDLE_BACK_DEPTH = -0.27;
 export const IDLE_FRONT_DEPTH = 0.4;
-const ADD = 1; // Phaser.BlendModes.ADD
 export const MAX_HALOS = 4;
 const KIND_FRONT = [true, true, false, false, false]; // arc in front; crack, sheen, sonar behind
 /** The pure parts are sized for a faint accent; at the real 160 px hero they need a lift to read (size x2.8, alpha x3.2). */
@@ -96,14 +96,14 @@ export function drawHalos(st: AuraDrawState): void {
       shades[i]?.setVisible(false);
       continue;
     }
-    im ??= halos[i] = arena.add.image(0, 0, ATLAS_KEY, 'halo').setBlendMode(ADD).setDepth(IDLE_BACK_DEPTH - 0.01);
+    im ??= halos[i] = arena.add.image(0, 0, ATLAS_KEY, 'halo').setBlendMode(BLEND_ADD).setDepth(IDLE_BACK_DEPTH - 0.01);
     // A dark pool under the light, so the glow reads on warm and bright floors too (light on light vanishes).
     const sh = (shades[i] ??= arena.add.image(0, 0, ATLAS_KEY, 'halo').setTint(0x000000).setDepth(IDLE_BACK_DEPTH - 0.02));
     const o = i * 5;
     sh.setVisible(true).setPosition(haloData[o] ?? 0, (haloData[o + 1] ?? 0) + 4).setScale((haloData[o + 2] ?? 0) * 1.1 / CELL, (haloData[o + 3] ?? 0) * 1.1 / CELL)
       .setAlpha(Math.min(0.6, (haloData[o + 4] ?? 0) * 0.55));
     im.setVisible(true).setPosition(haloData[o] ?? 0, haloData[o + 1] ?? 0).setScale((haloData[o + 2] ?? 0) / CELL, (haloData[o + 3] ?? 0) / CELL)
-      .setAlpha(haloData[o + 4] ?? 0).setTint(st.haloColor[i] ?? 0xffffff).setBlendMode(st.haloAdd[i] ? ADD : 0);
+      .setAlpha(haloData[o + 4] ?? 0).setTint(st.haloColor[i] ?? 0xffffff).setBlendMode(st.haloAdd[i] ? BLEND_ADD : 0);
     if (!st.haloAdd[i]) sh.setVisible(false);
   }
 }
@@ -129,7 +129,7 @@ export function drawParts(st: AuraDrawState): void {
       const lift = PART_LIFT[p.frame] ?? NO_LIFT;
       const sc = (p.size * SIZE_BOOST * lift.size) / CELL;
       im.setVisible(true).setPosition(p.x, p.y).setScale(sc, sc * (FLAT[p.frame] ?? 1)).setRotation(p.rot).setAlpha(Math.min(1, p.alpha * ALPHA_BOOST * lift.alpha)).setTint(p.color)
-        .setBlendMode(wantAdd ? ADD : 0).setDepth(wantFront ? IDLE_FRONT_DEPTH : IDLE_BACK_DEPTH);
+        .setBlendMode(wantAdd ? BLEND_ADD : 0).setDepth(wantFront ? IDLE_FRONT_DEPTH : IDLE_BACK_DEPTH);
       used++;
       if (wantFront) front++;
       else back++;
