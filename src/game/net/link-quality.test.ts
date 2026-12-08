@@ -52,5 +52,6 @@ describe('link quality words', () => {
     expect(medianRtt([])).toBeUndefined();
     expect(medianRtt([26, 300, 24, 27, 25])).toBe(26);
     expect(linkLine(medianRtt([26, 900, 24]))).toBe('Link: good, 26 ms');
+    expect(medianRtt([40, 400])).toBe(40);
   });
 });
