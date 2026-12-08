@@ -19,3 +19,4 @@ Progress 2026-12-02: shipped pure burst geometry src/game/fx/gem-burst.ts (+ tes
 ## Remaining (swept 2026-12-08)
 
 Done on main: `src/game/hud/gem-buff-model.ts`, `src/game/fx/gem-shapes.ts`, `src/game/fx/gem-burst.ts` (all pure, tested, not mounted). Not on main: painter/mount in the Arena, Giant ring, audio cue, screenshot e2e, and wiring to the real `GemTaken` event and view fields (needs G1).
+Progress 2026-12-08: the Giant ring geometry `src/game/fx/gem-giant-ring.ts` (+ test) is on main but not mounted (gem-giant-ring-geometry). Still open: painter/mount, audio, screenshot e2e.
