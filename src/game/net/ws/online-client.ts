@@ -74,6 +74,10 @@ export class OnlineClient {
     const left = this.http.restingLeftSec();
     if (left > 0) return fail({ kind: 'resting', retryAfterSec: left });
     const r = await this.dial(0);
+    if (this.over()) { // close() ran while dialling: the socket that got WELCOME must not outlive it.
+      if (r.ok) r.value.ws.close();
+      return fail(NET);
+    }
     if (!r.ok) return r;
     this.sessionId = r.value.sessionId;
     this.schedulePing();
