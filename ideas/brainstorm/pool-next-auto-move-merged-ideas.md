@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # pool:check --next: act on "merged but idea not moved to done"

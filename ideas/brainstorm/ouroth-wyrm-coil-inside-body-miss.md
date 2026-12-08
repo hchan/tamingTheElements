@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Ouroth Wyrm Coil misses a foe fully inside the caster's body

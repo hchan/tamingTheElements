@@ -2,6 +2,7 @@
 status: idea
 size: M
 sim: yes
+priority: medium
 ---
 # Stun retune, remaining levers: Snag streak target 96
 

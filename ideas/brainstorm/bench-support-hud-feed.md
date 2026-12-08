@@ -2,6 +2,7 @@
 status: idea
 blocked-by: backline-support-abilities
 added: 2026-11-29
+priority: medium
 ---
 
 # Bench support HUD: feed `HudPortraits.benchMarkers` and draw the numbers

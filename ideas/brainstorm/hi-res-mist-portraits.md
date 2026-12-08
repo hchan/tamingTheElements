@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-15
 sim: no (tools/assets/portrait-rig/map-strips.py) | size: small | blocked-by: none
+priority: medium
 ---
 
 # Hi-res mist portraits

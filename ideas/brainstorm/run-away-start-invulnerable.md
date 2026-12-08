@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-27
+priority: medium
 ---
 
 # Run Away: short invulnerable start

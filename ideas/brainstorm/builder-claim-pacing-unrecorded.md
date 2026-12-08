@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # Builder claims lost to pacing exit 19 with --no-wait

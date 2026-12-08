@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-18
+priority: medium
 ---
 
 # roster24: GPU queue (Glimmaw ControlNet + painted candidates) and contact-sheet plan

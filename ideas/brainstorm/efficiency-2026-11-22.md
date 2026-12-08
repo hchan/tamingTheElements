@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Efficiency review 2026-11-22 (dev loop, dry run)

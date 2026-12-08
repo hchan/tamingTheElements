@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Support slice E: bench portrait support markers (view, no sim)

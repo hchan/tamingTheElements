@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-23
+priority: medium
 ---
 
 # Dev-loop efficiency, 2026-11-23 (planner dry run; nothing built)

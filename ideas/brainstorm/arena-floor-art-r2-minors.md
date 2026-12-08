@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # Arena floor art round 2 minors (air Echo rim, gale telegraph, super-air shot, gale border screenshot)

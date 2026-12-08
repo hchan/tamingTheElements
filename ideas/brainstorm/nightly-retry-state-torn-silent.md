@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-02
 sim: no
 size: S
+priority: medium
 ---
 
 # nightly precheck retry: corrupt retry-state file silently resets the retry cap

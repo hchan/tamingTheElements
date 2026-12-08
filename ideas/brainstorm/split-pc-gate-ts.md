@@ -4,6 +4,7 @@ added: 2026-12-08
 sim: no
 size: M
 blocked-by: gate/pool freeze lift (tools/ci/pc-gate.ts is live gate machinery)
+priority: medium
 ---
 
 # Split tools/ci/pc-gate.ts (754 lines)

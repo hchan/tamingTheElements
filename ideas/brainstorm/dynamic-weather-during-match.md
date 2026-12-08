@@ -2,6 +2,7 @@
 status: idea
 added: 2026-11-16
 sim: phase 1 no (render-only), phase 2 yes (gameplay effects) | size: medium (phase 1), large (phase 2) | blocked-by: none for phase 1
+priority: medium
 ---
 
 # Dynamic weather that changes during a match

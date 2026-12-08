@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-12-02
+priority: medium
 ---
 # Wire red detail into gate-result.json
 
