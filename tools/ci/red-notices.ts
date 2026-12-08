@@ -72,7 +72,7 @@ export function briefText(n: RedNotice): string {
 /** Write ideas/brainstorm/red-<id>-<sha>.md for a notice; returns the path. Frontmatter starts with `---`, status: idea. */
 export function writeIdea(n: RedNotice, brainstormDir: string, today: Date = new Date()): string {
   const file = join(brainstormDir, `red-${n.id}-${n.sha}.md`);
-  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
+  const body = `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red ${n.id}: PC gate failures at ${n.sha}\n\n${briefText(n)}`;
   mkdirSync(brainstormDir, { recursive: true });
   writeFileSync(file, body);
   return file;
@@ -94,7 +94,7 @@ export function writeRunBrief(r: PcRun, brainstormDir: string, today: Date = new
   const file = join(brainstormDir, `${slug}.md`);
   if (existsSync(file)) return null;
   mkdirSync(brainstormDir, { recursive: true });
-  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
+  writeFileSync(file, `---\nstatus: idea\nsize: S\nadded: ${localDate(today)}\npriority: high\n---\n# Red run ${redact(r.runId)}: failures at ${r.sha.slice(0, 7)}\n\n${runBriefText(r)}`);
   return slug;
 }
 
