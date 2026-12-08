@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { arcadePickView } from './arcade-versus';
 import { RACES, change, key, mount, sel } from './arcade-versus-kit';
+import { VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import type { CharacterId } from '@core/index';
 
 afterEach(() => {
@@ -70,7 +71,7 @@ describe('arcadePickView (DOM)', () => {
   it('a picked hero carries a P1 chip with its slot number, as text', () => {
     mount();
     const flags = (i: number): HTMLElement | null =>
-      tiles()[i]?.querySelector('.vsFlags') ?? null;
+      tiles()[i]?.querySelector(`.${VS_FLAGS_CLASS}`) ?? null;
     expect(flags(0)?.hidden).toBe(true);
     tiles()[2]?.click();
     expect(flags(2)?.hidden).toBe(false);
@@ -81,8 +82,8 @@ describe('arcadePickView (DOM)', () => {
     mount();
     const tile = tiles()[2];
     tile?.click();
-    expect(tile?.querySelector('.vsFlags')?.textContent).toContain('You 1');
-    expect(tile?.querySelector('.vsCursors')?.textContent).toBe('');
+    expect(tile?.querySelector(`.${VS_FLAGS_CLASS}`)?.textContent).toContain('You 1');
+    expect(tile?.querySelector(`.${VS_CURSORS_CLASS}`)?.textContent).toBe('');
   });
 
   it('WASD moves keyboard focus to the cursor tile and announces hero and element; focusing a tile sets the cursor', () => {
@@ -154,7 +155,7 @@ describe('arcadePickView (DOM)', () => {
     expect(stage.children[3]?.classList.contains('teamStack')).toBe(true);
     expect(stage.querySelector('.vsSide1')?.getAttribute('aria-label')).toContain('Your heroes');
     expect(stage.querySelector('.vsSide2')?.getAttribute('aria-label')).toContain('Computer heroes');
-    expect(stage.querySelector('.vsCursor1 .vsCursors')?.textContent).toBe('You');
+    expect(stage.querySelector(`.vsCursor1 .${VS_CURSORS_CLASS}`)?.textContent).toBe('You');
   });
 
   it('local mode: both players pick at once with their own keys, ready up and fight', () => {
