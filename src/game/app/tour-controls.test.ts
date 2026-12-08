@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_BINDINGS, rebind } from '../platform/input/bindings';
 import { tourKeysDesktop } from './tour-controls';
-import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from './forbidden-words-testkit';
+import { FORBIDDEN_WORDS_SUBSTRING_RE as BANNED } from '@ui/forbidden-words-testkit';
 
 const caps = (rows: ReturnType<typeof tourKeysDesktop>): string[] => rows.flat().flatMap((c) => c.keys);
 const actions = (rows: ReturnType<typeof tourKeysDesktop>): string[] => rows.flat().map((c) => c.action);

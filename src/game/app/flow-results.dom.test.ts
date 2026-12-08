@@ -5,7 +5,7 @@ import type { UiFlags } from '../platform/flags';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
-import { FORBIDDEN_WORDS_RE } from './forbidden-words-testkit';
+import { FORBIDDEN_WORDS_RE } from '@ui/forbidden-words-testkit';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
