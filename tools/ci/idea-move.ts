@@ -6,6 +6,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, posix } from 'node:path';
+import { localDate } from './local-date';
 
 const walkMd = (dir: string): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkMd(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : []));
@@ -39,13 +40,14 @@ function rewriteLinks(text: string, oldPath: string, newPath: string, moved: (p:
   }).join('\n');
 }
 
-/** Set `status:` in the front matter; add a minimal block (status, added, sim, size) when there is none, so ideas-queue.test.ts passes. */
-export function withStatus(text: string, status: string, today = new Date().toISOString().slice(0, 10)): string {
+/** Set `status:` in the front matter; add a minimal block (status, added, sim, size, priority) when there is none, so ideas-queue.test.ts passes. */
+export function withStatus(text: string, status: string, today = localDate()): string {
   const fm = /^---\r?\n([\s\S]*?)\r?\n---/.exec(text);
-  if (!fm) return `---\nstatus: ${status}\nadded: ${today}\nsim: no\nsize: S\n---\n\n${text}`;
+  if (!fm) return `---\nstatus: ${status}\nadded: ${today}\nsim: no\nsize: S\npriority: low\n---\n\n${text}`;
   const body = fm[1] ?? '';
   const nb = /^status:.*$/m.test(body) ? body.replace(/^status:.*$/m, `status: ${status}`) : `status: ${status}\n${body}`;
-  return text.replace(body, () => nb);
+  const start = fm[0].indexOf('\n') + 1;
+  return text.slice(0, start) + nb + text.slice(start + body.length);
 }
 
 /** Pure plan: `files` is every ideas md keyed `folder/name.md`. Returns the new file map (moved file under its new key). */
