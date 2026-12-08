@@ -28,6 +28,12 @@ describe('claude env file', () => {
     readClaudeEnvFile({ HOME: '/h' }, (p) => ((seen = p), ''));
     expect(seen).toBe('/h/.config/tte/claude-env');
   });
+  it('takes AZURE_CONFIG_DIR (the az login location for Foundry) from the file, but no other Azure key', () => {
+    const e = claudeEnv({ HOME: '/h' }, reader('AZURE_CONFIG_DIR=/h/.az\nAZURE_CLIENT_SECRET=nope\nCLAUDE_CODE_USE_FOUNDRY=1\n'));
+    expect(e['AZURE_CONFIG_DIR']).toBe('/h/.az');
+    expect(e['CLAUDE_CODE_USE_FOUNDRY']).toBe('1');
+    expect(e).not.toHaveProperty('AZURE_CLIENT_SECRET');
+  });
   it('keeps CLAUDE_CODE_USE_* from the process env', () => {
     expect(claudeEnv({ CLAUDE_CODE_USE_BEDROCK: '1' }, reader(''))['CLAUDE_CODE_USE_BEDROCK']).toBe('1');
   });

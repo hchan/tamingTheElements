@@ -6,10 +6,12 @@ import { enhanceStage } from './tour-select';
 import { tourCardView } from './tour';
 import type { CharacterId } from '@core/index';
 
-(window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
+import { allowDisabledFileLoads, flushMicrotasks, stubIndexFetch } from './splash-backdrop-testkit';
+
+allowDisabledFileLoads();
 
 const index = { team: { earth: 'img/splash/team-earth.webp' } };
-const flush = async (): Promise<void> => { for (let i = 0; i < 6; i++) await Promise.resolve(); };
+const flush = (): Promise<void> => flushMicrotasks(6);
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -18,7 +20,7 @@ afterEach(() => {
 });
 
 const stubIndex = (): void => {
-  vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, json: () => Promise.resolve(index) }));
+  stubIndexFetch(index);
 };
 
 describe('select-screen backdrops', () => {

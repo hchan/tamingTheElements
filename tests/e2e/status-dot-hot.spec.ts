@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { START, collectErrors } from './parity/helpers';
 import { waitForArena } from './support/wait';
 
-// Over-time and hidden status overlays (ideas/in-progress/cc-animations-dot-hot-overlays.md): burning, venom, mending, wound, thorns,
+// Over-time and hidden status overlays (ideas/done/cc-animations-dot-hot-overlays.md): burning, venom, mending, wound, thorns,
 // and the stronger guard shell get a burst and a loop. SHOT_DIR=<dir> saves screenshots.
 
 interface FxProbe {

@@ -1,8 +1,8 @@
 /** Expire old refs/salvage/* refs (made by worktree-prune). Only that namespace is ever listed or deleted. */
 import { execFileSync } from 'node:child_process';
+import { DAY_MS } from '../ci/time-units';
 
 export const DEFAULT_SALVAGE_DAYS = 14;
-const DAY_MS = 86_400_000;
 
 export interface SalvageRef { ref: string; commitMs: number; subject: string }
 

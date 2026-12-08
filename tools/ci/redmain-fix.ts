@@ -6,7 +6,7 @@
  * Exit: 0 ok/nothing, 6 locked, 10 needs-human, 11 stopped/not-run, 2 usage. Pure parts: redmain-fix-logic.ts.
  */
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { loadKnownRed } from './known-red';
 import { lockRootFor } from './merge-queue-pure';
@@ -28,6 +28,7 @@ import {
 import { bisect, readRedmainStatus, suspectsSince, writeRedmainStatus, type Git } from './redmain-fix-parts';
 import { osLocalMinutes } from './os-local-clock';
 import { localDate } from './local-date';
+import { repoRoot } from '../repo-root';
 import { acquireRedmain, decide, isKnownFailure, MAX_ROUNDS, redmainEnabled, revertArgvs, revertSubject, type Culprit } from './redmain-state';
 
 export { readRedmainStatus, writeRedmainStatus };
@@ -291,7 +292,7 @@ function land(d: RedmainDeps, c: RoundCtx, x: { names: string[]; branch: string;
 }
 
 export function realDeps(): RedmainDeps {
-  const repo = resolve(import.meta.dirname, '../..');
+  const repo = repoRoot;
   const common = spawnSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: repo, encoding: 'utf8' }).stdout.trim();
   const helper = join(repo, 'tools/ci/group-run.ts');
   const run: RedmainDeps['run'] = (cmd, args, cwd, env, timeoutMs) => {

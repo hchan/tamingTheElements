@@ -1,14 +1,14 @@
 /**
  * Ladder rating (Elo) for Online play. Pure: no clock, no storage, no network.
  * The caller passes the date; nothing here reads the time. See
- * ideas/brainstorm/wow-arena-ladder-seasons.md.
+ * ideas/done/wow-arena-ladder-seasons.md.
  */
 
 export const RATING_START = 1500;
-const RATING_K = 32;
+export const RATING_K = 32;
 export const RATING_FLOOR = 0;
 /** A new season pulls a rating this fraction (percent) of the way back to the start. */
-const SEASON_RESET_PERCENT = 50;
+export const SEASON_RESET_PERCENT = 50;
 
 export type MatchResult = 'win' | 'loss' | 'draw';
 

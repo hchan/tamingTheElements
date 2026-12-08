@@ -14,6 +14,7 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { Readable } from 'node:stream';
+import { sleep } from '../sleep';
 import { JOB_ID_RE } from './pc-job';
 import { launchWithRetry, type Ran } from './ssh-retry';
 
@@ -253,7 +254,6 @@ export function exitCodeOf(s: JobStatus): number {
   return s.rc;
 }
 
-const sleep = (ms: number): Promise<void> => new Promise((res) => setTimeout(res, ms));
 
 /** Stream the job's log to `out` (default stdout), reconnecting from the byte offset after ssh drops; resolves with the final status. */
 export async function follow(r: Remote, id: string, out: Sink = process.stdout, opts: FollowOpts = {}): Promise<JobStatus> {

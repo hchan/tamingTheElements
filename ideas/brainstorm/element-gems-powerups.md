@@ -36,3 +36,7 @@ Design settled 2026-11-27 (G0): see [element-gems-design](../done/element-gems-d
 Sim change (Arcade only, SIM_VERSION bump, goldens and baselines re-recorded with a stated reason), so it queues behind other sim work: one sim-changing agent at a time. Pairs with [stage-selection-hazards](../done/stage-selection-hazards.md) and the per-element stage arenas. Presentation lives in `src/game/fx/` (a new gem view).
 
 Status: design only; implementation G1-G5 not started (triaged 2026-11-27)
+
+## Remaining (swept 2026-12-08)
+
+On main: `src/game/app/gem-powerups.ts` (data, `GEMS_ON = false`), `src/game/hud/gem-buff-model.ts`, `src/game/fx/gem-shapes.ts`, `src/game/fx/gem-burst.ts`. Not on main: all sim work (G1 to G3: state, placement, pickup, effects), view mount and audio (G4 rest), AI, Guide text and enabling `GEMS_ON` (G5). See element-gems-g1 to g5.

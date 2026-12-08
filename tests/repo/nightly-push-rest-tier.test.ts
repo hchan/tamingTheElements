@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { pushRoute } from '../../tools/ci/nightly-push';
 import { nightVerdict, secondChancePick, type HistoryGit } from '../../tools/ci/nightly-push-history';
 import type { NightlyStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
 // Detection only (idea nightly-tier-ledger-and-push-check, item 2): nightVerdict and pushRoute read `state` alone, so a rest-tier
 // pass is pushable today. The `it.fails` cases pin that gap; the fixer who makes nightly-push tier-aware turns each into a plain `it`.
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const TONIGHT = 'b'.repeat(40);
 
 const status = (tier: 'rest' | 'important', sha = SHA): NightlyStatus => ({

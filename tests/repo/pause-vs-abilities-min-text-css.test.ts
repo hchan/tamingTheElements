@@ -1,9 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const root = resolve(import.meta.dirname, '../..');
-const read = (f: string): string => readFileSync(resolve(root, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+import { readCssNoComments as read } from './css-source';
 
 describe('pause button and Versus ability line keep at least 14 px text', () => {
   it('.pauseButton is 14 px or more', () => {

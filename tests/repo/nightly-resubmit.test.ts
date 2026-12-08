@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { decideResubmit, isJobLost, type ResubmitInput } from '../../tools/ci/nightly-resubmit';
 import { notRunStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const lost = notRunStatus(SHA, new Date(2026, 11, 1, 1, 0).toISOString(), new Date(2026, 11, 1, 3, 20).toISOString(), 93, 'PC job lost');
 const base = (o: Partial<ResubmitInput> = {}): ResubmitInput => ({ status: lost, probeUp: true, priorResubmits: 0, now: new Date(2026, 11, 1, 3, 30), ...o });
 

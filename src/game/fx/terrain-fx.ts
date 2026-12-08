@@ -1,5 +1,7 @@
-import { SimEventKind, type SimEvent } from '@core/index';
+import { TICK_MS, SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { progress } from './defence-fx';
+import { STAGE_ELEMENTS } from './element-colors';
 
 /**
  * Pure rules of the Arcade terrain view (FUN-DESIGN 2.15 and section 3, WP-arcade-terrain-view): what each terrain event
@@ -10,12 +12,11 @@ import type { Announcement } from '../a11y/announcer';
  * fades and the spark's growth).
  */
 
-/** View tick length in ms (50 Hz); effect lengths below are in view ticks, so they hold while the sim is paused. */
-export const TICK_MS = 20;
+export { TICK_MS };
 
 /** The stage's element: also the backdrop texture suffix (`bg:fire`). */
-export const STAGE_ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
-export const STAGE_NAMES = ['fire', 'water', 'earth', 'air'] as const;
+export { STAGE_ELEMENTS };
+export const STAGE_NAMES = STAGE_ELEMENTS;
 /** The Void boss arena's backdrop tint (BACKDROP_TINT.void, darker): the swirl reads deep violet instead of the pale grey art. */
 export const VOID_BACKDROP_TINT = 0x5a4a78;
 /** The word on a patch (with the pattern, so the cue is never colour alone). */
@@ -24,8 +25,6 @@ export const PATCH_WORDS = ['FIRE x2', 'WATER +HP', 'ROCK', 'AIR x2'] as const;
 export const BUFF_WORDS = ['FIRE x2', 'HEAL', 'ROCK PASS', 'AIR x2'] as const;
 /** Patch colour per stage: fire orange, water blue, earth tan, air pale cyan. */
 export const PATCH_COLORS = [0xff7a1a, 0x3aa0ff, 0xc89650, 0xc8f0ff] as const;
-/** A darker colour of the same family for pattern strokes. */
-export const PATCH_DARK = [0x8f2a00, 0x0b3f7a, 0x4a3016, 0x4a7f95] as const;
 
 /** The telegraph of a stage swap and the fade-in of the new layout, in view ticks (the sim's TERRAIN_TELEGRAPH_TICKS). */
 export const SWAP_TICKS = 30;
@@ -134,10 +133,7 @@ export class TerrainFx {
   }
 }
 
-/** 0..1 progress of an effect started at view time `from` (ticks, fractional) lasting `ticks`, at time `t`. */
-export function progress(t: number, from: number, ticks: number): number {
-  return Math.min(1, Math.max(0, (t - from) / ticks));
-}
+export { progress };
 
 /**
  * Patch alpha: 1 normally; while a swap is pending (`swapLeft` game ticks to go) it fades towards SWAP_FLOOR; a new

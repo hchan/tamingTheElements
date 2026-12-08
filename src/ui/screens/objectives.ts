@@ -4,7 +4,7 @@ import { codeLabel, getBindings } from '../../game/platform/input/bindings';
 import { browserStorage, createLocalSaveStore } from '../../game/platform/storage/local-save-store';
 import { createMemoryStorage } from '../../game/platform/storage/save-store';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el, navigateHash } from '../dom';
+import { backLink, el, navigateHash } from '../dom';
 import type { Screen } from './screen';
 import { titleForChapter } from './titles';
 
@@ -35,9 +35,9 @@ export interface AbilityNotice {
 }
 
 /**
- * Legacy TODO "show the Capture icon as a new ability on chapter 2 objectives". Capture is granted from chapter 2
- * (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
- * `keyLabel` is the live binding of the Capture slot (default C).
+ * The Snag ability notice shown on the objectives screen, with the Snag icon (sprite 'capture'). Snag is granted from
+ * chapter 2 (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
+ * `keyLabel` is the live binding of the Snag slot (default C). Returns null before chapter 2.
  */
 export function captureNotice(chapter: number, keyLabel: string): AbilityNotice | null {
   if (chapter < 2) return null;
@@ -71,9 +71,11 @@ function browserDeps(): ObjectivesDeps {
   };
 }
 
+export const CAPTURE_NOTICE_ID = 'captureNotice';
+
 function noticeBox(n: AbilityNotice): HTMLElement {
   const box = el('div', 'abilityNotice');
-  box.id = 'captureNotice';
+  box.id = CAPTURE_NOTICE_ID;
   box.setAttribute('role', 'status');
   const icon = el('img', 'abilityNoticeIcon');
   icon.src = new URL(`assets/img/${n.sprite}.png`, document.baseURI).href;
@@ -116,6 +118,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
         if (notice) page.append(noticeBox(notice));
         if (view.canAdvance && save !== null) {
           const btn = el('button', 'clickable', view.advanceLabel);
+          btn.type = 'button';
           btn.addEventListener('click', () => {
             btn.disabled = true;
             const next = advancedSave(save);
@@ -134,9 +137,7 @@ export function objectivesScreen(deps?: ObjectivesDeps): Screen {
           go.setAttribute('href', '#garrison');
           page.append(go);
         }
-        const back = el('a', 'menuLink', 'Back');
-        back.setAttribute('href', '#main');
-        page.append(back);
+        page.append(backLink());
       };
       void d.store.load().then((r) => {
         if (node !== page) return;

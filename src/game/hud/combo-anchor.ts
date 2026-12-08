@@ -1,5 +1,6 @@
 import { COMBO_POP_SCALE, NUMBER_FAN, NUMBER_MARGIN, NUMBER_RISE_PX, NUMBER_TOP, clampNumber, type HudRect } from './arcade-hud';
 import { arcadeHeroScale, visualBox, type Box } from '../views/hero-scale';
+import { lerp } from '../views/character-view-parts';
 import { drop, easeToward, lift, overlap, overlapsAny, slide } from './avoid-rects';
 
 export { drop, lift, overlap, overlapsAny, slide };
@@ -44,8 +45,6 @@ interface VictimAnchor {
   headY: number;
   laneX: number;
 }
-
-const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
 
 /**
  * The victim's drawn head in WORLD px: `headX`/`headY` are the top centre of the visual box (the same box `character-view` draws),

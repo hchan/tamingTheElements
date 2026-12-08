@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_UI_FLAGS } from '../platform/flags';
 import type { ArenaLaunch } from '../scenes/launch';
+import { JOIN_IN_ID } from './join-in-screen';
 import type { ArcadeLaunchOptions, ArcadeResult } from './arcade-setup';
 
 const h = vi.hoisted(() => ({
@@ -43,11 +44,11 @@ vi.mock('./download', () => ({
 }));
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
-import { arcadeVersusScreen, keysHint, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
-
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0));
-};
+import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
+import { ARCADE_KEYS_HINT_ID, keysHint } from './arcade-keys-hint';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
+import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
+import { flush } from './flow-kit';
 
 let host: HTMLElement;
 let navigate: ReturnType<typeof vi.fn<(route: string) => void>>;
@@ -126,16 +127,16 @@ describe('arcade versus screen', () => {
     expect(h.launches[0]?.seed).toBe(1234);
     expect(h.created).toHaveLength(1);
     expect(host.querySelector('#battle #game')).not.toBeNull();
-    expect(host.querySelector('#arcadeKeysHint')).toBeNull();
+    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)).toBeNull();
     expect(lastOpts().cheats).toBe(false);
     expect(lastOpts().record).toBe(false);
-    expect(lastOpts().replays).toBeDefined();
+    expect(lastOpts().replays.add).toBeTypeOf('function');
     expect(() => lastOpts().onView?.({} as never)).not.toThrow();
     lastOpts().onResult(result({ rounds: [2, 1] }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Victory!');
     expect(host.textContent).toContain('AI Hard');
     expect(host.textContent).toContain('Rounds 2-1');
-    expect(host.querySelector('#downloadReplay')).toBeNull();
+    expect(host.querySelector(`#${DOWNLOAD_REPLAY_ID}`)).toBeNull();
     await flush();
     expect(h.created[0]?.destroyed).toBe(true);
   });
@@ -179,14 +180,14 @@ describe('arcade versus screen', () => {
     // QA r120 N1: the team summary stays short so the buttons fit 720 px.
     expect(host.textContent).toContain('AI (');
     expect(host.textContent).not.toContain("The AI's team");
-    (host.querySelector('#downloadReplay') as HTMLElement).click();
+    (host.querySelector(`#${DOWNLOAD_REPLAY_ID}`) as HTMLElement).click();
     expect(h.downloads).toEqual([replay]);
-    expect(document.activeElement?.id).toBe('arcadeRematch');
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    expect(document.activeElement?.id).toBe(ARCADE_REMATCH_ID);
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches).toHaveLength(2);
     lastOpts().onResult(result({ outcome: 'win' }));
-    (host.querySelector('#arcadeChange') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_CHANGE_ID}`) as HTMLElement).click();
     expect(host.querySelector('#arcadePick')).not.toBeNull();
     expect(host.querySelector('#arcadeResults')).toBeNull();
   });
@@ -199,7 +200,7 @@ describe('arcade versus screen', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(navigate).toHaveBeenCalledWith('main');
     navigate.mockClear();
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(navigate).not.toHaveBeenCalled();
@@ -231,12 +232,25 @@ describe('arcade versus screen', () => {
       expect(p.style.visibility).toBe('hidden');
       vi.advanceTimersByTime(6000);
       expect(p.style.visibility).toBe('hidden'); // fallback is later than that
-      window.dispatchEvent(new Event('tte:fight-over'));
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
       expect(p.style.visibility).toBe('');
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(4999);
       expect(p.style.opacity).toBe('');
       vi.advanceTimersByTime(1);
+      expect(p.style.opacity).toBe('0');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('the key hint is revealed by FIGHT_OVER_EVENT and the listener is then removed', () => {
+    vi.useFakeTimers();
+    try {
+      const p = keysHint(5000);
+      window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
+      expect(p.style.visibility).toBe('');
+      vi.advanceTimersByTime(5000);
       expect(p.style.opacity).toBe('0');
     } finally {
       vi.useRealTimers();
@@ -259,11 +273,11 @@ describe('arcade versus screen', () => {
     setSel('arcadeMode', 'local');
     submit();
     await flush();
-    expect(host.querySelector('#arcadeKeysHint')).not.toBeNull();
+    expect(host.querySelector(`#${ARCADE_KEYS_HINT_ID}`)).not.toBeNull();
     lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
     expect(host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     lastOpts().onResult(
       result({ pick: { local: true, player: 'sindarosa', enemy: 'pax' } as never, outcome: 'win', heroes: [{ race: 'sindarosa', team: 0, pct: 10 }, { race: 'pax', team: 1, pct: 20 }] as never }),
@@ -280,16 +294,16 @@ describe('arcade versus screen', () => {
     await flush();
     const first = h.launches[0]?.pick as { level: string; partner?: string; partner2?: string };
     expect(first.level).toBe('hard');
-    expect(first.partner).toBeDefined();
-    expect(first.partner2).toBeDefined();
+    expect(first.partner).toEqual(expect.any(String));
+    expect(first.partner2).toEqual(expect.any(String));
     lastOpts().onResult(result());
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches[1]?.pick).toEqual(first);
     // The picker re-reads the remembered pick on "Change fighters" (happy-dom does not honour option.selected, so
     // the restored select values are covered by the e2e specs, not here).
     lastOpts().onResult(result());
-    (host.querySelector('#arcadeChange') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_CHANGE_ID}`) as HTMLElement).click();
     expect(host.querySelector('#arcadePick')).not.toBeNull();
   });
 
@@ -301,11 +315,11 @@ describe('arcade versus screen', () => {
     expect(host.textContent).toContain('Press to join in');
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'j' }));
     expect(host.textContent).toContain('Pick your hero');
-    (host.querySelector('#joinIn button') as HTMLElement).click();
+    (host.querySelector(`#${JOIN_IN_ID} button`) as HTMLElement).click();
     await flush();
     expect(h.launches).toHaveLength(2);
     expect(h.launches[1]?.pick).toMatchObject({ local: true });
-    expect(host.querySelector('#joinIn')).toBeNull();
+    expect(host.querySelector(`#${JOIN_IN_ID}`)).toBeNull();
   });
 
   it('a stale Phaser import is ignored after unmount', async () => {
@@ -336,7 +350,7 @@ describe('arcade versus screen', () => {
     arcadeVersusScreen(
       deps({
         now: () => {
-          // eslint-disable-next-line @typescript-eslint/only-throw-error
+          // eslint-disable-next-line @typescript-eslint/only-throw-error -- test rejects with a non-Error value on purpose
           throw 'plain';
         },
       }),

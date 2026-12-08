@@ -41,7 +41,7 @@ export function fakeGame(): FakeGame {
 export const clock = (): number => 1_700_000_000_000;
 export const WIN: MatchEnd = { winner: 0, activeSlot: 0, capturedIndices: [] };
 export const FAKE_REPLAY = { fake: true } as unknown as ReplayFile;
-export const memTesterStore = { getItem: () => null };
+const memTesterStore = { getItem: () => null };
 export const newSession = (): TesterSession => new TesterSession(undefined, memTesterStore);
 
 export function freshSave(): SaveV2 {

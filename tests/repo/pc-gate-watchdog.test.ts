@@ -1,10 +1,10 @@
-import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { main, tickMaxMs, TICK_MAX_MS, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-wd-')); });

@@ -6,6 +6,7 @@ import { ARCADE_RACES } from './arcade-pick';
 import { TOUR_KEY, loadRun } from './tour-store';
 import { serializeRun, startRun, type TourRun } from './tour-model';
 import { tourScreen, type TourDeps } from './tour';
+import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { setSavedPrefs } from '../platform/a11y/prefs';
 
 const [A, B, C] = ARCADE_RACES;
@@ -142,9 +143,9 @@ describe('resume', () => {
   it('a saved won run reopens the victory screen, not the picker (qa-r25)', () => {
     const host = mount({ ...mid, stage: 8, status: 'won' }).host;
     expect(host.querySelector('#tourPick')).toBeNull();
-    expect(host.querySelector('#tourEnding h1')?.textContent).toBe('The tour is complete!');
-    expect(host.querySelectorAll('#tourEnding .tourVictoryTeam li')).toHaveLength(3);
-    expect(host.querySelector('#tourAgain')).not.toBeNull();
+    expect(host.querySelector(`#${TOUR_ENDING_ID} h1`)?.textContent).toBe('The tour is complete!');
+    expect(host.querySelectorAll(`#${TOUR_ENDING_ID} .tourVictoryTeam li`)).toHaveLength(3);
+    expect(host.querySelector(`#${TOUR_AGAIN_ID}`)).not.toBeNull();
   });
 
   it('ignores a corrupt save', () => {
@@ -196,7 +197,7 @@ describe('defeat flow', () => {
     expect(saved(r)?.status).toBe('over');
     expect(r.host.querySelector('#tourOver')).not.toBeNull();
     expect(heading(r.host)).toBe('Game over');
-    $('tourAgain').click();
+    $(TOUR_AGAIN_ID).click();
     expect(r.storage.data.has(TOUR_KEY)).toBe(false);
     expect(r.host.querySelector('#tourPick')).not.toBeNull();
   });

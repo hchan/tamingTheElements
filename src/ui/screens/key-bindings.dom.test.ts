@@ -9,24 +9,11 @@ import {
   parseBindings,
   setBindings,
 } from '../../game/platform/input/bindings';
-import { SAVE_KEY as STORAGE_KEY, type SaveStore } from '../../game/platform/storage/save-store';
-import { keyBindingsScreen } from './key-bindings';
+import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
+import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
+import { RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
-
-function fakeStore(): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve({ ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-}
+import { fakeStore } from './settings-kit';
 
 let screen: Screen | undefined;
 let root: HTMLElement;
@@ -43,16 +30,6 @@ afterEach(() => {
   setBindings(DEFAULT_BINDINGS);
 });
 
-const press = (code: string, repeat = false): KeyboardEvent => {
-  const e = new KeyboardEvent('keydown', { code, repeat, cancelable: true, bubbles: true });
-  window.dispatchEvent(e);
-  return e;
-};
-const btn = (id: string): HTMLButtonElement => {
-  const b = document.getElementById(id);
-  if (!(b instanceof HTMLButtonElement)) throw new Error(`no button ${id}`);
-  return b;
-};
 const status = (): string => root.querySelector('[role="status"]')?.textContent ?? '';
 const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
@@ -204,7 +181,7 @@ describe('keyBindingsScreen (DOM)', () => {
     press('KeyG');
     btn('resetBindings').click();
     expect(getBindings()).toEqual(DEFAULT_BINDINGS);
-    expect(status()).toBe('Key bindings reset to defaults.');
+    expect(status()).toBe(RESET_STATUS);
   });
 
   it('the fighting-game preset binds J K L / U I O, is valid and survives a save round trip', () => {
