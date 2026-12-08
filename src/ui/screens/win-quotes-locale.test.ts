@@ -29,10 +29,10 @@ describe('win-quotes-locale', () => {
     for (const h of heroes) {
       for (const n of ['0', '1', '2']) {
         const id = ['win', String(h), n].join('.');
-        expect(ENGLISH_QUOTES[id], id).toBeTruthy();
+        expect(ENGLISH_QUOTES[id], id).toMatch(/\S/);
       }
     }
-    for (const n of ['0', '1', '2']) expect(ENGLISH_QUOTES['loss.' + n]).toBeTruthy();
+    for (const n of ['0', '1', '2']) expect(ENGLISH_QUOTES['loss.' + n]).toMatch(/\S/);
   });
 
   it('never shows banned player-facing words', () => {
