@@ -1,5 +1,7 @@
+import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { embers, glowPair, gradeRgba, hash01, mute, softFill, toPts } from './grim-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
 describe('grim fx helpers', () => {
   it('mute desaturates and darkens, keeping the colour channels ordered', () => {
@@ -35,17 +37,9 @@ describe('grim fx helpers', () => {
   });
 
   describe('toPts, glowPair, softFill', () => {
-    type Call = { op: string; args: unknown[] };
-    const fake = (): { g: never; calls: Call[] } => {
-      const calls: Call[] = [];
-      const g: Record<string, unknown> = {};
-      for (const op of ['fillStyle', 'fillPoints', 'setBlendMode']) {
-        g[op] = (...args: unknown[]): unknown => {
-          calls.push({ op, args });
-          return g;
-        };
-      }
-      return { g: g as never, calls };
+    const fake = (): { g: Phaser.GameObjects.Graphics; calls: GfxCall[] } => {
+      const { gfx, calls } = recordGfx();
+      return { g: gfx, calls };
     };
 
     it('toPts pairs numbers and drops a trailing odd value', () => {
@@ -58,15 +52,16 @@ describe('grim fx helpers', () => {
       const u = fake();
       const w = fake();
       const r = glowPair(u.g, w.g);
-      expect(r).toEqual({ under: u.g, glow: w.g });
-      expect(w.calls).toEqual([{ op: 'setBlendMode', args: [1] }]);
+      expect(r.under).toBe(u.g);
+      expect(r.glow).toBe(w.g);
+      expect(w.calls).toEqual([{ fn: 'setBlendMode', args: [1] }]);
       expect(u.calls).toEqual([]);
     });
     it('softFill stacks 4 closed layers, the last at 0.34 scale with alpha 0.07 x alpha', () => {
       const { g, calls } = fake();
       softFill(g, [0, 0, 10, 0, 10, 10, 0, 10], 0xabcdef, 0.5);
-      const styles = calls.filter((c) => c.op === 'fillStyle');
-      const fills = calls.filter((c) => c.op === 'fillPoints');
+      const styles = calls.filter((c) => c.fn === 'fillStyle');
+      const fills = calls.filter((c) => c.fn === 'fillPoints');
       expect(fills).toHaveLength(4);
       expect(styles).toHaveLength(4);
       for (const s of styles) {
