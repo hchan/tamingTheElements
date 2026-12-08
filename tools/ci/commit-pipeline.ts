@@ -8,9 +8,9 @@ import { LAST_GREEN_MAX_AGE_MS } from './nightly-target';
 import { newestGreen } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
+import { HOUR_MS } from './time-units';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface PipelineRow {
   sha: string;
@@ -115,12 +115,12 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
   // Only a full gate:commit counts as green; a cheap gate:fast pass is not (greenline-gate-fast-not-pc-green).
   const g = newestGreen(now, ledger.filter((r) => r.kind === 'gate'));
   const gMs = g ? t(g.finishedAt) : NaN;
-  const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / H) * 10) / 10 : NaN;
+  const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / HOUR_MS) * 10) / 10 : NaN;
   return {
     rows,
-    newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / H } : null,
+    newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / HOUR_MS } : null,
     originMain: (ctx.originMain ?? '').slice(0, 7),
-    originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / H) * 10) / 10 : null,
+    originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / HOUR_MS) * 10) / 10 : null,
     unreadable: pushes.filter((p) => p.unreadable === true).map((p) => p.source),
     newestPush: np ? `${np.source} ${np.finishedAt}: ${np.line}` : 'none',
   };
