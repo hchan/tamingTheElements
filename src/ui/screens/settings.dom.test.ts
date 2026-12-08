@@ -6,6 +6,7 @@ import {
   GARRISON_SORT_ORDER,
   newEmptyState,
 } from '@core/menu-index';
+import { VOLUME_KEY } from '../../game/platform/volume-setting';
 import { expectTabWraps } from '../tab-wrap-kit';
 import { fakeStore, flush, useSettingsHarness } from './settings-kit';
 
@@ -55,7 +56,7 @@ describe('settingsScreen (DOM)', () => {
   });
 
   it('has labelled music and sound effect volume sliders that save at once to local storage, not through the async save', async () => {
-    localStorage.setItem('tte.volumes', JSON.stringify({ music: 0.25, sfx: 1 }));
+    localStorage.setItem(VOLUME_KEY, JSON.stringify({ music: 0.25, sfx: 1 }));
     const store = fakeStore();
     await h.mountWith(store);
     const music = h.root.querySelector<HTMLInputElement>('input#volume-music');
@@ -68,7 +69,7 @@ describe('settingsScreen (DOM)', () => {
     if (!sfx) throw new Error('no slider');
     sfx.value = '40';
     sfx.dispatchEvent(new Event('change', { bubbles: true }));
-    expect(JSON.parse(localStorage.getItem('tte.volumes') ?? '{}')).toEqual({
+    expect(JSON.parse(localStorage.getItem(VOLUME_KEY) ?? '{}')).toEqual({
       music: 0.25,
       sfx: 0.4,
     });
@@ -76,7 +77,7 @@ describe('settingsScreen (DOM)', () => {
   });
 
   it('volume sliders announce their value in percent and keep it current as they move', async () => {
-    localStorage.setItem('tte.volumes', JSON.stringify({ music: 0.25, sfx: 1 }));
+    localStorage.setItem(VOLUME_KEY, JSON.stringify({ music: 0.25, sfx: 1 }));
     await h.mountWith(fakeStore());
     const music = h.root.querySelector<HTMLInputElement>('input#volume-music');
     const sfx = h.root.querySelector<HTMLInputElement>('input#volume-sfx');
