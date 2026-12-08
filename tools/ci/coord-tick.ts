@@ -21,6 +21,25 @@ export interface TickDeps {
   mergesSinceLastTick: () => MergeCount;
   /** Optional: worktree-agent-* branches for the nothing-to-merge / ready-to-merge lines. */
   agentBranches?: () => AgentBranch[] | AgentBranchError;
+  /** Optional: raw `pool:check --locks` JSON, for the builders/scouts count line. */
+  liveClaims?: () => string;
+}
+
+/** `pool:check --locks` output: the live claims. Not part of STEPS (it is an optional extra line). */
+export const LOCKS_CMD = 'corepack pnpm -s pool:check --locks';
+
+/** One line with running builders and scouts, counted as distinct claim slugs (scout* slugs are scouts); unreadable output is said so, never 0. */
+export function agentCountsLine(out: string): string {
+  let slugs: string[];
+  try {
+    const parsed: unknown = JSON.parse(out);
+    if (!Array.isArray(parsed)) throw new Error('not a list');
+    slugs = [...new Set(parsed.map((c: { slug?: unknown }) => String(c.slug ?? '')).filter((s) => s !== ''))];
+  } catch {
+    return 'agents: unknown (pool:check --locks output unreadable)';
+  }
+  const scouts = slugs.filter((s) => /^scout/.test(s));
+  return `agents (live claims): ${String(slugs.length - scouts.length)} builders, ${String(scouts.length)} scouts`;
 }
 
 export const STEPS = {
@@ -134,6 +153,7 @@ export function tick(deps: TickDeps): string[] {
   const l1 = deps.load1();
   const summary = [
     `load1 ${l1.toFixed(1)}${l1 >= 28 ? ' (>= 28: launch nothing)' : ''}`,
+    ...(deps.liveClaims ? [agentCountsLine(deps.liveClaims())] : []),
     `pc: ${first(probe.out)} | pc-gate: ${first(gate.out)} | ${sloWord}`,
     mergesLine(deps.mergesSinceLastTick()),
     `nightly:diagnose exit ${String(diag.code)}: ${verdict}`,
@@ -161,7 +181,7 @@ function realMerges(): MergeCount {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches });
+  const lines = tick({ run: shell, load1: () => loadavg()[0] ?? 0, mergesSinceLastTick: realMerges, agentBranches: collectAgentBranches, liveClaims: () => shell(LOCKS_CMD).out });
   for (const line of lines) console.log(line);
   if (lines.some((l) => l.startsWith('pool STARVED'))) process.exitCode = STARVED_EXIT;
 }
