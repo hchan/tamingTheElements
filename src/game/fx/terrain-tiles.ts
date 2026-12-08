@@ -46,6 +46,12 @@ export function tileGrid(stage: number, seed: number, cols: number, rows: number
  */
 export const TILE_DETAIL_ALPHA: readonly number[] = [1, 1, 1, 0.45];
 export const FLOOR_VEIL_ALPHA: readonly number[] = [0.14, 0.4, 0, 0.6]; // fire 0.14 (flat; no gradient): Sindarosa did not separate from the fire floor; water 0.4: Curomo contrast
+/**
+ * The veil's own colour per stage (replaces the stage edge colour as the veil fill): water and air floors read darker and less saturated
+ * (old veil: the edge colours 0x2d4952 water, 0x3b425a air), so fighters and telegraph borders stand out; fire and earth have no veil.
+ */
+export const FLOOR_VEIL_COLORS: readonly number[] = [0x211716, 0x222c30, 0x383123, 0x22262e];
+export const floorVeilColor = (stage: number): number => FLOOR_VEIL_COLORS[stage - 1] ?? 0x211716;
 /** Patch border strength (alpha at the patch edge) and fade width (px) of the border atlas (terrain-floor.ts); picked from the tuning shots. */
 export const BORDER_STRENGTH = 0.34;
 export const BORDER_FADE = 14;
