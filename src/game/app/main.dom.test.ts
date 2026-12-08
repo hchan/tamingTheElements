@@ -246,6 +246,16 @@ describe('play path', () => {
     expect(m.startRouter).not.toHaveBeenCalled();
   });
 
+  it('shows an error screen when Phaser fails to start', async () => {
+    m.createGame.mockImplementation(() => {
+      throw new Error('chunk failed');
+    });
+    await boot({ play: true, arenaDemo: true });
+    await tick();
+    await tick();
+    expect(document.getElementById('app')?.textContent).toContain('could not start');
+  });
+
   it('shows the WebGL error when WebGL is missing', async () => {
     m.webgl = false;
     await boot({ play: true });
