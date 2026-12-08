@@ -1,4 +1,5 @@
 import type { RenderView } from '@core/index';
+import { plural } from '../platform/text';
 
 /** A combo as the Training readout shows it: hits landed and the scaled damage so far. */
 export interface ComboReadout {
@@ -34,5 +35,5 @@ export class ComboTracker {
 /** Panel line; `undefined` before any combo. Damage rounds to a whole number. */
 export function comboText(c: ComboReadout | undefined): string {
   if (!c) return 'Combo: none';
-  return `Combo: ${String(c.hits)} ${c.hits === 1 ? 'hit' : 'hits'}, ${String(Math.round(c.damage))} damage`;
+  return `Combo: ${plural(c.hits, 'hit')}, ${String(Math.round(c.damage))} damage`;
 }
