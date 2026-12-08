@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { DIR_ARROWS } from './training-input-model';
 
 /**
  * Input display for the replay viewer: the recent commands of both fighters as direction plus button chips. Pure
@@ -31,16 +32,17 @@ export const INPUT_BUTTONS: readonly { readonly bit: number; readonly label: str
   { bit: 1 << 16, label: 'R', name: 'run' },
 ];
 
-const ARROWS: Record<string, readonly [string, string]> = {
-  '0,0': ['', 'neutral'],
-  '0,-1': ['↑', 'up'],
-  '0,1': ['↓', 'down'],
-  '-1,0': ['←', 'left'],
-  '1,0': ['→', 'right'],
-  '-1,-1': ['↖', 'up-left'],
-  '1,-1': ['↗', 'up-right'],
-  '-1,1': ['↙', 'down-left'],
-  '1,1': ['↘', 'down-right'],
+/** Spoken direction name by "x,y" axis pair; the glyphs live in `DIR_ARROWS` (training-input-model.ts). */
+const DIR_NAMES: Readonly<Record<string, string>> = {
+  '0,0': 'neutral',
+  '0,-1': 'up',
+  '0,1': 'down',
+  '-1,0': 'left',
+  '1,0': 'right',
+  '-1,-1': 'up-left',
+  '1,-1': 'up-right',
+  '-1,1': 'down-left',
+  '1,1': 'down-right',
 };
 
 export interface CommandText {
@@ -54,7 +56,9 @@ export interface CommandText {
 export function describeCommand(cmd: number): CommandText {
   const x = ((cmd & RIGHT) !== 0 ? 1 : 0) - ((cmd & LEFT) !== 0 ? 1 : 0);
   const y = ((cmd & DOWN) !== 0 ? 1 : 0) - ((cmd & UP) !== 0 ? 1 : 0);
-  const [arrow, dir] = ARROWS[`${String(x)},${String(y)}`] as readonly [string, string];
+  const key = `${String(x)},${String(y)}`;
+  const arrow = DIR_ARROWS[key] as string;
+  const dir = DIR_NAMES[key] as string;
   const pressed = INPUT_BUTTONS.filter((b) => (cmd & b.bit) !== 0);
   const text = [arrow, pressed.map((b) => b.label).join('+')].filter((s) => s !== '').join(' ');
   const spoken = [...(dir === 'neutral' ? [] : [dir]), ...pressed.map((b) => b.name)].join(', ');
