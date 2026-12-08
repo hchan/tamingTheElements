@@ -2,25 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
 import { TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
 import type { TrapPhase } from './trap-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
 
-type Call = { fn: string; args: unknown[] };
-
-/** A chainable recording stand-in for Phaser Graphics: every method logs its call and returns the same object. */
-function fakeGfx(): { g: never; calls: Call[] } {
-  const calls: Call[] = [];
-  const g: unknown = new Proxy(
-    {},
-    {
-      get:
-        (_t, fn: string) =>
-        (...args: unknown[]) => {
-          calls.push({ fn, args });
-          return g;
-        },
-    },
-  );
-  return { g: g as never, calls };
-}
+type Call = GfxCall;
 
 interface Run {
   ret: boolean;
@@ -29,9 +13,9 @@ interface Run {
 }
 
 function run(kind: number, phase: TrapPhase, alpha = 1, base = 0xc04020, x = 100, y = 200): Run {
-  const u = fakeGfx();
-  const w = fakeGfx();
-  const ret = paintTrap(u.g, w.g, kind, x, y, phase, alpha, base);
+  const u = recordGfx();
+  const w = recordGfx();
+  const ret = paintTrap(u.gfx, w.gfx, kind, x, y, phase, alpha, base);
   return { ret, under: u.calls, glow: w.calls };
 }
 
