@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import type { CharacterId } from '@core/index';
 import { describe, expect, it } from 'vitest';
+import { LOC } from './tour-testkit';
 import { enhanceStage } from './tour-select';
 import { tourCardView } from './tour';
 import { mapLayout, tourMapView } from './tour-map';
@@ -10,7 +11,6 @@ import { mapLayout, tourMapView } from './tour-map';
   window as unknown as { happyDOM: { settings: { handleDisabledFileLoadingAsSuccess: boolean } } }
 ).happyDOM.settings.handleDisabledFileLoadingAsSuccess = true;
 
-const LOC = ['fire', 'earth', 'water', 'air', 'fire', 'earth', 'water', 'air', 'void'];
 
 const card = (): HTMLElement =>
   tourCardView({
