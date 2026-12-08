@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { CALL_TICKS, FLASH_TICKS, barFlashRect, callFit, callPose, pillFrame, type Bar } from './tag-fx';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
+import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import {
   CALL_MARGIN, GOLD, clampCall, cloneOf, drawActiveFrame, drawBarFlash, drawChevron, drawFlashes, drawTagPill, poseCall, publishCallRect,
   type Flash, type HudBox,
@@ -41,7 +42,7 @@ describe('tag-view-draw', () => {
     const frame = [118, 9, 464, 22];
     const a = recorder();
     drawActiveFrame(a.g, bar, false);
-    expect(a.calls).toEqual([['lineStyle', 3, 0x0a0806, 0.85], ['strokeRect', ...frame], ['lineStyle', 1, GOLD, 0.9], ['strokeRect', ...frame]]);
+    expect(a.calls).toEqual([['lineStyle', 3, HUD_INK, 0.85], ['strokeRect', ...frame], ['lineStyle', 1, GOLD, 0.9], ['strokeRect', ...frame]]);
     const b = recorder();
     drawActiveFrame(b.g, bar, true);
     expect(b.calls).toEqual([['lineStyle', 3, 0xffffff, 1], ['strokeRect', ...frame]]);
@@ -81,15 +82,15 @@ describe('tag-view-draw', () => {
     const ready = recorder();
     drawTagPill(ready.g, 0, 1, false);
     expect(ready.calls).toEqual([
-      ['fillStyle', 0x0a0806, 0.6], ['fillRect', pf.x, pf.y, pf.w, pf.h],
+      ['fillStyle', HUD_INK, 0.6], ['fillRect', pf.x, pf.y, pf.w, pf.h],
       ['lineStyle', 1, GOLD, 0.9], ['strokeRect', pf.x, pf.y, pf.w, pf.h],
-      ['fillStyle', 0x0a0806, 0.75], ['fillRect', pill.x, pill.barY, PILL_W, PILL_BAR_H],
+      ['fillStyle', HUD_INK, 0.75], ['fillRect', pill.x, pill.barY, PILL_W, PILL_BAR_H],
       ['fillStyle', GOLD, 0.85], ['fillRect', pill.x, pill.barY, PILL_W, PILL_BAR_H],
-      ['lineStyle', 1, 0x6b6558, 1], ['strokeRect', pill.x, pill.barY, PILL_W, PILL_BAR_H],
+      ['lineStyle', 1, HUD_EDGE_DIM, 1], ['strokeRect', pill.x, pill.barY, PILL_W, PILL_BAR_H],
     ]);
     const half = recorder();
     drawTagPill(half.g, 0, 0.5, false);
-    expect(half.calls[2]).toEqual(['lineStyle', 1, 0x6b6558, 0.9]);
+    expect(half.calls[2]).toEqual(['lineStyle', 1, HUD_EDGE_DIM, 0.9]);
     expect(half.calls[6]).toEqual(['lineStyle', PILL_BAR_H, 0xcfc4a8, 0.6]);
     const lines = half.calls.filter((c) => c[0] === 'lineBetween');
     expect(lines.length).toBeGreaterThan(0);
