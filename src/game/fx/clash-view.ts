@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { RenderView, SimEvent } from '@core/index';
+import { TICK_MS, type RenderView, type SimEvent } from '@core/index';
 import { BURST_TICKS, ClashFx, burstAlpha, burstRadius, clashDim } from './clash-fx';
 import { clamp01 } from '../views/pose-math';
 
@@ -14,7 +14,6 @@ import { clamp01 } from '../views/pose-math';
 
 /** Over the fighters (0) and the defence effects (3), under the aim arrow (4) and the super dim (5). */
 const DEPTH = 3.5;
-const TICK_MS = 20;
 export const BURST_POOL = 8;
 /** Per burst: x, y, from (view time), under colour, over colour, cancel, flat. */
 const BS = 7;
