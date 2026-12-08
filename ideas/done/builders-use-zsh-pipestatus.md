@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no
 size: S
@@ -18,3 +18,5 @@ Change the sentence to: use `set -o pipefail` or `${pipestatus[1]}` under zsh (`
 ## Test
 
 Add a tests/repo assertion that .claude/agents/*.md does not contain `PIPESTATUS[0]` without the zsh form next to it; it fails on today's wp-implementer.md.
+
+Found implemented on main (sweep 2026-12-08)

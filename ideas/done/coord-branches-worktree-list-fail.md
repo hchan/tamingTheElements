@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no | size: S | blocked-by: merge of branch worktree-agent-a5f548ded74c71612 (same file)
 ---
@@ -17,3 +17,5 @@ When the command exits non-zero, return one row printed as `needs look: git work
 ## Test
 
 A unit test next to the collector's existing tests that injects a failing `git worktree list` runner and expects exactly that one line; it fails on current main because the result is empty.
+
+Found implemented on main (sweep 2026-12-08)
