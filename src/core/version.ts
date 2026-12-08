@@ -414,5 +414,7 @@
  *    Re-record reason: stun nerf after owner report 2026-11-28 (stun is overpowered: Snag after stun and the combo stun caps); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  * 125: Arcade only (Classic hashes unchanged). A Run Away starts invulnerable: `startRun` sets `invulnUntil` to max(current, now + RUN_INVULN_TICKS 6) when the run is away; Run Towards gets nothing.
  *    Re-record reason: Run Away starts invulnerable (QA r110 #3); Classic bit-identical; Arcade goldens and baselines that press Run re-recorded because Arcade behaviour changed on purpose.
+ * 126: Arcade only (Classic hashes unchanged). Hero push-apart (QA r3, FUN-DESIGN 2.3b): in the movement slot, after both fighters moved, overlapping fighters each slide min(PUSH_APART_PX 2, ceil(overlap / 2)) px apart along the axis with the smaller overlap (equal centres: team 0 left/up, team 1 right/down); a wall- or rock-held fighter passes its share to the other; skipped while either dashes or charges.
+ *    Re-record reason: overlapping fighters are pushed apart by PUSH_APART_PX per game tick in the movement slot (QA r3); Classic bit-identical; Arcade goldens and the Arcade 1v1/full-roster/2v2 baselines re-recorded because Arcade behaviour changed on purpose.
  */
-export const SIM_VERSION = 125;
+export const SIM_VERSION = 126;

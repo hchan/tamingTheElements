@@ -386,6 +386,11 @@ export const WALK_TURN_PM = 700;
 /** Backward walk (SIM_VERSION 67, Arcade only): the x walk target while the held x points away from the foe, per mille of forward. */
 export const BACKWARD_WALK_PM = 500;
 /**
+ * Hero push-apart (SIM_VERSION 126, FUN-DESIGN 2.3b, Arcade only): overlapping fighters each slide this many px per game
+ * tick (at most ceil(overlap / 2)) away from each other in the movement slot, so two heroes never stay stacked on one spot.
+ */
+export const PUSH_APART_PX = 2;
+/**
  * Dash shape (SIM_VERSION 66): per dash tick (1-based, DASH_TICKS entries) the share of the DASH_SPEED_MULT step, per
  * mille. A burst that settles instead of a flat 3x speed: the six invulnerable ticks carry the speed, the end brakes.
  * It sums to 12050 (the flat dash was 12000), so the distance is the same to 0.5 percent.
