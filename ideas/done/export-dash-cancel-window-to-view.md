@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-11-29
 priority: medium
 ---
@@ -11,3 +11,7 @@ priority: medium
 ## Progress (2026-11-30)
 
 Drift guard added: tests/repo/dash-cancel-window-drift.test.ts fails if LINK_WINDOW_TICKS and DASH_CANCEL_TICKS diverge. The export itself (src/core/index.ts) is still open, so status stays idea.
+
+## Done (2026-12-08)
+
+DASH_CANCEL_TICKS is exported from src/core/index.ts and LINK_WINDOW_TICKS now derives from it; drift test checks the source has no literal copy.
