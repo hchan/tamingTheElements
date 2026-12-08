@@ -37,6 +37,8 @@ const CARD_MARGIN = 64;
 /** Banner fade: in over the first 8 ticks, out over the last 12 (none with reduced motion). */
 const FADE_IN_TICKS = 4;
 const FADE_OUT_TICKS = 12;
+/** Redraw steps for fade strength (0..1 is quantised to this many steps). Not the 50 Hz tick rate. */
+const FADE_STEPS = 50;
 
 /** Read-out for the test probe. */
 interface RoundState {
@@ -87,12 +89,12 @@ function readFighterBoxes(c: Ctx): void {
 /** A soft warm glow behind a KO or FIGHT! call (stacked additive ellipses); redrawn only when its strength changes. */
 function drawHalo(c: Ctx, k: number): void {
   if (!c.parts) return;
-  const q = Math.round(k * 50);
+  const q = Math.round(k * FADE_STEPS);
   if (q === c.shownHalo) return;
   c.shownHalo = q;
   c.parts.halo.clear().setVisible(q > 0);
   for (let i = 0; i < 6 && q > 0; i++) {
-    c.parts.halo.fillStyle(0xffd88a, (q / 50) * 0.1).fillEllipse(TIMER_X, BANNER_Y, 760 - i * 90, 190 - i * 22);
+    c.parts.halo.fillStyle(0xffd88a, (q / FADE_STEPS) * 0.1).fillEllipse(TIMER_X, BANNER_Y, 760 - i * 90, 190 - i * 22);
   }
 }
 
@@ -108,7 +110,7 @@ function drawBand(c: Ctx, on: boolean, fade: number): void {
   const bottom = subOn ? s.y + s.displayHeight : m.y + m.displayHeight / 2;
   const n = on ? bannerBandFor(banner.main, fade, banner.hc, TIMER_X, top, bottom, halfW, strips) : 0;
   c.bandCore = n > 0 ? (banner.hc ? BANNER_BAND_ALPHA_HC : BANNER_BAND_ALPHA) * fade : 0;
-  const key = n === 0 ? '' : `${String(Math.round(fade * 50))}|${String(Math.round(top))}|${String(Math.round(bottom))}|${String(Math.round(halfW))}|${banner.hc ? "h" : "n"}`;
+  const key = n === 0 ? '' : `${String(Math.round(fade * FADE_STEPS))}|${String(Math.round(top))}|${String(Math.round(bottom))}|${String(Math.round(halfW))}|${banner.hc ? "h" : "n"}`;
   if (key === c.shownBand) return;
   c.shownBand = key;
   parts.band.clear().setVisible(n > 0);
@@ -138,7 +140,7 @@ function drawCardBand(c: Ctx, parts: RoundParts, team: 0 | 1, t: Phaser.GameObje
   const w = t.displayWidth;
   const cx = team === 0 ? edge + w / 2 : edge - w / 2;
   const n = bannerBandFor('ROUND', c.cardState.alpha, c.banner.hc, cx, CARD_Y - t.displayHeight / 2, CARD_Y + t.displayHeight / 2, w / 2, c.cardStrips);
-  const key = `${String(Math.round(c.cardState.alpha * 50))}|${String(Math.round(cx))}|${String(Math.round(w))}|${c.banner.hc ? 'h' : 'n'}`;
+  const key = `${String(Math.round(c.cardState.alpha * FADE_STEPS))}|${String(Math.round(cx))}|${String(Math.round(w))}|${c.banner.hc ? 'h' : 'n'}`;
   if (key === c.cardBandKeys[team]) return;
   c.cardBandKeys[team] = key;
   const g = parts.cardBands[team];
