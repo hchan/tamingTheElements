@@ -51,7 +51,7 @@ export function tileDoneChip(): HTMLElement {
 }
 
 /** "Practise": opens the hero's drill (`#tutorial?hero=<slug>`, app/tutorial.ts) against a practice foe. */
-export function practiseButton(id: CharacterId): HTMLButtonElement {
+function practiseButton(id: CharacterId): HTMLButtonElement {
   const b = el('button', 'heroPractise', 'Practise');
   b.type = 'button';
   b.setAttribute('aria-label', `Practise ${heroProfile(id).name}`);
