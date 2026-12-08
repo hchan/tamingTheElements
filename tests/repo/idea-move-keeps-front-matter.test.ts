@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { planMove, withStatus } from '../../tools/ci/idea-move';
+import { gitInit } from './helpers/git-fixture';
 
 const root = resolve(__dirname, '../..');
 const status = (t: string): string => /^status: (\S+)$/m.exec(t)?.[1] ?? '';
@@ -28,7 +29,7 @@ describe('idea:move keeps front matter valid for ideas-queue.test.ts', () => {
     mkdirSync(join(tmp, 'ideas', 'brainstorm'), { recursive: true });
     mkdirSync(join(tmp, 'ideas', 'done'), { recursive: true });
     writeFileSync(join(tmp, 'ideas', 'brainstorm', 'x.md'), '# X\n');
-    execFileSync('git', ['init', '-q'], { cwd: tmp });
+    gitInit(tmp);
     execFileSync('git', ['add', '.'], { cwd: tmp });
     execFileSync(join(root, 'node_modules/.bin/tsx'), [join(root, 'tools/ci/idea-move.ts'), 'x', 'done'], { cwd: tmp });
     expect(status(readFileSync(join(tmp, 'ideas', 'done', 'x.md'), 'utf8'))).toBe('done');
