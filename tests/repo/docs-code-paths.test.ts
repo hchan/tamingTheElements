@@ -1,13 +1,10 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /** Docs cite repo files as `tools/...ts`, `src/...`, `docs/...md`; every cited path must exist. */
 import { repoRoot as root } from './helpers/repo-root';
-const walk = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
-    e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith('.md') ? [join(dir, e.name)] : [],
-  );
+import { walkFiles } from './helpers/walk-files';
 
 /** Docs kept as history that name files which no longer exist; each needs a reason. */
 const HISTORY_DOCS: Record<string, string> = {
@@ -18,7 +15,7 @@ const stripFences = (text: string): string => text.replace(/^(```|~~~)[\s\S]*?^\
 
 describe('docs code paths', () => {
   it('every backtick tools|tests|src|docs path in README, CLAUDE.md and docs/**/*.md exists', () => {
-    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walk(join(root, 'docs'))].filter(
+    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walkFiles(join(root, 'docs'), '.md')].filter(
       (f) => existsSync(f) && !(f.slice(root.length + 1) in HISTORY_DOCS),
     );
     const missing: string[] = [];
