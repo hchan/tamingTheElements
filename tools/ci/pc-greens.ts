@@ -6,12 +6,12 @@ import { fileURLToPath } from 'node:url';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
 import { osLocalMinutes } from './os-local-clock';
+import { HOUR_MS } from './time-units';
 import { ledgerVerdicts, missedGateSlots, normVerdict, readMainLogChecked, type GateVerdict } from './gate-miss';
 import type { MainCommit } from './slo-logic';
 import { foldRuns, readRuns } from './run-ledger';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface Green {
   sha: string;
@@ -104,7 +104,7 @@ export function greensFrom(rows: readonly PcRun[], nightlyShas: ReadonlySet<stri
   const unknown = ctx.mainLogError;
   const slots = unknown === undefined ? missedSlots(rows, now, offsetMin, ctx.mainLog, ctx.extraVerdicts) : [];
   const newest = greens[0];
-  return { greens, runs, missedHours: unknown === undefined ? slots.length : null, ...(unknown === undefined ? {} : { missedUnknown: unknown }), missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / H) * 10) / 10 : null };
+  return { greens, runs, missedHours: unknown === undefined ? slots.length : null, ...(unknown === undefined ? {} : { missedUnknown: unknown }), missedSlots: slots, newestAgeH: newest ? Math.round(((nowMs - Date.parse(newest.finishedAt)) / HOUR_MS) * 10) / 10 : null };
 }
 
 /** The newest green gate run (full sha) at or before now, from the shared ledger; null when none. No output. */
