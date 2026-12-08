@@ -176,9 +176,19 @@ describe('main menu path', () => {
     await boot();
     const loadCall = add.mock.calls.find(([t]) => t === 'load');
     expect(loadCall?.[1]).toBeTypeOf('function');
-    (loadCall?.[1] as () => void)();
-    await vi.advanceTimersByTimeAsync(1100);
-    vi.useRealTimers();
+    try {
+      expect(loadCall?.[2]).toEqual({ once: true });
+      const before = vi.getTimerCount();
+      (loadCall?.[1] as () => void)();
+      // No requestIdleCallback: exactly one new timer, firing after 1000 ms (not before).
+      expect(vi.getTimerCount()).toBe(before + 1);
+      await vi.advanceTimersByTimeAsync(999);
+      expect(vi.getTimerCount()).toBe(before + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(vi.getTimerCount()).toBe(before);
+    } finally {
+      vi.useRealTimers();
+    }
     delete (document as unknown as { readyState?: string }).readyState;
   });
 });
