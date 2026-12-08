@@ -4,6 +4,7 @@ import { cap } from '../../game/platform/text';
 import { STAGE_ELEMENT_LIST } from '../../game/platform/splash-art';
 import { el, jumpToFightChip, markMoreBelow } from '../dom';
 import { leadBackdrop } from './select-backdrop';
+import { fightHintText, stageHintText } from './arcade-versus-hints';
 import { heroLife, raceLabel, rosterView } from './roster-view';
 import '../styles/picker-compact.css';
 import '../styles/picker-min-text.css';
@@ -264,6 +265,33 @@ export const ARCADE_RANDOM_ID = 'arcadeRandom';
 export const VERSUS_INTRO_LOCAL = 'Two players, same screen. To play on another computer, use Online.';
 export const VERSUS_INTRO_AI = 'Fight the computer. To play on another computer, use Online.';
 
+const STAGE_BASE_HINT = 'Starts here, then follows the Weather.';
+
+function pickHints(): { hints: HTMLElement; stageHint: HTMLElement; teamHint: HTMLElement } {
+  const stageHint = el('p', 'heroHint', STAGE_BASE_HINT);
+  stageHint.id = ARCADE_STAGE_HINT_ID;
+  const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
+  teamHint.id = ARCADE_TEAM_HINT_ID;
+  const hints = el('div', 'vsHints');
+  hints.append(stageHint, teamHint);
+  return { hints, stageHint, teamHint };
+}
+
+function pickActions(start: HTMLButtonElement, onRandom: () => void): { actions: HTMLElement; random: HTMLButtonElement; fightHint: HTMLElement } {
+  const fightHint = el('p', 'heroHint');
+  fightHint.id = 'arcadeFightHint';
+  start.setAttribute('aria-describedby', 'arcadeFightHint');
+  const random = el('button', 'menuButton vsRandom', 'Random');
+  random.type = 'button';
+  random.id = ARCADE_RANDOM_ID;
+  random.addEventListener('click', onRandom);
+  const back = el('a', 'menuButton', 'Back');
+  back.href = '#main';
+  const actions = el('div', 'vsActions');
+  actions.append(random, start, fightHint, back);
+  return { actions, random, fightHint };
+}
+
 export function arcadePickView(o: PickViewOptions): HTMLElement {
   const page = el('div', 'menuPage');
   page.id = 'arcadePick';
@@ -279,9 +307,6 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
   const start = el('button', 'menuButton vsFight', 'Fight!');
   start.type = 'submit';
   start.id = ARCADE_START_ID;
-  const fightHint = el('p', 'heroHint');
-  fightHint.id = 'arcadeFightHint';
-  start.setAttribute('aria-describedby', 'arcadeFightHint');
   const roster = rosterView({
     races: o.races,
     fields: () => f,
@@ -292,25 +317,12 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
       if (!start.disabled) form.requestSubmit();
     },
   });
-  const stageBase = 'Starts here, then follows the Weather.';
-  const stageHint = el('p', 'heroHint', stageBase);
-  stageHint.id = ARCADE_STAGE_HINT_ID;
-  const teamHint = el('p', 'heroHint', 'Tag team: partners share the fight. The bench heals.');
-  teamHint.id = ARCADE_TEAM_HINT_ID;
-  const hints = el('div', 'vsHints');
-  hints.append(stageHint, teamHint);
+  const { hints, stageHint, teamHint } = pickHints();
   const legend = el('legend', 'srOnly', 'Fighters');
   set.append(legend, ...optionsStrip(o, refreshers), ...heroSelects(o), roster.node, hints);
-  const random = el('button', 'menuButton vsRandom', 'Random');
-  random.type = 'button';
-  random.id = ARCADE_RANDOM_ID;
-  random.addEventListener('click', () => {
+  const { actions, random, fightHint } = pickActions(start, () => {
     roster.randomAimed();
   });
-  const back = el('a', 'menuButton', 'Back');
-  back.href = '#main';
-  const actions = el('div', 'vsActions');
-  actions.append(random, start, fightHint, back);
   const scroll = el('div', 'pickScroll');
   scroll.append(set, hint);
   // Keyboard shortcut past the long roster: first Tab stop, shown on focus, moves focus to Fight (or Random while Fight waits on empty slots).
@@ -324,14 +336,13 @@ export function arcadePickView(o: PickViewOptions): HTMLElement {
     teamHint.hidden = size === '1';
     leadBackdrop(page, f['player']?.value ?? '');
     // qa-r124 new 1: say so when the arena is the one kept from the last visit.
-    const kept = o.current.stage ?? '';
-    stageHint.textContent = kept !== '' && sel(f, 'stage').value === kept ? `${stageBase} Kept from last time.` : stageBase;
+    stageHint.textContent = stageHintText(STAGE_BASE_HINT, o.current.stage ?? '', sel(f, 'stage').value);
     for (const r of refreshers) r();
     roster.refresh();
     const empty = roster.empties();
     start.disabled = empty > 0;
     fightHint.hidden = empty === 0;
-    fightHint.textContent = empty === 0 ? '' : `Pick ${String(empty)} more hero${empty === 1 ? '' : 'es'}`;
+    fightHint.textContent = fightHintText(empty);
     more();
   };
   sync();
