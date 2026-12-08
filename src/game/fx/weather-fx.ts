@@ -1,4 +1,4 @@
-import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
+import { TICK_MS, SimEventKind, WEATHER_CHARGE_FULL, WEATHER_ELEMENTS, WEATHER_TICKS, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
 
@@ -11,8 +11,7 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from '../boot/viewport';
  * fade and the line's scale-in).
  */
 
-/** View tick length in ms (50 Hz); effect lengths below are in view ticks, so they hold while the sim is paused. */
-export const TICK_MS = 20;
+export { TICK_MS };
 
 /** Names in live-region lines and the announcer-style called line ("Sunshine!"). */
 export const WEATHER_NAMES = ['Sunshine', 'Rain', 'Sandstorm', 'Gale', 'Eclipse'] as const;

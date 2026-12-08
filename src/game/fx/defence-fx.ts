@@ -1,4 +1,4 @@
-import { CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
+import { TICK_MS, CHARGE_TICKS, DASH_TICKS, SimEventKind, SnagEvent, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
 import { clamp01 } from '../views/pose-math';
 
@@ -10,8 +10,7 @@ import { clamp01 } from '../views/pose-math';
  * flying sparks and shards, the expanding ring).
  */
 
-/** View tick length in ms (50 Hz); effect lengths below are in view ticks, so they hold while the sim is paused. */
-export const TICK_MS = 20;
+export { TICK_MS };
 /** Afterimage (and trail) alphas, newest first (FUN-DESIGN section 3: 0.5 / 0.3 / 0.15). */
 export const AFTERIMAGE_ALPHA = [0.5, 0.3, 0.15] as const;
 /** View ticks between two dash afterimages, and how long they fade after the dash. */
