@@ -9,24 +9,10 @@ import {
   parseBindings,
   setBindings,
 } from '../../game/platform/input/bindings';
-import { SAVE_KEY as STORAGE_KEY, type SaveStore } from '../../game/platform/storage/save-store';
+import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
 import { keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
-
-function fakeStore(): SaveStore & { saved: SaveV2[] } {
-  const saved: SaveV2[] = [];
-  return {
-    saved,
-    load: () => Promise.resolve({ ok: true as const, value: newEmptyState() }),
-    save: (s) => {
-      saved.push(s);
-      return Promise.resolve({ ok: true as const, value: s });
-    },
-    clear: () => Promise.resolve(),
-    exportJson: () => Promise.resolve({ ok: true as const, value: '' }),
-    importJson: () => Promise.reject(new Error('unused')),
-  };
-}
+import { fakeStore } from './settings-kit';
 
 let screen: Screen | undefined;
 let root: HTMLElement;
