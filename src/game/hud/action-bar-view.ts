@@ -5,6 +5,7 @@ import { HUD_WIDTH } from './bars';
 import { PANEL_W, PANEL_X } from './hud-chrome';
 import { HUD_EDGE_DIM, HUD_INK } from './hud-math';
 import { HUD_FONT } from './hud-ctx';
+import { HUD_LABEL, HUD_NOTICE } from './hud-depths';
 import { readyGlow } from './arcade-hud';
 import { stunLine } from './stun-line';
 import { mute } from '../fx/grim-fx';
@@ -350,7 +351,7 @@ export class ActionBarView extends ActionBarSlotArt {
         fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * Math.min(1.8, phoneBoost(this.scene))))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
-    ).setDepth(103);
+    ).setDepth(HUD_NOTICE);
     const line = `${tip.title}\n${tip.text}`;
     if (this.tipText.text !== line) this.tipText.setText(line);
     const sc = this.box.scale;
@@ -383,7 +384,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.hint ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#d8c89a', backgroundColor: '#0b0a09e0', padding: { x: 8, y: 3 } }),
-    ).setDepth(102);
+    ).setDepth(HUD_LABEL);
     this.hint.setVisible(true).setPosition(this.wx(h.x), this.wy(h.y)).setScale(this.box.scale);
     if (this.hint.text !== h.text) this.hint.setText(h.text);
   }
