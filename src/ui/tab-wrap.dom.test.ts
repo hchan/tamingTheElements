@@ -39,4 +39,21 @@ describe('installTabWrap', () => {
     expect(document.activeElement?.id).toBe('a');
     off();
   });
+
+  it('tabStops honours a custom selector and still filters unreachable nodes', () => {
+    const root = page(
+      '<button class="s" id="a">a</button><button id="b">b</button><button class="s" id="c" disabled>c</button><a class="s" href="#d" id="d">d</a>',
+    );
+    expect(tabStops(root, '.s').map((n) => n.id)).toEqual(['a', 'd']);
+    expect(tabStops(root, '.none')).toEqual([]);
+  });
+
+  it('installTabWrap with an empty root does not throw and leaves Tab alone', () => {
+    const root = page('');
+    const off = installTabWrap(() => root);
+    expect(tabStops(root)).toEqual([]);
+    expect(() => pressTab(false)).not.toThrow();
+    expect(pressTab(false)).toBe(false);
+    off();
+  });
 });
