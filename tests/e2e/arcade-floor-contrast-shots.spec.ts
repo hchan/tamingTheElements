@@ -77,3 +77,35 @@ for (const [element, hero, stage] of CASES) {
     expect(errors).toEqual([]);
   });
 }
+
+// Gale border shot (ideas/brainstorm/arena-floor-art-r2-minors.md item 4): the air stage's gust warning half way through, the 3 px
+// outline and dark underlay (GALE_WARN) over the real air floor with Echo on it. Visual review set, long gate (no @smoke).
+test('gale telegraph border shot on the arcade air stage', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const errors = collectErrors(page);
+  await page.goto(`${START}&ff=arcade#arcade`);
+  await page.getByLabel('Your race').selectOption('echo');
+  await page.getByLabel('AI race').selectOption('pax');
+  await page.getByRole('button', { name: 'Fight!' }).click();
+  await waitForArena(page);
+  await page.evaluate('window.__TTE__.arena.step(91, [0, 0])');
+  await page.evaluate('window.__TTE__.arena.setWeatherCharge(0, 1000)');
+  await page.evaluate(`window.__TTE__.arena.step(1, [${String(WEATHER)}, 0])`);
+  await page.evaluate('window.__TTE__.arena.step(60, [0, 0])');
+  await page.evaluate(FRAMES);
+  expect(await page.evaluate<{ stage: number } | undefined>('window.__TTE__.arena.terrain()')).toMatchObject({ stage: 4 });
+  let warn: { kind: number; phase: string } | undefined;
+  for (let i = 0; i < 160 && !(warn?.kind === 4 && warn.phase === 'warn'); i++) {
+    await page.evaluate('window.__TTE__.arena.step(10, [0, 0])');
+    await page.evaluate(FRAMES);
+    warn = (await page.evaluate<readonly { kind: number; phase: string }[] | undefined>('window.__TTE__.arena.hazard()'))?.[0];
+  }
+  expect(warn).toMatchObject({ kind: 4, phase: 'warn' });
+  await page.evaluate('window.__TTE__.arena.step(25, [0, 0])'); // the gust warning is 50 ticks: half way, the outline has firmed up
+  await page.evaluate(FRAMES);
+  mkdirSync(DIR, { recursive: true });
+  const png = await page.locator('#game canvas').screenshot({ path: `${DIR}/gale-border-air.png` });
+  await info.attach('gale-border-air', { body: png, contentType: 'image/png' });
+  expect(png.length).toBeGreaterThan(2000);
+  expect(errors).toEqual([]);
+});

@@ -9,12 +9,12 @@ size: S
 
 ## Problem
 
-Art review round 2 of the arena-floor work left four minors: (1) the Echo hero's rim/outline reads weakly on the air floor; (2) the gale telegraph's interior underlay alpha is off against the floor; (3) the super-air shot has had no art pass; (4) the gale border is covered by a unit test only, with no real-game screenshot. Related but separate ideas: arena-floor-contrast-air-water, arena-floor-look-after-noise-fix.
+Art review round 2 of the arena-floor work left one minor open: (3) the super-air shot has had no art pass. (Done 2026-12-07: items 1 and 2 by the numeric Echo-on-air and gale-fill cases in tests/repo/arena-floor-contrast.test.ts, both above threshold so no view change; item 4 by the gale-border shot in tests/e2e/arcade-floor-contrast-shots.spec.ts.) Related but separate ideas: arena-floor-contrast-air-water, arena-floor-look-after-noise-fix.
 
 ## Proposed fix
 
-Check each against a real-game screenshot (play-local skill) on the air arena: adjust the Echo rim colour or width, tune the gale telegraph underlay alpha, give the super-air shot an art pass in the roster style, and capture a gale-border screenshot into the visual review set.
+Give the super-air shot an art pass in the roster style, checked against a real-game screenshot (play-local skill) on the air arena.
 
 ## Test
 
-A screenshot of each item in the builder report; the existing floor/hero contrast test (ideas/done/floor-hero-contrast-test.md) stays green and gains an Echo-on-air case.
+A screenshot of the super-air shot in the builder report; tests/repo/arena-floor-contrast.test.ts stays green.
