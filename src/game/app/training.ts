@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { TICK_MS } from '@core/menu-index';
 import { getBindings } from '../platform/input/bindings';
 import { commandFromHeld } from '../input/key-map';
 import { createInputDisplay } from './input-display';
@@ -170,7 +171,7 @@ export function createTrainingPage(
     const cmd = commandFromHeld(getBindings(), held, true, true);
     history.sample([cmd, 0]);
     clips.sample(cmd);
-  }, 20);
+  }, TICK_MS);
   void replays.list().then((l) => {
     entries = l;
     if (!disposed && l.length > 0) panel.dispatch({ type: 'setGhostReplays', replays: listGhostChoices(l) });

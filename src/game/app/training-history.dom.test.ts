@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TICK_MS } from '@core/menu-index';
 import { createTrainingPage } from './training';
 
 const key = (type: 'keydown' | 'keyup', code: string): void => {
@@ -13,11 +14,11 @@ describe('training page input history', () => {
     vi.useFakeTimers();
     const page = createTrainingPage(document, () => ({ run: () => undefined, stop: () => undefined }));
     const list = page.root.querySelector('#inputList1') as HTMLElement;
-    vi.advanceTimersByTime(60);
+    vi.advanceTimersByTime(3 * TICK_MS);
     key('keydown', 'KeyD');
-    vi.advanceTimersByTime(40);
+    vi.advanceTimersByTime(2 * TICK_MS);
     key('keyup', 'KeyD');
-    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(TICK_MS);
     const runs = [...list.querySelectorAll('li')];
     expect(runs[0]?.dataset['cmd']).toBe('0');
     expect(runs[1]?.querySelector('.inputKeys')?.textContent).toBe('→');
