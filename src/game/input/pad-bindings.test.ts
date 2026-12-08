@@ -3,6 +3,7 @@ import { Cmd } from '@core/index';
 import { ARCADE_PAD, DEFAULT_PAD, commandFromPad, padButtonsFor, padConfigFor, pauseEdge, type PadSnapshot } from './gamepad';
 import {
   PAD_BINDINGS_KEY,
+  PAD_DEADZONE_DEFAULT,
   PAD_ROWS,
   isDefaultPad,
   padBind,
@@ -10,8 +11,10 @@ import {
   padButtonLabel,
   padOwner,
   parsePadOverrides,
+  readPadDeadzone,
   readPadOverrides,
   setPadOverrides,
+  writePadDeadzone,
   writePadOverrides,
 } from '../platform/input/pad-bindings';
 
@@ -119,6 +122,21 @@ describe('storage', () => {
     mem.set(PAD_BINDINGS_KEY, '{not json');
     expect(readPadOverrides(store)).toEqual({});
     expect(readPadOverrides(undefined)).toEqual({});
+  });
+
+  it('survives a store whose getItem and setItem throw (private mode, full quota)', () => {
+    const boom = (): never => {
+      throw new Error('SecurityError');
+    };
+    const store = { getItem: boom, setItem: boom };
+    expect(readPadOverrides(store)).toEqual({});
+    expect(() => {
+      writePadOverrides({ primary: 18 }, store);
+    }).not.toThrow();
+    expect(readPadDeadzone(store)).toBe(PAD_DEADZONE_DEFAULT);
+    expect(() => {
+      writePadDeadzone(0.6, store);
+    }).not.toThrow();
   });
 });
 
