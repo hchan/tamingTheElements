@@ -58,7 +58,7 @@ import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
-import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
 import { announceEarlyTag, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
@@ -198,8 +198,6 @@ export class Arena extends Phaser.Scene {
     this.backdrop = stage.backdrop;
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;
-
-    mountBlockedPause(this, driver, this.cleanups);
 
     if (playback && cursor) {
       this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);
