@@ -32,10 +32,16 @@ describe('decideResubmit', () => {
     expect(d.reason).toContain('probe is down');
   });
   it('never resubmits after the 07:00 hard stop', () => {
-    expect(decideResubmit(base({ now: new Date(2026, 11, 1, 6, 59) })).resubmit).toBe(true);
+    expect(decideResubmit(base({ now: new Date(2026, 11, 1, 4, 30) })).resubmit).toBe(true);
     const d = decideResubmit(base({ now: new Date(2026, 11, 1, 7, 0) }));
     expect(d.resubmit).toBe(false);
     expect(d.reason).toContain('hard stop');
+  });
+  it('skips when a full run cannot finish before the hard stop', () => {
+    const d = decideResubmit(base({ now: new Date(2026, 11, 1, 5, 0) }));
+    expect(d.resubmit).toBe(false);
+    expect(d.reason).toMatch(/margin|full run/);
+    expect(decideResubmit(base({ now: new Date(2026, 11, 1, 4, 30) })).resubmit).toBe(true);
   });
   it('records a reason when there is no status', () => {
     expect(decideResubmit(base({ status: undefined })).reason).toContain('no readable');
