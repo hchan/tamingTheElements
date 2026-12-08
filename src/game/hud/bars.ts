@@ -2,6 +2,7 @@ import type { Element, RenderCharacter, RenderView } from '@core/index';
 import { EntityFlag } from '@core/index';
 import { cap } from '../platform/text';
 import { clamp01 } from '../views/clamp01';
+import { LOGICAL_WIDTH } from '../boot/viewport';
 
 /**
  * Pure HUD geometry and data (no Phaser). Geometry is legacy `topHUD.js` at the 1280 logical width:
@@ -9,7 +10,7 @@ import { clamp01 } from '../views/clamp01';
  * Intentional divergence: the HUD only reads; legacy `refresh()` called `character.die()` from the
  * draw loop when health reached 0. Death is decided in the sim (see systems/death).
  */
-export const HUD_WIDTH = 1280;
+export const HUD_WIDTH = LOGICAL_WIDTH;
 export const HUD_HEIGHT = 100;
 export const BAR_LINE = 10;
 export const BAR_LINE_MAX = BAR_LINE + 1;
