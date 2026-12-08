@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { PRELOAD_READY } from '../scenes/launch';
 import { el } from '@ui/dom';
 import { ARCADE_SNAG_SLOT } from '@core/index';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 import { leadAbilityNames } from './lead-names';
 import { actionKeyLabel, codeLabel, getBindings, type Bindings, type GameAction } from '../platform/input/bindings';
 
@@ -28,11 +29,7 @@ export const COMPACT_BELOW = 800;
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
-  try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
-  } catch {
-    return undefined;
-  }
+  return safeLocalStorage();
 }
 
 export function firstRunSeen(store: Store | undefined = defaultStore()): boolean {

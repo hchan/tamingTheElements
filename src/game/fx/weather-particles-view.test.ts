@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import type { WeatherLayer } from './weather-particles';
-import { createWeatherParticles, emitterConfig, softenHaze } from './weather-particles-view';
+import { WEATHER_TEXTURES, type WeatherLayer } from './weather-particles';
+import { createWeatherParticles, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
@@ -115,5 +115,21 @@ describe('emitterConfig', () => {
 
   it('spans only the camera view when given its width (the emitter carries the scroll)', () => {
     expect(emitterConfig(layer, 1920, 640).x).toEqual({ min: -64, max: 320 });
+  });
+});
+
+describe('ensureWeatherTextures', () => {
+  it('creates each texture once; a second call with them present creates nothing', () => {
+    const have = new Set<string>();
+    const createCanvas = vi.fn((key: string) => {
+      have.add(key);
+      return { getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() }), refresh: vi.fn() };
+    });
+    const scene = { textures: { exists: (k: string) => have.has(k), createCanvas } } as unknown as Phaser.Scene;
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
+    expect(have.has(weatherTexKey(WEATHER_TEXTURES[0] as never))).toBe(true);
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
   });
 });

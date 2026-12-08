@@ -3,7 +3,7 @@ import { GAME_SPEED_KEY } from '../platform/game-speed-setting';
 import { battleSpeed, FixedStepDriver, MAX_FRAME_MS, MAX_STEPS_PER_FRAME, STEP_MS } from './fixed-step-driver';
 
 function stubStorage(value: string | null): void {
-  vi.stubGlobal('window', { localStorage: { getItem: (k: string) => (k === GAME_SPEED_KEY ? value : null) } });
+  vi.stubGlobal('localStorage', { getItem: (k: string) => (k === GAME_SPEED_KEY ? value : null) });
 }
 
 afterEach(() => {
@@ -41,8 +41,9 @@ describe('battleSpeed', () => {
   it('falls back to 1x for an unknown value or throwing storage', () => {
     stubStorage('warp');
     expect(battleSpeed(false, false)).toBe(1);
-    vi.stubGlobal('window', {
-      get localStorage(): never {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get(): never {
         throw new Error('denied');
       },
     });
