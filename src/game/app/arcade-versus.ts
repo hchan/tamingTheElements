@@ -90,18 +90,18 @@ function loadResultFx(root: HTMLElement, r: ArcadeResult): void {
   // Roster24 victory still for the winner (render only; lazy chunk, gated inside fx/victory-still).
   if (r.outcome === 'win' || (r.pick.local && r.outcome !== 'draw')) {
     const hero = heroesOf(r).winner.id;
-    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/victory-still').then((m) => { m.showVictoryStill(root, hero, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }
   // Roster24 heroes with no KO art: the loser's card slumps and greys (render only, gated inside fx/ko-fallback).
   if (r.outcome === 'win' || r.outcome === 'lose') {
     const win = r.outcome === 'win';
     const loser = win ? r.pick.enemy : r.pick.player;
     const side = !win && !r.pick.local ? 'main' : 'side';
-    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); });
+    void import('../fx/ko-fallback').then((m) => { m.showKoFallback(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test'); }, () => undefined);
     // KO still for the loser (the 14 approved heroes, see fx/ko-still.ts; lazy chunk, gated inside fx/ko-still).
-    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/ko-still').then((m) => { m.showKoStill(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
     // Procedural flame/dust collapse for Fiara and Cyclonius (render only; lazy chunk, gated inside fx/ko-collapse).
-    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); });
+    void import('../fx/ko-collapse').then((m) => { m.showKoCollapse(root, loser, side, true, window.location.search, import.meta.env.DEV || import.meta.env.MODE === 'test', import.meta.env.BASE_URL); }, () => undefined);
   }
 }
 
@@ -127,7 +127,7 @@ function resultsScreenView(r: ArcadeResult, onRematch: () => void, onChange: () 
     stats: r.rounds ? [`Rounds ${String(r.rounds[0])}-${String(r.rounds[1])}`] : [],
     onRematch,
     onChange,
-    ...(replay ? { onDownload: () => { void downloadReplay(replay); } } : {}),
+    ...(replay ? { onDownload: () => { downloadReplay(replay).catch(() => undefined); } } : {}),
   });
 }
 
