@@ -172,7 +172,7 @@ function offerMove(s: Session, e: KeyboardEvent, withAction: GameAction, id: str
 function captureKey(s: Session, e: KeyboardEvent, id: string): void {
   // Tab leaves capture mode and moves focus on as usual, so the capture is never a keyboard trap.
   if (e.code === 'Tab') {
-    s.finish(null);
+    s.finish(id);
     return;
   }
   // Capture phase: nothing else (router Escape, game keys) may react while a key is being chosen.
