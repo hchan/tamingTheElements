@@ -52,7 +52,7 @@ export abstract class ActionBarSlotArt {
       g.lineBetween(h.x, h.y + 14, h.x + h.w, h.y + 14);
       let t = this.headerTexts[i];
       if (!t) {
-        t = this.scene.add.text(0, 0, '', crisp(this.scene, { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '13px', fontStyle: 'bold', color: '#a89f88' })).setDepth(101);
+        t = this.scene.add.text(0, 0, '', crisp(this.scene, { fontFamily: HUD_FONT, fontSize: '13px', fontStyle: 'bold', color: '#a89f88' })).setDepth(101);
         this.headerTexts[i] = t;
       }
       if (t.text !== h.text) t.setText(h.text);
@@ -128,7 +128,7 @@ export abstract class ActionBarSlotArt {
   /** Dressed bar: the key centred in its corner badge and the label centred in the strip, each shrunk (never past 1) to fit its own box. */
   protected dressedText(i: number, s: ActionSlot): void {
     const style = (px: number, color: string): Phaser.Types.GameObjects.Text.TextStyle => crisp(this.scene, {
-      fontFamily: 'Georgia, "Times New Roman", serif', fontSize: `${String(Math.round(px * Math.min(1.8, phoneBoost(this.scene))))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
+      fontFamily: HUD_FONT, fontSize: `${String(Math.round(px * Math.min(1.8, phoneBoost(this.scene))))}px`, fontStyle: 'bold', color, stroke: '#0a0806', strokeThickness: 2,
     });
     let key = this.texts[i];
     if (!key) {
@@ -166,7 +166,7 @@ export abstract class ActionBarSlotArt {
       t = this.scene.add.text(
         0, 0, '',
         crisp(this.scene, this.styled
-          ? { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: size, fontStyle: 'bold', color: '#e0d8c6', stroke: '#0a0806', strokeThickness: 3 }
+          ? { fontFamily: HUD_FONT, fontSize: size, fontStyle: 'bold', color: '#e0d8c6', stroke: '#0a0806', strokeThickness: 3 }
           : { fontFamily: HUD_FONT, fontSize: size, fontStyle: 'bold', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }),
       );
       t.setDepth(101);
