@@ -135,6 +135,27 @@ describe('objectives screen in the DOM', () => {
     expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
   });
 
+  it('a rejecting save re-enables the button and shows the message', async () => {
+    const s = store({ ok: true, value: chapter2Met() });
+    s.save = () => Promise.reject(new Error('boom'));
+    const navigate = vi.fn();
+    const h = await mount({ store: s, navigate, captureKey: () => 'C' });
+    const btn = advance(h);
+    btn?.click();
+    await vi.waitFor(() => {
+      expect(btn?.disabled).toBe(false);
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    expect(document.querySelector('#saveStatus[role=status]')?.textContent).toContain('Could not save');
+  });
+
+  it('a rejecting load degrades to the empty view and clears aria-busy', async () => {
+    const s = store({ ok: true, value: newEmptyState() });
+    s.load = () => Promise.reject(new Error('boom'));
+    const h = await mount({ store: s, navigate: vi.fn() });
+    expect(h.querySelector('.menuPage')?.getAttribute('aria-busy')).toBe('false');
+  });
+
   it('unmounting while the advance save is pending does not navigate', async () => {
     const s = store({ ok: true, value: chapter2Met() });
     let resolveSave: (r: Result<SaveV2>) => void = () => undefined;

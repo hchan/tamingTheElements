@@ -55,6 +55,15 @@ describe('recordTourClear', () => {
 });
 
 describe('appendTourClearTitle', () => {
+  it('resolves and leaves the card unchanged when load or ready rejects', async () => {
+    const a = document.createElement('div');
+    const b = document.createElement('div');
+    await expect(appendTourClearTitle(a, undefined, () => Promise.reject(new Error('boom')))).resolves.toBeUndefined();
+    await expect(appendTourClearTitle(b, Promise.reject(new Error('boom')), () => Promise.resolve(3))).resolves.toBeUndefined();
+    expect(a.children).toHaveLength(0);
+    expect(b.children).toHaveLength(0);
+  });
+
   it('shows the title for the count, after the pending save', async () => {
     const card = document.createElement('div');
     let order = '';
