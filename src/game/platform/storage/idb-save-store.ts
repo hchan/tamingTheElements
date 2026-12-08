@@ -207,7 +207,7 @@ export function createIdbSaveStore(
       } catch {
         // nothing to clear if the database is unavailable
       }
-      mirror?.removeItem(SAVE_KEY);
+      try { mirror?.removeItem(SAVE_KEY); } catch { /* mirror unavailable: nothing to clear */ }
     },
     exportJson: () =>
       guarded(async () => {
