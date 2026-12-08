@@ -3,6 +3,7 @@
  * `super-view.ts` draws it; `EventFx` decides when it starts. View only: the freeze itself is the sim's (`hitStop`
  * cause 2), and the music duck is the `superStarted` sound cue's (`sound-map.ts`).
  */
+import { clamp01 } from '../views/pose-math';
 
 /** Sim tick length in ms (50 Hz). */
 export const TICK_MS = 20;
@@ -35,7 +36,6 @@ export interface SuperFrame {
   zoom: number;
 }
 
-const clamp01 = (t: number): number => Math.min(1, Math.max(0, t));
 
 /**
  * The frame `ms` into a cinematic of `totalMs` (the freeze). Reduced motion keeps the information (dim, band, name)
