@@ -13,6 +13,7 @@ import {
 } from './round-announcer';
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
+import { HUD_INK_CSS } from './hud-math';
 import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
 import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
@@ -208,7 +209,7 @@ function styleBanner(c: Ctx, on: boolean, parts: RoundParts, size: number): void
   if (on && size !== c.shownSize) {
     c.shownSize = size;
     // Big calls get a hard, thick outline so they stay solid over floor detail and damage numbers.
-    parts.main.setFontSize(MAIN_PX * size).setStroke('#0a0806', size > 1 ? 12 : 10);
+    parts.main.setFontSize(MAIN_PX * size).setStroke(HUD_INK_CSS, size > 1 ? 12 : 10);
   }
   if (on) {
     parts.main.setColor(bannerColorFor(banner.main, banner.hc));

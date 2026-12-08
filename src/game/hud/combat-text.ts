@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { HUD_FONT } from './hud-ctx';
+import { HUD_INK_CSS } from './hud-math';
 
 /**
  * One look for the in-fight call-outs (damage numbers, the hit counter, TAG!, CHARGE! and the other pops): a desaturated
@@ -16,7 +17,7 @@ interface CombatLook {
   readonly glowBlur: number;
 }
 
-const COMBAT_OUTLINE = '#0a0806';
+const COMBAT_OUTLINE = HUD_INK_CSS;
 
 export const COMBAT_LOOKS: Readonly<Record<CombatTone, CombatLook>> = {
   number: { color: '#f4ecd8', outline: 4, glow: '#000000', glowBlur: 8 },
