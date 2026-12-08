@@ -1,7 +1,12 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FULL_CHEAT_OPTIONS, tester } from '../../game/platform/tester/session';
-import { TESTER_CODE_STATUS_ID, cheatsButton, testerControls } from './settings-sections';
+import {
+  TESTER_CODE_STATUS_ID,
+  UNLOCK_GARRISON_ID,
+  cheatsButton,
+  testerControls,
+} from './settings-sections';
 import { fakeStore, flush } from './settings-kit';
 
 const opener = vi.hoisted(() => vi.fn());
@@ -9,7 +14,7 @@ vi.mock('../tester/install', () => ({ requestOpenTesterPanel: opener }));
 
 
 function checkbox(box: HTMLElement): HTMLInputElement {
-  const input = box.querySelector<HTMLInputElement>('#unlockGarrison');
+  const input = box.querySelector<HTMLInputElement>(`#${UNLOCK_GARRISON_ID}`);
   if (!input) throw new Error('no checkbox');
   return input;
 }
