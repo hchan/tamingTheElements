@@ -1,7 +1,7 @@
 import v0Fixture from '@fixtures/legacy/saves/v0-ch3.json';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKUP_KEY, SAVE_KEY, createMemoryStorage } from './save-store';
-import { browserStorage, createLocalSaveStore, safeLocalStorage } from './local-save-store';
+import { browserStorage, createLocalSaveStore, readStoredJson, safeLocalStorage } from './local-save-store';
 
 const v0 = JSON.stringify(v0Fixture);
 
@@ -123,5 +123,37 @@ describe('safeLocalStorage', () => {
       configurable: true,
     });
     expect(safeLocalStorage()).toBeUndefined();
+  });
+});
+
+describe('readStoredJson', () => {
+  const store = (get: (k: string) => string | null): Pick<Storage, 'getItem'> => ({ getItem: get });
+
+  it('is undefined without a store', () => {
+    expect(readStoredJson(undefined, 'k')).toBeUndefined();
+  });
+  it('is undefined when the key is missing', () => {
+    expect(readStoredJson(store(() => null), 'k')).toBeUndefined();
+  });
+  it('is undefined when getItem throws', () => {
+    const throwing = store(() => {
+      throw new Error('blocked');
+    });
+    expect(readStoredJson(throwing, 'k')).toBeUndefined();
+  });
+  it('is undefined for corrupt JSON', () => {
+    expect(readStoredJson(store(() => '{nope'), 'k')).toBeUndefined();
+  });
+  it('keeps a stored null as null', () => {
+    expect(readStoredJson(store(() => 'null'), 'k')).toBeNull();
+  });
+  it('returns the parsed value and reads the given key', () => {
+    const keys: string[] = [];
+    const s = store((k) => {
+      keys.push(k);
+      return '{"a":1}';
+    });
+    expect(readStoredJson(s, 'key1')).toEqual({ a: 1 });
+    expect(keys).toEqual(['key1']);
   });
 });

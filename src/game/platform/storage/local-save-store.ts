@@ -18,6 +18,17 @@ export function safeLocalStorage(): Storage | undefined {
   }
 }
 
+/** Parsed JSON under `key`, or undefined when there is no store, no key, getItem throws or the text is not JSON (a stored `null` stays null). */
+export function readStoredJson(store: Pick<Storage, 'getItem'> | undefined, key: string): unknown {
+  try {
+    const raw = store?.getItem(key);
+    if (raw === null || raw === undefined) return undefined;
+    return JSON.parse(raw) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Browser localStorage as an adapter, or undefined when unavailable (e.g. blocked by privacy settings). */
 export function browserStorage(): StorageAdapter | undefined {
   return safeLocalStorage();
