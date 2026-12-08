@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import type { RenderProjectile } from '@core/index';
+import { TICK_MS, type RenderProjectile } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
 import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
@@ -106,7 +106,6 @@ export function lookup(sprite: string): { key: string; entry: Entry } | undefine
 interface ProjectileClock { readonly tick: number; readonly alpha: number; readonly remainingMs?: number }
 /** Pixels to add to a melee box's drawn position so it follows the smoothly drawn caster (drawn body minus its sim position). */
 interface ProjectileShift { readonly dx: number; readonly dy: number }
-const TICK_MS = 20;
 
 /** One pooled projectile sprite, drawn about its centre so rotation pivots like legacy `origin("center")`. */
 export class ProjectileView {
