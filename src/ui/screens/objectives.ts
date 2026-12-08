@@ -60,8 +60,14 @@ export interface ObjectivesDeps {
   readonly captureKey?: () => string;
 }
 
+/** Label for the Snag key: the first bound key, or wording for an unbound slot. */
+export function snagKeyLabel(codes: readonly string[]): string {
+  const first = codes[0];
+  return first === undefined ? 'the Snag key (unbound)' : codeLabel(first);
+}
+
 function liveCaptureKey(): string {
-  return codeLabel(getBindings().capture[0] ?? 'KeyC');
+  return snagKeyLabel(getBindings().capture);
 }
 
 function browserDeps(): ObjectivesDeps {
