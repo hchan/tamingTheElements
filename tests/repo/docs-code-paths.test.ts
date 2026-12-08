@@ -11,6 +11,8 @@ const HISTORY_DOCS: Record<string, string> = {
   'docs/WEBRTC-PLAN.md': 'retired 2026-11-19; banner says the files it names no longer exist',
 };
 
+const CODE_PATH_RE = /`((?:tools|tests|src|docs)\/[A-Za-z0-9._/-]+\.(?:ts|mts|cjs|tsx|py|txt|yml|md|json|sh|mjs))`/g;
+
 const stripFences = (text: string): string => text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '');
 
 describe('docs code paths', () => {
@@ -21,11 +23,18 @@ describe('docs code paths', () => {
     const missing: string[] = [];
     for (const file of files) {
       const text = stripFences(readFileSync(file, 'utf8'));
-      for (const m of text.matchAll(/`((?:tools|tests|src|docs)\/[A-Za-z0-9._/-]+\.(?:ts|md|json|sh|mjs))`/g)) {
+      for (const m of text.matchAll(CODE_PATH_RE)) {
         const path = m[1] ?? '';
         if (!existsSync(join(root, path))) missing.push(`${file.slice(root.length + 1)}: ${path}`);
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('the path regex covers mts, cjs, tsx, py, txt and yml references', () => {
+    for (const ext of ['mts', 'cjs', 'tsx', 'py', 'txt', 'yml']) {
+      const hit = [...`see \`tools/x/y.${ext}\``.matchAll(CODE_PATH_RE)].map((m) => m[1]);
+      expect(hit).toEqual([`tools/x/y.${ext}`]);
+    }
   });
 });
