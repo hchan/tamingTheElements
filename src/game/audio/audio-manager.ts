@@ -137,6 +137,7 @@ export class AudioManager {
 
   /** Plays each new event's cue once; repeats of an event id are ignored. */
   consume(events: readonly SimEvent[]): void {
+    if (this.disposed) return;
     for (const e of events) {
       const cue = cueFor(e);
       if (!cue || !this.deduper.firstSeen(e)) continue;
@@ -154,6 +155,7 @@ export class AudioManager {
 
   /** Plays one sound now (view-side cues such as ability casts); silent while muted, locked or unloaded. */
   playSfx(id: string, duck = false): void {
+    if (this.disposed) return;
     const buffer = this.opts.buffers.get(id);
     if (this.mutedFlag || !this.unlocked || buffer === undefined) return;
     const src = this.ctx.createBufferSource();
@@ -165,6 +167,7 @@ export class AudioManager {
 
   /** Call each frame (or after consume) to restore the music bus once the duck window passes. */
   updateDuck(): void {
+    if (this.disposed) return;
     const ducked = this.ctx.currentTime * 1000 < this.duckUntil;
     this.buses.music.gain.value = this.volumes.music * (ducked ? DUCK_GAIN : 1);
   }
