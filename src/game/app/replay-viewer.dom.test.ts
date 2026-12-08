@@ -37,7 +37,7 @@ vi.mock('@core/lazy-index', () => ({
 }));
 
 import { REPLAY_PROMPT, REPLAY_STATUS_ID, replayViewerScreen, type ViewerDeps } from './replay-viewer';
-import { MAX_LINK_LENGTH, encodeShareText } from './replay-share';
+import { MAX_LINK_LENGTH, SHARE_PREFIX, encodeShareText } from './replay-share';
 import { flush } from './flow-kit';
 import { INPUT_DISPLAY_ID } from './input-display';
 
@@ -183,7 +183,7 @@ describe('replay viewer screen', () => {
     $('replayCopyText').click();
     await flush();
     expect($(REPLAY_STATUS_ID).textContent).toBe('Replay text copied.');
-    expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
+    expect(writes[0]?.startsWith(SHARE_PREFIX)).toBe(true);
 
     const paste = $<HTMLTextAreaElement>('replayPaste');
     paste.value = writes[0] ?? '';
@@ -301,12 +301,12 @@ describe('replay viewer screen', () => {
       $('replayCopyLink').click();
       await flush();
       expect($(REPLAY_STATUS_ID).textContent).toBe('Replay too long for a link; replay text copied.');
-      expect(writes[0]?.startsWith('TTE-REPLAY1:')).toBe(true);
+      expect(writes[0]?.startsWith(SHARE_PREFIX)).toBe(true);
       expect(writes[0]).not.toContain('#replay');
     });
 
     it('a damaged link shows the damaged message and opens nothing', async () => {
-      mount({ hash: () => `#replay?t=${encodeURIComponent('TTE-REPLAY1:!!!')}` });
+      mount({ hash: () => `#replay?t=${encodeURIComponent(`${SHARE_PREFIX}!!!`)}` });
       await flush();
       expect($(REPLAY_STATUS_ID).textContent).toBe('Replay text is damaged.');
       expect(h.created).toHaveLength(0);
