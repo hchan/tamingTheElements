@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { TICK_MS, type RenderProjectile } from '@core/index';
 import manifest from '../assets/manifest.generated.json';
 import { lerp } from './character-view';
-import { TINT_MULTIPLY } from './character-view-parts';
+import { TINT_FILL, TINT_MULTIPLY } from './character-view-parts';
 import { BLEND_ADD } from '../fx/blend';
 import { FX_DRAW_TWEAKS, applyFxTweak, headingOffset } from './fx-draw-tweaks';
 import { hidesSporeSprite } from '../fx/spore-specks';
@@ -16,8 +16,6 @@ const MAP_SPRITES = manifest.mapSprites as Readonly<Record<string, Entry>>;
 
 /** Legacy Tornado is created with `shouldNotRotateBullet`; every other bullet rotates to its direction. */
 const FRAME = 'proj';
-/** Phaser.TintModes values (type-only Phaser import here). */
-const TINT_FILL = 1;
 /** Phaser.BlendModes.NORMAL. */
 const BLEND_NORMAL = 0;
 

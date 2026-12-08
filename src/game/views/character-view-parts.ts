@@ -21,6 +21,7 @@ export const FLASH_TAIL_ALPHA = 0.12;
 export const JITTER_PX = 2;
 /** Phaser.TintModes values (a type-only Phaser import keeps this module loadable in Node tests). */
 export const TINT_MULTIPLY = 0;
+export const TINT_FILL = 1;
 
 export type TintStage = 'wash' | 'hit' | 'frozen' | 'none';
 
