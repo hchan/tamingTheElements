@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { localStamp as osStamp, osOffsetMin } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
+import { HOUR_MS } from './time-units';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface E2eRun {
   sha: string;
@@ -109,7 +109,7 @@ export function runsFrom(lines: readonly string[], now: Date, n: number = DEFAUL
   const nr = all.find((r) => r.state === 'not-run');
   return {
     runs,
-    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / H) * 10) / 10 : null,
+    newestAgeH: newest && Number.isFinite(t(newest.startedAt)) ? Math.round(((now.getTime() - t(newest.startedAt)) / HOUR_MS) * 10) / 10 : null,
     consecutiveNonPass: consecutive,
     newestNotRunReason: nr ? nr.reason : null,
     corrupt: parsed.corrupt,
