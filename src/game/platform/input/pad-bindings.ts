@@ -34,7 +34,7 @@ export const PAD_ROWS: readonly PadRow[] = [
 /** Row id to the button index the player chose; absent rows keep their default. */
 export type PadOverrides = Readonly<Record<string, number>>;
 
-export const PAD_MAX_BUTTON = 31;
+const PAD_MAX_BUTTON = 31;
 const NAMES = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'Back', 'Start', 'L3', 'R3', 'D-pad Up', 'D-pad Down', 'D-pad Left', 'D-pad Right', 'Home'];
 
 /** Words for a standard-mapping button index (`Button 17` beyond the standard set). */

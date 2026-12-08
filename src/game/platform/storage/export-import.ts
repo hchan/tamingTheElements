@@ -1,7 +1,7 @@
 import { migrate, type SaveError, type SaveV2 } from '@core/menu-index';
 import type { SaveStore, StoreError } from './save-store';
 
-export const EXPORT_FORMAT = 'tte-save';
+const EXPORT_FORMAT = 'tte-save';
 
 export interface ExportEnvelope {
   format: typeof EXPORT_FORMAT;
