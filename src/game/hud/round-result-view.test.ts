@@ -46,6 +46,32 @@ describe('round result view', () => {
     expect(draw.result.state().tone).toBe('draw');
   });
 
+  it('colours the draw title with the same bone tone as the other text', () => {
+    const hud = fakeScene();
+    (hud.scene.scale as unknown as { height: number }).height = 720;
+    const colours: string[] = [];
+    const add = hud.scene.add as unknown as { text: (...a: unknown[]) => object };
+    const make = add.text.bind(add);
+    const wrap = (obj: Record<string, unknown>): object => new Proxy(obj, {
+      get: (t, k: string) => {
+        const v = t[k];
+        if (typeof v !== 'function') return v;
+        return (...x: unknown[]) => {
+          if (k === 'setColor') colours.push(x[0] as string);
+          const r = (v as (...y: unknown[]) => unknown).apply(t, x);
+          return r === t ? wrap(t) : r;
+        };
+      },
+    });
+    add.text = (...a: unknown[]) => wrap(make(...a) as Record<string, unknown>);
+    const view = { tick: 100, arcade: () => undefined, forEachCharacter: () => undefined } as unknown as RenderView;
+    const mounted = mountResultView(hud.scene, view, () => ({ reduceMotion: false }));
+    mounted.result.consume([ev(SimEventKind.roundEnded, 100, { winner: -1, won0: 0, won1: 0 })]);
+    hud.events.emit('update');
+    expect(colours.length).toBeGreaterThan(0);
+    expect(new Set(colours).size).toBe(1);
+  });
+
   it('hides again after RESULT_TICKS view ticks', () => {
     const s = setup();
     s.result.consume([ev(SimEventKind.roundEnded, 100, { winner: 0, won0: 1, won1: 0 })]);
