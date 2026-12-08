@@ -1,6 +1,7 @@
 import { el } from '@ui/dom';
 import { controlsHint, P2_BINDINGS } from '../input/local-two';
 import { getBindings } from '../platform/input/bindings';
+import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 
 /** How long the battle key hint stays before it fades out (the keys stay on the pause screen and Help). */
 const KEYS_HINT_MS = 8000;
@@ -19,13 +20,13 @@ export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
   p.style.cssText =
     'position:absolute;left:4px;bottom:34%;max-width:56%;width:fit-content;margin:0;padding:3px 6px;box-sizing:border-box;background:rgba(10,10,14,.92);border-radius:4px;z-index:4;font-size:14px;font-size:max(14px,11px);line-height:1.25;pointer-events:none;color:#f6efe2;transition:opacity 1s';
   // Hidden under the FIGHT! banner (at the Smallest display size it wraps to 6 lines and covers it); it shows when the banner has
-  // run out and fades `fadeMs` later. The event name is a literal (as in round-view.ts) to keep first-run-hint out of this chunk.
+  // run out and fades `fadeMs` later. The event name comes from the platform leaf module, which keeps first-run-hint out of this chunk.
   p.style.visibility = 'hidden';
   let shown = false;
   const reveal = (): void => {
     if (shown) return;
     shown = true;
-    window.removeEventListener('tte:fight-over', reveal);
+    window.removeEventListener(FIGHT_OVER_EVENT, reveal);
     window.clearTimeout(fallback);
     p.style.visibility = '';
     // Harmless if the battle view has gone by then (the timer only touches this detached node).
@@ -34,6 +35,6 @@ export function keysHint(fadeMs = KEYS_HINT_MS): HTMLElement {
     }, fadeMs);
   };
   const fallback = window.setTimeout(reveal, KEYS_HINT_FALLBACK_MS);
-  window.addEventListener('tte:fight-over', reveal);
+  window.addEventListener(FIGHT_OVER_EVENT, reveal);
   return p;
 }
