@@ -86,6 +86,8 @@ export class AudioManager {
   }
 
   setBusVolume(bus: Bus, v: number): void {
+    // A bad saved setting (NaN/Infinity) keeps the last good volume instead of poisoning the gain.
+    if (!Number.isFinite(v)) return;
     this.volumes[bus] = clamp01(v);
     this.updateDuck();
     if (bus !== 'music') this.buses[bus].gain.value = this.volumes[bus];
