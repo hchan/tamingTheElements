@@ -35,9 +35,9 @@ export interface AbilityNotice {
 }
 
 /**
- * Legacy TODO "show the Capture icon as a new ability on chapter 2 objectives". Capture is granted from chapter 2
- * (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
- * `keyLabel` is the live binding of the Capture slot (default C).
+ * The Snag ability notice shown on the objectives screen, with the Snag icon (sprite 'capture'). Snag is granted from
+ * chapter 2 (`abilitiesFor`); the notice is headed "Snag unlocked!" in chapter 2 and stays as a reminder afterwards.
+ * `keyLabel` is the live binding of the Snag slot (default C). Returns null before chapter 2.
  */
 export function captureNotice(chapter: number, keyLabel: string): AbilityNotice | null {
   if (chapter < 2) return null;
