@@ -1,12 +1,11 @@
 import type Phaser from 'phaser';
+import { BLEND_ADD } from './blend';
 
 /**
  * Shared "grim" look for the runtime-drawn effects (owner: the new art read as too cartoony). No bold black outlines, no flat
  * saturated fills, no white pop lines: a dark smoky underlay, layered soft additive glows, muted colour, and drifting embers.
  * The shapes themselves are unchanged, so each effect stays shape-coded. Pure helpers plus two Graphics painters.
  */
-
-const ADD = 1; // Phaser.BlendModes.ADD (numeric, so this file needs no runtime Phaser import)
 
 /** Pulls a 0xRRGGBB colour toward its own grey and darkens it: the same grade as the baked sprite strips. */
 export function mute(color: number, keep = 0.62, dark = 0.9): number {
@@ -78,7 +77,7 @@ export function toPts(pts: readonly number[]): Pt[] {
 
 /** A pair of Graphics: `under` (normal blend, smoky shadow) and `glow` (additive light), both cleared each frame. */
 export function glowPair(under: Gfx, glow: Gfx): { under: Gfx; glow: Gfx } {
-  glow.setBlendMode(ADD);
+  glow.setBlendMode(BLEND_ADD);
   return { under, glow };
 }
 
