@@ -5,6 +5,7 @@ import type { UiFlags } from '../platform/flags';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
+import { FORBIDDEN_WORDS_RE } from './forbidden-words-testkit';
 import { clock, createRigs, fakeGame, flush, freshSave, launchOf as launchOfKit, newSession, started as startedKit, uiFor, WIN, type Over, type Rig } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -141,6 +142,20 @@ describe('results screen', () => {
     const page = document.createElement('div');
     r.screens.victory(null).mount(page);
     expect(page.querySelector('[role=alert]')?.textContent).toContain('kaboom');
+  });
+
+  it('a snagged opponent is announced as Snagged, never Captured', async () => {
+    m.createGame.mockReturnValue(fakeGame());
+    const r = await pendingRig({}, {});
+    r.screens.loading(null).mount(r.host);
+    await started();
+    launchOf().onEnd?.({ ...WIN, capturedIndices: [0] });
+    await flush();
+    const page = document.createElement('div');
+    r.screens.victory(null).mount(page);
+    const line = [...page.querySelectorAll('p')].find((p) => /^Snagged /.test(p.textContent));
+    expect(line?.textContent).toMatch(/^Snagged .+!$/);
+    expect(page.textContent).not.toMatch(FORBIDDEN_WORDS_RE);
   });
 
   it('tester results mention the real save when progress is kept', async () => {
