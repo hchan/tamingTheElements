@@ -1,5 +1,6 @@
 ---
 status: idea
+added: 2026-11-29
 size: M
 sim: yes
 priority: medium
