@@ -1,4 +1,5 @@
 import type { SimEvent, SimEventKind } from '@core/index';
+import { plural } from '../platform/text';
 
 /**
  * Pure rules of the round and match result card ("YOU WIN" / "YOU LOSE" / "DRAW" with the score and what happened),
@@ -131,7 +132,6 @@ const HOW: Readonly<Record<How, string>> = { '': '', ko: 'K.O.', double: 'DOUBLE
 
 export const toneOf = (winner: number): Tone => (winner === 0 ? 'win' : winner === 1 ? 'lose' : 'draw');
 
-const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
 
 /** The card for a finished round (`round` > 0) or match (`round` 0). */
 export function resultCard(i: ResultInput): ResultCard {
