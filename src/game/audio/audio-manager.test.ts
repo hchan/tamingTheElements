@@ -51,14 +51,39 @@ describe('legacy sound cues', () => {
   });
 });
 
+describe('AudioManager unlock failures', () => {
+  it('a rejected resume leaves it locked, raises no unhandled rejection, and a later unlock retries', async () => {
+    const { ctx, resume } = fakeCtx();
+    resume.mockImplementationOnce(() => Promise.reject(new Error('not allowed')));
+    const a = new AudioManager({ ctx, buffers });
+    await a.unlock();
+    await new Promise((r) => setTimeout(r, 0));
+    expect(a.isUnlocked).toBe(false);
+    await a.unlock();
+    expect(a.isUnlocked).toBe(true);
+    expect(resume).toHaveBeenCalledTimes(2);
+  });
+
+  it('a synchronously throwing resume does not throw out of unlock', async () => {
+    const { ctx, resume } = fakeCtx();
+    resume.mockImplementation(() => {
+      throw new Error('closed');
+    });
+    const a = new AudioManager({ ctx, buffers });
+    expect(() => void a.unlock()).not.toThrow();
+    await Promise.resolve();
+    expect(a.isUnlocked).toBe(false);
+  });
+});
+
 describe('AudioManager', () => {
   it('resumes once on first gesture and stays silent before it', () => {
     const { ctx, started, resume } = fakeCtx();
     const a = new AudioManager({ ctx, buffers });
     a.consume([ev(SimEventKind.damage, 0)]);
     expect(started).toHaveLength(0);
-    a.unlock();
-    a.unlock();
+    void a.unlock();
+    void a.unlock();
     expect(resume).toHaveBeenCalledTimes(1);
     a.consume([ev(SimEventKind.damage, 1)]);
     expect(started).toEqual(['damage']);
@@ -67,7 +92,7 @@ describe('AudioManager', () => {
   it('dedupes by event id', () => {
     const { ctx, started } = fakeCtx('running');
     const a = new AudioManager({ ctx, buffers });
-    a.unlock();
+    void a.unlock();
     a.consume([ev(SimEventKind.damage)]);
     a.consume([ev(SimEventKind.damage)]);
     a.consume([ev(SimEventKind.damage, 1)]);
@@ -78,7 +103,7 @@ describe('AudioManager', () => {
     const { ctx, started, gains } = fakeCtx('running');
     const onMuteChange = vi.fn();
     const a = new AudioManager({ ctx, buffers, onMuteChange });
-    a.unlock();
+    void a.unlock();
     a.handleInputEffect({ kind: 'toggleMute' });
     expect(a.muted).toBe(true);
     expect(gains[0]?.gain.value).toBe(0);
@@ -92,7 +117,7 @@ describe('AudioManager', () => {
   it('ducks music on big cues then restores', () => {
     const { ctx, gains } = fakeCtx('running');
     const a = new AudioManager({ ctx, buffers });
-    a.unlock();
+    void a.unlock();
     a.consume([{ ...ev(SimEventKind.matchEnded), winner: 1 }]);
     expect(gains[1]?.gain.value).toBe(DUCK_GAIN);
     ctx.currentTime = DUCK_MS / 1000 + 0.1;
@@ -103,7 +128,7 @@ describe('AudioManager', () => {
   it('a super start plays its whoosh and ducks the music (Arcade; FUN-DESIGN section 3)', () => {
     const { ctx, gains, started } = fakeCtx('running');
     const a = new AudioManager({ ctx, buffers: new Map([['whoosh', 'whoosh']]) });
-    a.unlock();
+    void a.unlock();
     a.consume([ev(SimEventKind.superStarted)]);
     expect(started).toEqual(['whoosh']);
     expect(gains[1]?.gain.value).toBe(DUCK_GAIN);
@@ -137,7 +162,7 @@ describe('AudioManager', () => {
       return src;
     };
     const a = new AudioManager({ ctx, buffers: new Map([['damage', 'd'], ['swap', 's']]) });
-    a.unlock();
+    void a.unlock();
     a.consume([{ ...ev(SimEventKind.damage, 0), amount: 0 }, { ...ev(SimEventKind.damage, 1), amount: 0 }, { ...ev(SimEventKind.damage, 2), amount: 400 }]);
     a.consume([ev(SimEventKind.swapped, 3)]);
     expect(rates[0]).not.toBe(rates[1]);
