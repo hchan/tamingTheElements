@@ -1,6 +1,7 @@
 import type { Element } from '@core/index';
 import { ELEMENT_COLORS } from './element-colors';
 import { hash01 } from './grim-fx';
+import { TAU } from './tau';
 import { STATUS_LOOKS } from './status-fx';
 import { slowPlateExtras, SLOW_PLATE, SLOW_WATER, type Add, type Arc, type Mote, type Px } from './status-ring-slow';
 import { clamp01 } from '../views/pose-math';
@@ -101,7 +102,6 @@ export function stackRings(statuses: readonly number[]): { status: number; scale
   return out;
 }
 
-const TAU = Math.PI * 2;
 
 export interface RingArgs {
   readonly status: number;

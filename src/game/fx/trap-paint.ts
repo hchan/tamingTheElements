@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { TRAP_BOX_PX, TrapKind } from '@core/index';
 import { hash01, mute } from './grim-fx';
+import { TAU } from './tau';
 import type { TrapPhase } from './trap-fx';
 
 /**
@@ -13,7 +14,6 @@ import type { TrapPhase } from './trap-fx';
 type Gfx = Phaser.GameObjects.Graphics;
 
 const HALF = TRAP_BOX_PX / 2;
-const TAU = Math.PI * 2;
 /** Ground perspective: decals are ellipses this much flatter than they are wide. */
 const FLAT = 0.6;
 const SEGMENTS = 12;
