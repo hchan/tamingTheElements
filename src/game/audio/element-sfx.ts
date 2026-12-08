@@ -1,9 +1,10 @@
 import type { Element } from '@core/index';
+import { whiteNoise } from './white-noise';
 
 /**
  * The elemental sound vocabulary (ideas/brainstorm/audio-and-music.md): every element has its own short synthesised
  * voice for each `SfxKind`, played by oscillators and band-passed noise (no audio files, zero asset weight). This is the
- * lazy `element-sfx` chunk behind `sfx.ts`; it imports only types, so it needs no preload list. View-only: the sim never
+ * lazy `element-sfx` chunk behind `sfx.ts`; it imports only types plus the tiny shared `white-noise` module, so it needs no preload list. View-only: the sim never
  * reads it, so `Math.random` for the noise buffer is fine.
  */
 
@@ -148,11 +149,4 @@ export function createSynth(ctx: SfxContext): Synth {
       return true;
     },
   };
-}
-
-function whiteNoise(ctx: SfxContext): unknown {
-  const buf = ctx.createBuffer(1, ctx.sampleRate >> 1, ctx.sampleRate);
-  const d = buf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  return buf;
 }

@@ -2,7 +2,7 @@ import { clearGuestToken } from '../../game/platform/guest-token-store';
 import { safeLocalStorage } from '../../game/platform/storage/local-save-store';
 
 /** Settings button: forgets the stored online guest token (a random string, no personal data) on this device. */
-export function onlineGuestControls(storage: Pick<Storage, 'removeItem'> | undefined = safeStorage()): HTMLElement {
+export function onlineGuestControls(storage: Pick<Storage, 'removeItem'> | undefined = safeLocalStorage()): HTMLElement {
   const box = document.createElement('div');
   box.className = 'settingsGroup';
   const btn = document.createElement('button');
@@ -18,8 +18,4 @@ export function onlineGuestControls(storage: Pick<Storage, 'removeItem'> | undef
   });
   box.append(btn, note);
   return box;
-}
-
-function safeStorage(): Storage | undefined {
-  return safeLocalStorage();
 }
