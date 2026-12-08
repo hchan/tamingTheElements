@@ -101,10 +101,10 @@ interface HudOnPage {
  * the view height. The HUD camera is top-anchored: on the tall view (portrait play) its top is the canvas top. Pure.
  */
 export function hudOnPage(canvas: { left: number; top: number; width: number; height: number }, coreDisplayWidth: number, viewH: number): HudOnPage {
-  const k = coreDisplayWidth / 1280;
+  const k = coreDisplayWidth / LOGICAL_WIDTH;
   return {
-    hudLeft: canvas.left + (canvas.width - 1280 * k) / 2,
-    hudTop: viewH > 720 ? canvas.top : canvas.top + (canvas.height - 720 * k) / 2,
+    hudLeft: canvas.left + (canvas.width - LOGICAL_WIDTH * k) / 2,
+    hudTop: viewH > LOGICAL_HEIGHT ? canvas.top : canvas.top + (canvas.height - LOGICAL_HEIGHT * k) / 2,
     k,
   };
 }

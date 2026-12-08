@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { CALL_TICKS, FLASH_TICKS, GLINT_ALPHA, barFlashRect, callFit, callPose, dashes, pillFrame, flashPose, type Bar } from './tag-fx';
 import { TAG_OUT_TICKS, tagOutPose } from './tag-out-fx';
 import { PILL_BAR_H, PILL_W, tagPill } from './slim-hud';
-import { resolutionOf } from '../boot/viewport';
+import { LOGICAL_WIDTH, resolutionOf } from '../boot/viewport';
 
 /** Draw helpers of the Arcade tag view (split out of tag-view.ts, no behaviour change). */
 
@@ -112,10 +112,10 @@ export function drawTagPill(g: Phaser.GameObjects.Graphics, team: number, fill: 
 
 /** Keeps the whole call on screen (at its live scale, so the entrance pop-in is covered too): a long name near either edge slides in. */
 export function clampCall(call: Phaser.GameObjects.Text): void {
-  const room = 1280 - 2 * CALL_MARGIN;
+  const room = LOGICAL_WIDTH - 2 * CALL_MARGIN;
   if (call.displayWidth > room) call.setScale(call.scaleX * (room / call.displayWidth));
   const half = call.displayWidth / 2;
-  call.x = Math.max(CALL_MARGIN + half, Math.min(1280 - CALL_MARGIN - half, call.x));
+  call.x = Math.max(CALL_MARGIN + half, Math.min(LOGICAL_WIDTH - CALL_MARGIN - half, call.x));
 }
 
 /** Publishes the call's rect (w 0 when gone) so damage numbers keep clear of it. */
