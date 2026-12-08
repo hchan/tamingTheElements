@@ -1,7 +1,7 @@
 import { clamp01 } from '../views/pose-math';
 import type Phaser from 'phaser';
 import type { Command, RenderActionBar, RenderArcade } from '@core/index';
-import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL } from '@core/index';
+import { Cmd, GUARD_MAX, SwapBlock, METER_BAR, RUN_AWAY_NAME, RUN_TICKS, RUN_TOWARDS_NAME, WEATHER_CHARGE_FULL, TICK_MS } from '@core/index';
 import { LOGICAL_WIDTH as LOGICAL_W } from '../boot/viewport';
 import { ACTION_COMMAND } from '../input/key-map';
 import { gradeRgba } from '../fx/grim-fx';
@@ -107,6 +107,7 @@ export function shortLabels(labels: KeyLabels): KeyLabels {
 
 /** Mirror readout (Player 2 in local Versus): small slots, left-aligned in a row just above the main bar. */
 export const MIRROR_SIDE = 52;
+const TICKS_PER_SEC = 1000 / TICK_MS;
 const MIRROR_GAP = 3;
 const MIRROR_MARGIN = 6;
 export const MIRROR_Y = BAR_Y - MIRROR_SIDE - 6;
@@ -194,7 +195,7 @@ function fillNote(name: string, v: number, full: number): string {
 }
 /** Words for a cooldown in game ticks: the name when ready, else the name and whole seconds left. */
 function leftNote(name: string, left: number): string {
-  return left > 0 ? `${name} ${String(Math.ceil(left / 50))}s` : name;
+  return left > 0 ? `${name} ${String(Math.ceil(left / TICKS_PER_SEC))}s` : name;
 }
 
 /** An ability box's words: its short own name, with whole seconds left while cooling (never colour alone); {} when the sprite is unknown. */

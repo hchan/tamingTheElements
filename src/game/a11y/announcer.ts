@@ -1,4 +1,4 @@
-import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
+import { SimEventKind, TrapReason, type SimEvent, TICK_MS } from '@core/index';
 import { TRAP_WORDS } from '../fx/trap-fx';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
@@ -109,6 +109,7 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Anno
 }
 
 /** Elemental ability lines (FUN-DESIGN 2.24) by element kind (1 fire, 2 water, 3 earth, 4 air): the name, then what it does. */
+const TICKS_PER_SEC = 1000 / TICK_MS;
 const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
   ['', ''],
   ['Ember', 'attack up'],
@@ -131,7 +132,7 @@ function elementalAnnouncement(e: SimEvent): Announcement | undefined {
 /** A Tag press during the bench cooldown: "Tag ready in 3 seconds." `ticksLeft` is in 50 Hz ticks; undefined when it is ready. */
 export function tagNotReady(ticksLeft: number): Announcement | undefined {
   if (ticksLeft <= 0) return undefined;
-  const s = Math.ceil(ticksLeft / 50);
+  const s = Math.ceil(ticksLeft / TICKS_PER_SEC);
   return { key: 'tagNotReady', text: `Tag ready in ${String(s)} ${s === 1 ? 'second' : 'seconds'}.`, important: false };
 }
 
