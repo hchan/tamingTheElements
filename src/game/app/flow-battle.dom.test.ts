@@ -4,6 +4,7 @@ import type { SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from '../platform/storage/local-save-store';
 import { createMemoryStorage, type Result, type SaveStore } from '../platform/storage/save-store';
 import type { ArenaLaunch } from '../scenes/launch';
+import { REPLAY_PROMPT, REPLAY_STATUS_ID } from './replay-viewer';
 import { clock, createRigs, fakeGame, flush, FAKE_REPLAY, WIN, launchOf as launchOfKit, newSession, started as startedKit } from './flow-kit';
 
 const m = vi.hoisted(() => ({
@@ -122,11 +123,11 @@ describe('battle screen', () => {
     r.screens.replay(null).mount(viewer);
     await flush();
     // The fake replay fails validation, which proves the viewer was handed it.
-    expect(viewer.querySelector('#replayStatus')?.textContent).not.toBe('Choose a .replay.json file.');
+    expect(viewer.querySelector(`#${REPLAY_STATUS_ID}`)?.textContent).not.toBe(REPLAY_PROMPT);
     const again = document.createElement('div');
     r.screens.replay(null).mount(again);
     await flush();
-    expect(again.querySelector('#replayStatus')?.textContent).toBe('Choose a .replay.json file.');
+    expect(again.querySelector(`#${REPLAY_STATUS_ID}`)?.textContent).toBe(REPLAY_PROMPT);
   });
 
   it('a failing replay store does not break the flow', async () => {

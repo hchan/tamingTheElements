@@ -102,6 +102,9 @@ interface BarParts {
   readonly progress: HTMLElement;
 }
 
+export const REPLAY_STATUS_ID = 'replayStatus';
+export const REPLAY_PROMPT = 'Choose a .replay.json file.';
+
 function buildBar(
   controls: { current: PlaybackControls | undefined },
   inputs: { current: InputDisplay | undefined },
@@ -115,9 +118,9 @@ function buildBar(
   input.accept = 'application/json,.json';
   input.setAttribute('aria-label', 'Replay file');
   const status = el('span');
-  status.id = 'replayStatus';
+  status.id = REPLAY_STATUS_ID;
   status.setAttribute('role', 'status');
-  status.textContent = 'Choose a .replay.json file.';
+  status.textContent = REPLAY_PROMPT;
   // Visible progress (tick counter) is not a live region: it updates every frame.
   const progress = el('span');
   progress.id = 'replayProgress';
