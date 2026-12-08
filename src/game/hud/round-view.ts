@@ -13,6 +13,7 @@ import {
 } from './round-announcer';
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
+import { FIGHT_OVER_EVENT, FIGHT_SETTLED_EVENT, ROUND_OVER_EVENT } from '../platform/battle-window-events';
 import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
 import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
 import { RESULT_TICKS } from './round-result';
@@ -172,16 +173,16 @@ function drawCards(c: Ctx, on: boolean, tick: number): void {
 
 /** Fires the DOM events keyed to the FIGHT! banner running out and the first-run card settling (fight time, not wall clock). */
 function fireFightEvents(c: Ctx, tick: number): void {
-  // The FIGHT! banner has run out (tick based): the first-run card (app/first-run-hint.ts, FIGHT_OVER_EVENT) may now appear; a literal keeps that card out of this lazy chunk.
+  // The FIGHT! banner has run out (tick based): the first-run card (app/first-run-hint.ts, FIGHT_OVER_EVENT in platform/battle-window-events.ts) may now appear; that leaf module keeps the card out of this lazy chunk.
   if (c.banner.main === 'FIGHT!' && tick >= c.banner.until && !c.fightOverSent && typeof window !== 'undefined') {
     c.fightOverSent = true;
     c.settleAt = tick + FIGHT_SETTLED_TICKS;
-    window.dispatchEvent(new Event('tte:fight-over'));
+    window.dispatchEvent(new Event(FIGHT_OVER_EVENT));
   }
-  // Fight time, not wall clock: the first-run card (FIGHT_SETTLED_EVENT in app/first-run-hint.ts) fades once, FIGHT_SETTLED_TICKS after FIGHT! ends.
+  // Fight time, not wall clock: the first-run card (FIGHT_SETTLED_EVENT in platform/battle-window-events.ts) fades once, FIGHT_SETTLED_TICKS after FIGHT! ends.
   if (c.settleAt >= 0 && !c.settledSent && tick >= c.settleAt && typeof window !== 'undefined') {
     c.settledSent = true;
-    window.dispatchEvent(new Event('tte:fight-settled'));
+    window.dispatchEvent(new Event(FIGHT_SETTLED_EVENT));
   }
 }
 
@@ -286,9 +287,9 @@ function destroyParts(c: Ctx): void {
   c.parts = undefined;
 }
 
-/** The round-end sequence starts at the K.O. or the time call: DOM overlays (the first-run card, ROUND_OVER_EVENT in app/first-run-hint.ts) get out of its way; a literal keeps that card out of this lazy chunk. */
+/** The round-end sequence starts at the K.O. or the time call: DOM overlays (the first-run card, ROUND_OVER_EVENT in platform/battle-window-events.ts) get out of its way; that leaf module keeps the card out of this lazy chunk. */
 function notifyRoundOver(events: readonly SimEvent[]): void {
-  if (typeof window !== 'undefined' && events.some((e) => e.kind === SimEventKind.ko || e.kind === SimEventKind.timeOver)) window.dispatchEvent(new Event('tte:round-over'));
+  if (typeof window !== 'undefined' && events.some((e) => e.kind === SimEventKind.ko || e.kind === SimEventKind.timeOver)) window.dispatchEvent(new Event(ROUND_OVER_EVENT));
 }
 
 /**
