@@ -11,8 +11,7 @@ interface FxProbe {
   readonly bursts: readonly { id: number; status: number; age: number }[];
 }
 const SHOT_DIR = process.env['SHOT_DIR'];
-// Kindled (15) is filtered out of view.forEachStatus in src/core, so it cannot show until the view exposes it (see ideas/brainstorm/kindled-prime-view-exposure.md).
-const STATUSES = [8, 16, 17, 18, 19, 20];
+const STATUSES = [8, 15, 16, 17, 18, 19, 20];
 const frames = (page: Page): Promise<unknown> => page.evaluate(`new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`);
 const probe = (page: Page): Promise<FxProbe | undefined> => page.evaluate<FxProbe | undefined>(`window.__TTE__.arena.statusFx()`);
 
