@@ -130,7 +130,7 @@ describe('arcade versus screen', () => {
     expect(host.querySelector('#arcadeKeysHint')).toBeNull();
     expect(lastOpts().cheats).toBe(false);
     expect(lastOpts().record).toBe(false);
-    expect(lastOpts().replays).toBeDefined();
+    expect(lastOpts().replays.add).toBeTypeOf('function');
     expect(() => lastOpts().onView?.({} as never)).not.toThrow();
     lastOpts().onResult(result({ rounds: [2, 1] }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Victory!');

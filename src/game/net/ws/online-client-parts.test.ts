@@ -17,7 +17,7 @@ describe('chat helpers', () => {
   });
   it('encodes a valid line and refuses an over-long one', () => {
     const f = chatFrameFor(7, 3, 'hi');
-    expect(f).toBeDefined();
+    expect(f).toBeInstanceOf(Uint8Array);
     const d = f && decodeChat(f);
     expect(d?.match).toBe(7);
     expect(d?.seq).toBe(3);
