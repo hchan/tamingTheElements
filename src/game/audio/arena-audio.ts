@@ -1,8 +1,9 @@
 import manifest from '../assets/manifest.generated.json';
 import { readVolumes } from '../platform/volume-setting';
 import { AudioManager, type AudioContextLike } from './audio-manager';
+import { SFX_MUTE_KEY } from './mute-key';
 
-export const MUTE_STORAGE_KEY = 'Taming the Elements.muted';
+export const MUTE_STORAGE_KEY = SFX_MUTE_KEY;
 
 export interface GestureTarget {
   addEventListener(type: string, listener: () => void, options?: { capture?: boolean }): void;
