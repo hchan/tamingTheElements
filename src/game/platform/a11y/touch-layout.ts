@@ -1,3 +1,5 @@
+import { safeLocalStorage } from '../storage/local-save-store';
+
 /**
  * On-screen action button layout: size (compact row or large column) and side (right or left-handed).
  * Device-local presentation choice kept in localStorage (not the save, so it never touches the sim-side save schema).
@@ -20,11 +22,7 @@ type MatchMedia = (query: string) => { readonly matches: boolean };
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
 function defaultStore(): Store | undefined {
-  try {
-    return typeof window === 'undefined' ? undefined : window.localStorage;
-  } catch {
-    return undefined;
-  }
+  return safeLocalStorage();
 }
 
 /** Reads the stored layout; anything unrecognised falls back to the default for that field. */
