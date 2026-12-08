@@ -3,7 +3,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { raceLabel } from '@ui/screens/arcade-versus';
 import type { Screen } from '@ui/screens/screen';
-import { tourStageChip } from '@ui/screens/tour';
+import { TOUR_AGAIN_ID, tourStageChip } from '@ui/screens/tour';
 import { requestOpenTesterPanel } from '@ui/tester/install';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -171,7 +171,7 @@ class TourController {
     this.show(victory);
     void appendEarnedTitle(victory);
     void appendTourClearTitle(victory, this.clearCounted);
-    victory.querySelector<HTMLElement>('#tourAgain')?.focus();
+    victory.querySelector<HTMLElement>(`#${TOUR_AGAIN_ID}`)?.focus();
   }
 
   private showStage(r: TourRun, stage: TourStage, n: string): void {

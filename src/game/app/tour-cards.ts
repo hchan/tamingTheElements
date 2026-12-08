@@ -1,6 +1,6 @@
 import { getCharacter, type CharacterId } from '@core/index';
 import { raceLabel } from '@ui/screens/arcade-versus';
-import { tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
+import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryView, type SplashMember, type SplashSide } from '@ui/screens/tour';
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
 import { getPrefs } from '../platform/a11y/prefs';
@@ -81,7 +81,7 @@ export function overCard(r: TourRun, n: string, onAgain: () => void): HTMLElemen
     id: 'tourOver',
     heading: 'Game over',
     lines: [`The tour ended at ${n}: no continues were left or you gave up.`, ...sum.lines],
-    actions: [{ id: 'tourAgain', label: 'Play again', onClick: onAgain }],
+    actions: [{ id: TOUR_AGAIN_ID, label: 'Play again', onClick: onAgain }],
   });
 }
 
