@@ -42,6 +42,7 @@ export function openingDamage(runSeed: number, player: PlayerKind, rush: boolean
 }
 
 export function summarize(rows: readonly OpeningDamage[]): { min: number; max: number; mean: number } {
+  if (rows.length === 0) throw new Error('summarize: no rows');
   const d = rows.map((r) => r.damage);
   return { min: Math.min(...d), max: Math.max(...d), mean: Math.round((d.reduce((a, b) => a + b, 0) / d.length) * 10) / 10 };
 }
