@@ -40,14 +40,18 @@ export function transferControls(store: SaveStore, onImported: (save: SaveV2) =>
   const exportBtn = el('button', 'menuButton', 'Export save');
   exportBtn.type = 'button';
   exportBtn.addEventListener('click', () => {
-    void prepareExport(store).then((r) => {
-      if (r.ok) {
-        download(r.value);
-        status.textContent = `Exported ${r.value.filename}`;
-      } else {
-        status.textContent = r.message;
-      }
-    });
+    void prepareExport(store)
+      .then((r) => {
+        if (r.ok) {
+          download(r.value);
+          status.textContent = `Exported ${r.value.filename}`;
+        } else {
+          status.textContent = r.message;
+        }
+      })
+      .catch((e: unknown) => {
+        status.textContent = `Export failed: ${e instanceof Error ? e.message : String(e)}`;
+      });
   });
 
   const fileInput = el('input');
