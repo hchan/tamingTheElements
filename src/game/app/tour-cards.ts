@@ -4,6 +4,7 @@ import { TOUR_AGAIN_ID, tourCardView, tourPickView, tourSplashView, tourVictoryV
 import { elementGlyph, mapLayout, tourMapView } from '@ui/screens/tour-map';
 import { getBindings } from '../platform/input/bindings';
 import { getPrefs } from '../platform/a11y/prefs';
+import { plural } from '../platform/text';
 import { ARCADE_RACES, DEFAULT_PICK, partner2For, partnerFor } from './arcade-pick';
 import { anySnag, firstRunSeen } from './first-run-hint';
 import { tourKeysDesktop } from './tour-controls';
@@ -104,7 +105,7 @@ export function resumeCard(saved: TourRun, onResume: () => void, onNew: () => vo
     id: 'tourResume',
     heading: 'World Tour',
     lines: [
-      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${String(saved.continues)} continues left, team ${saved.hero.map(raceLabel).join(', ')}.`,
+      `A tour is in progress: stage ${stage} of ${String(TOUR_STAGES)}, ${plural(saved.continues, 'continue')} left, team ${saved.hero.map(raceLabel).join(', ')}.`,
     ],
     actions: [
       { id: 'tourResumeRun', label: 'Resume', onClick: onResume },

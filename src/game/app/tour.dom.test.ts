@@ -121,6 +121,12 @@ describe('resume', () => {
     expect(r.host.textContent).toMatch(/stage 5 of 9, 2 continues left/);
   });
 
+  it('says "1 continue left" (singular) when one continue remains', () => {
+    const r = mount({ ...mid, continues: 1 });
+    expect(r.host.textContent).toContain('1 continue left');
+    expect(r.host.textContent).not.toContain('1 continues left');
+  });
+
   it('Resume goes to the saved stage and keeps the run', () => {
     const r = mount(mid);
     $('tourResumeRun').click();
@@ -286,6 +292,15 @@ describe('versus splash and battle start', () => {
     expect(r.host.querySelector('#tourSplash')).not.toBeNull();
     press('Enter');
     expect(r.host.querySelector('#battle')).not.toBeNull();
+  });
+
+  it('a held (repeating) Enter does not skip the splash', () => {
+    vi.useFakeTimers();
+    const r = mount(playing, { flags: { ...DEFAULT_UI_FLAGS, forceNoWebgl: true, holdSplash: true } });
+    $('tourResumeRun').click();
+    $('tourFight').click();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true }));
+    expect(r.host.querySelector('#tourSplash')).not.toBeNull();
   });
 
   it('reduced motion skips the splash entirely', () => {

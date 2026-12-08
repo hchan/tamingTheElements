@@ -233,7 +233,7 @@ class TourController {
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        go();
+        if (!e.repeat) go();
       }
     };
     const timer = this.deps.flags.holdSplash ? undefined : window.setTimeout(go, SPLASH_MS);
