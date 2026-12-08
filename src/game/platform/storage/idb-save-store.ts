@@ -4,7 +4,7 @@ import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
 import { SAVE_KEY, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
-export const CHANNEL_NAME = 'tte-save';
+const CHANNEL_NAME = 'tte-save';
 
 /** The slice of BroadcastChannel the store uses, so tests can inject a fake. */
 export interface ChannelLike {
@@ -28,9 +28,9 @@ function defaultChannel(): ChannelLike | null {
 }
 
 export const DB_NAME = 'tte';
-export const DB_VERSION = 1;
+const DB_VERSION = 1;
 export const SLOT = 'main';
-export const MAX_BACKUPS = 5;
+const MAX_BACKUPS = 5;
 
 interface TteDb extends DBSchema {
   saves: { key: string; value: unknown };
