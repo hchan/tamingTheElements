@@ -57,6 +57,19 @@ describe('createPauseDialog (DOM)', () => {
     expect(onResume).toHaveBeenCalledTimes(1);
   });
 
+  it('a repeated Escape (held key) while open is prevented but does not resume', () => {
+    const onResume = vi.fn();
+    dialog = open({ onResume, onPause: vi.fn() });
+    dialog.open();
+    const rep = new KeyboardEvent('keydown', { key: 'Escape', repeat: true, cancelable: true, bubbles: true });
+    document.dispatchEvent(rep);
+    expect(rep.defaultPrevented).toBe(true);
+    expect(onResume).not.toHaveBeenCalled();
+    expect(document.getElementById(PAUSE_OVERLAY_ID)?.hidden).toBe(false);
+    key('Escape');
+    expect(onResume).toHaveBeenCalledTimes(1);
+  });
+
   it('traps Tab and Shift+Tab inside, wrapping Resume -> Exit -> Resume', () => {
     dialog = open();
     dialog.open();
