@@ -1,7 +1,5 @@
 import type Phaser from 'phaser';
 import { SimEventKind, type RenderCharacter, type RenderProjectile, type RenderView, type SimEvent } from '@core/index';
-import { poseHoldMs } from '../fx/hit-feel';
-import { smoothKindForDef } from '../fx/ability-smooth';
 import { PoseVfx } from './pose-vfx';
 import { tagEntryOf } from './tag-entry';
 import { CAST_HOLD_MS, CAST_Z, PROJ_CAST_GAP_MS, PROJ_CAST_Z, shadowFor, type ShadowPose } from './pose-depth';
@@ -29,8 +27,9 @@ import { PoseCc } from './pose-cc';
 import { TurnFlip } from './turn-flip';
 import { backingNow, sheetFrame, showFrame, type FrameCtx } from './pose-frames';
 import { arcadePose, nearestCasterSlot, trackWalk, type WalkStep } from './pose-layer-steps';
+import { confirmHit } from './pose-layer-hit-confirm';
 import { drawnCharacters } from './pose-probe';
-import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, HURRICANE_REPEAT_MS, LUNGE_HOLD_MS, SUPER_CHARGE_MS } from './pose-layer-consts';
+import { AFTER_GAP_PX, CHARGE_MS, DEAD_OR_BENCHED, SUPER_CHARGE_MS } from './pose-layer-consts';
 export type { PoseState, SheetDrawn };
 
 /**
@@ -116,23 +115,8 @@ export class PoseLayer {
     for (const e of events) {
       switch (e.kind) {
         case SimEventKind.hitConfirmed: {
-          const t = (e['target'] ?? -1) & (SLOTS - 1);
-          const a = (e['attacker'] ?? e.sourceId) & (SLOTS - 1);
-          const kind = smoothKindForDef(e['ability'] ?? -1);
-          // Hurricane pulses 2..: a repeat hit from the same hurricane keeps the sim running (no pose hold); a lunge holds a touch longer.
-          const repeat = kind === 'spin' && this.clk.fxMs - (this.abil.hurriAt[a] ?? -1e9) < HURRICANE_REPEAT_MS;
-          if (kind === 'spin') this.abil.hurriAt[a] = this.clk.fxMs;
-          const base = repeat ? 0 : poseHoldMs(e['strength'] ?? 0, this.clk.reduced);
-          this.clk.holdMs = Math.max(this.clk.holdMs, base + (kind === 'lunge' && !this.clk.reduced ? LUNGE_HOLD_MS : 0));
-          if (kind === 'grab' && !this.clk.reduced) {
-            this.abil.squeezeAt[t] = this.clk.fxMs;
-            this.abil.squeezeDir[t] = (this.s.lx[a] ?? 0) >= (this.s.lx[t] ?? 0) ? 1 : -1;
-          }
-          if (!this.clk.reduced && a !== t) {
-            this.abil.strikeAt[a] = this.clk.fxMs;
-            this.abil.strikeDir[a] = (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1;
-          }
-          this.start(t, PoseKind.hurt, (this.s.lx[t] ?? 0) >= (this.s.lx[a] ?? 0) ? 1 : -1, ((e['strength'] ?? 0) / 3));
+          const h = confirmHit(e, this.s, this.clk, this.abil);
+          this.start(h.slot, PoseKind.hurt, h.dir, h.power);
           break;
         }
         case SimEventKind.dashed: {
