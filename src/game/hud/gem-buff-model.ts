@@ -2,6 +2,7 @@
  * Pure view-model of the gem power-up HUD icon (ideas/brainstorm/element-gems-g4.md). The sim gem block (G1) has no view field
  * yet, so this is written against a small reader interface like stun-bar-model.ts; no DOM, no Phaser, no painter.
  */
+import { TICK_MS } from '@core/menu-index';
 import { buffRemaining, GEM_BUFF_TICKS, GEM_POWERUPS } from '../app/gem-powerups';
 import { GEM_ELEMENTS, type GemElement } from '../fx/gem-shapes';
 
@@ -30,7 +31,7 @@ interface GemBuffView {
   readonly steady: boolean;
 }
 
-const TICKS_PER_SECOND = 50;
+const TICKS_PER_SECOND = 1000 / TICK_MS;
 
 /** The HUD view for an active buff, or null when the id is unknown or the buff has ended. */
 export function gemBuffView(r: GemBuffReading): GemBuffView | null {

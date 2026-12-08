@@ -1,11 +1,13 @@
 /**
  * Bonus stage (World Tour): after every third tour win, a short timed round of smashing themed targets for score and a reward.
- * Pure model, no DOM, no Phaser, no sim state. Time is counted in ticks (50 per second). Plain words only for players.
+ * Pure model, no DOM, no Phaser, no sim state. Time is counted in ticks (the sim rate). Plain words only for players.
  */
+import { TICK_MS } from '@core/menu-index';
+
 export type BonusElement = 'ice' | 'earth' | 'fire' | 'air';
 type BonusTargetKind = 'barrel' | 'crystal';
 
-export const BONUS_TICKS_PER_SECOND = 50;
+export const BONUS_TICKS_PER_SECOND = 1000 / TICK_MS;
 /** A bonus stage follows every third tour win. */
 const BONUS_EVERY_N_WINS = 3;
 /** Stage length: 20 seconds in ticks. */
