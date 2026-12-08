@@ -1,3 +1,4 @@
+import { TUTORIAL_CARD_ID } from '@ui/screens/tutorial-overlay';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { HUD_AVOID_KEY, hudFrame, type HudRect } from '../hud/arcade-hud';
 import { publishAvoidSlot } from '../fx/hazard-view';
@@ -20,7 +21,7 @@ type Registry = { get(key: string): unknown; set(key: string, v: unknown): unkno
 /** Sets the card's rect in the registry's avoid lists; cleared when the card is hidden, the canvas is missing, or `root` is undefined. */
 export function publishCardAvoid(registry: Registry | undefined, root: HTMLElement | undefined, host: HTMLElement | undefined): void {
   if (!registry) return;
-  const card = root?.querySelector<HTMLElement>('#tutorialCard');
+  const card = root?.querySelector<HTMLElement>(`#${TUTORIAL_CARD_ID}`);
   const canvas = host?.querySelector('canvas');
   publishAvoidRect(registry, card && !card.hidden && canvas ? cardAvoidRect(card.getBoundingClientRect(), canvas.getBoundingClientRect()) : undefined);
 }
