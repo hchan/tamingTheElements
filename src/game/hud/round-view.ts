@@ -13,7 +13,7 @@ import {
 } from './round-announcer';
 import { bannerDims, easeClear, fighterUnder } from './banner-clear';
 import { screenBox } from './screen-box';
-import { bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
+import { BANNER_KEY, bannerDraws, cutUp, fightYields, introClockStart } from './banner-lanes';
 import { BANNER_Y, CARD_Y, DEPTH, MAIN_PX, SUB_GAP, buildParts, drawPips, fillStrips, type RoundParts } from './round-parts';
 import { RESULT_TICKS } from './round-result';
 import { mountResultView, type ResultState } from './round-result-view';
@@ -251,7 +251,7 @@ function draw(c: Ctx): void {
   const on = bannerOn(c, tick);
   const slow = bannerScale((tick - clockFrom(c)) * TICK_MS, banner.reduced);
   // The damage numbers (Hud.drawArcade) thin out under a banner, so the stacked KO numbers never bury its caption.
-  if (hud.registry.get('tte.banner') !== on) hud.registry.set('tte.banner', on);
+  if (hud.registry.get(BANNER_KEY) !== on) hud.registry.set(BANNER_KEY, on);
   if (parts.main.text !== banner.main) parts.main.setText(banner.main);
   if (parts.sub.text !== banner.sub) parts.sub.setText(banner.sub);
   const frame = bannerFrame(banner.main, tick - clockFrom(c), banner.until - tick, banner.reduced, slow, FADE_IN_TICKS, FADE_OUT_TICKS);
@@ -279,7 +279,7 @@ function probe(c: Ctx): RoundState {
 
 /** Destroys the game objects and clears the shared flags. */
 function destroyParts(c: Ctx): void {
-  c.hud.registry.set('tte.banner', false);
+  c.hud.registry.set(BANNER_KEY, false);
   c.results.destroy();
   const parts = c.parts;
   if (parts) for (const o of [parts.main, parts.sub, parts.timer, parts.cue, parts.pips, ...parts.pipLabels, parts.halo, parts.band, ...parts.cardBands, ...parts.cards]) o.destroy();
