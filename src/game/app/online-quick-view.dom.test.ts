@@ -21,6 +21,22 @@ describe('createQuickView behaviour', () => {
     expect(v.root.classList.contains('panelOpen')).toBe(false);
   });
 
+  it('the match menu icon toggles the panel and aria-expanded', () => {
+    const v = view();
+    const menu = v.root.querySelector<HTMLButtonElement>('#quickMenu');
+    expect(menu?.getAttribute('aria-label')).toBe('Match menu');
+    expect(menu?.hidden).toBe(true);
+    expect(menu?.getAttribute('aria-expanded')).toBe('false');
+    v.show('playing');
+    expect(menu?.hidden).toBe(false);
+    menu?.click();
+    expect(v.root.classList.contains('panelOpen')).toBe(true);
+    expect(menu?.getAttribute('aria-expanded')).toBe('true');
+    menu?.click();
+    expect(v.root.classList.contains('panelOpen')).toBe(false);
+    expect(menu?.getAttribute('aria-expanded')).toBe('false');
+  });
+
   it('fail, report, pick and lockPick', () => {
     const v = view();
     v.fail('bad');

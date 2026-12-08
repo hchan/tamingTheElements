@@ -85,8 +85,30 @@ function buildButtons(h: QuickHandlers): Record<ButtonId, HTMLButtonElement> {
   };
 }
 
-export function createQuickView(h: QuickHandlers): QuickView {
-  const root = el('div', 'menuPage onlineScreen onlineQuick');
+/** In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel. */
+function matchMenuToggle(root: HTMLElement): { menu: HTMLButtonElement; setPanel: (open: boolean) => void } {
+  const menu = el('button', 'onlineMenuToggle', '≡');
+  menu.type = 'button';
+  menu.id = 'quickMenu';
+  menu.setAttribute('aria-label', 'Match menu');
+  menu.setAttribute('aria-expanded', 'false');
+  menu.hidden = true;
+  const setPanel = (open: boolean): void => {
+    root.classList.toggle('panelOpen', open);
+    menu.setAttribute('aria-expanded', String(open));
+  };
+  menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  return { menu, setPanel };
+}
+
+function byControl(id: ControlId, picker: HTMLElement, link: HTMLElement, back: HTMLElement, buttons: Record<ButtonId, HTMLButtonElement>): HTMLElement {
+  if (id === 'quickPick') return picker;
+  if (id === 'quickLink') return link;
+  if (id === 'quickBack') return back;
+  return buttons[id];
+}
+
+function buildNotices(): { heading: HTMLElement; intro: HTMLElement; status: HTMLElement; failBox: HTMLElement; link: HTMLElement } {
   const heading = el('h1', 'heading', 'Online');
   const intro = el('p', 'onlineIntro', ONLINE_INTRO);
   const status = el('p');
@@ -98,6 +120,14 @@ export function createQuickView(h: QuickHandlers): QuickView {
   failBox.hidden = true;
   const link = el('p', 'onlineChip');
   link.id = 'quickLink';
+  return { heading, intro, status, failBox, link };
+}
+
+const ALL_CONTROLS: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
+
+export function createQuickView(h: QuickHandlers): QuickView {
+  const root = el('div', 'menuPage onlineScreen onlineQuick');
+  const { heading, intro, status, failBox, link } = buildNotices();
 
   const { picker, sels } = buildPicker();
   const buttons = buildButtons(h);
@@ -107,18 +137,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
   back.setAttribute('href', '#main');
   back.id = 'quickBack';
 
-  // In a match the controls fold into this icon (like the chat dock): the arena fills the screen as in Play; the icon opens or closes the panel.
-  const menu = el('button', 'onlineMenuToggle', '\u2261');
-  menu.type = 'button';
-  menu.id = 'quickMenu';
-  menu.setAttribute('aria-label', 'Match menu');
-  menu.setAttribute('aria-expanded', 'false');
-  menu.hidden = true;
-  const setPanel = (open: boolean): void => {
-    root.classList.toggle('panelOpen', open);
-    menu.setAttribute('aria-expanded', String(open));
-  };
-  menu.addEventListener('click', () => { setPanel(!root.classList.contains('panelOpen')); });
+  const { menu, setPanel } = matchMenuToggle(root);
 
   const subs = [
     withSub(buttons.quickFind, 'quickFind', 'Find an opponent', 'Starts the search'),
@@ -126,23 +145,18 @@ export function createQuickView(h: QuickHandlers): QuickView {
     withSub(buttons.quickAgain, 'quickAgain', 'Play again', 'Another match'),
   ];
 
-  const byControl = (id: ControlId): HTMLElement => {
-    if (id === 'quickPick') return picker;
-    if (id === 'quickLink') return link;
-    if (id === 'quickBack') return back;
-    return buttons[id];
-  };
-  const all: ControlId[] = ['quickFind', 'quickCancel', 'quickPick', 'quickReady', 'quickRetry', 'quickReload', 'quickAgain', 'quickLeave', 'quickBack', 'quickLink'];
+  const control = (id: ControlId): HTMLElement => byControl(id, picker, link, back, buttons);
+  const all = ALL_CONTROLS;
 
   root.append(menu, heading, intro, status, failBox, link, picker, report, buttons.quickFind, buttons.quickCancel, buttons.quickReady, buttons.quickRetry, buttons.quickReload, buttons.quickAgain, buttons.quickLeave, back, ...subs);
-  for (const id of all) byControl(id).hidden = true;
+  for (const id of all) control(id).hidden = true;
   let first = true;
 
   return {
     root,
     show(state) {
       const on = controlsFor(state);
-      for (const id of all) byControl(id).hidden = !on.includes(id);
+      for (const id of all) control(id).hidden = !on.includes(id);
       const live = state === 'playing';
       if (live !== root.classList.contains(ONLINE_LIVE_CLASS)) setPanel(false);
       root.classList.toggle(ONLINE_LIVE_CLASS, live);
@@ -156,7 +170,7 @@ export function createQuickView(h: QuickHandlers): QuickView {
         first = false;
         focusHeading(root);
       } else if (lead !== undefined && !root.querySelector('[data-keep-focus]:focus-within')) {
-        const target = state === 'matched' ? sels[0] : byControl(lead);
+        const target = state === 'matched' ? sels[0] : control(lead);
         target?.focus();
       }
     },
