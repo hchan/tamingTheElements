@@ -276,7 +276,7 @@ export class OnlineClient {
     const f = this.lastError ? this.errorFailure(this.lastError.code, this.lastError.retryAfterSec) : closeFailure(code);
     if (f.kind === 'update-needed' || f.kind === 'resting' || this.resting) this.end(this.resting ?? (f.kind === 'resting' ? this.http.rest(0) : f));
     else if (code === 1000 && !this.lastError) this.end(undefined);
-    else void this.reconnect();
+    else void this.reconnect().catch(() => { this.reconnecting = false; this.end(NET); }); // A throw (e.g. in onEvent) must not leave the flag set.
   }
 
   private async reconnect(): Promise<void> {
