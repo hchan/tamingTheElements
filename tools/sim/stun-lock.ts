@@ -25,7 +25,7 @@ export interface StunLock {
   readonly supersPerMatch: number;
 }
 
-export function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES): StunLock {
+function measureStunLock(seeds: number, teamSize: 1 | 2 = 1, races: readonly string[] = RACES): StunLock {
   let stunned = 0;
   let total = 0;
   let longest = 0;
