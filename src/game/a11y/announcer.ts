@@ -1,4 +1,5 @@
-import { SimEventKind, TrapReason, type SimEvent, TICK_MS } from '@core/index';
+import { SimEventKind, TrapReason, type SimEvent } from '@core/index';
+import { TICKS_PER_SEC } from '../hud/stun-secs';
 import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
 
@@ -110,7 +111,6 @@ function trapAnnouncement(e: SimEvent, teamOf: (entity: number) => number): Anno
 }
 
 /** Elemental ability lines (FUN-DESIGN 2.24) by element kind (1 fire, 2 water, 3 earth, 4 air): the name, then what it does. */
-const TICKS_PER_SEC = 1000 / TICK_MS;
 const ELEMENTAL_LINES: readonly (readonly [string, string])[] = [
   ['', ''],
   ['Ember', 'attack up'],
