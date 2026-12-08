@@ -7,7 +7,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
-import { parseScoutBriefs } from './scout-format';
+import { FIELD_LINE_RE, parseScoutBriefs } from './scout-format';
 
 const BLOCK_EXITS = new Set([10, 11, 12, 13]);
 
@@ -15,6 +15,8 @@ export function scoutBriefProblems(text: string): string[] {
   const out: string[] = [];
   for (const b of parseScoutBriefs(text)) {
     const block = b.lines.join('\n');
+    const pri = b.lines.map((l) => FIELD_LINE_RE.exec(l)).find((m) => m?.[1] === 'priority')?.[2]?.trim();
+    if (pri !== undefined && !/^(high|medium|low)$/.test(pri)) out.push(`${b.slug}: priority must be high, medium or low`);
     const r = /pool:check\s+exit\s+(\d+)/i.exec(block);
     if (!r) { out.push(`${b.slug}: no pool:check result`); continue; }
     if (BLOCK_EXITS.has(Number(r[1])) && !/\b(dropped|blocked)\b/i.test(block)) out.push(`${b.slug}: exit ${r[1]} but not marked dropped/blocked`);
