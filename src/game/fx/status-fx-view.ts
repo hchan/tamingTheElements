@@ -91,7 +91,7 @@ export function mountStatusFxView(arena: Phaser.Scene, view: RenderView, reduceM
       view.forEachStatus(c.id, (st) => {
         if (!lookOf(st.id)) return;
         current.set(`${String(c.id)}:${String(st.id)}`, { payload: { ...body, id: c.id, status: st.id }, start: st.startTick, expire: st.expireTick });
-      });
+      }, true);
     });
     const live = tracker.update(now, current);
     const loops: { id: number; status: number }[] = [];
