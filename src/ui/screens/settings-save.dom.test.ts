@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { DIFFICULTY, newEmptyState } from '@core/menu-index';
+import { TOUCH_LAYOUT_KEY } from '../../game/platform/a11y/touch-layout';
 import { applyUiScale, loadSave } from './settings';
 import { fakeStore, useSettingsHarness } from './settings-kit';
 
@@ -26,7 +27,7 @@ describe('applyUiScale / loadSave', () => {
   });
 
   it('on-screen button size and side: default to auto/right, and submit stores them device-locally and applies them', async () => {
-    localStorage.removeItem('tte.touchLayout');
+    localStorage.removeItem(TOUCH_LAYOUT_KEY);
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     await h.mountWith(fakeStore());
     expect(h.checked('touchSize')).toBe('auto');
@@ -46,7 +47,7 @@ describe('applyUiScale / loadSave', () => {
     expect(hap?.checked).toBe(true);
     if (hap) hap.checked = false;
     await h.submit();
-    expect(JSON.parse(localStorage.getItem('tte.touchLayout') ?? '{}')).toEqual({
+    expect(JSON.parse(localStorage.getItem(TOUCH_LAYOUT_KEY) ?? '{}')).toEqual({
       size: 'compact',
       side: 'left',
       haptics: false,
@@ -55,24 +56,24 @@ describe('applyUiScale / loadSave', () => {
     expect(document.documentElement.dataset['touchSize']).toBe('compact');
     expect(document.documentElement.dataset['touchSide']).toBe('left');
     vi.unstubAllGlobals();
-    localStorage.removeItem('tte.touchLayout');
+    localStorage.removeItem(TOUCH_LAYOUT_KEY);
     delete document.documentElement.dataset['touchSize'];
     delete document.documentElement.dataset['touchSide'];
   });
 
   it('desktop (no coarse pointer): hides the on-screen button rows and keeps a stored layout on Save', async () => {
     const stored = { size: 'compact', side: 'left', haptics: false };
-    localStorage.setItem('tte.touchLayout', JSON.stringify(stored));
+    localStorage.setItem(TOUCH_LAYOUT_KEY, JSON.stringify(stored));
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     try {
       await h.mountWith(fakeStore());
       expect(h.radios('touchSize')).toHaveLength(0);
       expect(h.root.querySelector('input[name="touchHaptics"]')).toBeNull();
       await h.submit();
-      expect(JSON.parse(localStorage.getItem('tte.touchLayout') ?? '{}')).toEqual(stored);
+      expect(JSON.parse(localStorage.getItem(TOUCH_LAYOUT_KEY) ?? '{}')).toEqual(stored);
     } finally {
       vi.unstubAllGlobals();
-      localStorage.removeItem('tte.touchLayout');
+      localStorage.removeItem(TOUCH_LAYOUT_KEY);
       delete document.documentElement.dataset['touchSize'];
       delete document.documentElement.dataset['touchSide'];
     }
