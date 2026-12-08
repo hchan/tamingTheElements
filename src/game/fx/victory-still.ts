@@ -19,7 +19,7 @@ export function victoryStillFor(hero: string, won: boolean, search: string, devB
 }
 
 /** Swaps the winner card's face for the still once it has loaded (a failed load keeps the face). `root` is the results view. */
-export function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
+function applyVictoryStill(root: HTMLElement, hero: string, url: string): void {
   const img = new Image();
   img.onload = () => {
     const face = root.querySelector<HTMLElement>('.matchEndMain .matchEndFace');
@@ -77,7 +77,7 @@ export function chipVectors(count: number = CHIP_COUNT): { dx: number; dy: numbe
 }
 
 /** A short rock-chip and dust burst around the portrait (earth heroes). Chips are removed when done. */
-export function applyChipBurst(face: HTMLElement): void {
+function applyChipBurst(face: HTMLElement): void {
   const host = face.parentElement;
   if (!host || typeof face.animate !== 'function') return;
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
