@@ -1,8 +1,5 @@
 import type Phaser from 'phaser';
 
-/** Game event emitted when a full-screen DOM overlay starts or stops blocking the arena (true = blocked). */
-export const BLOCKED_EVENT = 'tte:blocked';
-
 function button(id: string, label: string, text: string): HTMLButtonElement {
   const b = document.createElement('button');
   b.id = id;
