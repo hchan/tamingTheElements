@@ -70,7 +70,7 @@ describe('tour cards', () => {
     expect(onGiveUp).toHaveBeenCalledTimes(1);
     const none = lostCard(run({ status: 'lost', continues: 0 }), 'Stage 2', onContinue, onGiveUp);
     expect(btn(none, 'tourContinue').disabled).toBe(true);
-    expect(none.textContent).toContain('None left: the tour is over.');
+    expect(none.textContent).toContain('No continues left: the tour is over.');
     btn(none, 'tourContinue').click();
     expect(onContinue).toHaveBeenCalledTimes(1);
   });
