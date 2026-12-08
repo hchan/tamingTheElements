@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { voidMote, voidRing, type VoidMoteOut, type VoidRingOut } from './void-stage-motion';
+import { tri, voidMote, voidRing, type VoidMoteOut, type VoidRingOut } from './void-stage-motion';
 
 const W = 1280;
+
+describe('tri', () => {
+  it('is a 0..1..0 triangle wave and returns 0 for non-finite input', () => {
+    expect(tri(0)).toBe(0);
+    expect(tri(0.25)).toBe(0.5);
+    expect(tri(0.5)).toBe(1);
+    expect(tri(NaN)).toBe(0);
+    expect(tri(Infinity)).toBe(0);
+  });
+});
 
 describe('voidMote', () => {
   it('is deterministic and stays in range', () => {
