@@ -1,8 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireSlot, isPassthrough, MANUAL_FALLBACK, FALLBACK_PASS_LINE, decideWait, loadWaitDefault, main, queuePosition, shouldWaitForLoad, slotCount, waitMessage, formatHolders, STILL_QUEUED_LINE, WAIT_LOG_MS, PRIORITY_MAX_DEFER_MS, type SlotWait } from '../../tools/ci/cpu-slot';
 import * as cancelMod from '../../tools/ci/cpu-slot-cancel';
@@ -12,6 +11,7 @@ import { CPU_BUILDER_LOAD_WAIT_MS, CPU_LOAD_WAIT_MS, loadWaitMs } from '../../to
 import { readFileSync } from 'node:fs';
 import { GATE_CODES, GATE_CPU_FALLBACK_NOT_FULL, RC_TABLE, MQ_ADD_CODES } from '../../tools/ci/mq-rc';
 import { acquireLock, lockHolder, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
+import { scratchRoot } from './helpers/scratch-root';
 
 let root: string;
 let t = Date.now();

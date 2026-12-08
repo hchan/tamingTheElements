@@ -4,9 +4,7 @@ import {
 import {
   mkdirSync, mkdtempSync, rmSync, writeFileSync,
 } from 'node:fs';
-import {
-  join, resolve,
-} from 'node:path';
+import { join } from 'node:path';
 import {
   afterEach, beforeEach, describe, expect, it,
 } from 'vitest';
@@ -19,9 +17,9 @@ import {
 import {
   slugDoneReason, directCommitDone, queuedDoneReason, CLAIM_STALE_MS, doneReason, EXIT_NO_IDEA, ideaGate, firstReader, ideaFiles, EXIT_SHARED_BUSY, EXIT_SIM_BUSY, isSimBrief, lockVerdict, pacingVerdict, EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_LOW_LOAD, parseArgs, readClaims, readBriefFiles, overlapHolders, filesOverlap, EXIT_FILES_OVERLAP, releaseClaims, writeClaims, type Brief,
 } from '../../tools/ci/pool-check';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-check-')); });

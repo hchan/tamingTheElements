@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
 import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });

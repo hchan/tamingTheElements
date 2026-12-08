@@ -2,11 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { scratchRoot } from './helpers/scratch-root';
 
 const hooks = resolve(import.meta.dirname, '../../.claude/hooks');
 const alarm = join(hooks, 'push-alarm.mjs');
 const dirs: string[] = [];
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 const cleanEnv = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 const T = (iso: string): number => Date.parse(iso);

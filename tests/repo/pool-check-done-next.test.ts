@@ -2,9 +2,7 @@
 import {
   mkdirSync, mkdtempSync, rmSync, writeFileSync,
 } from 'node:fs';
-import {
-  join, resolve,
-} from 'node:path';
+import { join } from 'node:path';
 import {
   afterEach, beforeEach, describe, expect, it,
 } from 'vitest';
@@ -15,9 +13,9 @@ import {
 import {
   brainstormCandidates, mergedUnmoved, readyDoneReason, classedCandidates, doneReason, shippedReason, nextOutput, EXIT_DONE, ownBranchDone, EXIT_NO_IDEA, EXIT_SIM_BLOCKED, ideaGate, isSimBlocked, EXIT_SIM_NO_LIE, EXIT_GATED, splitShipped, hidePcBound, needsPc, simNoViolations, parseArgs, readClaims, writeClaims, type Brief,
 } from '../../tools/ci/pool-check';
+import { scratchRoot } from './helpers/scratch-root';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 
 let root: string;
 beforeEach(() => { root = mkdtempSync(join(scratchRoot(), 'pool-check-')); });

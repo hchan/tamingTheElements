@@ -1,12 +1,12 @@
 import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 
 /** Fixture root under .scratch (repo rule: no OS temp dir). */
-const scratchRoot = (): string => { mkdirSync(resolve('.scratch'), { recursive: true }); return resolve('.scratch'); };
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildCheckCommand, firstFailure, parseBase, runCheckPc, type CheckDeps } from '../../tools/ci/check-pc';
 import type { GateQueue } from '../../tools/ci/pc-gate';
 import { renderJob } from '../../tools/ci/pc-job';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
 beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'check-pc-')); });
