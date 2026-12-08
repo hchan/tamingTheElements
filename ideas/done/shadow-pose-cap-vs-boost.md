@@ -1,5 +1,5 @@
 ---
-status: idea
+status: done
 added: 2026-12-02
 sim: no | size: S | blocked-by: merge of aea6326
 ---
@@ -17,3 +17,7 @@ Decide one cap: either raise `SHADOW_ALPHA_CAP` to `GROUND_SHADOW_MAX_ALPHA` or 
 ## Test
 
 A unit test that a boosted shadow alpha passed through `shadowPose` is not reduced below the shared cap (fails while the two constants differ).
+
+## Progress
+
+2026-12-08: done. One exported `SHADOW_ALPHA_CAP = 0.7` (pose-depth.ts) now clamps both the pose shadow and `groundShadowAlpha`; `GROUND_SHADOW_MAX_ALPHA` removed. No on-screen change. Owner look call (open): raising the cap to 0.9 would darken water/air shadows and changes the look.
