@@ -13,6 +13,7 @@ import { getPrefs } from '../platform/a11y/prefs';
 import { syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
+import { HINT_STYLE } from './hint-style';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
 import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
@@ -384,7 +385,7 @@ export class ActionBarView extends ActionBarSlotArt {
     }
     this.hint ??= this.scene.add.text(
       0, 0, '',
-      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', color: '#d8c89a', backgroundColor: '#0b0a09e0', padding: { x: 8, y: 3 } }),
+      crisp(this.scene, { fontFamily: HUD_FONT, fontSize: `${String(Math.round(17 * phoneBoost(this.scene, 1.4)))}px`, fontStyle: 'bold', ...HINT_STYLE, padding: { x: 8, y: 3 } }),
     ).setDepth(HUD_LABEL);
     this.hint.setVisible(true).setPosition(this.wx(h.x), this.wy(h.y)).setScale(this.box.scale);
     if (this.hint.text !== h.text) this.hint.setText(h.text);
