@@ -2,6 +2,7 @@ import { el, navigateHash } from '@ui/dom';
 import { focusHeading } from '@ui/keyboard';
 import { installTabWrap } from '@ui/tab-wrap';
 import { arcadePickView, arcadeResultsView, raceLabel } from '@ui/screens/arcade-versus';
+import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import type { Screen } from '@ui/screens/screen';
 import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
@@ -302,7 +303,7 @@ export function arcadeVersusScreen(deps: ArcadeVersusDeps): Screen {
     // Join-in from the results: a second player presses J, picks a hero, and the rematch starts with them on the AI's side.
     if (view && canJoinIn(r.pick)) offJoin = joinIn(view, epoch, r.pick);
     // The primary action takes focus (not the heading), and a held Enter or Space must not auto-repeat into Rematch.
-    view?.querySelector<HTMLElement>('#arcadeRematch')?.focus({ preventScroll: true });
+    view?.querySelector<HTMLElement>(`#${ARCADE_REMATCH_ID}`)?.focus({ preventScroll: true });
     listenEscape(blockActionRepeat);
   };
 

@@ -43,6 +43,7 @@ vi.mock('./download', () => ({
 }));
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
+import { ARCADE_REMATCH_ID } from '@ui/screens/arcade-versus-results';
 import { keysHint } from './arcade-keys-hint';
 import { FIGHT_OVER_EVENT } from '../platform/battle-window-events';
 import { arcadeVersusScreen, mountArcade, unmountArcade, type ArcadeVersusDeps } from './arcade-versus';
@@ -180,8 +181,8 @@ describe('arcade versus screen', () => {
     expect(host.textContent).not.toContain("The AI's team");
     (host.querySelector('#downloadReplay') as HTMLElement).click();
     expect(h.downloads).toEqual([replay]);
-    expect(document.activeElement?.id).toBe('arcadeRematch');
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    expect(document.activeElement?.id).toBe(ARCADE_REMATCH_ID);
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches).toHaveLength(2);
     lastOpts().onResult(result({ outcome: 'win' }));
@@ -198,7 +199,7 @@ describe('arcade versus screen', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(navigate).toHaveBeenCalledWith('main');
     navigate.mockClear();
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(navigate).not.toHaveBeenCalled();
@@ -275,7 +276,7 @@ describe('arcade versus screen', () => {
     lastOpts().onResult(result({ pick: { local: true, player: 'sindarosa', enemy: 'pax', level: 'normal' } as never, outcome: 'lose' }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Player 2 wins!');
     expect(host.textContent).toContain('Player 1 (Sindarosa (fire)) against Player 2 (Pax (earth))');
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     lastOpts().onResult(
       result({ pick: { local: true, player: 'sindarosa', enemy: 'pax' } as never, outcome: 'win', heroes: [{ race: 'sindarosa', team: 0, pct: 10 }, { race: 'pax', team: 1, pct: 20 }] as never }),
@@ -295,7 +296,7 @@ describe('arcade versus screen', () => {
     expect(first.partner).toEqual(expect.any(String));
     expect(first.partner2).toEqual(expect.any(String));
     lastOpts().onResult(result());
-    (host.querySelector('#arcadeRematch') as HTMLElement).click();
+    (host.querySelector(`#${ARCADE_REMATCH_ID}`) as HTMLElement).click();
     await flush();
     expect(h.launches[1]?.pick).toEqual(first);
     // The picker re-reads the remembered pick on "Change fighters" (happy-dom does not honour option.selected, so
