@@ -1,4 +1,5 @@
 import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
+import { clamp01 } from '../views/pose-math';
 
 /**
  * Pure helpers of the Arcade trap marker (WP 39b): the words on a trap, its element colour and its alpha. No Phaser, so
@@ -41,8 +42,8 @@ export const TRAP_ARM_VIEW_TICKS = 30;
 
 /** Animation phase of a trap. Reduced motion freezes `t` at a fixed mid pose and drops the urgency pulse; `arm` still shows progress. */
 export function trapPhase(armLeft: number, lifeLeft: number, tick: number, reduced: boolean): TrapPhase {
-  const arm = armLeft > 0 ? Math.max(0, Math.min(1, 1 - armLeft / TRAP_ARM_VIEW_TICKS)) : 1;
-  const urgency = reduced || armLeft > 0 ? 0 : Math.max(0, Math.min(1, 1 - lifeLeft / TRAP_BLINK_TICKS));
+  const arm = armLeft > 0 ? clamp01(1 - armLeft / TRAP_ARM_VIEW_TICKS) : 1;
+  const urgency = reduced || armLeft > 0 ? 0 : clamp01(1 - lifeLeft / TRAP_BLINK_TICKS);
   return { arm, t: reduced ? 1.3 : tick / 50, urgency };
 }
 
