@@ -87,12 +87,6 @@ export function firstRunShortLine(b: Bindings, snag = true, partner = true, name
   return `Move ${moveKeys(b)}. ${parts.join(', ')}.`;
 }
 
-/** True while the portrait "rotate your device" overlay covers the arena (the card stays hidden and untimed until it is dismissed). */
-function rotateBlocked(): boolean {
-  const o = typeof document === 'undefined' ? null : document.getElementById('rotateOverlay');
-  return o !== null && !o.hidden;
-}
-
 /** Fallback when no FIGHT_OVER_EVENT arrives (a replay, a round that starts mid-way): the card still shows after this long. */
 export const INTRO_FALLBACK_MS = 7000;
 
@@ -317,9 +311,8 @@ export function firstRunHint(
     // The cut and tag listeners stay until the card is gone: a tap on Super starts this fade first, and the card (still on screen for 1.5 s) must leave at once when the cut-in starts (QA r91).
     removeAfterFade(card, removeCard);
   };
-  /** The fight has run FIGHT_SETTLED_TICKS past FIGHT!: fade on fight time. Under the rotate overlay it is ignored; the wall-clock timer stays the fallback. */
+  /** The fight has run FIGHT_SETTLED_TICKS past FIGHT!: fade on fight time. The wall-clock timer stays the fallback. */
   const onSettled = (): void => {
-    if (rotateBlocked()) return;
     fade();
   };
   /** A super cut-in or tag call covers the arena: the card is removed on the spot, not faded (a 0.12 s fade still showed in qa-r49/r50 screenshots). */
@@ -331,8 +324,6 @@ export function firstRunHint(
     // Tab, Escape and modifier keys alone are not a move; a click on Got it is handled by the button.
     if (isNonMoveKey(e)) return;
     if (e.target instanceof Node && card.contains(e.target)) return;
-    // A tap on the rotate overlay (Play anyway) is not the player's first move in the arena.
-    if (rotateBlocked()) return;
     fade();
   };
   let timer = 0;
@@ -342,11 +333,7 @@ export function firstRunHint(
     card.classList.remove('firstRunWait');
     // A super cut or tag call that begins after the reveal (its event can lag the registry key) removes the card on the spot.
     if (busy) watchBusy(busy, () => ended, fadeNow);
-    // The fade clock starts once the rotate overlay (if any) is gone, so the card is never timed out unseen behind it.
-    const arm = (): void => {
-      timer = window.setTimeout(rotateBlocked() ? arm : fade, rotateBlocked() ? 250 : fadeMs);
-    };
-    arm();
+    timer = window.setTimeout(fade, fadeMs);
     window.addEventListener('keydown', onInput, true);
     window.addEventListener('pointerdown', onInput, true);
     // The round ends before the card has timed out: it leaves at once instead of covering the result.

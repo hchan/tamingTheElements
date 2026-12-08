@@ -181,22 +181,5 @@ describe('firstRunHint', () => {
     expect(curomo).toContain('Snag with C or 2');
     expect(curomo).toContain('Attack with 1 or Space');
   });
-
-  it('stays unfaded while the rotate overlay is up', () => {
-    vi.useFakeTimers();
-    const overlay = document.createElement('div');
-    overlay.id = 'rotateOverlay';
-    document.body.append(overlay);
-    const card = firstRunHint(memory(), 100) as HTMLElement;
-    document.body.append(card);
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(false);
-    overlay.hidden = true;
-    vi.advanceTimersByTime(1000);
-    expect(card.classList.contains('firstRunFade')).toBe(true);
-    overlay.remove();
-    card.remove();
-    vi.useRealTimers();
-  });
 });
 
