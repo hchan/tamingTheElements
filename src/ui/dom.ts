@@ -10,6 +10,15 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** A `menuButton`-styled `<button type="button">`; the id and click handler are optional. */
+export function menuButton(label: string, onClick?: () => void, id?: string): HTMLButtonElement {
+  const b = el('button', 'menuButton', label);
+  b.type = 'button';
+  if (id !== undefined) b.id = id;
+  if (onClick !== undefined) b.addEventListener('click', onClick);
+  return b;
+}
+
 /** Routes to a hash route (`navigateHash('main')` or `'#main'`); the router follows hashchange. */
 export function navigateHash(route: string): void {
   window.location.hash = route.startsWith('#') ? route : `#${route}`;
