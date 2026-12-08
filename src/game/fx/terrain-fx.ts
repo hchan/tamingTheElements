@@ -1,5 +1,6 @@
 import { SimEventKind, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { progress } from './defence-fx';
 
 /**
  * Pure rules of the Arcade terrain view (FUN-DESIGN 2.15 and section 3, WP-arcade-terrain-view): what each terrain event
@@ -134,10 +135,7 @@ export class TerrainFx {
   }
 }
 
-/** 0..1 progress of an effect started at view time `from` (ticks, fractional) lasting `ticks`, at time `t`. */
-export function progress(t: number, from: number, ticks: number): number {
-  return Math.min(1, Math.max(0, (t - from) / ticks));
-}
+export { progress };
 
 /**
  * Patch alpha: 1 normally; while a swap is pending (`swapLeft` game ticks to go) it fades towards SWAP_FLOOR; a new
