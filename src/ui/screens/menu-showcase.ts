@@ -9,6 +9,9 @@ import { SIZE_SCALE, pickShowcase, type ShowcaseHero, type SlotKind } from './sh
  * original painted portraits are used.
  */
 
+/** Id of the decorative showcase layer element. */
+export const MENU_SHOWCASE_ID = 'menuShowcase';
+
 const base = (): string => import.meta.env.BASE_URL;
 const SD_ART = import.meta.env.VITE_SD_ART === '1';
 
@@ -60,7 +63,7 @@ export function mountShowcase(container: HTMLElement): () => void {
   if (typeof document === 'undefined') return () => undefined;
   ensureCss('menuShowcaseCss', 'menu-showcase.css');
   const layer = el('div');
-  layer.id = 'menuShowcase';
+  layer.id = MENU_SHOWCASE_ID;
   layer.setAttribute('aria-hidden', 'true');
   const slots = slotsFor(window.innerWidth, window.innerHeight);
   pickShowcase(seedValue(), slots).forEach((p, i) => {
