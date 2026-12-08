@@ -30,7 +30,7 @@ vi.mock('../boot/phaser-config', () => ({
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { resetRestMemory } from './online-quick-model';
-import { QUICK_FAILURE_ID } from './online-quick-view';
+import { QUICK_FAILURE_ID, QUICK_STATUS_ID } from './online-quick-view';
 
 beforeEach(() => {
   h$.created.length = 0;
@@ -210,11 +210,11 @@ describe('quick match screen', () => {
     await r.h.flush();
     expect(shown(n, QUICK_FAILURE_ID)).toBe(true);
     expect(q(n, QUICK_FAILURE_ID).textContent).not.toBe('');
-    expect(shown(n, 'quickStatus')).toBe(false);
+    expect(shown(n, QUICK_STATUS_ID)).toBe(false);
     click(n, 'quickRetry');
     await r.h.flush();
     expect(shown(n, QUICK_FAILURE_ID)).toBe(false);
-    expect(shown(n, 'quickStatus')).toBe(true);
+    expect(shown(n, QUICK_STATUS_ID)).toBe(true);
     r.unmounts.forEach((u) => { u(); });
   });
 
@@ -284,10 +284,10 @@ describe('quick match screen', () => {
     const ws = r.h.svc.sockets[0] as TestWs;
     ws.serve(peerStatus(1, 2));
     await r.h.flush();
-    const end = q(a, 'quickStatus').textContent;
+    const end = q(a, QUICK_STATUS_ID).textContent;
     ws.emit('message', { data: '{"message": "Too Many Requests"}' });
     await r.h.flush();
-    expect(q(a, 'quickStatus').textContent).toBe(end);
+    expect(q(a, QUICK_STATUS_ID).textContent).toBe(end);
     r.unmounts.forEach((u) => { u(); });
   });
 
