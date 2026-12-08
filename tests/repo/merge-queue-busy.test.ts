@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { lockRootFor, mergeLockBusy, withMergeLock } from '../../tools/ci/merge-queue-pure';
 
 const dirs: string[] = [];
 const root = (): string => {
-  const d = mkdtempSync(join(tmpdir(), 'tte-mq-busy-'));
+  mkdirSync(resolve('.scratch'), { recursive: true });
+  const d = mkdtempSync(join(resolve('.scratch'), 'tte-mq-busy-'));
   dirs.push(d);
   const r = lockRootFor(d);
   mkdirSync(r, { recursive: true });
