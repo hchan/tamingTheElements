@@ -47,7 +47,7 @@ const P1_ROWS: readonly (readonly [string, GameAction])[] = [
   ['Tag 2', 'slot4'],
 ];
 
-const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ');
+const keysOf = (b: Bindings, a: GameAction): string => b[a].map(codeLabel).join(' or ') || 'unbound';
 
 /** Player 1's keyboard controls, read from the live bindings so rebinds show. */
 export function player1Rows(b: Bindings): readonly ControlRow[] {
