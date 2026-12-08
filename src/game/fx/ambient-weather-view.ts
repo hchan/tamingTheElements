@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { Element, RenderView } from '@core/index';
 import { arcadePlayfield } from '@core/index';
 import { emittersFrozen } from './weather-particles';
+import { STAGE_ELEMENTS } from './terrain-fx';
 import { LOGICAL_HEIGHT } from '../boot/viewport';
 import { overlayLayers, overlayStateFor } from './ambient-overlays';
 import { setAmbientOverlay } from './ambient-overlays-view';
@@ -22,7 +23,7 @@ import { AMBIENT_STATES, BLEND_FULL, CROSSFADE_TICKS, ambientAt, type AmbientSam
 /** Stage element to the existing weather particle kind (1 Sun/fire .. 4 Gale/air). */
 export const STAGE_KIND: Readonly<Record<Element, number>> = { fire: 1, water: 2, earth: 3, air: 4, void: 0 };
 /** RenderArcade.stage 1..4 to its element. */
-const STAGES: readonly Element[] = ['fire', 'water', 'earth', 'air'];
+const STAGES: readonly Element[] = STAGE_ELEMENTS;
 /** How strongly each state shows, per mille: the stage's weather kind is shared, so states differ by intensity for now. */
 export const STATE_INTENSITY: Readonly<Record<AmbientState, number>> = {
   clear: 0, heatHaze: 500, ashFall: 800, rain: 600, storm: 1000, fog: 400, dust: 500, sandstorm: 1000, wind: 600, lightning: 900,

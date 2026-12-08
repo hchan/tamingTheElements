@@ -1,5 +1,6 @@
 import { seedSfc32 } from '@core/index';
 import { DECOR_DRAWS, makeDecorKit, type DecorInk } from './terrain-decor-draws';
+import { STAGE_ELEMENTS } from './terrain-fx';
 
 /**
  * The Arcade arena floor as a tile index grid (WP-tile-floor, view only). Pure: (stage, match seed, size) in, indices out,
@@ -19,7 +20,7 @@ export const TILE_WEIGHTS = [46, 24, 14, 8, 2, 2, 2, 2] as const;
 const TOTAL_WEIGHT = TILE_WEIGHTS.reduce((a, b) => a + b, 0);
 
 /** Stage kinds are the sim's weather kinds: 1 fire, 2 water, 3 earth, 4 air. */
-const ELEMENTS = ['fire', 'water', 'earth', 'air'] as const;
+const ELEMENTS = STAGE_ELEMENTS;
 
 /** The `cols` x `rows` grid for `stage` (1..4), row-major, each index in 0..TILE_COLUMNS-1. */
 export function tileGrid(stage: number, seed: number, cols: number, rows: number): number[] {
