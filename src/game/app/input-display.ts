@@ -1,4 +1,5 @@
 import { el } from '@ui/dom';
+import { plural } from '../platform/text';
 import { DIR_ARROWS } from './training-input-model';
 
 /**
@@ -157,7 +158,7 @@ export function createInputDisplay(): InputDisplay {
           const d = describeCommand(r.cmd);
           const li = el('li', i === 0 ? 'inputRun inputNow' : 'inputRun');
           li.dataset['cmd'] = String(r.cmd);
-          li.setAttribute('aria-label', `${d.spoken}, ${String(r.ticks)} ticks`);
+          li.setAttribute('aria-label', `${d.spoken}, ${plural(r.ticks, 'tick')}`);
           li.append(el('span', 'inputKeys', d.text), el('span', 'inputTicks', `×${String(r.ticks)}`));
           return li;
         }),
