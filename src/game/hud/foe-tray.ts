@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { TICK_MS } from '@core/index';
 import type { RenderActionBar, RenderArcade } from '@core/index';
 import { abilityShortOfSprite } from './kit-names';
 import { hudText } from './hud-ctx';
@@ -16,8 +17,8 @@ interface FoeChip {
   readonly left: number;
 }
 
-/** Game ticks per second (50 Hz). */
-const TPS = 50;
+/** Game ticks per second (50 Hz), derived from the tick length. */
+const TPS = 1000 / TICK_MS;
 /** Where the tray sits (HUD px): right-aligned to the foe's bar end, a 6-7 px gap under the name line. */
 const FOE_TRAY_Y = 60;
 const FOE_FONT_PX = 10;
