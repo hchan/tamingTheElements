@@ -19,3 +19,8 @@ Give the super-air shot an art pass in the roster style, checked against a real-
 ## Test
 
 A screenshot of the super-air shot in the builder report; tests/repo/arena-floor-contrast.test.ts stays green.
+
+## Progress
+
+- DONE slice: items 1, 2 and 4 (already on main, see Problem).
+- OPEN slice: item 3, super-air shot art pass; art plus real-game screenshot only (no Node-testable code change), owed to an e2e/screenshot builder.
