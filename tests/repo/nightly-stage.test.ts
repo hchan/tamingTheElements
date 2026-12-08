@@ -5,8 +5,9 @@ import { main, type FixDeps } from '../../tools/ci/nightly-fix';
 import { earlyExitStatus, type PushStatus } from '../../tools/ci/nightly-push';
 import { collectResult, precheckResult, pushResult, STAGES_FILE, type PrecheckOutcome } from '../../tools/ci/nightly-stage';
 import { pendingStatus, type NightlyState } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 const NOW = (): Date => new Date(2026, 10, 20, 2, 0, 0);
 const ISO = NOW().toISOString();
 

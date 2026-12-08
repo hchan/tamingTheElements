@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { carriedOverRed, dispatchPages, DISPATCH_PAGES_ARGS, lastCleanRun, pushArgsFor, pushLastGreen, type PushDeps } from '../../tools/ci/nightly-push';
 import { redsAreUnrelated } from '../../tools/ci/nightly-red-unrelated';
 import { finishStatus, pendingStatus } from '../../tools/ci/nightly-status';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'c'.repeat(40);
+const SHA = fakeSha('c');
 
 describe('pushArgsFor hex guard and dispatchPages', () => {
   it('accepts a 40 or 64 hex sha and builds the plain sha:main push', () => {

@@ -2,8 +2,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { COLLECT_CORRUPT_STATUS, collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 let dir: string;
 let calls: { cmd: string; args: string[]; env: Record<string, string | undefined> }[];
 let out: string;
