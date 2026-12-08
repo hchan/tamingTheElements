@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   created: [] as Array<{ host: HTMLElement; launch: unknown; destroyed: boolean }>,
   launches: [] as Array<{ pick: unknown; seed: number; opts: unknown }>,
   downloads: [] as unknown[],
+  fxFail: false,
+  dlFail: false,
 }));
 
 vi.mock('../boot/webgl-check', () => ({ detectWebgl: () => h.webgl }));
@@ -39,9 +41,25 @@ vi.mock('./arcade-setup', () => ({
 vi.mock('./download', () => ({
   downloadReplay: (r: unknown) => {
     h.downloads.push(r);
-    return Promise.resolve();
+    return h.dlFail ? Promise.reject(new Error('chunk failed')) : Promise.resolve();
   },
 }));
+vi.mock('../fx/victory-still', async (orig) => {
+  if (h.fxFail) throw new Error('chunk failed');
+  return orig();
+});
+vi.mock('../fx/ko-fallback', async (orig) => {
+  if (h.fxFail) throw new Error('chunk failed');
+  return orig();
+});
+vi.mock('../fx/ko-still', async (orig) => {
+  if (h.fxFail) throw new Error('chunk failed');
+  return orig();
+});
+vi.mock('../fx/ko-collapse', async (orig) => {
+  if (h.fxFail) throw new Error('chunk failed');
+  return orig();
+});
 
 import { expectTabWraps } from '@ui/tab-wrap-kit';
 import { ARCADE_CHANGE_ID, ARCADE_REMATCH_ID, DOWNLOAD_REPLAY_ID } from '@ui/screens/arcade-versus-results';
@@ -65,6 +83,8 @@ beforeEach(() => {
   h.created.length = 0;
   h.launches.length = 0;
   h.downloads.length = 0;
+  h.fxFail = false;
+  h.dlFail = false;
   host = document.createElement('div');
   document.body.append(host);
   navigate = vi.fn();
@@ -158,6 +178,28 @@ describe('arcade versus screen', () => {
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Defeat');
     opts.onResult(result({ outcome: 'draw' }));
     expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Defeat');
+  });
+
+  it('a failed result-art or download chunk is no unhandled rejection and the results still render', async () => {
+    const proc = (globalThis as unknown as { process: { on(e: string, f: (x: unknown) => void): void; off(e: string, f: (x: unknown) => void): void } }).process;
+    const seen: unknown[] = [];
+    const on = (e: unknown): void => void seen.push(e);
+    proc.on('unhandledRejection', on);
+    try {
+      h.fxFail = true;
+      h.dlFail = true;
+      arcadeVersusScreen(deps()).mount(host);
+      submit();
+      await flush();
+      lastOpts().onResult(result({ outcome: 'lose', replay: { header: {} } as never }));
+      expect(host.querySelector('#arcadeResults h1')?.textContent).toBe('Defeat');
+      (host.querySelector(`#${DOWNLOAD_REPLAY_ID}`) as HTMLElement).click();
+      await flush();
+      await new Promise((r) => setTimeout(r, 20));
+      expect(seen).toEqual([]);
+    } finally {
+      proc.off('unhandledRejection', on);
+    }
   });
 
   it('results: team summary, download, rematch and change fighters', async () => {
