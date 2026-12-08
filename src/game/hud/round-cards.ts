@@ -62,11 +62,14 @@ export function bannerFrame(main: string, age: number, left: number, reduced: bo
   return { alpha: Math.max(0, reduced ? 1 : Math.min(1, (age + 1) / fadeIn, out)), scale: slowScale };
 }
 
+/** Bone colour of the small banners (and the sub line in round-view). */
+export const BANNER_BONE = '#ece2c8';
+
 /** Warm luminous white for the big calls; bone (white in high contrast) for the small banners, which sit on a dark band (WP-HF1). */
 export function bannerColorFor(main: string, hc = false): string {
   if (main === 'K.O.' || main === 'DOUBLE K.O.') return '#fff1c8';
   if (main === 'FIGHT!') return '#ffe9b0';
-  return hc ? '#ffffff' : '#ece2c8';
+  return hc ? '#ffffff' : BANNER_BONE;
 }
 
 const channel = (v: number): number => {
