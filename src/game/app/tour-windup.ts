@@ -4,7 +4,7 @@ import { arcadeHeroScale } from '../views/hero-scale';
 import { WINDUP_TICKS } from './tour-match';
 
 /**
- * Tour stage 1 wind-up cue (ideas/in-progress/tour-opening-telegraph.md): a warm pulse ring around the foe for the
+ * Tour stage 1 wind-up cue (ideas/done/tour-opening-telegraph.md): a warm pulse ring around the foe for the
  * WINDUP_TICKS before its opening rush walks. View only; it reads the rush agent's counter and draws one Graphics.
  */
 const WINDUP_NAME = 'tour-windup';
