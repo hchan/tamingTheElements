@@ -1,6 +1,7 @@
 import { clientBatchEvery, startInputDelay } from '../net/online-tuning';
 import type { SessionStatus } from '@core/index';
 import { ERR_BUSY, ERR_FULL, ERR_FULL_HOUSE, ERR_NO_ROOM, ERR_SIM_MISMATCH } from '../net/ws/relay-errors';
+import { mmss } from '../platform/text';
 import { friendlyMessage, restingSec, type OnlineEvent, type OnlineFailure } from '../net/ws/online-client';
 
 /**
@@ -61,8 +62,7 @@ export const GATEWAY_NOTICE_TEXT = 'The online service is having trouble. Hang o
 
 /** "Looking for an opponent... 0:12" (m:ss). */
 export function waitText(waitingSec: number): string {
-  const s = Math.max(0, Math.floor(waitingSec));
-  return `Looking for an opponent... ${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`;
+  return `Looking for an opponent... ${mmss(waitingSec)}`;
 }
 
 export function reconnectText(attempt: number): string {

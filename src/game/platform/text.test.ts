@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cap, plural } from './text';
+import { cap, mmss, plural } from './text';
 
 describe('cap', () => {
   it.each([
@@ -19,5 +19,19 @@ describe('plural', () => {
     [2, 'trap', '2 traps'],
   ])('plural(%i, %j) = %j', (n, word, out) => {
     expect(plural(n, word)).toBe(out);
+  });
+});
+
+describe('mmss', () => {
+  it.each([
+    [-5, '0:00'],
+    [0, '0:00'],
+    [7.9, '0:07'],
+    [59, '0:59'],
+    [60, '1:00'],
+    [65, '1:05'],
+    [720, '12:00'],
+  ])('mmss(%f) = %j', (secs, out) => {
+    expect(mmss(secs)).toBe(out);
   });
 });

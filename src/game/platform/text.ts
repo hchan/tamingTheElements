@@ -3,3 +3,9 @@ export const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** `1 snag`, `2 snags`: appends an "s" unless n is 1. */
 export const plural = (n: number, word: string): string => `${String(n)} ${word}${n === 1 ? '' : 's'}`;
+
+/** m:ss for whole seconds (floored, clamped at 0): `0:07`, `1:05`, `12:00`. */
+export const mmss = (secs: number): string => {
+  const s = Math.max(0, Math.floor(secs));
+  return `${String(Math.floor(s / 60))}:${String(s % 60).padStart(2, '0')}`;
+};
