@@ -21,10 +21,10 @@ import {
   type SheetRow,
   type SheetsManifest,
 } from './sheet-spec';
+import { repoRoot as root } from '../repo-root';
 
 export type { SheetEntry, SheetsManifest };
 
-const root = resolve(import.meta.dirname, '../..');
 export const SHEETS_MANIFEST_PATH = resolve(root, 'src/game/assets/sheets.generated.json');
 
 /** Source files keyed by path relative to SOURCE_DIR, e.g. `fiara/cast/E/00.png`, `fiara/license.txt`. */
