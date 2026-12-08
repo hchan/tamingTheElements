@@ -16,10 +16,7 @@ const CODE_PATH_RE = /`((?:tools|tests|src|docs)\/[A-Za-z0-9._/-]+\.(?:ts|mts|cj
 const stripFences = (text: string): string => text.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, '');
 
 describe('docs code paths', () => {
-  it('every backtick tools|tests|src|docs path in README, CLAUDE.md and docs/**/*.md exists', () => {
-    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walkFiles(join(root, 'docs'), '.md')].filter(
-      (f) => existsSync(f) && !(f.slice(root.length + 1) in HISTORY_DOCS),
-    );
+  const findMissing = (files: string[]): string[] => {
     const missing: string[] = [];
     for (const file of files) {
       const text = stripFences(readFileSync(file, 'utf8'));
@@ -28,7 +25,25 @@ describe('docs code paths', () => {
         if (!existsSync(join(root, path))) missing.push(`${file.slice(root.length + 1)}: ${path}`);
       }
     }
-    expect(missing).toEqual([]);
+    return missing;
+  };
+
+  it('every backtick tools|tests|src|docs path in README, CLAUDE.md and docs/**/*.md exists', () => {
+    const files = [join(root, 'README.md'), join(root, 'CLAUDE.md'), ...walkFiles(join(root, 'docs'), '.md')].filter(
+      (f) => existsSync(f) && !(f.slice(root.length + 1) in HISTORY_DOCS),
+    );
+    expect(findMissing(files)).toEqual([]);
+  });
+
+  it('every backtick path in .claude/rules, .claude/skills/**/SKILL.md and .claude/agents exists', () => {
+    const claude = join(root, '.claude');
+    const files = [
+      ...walkFiles(join(claude, 'rules'), '.md'),
+      ...walkFiles(join(claude, 'agents'), '.md'),
+      ...walkFiles(join(claude, 'skills'), 'SKILL.md'),
+    ];
+    expect(files.length).toBeGreaterThan(0);
+    expect(findMissing(files)).toEqual([]);
   });
 
   it('the path regex covers mts, cjs, tsx, py, txt and yml references', () => {
