@@ -2,7 +2,7 @@ import { openDB, type DBSchema, type IDBPDatabase, type IDBPObjectStore } from '
 import { migrate, newEmptyState, type SaveV2 } from '@core/menu-index';
 import { createLocalSaveStore } from './local-save-store';
 import { notify } from './notices';
-import { SAVE_KEY, type Result, type SaveStore, type StorageAdapter } from './save-store';
+import { SAVE_KEY, errorMessage, type Result, type SaveStore, type StorageAdapter } from './save-store';
 
 const CHANNEL_NAME = 'tte-save';
 
@@ -39,10 +39,6 @@ interface TteDb extends DBSchema {
 }
 
 type Db = IDBPDatabase<TteDb>;
-
-function message(e: unknown): string {
-  return e instanceof Error ? e.message : String(e);
-}
 
 /** Upgrade steps, one case per old version; fall through so a fresh DB runs every step. */
 function upgrade(db: Db, oldVersion: number): void {
@@ -132,7 +128,7 @@ export function createIdbSaveStore(
     try {
       return await fn();
     } catch (e) {
-      return { ok: false, error: { kind: 'storage', message: message(e) } };
+      return { ok: false, error: { kind: 'storage', message: errorMessage(e) } };
     }
   };
 
@@ -215,7 +211,7 @@ export function createIdbSaveStore(
         try {
           raw = JSON.parse(text);
         } catch (e) {
-          return { ok: false, error: { kind: 'corrupt', message: message(e) } };
+          return { ok: false, error: { kind: 'corrupt', message: errorMessage(e) } };
         }
         const m = migrate(raw);
         if (!m.ok) return m;
