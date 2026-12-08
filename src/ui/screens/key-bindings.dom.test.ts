@@ -11,7 +11,7 @@ import {
 } from '../../game/platform/input/bindings';
 import { SAVE_KEY as STORAGE_KEY } from '../../game/platform/storage/save-store';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
-import { keyBindingsScreen } from './key-bindings';
+import { RESET_STATUS, keyBindingsScreen } from './key-bindings';
 import type { Screen } from './screen';
 import { fakeStore } from './settings-kit';
 
@@ -181,7 +181,7 @@ describe('keyBindingsScreen (DOM)', () => {
     press('KeyG');
     btn('resetBindings').click();
     expect(getBindings()).toEqual(DEFAULT_BINDINGS);
-    expect(status()).toBe('Key bindings reset to defaults.');
+    expect(status()).toBe(RESET_STATUS);
   });
 
   it('the fighting-game preset binds J K L / U I O, is valid and survives a save round trip', () => {
