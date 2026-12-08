@@ -4,6 +4,7 @@ import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../..
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { parseBindings, setBindings } from '../../game/platform/input/bindings';
 import { prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
 import { canvasFraction } from '../display-scale';
@@ -22,14 +23,7 @@ export function applyUiScale(scale: number, root: HTMLElement = document.documen
 }
 
 function download(file: { filename: string; text: string }): void {
-  const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-  const a = el('a');
-  a.href = url;
-  a.download = file.filename;
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
+  downloadText(file.filename, file.text);
 }
 
 /** Export save / Import save buttons with a status line for validation errors. */
