@@ -177,4 +177,14 @@ describe('gamepad bindings section', () => {
     expect(getPadOverrides()).toEqual({});
     expect(own?.textContent).toBe('Press a button...');
   });
+
+  it('the deadzone slider is described by its help paragraph', () => {
+    const section = padBindingsSection();
+    document.body.append(section.node);
+    const dz = section.node.querySelector('#padDeadzone');
+    const hintId = dz?.getAttribute('aria-describedby') ?? '';
+    expect(hintId).not.toBe('');
+    expect(document.getElementById(hintId)?.textContent).toContain('deadzone');
+    section.dispose();
+  });
 });
