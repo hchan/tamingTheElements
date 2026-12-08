@@ -3,6 +3,7 @@ import { SimEventKind, type RenderView, type SimEvent } from '@core/index';
 import { LOGICAL_WIDTH, phoneBoost, resolutionOf } from '../boot/viewport';
 import { HUD_FONT } from './hud-ctx';
 import { HUD_INK_CSS } from './hud-math';
+import { BANNER_BONE } from './round-cards';
 import {
   RESULT_TICKS, ResultTally, healthPct, resultCard, type ResultCard, type Tone,
 } from './round-result';
@@ -33,7 +34,7 @@ const FADE_OUT_TICKS = 12;
 const SLIDE_PX = 14;
 const HOLD = Number.MAX_SAFE_INTEGER;
 
-const BONE = '#ece2c8';
+const BONE = BANNER_BONE;
 
 /** Desaturated per tone: ash gold, dried blood, plain ash. */
 const ACCENT: Readonly<Record<Tone, { hex: number; css: string }>> = {
