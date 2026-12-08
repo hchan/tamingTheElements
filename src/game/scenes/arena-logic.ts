@@ -1,7 +1,9 @@
-import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
+import { Cmd, DEFAULT_SIM_FLAGS, EntityFlag, METER_BAR, RUN_AWAY_NAME, RUN_TOWARDS_NAME, RoundPhase, SIM_VERSION, TICK_MS, WEATHER_CHARGE_FULL, characterId, type MatchSetup, type RenderArcade, type RenderView } from '@core/index';
 import { chargeNotice } from '../hud/swap-notice';
 import { STAGE_ELEMENTS } from '../fx/element-colors';
 import type { MatchEnd } from './launch';
+
+const TICKS_PER_SEC = 1000 / TICK_MS;
 
 /**
  * The pure decisions of the Arena scene (no Phaser, no DOM), pulled out so they can be unit-tested: which hero is active, why an
@@ -60,7 +62,7 @@ export function runLineFor(view: Pick<RenderView, 'forEachCharacter' | 'actionBa
   if (arcade.stunned(hero.id)) return "Can't run while stunned";
   if (arcade.rooted(hero.id)) return "Can't run while rooted";
   const left = arcade.runIn(hero.id);
-  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / 50))} s` : undefined;
+  return left > 0 ? `${run.away ? RUN_AWAY_NAME : RUN_TOWARDS_NAME} in ${String(Math.ceil(left / TICKS_PER_SEC))} s` : undefined;
 }
 
 /**
