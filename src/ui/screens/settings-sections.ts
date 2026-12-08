@@ -7,6 +7,7 @@ import { prepareExport, runImport } from '../../game/platform/storage/export-imp
 import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
+import { percentWords } from '../../game/platform/text';
 import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
 import { el } from '../dom';
@@ -106,7 +107,7 @@ export function audioControls(): HTMLElement {
     input.value = String(Math.round(vols[bus] * 100));
     // A bare number says nothing about the scale; announce "40 percent" (as the gamepad deadzone slider does).
     const speak = (): void => {
-      input.setAttribute('aria-valuetext', `${input.value} percent`);
+      input.setAttribute('aria-valuetext', percentWords(Number(input.value)));
     };
     speak();
     input.addEventListener('input', speak);

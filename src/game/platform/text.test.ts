@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cap, mmss, plural } from './text';
+import { cap, mmss, percentWords, plural } from './text';
 
 describe('cap', () => {
   it.each([
@@ -33,5 +33,15 @@ describe('mmss', () => {
     [720, '12:00'],
   ])('mmss(%f) = %j', (secs, out) => {
     expect(mmss(secs)).toBe(out);
+  });
+});
+
+describe('percentWords', () => {
+  it.each([
+    [40, '40 percent'],
+    [12.6, '13 percent'],
+    [0, '0 percent'],
+  ])('percentWords(%d) = %j', (n, out) => {
+    expect(percentWords(n)).toBe(out);
   });
 });
