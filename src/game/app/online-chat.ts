@@ -10,6 +10,7 @@ import { createChatEmoteRow } from './chat-emote-row';
 import { createChatView, type ChatView } from './online-chat-view';
 import { chatKeyOpens, chatVisibleIn } from './online-chat-model';
 import type { QuickState } from './online-quick-model';
+import { safeLocalStorage } from '../platform/storage/local-save-store';
 
 const CHAT_TEXT = {
   unsupported: 'Chat is not available right now',
@@ -109,7 +110,7 @@ export interface OnlineChatOpts {
 }
 
 const defaultStorage = (): (PrefsStorage & ChatReportStorage) | undefined => {
-  try { return globalThis.localStorage; } catch { return undefined; }
+  return safeLocalStorage();
 };
 
 function sendFromView(view: ChatView, channel: ChatChannel, state: () => QuickState, updateInput: () => void, text: string): boolean {
