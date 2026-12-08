@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { arcadePickView } from './arcade-versus';
+import { ARCADE_RANDOM_ID, ARCADE_START_ID, arcadePickView } from './arcade-versus';
 import { RACES, change, key, mount, sel } from './arcade-versus-kit';
 import { VS_CURSORS_CLASS, VS_FLAGS_CLASS } from './roster-render';
 import type { CharacterId } from '@core/index';
@@ -24,7 +24,7 @@ describe('arcadePickView (DOM)', () => {
     const scroll = document.querySelector('.pickScroll') as HTMLElement;
     expect(scroll.querySelector('.heroTile')).not.toBeNull();
     expect(scroll.nextElementSibling?.classList.contains('vsActions')).toBe(true);
-    expect(scroll.contains(document.getElementById('arcadeStart'))).toBe(false);
+    expect(scroll.contains(document.getElementById(ARCADE_START_ID))).toBe(false);
   });
 
   it('roster: a tile fills the active slot (next row is aria-current=step), then advances to the next open slot', () => {
@@ -193,13 +193,13 @@ describe('arcadePickView (DOM)', () => {
     expect(sel('arcadePartner2').value).toBe('');
     document.getElementById('roster-partner')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
     expect(sel('arcadePartner').value).toBe('');
-    expect(document.getElementById('arcadeStart')?.hasAttribute('disabled')).toBe(true);
+    expect(document.getElementById(ARCADE_START_ID)?.hasAttribute('disabled')).toBe(true);
   });
 
   it('the Random button picks one hero for the aimed team', () => {
     mount(vi.fn(), { size: '1' });
     const before = sel('arcadePlayer').value;
-    document.getElementById('arcadeRandom')?.click();
+    document.getElementById(ARCADE_RANDOM_ID)?.click();
     expect(sel('arcadePlayer').value).not.toBe('');
     expect(before).toBe('sindarosa');
   });

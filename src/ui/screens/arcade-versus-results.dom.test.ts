@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSplashIndexCache } from '../../game/platform/splash-art';
-import { arcadeResultsView } from './arcade-versus';
+import { ARCADE_RANDOM_ID, ARCADE_START_ID, arcadeResultsView } from './arcade-versus';
 import { mount } from './arcade-versus-kit';
 import { ARCADE_CHANGE_ID, DOWNLOAD_REPLAY_ID, MATCH_END_RIBBON_CLASS } from './arcade-versus-results';
 import type { CharacterId } from '@core/index';
@@ -98,13 +98,13 @@ describe('Jump to Fight', () => {
     const jump = page.querySelector<HTMLButtonElement>('.vsJumpFight');
     expect(jump?.textContent).toBe('Jump to Fight');
     expect(page.querySelector('form')?.querySelector('button, select, input, a')).toBe(jump);
-    const start = document.getElementById('arcadeStart') as HTMLButtonElement;
+    const start = document.getElementById(ARCADE_START_ID) as HTMLButtonElement;
     start.disabled = false;
     jump?.click();
     expect(document.activeElement).toBe(start);
     start.disabled = true;
     jump?.click();
-    expect(document.activeElement?.id).toBe('arcadeRandom');
+    expect(document.activeElement?.id).toBe(ARCADE_RANDOM_ID);
   });
 });
 
