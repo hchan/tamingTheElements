@@ -1,5 +1,6 @@
 import type { Element } from '@core/index';
 import { hash01, mute } from './grim-fx';
+import { TAU } from './tau';
 
 /**
  * Pure model of the Cleanse animation on the casting hero (view only; the sim just says "this hero cleansed" with an element).
@@ -122,7 +123,7 @@ function earth(b: Box, p: number, f: number, seed: number): void {
   const fall = clamp01((p - 0.6) / 0.4);
   const jitter = p > 0.35 && p < 0.6 ? (hash01(Math.floor(p * 100), seed) - 0.5) * 2 : 0;
   for (let i = 0; i < 6; i++) {
-    const ang = (i / 6) * Math.PI * 2 + 0.4;
+    const ang = (i / 6) * TAU + 0.4;
     const spread = (1.5 - 0.5 * close) + fall * 0.55;
     const rot = ang + fall * (1 + i * 0.3);
     add(
@@ -133,7 +134,7 @@ function earth(b: Box, p: number, f: number, seed: number): void {
   if (p > 0.35 && p < 0.7) {
     const g = clamp01((p - 0.35) / 0.25);
     for (let i = 0; i < 3; i++) {
-      const ang = (i / 3) * Math.PI * 2 + 1.1;
+      const ang = (i / 3) * TAU + 1.1;
       const sx = cx + Math.cos(ang) * b.w * 0.5;
       const sy = cy + Math.sin(ang) * b.h * 0.45;
       add(CleanseShape.line, sx, sy, sx + (cx - sx) * 0.7 * g + (hash01(i, seed) - 0.5) * 8, sy + (cy - sy) * 0.7 * g, 1.6, 0.9 * f, COLORS.ash);

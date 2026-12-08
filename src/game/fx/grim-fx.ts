@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { BLEND_ADD } from './blend';
+import { TAU } from './tau';
 
 /**
  * Shared "grim" look for the runtime-drawn effects (owner: the new art read as too cartoony). No bold black outlines, no flat
@@ -54,7 +55,7 @@ export function embers(cx: number, cy: number, radius: number, age: number, redu
   const out: Ember[] = [];
   for (let i = 0; i < count; i++) {
     const life = reduced ? 0.5 : ((age * (0.011 + hash01(i, salt) * 0.012) + hash01(i, salt + 1)) % 1);
-    const ang = hash01(i, salt + 2) * Math.PI * 2;
+    const ang = hash01(i, salt + 2) * TAU;
     const d = Math.sqrt(hash01(i, salt + 3)) * radius;
     out.push({
       x: cx + Math.cos(ang) * d + (reduced ? 0 : Math.sin(age * 0.05 + i) * 3),

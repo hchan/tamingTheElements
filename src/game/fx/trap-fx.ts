@@ -1,5 +1,6 @@
 import { TRAP_BOX_PX, TRAP_TRIGGER_PX, TrapKind } from '@core/index';
 import { clamp01 } from '../views/pose-math';
+import { TAU } from './tau';
 
 /**
  * Pure helpers of the Arcade trap marker (WP 39b): the words on a trap, its element colour and its alpha. No Phaser, so
@@ -71,7 +72,7 @@ export function trapRangeDashes(cx: number, cy: number, lo: number, hi: number, 
   const minX = lo + inset;
   const maxX = hi - inset;
   for (let d = 0; d < DASHES; d++) {
-    const a0 = (d / DASHES) * Math.PI * 2;
+    const a0 = (d / DASHES) * TAU;
     const a1 = a0 + DASH_ARC;
     const x0 = cx + Math.cos(a0) * rx;
     const x1 = cx + Math.cos(a1) * rx;

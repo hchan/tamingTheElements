@@ -36,7 +36,8 @@ describe('frameDataFor', () => {
     const some = ALL_ABILITIES.find((a) => a.delayAfterAttackTicks !== undefined);
     if (none) expect(frameDataFor(none.sprite, 100)?.startupKnown).toBe(false);
     if (some) expect(frameDataFor(some.sprite, 1000)?.startupKnown).toBe(true);
-    expect(none ?? some).toBeDefined();
+    expect(none?.sprite).toEqual(expect.any(String));
+    expect(some?.sprite).toEqual(expect.any(String));
   });
   it('is undefined for an unknown sprite and never negative', () => {
     expect(frameDataFor('nope', 10)).toBeUndefined();

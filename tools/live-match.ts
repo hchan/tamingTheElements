@@ -2,6 +2,7 @@
 // The address comes only from env TTE_RELAY_URL (https, no path); it is never printed. Traffic is light: one match, ~20 batches per side
 // paced at BATCH_GAP_MS (an estimate chosen to stay well under the stage's 10 frames/s limit, not a measurement). Exit: 0 ok, 1 step failed, 2 bad config.
 import { pathToFileURL } from 'node:url';
+import { sleep } from './sleep';
 import { SIM_VERSION } from '../src/core/version';
 import { Cmd, type Command } from '../src/core/sim/commands';
 import { encodePacket } from '../src/core/net/packet';
@@ -21,7 +22,6 @@ const SCRIPT: Record<string, readonly Command[]> = {
   B: [Cmd.left, Cmd.left, Cmd.secondary, Cmd.left | Cmd.primary, 0, Cmd.down],
 };
 export const BATCHES_PER_SIDE = parseBatches(process.env['TTE_BATCHES']) ?? 20;
-const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const redact = (s: string): string => s.replace(/https?:\/\/\S+|wss?:\/\/\S+/g, '<url>');
 
 

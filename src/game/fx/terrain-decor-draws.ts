@@ -1,3 +1,5 @@
+import { TAU } from './tau';
+
 /** Per-stage ink: shade, body, light, accent and edge colours. */
 export type DecorInk = { shade: string; body: string; light: string; accent: string; edge: string };
 
@@ -17,7 +19,7 @@ export function makeDecorKit(ctx: CanvasRenderingContext2D, ink: DecorInk, cx: n
   const blob = (x: number, y: number, rx: number, ry: number, rot: number, fill: string): void => {
     ctx.fillStyle = fill;
     ctx.beginPath();
-    ctx.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+    ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
     ctx.fill();
     if (rx >= 2 * u) outline(1.1 * u);
   };
@@ -63,7 +65,7 @@ export function makeDecorKit(ctx: CanvasRenderingContext2D, ink: DecorInk, cx: n
       ctx.strokeStyle = c;
       ctx.lineWidth = lw * u;
       ctx.beginPath();
-      ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + ox * u, cy + oy * u, rx * u, ry * u, 0, 0, TAU);
       ctx.stroke();
     }
   };

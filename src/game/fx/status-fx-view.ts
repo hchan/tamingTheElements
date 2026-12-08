@@ -7,6 +7,7 @@ import { DOT_LOOP_STATUSES, drawDotLoop } from './status-dot-view';
 import { CueLimiter, KINDLED_LOOK, WARD_LOOK, type StatusCueElement, type StatusCueKind, STATUS_LOOKS, StatusTracker, burstLook, expireLook, loopAlpha, statusCue } from './status-fx';
 import { playSfx } from '../audio/sfx';
 import { mountStatusRingView, statusRingDrawn, statusRingState } from './status-ring-view';
+import { TAU } from './tau';
 
 /**
  * Hero-side status animation (idea buff-debuff-animation): an apply burst (a ring of ash and a shockwave), an expiry fade
@@ -53,7 +54,7 @@ interface Payload extends Body {
 
 function ellipse(cx: number, cy: number, rx: number, ry: number, n = 24, rot = 0): number[] {
   const o: number[] = [];
-  for (let i = 0; i < n; i++) o.push(cx + Math.cos((i / n) * Math.PI * 2 + rot) * rx, cy + Math.sin((i / n) * Math.PI * 2 + rot) * ry);
+  for (let i = 0; i < n; i++) o.push(cx + Math.cos((i / n) * TAU + rot) * rx, cy + Math.sin((i / n) * TAU + rot) * ry);
   return o;
 }
 
@@ -170,7 +171,7 @@ function drawLoop(pair: Pair, gfx: Phaser.GameObjects.Graphics, glow: Phaser.Gam
       // FREEZE: ice shards bristling around the body and a pale frost ring; hostile, so it is the spiky one.
       const pts: number[] = [];
       for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + hash01(i, id) * 0.3;
+        const ang = (i / 8) * TAU + hash01(i, id) * 0.3;
         const len = b.w * (0.62 + hash01(i, id + 5) * 0.28);
         const px = Math.cos(ang);
         const py = Math.sin(ang) * 0.85;

@@ -15,6 +15,7 @@ import { NOT_RUN_RCS } from './pc-gate-logic';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
+import { sleep as realSleep } from '../sleep';
 import { EXIT_GATE_DIRTY_TREE, dirtyTreeLine, readTreeFacts, sameAsMainLine } from './gate-dirty-tree';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -139,7 +140,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
     d.out(`gate: submitted ${rawId} for ${d.sha.slice(0, 7)} (gate:commit of committed HEAD; uncommitted edits are not tested)\n`);
     d.beforeWait?.();
     const now = d.now ?? Date.now;
-    const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const sleep = d.sleep ?? realSleep;
     const t0 = now();
     let lastDown = t0;
     for (;;) {

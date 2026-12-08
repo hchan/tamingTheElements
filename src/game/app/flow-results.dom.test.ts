@@ -157,7 +157,8 @@ describe('results screen', () => {
 describe('enemyAgent', () => {
   it('falls back to a bot with an empty roster and a scripted AI otherwise', async () => {
     const save = freshSave();
-    expect(await enemyAgent({ p1: [], p2: [] })).toBeDefined();
-    expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeDefined();
+    const { RandomBot, ScriptedAI } = await import('@core/lazy-index');
+    expect(await enemyAgent({ p1: [], p2: [] })).toBeInstanceOf(RandomBot);
+    expect(await enemyAgent(toCoreSetup(uiFor(save), save, 1))).toBeInstanceOf(ScriptedAI);
   });
 });
