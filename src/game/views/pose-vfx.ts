@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { BLEND_ADD } from '../fx/blend';
 import { ELEMENT_COLORS } from '../fx/element-colors';
 import { impactFade, trailFade } from '../fx/fire-blast-fade';
 import { MOTE_KEY } from './texture-keys';
@@ -13,7 +14,6 @@ import { ELEMENT_FX, FX_ELEMENTS, GlowMode, fade, glowLook, lcg, spread, unit, v
  * trails, and each effect shrinks to one static glow that fades in about 150 ms.
  */
 
-const BLEND_ADD = 1;
 const PARTS = 80;
 const SLOTS = 64;
 const DEPTH = 8;
