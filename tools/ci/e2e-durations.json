@@ -20,7 +20,7 @@
     "arcade-audio.spec.ts": { "sec": 9, "tests": 2, "srcTests": 2 },
     "arcade-charge.spec.ts": { "sec": 25, "tests": 4, "srcTests": 4 },
     "arcade-defence.spec.ts": { "sec": 35, "tests": 3, "srcTests": 3 },
-    "arcade-floor-contrast-shots.spec.ts": { "sec": 10, "tests": 1, "srcTests": 2 },
+    "arcade-floor-contrast-shots.spec.ts": { "sec": 10, "tests": 1, "srcTests": 3 },
     "arcade-juice.spec.ts": { "sec": 43, "tests": 5, "srcTests": 4 },
     "arcade-local.spec.ts": { "sec": 41, "tests": 6, "srcTests": 6 },
     "arcade-pan.spec.ts": { "sec": 51, "tests": 7, "srcTests": 7 },
