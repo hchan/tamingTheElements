@@ -127,6 +127,18 @@ describe('save round trip', () => {
     expect(new Set(codes).size).toBe(codes.length);
     for (const a of GAME_ACTIONS) expect(b[a].length).toBeGreaterThan(0);
   });
+  it('keeps custom keys when a steal left an action empty whose default key is now taken', () => {
+    const stolen = bindSteal(bindSteal(DEFAULT_BINDINGS, 'slot1', 0, 'KeyJ'), 'slot3', 0, 'KeyC');
+    expect(stolen.capture).toEqual([]);
+    const saved = bindingsToSave(stolen);
+    const b = parseBindings(JSON.parse(JSON.stringify(saved)) as unknown);
+    expect(b.slot1).toEqual(stolen.slot1);
+    expect(b.slot1[0]).toBe('KeyJ');
+    expect(b.slot3).toEqual(stolen.slot3);
+    expect(b.slot3[0]).toBe('KeyC');
+    expect(b.capture).toEqual([]);
+    expect(sameBindings(b, DEFAULT_BINDINGS)).toBe(false);
+  });
 });
 
 describe('codeLabel', () => {
