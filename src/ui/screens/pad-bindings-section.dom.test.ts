@@ -10,7 +10,7 @@ import {
 } from '../../game/platform/input/pad-bindings';
 import { buttonById as btn, keydownOnWindow as press } from '../dom-nav-kit';
 import { keyBindingsScreen } from './key-bindings';
-import { padBindingsSection } from './pad-bindings-section';
+import { PAD_DEADZONE_ID, padBindingsSection } from './pad-bindings-section';
 import type { Screen } from './screen';
 
 let screen: Screen | undefined;
@@ -125,7 +125,7 @@ describe('gamepad bindings section', () => {
   });
 
   it('the deadzone slider updates and stores the value, and reset restores 40 percent', () => {
-    const dz = document.getElementById('padDeadzone') as HTMLInputElement;
+    const dz = document.getElementById(PAD_DEADZONE_ID) as HTMLInputElement;
     expect(dz.value).toBe('0.4');
     dz.value = '0.65';
     dz.dispatchEvent(new Event('input', { bubbles: true }));
@@ -148,7 +148,7 @@ describe('gamepad bindings section', () => {
   });
 
   it('speaks the deadzone as percent on first render and again after reset', () => {
-    const dz = document.getElementById('padDeadzone') as HTMLInputElement;
+    const dz = document.getElementById(PAD_DEADZONE_ID) as HTMLInputElement;
     expect(dz.getAttribute('aria-valuetext')).toBe('40 percent');
     dz.value = '0.65';
     dz.dispatchEvent(new Event('input', { bubbles: true }));
@@ -173,7 +173,7 @@ describe('gamepad bindings section', () => {
   it('the deadzone slider is described by its help paragraph', () => {
     const section = padBindingsSection();
     document.body.append(section.node);
-    const dz = section.node.querySelector('#padDeadzone');
+    const dz = section.node.querySelector(`#${PAD_DEADZONE_ID}`);
     const hintId = dz?.getAttribute('aria-describedby') ?? '';
     expect(hintId).not.toBe('');
     expect(document.getElementById(hintId)?.textContent).toContain('deadzone');
