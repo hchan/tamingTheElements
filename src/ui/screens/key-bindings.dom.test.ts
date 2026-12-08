@@ -142,6 +142,26 @@ describe('keyBindingsScreen (DOM)', () => {
     expect(getBindings().dash[0]).toBe('KeyG');
   });
 
+  it('clicking another action mid-capture restores the first button and captures only the second', () => {
+    screen = keyBindingsScreen();
+    screen.mount(root);
+    const dashBefore = getBindings().dash[0];
+    const dashLabel = btn('bind-dash-0').textContent;
+    btn('bind-dash-0').click();
+    btn('bind-super-0').click();
+    const first = btn('bind-dash-0');
+    expect(first.textContent).toBe(dashLabel);
+    expect(first.classList.contains('keyCapturing')).toBe(false);
+    expect(first.getAttribute('aria-label')).toMatch(/^Dash, key: .+\. Activate to change\.$/);
+    expect(btn('bind-super-0').textContent).toBe('Press a key...');
+    expect(btn('bind-super-0').classList.contains('keyCapturing')).toBe(true);
+    const pressing = [...root.querySelectorAll('button')].filter((b) => b.textContent === 'Press a key...');
+    expect(pressing).toHaveLength(1);
+    press('KeyG');
+    expect(getBindings().super[0]).toBe('KeyG');
+    expect(getBindings().dash[0]).toBe(dashBefore);
+  });
+
   it('Tab leaves capture mode without blocking focus movement', () => {
     screen = keyBindingsScreen();
     screen.mount(root);
