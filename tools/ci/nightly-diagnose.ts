@@ -65,6 +65,8 @@ export interface DiagInput {
   /** When origin/main last moved (reflog of refs/remotes/origin/main); undefined when unknown. */
   readonly originMovedAt?: Date;
   readonly mainAhead: boolean;
+  /** True only when the ahead count (origin/main..main) was read and is 0: nothing to push, so a pushed:false status is not a missed push (it stays a note). Unknown (no origin) leaves it unset. */
+  readonly nothingToPush?: boolean;
   /** The fix loop holds its lock: interim pushed:false statuses are ignored. */
   readonly lockHeld?: boolean;
   /** Night key already marked, if any. */
@@ -85,6 +87,8 @@ export interface Diagnosis {
   readonly brief: string;
   /** One PC-gate line ('' when no note is known). */
   readonly pcLine: string;
+  /** Blockers of a pushed:false status that is not a missed push because nothing is ahead of origin/main ('' otherwise). */
+  readonly note: string;
 }
 
 const ymd = (d: Date): string => `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -134,12 +138,16 @@ export function diagnose(i: DiagInput): Diagnosis {
   const pushedTonight = !!fix?.pushed || !!fix?.pushedSha || !!push?.pushed;
   const lines: string[] = [];
   let cause = '';
+  let note = '';
   const red = [fix, push].flatMap((s) => (s && !s.pushed ? [s] : []));
   if (pushedTonight || i.lockHeld) {
     cause = '';
   } else if (red.length > 0) {
     // A pushed:false status is judged by its own fields: blockers or untested local commits mean unpushed work.
-    if (red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0)) {
+    const unpushed = red.some((s) => (s.blockers ?? []).length > 0 || (s.untestedLocal ?? 0) > 0);
+    if (unpushed && i.nothingToPush) {
+      note = `a nightly status for ${night} has pushed:false but main has 0 commits ahead of origin/main, so nothing was missed: ${red.flatMap((s) => (s.blockers ?? []).map((b) => redact(b))).join(' | ')}`;
+    } else if (unpushed) {
       cause = `a nightly status for ${night} has pushed:false with blockers or untested local commits`;
       for (const s of red) {
         lines.push(...(s.blockers ?? []).map((b) => `blocker: ${redact(b)}`));
@@ -168,7 +176,7 @@ export function diagnose(i: DiagInput): Diagnosis {
       'Constraints: never git push or tag; diagnose the cause, fix it in a worktree with a test that fails without the fix; start from the PC-gate line above and the nightly logs; do not re-run gate:commit to reproduce (it runs on the Mac, pc:gate on the PC, and they can disagree).',
     ].join('\n')
     : '';
-  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine };
+  return { needsFix, night, slug, cause, alreadyMarked, brief, pcLine, note };
 }
 
 function readJson<T>(p: string, bad?: { file: string; error: string }[]): T | undefined {
@@ -256,6 +264,7 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
     ...(moved ? { originMovedAt: moved } : {}),
     ...(unreadable.length > 0 ? { unreadable } : {}),
     mainAhead: Number(count ?? '0') > 0,
+    ...(count !== undefined && Number(count) === 0 ? { nothingToPush: true } : {}),
     lockHeld: lockHeld(lock.mtime, Date.now(), lock.pid, undefined, off),
     marker: readJson<{ night?: string }>(markerPath)?.night,
     logPath: '~/Library/Logs/dev.tte.nightly-e2e-collect.log',
@@ -263,7 +272,7 @@ export function main(argv: readonly string[], git: (args: string[]) => string | 
   for (const u of unreadable) process.stderr.write(`${unreadableLine(u)}\n`);
   const code = exitWithUnreadable(exitFor(d, argv), unreadable);
   if (code === EXIT_UNAVAILABLE) process.stdout.write('nightly:diagnose: UNAVAILABLE, a status file is unreadable (see the RED line on stderr); state unknown, not fine\n');
-  else if (code === 0) process.stdout.write('nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n');
+  else if (code === 0) process.stdout.write(`nightly:diagnose: night is fine (pushed, nothing to push, or not yet due)\n${d.note ? `NOTE: ${d.note}\n` : ''}`);
   else if (argv.includes('--mark')) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(markerPath, `${JSON.stringify({ night: d.night, markedAt: new Date().toISOString() })}\n`);
