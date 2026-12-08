@@ -75,6 +75,12 @@ describe('heroProfile', () => {
     }
   });
 
+  it('reads cooldownMs as milliseconds: 600 ms is 0.6 s', () => {
+    const base = ALL_ABILITIES.find((d) => d.kind === 'range');
+    if (!base) throw new Error('no range ability');
+    expect(describeAbilityLine({ ...base, cooldownMs: 600 })).toContain('Cooldown 0.6 s.');
+  });
+
   it('replaces the capture ability with the Snag text', () => {
     const snagKinds = PLAYABLE.flatMap((id) => heroProfile(id).abilities.filter((a) => a.kind === 'Snag'));
     expect(snagKinds.length).toBeGreaterThan(0);
