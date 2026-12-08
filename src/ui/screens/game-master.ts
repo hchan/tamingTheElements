@@ -82,9 +82,14 @@ export function parseEditorText(text: string): { ok: true; save: SaveV2 | null }
   return r.ok ? { ok: true, save: r.value } : { ok: false, message: `Invalid save: ${JSON.stringify(r.error)}` };
 }
 
-async function readStored(store: SaveStore): Promise<string> {
-  const r = await store.exportJson();
-  return r.ok ? r.value : '';
+/** The stored JSON, or undefined when the export failed or the store rejected. */
+async function readStored(store: SaveStore): Promise<string | undefined> {
+  try {
+    const r = await store.exportJson();
+    return r.ok ? r.value : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 interface Editor {
@@ -110,7 +115,7 @@ function buildEditor(store: SaveStore): Editor {
     touched = true;
   });
   void readStored(store).then((t) => {
-    if (!touched) area.value = t;
+    if (!touched) area.value = t ?? '';
   });
   const status = statusEl('div', 'settingsStatus');
   return {
@@ -124,13 +129,17 @@ function buildEditor(store: SaveStore): Editor {
 
 /** Resolves once stored; the status line is set only after the write, so tests can wait on it. */
 async function writeSave(store: SaveStore, status: HTMLElement, save: SaveV2 | null, done: string): Promise<void> {
-  if (save === null) {
-    await store.clear();
-    status.textContent = done;
-    return;
+  try {
+    if (save === null) {
+      await store.clear();
+      status.textContent = done;
+      return;
+    }
+    const r = await store.save(save);
+    status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
+  } catch {
+    status.textContent = 'Could not write the save.';
   }
-  const r = await store.save(save);
-  status.textContent = r.ok ? done : `Could not write the save: ${JSON.stringify(r.error)}`;
 }
 
 function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
@@ -147,6 +156,10 @@ function buildButtons(store: SaveStore, ed: Editor): HTMLElement[] {
     }),
     menuButton('Reload', () => {
       void readStored(store).then((t) => {
+        if (t === undefined) {
+          status.textContent = 'Could not read the save.';
+          return;
+        }
         area.value = t;
         status.textContent = 'Reloaded.';
       });
