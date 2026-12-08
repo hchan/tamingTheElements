@@ -13,6 +13,7 @@ import { CHIP_BOTTOM, SLIM_H, getChipDrop } from './slim-hud';
 import { HUD_FONT, type HudFlags } from './hud-ctx';
 import { chipRowTop } from './hud-math';
 import { chipHiddenByCut } from './combo-cut';
+import { HUD_LABEL } from './hud-depths';
 
 
 /** Where a status chip was and its colour, kept so the expire flash can outline it after it ends. */
@@ -104,7 +105,7 @@ export class HudStatusChips {
       const slot = team * CHIP_MAX + i;
       const t = (this.chipTexts[slot] ??= scene.add
         .text(0, 0, '', crisp(scene, { fontFamily: HUD_FONT, fontSize: `${String(px)}px`, color: '#d8d2c4', fontStyle: 'normal', stroke: '#0a0806', strokeThickness: 2 }))
-        .setDepth(102));
+        .setDepth(HUD_LABEL));
       // The super cut-in band covers the chip row: skip the chip (its rect stays published) instead of half-drawing it (qa-r124 6).
       if (chipHiddenByCut(scene.registry, chip.y, chip.h)) {
         t.setVisible(false);

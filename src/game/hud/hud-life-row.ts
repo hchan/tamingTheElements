@@ -11,6 +11,7 @@ import {
 import { LOGICAL_WIDTH } from '../boot/viewport';
 import { fitLifeLabel } from './life-label-fit';
 import { HUD_FONT, hudText, type HudFlags } from './hud-ctx';
+import { HUD_TEXT } from './hud-depths';
 
 /** Hyper meter fill (high contrast: white) and the gap between the meter and its bar-count label. */
 const METER_COLOR = 0x4fc3ff;
@@ -64,7 +65,7 @@ export class HudLifeRow {
           }),
         )
         .setOrigin(arcade && team === 1 ? 1 : 0, 0)
-        .setDepth(101),
+        .setDepth(HUD_TEXT),
     );
   }
 

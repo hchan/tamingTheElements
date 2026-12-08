@@ -12,6 +12,7 @@ import { hudOnPage, hudToDom, comboKey, comboRightX } from './hud-math';
 import type { HudNumbers } from './hud-numbers';
 import { benchChipCeil, coveredBy, comboProbeEntry, textBox } from './hud-combo-probe';
 import { chipSize, tagPill } from './slim-hud';
+import { HUD_LABEL, HUD_TEXT } from './hud-depths';
 
 /** Combo counter anchor under each side's bars (logical px). */
 const COMBO_Y = 110;
@@ -91,8 +92,8 @@ export class HudCombo {
     const mode = comboMode(c.anchored && !!from);
     if (mode !== this.modes[team]) {
       this.modes[team] = mode;
-      if (mode === 'anchored') t.setOrigin(0.5, 1).setAlign('center').setDepth(101);
-      else t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(102);
+      if (mode === 'anchored') t.setOrigin(0.5, 1).setAlign('center').setDepth(HUD_TEXT);
+      else t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(HUD_LABEL);
     }
     if (mode === 'band' || !from) {
       this.wasAnchored[team] = false;
@@ -154,7 +155,7 @@ export class HudCombo {
       // Stuck under a tutorial lesson card: take the band slot (clear of the card) at full strength instead of a faint, overlapped counter.
       this.stuckMixes[team] = 0;
       this.modes[team] = 'band';
-      t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(102);
+      t.setOrigin(team === 0 ? 0 : 1, 0).setAlign(team === 0 ? 'left' : 'right').setDepth(HUD_LABEL);
       t.setPosition(team === 0 ? COMBO_MARGIN : comboRightX(HUD_WIDTH, COMBO_MARGIN, this.pauseLeft()), COMBO_Y);
       t.setScale(comboScale(c, reduced)).setAlpha(comboAlpha(c) * dim).setVisible(true);
       t.setAlpha(t.alpha * comboCutFadeOf(this.scene.registry, t.y, t.originY, t.displayHeight));
