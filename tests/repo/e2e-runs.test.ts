@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { runsFrom, tableText } from '../../tools/ci/e2e-runs';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { main, runsFrom, tableText } from '../../tools/ci/e2e-runs';
+import { gitInit } from './helpers/git-fixture';
 
 const sha = (c: string): string => c.repeat(40);
 const row = (o: Record<string, unknown>): string => JSON.stringify({ schema: 1, state: 'pass', sha: sha('a'), rawId: '', startedAt: '2026-11-28T06:00:00.000Z', finishedAt: '2026-11-28T07:00:00.000Z', ranOn: 'pc', failed: [], flaky: [], unrecorded: [], ...o });
@@ -14,9 +17,9 @@ const lines = [
 ];
 
 describe('e2e-runs', () => {
-  it('skips corrupt lines and orders newest first', () => {
+  it('shows corrupt lines as unreadable rows and orders newest first', () => {
     const r = runsFrom(lines, now);
-    expect(r.runs.map((x) => x.sha)).toEqual(['ddddddd', 'ccccccc', 'bbbbbbb', 'aaaaaaa']);
+    expect(r.runs.map((x) => x.sha)).toEqual(['ddddddd', 'ccccccc', 'bbbbbbb', '', 'aaaaaaa']);
   });
   it('limits with n', () => {
     expect(runsFrom(lines, now, 2).runs).toHaveLength(2);
@@ -29,11 +32,11 @@ describe('e2e-runs', () => {
   });
   it('counts consecutive non-pass nights and reports the newest not-run reason', () => {
     const r = runsFrom(lines, now);
-    expect(r.consecutiveNonPass).toBe(3);
+    expect(r.consecutiveNonPass).toBe(4);
     expect(r.newestNotRunReason).toBe('newest reason');
     expect(r.newestAgeH).toBe(6);
     expect(tableText(r)).toContain('newest not-run reason: newest reason');
-    expect(tableText(r)).toContain('consecutive non-pass nights: 3');
+    expect(tableText(r)).toContain('consecutive non-pass nights: 4');
   });
   it('uses ctx for subject, behind and pc green; later rawId line replaces earlier', () => {
     const l = [row({ state: 'submitted', rawId: 'x', finishedAt: '' }), row({ state: 'pass', rawId: 'x' })];
@@ -68,12 +71,51 @@ describe('e2e-runs corrupt history lines', () => {
   it('counts unreadable lines (torn JSON, non-object) in the report and the footer', () => {
     const r = runsFrom(bad, now);
     expect(r.corrupt).toBe(2);
-    expect(r.runs).toHaveLength(1);
+    expect(r.runs).toHaveLength(3);
     expect(tableText(r)).toContain('2 unreadable history line(s)');
   });
   it('leaves output unchanged when no line is corrupt', () => {
     const r = runsFrom([row({})], now);
     expect(r.corrupt).toBe(0);
     expect(tableText(r)).not.toContain('unreadable');
+  });
+});
+
+describe('e2e-runs torn history is visible as rows', () => {
+  const a = row({ state: 'pass', startedAt: '2026-11-28T06:00:00.000Z' });
+  const c = row({ state: 'pass', sha: sha('c'), startedAt: '2026-11-30T06:00:00.000Z' });
+  it('a torn line between two runs is an unreadable row and counts as non-pass', () => {
+    const r = runsFrom([a, '{torn', c], now);
+    expect(r.runs.map((x) => x.state)).toEqual(['pass', 'unreadable', 'pass']);
+    expect(r.runs[1]?.reason).toContain('line 2');
+    const r2 = runsFrom([a, c, '{torn'], now);
+    expect(r2.runs[0]?.state).toBe('unreadable');
+    expect(r2.consecutiveNonPass).toBe(1);
+  });
+  it('a row without a usable startedAt is an unreadable row and is counted corrupt', () => {
+    const r = runsFrom([a, row({ state: 'red', startedAt: 'garbage' })], now);
+    expect(r.corrupt).toBe(1);
+    expect(r.runs.map((x) => x.state)).toEqual(['unreadable', 'pass']);
+    expect(r.consecutiveNonPass).toBe(1);
+    expect(tableText(r)).toContain('unreadable');
+  });
+  it('main stays silent for a missing history file and names the file on stderr for a torn line', () => {
+    const dir = join(process.cwd(), '.scratch', 'e2e-runs-torn-history-visible', 'fx');
+    rmSync(dir, { recursive: true, force: true });
+    mkdirSync(dir, { recursive: true });
+    gitInit(dir);
+    mkdirSync(join(dir, '.git', 'tte-gate'), { recursive: true });
+    const hist = join(dir, '.git', 'tte-gate', 'nightly-history.jsonl');
+    const errs: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((s) => { errs.push(String(s)); return true; });
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+    try {
+      expect(main([], dir)).toBe(0);
+      expect(errs.join('')).toBe('');
+      writeFileSync(hist, `${a}\n{torn\n`);
+      // the fixture repo has no commit `a`, so the git lookup fails and main exits 1 (2817566ce)
+      expect(main([], dir)).toBe(1);
+      expect(errs.join('')).toMatch(/nightly-history\.jsonl.*line 2/);
+    } finally { spy.mockRestore(); out.mockRestore(); }
   });
 });

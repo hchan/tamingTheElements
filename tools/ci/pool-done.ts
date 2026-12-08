@@ -17,19 +17,27 @@ export function directCommitDone(slug: string, git: Git, exists: (p: string) => 
   return hit ? `commit on main (shipped): ${hit}` : undefined;
 }
 
+/** A git call needed to build the queued-done index failed: "done on an unmerged branch" is UNKNOWN, which must never read as "not done". */
+export class QueuedDoneUnknown extends Error {
+  constructor(cause: unknown) {
+    super(`queued-done index unknown: git failed (${cause instanceof Error ? cause.message.split('\n')[0] : String(cause)})`);
+    this.name = 'QueuedDoneUnknown';
+  }
+}
+
 /**
  * Slug -> first unmerged branch holding `ideas/done/<slug>.md`: ONE `git branch --no-merged` plus ONE `git ls-tree` per branch
- * (O(branches) subprocesses, not O(ideas x branches)). A vanished or unreadable branch is skipped. `own` is the caller's branch.
+ * (O(branches) subprocesses, not O(ideas x branches)). A vanished branch is skipped; a failed git call throws QueuedDoneUnknown (never an empty map). `own` is the caller's branch.
  */
 export function queuedDoneIndex(own: string, git: Git): Map<string, string> {
   const out = new Map<string, string>();
   let branches: string[] = [];
-  try { branches = git(['branch', '--no-merged', 'main', '--format=%(refname:short)']).split('\n').map((x) => x.trim()).filter((b) => b && b !== own); } catch { return out; }
+  try { branches = git(['branch', '--no-merged', 'main', '--format=%(refname:short)']).split('\n').map((x) => x.trim()).filter((b) => b && b !== own); } catch (e) { throw new QueuedDoneUnknown(e); }
   if (branches.length === 0) return out;
   // ONE `cat-file --batch-check` resolves every branch's ideas/done tree id (a vanished branch answers `missing`); only trees that differ
   // from main's need an ls-tree (an ls-tree per branch took about 18 s of a --next run with hundreds of worktree branches).
   let ids: string[] = [];
-  try { ids = git(['cat-file', '--batch-check', '--buffer'], `${branches.map((b) => `${b}:ideas/done`).join('\n')}\n`).split('\n'); } catch { return out; }
+  try { ids = git(['cat-file', '--batch-check', '--buffer'], `${branches.map((b) => `${b}:ideas/done`).join('\n')}\n`).split('\n'); } catch (e) { throw new QueuedDoneUnknown(e); }
   let mainTree = '';
   try { mainTree = git(['rev-parse', 'main:ideas/done']).trim(); } catch { /* no done dir on main: every branch tree is listed */ }
   const treeOf = new Map<string, string>(); // branch -> its distinct non-main tree id
@@ -42,7 +50,7 @@ export function queuedDoneIndex(own: string, git: Git): Map<string, string> {
   if (distinct.length === 0) return out;
   // The distinct trees (272 in a measured run) are read in ONE `cat-file --batch` (raw bytes, read as latin1 so sizes stay in characters).
   let raw = '';
-  try { raw = git(['cat-file', '--batch'], `${distinct.join('\n')}\n`, true); } catch { return out; }
+  try { raw = git(['cat-file', '--batch'], `${distinct.join('\n')}\n`, true); } catch (e) { throw new QueuedDoneUnknown(e); }
   const names = parseTrees(raw, distinct);
   for (const [b, t] of treeOf) for (const s of names.get(t) ?? []) if (!out.has(s)) out.set(s, b);
   return out;
@@ -77,13 +85,40 @@ export function parseTrees(raw: string, ids: readonly string[]): Map<string, str
   return res;
 }
 
-/** Lazy, cached form for loops over many slugs (`--next`): the branch index is built on the first call only. */
-export function queuedDoneChecker(own: string, git: Git): (slug: string) => string | undefined {
+/**
+ * Slug -> first unmerged `worktree-agent-*` branch with a non-merge, non-filing commit whose subject ends `(<slug>)`: a builder that
+ * committed the work but did not move the idea to ideas/done (so queuedDoneIndex cannot see it). ONE `git log --source` call.
+ */
+export function builtOnBranchIndex(own: string, git: Git): Map<string, string> {
+  const out = new Map<string, string>();
+  let raw = '';
+  try { raw = git(['log', '--branches=worktree-agent-*', '--not', 'main', '--no-merges', '--source', '--format=%S%x00%s']); } catch { return out; }
+  for (const line of raw.split('\n')) {
+    const [b, subj] = line.split('\0');
+    const slug = subj ? /\(([a-z0-9][a-z0-9-]*)\)$/.exec(subj.trimEnd())?.[1] : undefined;
+    if (!b || !slug || b === own || isFilingSubject(subj ?? '') || out.has(slug)) continue;
+    out.set(slug, b);
+  }
+  return out;
+}
+
+/** Lazy, cached form for loops over many slugs (`--next`): the branch indexes are built on the first call only. */
+export function queuedDoneChecker(own: string, git: Git, warn: (msg: string) => void = (m) => { process.stderr.write(`${m}\n`); }): (slug: string) => string | undefined {
   let idx: Map<string, string> | undefined;
+  let built: Map<string, string> | undefined;
   return (slug) => {
-    idx ??= queuedDoneIndex(own, git);
+    if (!idx) {
+      try { idx = queuedDoneIndex(own, git); } catch (e) {
+        if (!(e instanceof QueuedDoneUnknown)) throw e;
+        warn(`pool:check: UNKNOWN whether "${slug}" is done on an unmerged branch (${e.message}); treating as not done, verify by hand`);
+        idx = new Map(); // answered once per checker; the warning above is the visible signal
+      }
+    }
     const b = idx.get(slug);
-    return b ? `done on unmerged branch ${b} (awaiting merge)` : undefined;
+    if (b) return `done on unmerged branch ${b} (awaiting merge)`;
+    built ??= builtOnBranchIndex(own, git);
+    const c = built.get(slug);
+    return c ? `built on unmerged branch ${c} (idea not moved)` : undefined;
   };
 }
 

@@ -15,6 +15,7 @@ import { NOT_RUN_RCS } from './pc-gate-logic';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { classifyInfraFailure, infraFailureLine } from './infra-failure';
 import { redact, remoteAlias } from './redact';
+import { sleep as realSleep } from '../sleep';
 import { EXIT_GATE_DIRTY_TREE, dirtyTreeLine, readTreeFacts, sameAsMainLine } from './gate-dirty-tree';
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -79,17 +80,23 @@ async function noteInfra(d: PcDeps, rawId: string): Promise<void> {
     await d.queue.fetch(rawId, dest);
     const lg = join(dest, 'output.log');
     const text = existsSync(lg) ? readFileSync(lg, 'utf8') : undefined;
-    if (text === undefined) return;
+    if (text === undefined) {
+      d.out('PC job log tail unavailable: output.log missing after fetch (verdict unchanged)\n');
+      return;
+    }
     const sig = classifyInfraFailure(text);
     if (sig) d.out(`${infraFailureLine(sig)}\n`);
     d.out(logTailBlock(text));
-  } catch { /* log unavailable: no classification */ }
+  } catch (e) {
+    // log unavailable: no classification, but say why there is no tail (the verdict is unchanged)
+    d.out(`PC job log tail unavailable: fetch failed: ${(e instanceof Error ? e.message : String(e)).split('\n')[0] ?? ''}\n`);
+  }
 }
 
 export const LOG_TAIL_LINES = 40;
 
 /** Last LOG_TAIL_LINES lines of a fetched job log, framed. The caller's `out` redacts host, IP and token. */
-export function logTailBlock(text: string, n = LOG_TAIL_LINES): string {
+function logTailBlock(text: string, n = LOG_TAIL_LINES): string {
   const lines = text.replace(/\n+$/, '').split('\n');
   return `--- last ${String(Math.min(n, lines.length))} lines of the PC job log ---\n${lines.slice(-n).join('\n')}\n--- end of PC job log ---\n`;
 }
@@ -133,7 +140,7 @@ export async function runOnPc(d: PcDeps): Promise<number | undefined> {
     d.out(`gate: submitted ${rawId} for ${d.sha.slice(0, 7)} (gate:commit of committed HEAD; uncommitted edits are not tested)\n`);
     d.beforeWait?.();
     const now = d.now ?? Date.now;
-    const sleep = d.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const sleep = d.sleep ?? realSleep;
     const t0 = now();
     let lastDown = t0;
     for (;;) {

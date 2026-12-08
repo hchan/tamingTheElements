@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-01
 sim: no
 size: S
+priority: medium
 ---
 
 # Review arena floor look now that the stage-noise layer is translucent

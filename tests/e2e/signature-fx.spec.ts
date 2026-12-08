@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { ARENA_READY } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Per-element signature hit effects (QA r24): fire and air specials (the heroes ?hero= can start) hit a foe in range; the earth and void marks are unit-tested only. Shots go to $SHOT_DIR when set.
 const shotDir = process.env['SHOT_DIR'];
@@ -12,7 +13,7 @@ for (const hero of ['fiara', 'cyclonius']) {
   test(`${hero} special hits a foe in range and the hit mark shows`, async ({ page }) => {
     await page.goto(`/?manual=1&seed=7&hero=${hero}&foe=treenoc`);
     await page.locator('#game canvas').waitFor();
-    await page.waitForFunction(ARENA_READY);
+    await waitFor(page, `arena ready for ${hero} vs treenoc (manual=1&seed=7)`, ARENA_READY);
     await page.evaluate(`window.__TTE__.arena.step(100)`);
     await page.evaluate(`document.querySelector('.firstRunDone')?.click()`);
     const chars = await page.evaluate<{ id: number; team: number; hp: number }[]>(`window.__TTE__.arena.characters()`);

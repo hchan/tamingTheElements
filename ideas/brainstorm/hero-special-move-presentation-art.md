@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-16
+priority: medium
 ---
 
 # Unique special (super) move presentation art per hero

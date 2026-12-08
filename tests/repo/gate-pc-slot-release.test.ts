@@ -1,14 +1,16 @@
 import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PC_DOWN_CHECK_MS, PC_POLL_MS, runOnPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { SLOT_ENV, releaseCpuSlotFromEnv } from '../../tools/ci/cpu-slot-release';
 import { acquireLock, lockHolder, makeOwner } from '../../tools/ci/gate-locks';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-pc-slot-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'gate-pc-slot-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(events: string[], polls: (number | undefined)[]): PcDeps {

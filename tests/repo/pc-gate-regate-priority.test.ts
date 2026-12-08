@@ -1,15 +1,17 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { statusFile, tick, type Deps } from '../../tools/ci/pc-gate';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { LEDGER_FILE, readLedger, upsert } from '../../tools/ci/pc-run-ledger';
 import type { PcRun } from '../../tools/ci/pc-run';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const NOON = new Date(2026, 10, 30, 12, 0);
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-rgp-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-rgp-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 const sha = (c: string): string => c.repeat(40);

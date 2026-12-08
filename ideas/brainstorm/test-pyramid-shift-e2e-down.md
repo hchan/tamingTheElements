@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-22
+priority: medium
 ---
 
 # Shift checks down from e2e to unit/dom/integration
@@ -32,7 +33,7 @@ Remaining (after Slice 3): versus-abilities (needs a roster-view dom test with r
 
 Not every slice is shipped; the "merged but idea not moved" note is a false positive.
 
-- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane), the M moves, versus-abilities and settings-sections dom tests.
+- OPEN slice: item 1 (cheaper hero-portrait-shot or weekly visual lane) and the M moves, i.e. combo-anchor plus callout-pop-lanes (touches src/game/fx/pop-lanes.ts); versus-abilities and settings-sections dom tests exist (src/ui/screens/arcade-versus-abilities.dom.test.ts, settings-sections.dom.test.ts).
 
 ## Progress (settings-sections slice, 2026-12-01)
 

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-18
+priority: medium
 ---
 
 # Smoother abilities for existing heroes, and new abilities for new heroes
@@ -10,7 +11,7 @@ Owner request (2026-11-18): abilities should feel smoother (wind-up, motion, hit
 ## Two parts
 
 1. **Smoother abilities, existing heroes.** Audit each existing ability's presentation: animation frames, projectile and effect motion, easing, hit-stop, recovery. Fix the choppy ones. Render-side first; any change to sim timing (startup, active or recovery ticks) is a sim change and needs a SIM_VERSION bump, golden and balance re-record with a stated reason, and one sim agent at a time. Start from the audit style of [hero-art-audit-2026-11-15](../done/hero-art-audit-2026-11-15.md).
-2. **New abilities for new heroes.** Design and add abilities for the new heroes (roster24 and any later ones): data, sim logic, events, tests, goldens, balance, docs. Gameplay changes need design approval first; use the add-ability skill. Links: [hero-special-move-presentation-art](hero-special-move-presentation-art.md), [roster24-ability-icons-fx-weather-art](roster24-ability-icons-fx-weather-art.md), [backline-support-abilities](backline-support-abilities.md).
+2. **New abilities for new heroes.** Design and add abilities for the new heroes (roster24 and any later ones): data, sim logic, events, tests, goldens, balance, docs. Gameplay changes need design approval first; use the add-ability skill. Links: [hero-special-move-presentation-art](hero-special-move-presentation-art.md), [roster24-ability-icons-fx-weather-art](roster24-ability-icons-fx-weather-art.md), [backline-support-abilities](../done/backline-support-abilities.md).
 
 ## Art hand-off to the GPU session
 

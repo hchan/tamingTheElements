@@ -44,9 +44,10 @@ describe('earth and water idle aura constants', () => {
     expect(INNER_ALPHA_MAX).toBe(0.35);
     expect(CROWN_ALPHA_MAX).toBe(0.3);
   });
-  it('halo alpha: water 1.19, fire 1.12, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
-    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 1.6, water: 1.7 });
+  it('halo alpha: water 1.19, fire 0.65, earth a faint 0.4 ground shadow (the dust and stone motes carry the cue)', () => {
+    expect(HALO_SCALE).toEqual({ earth: 0.4 / 0.7, fire: 0.93, water: 1.7 });
     expect(haloAlpha('water', 1, 1, 1, false)).toBeCloseTo(1.19, 9);
+    expect(haloAlpha('fire', 1, 1, 1, false)).toBeCloseTo(0.651, 9);
     expect(haloAlpha('earth', 1, 1, 1, false)).toBeCloseTo(0.4, 9);
   });
   it('earth part colours and size caps', () => {
@@ -111,7 +112,7 @@ describe('part lift (idle-aura-readable)', () => {
       expect(l.size).toBeGreaterThanOrEqual(1);
       expect(l.alpha).toBeGreaterThanOrEqual(1);
     }
-    for (const f of ['grit', 'pebble', 'dust', 'drop', 'bubble', 'ember', 'flame']) expect(PART_LIFT[f], f).toBeDefined();
+    expect(Object.keys(PART_LIFT)).toEqual(expect.arrayContaining(['grit', 'pebble', 'dust', 'drop', 'bubble', 'ember', 'flame']));
   });
 });
 

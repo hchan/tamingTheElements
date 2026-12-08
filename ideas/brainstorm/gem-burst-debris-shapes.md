@@ -3,6 +3,7 @@ status: idea
 added: 2026-12-01
 sim: no
 size: S
+priority: medium
 ---
 
 # Gem burst: distinct debris outlines, mounted in the Arena

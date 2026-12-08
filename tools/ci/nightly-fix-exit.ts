@@ -8,18 +8,24 @@ import { readStatus } from './nightly-e2e';
 import type { FixDeps } from './nightly-fix-types';
 import { readFixStatus, writeFixStatus } from './nightly-fix-state';
 
-/** Writes a `needs-human` status with `reason` unless one at or after `since` exists. Returns true when it wrote. Never throws. */
-export function ensureFixStatus(d: FixDeps, since: string, reason: string): boolean {
+export type EnsureResult = 'written' | 'present' | 'failed';
+
+/**
+ * Writes a `needs-human` status with `reason` unless one at or after `since` exists. Returns 'written', 'present' (nothing needed) or
+ * 'failed' (the write threw: a stderr line names the dir and the error). Never throws.
+ */
+export function ensureFixStatus(d: FixDeps, since: string, reason: string): EnsureResult {
   try {
     const st = readStatus(d.statusDir);
-    if (st?.state === 'pass') return false;
+    if (st?.state === 'pass') return 'present';
     const fx = readFixStatus(d.statusDir);
-    if (fx && fx.finishedAt >= since) return false;
-    if (fx && st && fx.sha === st.sha) return false; // this sha was handled by an earlier run; its status stands
+    if (fx && fx.finishedAt >= since) return 'present';
+    if (fx && st && fx.sha === st.sha) return 'present'; // this sha was handled by an earlier run; its status stands
     writeFixStatus(d, st?.sha ?? '', [], false, [reason], 'needs-human');
-    return true;
-  } catch {
-    return false;
+    return 'written';
+  } catch (e) {
+    d.err(`nightly:fix: could not write fallback status in ${d.statusDir}: ${e instanceof Error ? e.message : String(e)}\n`);
+    return 'failed';
   }
 }
 

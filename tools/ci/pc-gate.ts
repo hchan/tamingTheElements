@@ -10,7 +10,7 @@
  * launchd template: tools/ci/launchd/dev.tte.pc-gate.plist.tmpl (StartInterval 300, not installed by this file).
  */
 import { spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { CtlError } from '../gpu-queue/client';
@@ -23,12 +23,12 @@ import { STATUS_PROBE_TIMEOUT_MS, classifyRed, realRerun, withTimeout, type RedC
 import { freshSubmitHint } from './pc-gate-stale';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
 import { behindMainNote, hourStartMs, EMPTY_STATUS, RUNNING_CANCEL_MS, mayCancelPending, decide, analyzeFailure, failureLabel, failureLines, parseSummary, pendingLine, type FailureInfo, expireStale, isUnreachableError, markUnreachable, probeLine, osOffsetMin, unreachableLine, finish, needsReportLine, submitted, tickStale, type Decision, type NightlyState, type PcGateStatus } from './pc-gate-logic';
-import { ledgerVerdicts, missedGateSlots, readMainLog, type GateMissFacts } from './gate-miss';
+import { ledgerVerdicts, missedGateSlots, readMainLogChecked, type GateMissFacts } from './gate-miss';
 import { osLocalMinutes } from './os-local-clock';
 import { redact } from './redact';
 import { recordEvidence } from './nightly-precheck';
 import { addNotice } from './red-notices';
-import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
+import { emitUnreadableStatus, heartbeat, missedLine, notice, notifyFile, sloBreachLines, staleVerdict, stalledAlarms, stalledLine, watchdogLine, type SloFindingLite } from './pc-gate-notify';
 import { fromGate, type PcRun } from './pc-run';
 import { appendRunSafe } from './run-ledger-safe';
 import { LEDGER_FILE, mirrorRun, readLedger, upsert, withLedgerLease, writeLedger } from './pc-run-ledger';
@@ -55,6 +55,8 @@ export type StoredStatus = PcGateStatus & {
   sloKeys?: string[];
   /** Keys (`slot:condition`) of the stalled and watchdog alarm lines already written this slot (dedupe). */
   stalledKeys?: string[];
+  /** Episode key of the last stale-verdict line written (one line per episode). */
+  staleKey?: string | null;
   /** Set by readStored when the status file exists but cannot be parsed (never persisted); absent for a missing file (never run). */
   unreadable?: string;
 };
@@ -69,7 +71,8 @@ export interface Deps {
   localOffsetMin?: () => number;
   mainSha: () => string;
   /** Main log and gate verdicts for the MISSED alarm; absent in tests that do not care (no alarm: nothing is known to be owed). */
-  gateFacts?: () => Pick<GateMissFacts, 'mainLog' | 'verdicts'>;
+  /** `{ error }` = the main log is unknown (git failed): alarmed as UNKNOWN, never counted as zero misses. */
+  gateFacts?: () => Pick<GateMissFacts, 'mainLog' | 'verdicts'> | { error: string };
   /** Builds the job dir for `sha` under `jobDir` (bundle, job.sh, start.sh, meta.json); `fast` runs gate:fast. */
   prepare: (sha: string, id: string, jobDir: string, fast?: boolean, fastBase?: string) => void;
   queue: GateQueue;
@@ -135,20 +138,55 @@ function writeStored(dir: string, s: StoredStatus): void {
   writeFileSync(hp, `${[...old, JSON.stringify(s)].slice(-200).join('\n')}\n`);
 }
 
-/** Epoch ms the nightly run started (nightly-status.json startedAt), or null when unknown. */
-export function readNightlyStart(dir: string): number | null {
+/** Injectable IO for the nightly status reads (tests); real: fs, process.stderr, Date.now. */
+export interface NightlyIo { read: (f: string) => string; mtimeMs: (f: string) => number; now: () => number; warn: (s: string) => void }
+const realNightlyIo: NightlyIo = {
+  read: (f) => readFileSync(f, 'utf8'),
+  mtimeMs: (f) => statSync(f).mtimeMs,
+  now: () => Date.now(),
+  warn: (s) => { process.stderr.write(`${s}\n`); },
+};
+/** A corrupt nightly-status.json older than this is treated as idle (no nightly can run that long). */
+export const NIGHTLY_CORRUPT_MAX_AGE_MS = 12 * 3_600_000;
+
+type NightlyRead = { kind: 'missing' } | { kind: 'ok'; json: { state?: unknown; startedAt?: string } } | { kind: 'corrupt'; err: string; ageMs: number | null };
+function ageOf(f: string, io: NightlyIo): number | null {
+  try { return io.now() - io.mtimeMs(f); } catch { return null; }
+}
+function readNightlyFile(dir: string, io: NightlyIo): NightlyRead {
+  const f = join(dir, 'nightly-status.json');
+  let text: string;
+  try { text = io.read(f); } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'missing' };
+    return { kind: 'corrupt', err: errText(e), ageMs: ageOf(f, io) };
+  }
   try {
-    const t = Date.parse((JSON.parse(readFileSync(join(dir, 'nightly-status.json'), 'utf8')) as { startedAt?: string }).startedAt ?? '');
-    return Number.isNaN(t) ? null : t;
-  } catch { return null; }
+    const j: unknown = JSON.parse(text);
+    if (j === null || typeof j !== 'object') throw new Error('not a JSON object');
+    return { kind: 'ok', json: j as { state?: unknown; startedAt?: string } };
+  } catch (e) { return { kind: 'corrupt', err: errText(e), ageMs: ageOf(f, io) }; }
 }
 
-export function readNightly(dir: string): NightlyState {
-  try {
-    return (JSON.parse(readFileSync(join(dir, 'nightly-status.json'), 'utf8')) as { state?: unknown }).state === 'pending' ? 'pending' : 'idle';
-  } catch {
-    return 'idle';
-  }
+/** Epoch ms the nightly run started (nightly-status.json startedAt), or null when unknown or the file is missing/corrupt (readNightly, always called first, owns the corrupt warning). */
+export function readNightlyStart(dir: string, io: NightlyIo = realNightlyIo): number | null {
+  const r = readNightlyFile(dir, io);
+  if (r.kind !== 'ok') return null;
+  const t = Date.parse(r.json.startedAt ?? '');
+  return Number.isNaN(t) ? null : t;
+}
+
+/**
+ * Missing file: idle, silent. Corrupt file (owner rule: a silent check is red): one stderr line naming the file and error, then
+ * the safe direction: 'pending' (the gate holds off the PC rather than collide with a possible nightly), bounded by the file's
+ * mtime so a file left torn forever cannot block for good: older than 12 h (or mtime unknown) means idle plus the same line.
+ */
+export function readNightly(dir: string, io: NightlyIo = realNightlyIo): NightlyState {
+  const r = readNightlyFile(dir, io);
+  if (r.kind === 'missing') return 'idle';
+  if (r.kind === 'ok') return r.json.state === 'pending' ? 'pending' : 'idle';
+  const fresh = r.ageMs !== null && r.ageMs < NIGHTLY_CORRUPT_MAX_AGE_MS;
+  io.warn(`pc-gate: nightly-status.json UNREADABLE (${join(dir, 'nightly-status.json')}: ${r.err}); treating as ${fresh ? 'pending (fresh, holds the gate)' : 'idle (older than 12 h or age unknown)'}`);
+  return fresh ? 'pending' : 'idle';
 }
 
 /** Failing steps/files from a fetched gate-summary.json; empty when absent or unreadable. */
@@ -198,6 +236,12 @@ function recordRun(d: Deps, s: StoredStatus, runId: string, stage?: string): voi
     upsert(join(d.dir, LEDGER_FILE), { ...run, runId, ...(stage ? { stage: run.stage ? `${run.stage}; ${stage}` : stage } : {}) }, undefined,
       { ...(s.rawId ? { rawId: s.rawId } : {}), ...(s.redClass ? { redClass: s.redClass.verdict } : {}) });
   } catch (e) { d.out(`pc-gate: run record failed (${errText(e)})\n`); }
+}
+/** Shadow evidence for a cancelled or superseded job (no verdict arrived): one `not-run` row when the status has a sha; never throws. */
+function recordNotRunEvidence(d: Deps, s: StoredStatus, runId: string): void {
+  const sha = s.sha;
+  if (!sha) return;
+  recordEvidence(d.dir, { sha, check: 'gate-commit', verdict: 'not-run', coverage: 'full', ranOn: 'pc', at: d.now().toISOString(), logRef: `pc-gate/${runId}` }, () => d.treeOf?.(sha) ?? '');
 }
 /** A green clears the open red gate rows whose sha is the green's sha or an ancestor of it (d.isAncestor; absent: exact match only); never throws. */
 function resolveReds(d: Deps, greenRunId: string, greenSha: string | null): void {
@@ -368,9 +412,10 @@ export function emitMissedAlarm(d: Deps): void {
     const now = d.now();
     const main = d.mainSha();
     const gf = d.gateFacts?.();
-    const n = gf ? missedGateSlots({ nowMs: now.getTime(), localOffsetMin: d.localOffsetMin?.() ?? 0, ...gf }).length : 0;
-    const line = missedLine(now, n, main, s.lastSubmitAt ?? null);
-    const key = line ? `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}` : null;
+    const unknown = gf && 'error' in gf ? gf.error : null;
+    const n = gf && !('error' in gf) ? missedGateSlots({ nowMs: now.getTime(), localOffsetMin: d.localOffsetMin?.() ?? 0, ...gf }).length : 0;
+    const line = unknown !== null ? missedUnknownLine(now, unknown, main) : missedLine(now, n, main, s.lastSubmitAt ?? null);
+    const key = line ? (unknown !== null ? 'missed:unknown' : `missed:${String(n)}:${String(s.lastSubmitAt ?? 0)}`) : null;
     if (key === (s.missedKey ?? null)) return;
     if (line) {
       mkdirSync(dirname(file), { recursive: true });
@@ -379,6 +424,10 @@ export function emitMissedAlarm(d: Deps): void {
     writeStored(d.dir, { ...s, missedKey: key });
   } catch (e) { d.out(`pc-gate: missed-slot alarm failed (${errText(e)})\n`); }
 }
+
+/** RED line when the main log cannot be read: the miss count is UNKNOWN (never zero). */
+export const missedUnknownLine = (now: Date, error: string, mainSha: string | null): string =>
+  `${now.toISOString()} pc-gate RED stage=missed pc-gate MISSED UNKNOWN (git log of main failed: ${error}), main=${(mainSha ?? '?').slice(0, 7)}`;
 
 /**
  * Append `pc-gate SLO BREACH <stage> missed=N` lines for unacked breaches in slo-status.json (written by slo:check), once per stage+count,
@@ -417,10 +466,14 @@ export function emitStalledAlarms(d: Deps, watchdogMs?: number): void {
     if (watchdogMs !== undefined) alarms.push({ key: `${slot}:watchdog`, line: watchdogLine(now, watchdogMs) });
     const seen = (s.stalledKeys ?? []).filter((k) => k.startsWith(`${slot}:`));
     const fresh = alarms.filter((a) => !seen.includes(a.key));
-    if (fresh.length === 0) return;
+    const stale = staleVerdict({ now, localOffsetMin: off, mainSha: main, status: s });
+    const staleNew = stale !== null && stale.key !== s.staleKey;
+    if (staleNew) fresh.push({ key: `${slot}:stale-verdict`, line: stalledLine(now, main, stale.reason).replace('stage=stalled', 'stage=stale-verdict') });
+    const staleKey = stale === null ? null : stale.key;
+    if (fresh.length === 0) { if ((s.staleKey ?? null) !== staleKey) writeStored(d.dir, { ...s, staleKey }); return; }
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${redact(fresh.map((a) => a.line).join('\n'))}\n`);
-    writeStored(d.dir, { ...s, stalledKeys: [...seen, ...fresh.map((a) => a.key)] });
+    writeStored(d.dir, { ...s, staleKey, stalledKeys: [...seen, ...fresh.filter((a) => !a.key.endsWith(':stale-verdict')).map((a) => a.key)] });
   } catch (e) { d.out(`pc-gate: stalled alarm failed (${errText(e)})\n`); }
 }
 
@@ -470,7 +523,12 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
   try {
     let s = readStored(d.dir);
     const bad = unreadableLine(s);
-    if (bad) d.out(`${bad}\n`);
+    if (bad) {
+      // A corrupt state file may hold a red or a freeze: never read it as "never run" and overwrite it with a fresh submit (the red would vanish).
+      d.out(`${bad}\n`);
+      d.out(`pc-gate: UNREADABLE state ${statusFile(d.dir)}: treated as not green, tick does nothing and leaves the file as is\n`);
+      return 0;
+    }
     const mainSha = d.mainSha();
     const nightly = readNightly(d.dir);
     for (let step = 0; step < 2; step++) {
@@ -530,6 +588,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
           if (srv === 'missing') {
             s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
             recordRun(d, s, noJobId(s), dec.reason);
+            recordNotRunEvidence(d, s, noJobId(s));
             d.out(`pc-gate: ${dec.reason}: server no longer lists the job, recorded not-run\n`);
             writeStored(d.dir, s);
             o = { force: false };
@@ -564,6 +623,7 @@ export async function tick(d: Deps, o: TickOpts = {}): Promise<number> {
         }
         s = { ...expireStale(s, d.now(), { rollover: dec.slotRollover === true }), failure: s.failure, rawId: null, jobId: null, runningSince: null, updatedAt: d.now().toISOString() };
         recordRun(d, s, noJobId(s), dec.reason);
+        recordNotRunEvidence(d, s, noJobId(s));
         d.out(`pc-gate: ${dec.reason}: cancelled, recorded not-run\n`);
         writeStored(d.dir, s);
       } else {
@@ -646,8 +706,9 @@ export async function main(argv: readonly string[], d: Deps): Promise<number> {
 }
 
 
-function realDeps(): Deps {
-  const repo = resolve(import.meta.dirname, '../..');
+/** `repoOverride` is a test seam (a fixture repo); production passes nothing. */
+export function realDeps(repoOverride?: string): Deps {
+  const repo = repoOverride ?? resolve(import.meta.dirname, '../..');
   const common = git(repo, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   const dir = join(common, 'tte-gate');
   const log = join(dir, 'pc-gate.log');
@@ -660,7 +721,10 @@ function realDeps(): Deps {
     exit: (c) => process.exit(c),
     localOffsetMin: () => osOffsetMin(osLocalMinutes(), new Date()),
     mainSha: () => git(repo, ['rev-parse', 'main']),
-    gateFacts: () => ({ mainLog: readMainLog(repo), verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) }),
+    gateFacts: () => {
+      const log = readMainLogChecked(repo);
+      return log.ok ? { mainLog: log.log, verdicts: ledgerVerdicts(readLedger(join(dir, LEDGER_FILE))) } : { error: log.error };
+    },
     treeOf: (sha) => git(repo, ['rev-parse', `${sha}^{tree}`]),
     isAncestor: (a, b) => spawnSync('git', ['merge-base', '--is-ancestor', a, b], { cwd: repo }).status === 0,
     prepare: realPrepare(repo, { reserved: true }),

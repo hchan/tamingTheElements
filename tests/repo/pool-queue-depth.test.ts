@@ -1,13 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { showCoord } from '../../tools/ci/coord-state';
 import { atCap, depthLine, launchCap, poolTarget, queueDepth, resolvePoolTarget, QUEUE_DEPTH_CAP } from '../../tools/ci/pool-queue-depth';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const dirs: string[] = [];
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-qd-')); dirs.push(d); return d; };
+const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-qd-')); dirs.push(d); return d; };
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
 
 const waiter = (root: string, n: number): void => {

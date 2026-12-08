@@ -20,11 +20,6 @@ export function playSceneWipe(cam: FadeCam, reducedMotion: boolean): boolean {
   return true;
 }
 
-/** True when the Settings toggle or the OS asks for reduced motion; shared by every scene that wipes in. */
-export function wipeReduced(prefReduce: boolean, osMatches: () => boolean): boolean {
-  return prefReduce || osMatches();
-}
-
 /** World Tour stage fade: a longer black fade-out when a stage ends and fade-in when the next starts (about 300-400 ms). */
 export const STAGE_FADE_MS = 350;
 

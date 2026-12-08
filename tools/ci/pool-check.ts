@@ -1,5 +1,6 @@
 /**
- * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait]] [--force] [--locks]`
+ * `pnpm pool:check <slug> [--files a,b] [--shared a,b] [--sim yes|no] [--probe sym,sym] [--claim [--no-wait] [--launched]] [--force] [--locks]`
+ * `--launched` (with `--claim`): the builder is already running, so launch pacing is skipped (warning printed) and the claim is always recorded; 11/12/23 refusals still hold.
  * `--claim` (waits by default; `--wait` is accepted, `--no-wait` opts out and returns 19 at once): on exit 19 (launch pacing) sleeps until the printed retry time (cap 10 min in total, heartbeat every 30 s, pool-claim-wait.ts), then retries the claim; past the cap it exits 19 as before.
  * `--scaffold-idea "<title>"` (with `--claim`): when exit 13 would follow, writes ideas/brainstorm/<slug>.md (status: idea; never overwrites; pool-scaffold-idea.ts), prints its path to stderr and claims on.
  * `--files` is optional (owner, 2026-11-29): the claim locks only the shared-file list and the single sim slot; a non-sim, non-shared brief records just its slug claim. Every refusal names which protection caused it (shared file X held by Y, or sim slot held by Y).
@@ -19,7 +20,7 @@
  * than 6 h are stale and ignored. `--force` skips the done check only. Prints one JSON line. Read-only unless `--claim`.
  */
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { abandonedClaims, coordDir, nightlyLine, parseLive, parseReady, readCoord } from './coord-state';
@@ -44,7 +45,7 @@ import { EXIT_GATE_RUNNING, runningGateReason, runningGates } from './pool-check
 import { EXIT_PACING, heldByWorktree, pacingVerdict, recentOwnClaim } from './pool-pacing';
 export { EXIT_PACING, PACING_GAP_LOW_LOAD_MS, PACING_GAP_MS, PACING_LOW_LOAD, PACING_MAX_IN_WINDOW, PACING_MAX_IN_WINDOW_LOW_LOAD, PACING_WINDOW_MS, pacingVerdict } from './pool-pacing';
 import { parallelCap, parallelCapLine } from './pool-parallel-cap';
-import { orderNextLines, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
+import { orderNextLines, staleIdeasLine, staleFixLine, heldDoneLine, REASON_SLICES_DONE, REASON_STATUS_DONE, type SimFlag, allFilesTouchedSince, blockerKind, type BlockerKind, classifyIdea, finishedReason, isGatedFinish, isSimBlocked, dryReport, hiddenLine, hasSimYes, inflightLines, simMismatch, splitStaleClaims, type StaleClaimProbe, blockerLines, type IdeaClass, hasDoneTwin, hasOpenSlice, launchableIdeas, partitionNext, simHoldActive, simHoldFor, greenGateLiftsNotPushed, pickNext, poolReport, readPoolLog, readTsTree, untestedLines, untestedModules } from './pool-check-next';
 
 export const EXIT_DONE = 10;
 export const EXIT_SHARED_BUSY = 11;
@@ -76,16 +77,30 @@ export const isSimBrief = (b: { files: readonly string[]; sim: boolean }): boole
 const claimName = (key: string): string => key.replace(/[^\w.-]/g, '_');
 const claimsDir = (root: string): string => join(root, 'claims');
 
+const warnedCorrupt = new Set<string>();
+/** A corrupt claim file counts as HELD (safe direction): key from the file name when it names a shared file or `sim`, since from the file mtime. */
+function corruptClaim(file: string, mtimeMs: number): Claim & { key: string } {
+  const base = file.replace(/\.json$/, '');
+  const key = [...SHARED_FILES, 'sim'].find((k) => claimName(k) === base) ?? base;
+  return { key, slug: `corrupt:${base}`, worktree: '', since: mtimeMs };
+}
+
 export function readClaims(root: string, now: number): Map<string, Claim> {
   const out = new Map<string, Claim>();
   const dir = claimsDir(root);
   if (!existsSync(dir)) return out;
   for (const f of readdirSync(dir)) {
+    let c: (Claim & { key: string }) | undefined;
     try {
-      const c = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Claim & { key: string };
-      if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
-      else rmSync(join(dir, f), { force: true });
-    } catch { /* unreadable claim: ignore */ }
+      const parsed = JSON.parse(readFileSync(join(dir, f), 'utf8')) as Partial<Claim>;
+      if (typeof parsed.key === 'string' && typeof parsed.slug === 'string' && Number.isFinite(parsed.since)) c = parsed as Claim & { key: string };
+    } catch { /* corrupt: handled below */ }
+    if (!c) {
+      if (!warnedCorrupt.has(f)) { warnedCorrupt.add(f); console.error(`pool-check: corrupt claim file ${f} in ${dir}; treating it as held`); }
+      c = corruptClaim(f, statSync(join(dir, f)).mtimeMs);
+    }
+    if (now - c.since <= CLAIM_STALE_MS) out.set(c.key, c);
+    else rmSync(join(dir, f), { force: true });
   }
   return out;
 }
@@ -384,7 +399,7 @@ const readIdea = firstReader(readOnMain, readOnHead, readInTree);
 const doneOnMain = (slug: string): boolean => readOnMain(`ideas/done/${slug}.md`) !== undefined;
 const isIdeaOnMain = (slug: string): boolean => ['brainstorm', 'in-progress', 'done'].some((d) => readOnMain(`ideas/${d}/${slug}.md`) !== undefined);
 
-export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
+export interface Parsed { simNo: boolean; brief: Brief; probes: string[]; claim: boolean; wait: boolean; launched?: boolean; force: boolean; filesGiven?: boolean; scaffold?: string }
 export function parseArgs(argv: readonly string[]): Parsed | undefined {
   const list = (v: string | undefined): string[] => (v ?? '').split(',').map((s) => s.trim()).filter((s) => s && s.toLowerCase() !== 'none');
   /** Values of a list flag: one comma list, or several space-separated values up to the next `--flag`. */
@@ -395,7 +410,7 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     return { vals: list(raw.join(',')), next: j - 1 };
   };
   let slug: string | undefined;
-  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, force: false, filesGiven: false, scaffold: undefined as string | undefined };
+  const o = { files: [] as string[], shared: [] as string[], probes: [] as string[], sim: false, simNo: false, claim: false, wait: true, launched: false, force: false, filesGiven: false, scaffold: undefined as string | undefined };
   for (let i = 0; i < argv.length; i++) {
     let a = argv[i] as string;
     const eq = a.startsWith('--') ? a.indexOf('=') : -1;
@@ -407,13 +422,14 @@ export function parseArgs(argv: readonly string[]): Parsed | undefined {
     else if (a === '--claim') o.claim = true;
     else if (a === '--wait') o.wait = true;
     else if (a === '--no-wait') o.wait = false;
+    else if (a === '--launched') o.launched = true;
     else if (a === '--force') o.force = true;
     else if (a === '--scaffold-idea') { const v = argv[++i]; if (v === undefined || v.startsWith('--')) return undefined; o.scaffold = v; }
     else if (!a.startsWith('--') && !slug) slug = a.replace(/^.*\//, '').replace(/\.md$/, '');
     else return undefined;
   }
   if (!slug || !isValidSlug(slug)) return undefined;
-  return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, force: o.force, filesGiven: o.filesGiven };
+  return { scaffold: o.scaffold, simNo: o.simNo, brief: { slug, files: o.files, shared: o.shared, sim: o.sim }, probes: o.probes, claim: o.claim, wait: o.wait, launched: o.launched, force: o.force, filesGiven: o.filesGiven };
 }
 
 // stderr muted: a vanished branch's `fatal: Not a valid object name` is a skip for the callers that catch, not output.
@@ -527,7 +543,10 @@ function main(seams: PoolCheckSeams = {}): number {
     out.summary.push(parallelCapLine(parallelCap(pcPart.shown.map((c) => ({ slug: c.slug, text: readTop(`ideas/brainstorm/${c.slug}.md`) ?? '' })), SHARED_FILES)));
     out.summary.push(hiddenLine(part.hidden) + (pcPart.hidden ? `${part.hidden && Object.values(part.hidden).some((n) => n > 0) ? '; ' : ' '}${String(pcPart.hidden)} pc-bound (PC ${pcState ?? '?'})` : ''));
     for (const c of all) { const st = staleLocation(c.slug, readTop); if (st) out.rest.push(`${c.slug}: ${st}`); }
-    for (const c of all) { const m = unmoved(c.slug); if (m) out.rest.push(`${c.slug}: merged but idea not moved to done (${m})`); }
+    const staleSlugs: string[] = [];
+    for (const c of all) { const m = unmoved(c.slug); if (m) { staleSlugs.push(c.slug); out.rest.push(`${c.slug}: merged but idea not moved to done (${m})`); } }
+    const staleFix = staleFixLine(staleSlugs);
+    if (staleFix) out.rest.push(staleFix);
     for (const l of inflightLines(claims)) out.summary.push(l);
     const bsDir = join(top, 'ideas/brainstorm');
     const ideas = existsSync(bsDir) ? readdirSync(bsDir).filter((f) => f.endsWith('.md')).map((f) => ({ slug: f.slice(0, -3), text: readFileSync(join(bsDir, f), 'utf8') })) : [];
@@ -544,7 +563,12 @@ function main(seams: PoolCheckSeams = {}): number {
     for (const i of ideas) { const r = blockedByReason(i.text, mainIdeas.doneOnMain, mainIdeas.isIdeaOnMain); if (r && !shown.has(i.slug)) out.blocked.push(`blocked-by ${i.slug}: ${r}`); }
     for (const i of ideas) if (simMismatch(i.text)) out.rest.push(`warn sim-mismatch ${i.slug}`);
     for (const l of untestedLines(untestedModules(readTsTree(top)), process.argv.includes('--all'))) out.rest.push(l);
-    for (const l of orderNextLines(out)) console.log(l);
+    const held = ideas.flatMap((i) => {
+      const q = queuedDone(i.slug);
+      const b = q ? /unmerged branch (\S+)/.exec(q)?.[1] : undefined;
+      return b && claimDone(i.slug) === q ? [{ slug: i.slug, branch: b }] : [];
+    });
+    for (const l of orderNextLines({ ...out, stale: staleIdeasLine(staleSlugs), held: heldDoneLine(held) })) console.log(l);
     return part.shown.length ? 0 : 1;
   }
   if (process.argv[2] === '--ideas') {
@@ -578,7 +602,7 @@ function main(seams: PoolCheckSeams = {}): number {
   const split = splitShipped(shippedOrGated);
   const gatedWhy = split.gated;
   const ownBranch = git(['branch', '--show-current']).trim();
-  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, p.claim ? queuedDoneChecker(ownBranch, git) : () => undefined);
+  const doneRaw = p.force ? undefined : claimDoneReason(p.brief.slug, p.probes, git, (rel) => readOnMain(rel) !== undefined, readOnMain, split.done, queuedDoneChecker(ownBranch, git)); // plain form too: it vets briefs, so it must match --claim's exit 10
   const own = firstReader(readOnHead, readInTree);
   const done = doneRaw && p.claim && ownBranchDone(p.brief.slug, readOnMain, own) ? undefined : doneRaw;
   const lie = !done && p.claim && p.simNo ? simNoViolations(p.brief) : [];
@@ -600,7 +624,10 @@ function main(seams: PoolCheckSeams = {}): number {
     if (held) return { code: 0, busy: 'already held by you' };
     const overlap = lock.code === 0 && p.claim ? overlapHolders(p.brief, readBriefFiles(root), Date.now()) : [];
     if (overlap.length) return { code: EXIT_FILES_OVERLAP, busy: overlap.join('; ') };
-    const v = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    // `--launched`: the builder is already running, so pacing (a launch throttle) must not drop its claim; it still prints the warning.
+    const pv = lock.code === 0 && p.claim ? pacingVerdict(p.brief.slug, readClaims(root, Date.now()), Date.now(), loadavg()[0]) : lock;
+    if (p.launched && pv.code === EXIT_PACING) console.error(`launched: pacing ignored for a running builder (${pv.busy ?? ''}); claim recorded`);
+    const v = p.launched && pv.code === EXIT_PACING ? { code: 0 } : pv;
     if (v.code === 0 && p.claim) {
       seams.beforeClaimWrite?.();
       // A re-claim keeps the original `since`, so it does not count again toward other slugs' pacing.

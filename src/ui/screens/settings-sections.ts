@@ -4,11 +4,17 @@ import { applyPrefsToDocument, getPrefs, savedPrefs, setSavedPrefs } from '../..
 import { VOLUME_BUSES, readVolumes, writeVolume, type VolumeBus } from '../../game/platform/volume-setting';
 import { parseBindings, setBindings } from '../../game/platform/input/bindings';
 import { prepareExport, runImport } from '../../game/platform/storage/export-import';
+import { downloadText } from '../../game/platform/object-url';
 import { tester } from '../../game/platform/tester/session';
 import { requestOpenTesterPanel } from '../tester/install';
+import { percentWords } from '../../game/platform/text';
 import { canvasFraction } from '../display-scale';
 import type { SaveStore } from '../../game/platform/storage/save-store';
-import { el } from '../dom';
+import { el, statusEl } from '../dom';
+
+export const TESTER_CODE_STATUS_ID = 'testerCodeStatus';
+export const RECORD_PLAYTESTS_ID = 'recordPlaytests';
+export const UNLOCK_GARRISON_ID = 'unlockGarrison';
 
 /** Makes the saved accessibility choices take effect now (document attributes and the fx/HUD readers). */
 export function applyA11y(save: SaveV2): void {
@@ -22,21 +28,13 @@ export function applyUiScale(scale: number, root: HTMLElement = document.documen
 }
 
 function download(file: { filename: string; text: string }): void {
-  const url = URL.createObjectURL(new Blob([file.text], { type: 'application/json' }));
-  const a = el('a');
-  a.href = url;
-  a.download = file.filename;
-  a.click();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 10_000);
+  downloadText(file.filename, file.text);
 }
 
 /** Export save / Import save buttons with a status line for validation errors. */
 export function transferControls(store: SaveStore, onImported: (save: SaveV2) => void, notice = ''): HTMLElement {
   const box = el('div', 'settingsTransfer');
-  const status = el('div', 'settingsStatus');
-  status.setAttribute('role', 'status');
+  const status = statusEl('div', 'settingsStatus');
   status.textContent = notice;
 
   const exportBtn = el('button', 'menuButton', 'Export save');
@@ -112,7 +110,7 @@ export function audioControls(): HTMLElement {
     input.value = String(Math.round(vols[bus] * 100));
     // A bare number says nothing about the scale; announce "40 percent" (as the gamepad deadzone slider does).
     const speak = (): void => {
-      input.setAttribute('aria-valuetext', `${input.value} percent`);
+      input.setAttribute('aria-valuetext', percentWords(Number(input.value)));
     };
     speak();
     input.addEventListener('input', speak);
@@ -132,7 +130,7 @@ export function recordControls(): HTMLElement {
   const row = el('label', 'settingsOption');
   const input = el('input');
   input.type = 'checkbox';
-  input.id = 'recordPlaytests';
+  input.id = RECORD_PLAYTESTS_ID;
   input.checked = getRecordSetting();
   input.addEventListener('change', () => {
     setRecordSetting(input.checked);
@@ -150,11 +148,10 @@ export function testerControls(store: SaveStore): HTMLElement {
   const row = el('label', 'settingsOption');
   const input = el('input');
   input.type = 'checkbox';
-  input.id = 'unlockGarrison';
+  input.id = UNLOCK_GARRISON_ID;
   input.checked = tester.enabled;
-  const status = el('div', 'settingsStatus');
-  status.id = 'testerCodeStatus';
-  status.setAttribute('role', 'status');
+  const status = statusEl('div', 'settingsStatus');
+  status.id = TESTER_CODE_STATUS_ID;
   input.addEventListener('change', () => {
     if (!input.checked) {
       tester.disable();

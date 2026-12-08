@@ -1,0 +1,190 @@
+import type { MatchSetup } from '@core/index';
+import { linkLine } from '../net/link-quality';
+import { ACK_STATUS, MatchReporter } from '../net/ws/match-report';
+import { END_DETAIL, type MatchEndRecord } from '../net/match-end';
+import type { OnlineClient, OnlineEvent, OnlineFailure } from '../net/ws/online-client';
+import { destroyGame } from './game-handle';
+import { showRankRow } from './online-ladder';
+import { launchOnlineArena, type OnlineArena } from './online-arena';
+import {
+  checkMatch, endText, GATEWAY_NOTICE_TEXT, OPPONENT_AWAY_TEXT, OPPONENT_LEFT_TEXT, reconnectText, RESULT_DISAGREE_TEXT, waitText,
+  type restStore, type QuickState,
+} from './online-quick-model';
+import type { QuickDeps } from './online-quick-deps';
+import { applyArenaStatus, arenaOptions, errorShown, peerAction, reconnectAction, startLinkRefresh, type MatchEvent, type Session } from './online-quick-logic';
+import type { createQuickRematch } from './online-quick-rematch';
+import type { OnlineChat } from './online-chat';
+import type { QuickView } from './online-quick-view';
+
+/** What the match flow needs from the Online screen (QuickScreen implements it); the flow itself holds no state. */
+export interface QuickHost {
+  gen: number;
+  state: QuickState;
+  base: string;
+  stoppedMatch: number;
+  client: OnlineClient | undefined;
+  connected: boolean;
+  queueConfirmed: boolean;
+  dropPending: boolean;
+  restAfter: boolean;
+  peerAway: boolean;
+  current: MatchEvent | undefined;
+  setup: MatchSetup | undefined;
+  side: 0 | 1;
+  arena: OnlineArena | undefined;
+  session: Session | undefined;
+  reporter: MatchReporter | undefined;
+  lastEnd: MatchEndRecord | undefined;
+  linkTimer: (() => void) | undefined;
+  chat: OnlineChat | undefined;
+  view: QuickView | undefined;
+  store: ReturnType<typeof restStore>;
+  rematch: ReturnType<typeof createQuickRematch>;
+  readonly deps: QuickDeps;
+  readonly set: (s: QuickState, text?: string) => void;
+  dropMatch(): void;
+  onMatch(e: MatchEvent, g: number): void;
+  failWith(f: OnlineFailure): void;
+  showRest(): void;
+  rank(g: number, m: MatchEvent, winner: number | null): void;
+}
+
+/** Start the lockstep arena for the match on screen; `g` is the screen generation it was started in. */
+export async function startQuickArena(h: QuickHost, g: number, s: MatchSetup | undefined): Promise<void> {
+  const c = h.client;
+  const m = h.current;
+  const ok = m === undefined ? undefined : checkMatch(m, h.deps.simVersion);
+  if (s === undefined || c === undefined || m === undefined || ok === undefined || !ok.ok) return;
+  h.setup = s;
+  h.side = ok.slot;
+  const rep = new MatchReporter(c.transport, m.matchId, h.deps.now);
+  h.reporter = rep;
+  h.lastEnd = undefined;
+  h.set('playing', '');
+  showRankRow(h.view?.root ?? document.body, null);
+  h.view?.fail('');
+  const a = await launchOnlineArena(arenaOptions({
+    node: h.view?.root ?? document.body,
+    setup: s,
+    slot: ok.slot,
+    matchId: m.matchId,
+    input: c.transport,
+    inputDelay: ok.inputDelay,
+    batchEvery: ok.batchEvery,
+    onEnd: (end) => {
+      if (g !== h.gen || h.current !== m) return;
+      if (h.session !== undefined) rep.finish(h.session, end.winner);
+      h.rank(g, m, end.winner);
+      // The finished arena stays up (its session keeps answering the opponent) until the next match or the screen closes.
+      if (h.restAfter) {
+        h.restAfter = false;
+        h.showRest();
+        return;
+      }
+      h.set('ended', endText(end.winner, h.side, end.rounds));
+      h.rematch.arm(c);
+    },
+    onStatus: (st, sess) => {
+      if (g !== h.gen || h.current !== m) return;
+      const first = h.session === undefined;
+      h.session = sess;
+      if (first && h.peerAway) sess.setPeerAway(true);
+      rep.update(sess);
+      if (st === 'forfeit') h.rank(g, m, sess.winner);
+      if (applyArenaStatus({ st, sess, rep, matchId: m.matchId, view: h.view, set: h.set }).stopped) h.stoppedMatch = m.matchId;
+    },
+  }));
+  if (g !== h.gen || h.current !== m) {
+    destroyGame(a.game, a.holder);
+    return;
+  }
+  h.arena = a;
+  startLinkRefresh({
+    after: h.deps.after,
+    alive: () => g === h.gen && h.arena === a,
+    paint: () => { h.view?.link(linkLine(c.rttMs(), h.session?.stats)); },
+    keep: (stop) => { h.linkTimer = stop; },
+  });
+}
+
+/** The opponent's link state changed: show away/back, or end the match when they left. */
+function applyPeer(h: QuickHost, e: Extract<OnlineEvent, { t: 'peer' }>): void {
+  const act = peerAction(e, h.current, h.state, h.stoppedMatch);
+  if (act === 'ignore') return;
+  h.chat?.peerAway(e.status !== 'back');
+  if (act === 'away') {
+    h.peerAway = true;
+    h.session?.setPeerAway(true);
+    h.view?.say(OPPONENT_AWAY_TEXT);
+  } else if (act === 'back') {
+    h.peerAway = false;
+    h.session?.setPeerAway(false);
+    h.view?.say(h.base);
+  } else {
+    h.reporter?.left(h.session?.simTick ?? 0);
+    h.dropMatch();
+    h.set('ended', OPPONENT_LEFT_TEXT);
+  }
+}
+
+/** One relay event for the screen (ignored when `g` or `c` is stale). */
+export function handleQuickEvent(h: QuickHost, e: OnlineEvent, c: OnlineClient, g: number): void {
+  if (g !== h.gen || c !== h.client) return;
+  switch (e.t) {
+    case 'queue':
+      h.queueConfirmed = true;
+      if (h.dropPending) h.dropMatch(); // The deferred queue frame went out: the old match is over.
+      if (h.state === 'queued') h.set('queued', waitText(e.waitingSec));
+      break;
+    case 'match':
+      h.rematch.matchStart();
+      h.onMatch(e, g);
+      break;
+    case 'peer':
+      applyPeer(h, e);
+      break;
+    case 'result-ack':
+      // The relay compared both RESULTs (or the hashes): 0 agreed, 2 the games disagree; 1 (waiting) changes nothing.
+      if (h.current === undefined || e.matchId !== h.current.matchId || h.dropPending) break; // A stale answer (the match was dropped or left) must not touch this screen.
+      // After a timeout or forfeit the peer never sent a RESULT (a gone peer is answered "disagreed"): nothing differed, so the end line stays.
+      if (e.status === ACK_STATUS.disagreed && h.session?.status !== 'forfeit') {
+        h.view?.say(RESULT_DISAGREE_TEXT);
+        h.view?.reportButton(true);
+      }
+      break;
+    case 'gateway-notice':
+      if (h.state === 'ended') break; // a throttle notice after the end must not replace the end line
+      h.view?.say(GATEWAY_NOTICE_TEXT);
+      break;
+    case 'reconnecting':
+      h.chat?.reconnecting();
+      if (h.state === 'ended') break; // a redial note after the end must not replace the end line
+      h.view?.say(reconnectText(e.attempt));
+      break;
+    case 'reconnected':
+      h.chat?.reconnected();
+      switch (reconnectAction(e, h.state, h.current !== undefined)) {
+        case 'note': h.view?.say(h.base); break;
+        case 'rejoin': h.queueConfirmed = false; c.joinQueue(); h.view?.say(h.base); break;
+        case 'lost': h.failWith({ kind: 'network' }); break;
+        default: break;
+      }
+      break;
+    case 'resting':
+      h.store.rest(e.failure.kind === 'resting' ? e.failure : { retryAfterSec: 0 }, h.deps.wallNow());
+      if (h.state === 'playing') h.restAfter = true;
+      else h.showRest();
+      break;
+    case 'error':
+      if (errorShown(e, h.state, h.queueConfirmed)) h.failWith(e.failure);
+      break;
+    case 'closed':
+      h.connected = false;
+      if (h.state === 'playing') h.reporter?.noteLink(END_DETAIL.relayClosed);
+      if (h.state === 'playing' || h.state === 'ended' || h.state === 'idle') break;
+      h.failWith(e.failure ?? { kind: 'network' });
+      break;
+    default:
+      break;
+  }
+}

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TOUR_AGAIN_ID, TOUR_ENDING_ID } from '@ui/screens/tour';
 import { ARCADE_RACES } from './arcade-pick';
 import { bonusResultCard, lostCard, overCard, pickCard, resumeCard, splashView, stageCard, victoryCard } from './tour-cards';
 import { advance, buildTour, startRun, TOUR_CONTINUES, TOUR_STAGES, type TourRun, type TourStage } from './tour-model';
@@ -43,8 +44,8 @@ describe('tour cards', () => {
   it('victoryCard shows the ending and Play again fires onAgain', () => {
     const onAgain = vi.fn();
     const card = victoryCard(run({ status: 'won', stage: TOUR_STAGES - 1 }), onAgain);
-    expect(card.id).toBe('tourEnding');
-    btn(card, 'tourAgain').click();
+    expect(card.id).toBe(TOUR_ENDING_ID);
+    btn(card, TOUR_AGAIN_ID).click();
     expect(onAgain).toHaveBeenCalledTimes(1);
   });
 
@@ -53,7 +54,7 @@ describe('tour cards', () => {
     const card = overCard(run({ status: 'over', continues: 0 }), 'Stage 4', onAgain);
     expect(card.querySelector('h1')?.textContent).toBe('Game over');
     expect(card.textContent).toContain('The tour ended at Stage 4');
-    btn(card, 'tourAgain').click();
+    btn(card, TOUR_AGAIN_ID).click();
     expect(onAgain).toHaveBeenCalledTimes(1);
   });
 

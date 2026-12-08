@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+uploadTar in tools/gpu-queue/client.ts could hang on timeout.
 
 ## Proposed fix
 
-TODO
+Wait on the tar exit instead of close and destroy its stdout on timeout (tools/gpu-queue/client.ts).
 
 ## Test
 
-TODO
+Adjusted tests/repo/tick-lock.test.ts.

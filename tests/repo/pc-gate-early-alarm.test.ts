@@ -1,15 +1,17 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { EMPTY_STATUS } from '../../tools/ci/pc-gate-logic';
 import { stalledAlarms } from '../../tools/ci/pc-gate-notify';
 import { emitStalledAlarms, main, statusFile, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const at = (h: number, m = 0): Date => new Date(2026, 11, 1, h, m);
 let dir: string;
 let file: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-early-')); file = join(dir, 'notify.log'); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-early-')); file = join(dir, 'notify.log'); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function deps(now: () => Date, over: Partial<Deps> = {}): Deps {

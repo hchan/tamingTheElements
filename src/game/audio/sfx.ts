@@ -1,5 +1,6 @@
 import type { Element } from '@core/index';
 import { readVolumes } from '../platform/volume-setting';
+import { SFX_MUTE_KEY } from './mute-key';
 import type { SfxContext, SfxKind, Synth } from './element-sfx';
 import type { SampleContext, Sampler } from './sample-sfx';
 
@@ -14,8 +15,8 @@ import type { SampleContext, Sampler } from './sample-sfx';
  */
 export type { SfxKind } from './element-sfx';
 
-/** Same key as `arena-audio.ts` (a test pins it); duplicated so this eager file does not pull the asset manifest. */
-export const SFX_MUTE_KEY = 'Taming the Elements.muted';
+/** The one mute key literal lives in `mute-key.ts` (tiny, DOM-free), shared with `arena-audio.ts`. */
+export { SFX_MUTE_KEY };
 
 type Ctx = SfxContext & { resume?(): Promise<void> | void };
 type Target = {
@@ -55,7 +56,7 @@ export function createSfx(deps: SfxDeps): Sfx {
     if (!ctx) return;
     loading = true;
     detach();
-    void Promise.resolve(ctx.resume?.()).catch(() => undefined);
+    try { void Promise.resolve(ctx.resume?.()).catch(() => undefined); } catch { /* a throwing resume must not stop the synth load */ }
     deps.loadSynth().then((m) => { if (!disposed) synth = m.createSynth(ctx); }).catch(() => undefined);
     deps.loadSamples?.(ctx).then((s) => { if (!disposed) sampler = s; }).catch(() => undefined);
   }

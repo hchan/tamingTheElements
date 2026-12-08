@@ -1,27 +1,29 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Phaser from 'phaser';
-import type { WeatherLayer } from './weather-particles';
-import { createWeatherParticles, emitterConfig, softenHaze } from './weather-particles-view';
+import { WEATHER_TEXTURES, type WeatherLayer } from './weather-particles';
+import { createWeatherParticles, emitterConfig, ensureWeatherTextures, softenHaze, weatherTexKey } from './weather-particles-view';
 
 type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
+
+const asEmitter = (stub: object): Emitter => stub as unknown as Emitter;
 
 describe('softenHaze', () => {
   it('enables filters then adds an internal blur at the given strength', () => {
     const addBlur = vi.fn();
     const e = { enableFilters: vi.fn(), filters: { internal: { addBlur } } };
-    softenHaze(e as unknown as Emitter, 1.5);
+    softenHaze(asEmitter(e), 1.5);
     expect(e.enableFilters).toHaveBeenCalledOnce();
     expect(addBlur).toHaveBeenCalledWith(0, 2, 2, 1.5);
   });
 
   it('does nothing at strength 0 or without filter support, and swallows a throw', () => {
     const e = { enableFilters: vi.fn() };
-    softenHaze(e as unknown as Emitter, 0);
+    softenHaze(asEmitter(e), 0);
     expect(e.enableFilters).not.toHaveBeenCalled();
-    expect(() => { softenHaze({} as Emitter, 1); }).not.toThrow();
+    expect(() => { softenHaze(asEmitter({}), 1); }).not.toThrow();
     const dbg = vi.spyOn(console, 'debug').mockImplementation(() => undefined);
     const bad = { enableFilters: () => { throw new Error('x'); } };
-    expect(() => { softenHaze(bad as unknown as Emitter, 1); }).not.toThrow();
+    expect(() => { softenHaze(asEmitter(bad), 1); }).not.toThrow();
     expect(dbg).toHaveBeenCalled();
     dbg.mockRestore();
   });
@@ -113,5 +115,21 @@ describe('emitterConfig', () => {
 
   it('spans only the camera view when given its width (the emitter carries the scroll)', () => {
     expect(emitterConfig(layer, 1920, 640).x).toEqual({ min: -64, max: 320 });
+  });
+});
+
+describe('ensureWeatherTextures', () => {
+  it('creates each texture once; a second call with them present creates nothing', () => {
+    const have = new Set<string>();
+    const createCanvas = vi.fn((key: string) => {
+      have.add(key);
+      return { getContext: () => ({ createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: vi.fn() }), refresh: vi.fn() };
+    });
+    const scene = { textures: { exists: (k: string) => have.has(k), createCanvas } } as unknown as Phaser.Scene;
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
+    expect(have.has(weatherTexKey(WEATHER_TEXTURES[0] as never))).toBe(true);
+    ensureWeatherTextures(scene);
+    expect(createCanvas).toHaveBeenCalledTimes(WEATHER_TEXTURES.length);
   });
 });

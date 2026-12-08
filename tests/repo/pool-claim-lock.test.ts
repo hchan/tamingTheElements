@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,7 @@ import { ClaimLockBusyError, EXIT_CLAIM_LOCK_BUSY, LOCK_STALE_MS, withClaimLock 
 import { acquireLock, acquireLockBlocking, lockPath, makeOwner, releaseLock } from '../../tools/ci/gate-locks';
 import { retryDelayMs } from '../../tools/ci/pool-claim-wait';
 import { EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
+import { gitInit } from './helpers/git-fixture';
 
 describe('claim exclusive lock', () => {
   const tsx = join(process.cwd(), 'node_modules/.bin/tsx');
@@ -19,7 +20,7 @@ describe('claim exclusive lock', () => {
     mkdirSync(scratch, { recursive: true });
     const repo = mkdtempSync(join(scratch, 'repo-'));
     try {
-      spawnSync('git', ['init', '-q'], { cwd: repo });
+      gitInit(repo);
       mkdirSync(join(repo, '.claude'), { recursive: true });
       writeFileSync(join(repo, '.claude/agent-pool.on'), '');
       mkdirSync(join(repo, 'ideas/brainstorm'), { recursive: true });

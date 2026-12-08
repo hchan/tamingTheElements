@@ -1,3 +1,5 @@
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { RELEASE_ABANDONED_HINT } from '../../tools/ci/coord-state';
 import { ABANDONED_MIN_AGE_MS, releaseAbandonedLine, releaseVerdicts, type ReleaseProbes } from '../../tools/ci/pool-release-abandoned';
@@ -35,5 +37,15 @@ describe('pool:check --release-abandoned verdicts', () => {
     expect(releaseAbandonedLine(v, false)).toMatch(/^would release a/);
     expect(releaseAbandonedLine(v, true)).toMatch(/^released a/);
     expect(RELEASE_ABANDONED_HINT).toContain('pnpm pool:check --release-abandoned');
+  });
+  it('keeps and names a claim whose worktree exists but whose git probe failed; a missing path is released', () => {
+    const dir = resolve('.scratch/pool-release-abandoned-probe-failure-kept/wt');
+    mkdirSync(dir, { recursive: true });
+    const existing: Claim = { slug: 'x', worktree: dir, since: NOW - 120 * MIN, key: 'slug:x' };
+    const [kept] = releaseVerdicts([ab('x')], [existing], NOW, probes([], { [dir]: undefined }));
+    expect(kept).toEqual({ slug: 'x', release: false, why: `kept: probe failed ${dir}` });
+    expect(releaseAbandonedLine({ slug: 'x', release: false, why: kept?.why ?? '' }, true)).toContain('probe failed');
+    const [gone] = releaseVerdicts([ab('y')], [claim('y', 120)], NOW, probes([], {}));
+    expect(gone).toEqual({ slug: 'y', release: true, why: 'worktree gone' });
   });
 });

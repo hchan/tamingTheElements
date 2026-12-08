@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, warnProgress, chipAvoidRect, publishAvoidSlot, chipClearX } from './hazard-view';
+import { earthPulse, columnMarks, dangerGlyphAlpha, WARN_CORE, edgeCues, chevronShift, hazardAnnouncement, hazardLabel, HAZARD_COLORS, HAZARD_LIGHTS, hazardWarnAlpha, impactFlash, dustLook, DUST_TICKS, warnProgress, chipAvoidRect, publishAvoidSlot, chipClearX, chipClearY } from './hazard-view';
 
 describe('hazard view helpers', () => {
   it('the warning firms up as the strike nears and blinks unless reduced motion is on', () => {
@@ -138,5 +138,23 @@ describe('hazard chip stays off the fighters (qa r118)', () => {
     expect(overlaps(c, 200, foe)).toBe(false);
     expect(c).toBeGreaterThanOrEqual(100);
     expect(c).toBeLessThanOrEqual(900);
+  });
+});
+
+describe('hazard chip lifts above a fighter in the lane (gust-label-foe-overlap)', () => {
+  const foe = { x: 800, y: 300, w: 40, h: 80 };
+  it('keeps the height when no fighter is under it', () => {
+    expect(chipClearY(820, 250, 200, 30, [foe], 100, 900)).toBe(250);
+  });
+  it('lifts clear above the head box', () => {
+    const c = chipClearY(820, 320, 200, 30, [foe], 100, 900);
+    expect(c + 15).toBeLessThanOrEqual(foe.y);
+  });
+  it('drops below the feet when lifting would enter the HUD strip', () => {
+    const c = chipClearY(820, 320, 200, 30, [foe], 300, 900);
+    expect(c - 15).toBeGreaterThanOrEqual(foe.y + foe.h);
+  });
+  it('keeps the height when neither side fits', () => {
+    expect(chipClearY(820, 320, 200, 30, [foe], 320, 330)).toBe(320);
   });
 });

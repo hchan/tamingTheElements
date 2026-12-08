@@ -62,7 +62,7 @@ describe('OnlineClient', () => {
     const ws = h.svc.sockets[0] as TestWs;
     await h.step(2000);
     const ping = ws.sent.map((m) => decodeFrame(m)).find((f) => f?.t === 'ping');
-    expect(ping).toBeDefined();
+    expect(ping).toMatchObject({ t: 'ping' });
     h.clock.ms += 30;
     ws.serve(encodeFrame({ t: 'pong', nonce: ping?.t === 'ping' ? ping.nonce : -1 }));
     expect(c.rttMs()).toBe(30);

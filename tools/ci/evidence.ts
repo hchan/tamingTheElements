@@ -58,18 +58,38 @@ const isRow = (v: unknown): v is EvidenceRow => {
     typeof r.ranOn === 'string' && typeof r.at === 'string' && typeof r.logRef === 'string';
 };
 
-/** Malformed lines are skipped, never thrown. A missing file is an empty ledger. */
+/** Evidence rows; `unreadable` (set by readEvidence, `file:line` each) lists lines that could not be read. */
+export type Evidence = readonly EvidenceRow[] & { readonly unreadable?: readonly string[] };
+
+/**
+ * Malformed lines are never thrown, but never silent either: each is reported on stderr as `file:line` and listed in a
+ * non-enumerable `unreadable` property, which makes `explain` (so `pushable` and `explainPush`) refuse. A lost row may have been the red one.
+ * A missing file is an empty ledger.
+ */
 export function readEvidence(path: string): EvidenceRow[] {
-  if (!existsSync(path)) return [];
   const rows: EvidenceRow[] = [];
-  for (const line of readFileSync(path, 'utf8').split('\n')) {
-    if (line.trim() === '') continue;
+  if (!existsSync(path)) return rows;
+  const unreadable: string[] = [];
+  readFileSync(path, 'utf8').split('\n').forEach((line, i) => {
+    if (line.trim() === '') return;
+    let ok = false;
     try {
       const v: unknown = JSON.parse(line);
-      if (isRow(v)) rows.push(v);
-    } catch { /* skip */ }
-  }
+      if (isRow(v)) { rows.push(v); ok = true; }
+    } catch { /* reported below */ }
+    if (!ok) {
+      unreadable.push(`${path}:${i + 1}`);
+      process.stderr.write(`evidence: unreadable row at ${path}:${i + 1}, treating the ledger as not pushable\n`);
+    }
+  });
+  Object.defineProperty(rows, 'unreadable', { value: unreadable, enumerable: false });
   return rows;
+}
+
+/** Rows plus the count of unreadable lines (main's readEvidence already warns on stderr per line). */
+export function readEvidenceCounted(path: string): { rows: EvidenceRow[]; torn: number } {
+  const rows = readEvidence(path);
+  return { rows, torn: (rows as Evidence).unreadable?.length ?? 0 };
 }
 
 /**
@@ -91,8 +111,9 @@ function problem(rc: ReleaseCandidate, ev: readonly EvidenceRow[], check: 'gate-
 }
 
 /** Reasons the evidence is insufficient; empty when both checks count. */
-export function explain(rc: ReleaseCandidate, ev: readonly EvidenceRow[]): string[] {
+export function explain(rc: ReleaseCandidate, ev: Evidence): string[] {
   const out: string[] = [];
+  if (ev.unreadable !== undefined && ev.unreadable.length > 0) out.push(`evidence ledger unreadable: ${ev.unreadable.join(', ')}`);
   for (const c of ['gate-commit', 'e2e-full'] as const) {
     const p = problem(rc, ev, c);
     if (p !== undefined) out.push(p);
@@ -100,12 +121,12 @@ export function explain(rc: ReleaseCandidate, ev: readonly EvidenceRow[]): strin
   return out;
 }
 
-export function pushable(rc: ReleaseCandidate, ev: readonly EvidenceRow[], originMainIsAncestor: boolean): boolean {
+export function pushable(rc: ReleaseCandidate, ev: Evidence, originMainIsAncestor: boolean): boolean {
   return originMainIsAncestor && explain(rc, ev).length === 0;
 }
 
 /** Full reason list including the ancestry piece. Empty when pushable. */
-export function explainPush(rc: ReleaseCandidate, ev: readonly EvidenceRow[], originMainIsAncestor: boolean): string[] {
+export function explainPush(rc: ReleaseCandidate, ev: Evidence, originMainIsAncestor: boolean): string[] {
   const out = explain(rc, ev);
   if (!originMainIsAncestor) out.push('origin/main is not an ancestor of the candidate (would not fast-forward)');
   return out;

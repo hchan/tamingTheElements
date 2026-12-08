@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { pipelineFrom, pushLine, tableText } from '../../tools/ci/commit-pipeline';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { greenLine, pipelineFrom, pushLine, pushLineFromFile, tableText } from '../../tools/ci/commit-pipeline';
 import type { PcRun } from '../../tools/ci/pc-run';
 
 const A = 'a'.repeat(40);
@@ -59,5 +61,72 @@ describe('pipelineFrom', () => {
     expect(bad?.pushed).toBe(false);
     expect(bad?.line).toContain('UNREADABLE');
     expect(pushLine(JSON.stringify({ pushed: true, sha: A }), 'push')?.line).toBe('pushed');
+  });
+});
+
+describe('pushLineFromFile', () => {
+  const dir = join(process.cwd(), '.scratch', 'commit-pipeline-read-eacces-gap', 'fixtures');
+  mkdirSync(dir, { recursive: true });
+
+  it('treats only ENOENT as missing', () => {
+    expect(pushLineFromFile(join(dir, 'absent.json'), 'push')).toBeUndefined();
+  });
+
+  it('reports a non-ENOENT read error (EISDIR) as unreadable, not missing', () => {
+    const asDir = join(dir, 'is-a-dir.json');
+    mkdirSync(asDir, { recursive: true });
+    const p = pushLineFromFile(asDir, 'fix');
+    expect(p?.unreadable).toBe(true);
+    expect(p?.line).toContain('EISDIR');
+    expect(p?.line).toContain(asDir);
+  });
+
+  it('still parses a readable file', () => {
+    const f = join(dir, 'ok.json');
+    writeFileSync(f, JSON.stringify({ pushed: true, sha: A }));
+    expect(pushLineFromFile(f, 'push')?.line).toBe('pushed');
+  });
+});
+
+describe('greenLine', () => {
+  const footer = (ledger: PcRun[], behind: () => number | null = () => 0): string => greenLine(pipelineFrom(ledger, [], [], NOW, 24, { behind }).newestGreen);
+  const NONE = 'newest PC green: none (nightly target: STALE >6h)';
+  it('no green prints none and STALE, never fresh', () => {
+    expect(greenLine(null)).toBe(NONE);
+    expect(greenLine(null)).not.toContain('fresh');
+  });
+  it.each([
+    ['red', run(A, 'red', '2026-12-01T11:00:00Z')],
+    ['not-run', run(A, 'not-run', '2026-12-01T11:00:00Z')],
+    ['cancelled stage', { ...run(A, 'not-run', '2026-12-01T11:00:00Z'), stage: 'cancelled' }],
+    ['mac ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'mac')],
+    ['non-gate kind ok', run(A, 'ok', '2026-12-01T11:00:00Z', 'pc', 'e2e-nightly')],
+    ['future-dated ok', run(A, 'ok', '2026-12-01T13:00:00Z')],
+    ['gate-fast ok (cheap gate only)', run(A, 'ok', '2026-12-01T11:00:00Z', 'pc', 'gate-fast')],
+    ['unparseable time ok', run(A, 'ok', 'garbage')],
+  ])('%s run is not a green', (_n, r) => {
+    expect(footer([r])).toBe(NONE);
+  });
+  it('a newer red does not replace the older green, which is named with its age', () => {
+    const l = footer([run(A, 'ok', '2026-12-01T08:00:00Z'), run(B, 'red', '2026-12-01T11:00:00Z')], () => 2);
+    expect(l).toBe('newest PC green: aaaaaaa 4h old, 2 behind main (nightly target: fresh)');
+    expect(l).not.toContain('bbbbbbb');
+  });
+  it('a stale green is labelled STALE, at the 6 h boundary and beyond', () => {
+    expect(footer([run(A, 'ok', '2026-12-01T06:00:00Z')])).toContain('6h old, 0 behind main (nightly target: STALE >6h)');
+    expect(footer([run(A, 'ok', '2026-11-30T12:00:00Z')])).toContain('24h old, 0 behind main (nightly target: STALE >6h)');
+    expect(footer([run(A, 'ok', '2026-12-01T06:06:00Z')])).toContain('fresh');
+  });
+  it('unknown distance behind main prints ?', () => {
+    expect(footer([run(A, 'ok', '2026-12-01T10:00:00Z')], () => null)).toBe('newest PC green: aaaaaaa 2h old, ? behind main (nightly target: fresh)');
+  });
+});
+
+describe('gate:fast rows are not a PC green', () => {
+  it('shows fast-pass as its own verdict and keeps the older full green as newest', () => {
+    const rep = pipelineFrom([run(A, 'ok', '2026-12-01T08:00:00Z'), run(B, 'ok', '2026-12-01T11:00:00Z', 'pc', 'gate-fast')], [], [], NOW, 24, { behind: () => 0 });
+    expect(rep.rows.find((r) => r.sha === 'bbbbbbb')?.gate).toBe('fast-pass');
+    expect(rep.rows.find((r) => r.sha === 'aaaaaaa')?.gate).toBe('pass');
+    expect(rep.newestGreen?.sha).toBe('aaaaaaa');
   });
 });

@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { arcadePlayfield } from '@core/index';
+import { rgbCsv } from './color-css';
 import { PAINT_TEXTURE, PAINT_URL, WALL_Y } from './terrain-stage-layout';
 import { PATCH_COLORS } from './terrain-fx';
 import {
@@ -48,7 +49,7 @@ function paintBorderAtlas(scene: Phaser.Scene): void {
   if (!tex || !ctx) return;
   const T = TILE_SIZE;
   PATCH_COLORS.forEach((color, row) => {
-    const rgb = `${String((color >> 16) & 255)},${String((color >> 8) & 255)},${String(color & 255)}`;
+    const rgb = rgbCsv(color);
     const ramp = (x0: number, y0: number, x1: number, y1: number): CanvasGradient => {
       const gr = ctx.createLinearGradient(x0, y0, x1, y1);
       gr.addColorStop(0, `rgba(${rgb},${String(BORDER_STRENGTH)})`);

@@ -1,5 +1,7 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { buildReport, formatReport, parseLaunchRows, parseSamples, percentile, summarizeLaunchDeltas } from '../../tools/ci/always5-metrics';
+import { buildReport, formatReport, parseLaunchRows, parseSamples, percentile, readMainRed, summarizeLaunchDeltas } from '../../tools/ci/always5-metrics';
 
 describe('launch load delta', () => {
   const row = (b: number, a: number): string => JSON.stringify({ launchAt: '2026-11-28T10:00:00.000Z', load1Before: b, load1After2min: a });
@@ -28,5 +30,30 @@ describe('always5 metrics', () => {
     expect(r).toMatchObject({ samples: 4, medianLoad: 4, p95Load: 10, redMinutes: 10, medianWorktrees: 3 });
     expect(formatReport(r)).toContain('red 10 min');
     expect(formatReport(buildReport([]))).toContain('no samples');
+  });
+});
+
+describe('readMainRed', () => {
+  const dir = join(process.cwd(), '.scratch', 'always5-main-red-corrupt', 'fixtures');
+  const put = (body: string): void => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'gate-summary.json'), body);
+  };
+  it('truncated summary is unknown, not green; valid red and green unchanged', () => {
+    put('{"pass": fal');
+    expect(readMainRed(dir)).toBe('unknown');
+    put('{"other": 1}');
+    expect(readMainRed(dir)).toBe('unknown');
+    put('{"pass": false}');
+    expect(readMainRed(dir)).toBe(true);
+    put('{"pass": true}');
+    expect(readMainRed(dir)).toBe(false);
+    expect(readMainRed(join(dir, 'missing'))).toBe(false);
+  });
+  it('unknown samples count as unknown minutes only', () => {
+    const l = (m: boolean | string): string => JSON.stringify({ t: '2026-11-27T10:00:00.000Z', load1: 1, worktrees: 0, mainRed: m });
+    const r = buildReport(parseSamples([l('unknown'), l(false), l(true)].join('\n')));
+    expect(r).toMatchObject({ redMinutes: 5, unknownMinutes: 5 });
+    expect(formatReport(r)).toContain('unknown 5 min');
   });
 });

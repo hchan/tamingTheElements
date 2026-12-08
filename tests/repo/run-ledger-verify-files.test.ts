@@ -62,6 +62,22 @@ describe('verifyFiles', () => {
   });
 });
 
+describe('verifyFiles: damaged but parseable files are not silent', () => {
+  it('counts history rows without jobId or updatedAt as a skip entry', () => {
+    const d = tmp();
+    writeFileSync(join(d, 'pc-gate-history.jsonl'), [JSON.stringify({ state: 'red', sha: SHA_A, updatedAt: LATER }), JSON.stringify({ jobId: 'j1', state: 'red', sha: SHA_A })].join('\n') + '\n');
+    expect(verifyFiles(d, [], FROM).skips).toContain('pc-gate-history.jsonl: 2 row(s) without jobId/updatedAt');
+  });
+
+  it('reports a status file without finishedAt as a mismatch, not as predating the ledger', () => {
+    const d = tmp();
+    put(d, 'nightly-push-status.json', { verdict: 'red', sha: SHA_A, pushed: false });
+    const r = verifyFiles(d, [run({})], FROM);
+    expect(r.mismatches).toContain('nightly-push-status.json: finishedAt ledger=n/a file=missing');
+    expect(r.skips.some((s) => s.includes('predates'))).toBe(false);
+  });
+});
+
 describe('verifyFiles: pc-gate-history.jsonl', () => {
   const gate = (over: Record<string, unknown> = {}): FoldedRun => run({ kind: 'gate', runId: 'j1', verdict: 'ok', ...over });
   const row = (over: Record<string, unknown> = {}): Record<string, unknown> => ({ jobId: 'j1', state: 'pass', sha: SHA_A, updatedAt: LATER, ...over });
@@ -74,7 +90,7 @@ describe('verifyFiles: pc-gate-history.jsonl', () => {
     expect(only(d, [gate()])).toEqual([]);
   });
 
-  it('reports a state mismatch', () => {
+  it('reports a state mismatch (pc-gate-history)', () => {
     const d = tmp();
     history(d, [JSON.stringify(row({ state: 'red' }))]);
     expect(only(d, [gate()])).toEqual(['pc-gate-history.jsonl: j1 state ledger=pass file=red']);

@@ -2,13 +2,15 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ACKS_FILE, main, STATUS_FILE } from '../../tools/ci/slo-check';
+import { ACKS_FILE, main, parseLaunchdReds, STATUS_FILE } from '../../tools/ci/slo-check';
+import { gitInit } from './helpers/git-fixture';
 
 /** main() of tools/ci/slo-check.ts against a throwaway git repo under .scratch; clock injected (local noon), diagnose probe overridden. */
 const NOW = new Date(2026, 11, 1, 12, 0);
 let repo = '';
 let gateDir = '';
-const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes());
+let launchd: string[] | undefined = [];
+const run = (...argv: string[]): number => main([...argv], repo, NOW, NOW.getHours() * 60 + NOW.getMinutes(), () => launchd);
 const status = (): { findings: { stage: string; level: string; acked: boolean; missed: number; cause: string }[] } =>
   JSON.parse(readFileSync(join(gateDir, STATUS_FILE), 'utf8')) as never;
 
@@ -16,12 +18,13 @@ beforeEach(() => {
   const scratch = resolve(import.meta.dirname, '../../.scratch');
   mkdirSync(scratch, { recursive: true });
   repo = mkdtempSync(join(scratch, 'slo-check-'));
-  execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: repo });
+  gitInit(repo, ['-b', 'main']);
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init'], { cwd: repo });
   gateDir = join(repo, '.git', 'tte-gate');
   // The weekly rest run (slot Sun 2026-11-29 10:00) is served, so the exit-code cases below are about the stage under test.
   mkdirSync(join(gateDir, 'rest'), { recursive: true });
   writeFileSync(join(gateDir, 'rest', 'nightly-status.json'), JSON.stringify({ state: 'pass', startedAt: new Date(2026, 10, 29, 10, 5).toISOString() }));
+  writeFileSync(join(gateDir, 'nightly-history.jsonl'), '');
   // The red detector ran a minute ago, so the detect stage is ok unless a case removes the file.
   writeFileSync(join(gateDir, 'detect-runs.json'), JSON.stringify({ runs: [new Date(NOW.getTime() - 60_000).toISOString()] }));
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
@@ -95,5 +98,61 @@ describe('slo-check unreadable inputs', () => {
     writeFileSync(join(gateDir, 'nightly-status.json'), '{not json');
     expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
     expect(inputs()).toEqual(['slo-inputs: tte-gate/nightly-status.json unreadable']);
+  });
+  it('warns on a corrupt slo-acks.json and names it on stderr', () => {
+    writeFileSync(join(gateDir, ACKS_FILE), '{torn');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: tte-gate/slo-acks.json unreadable']);
+    expect(vi.mocked(console.error).mock.calls.flat().join('\n')).toContain('slo-acks.json');
+  });
+  it('warns on a corrupt detect-runs.json', () => {
+    writeFileSync(join(gateDir, 'detect-runs.json'), '{torn');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(inputs()).toEqual(['slo-inputs: tte-gate/detect-runs.json unreadable']);
+  });
+});
+
+describe('slo-check torn JSONL lines and missing history', () => {
+  const causes = (): string[] => status().findings.filter((f) => f.stage === 'slo-inputs').map((f) => f.cause);
+  it('a torn final line is ignored', () => {
+    writeFileSync(join(gateDir, 'runs.jsonl'), '{"a":1}\n{"b":');
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    expect(causes()).toEqual([]);
+  });
+  it('a torn middle line warns with its line number and a stderr line', () => {
+    writeFileSync(join(gateDir, 'runs.jsonl'), '{"a":1}\n{"b":\n{"c":1}\n');
+    writeFileSync(join(gateDir, 'nightly-history.jsonl'), 'oops\n{"x":1}\n');
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(causes()).toEqual(['slo-inputs: runs.jsonl line 2 unreadable', 'slo-inputs: nightly-history.jsonl line 1 unreadable']);
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('runs.jsonl line 2'));
+  });
+  it('a missing nightly-history.jsonl warns', () => {
+    rmSync(join(gateDir, 'nightly-history.jsonl'));
+    expect(run('--diagnose-exit', '0')).toBeGreaterThanOrEqual(30);
+    expect(causes()).toEqual(['slo-inputs: nightly-history.jsonl missing (nightly never recorded)']);
+  });
+});
+
+describe('slo-check launchd jobs', () => {
+  const causes = (): string[] => status().findings.filter((f) => f.stage === 'launchd').map((f) => f.cause);
+  afterEach(() => { launchd = []; });
+  it('quiet when every job is loaded and current', () => {
+    expect(run('--diagnose-exit', '0')).toBe(0);
+    expect(causes()).toEqual([]);
+  });
+  it('warns when redmain-fix-tick is not loaded', () => {
+    launchd = ['dev.tte.redmain-fix-tick not loaded'];
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    expect(causes()).toEqual(['launchd: dev.tte.redmain-fix-tick not loaded']);
+  });
+  it('warns on a stale plist and on an unreadable probe', () => {
+    launchd = ['dev.tte.pc-gate-tick stale'];
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    launchd = undefined;
+    expect(run('--diagnose-exit', '0')).toBe(30);
+    expect(causes()[0]).toContain('unknown');
+  });
+  it('parses RED lines from nightly:install --check', () => {
+    expect(parseLaunchdReds('RED nightly-install: dev.tte.a not loaded\nRED nightly-install: dev.tte.b stale\n1 of 9 defined jobs\n')).toEqual(['dev.tte.a not loaded', 'dev.tte.b stale']);
   });
 });

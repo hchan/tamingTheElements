@@ -1,11 +1,17 @@
-import { mkdirSync, mkdtempSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { claimIdea } from '../../tools/ci/idea-claim';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
+
+const roots: string[] = [];
+afterAll(() => { for (const r of roots) rmSync(r, { recursive: true, force: true }); });
 
 function setup(): { ideas: string; locks: string } {
-  const root = mkdtempSync(join(tmpdir(), 'idea-claim-'));
+  const root = mkdtempSync(join(scratchRoot(), 'idea-claim-'));
+  roots.push(root);
   for (const d of ['brainstorm', 'in-progress', 'done']) mkdirSync(join(root, 'ideas', d), { recursive: true });
   return { ideas: join(root, 'ideas'), locks: join(root, 'locks') };
 }

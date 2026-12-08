@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { describe, expect, it } from 'vitest';
 import { SimEventKind, WEATHER_CHARGE_FULL, WEATHER_TICKS, Weather, type RenderArcade, type RenderView, type SimEvent } from '@core/index';
 import type { Announcement } from '../a11y/announcer';
+import { BAND_KEY } from '../hud/banner-lanes';
 import { CALL_TICKS, PARTICLE_COUNTS, SKY_TINTS, TINT_RAMP_TICKS } from './weather-fx';
 import { mountWeatherView, weatherState } from './weather-view';
 
@@ -252,8 +253,8 @@ describe('weather view: objects, badge, tint and particles', () => {
     m.frame();
     const call = m.hud.made.find((o) => o.text === 'Gale!');
     const box = ((reg.get('tte.chipRects') as { x: number; y: number; w: number; h: number }[][])[2] ?? []).find((b) => b.w > 0 && b.x > 640);
-    expect(call).toBeDefined();
-    expect(box).toBeDefined();
+    expect(call?.text).toBe('Gale!');
+    expect(box?.w).toBeGreaterThan(0);
     expect(call?.pos[0]).toBeCloseTo((box?.x ?? 0) + (box?.w ?? 0) / 2, 0);
     expect(call?.pos[1]).toBeGreaterThan((box?.y ?? 0) + (box?.h ?? 0));
     expect(call?.pos[1]).toBeLessThan((box?.y ?? 0) + (box?.h ?? 0) + 60);
@@ -348,10 +349,11 @@ describe('super banner overlap', () => {
     m.arcade.weatherCharge[0] = 600; // an empty charge draws no chip (QA r77), so give it some
     m.frame();
     expect(m.hud.made.length).toBeGreaterThan(0);
-    reg.set('tte.band', true);
+    expect(BAND_KEY).toBe('tte.band');
+    reg.set(BAND_KEY, true);
     m.frame();
     expect(alphas().filter((a) => a !== 0)).toEqual([]);
-    reg.set('tte.band', false);
+    reg.set(BAND_KEY, false);
     m.frame();
     expect(alphas()).toContain(1);
     expect(alphas().filter((a) => a === 0)).toEqual([]);

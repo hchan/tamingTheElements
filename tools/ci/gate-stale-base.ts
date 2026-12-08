@@ -22,13 +22,26 @@ export function staleBaseVerdict(behind: number, allow: boolean, gate = 'gate:fa
   return { refuse: true, message: `${fact} Rebase first: git rebase main (or git checkout -B <branch> main if you have no commits), or set ${ALLOW_STALE_ENV}=1 to run anyway.` };
 }
 
-/** Reads the distance from git (cwd = worktree); an unreadable main (no such ref) counts as fresh. */
+/** Verdict when git itself failed: the base cannot be judged, so say so (refuse, or warn under the env opt-out). */
+export function gitFailureVerdict(error: string, allow: boolean, gate = 'gate:fast'): StaleBaseVerdict {
+  const fact = `${gate}: cannot read the base distance from git (${error}).`;
+  if (allow) return { refuse: false, message: `WARNING ${fact} Continuing because ${ALLOW_STALE_ENV}=1.` };
+  return { refuse: true, message: `${fact} Fix the checkout (is there a local main ref?), or set ${ALLOW_STALE_ENV}=1 to run anyway.` };
+}
+
+/** Reads the distance from git (cwd = worktree); a git failure (no main ref, not a repo) is an explicit verdict, never a silent pass. */
 export function checkStaleBase(cwd: string, env: NodeJS.ProcessEnv = process.env, gate = 'gate:fast'): StaleBaseVerdict {
-  let behind = 0;
+  const allow = env[ALLOW_STALE_ENV] === '1';
+  let behind: number;
   try {
     behind = forkBehind('HEAD', cwd, 'main');
-  } catch {
-    /* no main ref: nothing to compare */
+  } catch (e) {
+    const err = e as { stderr?: Buffer | string; message?: string };
+    const text = String(err.stderr ?? '').trim() || err.message || 'git failed';
+    const verdict = gitFailureVerdict(text.split('\n')[0] ?? text, allow, gate);
+    if (verdict.message !== undefined) process.stderr.write(`${verdict.message}\n`);
+    return verdict;
   }
-  return staleBaseVerdict(behind, env[ALLOW_STALE_ENV] === '1', gate);
+  if (Number.isNaN(behind)) return gitFailureVerdict('unparsable rev-list output', allow, gate);
+  return staleBaseVerdict(behind, allow, gate);
 }

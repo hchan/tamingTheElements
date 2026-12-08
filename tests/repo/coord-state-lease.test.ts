@@ -1,14 +1,16 @@
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, describe, expect, it } from 'vitest';
 import { COORD_LEASE, COORD_LEASE_TTL_MS, readCoord, writeCoord } from '../../tools/ci/coord-state';
 import { acquireLease, releaseLease } from '../../tools/ci/lease';
+import { scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-coordlease-')); dirs.push(d); return join(d, 'coord'); };
+const tmp = (): string => { const d = mkdtempSync(join(scratchRoot(), 'tte-coordlease-')); dirs.push(d); return join(d, 'coord'); };
 const locks = (d: string): string => join(dirname(d), 'locks');
 
 describe('writeCoord lease', () => {

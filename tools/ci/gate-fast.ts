@@ -5,8 +5,9 @@
  * `gate:commit` on main. Docs/TESTING.md "Fast gate".
  */
 import { registerBgjob } from './e2e-bgjob';
+import { changedFiles, parseBase as parseBaseShared } from './changed-files';
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { cpus, loadavg } from 'node:os';
 import { checkPcDown, realDownDeps } from './gate-pc-down';
@@ -19,6 +20,7 @@ import { buildGateSummary } from './gate-pure';
 import { writeGateResult } from './gate-result';
 import { EXIT_GATE_STALE_BASE, checkStaleBase } from './gate-stale-base';
 import { DOCS_ONLY_ENV, DOCS_ONLY_TESTS } from './gate-docs-only';
+import { GATE_FAST_LOG, gateFastLogText } from './gate-fast-log';
 import { cacheDisabled, hitLine, lookup, makeCtx, record } from './gate-cache';
 
 const LINTABLE = /\.(ts|tsx|mts|cjs|js|mjs)$/;
@@ -59,10 +61,7 @@ export function fastEnv(env: NodeJS.ProcessEnv = process.env, cores: number = cp
   return env['VITEST_MAX_WORKERS'] ? env : { ...env, VITEST_MAX_WORKERS: String(Math.max(2, Math.floor(cores / 4))) };
 }
 
-export function parseBase(argv: readonly string[]): string {
-  const i = argv.indexOf('--base');
-  return i >= 0 ? (argv[i + 1] ?? 'HEAD~1') : 'HEAD~1';
-}
+export const parseBase = (argv: readonly string[]): string => parseBaseShared(argv, 'HEAD~1');
 
 export interface FastStep {
   name: string;
@@ -145,7 +144,7 @@ async function main(): Promise<number> {
     const rc = await runOnPc(realPcDeps(repoRoot()));
     if (rc !== undefined) return rc;
   }
-  const changed = execFileSync('git', ['diff', '--no-renames', '--name-only', base], { encoding: 'utf8' }).split('\n').filter(Boolean);
+  const changed = changedFiles(base);
   const plan: FastPlan = process.env[DOCS_ONLY_ENV] === '1'
     ? { parallel: [], chain: [{ name: 'test:docs', args: ['exec', 'vitest', 'run', '--project', 'repo', ...DOCS_ONLY_TESTS] }] }
     : planSteps(changed, base);
@@ -187,7 +186,18 @@ if (process.argv[1]?.endsWith('gate-fast.ts')) {
 }
 if (process.argv[1]?.endsWith('gate-fast.ts')) {
   const startedMs = Date.now();
+  // tee stdout into .scratch/gate-fast.log (overwritten per run, final line has the exit code)
+  let captured = '';
+  const realWrite = process.stdout.write.bind(process.stdout) as (...a: unknown[]) => boolean;
+  process.stdout.write = ((chunk: unknown, ...rest: unknown[]): boolean => {
+    captured += typeof chunk === 'string' ? chunk : Buffer.from(chunk as Uint8Array).toString();
+    return realWrite(chunk, ...rest);
+  }) as typeof process.stdout.write;
   void main().then((c) => {
+    try {
+      mkdirSync(resolve(process.cwd(), '.scratch'), { recursive: true });
+      writeFileSync(resolve(process.cwd(), GATE_FAST_LOG), gateFastLogText(captured, c));
+    } catch { /* evidence only */ }
     if (!skipped) writeGateResult(process.cwd(), 'fast', c, startedMs);
     process.exit(c);
   });

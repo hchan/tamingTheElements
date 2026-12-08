@@ -1,10 +1,11 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { greenRunsWithCorrupt, main } from '../../tools/ci/known-red';
+import { gitInit } from './helpers/git-fixture';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'a'.repeat(40);
+const SHA = fakeSha('a');
 const valid = JSON.stringify({ state: 'pass', sha: SHA, finishedAt: '2026-12-01T00:00:00Z' });
 const dir = resolve('.scratch', 'known-red-history-test');
 
@@ -15,7 +16,7 @@ afterEach(() => {
 
 function repoWith(history: 'dir' | 'corrupt' | 'valid'): string {
   mkdirSync(dir, { recursive: true });
-  spawnSync('git', ['init', '-q'], { cwd: dir });
+  gitInit(dir);
   mkdirSync(join(dir, 'tools', 'ci'), { recursive: true });
   writeFileSync(join(dir, 'tools', 'ci', 'known-red.json'), '{"entries":[]}\n');
   const gate = join(dir, '.git', 'tte-gate');

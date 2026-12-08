@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ABILITIES_A, ALL_ABILITIES, CHARACTERS, FIRE_BLAST_FALLOFF, HERO_STYLE, getCharacter, sizeOfSlug } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
-import { ELEMENT_ORDER, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, sizeWord } from './hero-info';
+import { ELEMENT_ORDER, HERO_COLUMNS, describeAbilityLine, heroProfile, heroStyle, heroesByElement, lifeSpreadHint, sizeWord } from './hero-info';
 
 const PLAYABLE = CHARACTERS.slice(0, 14).filter((c) => ELEMENT_ORDER.includes(c.element)).map((c) => c.id);
 const FORBIDDEN = /classic|arcade|ruleset|capture/i;
@@ -75,6 +75,12 @@ describe('heroProfile', () => {
     }
   });
 
+  it('reads cooldownMs as milliseconds: 600 ms is 0.6 s', () => {
+    const base = ALL_ABILITIES.find((d) => d.kind === 'range');
+    if (!base) throw new Error('no range ability');
+    expect(describeAbilityLine({ ...base, cooldownMs: 600 })).toContain('Cooldown 0.6 s.');
+  });
+
   it('replaces the capture ability with the Snag text', () => {
     const snagKinds = PLAYABLE.flatMap((id) => heroProfile(id).abilities.filter((a) => a.kind === 'Snag'));
     expect(snagKinds.length).toBeGreaterThan(0);
@@ -85,7 +91,7 @@ describe('heroProfile', () => {
 describe('describeAbilityLine', () => {
   it('states damage for a ranged ability', () => {
     const def = ABILITIES_A.find((d) => d.kind === 'range' && (d.damage ?? 0) > 0);
-    expect(def).toBeDefined();
+    expect(def?.kind).toBe('range');
     if (def) expect(describeAbilityLine(def)).toContain(`${String(def.damage)} damage`);
   });
 });
@@ -102,5 +108,30 @@ describe('fire blast falloff text', () => {
 describe('heroStyle', () => {
   it('reads HERO_STYLE for every styled hero (one source)', () => {
     for (const id of Object.keys(HERO_STYLE) as CharacterId[]) expect(heroStyle(id)).toBe(HERO_STYLE[id]);
+  });
+});
+
+describe('lifeSpreadHint edges', () => {
+  const roster = [10, 20, 30, 40, 50, 60]; // lower cut 30, upper cut 50
+  it('a roster under three reads average', () => {
+    expect(lifeSpreadHint(5, [])).toBe('average');
+    expect(lifeSpreadHint(100, [10])).toBe('average');
+    expect(lifeSpreadHint(100, [10, 20])).toBe('average');
+  });
+  it('all-equal values read average', () => {
+    expect(lifeSpreadHint(7, [7, 7, 7, 7])).toBe('average');
+  });
+  it('a value between the terciles reads average', () => {
+    expect(lifeSpreadHint(30, roster)).toBe('average');
+    expect(lifeSpreadHint(40, roster)).toBe('average');
+    expect(lifeSpreadHint(49, roster)).toBe('average');
+  });
+  it('exactly the upper cut reads high', () => {
+    expect(lifeSpreadHint(50, roster)).toBe('high');
+    expect(lifeSpreadHint(60, roster)).toBe('high');
+  });
+  it('below the lower cut reads low', () => {
+    expect(lifeSpreadHint(29, roster)).toBe('low');
+    expect(lifeSpreadHint(10, roster)).toBe('low');
   });
 });

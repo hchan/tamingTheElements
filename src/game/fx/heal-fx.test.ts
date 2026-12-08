@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { SimEventKind, type SimEvent } from '@core/index';
-import { HEAL_MOTES, HEAL_TICKS, HealWatch, drawFrozenRim, drawHeal, type HealDrawn } from './heal-fx';
+import { HEALED, HEAL_MOTES, HEAL_TICKS, HealWatch, announceHeal, drawFrozenRim, drawHeal, type HealDrawn } from './heal-fx';
 
 const box = { cx: 100, by: 50, w: 40, h: 80 };
 const fresh = (): HealDrawn => ({ pulses: 0, motes: 0, rims: 0 });
@@ -82,5 +82,25 @@ describe('drawFrozenRim', () => {
     drawFrozenRim(gfx(), false, box, false, d);
     drawFrozenRim(gfx(), true, box, false, d);
     expect(d.rims).toBe(1);
+  });
+});
+
+describe('announceHeal', () => {
+  it('says HEALED once and chimes for each team', () => {
+    for (const mine of [true, false]) {
+      const say = vi.fn();
+      const healed = vi.fn();
+      announceHeal({ audio: { healed } }, mine, say);
+      expect(say).toHaveBeenCalledTimes(1);
+      expect(say).toHaveBeenCalledWith(HEALED);
+      expect(healed).toHaveBeenCalledTimes(1);
+      expect(healed).toHaveBeenCalledWith(mine);
+    }
+  });
+  it('does not throw without audio or without a healed chime', () => {
+    const say = vi.fn();
+    expect(() => { announceHeal({}, true, say); }).not.toThrow();
+    expect(() => { announceHeal({ audio: {} }, false, say); }).not.toThrow();
+    expect(say).toHaveBeenCalledTimes(2);
   });
 });

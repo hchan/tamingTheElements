@@ -1,13 +1,15 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { UNIT_LANE, PC_WAIT_MS, pcNotRunExit, runOnPc, wantPc, type PcDeps } from '../../tools/ci/gate-pc';
 import { EXIT_GATE_DIRTY_TREE, dirtyWatched } from '../../tools/ci/gate-dirty-tree';
 import type { GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
 
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'gate-pc-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'gate-pc-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 function mk(o: { ready?: boolean; rc?: number | undefined; polls?: (number | undefined)[]; submitErr?: Error } = {}): { d: PcDeps; lines: string[] } {
@@ -94,5 +96,14 @@ describe('gate:fast PC offload', () => {
   it('dirtyWatched flags tracked and untracked edits under watched folders, ignores .scratch/ and other paths', () => {
     expect(dirtyWatched([' M src/a.ts', '?? tools/ci/n.ts', 'R  docs/a.md -> docs/b.md', '?? .claude/x.md', ' M tests/t.ts'])).toEqual(['src/a.ts', 'tools/ci/n.ts', 'docs/b.md', '.claude/x.md', 'tests/t.ts']);
     expect(dirtyWatched(['?? .scratch/a.txt', ' M package.json', '?? ideas/brainstorm/x.md'])).toEqual([]);
+  });
+  it('a red PC result names why the log tail is unavailable (fetch failed, or output.log missing)', async () => {
+    const bad = mk({ rc: 1 });
+    bad.d.queue.fetch = () => Promise.reject(new Error('scp: connection refused'));
+    expect(await runOnPc(bad.d)).toBe(1);
+    expect(bad.lines.join('')).toContain('PC job log tail unavailable: fetch failed: scp: connection refused');
+    const none = mk({ rc: 1 });
+    expect(await runOnPc(none.d)).toBe(1);
+    expect(none.lines.join('')).toContain('PC job log tail unavailable: output.log missing');
   });
 });

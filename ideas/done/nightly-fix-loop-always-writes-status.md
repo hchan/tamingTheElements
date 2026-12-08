@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+The nightly fix loop could return on some exit paths without writing a status file.
 
 ## Proposed fix
 
-TODO
+Added tools/ci/nightly-fix-exit.ts and wired it into tools/ci/nightly-fix.ts so every exit path writes a status.
 
 ## Test
 
-TODO
+tests/repo/nightly-fix-exit.test.ts and tests/repo/nightly-fix-silent-return.test.ts (new).

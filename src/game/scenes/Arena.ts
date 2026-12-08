@@ -58,13 +58,13 @@ import { createArenaProbe } from './arena-probe';
 import { mountLazyViews } from './arena-lazy-views';
 import { createArenaFx } from './arena-fx';
 import type { StageMusic } from '../audio/stage-music-hook';
-import { cameraArenaView, createSceneAudio, limitTextureBatch, mountBlockedPause, mountStage, mountStageMusic } from './arena-setup';
+import { cameraArenaView, createSceneAudio, limitTextureBatch, mountStage, mountStageMusic } from './arena-setup';
 import { announceEarlyTag, pollLowHealth } from './arena-feeds';
 import { LIVE_TICK, TickPipeline } from './arena-tick-pipeline';
 import { ArenaPlayback } from './arena-playback';
 import { ArenaDraw } from './arena-draw';
 import type { ArenaLaunch } from './launch';
-import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS, wipeReduced } from './scene-wipe';
+import { playSceneWipe, playStageFadeIn, playStageFadeOut, STAGE_FADE_MS } from './scene-wipe';
 
 export const ARENA_SCENE = 'Arena';
 
@@ -143,9 +143,9 @@ export class Arena extends Phaser.Scene {
     this.ended = false;
   }
 
-  /** One reduced-motion decision (Settings toggle, else the OS query) for every scene wipe and stage fade. */
+  /** One reduced-motion decision (the resolved pref: Settings choice, else the OS) for every scene wipe and stage fade. */
   private wipeIsReduced(): boolean {
-    return wipeReduced(getPrefs().reduceMotion, () => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    return getPrefs().reduceMotion;
   }
 
   create(): void {
@@ -177,7 +177,7 @@ export class Arena extends Phaser.Scene {
     this.driver = new FixedStepDriver({ tick: () => {
       this.advance([undefined, undefined]);
       if (this.session && !this.pacing) this.catchUp.repay(this.lastStepped, () => { this.advance([undefined, undefined]); return this.lastStepped; });
-    }, now: () => performance.now(), speed: battleSpeed(net !== undefined, playback !== undefined), ...driverLimits(net !== undefined && !playback) });
+    }, now: () => performance.now(), speed: battleSpeed({ online: net !== undefined, replay: playback !== undefined }), ...driverLimits(net !== undefined && !playback) });
     const driver = this.driver;
     const arcadeMatch = this.view.arcade() !== undefined;
     this.draw.arcadeMatch = arcadeMatch;
@@ -198,8 +198,6 @@ export class Arena extends Phaser.Scene {
     this.backdrop = stage.backdrop;
     this.arcadeBg = stage.arcadeBg;
     this.ambient = stage.ambient;
-
-    mountBlockedPause(this, driver, this.cleanups);
 
     if (playback && cursor) {
       this.playbackCtl = new ArenaPlayback(cursor, driver, playback, this.pipeline);

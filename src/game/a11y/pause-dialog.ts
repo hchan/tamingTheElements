@@ -5,7 +5,11 @@ export function nextFocusIndex(count: number, current: number, backwards: boolea
   return backwards ? (current - 1 + count) % count : (current + 1) % count;
 }
 
-const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+/** DOM ids of the pause overlay and its give-up button (e2e selectors and CSS key on them). */
+export const PAUSE_OVERLAY_ID = 'pauseOverlay';
+export const PAUSE_GIVE_UP_ID = 'pauseGiveUp';
+
+const FOCUSABLE ='a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The pause hint: the keyboard line. */
 export function pauseHint(): string {
@@ -45,12 +49,14 @@ function menuButton(id: string, text: string, onClick?: () => void): HTMLButtonE
   return b;
 }
 
-export const GIVE_UP_LABEL = 'Give up';
-export const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+const GIVE_UP_LABEL = 'Give up';
+const GIVE_UP_CONFIRM_LABEL = 'Really give up?';
+
+const GIVE_UP_CONFIRM_ANNOUNCEMENT = 'Press Give up again to confirm.';
 
 /** Two-step Give up: the first click arms it (label asks), the second concedes; `reset` (open or close) disarms. */
-function giveUpButton(onConcede: () => void): HTMLButtonElement {
-  const b = menuButton('pauseGiveUp', GIVE_UP_LABEL);
+function giveUpButton(onConcede: () => void, status: HTMLElement): HTMLButtonElement {
+  const b = menuButton(PAUSE_GIVE_UP_ID, GIVE_UP_LABEL);
   b.addEventListener('click', () => {
     if (b.dataset.armed === '1') {
       onConcede();
@@ -58,6 +64,7 @@ function giveUpButton(onConcede: () => void): HTMLButtonElement {
     }
     b.dataset.armed = '1';
     b.textContent = GIVE_UP_CONFIRM_LABEL;
+    status.textContent = GIVE_UP_CONFIRM_ANNOUNCEMENT;
   });
   return b;
 }
@@ -67,11 +74,13 @@ function disarmGiveUp(box: HTMLElement): void {
   if (!b) return;
   delete b.dataset.armed;
   b.textContent = GIVE_UP_LABEL;
+  const status = box.querySelector<HTMLElement>('#pauseStatus');
+  if (status) status.textContent = '';
 }
 
 function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box: HTMLElement; resume: HTMLButtonElement } {
   const backdrop = document.createElement('div');
-  backdrop.id = 'pauseOverlay';
+  backdrop.id = PAUSE_OVERLAY_ID;
   backdrop.className = 'pauseBackdrop';
   backdrop.hidden = true;
 
@@ -96,7 +105,15 @@ function buildDialogDom(opts: PauseDialogOptions): { backdrop: HTMLElement; box:
   exit.textContent = 'Quit to menu';
   box.append(title, hint, resume);
   if (opts.onRestart) box.append(menuButton('pauseRestart', 'Restart', opts.onRestart));
-  if (opts.onConcede) box.append(giveUpButton(opts.onConcede));
+  if (opts.onConcede) {
+    // Polite live region (visually hidden) so screen readers hear the confirm step; the button text swap alone is silent.
+    const status = document.createElement('div');
+    status.id = 'pauseStatus';
+    status.className = 'srOnly';
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    box.append(giveUpButton(opts.onConcede, status), status);
+  }
   if (opts.onTester) box.append(menuButton('pauseTester', 'Tester options', opts.onTester));
   box.append(exit);
   backdrop.append(box);

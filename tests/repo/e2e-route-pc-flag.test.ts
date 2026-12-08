@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -31,6 +30,7 @@ vi.mock('../../tools/gpu-queue/client', () => ({
 import { main } from '../../tools/ci/e2e-route';
 import { FLAG_TTL_SEC, flagFileFor, writeFlag } from '../../tools/ci/pc-flag';
 import { cacheFile, keyOf } from '../../tools/ci/pc-probe';
+import { gitInit } from './helpers/git-fixture';
 
 const ALIAS = 'fake-alias-for-test';
 const dirs: string[] = [];
@@ -44,7 +44,7 @@ beforeEach(() => {
   mkdirSync(join(process.cwd(), '.scratch'), { recursive: true });
   repo = mkdtempSync(join(process.cwd(), '.scratch', 'route-flag-'));
   dirs.push(repo);
-  spawnSync('git', ['init', '-q'], { cwd: repo });
+  gitInit(repo);
   flag = flagFileFor(cacheFile(repo));
   vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
 });

@@ -1,15 +1,19 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 import { afterEach, describe, expect, it } from 'vitest';
 import { pendingStatus } from '../../tools/ci/nightly-status';
 import { claimAgeText, lockVerdict, SIM_CLAIM_MAX_MS, EXIT_SIM_BUSY } from '../../tools/ci/pool-check';
-import { sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { nightlyLine, sloText, pcOverdueText, abandonedClaims, cpuSlotText, mergeRunnerText, overtimeSimClaims, flakeBlock, coordDir, formatLive, formatQueue, formatReady, orphanRows, parseLive, parseQueue, parseReady, readCoord, showCoord, writeCoord, type LiveRow, type QueueRow, type ReadyRow } from '../../tools/ci/coord-state';
+import { scratchDir, scratchRoot } from './helpers/scratch-root';
 
 const dirs: string[] = [];
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
-const tmp = (): string => { const d = mkdtempSync(join(tmpdir(), 'tte-coord-')); dirs.push(d); return d; };
+// Stub the unfinished-builders probe: the real one runs `git worktree list` + `status` in every linked worktree of the enclosing repo (tmp dirs live under .scratch), which takes minutes with ~190 worktrees.
+const show = (common: string, nowMs?: number, ledgerPath?: string): string => showCoord(common, nowMs, ledgerPath, () => '(none)');
+const tmp = (): string => { const d = scratchDir('tte-coord-'); dirs.push(d); return d; };
 
 const q: QueueRow[] = [
   { done: false, branch: 'wt-a', id: 'S16', risk: 'normal', wt: '/w/a', head: 'abc123', gate: 'fast', added: '2026-11-27T10:00:00Z' },
@@ -63,7 +67,7 @@ describe('coord-state', () => {
     expect(readdirSync(dir)).toEqual(['queue.md']);
     expect(parseQueue(readCoord(dir, 'queue.md'))).toEqual(q.slice(0, 1));
     expect(readCoord(dir, 'live.md')).toBe('');
-    const out = showCoord(common);
+    const out = show(common);
     expect(out).toContain('== queue.md ==');
     expect(out).toContain('wt-a');
     expect(out).toContain('== ready.md ==\n(empty)');
@@ -80,19 +84,19 @@ describe('coord:show nightly line', () => {
     const common = tmp();
     write(common, 'nightly-status.json', st('red'));
     write(common, 'nightly-fix-status.json', { schema: 1, sha, state: 'unfixed', pushed: false, blockers: ['claude failed (exit 1)'] });
-    expect(showCoord(common)).toContain(`== nightly ==\nNOT PUSHED: claude failed (exit 1) (${sha.slice(0, 7)})`);
+    expect(show(common)).toContain(`== nightly ==\nNOT PUSHED: claude failed (exit 1) (${sha.slice(0, 7)})`);
   });
   it('says pushed, not NOT PUSHED, after a push; and has no status line content without a status', () => {
     const common = tmp();
     write(common, 'nightly-status.json', st('pass'));
     write(common, 'nightly-push-status.json', { schema: 1, sha, pushed: true, blockers: [] });
-    expect(showCoord(common)).toContain(`pushed ${sha.slice(0, 7)} to origin/main`);
-    expect(showCoord(tmp())).toContain('== nightly ==\n(no nightly status)');
+    expect(show(common)).toContain(`pushed ${sha.slice(0, 7)} to origin/main`);
+    expect(show(tmp())).toContain('== nightly ==\n(no nightly status)');
   });
 });
 
 describe('coord:show nightly line after a push', () => {
-  const wt = (): string => mkdtempSync(join(process.cwd(), '.scratch/stale-push-alarm-'));
+  const wt = (): string => scratchDir('stale-push-alarm-');
   it('says pushed since (status stale) when origin/main descends from the status sha', () => {
     const repo = wt();
     try {
@@ -106,7 +110,7 @@ describe('coord:show nightly line after a push', () => {
       mkdirSync(join(common, 'tte-gate'), { recursive: true });
       writeFileSync(join(common, 'tte-gate/nightly-status.json'), JSON.stringify({ ...pendingStatus(first, 'raw-1', '2020-01-01T00:00:00Z'), state: 'red', finishedAt: '2099-01-01T00:00:00Z', reason: '' }));
       writeFileSync(join(common, 'tte-gate/nightly-fix-status.json'), JSON.stringify({ schema: 1, sha: first, state: 'unfixed', pushed: false, blockers: ['claude failed (exit 1)'] }));
-      const out = showCoord(common);
+      const out = show(common);
       expect(out).toContain('pushed since');
       expect(out).toContain('status stale');
       expect(out).toContain('was red');
@@ -124,7 +128,7 @@ describe('flake block', () => {
   it('says no flake data for an empty or missing ledger', () => {
     expect(flakeBlock({})).toBe('no flake data');
     const d = tmp();
-    expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== flake ==\nno flake data');
+    expect(show(d, Date.now(), join(d, 'none.json'))).toContain('== flake ==\nno flake data');
   });
 });
 
@@ -141,7 +145,7 @@ describe('coord:show cpu-slot block', () => {
     lock(root, 'cpu-slot-2', 999_999_999, '/w/dead', now - 60_000);
     lock(root, `cpu-wait-${String(process.pid)}`, process.pid, '/w/agent-bbb', now - 2 * 60_000);
     expect(cpuSlotText(common, now)).toBe(`holders 1, waiting 1\n  held: cpu-slot-1 agent-aaa 5m\n  wait: cpu-wait-${String(process.pid)} agent-bbb 2m`);
-    expect(showCoord(common, now)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 1 \(cap 4\)\nholders 1, waiting 1/);
+    expect(show(common, now)).toMatch(/== cpu-slot ==\nload1 [\d.]+, cpu-slot queue depth 1 \(cap 4\)\nholders 1, waiting 1/);
   });
   it('reports zero when there is no lock root', () => {
     expect(cpuSlotText(tmp(), 1)).toBe('holders 0, waiting 0');
@@ -164,7 +168,7 @@ describe('coord:show merge runner block', () => {
     mlock(common, process.pid, 'merge:queue br-now', now - 185_000);
     queued(common);
     expect(mergeRunnerText(common, now)).toBe(`merging: br-now (pid ${String(process.pid)}, held 3m05s)\nqueued: br-a, br-b`);
-    expect(showCoord(common, now)).toContain('== merge runner ==\nmerging: br-now');
+    expect(show(common, now)).toContain('== merge runner ==\nmerging: br-now');
   });
   it('reports idle when the lock is absent or its pid is dead', () => {
     const common = tmp();
@@ -191,7 +195,7 @@ describe('coord:show slo section', () => {
     const common = tmp();
     mkdirSync(join(common, 'tte-gate'), { recursive: true });
     writeFileSync(join(common, 'tte-gate', 'slo-status.json'), JSON.stringify({ at: 'x', findings: [{ stage: 'gate', missed: 2, level: 'breach', cause: 'no verdict', next: 'pnpm pc:gate tick' }] }));
-    expect(showCoord(common)).toContain('== slo ==\nSLO BREACH gate x2: no verdict; next: pnpm pc:gate tick');
+    expect(show(common)).toContain('== slo ==\nSLO BREACH gate x2: no verdict; next: pnpm pc:gate tick');
     expect(sloText(tmp())).toContain('no slo status');
   });
 });
@@ -204,18 +208,32 @@ describe('coord show: redmain and unreadable state files', () => {
     writeFileSync(ledger, '{not json');
     writeFileSync(join(common, 'tte-gate', 'nightly-status.json'), '{not json');
     writeFileSync(join(common, 'tte-gate', 'redmain-status.json'), JSON.stringify({ schema: 1, state: 'needs-human', tested: 'abcdef1234567', rounds: 3, reason: 'fixer failed', updatedAt: '2026-12-01T10:00:00Z' }));
-    const out = showCoord(common, Date.parse('2026-12-01T10:30:00Z'), ledger);
+    const out = show(common, Date.parse('2026-12-01T10:30:00Z'), ledger);
     expect(out.match(/UNREADABLE/g)).toHaveLength(2);
     expect(out).toContain('== redmain ==\nneeds-human tested abcdef1 rounds 3: fixer failed (updated 30m ago)');
   });
   it('keeps the missing-file texts and flags a corrupt redmain file', () => {
     const d = tmp();
-    const out = showCoord(d, Date.now(), join(d, 'none.json'));
+    const out = show(d, Date.now(), join(d, 'none.json'));
     expect(out).toContain('== redmain ==\n(none)');
     expect(out).not.toContain('UNREADABLE');
     mkdirSync(join(d, 'tte-gate'), { recursive: true });
     writeFileSync(join(d, 'tte-gate', 'redmain-status.json'), 'oops');
-    expect(showCoord(d, Date.now(), join(d, 'none.json'))).toContain('== redmain ==\nUNREADABLE');
+    expect(show(d, Date.now(), join(d, 'none.json'))).toContain('== redmain ==\nUNREADABLE');
+  });
+});
+
+describe('nightlyLine with a corrupt or missing nightly-status.json', () => {
+  it('names the corrupt file as UNREADABLE and keeps the missing-file text', () => {
+    mkdirSync(join(scratchRoot(), 'coord-state-readjson-corrupt-visible'), { recursive: true });
+    const common = scratchDir('coord-state-readjson-corrupt-visible/nl-');
+    dirs.push(common);
+    expect(nightlyLine(common, Date.now())).toBe('(no nightly status)');
+    mkdirSync(join(common, 'tte-gate'), { recursive: true });
+    writeFileSync(join(common, 'tte-gate', 'nightly-status.json'), '{not json');
+    const out = nightlyLine(common, Date.now());
+    expect(out).toContain('UNREADABLE');
+    expect(out).toContain('nightly-status.json');
   });
 });
 

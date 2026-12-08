@@ -7,39 +7,15 @@ import { basename, join, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import { redact } from '../ci/redact';
 import { EXIT, sshArgs, type Remote } from '../ci/pc-remote';
+import { FINAL, POLL_MS_QUEUED, finalExit, graceMsOf, pollMsOf, submitPlan, type RawLane, type RawPriority } from './client-pure';
 
-/** Smallest accepted TTE_JOBS_POLL_MS; anything lower would busy-loop against the PC. */
-export const POLL_MS_FLOOR = 100;
-export const POLL_MS_DEFAULT = 2000;
-/** Poll interval while a job is still queued (nothing to stream yet), unless TTE_JOBS_POLL_MS is set. */
-export const POLL_MS_QUEUED = 10_000;
-export const pollMsOf = (env: Record<string, string | undefined>): number => {
-  const raw = env['TTE_JOBS_POLL_MS'];
-  if (raw === undefined || !/^\d+$/.test(raw)) return POLL_MS_DEFAULT;
-  const v = Number(raw);
-  return v >= POLL_MS_FLOOR ? v : POLL_MS_DEFAULT;
-};
-
-/** How long a poll loop tolerates an unreachable PC before giving up (time-based; env TTE_JOBS_UNREACHABLE_MS overrides). */
-export const UNREACHABLE_GRACE_MS = 120_000;
-export const graceMsOf = (env: Record<string, string | undefined>): number => {
-  const raw = env['TTE_JOBS_UNREACHABLE_MS'];
-  return raw !== undefined && /^\d+$/.test(raw) ? Number(raw) : UNREACHABLE_GRACE_MS;
-};
+export { FINAL, POLL_MS_DEFAULT, POLL_MS_FLOOR, POLL_MS_QUEUED, UNREACHABLE_GRACE_MS, effectiveLane, finalExit, graceMsOf, pollMsOf, submitPlan } from './client-pure';
+export type { RawLane, RawPriority } from './client-pure';
 
 export class UsageError extends Error {}
 export const PROTO = 1;
 export const CTL = 'tte-jobs/bin/ctl.py';
 export const ID_RE = /^[A-Za-z0-9_-]{1,48}$/;
-export const FINAL = new Set(['done', 'failed', 'cancelled', 'lost']);
-
-/** Exit code for a finished raw job. A failed job with no numeric rc died without reporting (infra fault): 93 (lost), never 1 (red). */
-export function finalExit(state: string, rc: unknown): number {
-  if (state === 'lost') return EXIT.lost;
-  if (state === 'cancelled') return 130;
-  if (typeof rc === 'number') return rc;
-  return state === 'done' ? 0 : EXIT.lost;
-}
 
 export type Env = Record<string, string | undefined>;
 export type Reply = Record<string, unknown> & { proto?: number };
@@ -129,30 +105,10 @@ export async function ask(c: Ctx, args: string[], opts: { admin?: boolean; body?
 }
 
 
-export type RawLane = 'cpu-short' | 'cpu-full' | 'cpu-unit';
-/** `cpu-unit` (builder unit gate, own lane so it does not wait behind e2e or pc-gate) needs the server cap `raw-lane-unit`; an older server gets `cpu-short`. */
-export function effectiveLane(lane: RawLane, caps: unknown): RawLane {
-  return lane === 'cpu-unit' && !(Array.isArray(caps) && caps.includes('raw-lane-unit')) ? 'cpu-short' : lane;
-}
-export type RawPriority = 'normal' | 'high' | 'top';
 /** What a raw job is, for the server's RAM accounting and dedupe (`--kind`). */
 export type RawKind = 'e2e-short' | 'e2e-full' | 'flake' | 'gate' | 'art';
 /** `detach`: the caller will not wait on the job (no poller, `--detach`); `kind` is sent as `--kind`. */
 export type RawSubmitOpts = { detach?: boolean; kind?: RawKind };
-/**
- * Where and how a raw job is queued for the server's caps. `top` (pc-gate, owner 2026-12-01) is queued ahead of every waiting job whatever
- * its age (cap `raw-priority-top`); an older server only knows `high` (ahead of young normal jobs); a server with neither would leave it
- * FIFO behind builder jobs, so it goes to `cpu-full`, which builders never use. Pure.
- */
-export function submitPlan(lane: RawLane, priority: RawPriority, caps: unknown): { lane: RawLane; flags: string[] } {
-  const has = (c: string): boolean => Array.isArray(caps) && caps.includes(c);
-  if (priority === 'top') {
-    if (has('raw-priority-top')) return { lane: effectiveLane(lane, caps), flags: ['--priority', 'top'] };
-    if (has('raw-priority')) return { lane: effectiveLane(lane, caps), flags: ['--priority', 'high'] };
-    return { lane: 'cpu-full', flags: [] };
-  }
-  return { lane: effectiveLane(lane, caps), flags: priority === 'high' && has('raw-priority') ? ['--priority', 'high'] : [] };
-}
 export type QueueClient = {
   caps(): Promise<boolean>;
   /** Optional: whether the server advertises this cap (one cached `version` call). */

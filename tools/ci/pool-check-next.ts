@@ -2,7 +2,7 @@
  * Pool refill helpers (pure, no git): `pickNext` for `pool:check --next` and the efficiency log behind `pnpm pool:log` /
  * `pool:check --report`. Log = JSONL `<git common dir>/tte-gate/pool-log.jsonl` (append-only, no host data).
  */
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ReadyRow } from './coord-state';
 import { frozenPath } from './pool-frozen';
@@ -335,6 +335,7 @@ export interface StaleClaimProbe {
 
 /** Why a claim is stale (worktree gone, branch merged with nothing ahead, or old main-checkout claim), or undefined when live. */
 export function staleClaimReason(c: { worktree: string; since: number }, probe: StaleClaimProbe, now: number): string | undefined {
+  if (!Number.isFinite(c.since)) return 'corrupt claim record (unparsable since)';
   if (!probe.exists(c.worktree)) return 'worktree path missing';
   const age = now - c.since;
   if (c.worktree === probe.mainCheckout) return age > MAIN_CHECKOUT_CLAIM_MAX_MS ? `held from the main checkout for over ${String(MAIN_CHECKOUT_CLAIM_MAX_MS / 3_600_000)} h` : undefined;
@@ -411,94 +412,28 @@ export function blockerKind(text: string, slug = ''): BlockerKind {
   if (classifyIdea(text) === 'sim') return 'sim';
   return 'none';
 }
+export { UNTESTED_CAP, UNTESTED_DIRS, readTsTree, untestedLines, untestedModules } from './pool-untested';
 
-/** Dirs scanned for modules no test imports (`pool:check --next` lists them as S test candidates). */
-export const UNTESTED_DIRS = ['src/game', 'src/ui', 'tools/ci'] as const;
-const isTestFile = (p: string): boolean => /\.(test|spec)\.ts$/.test(p);
-/** A helper a test reaches through: imports made by these files count as imports by the tests that use them. */
-const isHelperFile = (p: string): boolean => /(test-?kit|testing|support|helpers?)[^/]*\.ts$/.test(p) || p.startsWith('tests/');
-const REEXPORT_RE = /export\s+(?:type\s+)?(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"](\.{1,2}\/[^'"]*)['"]/g;
-const IMPORT_RE = /(?:from|import)\s*\(?\s*['"](\.{1,2}\/[^'"]*)['"]/g;
-
-function resolveImport(from: string, spec: string, files: ReadonlySet<string>): string | undefined {
-  const parts = from.split('/').slice(0, -1);
-  for (const seg of spec.split('/')) {
-    if (seg === '..') parts.pop(); else if (seg !== '.') parts.push(seg);
-  }
-  const base = parts.join('/');
-  return [base, `${base}.ts`, `${base}/index.ts`, base.replace(/\.js$/, '.ts')].find((c) => files.has(c));
+/** Stale-ideas summary: one line for the merged-but-unmoved ideas, printed first by `--next`; undefined when there are none. */
+export function staleIdeasLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `stale-ideas ${String(slugs.length)}: ${slugs.join(', ')} (merged, run idea:move <slug> done)`;
 }
 
-/**
- * Pure: modules under UNTESTED_DIRS that no test imports, directly or through a test-kit/helper file (helpers are followed
- * transitively; ordinary modules reached stop the walk). `files` maps repo-relative .ts path -> source text.
- */
-export function untestedModules(files: ReadonlyMap<string, string>): string[] {
-  const known = new Set(files.keys());
-  const tested = new Set<string>();
-  const seen = new Set<string>();
-  const queue = [...known].filter(isTestFile);
-  for (const t of queue) seen.add(t);
-  while (queue.length) {
-    const cur = queue.pop() as string;
-    for (const m of (files.get(cur) ?? '').matchAll(IMPORT_RE)) {
-      const dep = resolveImport(cur, m[1] as string, known);
-      if (!dep) continue;
-      tested.add(dep);
-      if (isHelperFile(dep) && !seen.has(dep)) { seen.add(dep); queue.push(dep); }
-    }
-  }
-  // A module re-exported by a tested module (`export ... from`) is covered; follow chains of re-exports.
-  const reexp = [...tested];
-  while (reexp.length) {
-    const cur = reexp.pop() as string;
-    for (const m of (files.get(cur) ?? '').matchAll(REEXPORT_RE)) {
-      const dep = resolveImport(cur, m[1] as string, known);
-      if (dep && !tested.has(dep)) { tested.add(dep); reexp.push(dep); }
-    }
-  }
-  for (const p of known) {
-    const m = /^(.*?)\.(?:dom\.)?(?:test|spec)\.ts$/.exec(p);
-    if (m && known.has(`${m[1] as string}.ts`)) tested.add(`${m[1] as string}.ts`);
-  }
-  const repoTests = [...known].filter((p) => /^tests\/repo\/.*\.test\.ts$/.test(p));
-  const repoText = repoTests.map((p) => files.get(p) ?? '').join('\n');
-  const covered = (p: string): boolean => {
-    const base = (p.split('/').pop() as string).replace(/\.ts$/, '');
-    if (tested.has(p) || tested.has(p.replace(/\.ts$/, '-pure.ts'))) return true;
-    if (repoTests.some((t) => (t.split('/').pop() as string).includes(base))) return true;
-    if (new RegExp(`(?<![\\w-])${base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`).test(repoText)) return true;
-    const src = files.get(p) ?? '';
-    return !/^export\s+(?:async\s+)?(?:const|let|var|function|class|enum|default|\{|\*)/m.test(src); // script wrapper or types-only
-  };
-  return [...known].filter((p) => UNTESTED_DIRS.some((d) => p.startsWith(`${d}/`))
-    && !isTestFile(p) && !isHelperFile(p) && !p.endsWith('.d.ts') && !p.endsWith('/index.ts') && !covered(p)).sort();
+/** Ready-to-run fix for the merged-but-unmoved ideas: one `idea:move <slug> done` chain; undefined when none. */
+export function staleFixLine(slugs: readonly string[]): string | undefined {
+  if (slugs.length === 0) return undefined;
+  return `fix: ${slugs.map((s) => `corepack pnpm -s idea:move ${s} done`).join(' && ')}`;
 }
 
-/** Reads every .ts under src, tests and tools (skips node_modules and dot dirs). */
-export function readTsTree(top: string): Map<string, string> {
-  const out = new Map<string, string>();
-  const walk = (rel: string): void => {
-    for (const e of readdirSync(join(top, rel), { withFileTypes: true })) {
-      const r = `${rel}/${e.name}`;
-      if (e.name === 'node_modules' || e.name.startsWith('.')) continue;
-      if (e.isDirectory()) walk(r);
-      else if (e.name.endsWith('.ts')) out.set(r, readFileSync(join(top, r), 'utf8'));
-    }
-  };
-  for (const d of ['src', 'tests', 'tools']) if (existsSync(join(top, d))) walk(d);
-  return out;
+/** Held-done summary: ideas whose done file sits on an unmerged branch (`<slug>` + the branch name), one line printed after the stale-ideas line; undefined when none. */
+export function heldDoneLine(held: readonly { slug: string; branch: string }[]): string | undefined {
+  if (held.length === 0) return undefined;
+  const short = (b: string): string => (b.startsWith('worktree-agent-') ? b.slice('worktree-agent-'.length, 'worktree-agent-'.length + 8) : b);
+  return `held-done ${String(held.length)}: ${held.map((h) => `${h.slug} (${short(h.branch)})`).join(', ')}`;
 }
 
-export const UNTESTED_CAP = 15;
-/** Output lines for `--next`: `untested <path> [small]`, capped, with a trailing count when truncated. */
-export function untestedLines(paths: readonly string[], all = false): string[] {
-  const out = (all ? paths : paths.slice(0, UNTESTED_CAP)).map((p) => `untested ${p} [small]`);
-  if (!all && paths.length > UNTESTED_CAP) out.push(`untested: ${String(paths.length - UNTESTED_CAP)} more`);
-  return out;
-}
-
-/** `--next` print order: candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
-export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[] }): string[] {
-  return [g.candidates, ...g.blocked, ...g.summary, ...g.rest];
+/** `--next` print order: the stale-ideas summary (when any), the held-done summary (when any), candidate lines, then blocked/blocked-by lines, then summary (parallel cap, hidden, in-flight), then the rest. Line text is unchanged. */
+export function orderNextLines(g: { candidates: string; blocked: readonly string[]; summary: readonly string[]; rest: readonly string[]; stale?: string; held?: string }): string[] {
+  return [...(g.stale ? [g.stale] : []), ...(g.held ? [g.held] : []), g.candidates, ...g.blocked, ...g.summary, ...g.rest];
 }

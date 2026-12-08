@@ -1,5 +1,4 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { submitPlan } from '../../tools/gpu-queue/client';
@@ -7,10 +6,13 @@ import { decide, EMPTY_STATUS, type PcGateStatus } from '../../tools/ci/pc-gate-
 import { missedGateSlots } from '../../tools/ci/gate-miss';
 import { missedLine } from '../../tools/ci/pc-gate-notify';
 import { readStored, statusFile, tick, type Deps, type GateQueue } from '../../tools/ci/pc-gate';
+import { scratchRoot } from './helpers/scratch-root';
+
+/** Fixture root under .scratch (repo rule: no OS temp dir). */
 
 const at = (h: number, m = 0): Date => new Date(2026, 11, 1, h, m);
 let dir: string;
-beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'pc-gate-2h-')); });
+beforeEach(() => { dir = mkdtempSync(join(scratchRoot(), 'pc-gate-2h-')); });
 afterEach(() => { rmSync(dir, { recursive: true, force: true }); });
 
 describe('submitPlan: pc-gate priority and lane by server caps', () => {

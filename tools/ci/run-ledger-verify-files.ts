@@ -5,6 +5,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseJsonl } from './jsonl-read';
 import { gateHistory, type FoldedRun } from './run-ledger';
 
 export interface FileCheck { mismatches: string[]; skips: string[] }
@@ -21,16 +22,8 @@ function readObj(path: string): Record<string, unknown> | undefined {
 
 /** Object rows of a jsonl file plus the count of non-blank lines that are not valid JSON (torn). */
 export function readJsonl(path: string): { rows: Record<string, unknown>[]; torn: number } {
-  const rows: Record<string, unknown>[] = [];
-  let torn = 0;
-  for (const l of readFileSync(path, 'utf8').split('\n')) {
-    if (!l.trim()) continue;
-    try {
-      const v: unknown = JSON.parse(l);
-      if (typeof v === 'object' && v !== null) rows.push(v as Record<string, unknown>);
-    } catch { torn++; }
-  }
-  return { rows, torn };
+  return parseJsonl<Record<string, unknown>>(readFileSync(path, 'utf8'), (v) =>
+    typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : undefined);
 }
 
 /** The skip line for a source with torn lines, or undefined when it has none. */
@@ -44,14 +37,17 @@ function checkGateHistory(dir: string, runs: readonly FoldedRun[], from: string,
   const { rows, torn } = readJsonl(path);
   const t = tornLine(file, torn);
   if (t) r.skips.push(t);
+  let unusable = 0;
   for (const o of rows) {
     const id = str(o.jobId);
-    if (!id || str(o.updatedAt) < from) continue;
+    if (!id || str(o.updatedAt) === '') { unusable++; continue; }
+    if (str(o.updatedAt) < from) continue;
     const p = proj.get(id);
     if (!p) { r.mismatches.push(line(file, `${id} row`, 'missing', 'present')); continue; }
     if (p.state !== str(o.state)) r.mismatches.push(line(file, `${id} state`, p.state, str(o.state)));
     else if (p.sha !== str(o.sha)) r.mismatches.push(line(file, `${id} sha`, str(p.sha).slice(0, 7), str(o.sha).slice(0, 7)));
   }
+  if (unusable > 0) r.skips.push(`${file}: ${String(unusable)} row(s) without jobId/updatedAt`);
 }
 
 function checkStatus(dir: string, runs: readonly FoldedRun[], from: string, kind: 'push' | 'fix', r: FileCheck): void {
@@ -60,6 +56,7 @@ function checkStatus(dir: string, runs: readonly FoldedRun[], from: string, kind
   if (!existsSync(path)) { r.skips.push(`${file}: missing, skipped`); return; }
   const o = readObj(path);
   if (!o) { r.mismatches.push(line(file, 'json', 'n/a', 'unreadable')); return; }
+  if (str(o.finishedAt) === '') { r.mismatches.push(line(file, 'finishedAt', 'n/a', 'missing')); return; }
   if (str(o.finishedAt) < from) { r.skips.push(`${file}: predates the ledger, skipped`); return; }
   const l = runs.filter((x) => x.kind === kind).sort((a, b) => (a.endedAt ?? a.startedAt).localeCompare(b.endedAt ?? b.startedAt)).pop();
   if (!l) { r.mismatches.push(line(file, 'row', 'missing', 'present')); return; }

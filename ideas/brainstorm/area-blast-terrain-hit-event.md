@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-30
+priority: medium
 ---
 
 # Area blast hitting a rock emits no sim event

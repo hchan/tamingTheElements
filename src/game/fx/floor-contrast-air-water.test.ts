@@ -5,7 +5,7 @@ import { WARN_OUTLINE } from './hazard-look';
 // arena-floor-contrast-air-water: (a) darker, less saturated water and air floor tones, (b) firmer telegraph borders on water and air.
 // OLD_* are the values before this change (the veil was the stage edge colour; the outline was 6 / 0.5 / 3 / 1 water, 6 / 0.25 / 2 / 0.3 gale).
 const OLD_VEIL: Readonly<Record<number, number>> = { 2: 0x2d4952, 4: 0x3b425a };
-const OLD_OUTLINE: Readonly<Record<number, readonly number[]>> = { 2: [6, 0.5, 3, 1], 4: [6, 0.25, 2, 0.3] };
+const OLD_OUTLINE: Readonly<Record<number, readonly number[]>> = { 2: [6, 0.5, 3, 1], 4: [6, 0.25, 3, 0.6] }; // gale: main's GALE_WARN look (arena-floor-air-echo-contrast), the baseline for this change
 
 const hsv = (c: number): { s: number; v: number } => {
   const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
@@ -31,8 +31,8 @@ describe('air and water floor contrast', () => {
       expect(la).toBeGreaterThanOrEqual(ola ?? 0);
       expect(lw).toBeGreaterThanOrEqual(olw ?? 0);
       if (stage === 4) {
-        expect(lw).toBeGreaterThanOrEqual(2);
-        expect(la).toBeGreaterThanOrEqual(0.9);
+        expect(lw).toBeGreaterThanOrEqual(3);
+        expect(la).toBeGreaterThanOrEqual(0.6);
       }
       expect(uw + lw).toBeGreaterThan((ouw ?? 0) + (olw ?? 0));
     });

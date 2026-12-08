@@ -2,6 +2,7 @@
 status: idea
 blocked-by: backline-support-abilities
 added: 2026-11-29
+priority: medium
 ---
 
 # Bench support HUD: feed `HudPortraits.benchMarkers` and draw the numbers
@@ -20,4 +21,4 @@ Not every slice is shipped; the "merged but idea not moved" note is a false posi
 
 ## Builder note 2026-12-01
 
-A builder found the sim emits no bench-support events (`grep -rn 'bench.\?support' src/core` is empty), so wiring `BenchSupportFeed` into `HudPortraits` needs the backline support sim slices first ([backline-support-abilities](backline-support-abilities.md)). The idea is sim-blocked: `blocked-by` in the header line now names that slug so `pool:check --next` lists it as `blocked-by` instead of a small candidate (the earlier free-text value was not honoured).
+A builder found the sim emits no bench-support events (`grep -rn 'bench.\?support' src/core` is empty), so wiring `BenchSupportFeed` into `HudPortraits` needs the backline support sim slices first ([backline-support-abilities](../done/backline-support-abilities.md)). The idea is sim-blocked: `blocked-by` in the header line now names that slug so `pool:check --next` lists it as `blocked-by` instead of a small candidate (the earlier free-text value was not honoured).

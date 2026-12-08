@@ -3,14 +3,15 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { flagValue } from './flag-arg';
 import { parseHistory } from './e2e-runs';
 import { LAST_GREEN_MAX_AGE_MS } from './nightly-target';
 import { newestGreen } from './pc-greens';
 import { ledgerPath, readLedger } from './pc-run-ledger';
 import type { PcRun } from './pc-run';
+import { HOUR_MS } from './time-units';
 
 export const DEFAULT_N = 24;
-const H = 3_600_000;
 
 export interface PipelineRow {
   sha: string;
@@ -100,7 +101,7 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
     return {
       sha: sha.slice(0, 7),
       subject: ctx.subject?.(sha) ?? '',
-      gate: a.gate ? `${a.gate.verdict === 'ok' ? 'pass' : a.gate.verdict}${a.gate.machine === 'mac' ? ' (mac)' : ''}` : '-',
+      gate: a.gate ? `${a.gate.verdict === 'ok' ? (a.gate.kind === 'gate-fast' ? 'fast-pass' : 'pass') : a.gate.verdict}${a.gate.machine === 'mac' ? ' (mac)' : ''}` : '-',
       e2e: a.e2e ? a.e2e.state : '-',
       failed: a.e2e?.failed ?? 0,
       flaky: a.e2e?.flaky ?? 0,
@@ -112,14 +113,15 @@ export function pipelineFrom(ledger: readonly PcRun[], historyLines: readonly st
   });
   const np = newestFirst.find((p) => p.unreadable !== true);
   const oat = ctx.originMainAt === undefined ? NaN : t(ctx.originMainAt);
-  const g = newestGreen(now, ledger);
+  // Only a full gate:commit counts as green; a cheap gate:fast pass is not (greenline-gate-fast-not-pc-green).
+  const g = newestGreen(now, ledger.filter((r) => r.kind === 'gate'));
   const gMs = g ? t(g.finishedAt) : NaN;
-  const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / H) * 10) / 10 : NaN;
+  const gAge = Number.isFinite(gMs) ? Math.round(((now.getTime() - gMs) / HOUR_MS) * 10) / 10 : NaN;
   return {
     rows,
-    newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / H } : null,
+    newestGreen: g && Number.isFinite(gAge) ? { sha: g.sha.slice(0, 7), ageH: gAge, behind: ctx.behind?.(g.sha) ?? null, staleForNightly: gAge >= LAST_GREEN_MAX_AGE_MS / HOUR_MS } : null,
     originMain: (ctx.originMain ?? '').slice(0, 7),
-    originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / H) * 10) / 10 : null,
+    originMainAgeH: Number.isFinite(oat) ? Math.round(((now.getTime() - oat) / HOUR_MS) * 10) / 10 : null,
     unreadable: pushes.filter((p) => p.unreadable === true).map((p) => p.source),
     newestPush: np ? `${np.source} ${np.finishedAt}: ${np.line}` : 'none',
   };
@@ -142,16 +144,31 @@ function git(cwd: string, args: string[]): string | null {
   try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; }
 }
 
+/** Read a status file: ENOENT is a missing file (empty text); any other error (EACCES, EISDIR, ...) is surfaced as `error` (the code), never as missing. */
+export function readStatus(path: string): { text: string; error?: string } {
+  try { return { text: readFileSync(path, 'utf8') }; } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    return code === 'ENOENT' ? { text: '' } : { text: '', error: code ?? 'error' };
+  }
+}
+
+/** Like pushLine, but a read error becomes an `unreadable` line naming the path and code. */
+export function pushLineFromFile(path: string, source: string): PushLine | undefined {
+  const r = readStatus(path);
+  if (r.error !== undefined) return { sha: '', pushedSha: '', pushed: false, finishedAt: '', line: `status file UNREADABLE (${source}): ${path} (${r.error})`, source, unreadable: true };
+  return pushLine(r.text, source);
+}
+
 export function main(argv: readonly string[], cwd: string = process.cwd()): number {
-  const i = argv.indexOf('--n');
-  const n = i >= 0 ? Number(argv[i + 1]) : DEFAULT_N;
+  const n = argv.includes('--n') ? Number(flagValue(argv, '--n')) : DEFAULT_N;
   if (!Number.isInteger(n) || n < 1) { process.stderr.write('usage: commit-pipeline.ts [--n 24] [--json]\n'); return 2; }
   const common = git(cwd, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
   if (common === null) { process.stderr.write('not a git checkout\n'); return 2; }
   const dir = join(common, 'tte-gate');
-  const read = (f: string): string => { try { return readFileSync(join(dir, f), 'utf8'); } catch { return ''; } };
-  const pushes = [pushLine(read('nightly-push-status.json'), 'push'), pushLine(read('nightly-fix-status.json'), 'fix')].filter((p): p is PushLine => p !== undefined);
-  const rep = pipelineFrom(readLedger(ledgerPath(common)), read('nightly-history.jsonl').split('\n'), pushes, new Date(), n, {
+  const hist = readStatus(join(dir, 'nightly-history.jsonl'));
+  if (hist.error !== undefined) process.stderr.write(`unreadable: ${join(dir, 'nightly-history.jsonl')} (${hist.error})\n`);
+  const pushes = [pushLineFromFile(join(dir, 'nightly-push-status.json'), 'push'), pushLineFromFile(join(dir, 'nightly-fix-status.json'), 'fix')].filter((p): p is PushLine => p !== undefined);
+  const rep = pipelineFrom(readLedger(ledgerPath(common)), hist.text.split('\n'), pushes, new Date(), n, {
     subject: (sha) => git(cwd, ['log', '-1', '--format=%s', sha]) ?? '',
     behind: (sha) => { const c = git(cwd, ['rev-list', '--count', `${sha}..main`]); return c === null ? null : Number(c); },
     isPushed: (sha) => { try { execFileSync('git', ['merge-base', '--is-ancestor', sha, 'origin/main'], { cwd, stdio: 'ignore' }); return true; } catch { return false; } },

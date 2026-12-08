@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { COLLECT_CORRUPT_STATUS, collect, main, readStatus, status, submit, type Deps, type RunResult } from '../../tools/ci/nightly-e2e';
+import { fakeSha } from './helpers/fake-sha';
 
-const SHA = 'b'.repeat(40);
+const SHA = fakeSha('b');
 let dir: string;
 let calls: { cmd: string; args: string[]; env: Record<string, string | undefined> }[];
 let out: string;
@@ -145,6 +146,24 @@ describe('nightly-e2e submit precheck (gate:commit at 23:00, before the submit)'
 });
 
 describe('nightly-e2e collect', () => {
+  it('a corrupt status file gives a stderr line, exit 5 and unchanged bytes', () => {
+    mkdirSync(join(dir, 'gate'), { recursive: true });
+    const p = join(dir, 'gate', 'nightly-status.json');
+    writeFileSync(p, '{"schema":1,"state":"pend');
+    const before = readFileSync(p);
+    expect(collect(deps(() => ok()))).toBe(COLLECT_CORRUPT_STATUS);
+    expect(COLLECT_CORRUPT_STATUS).toBe(5);
+    expect(err).toContain(p);
+    expect(err).toContain('corrupt status');
+    expect(out).not.toContain('nothing to collect');
+    expect(readFileSync(p).equals(before)).toBe(true);
+    expect(calls).toEqual([]);
+  });
+  it('a missing status file is still nothing to collect, exit 0', () => {
+    expect(collect(deps(() => ok()))).toBe(0);
+    expect(out).toContain('nothing to collect (no status)');
+    expect(err).toBe('');
+  });
   const seedPending = (): void => {
     submit(deps(submitRun(), { TTE_NIGHTLY_TARGET: 'tip' })); // opt-out: a repeat submit of one sha must not be skipped as an unchanged night
     calls = [];

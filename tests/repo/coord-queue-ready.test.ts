@@ -33,7 +33,19 @@ describe('coord-queue-ready', () => {
     expect(gateState('{"exit":0,"sha":"h"}', 'h')).toBe('green');
     expect(gateState('{"exit":1,"sha":"h"}', 'h')).toBe('unknown');
     expect(gateState('{"exit":0,"sha":"x"}', 'h')).toBe('stale');
-    expect(gateState('nope', 'h')).toBe('unknown');
+    expect(gateState('nope', 'h')).toBe('corrupt');
+    expect(gateState('[1]', 'h')).toBe('corrupt');
+    expect(gateState('null', 'h')).toBe('corrupt');
+  });
+  it('corrupt gate file is named distinctly from unknown', () => {
+    expect(gateState('{bad', 'h')).toBe('corrupt');
+    expect(gateState('[1]', 'h')).toBe('corrupt');
+    expect(gateState('null', 'h')).toBe('corrupt');
+    expect(gateState(undefined, 'h')).toBe('unknown');
+    const row = { branch: 'b', sha: 's', slug: 'x', subject: 'S' };
+    const corrupt = formatQueueReady([{ ...row, gate: 'corrupt' }]);
+    expect(corrupt).toContain('gate UNREADABLE');
+    expect(corrupt).not.toBe(formatQueueReady([{ ...row, gate: 'unknown' }]));
   });
   it('text: absent queue file is empty, errors never throw', () => {
     const t = queueReadyText(trees, io, '/missing');

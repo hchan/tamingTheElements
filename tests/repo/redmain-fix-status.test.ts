@@ -1,7 +1,6 @@
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runTick, type RedmainDeps } from '../../tools/ci/redmain-fix';
 
 const at = (h: number): Date => new Date(2026, 10, 27, h, 0);
@@ -18,8 +17,9 @@ describe('redmain:fix always writes a status', () => {
     run: () => ({ code: 0, stdout: '', stderr: '' }),
   });
   const status = (): { outcome: string; reason: string } => JSON.parse(readFileSync(join(root, 'tte-gate', 'redmain-status.json'), 'utf8')) as { outcome: string; reason: string };
+  afterEach(() => { rmSync(root, { recursive: true, force: true }); });
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'redmain-status-'));
+    root = mkdtempSync(join(resolve('.scratch'), 'redmain-status-'));
     for (const d of ['repo/.claude', 'tte-gate', 'locks']) mkdirSync(join(root, d), { recursive: true });
     out = [];
   });

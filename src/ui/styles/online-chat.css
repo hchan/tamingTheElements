@@ -30,12 +30,12 @@
   position: absolute;
   top: -6px;
   right: -6px;
-  min-width: 1.3rem;
+  min-width: 1.9rem;
   padding: 0 0.3rem;
   border-radius: 0.65rem;
   background: #c8412f;
   color: #fff;
-  font-size: 0.75rem;
+  font-size: max(14px, 0.75rem);
   text-align: center;
 }
 .chat-unread:empty { display: none; }
@@ -93,9 +93,9 @@
   color: inherit;
   font: inherit;
 }
-.chat-count { display: block; margin-top: 0.2rem; font-size: 0.75rem; text-align: right; opacity: 0.8; }
+.chat-count { display: block; margin-top: 0.2rem; font-size: max(14px, 0.75rem); text-align: right; opacity: 0.8; }
 .chat-count.over { color: #ff8a7a; font-weight: 700; opacity: 1; }
-.chat-note { min-height: 1.1rem; font-size: 0.8rem; color: #ffd36b; }
+.chat-note { min-height: max(1.3rem, 20px); font-size: max(14px, 0.8rem); color: #ffd36b; }
 .chat-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (prefers-reduced-motion: no-preference) {
   .chat-toggle { transition: background 0.12s; }

@@ -1,6 +1,7 @@
 ---
 status: idea
 added: 2026-11-28
+priority: medium
 ---
 
 # Morblass hpPm after v123 (1v1 outside 45-55 %)

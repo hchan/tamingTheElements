@@ -85,7 +85,7 @@ rises, remove the newest switch first. Removing a file takes effect on the next 
   a `pc-gate HEARTBEAT ... state=<state>` line every `HEARTBEAT_MIN` (4 h) in every state, so a missing heartbeat means a dead tick; the coordinator watches the file with a Monitor. No host, IP or URL in a line. A launchd template exists (`tools/ci/launchd/dev.tte.pc-gate.plist.tmpl`), `tools/dev/pc-setup.sh` prepares the PC.
 - **Optimistic merge** (`tools/ci/merge-queue.ts`, `merge-queue-pure.ts`, `risk-paths.ts`): see below.
 - **Agent pool** (`.claude/hooks/stop-agent-pool.sh`, `tools/ci/pool-check.ts`, `tools/ci/coord-state.ts`): the Stop hook blocks a turn once
-  when fewer than the pool target (`TTE_POOL_TARGET`, else the one-integer gitignored file .claude/agent-pool.target (clamped to 20), default `poolTarget(TTE_CPU_SLOTS)` = slots + 5, so 7 at 2 slots, max 20) of this session's agents are active, unless load is 28 or more or the battery is under 10 %.
+  when fewer than the pool target (`TTE_POOL_TARGET`, else the one-integer gitignored file .claude/agent-pool.target (clamped to 20), default `poolTarget(TTE_CPU_SLOTS)` = slots + 5, so 7 at 2 slots, max 20) of this session's agents are active, unless load is 28 or more or the battery is at or below 20 % (any power source).
   `pnpm pool:check <slug> [--files ..] [--shared ..] [--sim yes|no] [--probe sym,..] [--claim]` is the pre-launch check (run `--claim` with run_in_background; a final exit 19 means no claim recorded); exit codes
   (pinned by `tests/repo/optimistic-ci-doc-exit-codes.test.ts`):
 

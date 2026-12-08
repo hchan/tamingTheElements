@@ -1,7 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { join, resolve } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runTick, readRedmainStatus, writeRedmainStatus, type RedmainDeps } from '../../tools/ci/redmain-fix';
 import { EMPTY_REDMAIN, type RedmainStatus } from '../../tools/ci/redmain-fix-logic';
 
@@ -51,7 +50,7 @@ describe('redmain:fix tick (fake deps)', () => {
   };
   const ran = (needle: string): boolean => calls.some((c) => c.join(' ').includes(needle));
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), 'redmain-fix-'));
+    root = mkdtempSync(join(resolve('.scratch'), 'redmain-fix-'));
     mkdirSync(join(root, 'repo', '.claude'), { recursive: true });
     mkdirSync(join(root, 'tte-gate'), { recursive: true });
     mkdirSync(join(root, 'locks'), { recursive: true });
@@ -125,6 +124,8 @@ describe('redmain:fix tick (fake deps)', () => {
   it('a corrupt status file reads as needs-human at the round cap, never idle round 0; a missing one stays idle', () => {
     const dir = join(root, 'tte-gate');
     expect(readRedmainStatus(dir).state).toBe('idle');
+    // The production RED line is asserted here and kept off the runner's stderr (it reads as a real alarm in gate output).
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     writeFileSync(join(dir, 'redmain-status.json'), '{not json');
     const st = readRedmainStatus(dir);
     expect(st.state).toBe('needs-human');
@@ -132,6 +133,10 @@ describe('redmain:fix tick (fake deps)', () => {
     expect(st.rounds).toBeGreaterThan(0);
     writeFileSync(join(dir, 'redmain-status.json'), '{"schema":2}');
     expect(readRedmainStatus(dir).state).toBe('needs-human');
+    const lines = err.mock.calls.map((c) => String(c[0]));
+    err.mockRestore();
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect(l).toMatch(/^RED redmain:fix redmain-status\.json unreadable: /);
   });
   it('uses the injected OS local clock (+60 min vs Node) for the 22:00 stop', () => {
     // Node says 20:50 (70 min left) but the OS says 21:50 (10 min left): too close to start a round.

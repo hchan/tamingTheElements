@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { ARENA_READY, START, collectErrors } from './parity/helpers';
+import { waitFor } from './support/wait';
 
 // Pseudo-3D Snag rope (P3D-3): the wraps round a rooted fighter's feet close in over a few ticks, the far half of each loop drawn
 // behind the body and the near half over it. Reduced motion shows them closed at once. SHOT_DIR=<dir> saves a frame strip
@@ -34,7 +35,7 @@ async function start(page: Page): Promise<void> {
   await page.getByLabel('Your race').selectOption('treenoc');
   await page.getByLabel('AI race').selectOption('sindarosa');
   await page.getByRole('button', { name: 'Fight!' }).click();
-  await page.waitForFunction(ARENA_READY);
+  await waitFor(page, 'arena ready after start() treenoc vs sindarosa (START flags + ff=arcade#arcade)', ARENA_READY);
   const card = page.getByRole('button', { name: 'Got it' });
   if (await card.isVisible()) await card.click();
   await page.evaluate(`window.__TTE__.arena.step(${String(INTRO)})`);

@@ -1,19 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it } from 'vitest';
 import { jumpToFightChip, navigateHash } from './dom';
+import { bodyButton } from './dom-nav-kit';
 import { focusHeading } from './keyboard';
 
 afterEach(() => {
   document.body.replaceChildren();
   window.location.hash = '';
 });
-
-function button(disabled = false): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.disabled = disabled;
-  document.body.append(b);
-  return b;
-}
 
 describe('navigateHash', () => {
   it('prefixes a bare route with #', () => {
@@ -34,14 +28,14 @@ describe('jumpToFightChip', () => {
     expect(chip.className).toContain('vsJumpFight');
   });
   it('focuses the first enabled target', () => {
-    const [a, b] = [button(true), button()];
+    const [a, b] = [bodyButton(true), bodyButton()];
     document.body.append(jumpToFightChip([a, b]));
     document.querySelector<HTMLButtonElement>('.vsJumpFight')?.click();
     expect(document.activeElement).toBe(b);
   });
   it('falls back to the first target when all are disabled', () => {
-    const a = button(true);
-    const chip = jumpToFightChip([a, button(true)]);
+    const a = bodyButton(true);
+    const chip = jumpToFightChip([a, bodyButton(true)]);
     expect(() => { chip.click(); }).not.toThrow();
   });
   it('does nothing with no targets', () => {

@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import { mix } from './status-ring';
 import { WALL_Y } from './terrain-stage-layout';
 
 /**
@@ -14,11 +15,6 @@ const VOID_BOTTOM = 0x05030a;
 const VOID_POOL = 0x6c58a8;
 
 export interface VoidBand { readonly y: number; readonly h: number; readonly color: number }
-
-const mix = (a: number, b: number, k: number): number => {
-  const ch = (s: number): number => Math.round(((a >> s) & 255) * (1 - k) + ((b >> s) & 255) * k);
-  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
-};
 
 /** Horizontal bands from the wall (`top`) to `bottom`, fading from violet-black to near black (depth falls away). Integer pixels, no gaps. */
 export function voidFloorBands(top: number, bottom: number, n = VOID_FLOOR_BANDS): VoidBand[] {

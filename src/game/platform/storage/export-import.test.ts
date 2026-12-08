@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newEmptyState } from '@core/index';
 import { buildExport, parseImport, prepareExport, runImport } from './export-import';
 import { createLocalSaveStore } from './local-save-store';
-import { createMemoryStorage } from './save-store';
+import { createMemoryStorage, type SaveStore } from './save-store';
 
 const store = () => createLocalSaveStore(createMemoryStorage(), () => 1234);
 
@@ -51,5 +51,35 @@ describe('export-import', () => {
     const out = await runImport(store(), 'garbage', () => ((asked = true), true));
     expect(out.status).toBe('error');
     expect(asked).toBe(false);
+  });
+
+  describe('store failures', () => {
+    const storageError = { ok: false, error: { kind: 'storage', message: 'denied' } } as const;
+    const failing = (over: Partial<SaveStore>): SaveStore => ({ ...store(), ...over });
+
+    it('prepareExport reports a storage error from exportJson', async () => {
+      const r = await prepareExport(failing({ exportJson: () => Promise.resolve(storageError) }));
+      expect(r.ok).toBe(false);
+      expect(!r.ok && r.message.startsWith('Could not access storage:')).toBe(true);
+    });
+
+    it('runImport reports a storage error from importJson after confirmation', async () => {
+      const text = buildExport(newEmptyState()).text;
+      const out = await runImport(failing({ importJson: () => Promise.resolve(storageError) }), text, () => true);
+      expect(out).toEqual({ status: 'error', message: 'Could not access storage: denied' });
+    });
+
+    it('runImport cancels on an async false confirm without calling importJson', async () => {
+      let called = false;
+      const s = failing({
+        importJson: () => {
+          called = true;
+          return Promise.resolve(storageError);
+        },
+      });
+      const out = await runImport(s, buildExport(newEmptyState()).text, () => Promise.resolve(false));
+      expect(out).toEqual({ status: 'cancelled' });
+      expect(called).toBe(false);
+    });
   });
 });

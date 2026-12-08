@@ -7,12 +7,12 @@ added: 2026-12-02
 
 ## Problem
 
-TODO
+`pool:check --next` candidates carried wrong sim, kind or blocked metadata on some ideas.
 
 ## Proposed fix
 
-TODO
+Corrected the metadata lines of the affected brainstorm ideas and ideas/epics/online-and-release.md, and moved release-itch-pages to ideas/done; the commit changes ideas files only.
 
 ## Test
 
-TODO
+No test file was added by the commit.

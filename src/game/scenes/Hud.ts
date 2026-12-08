@@ -11,12 +11,14 @@ import { HudChrome } from '../hud/hud-chrome';
 import { newHudFlags } from '../hud/hud-ctx';
 import { HudNumbers } from '../hud/hud-numbers';
 import { HudCombo } from '../hud/hud-combo';
+import { hudBarRects } from '../hud/hud-bar-rects';
 import { HudBarPainter } from '../hud/hud-bar-painter';
 import { HudPortraits } from '../hud/hud-portraits';
 import { HudStatusChips } from '../hud/hud-status-chips';
 import type { CcDrTracker } from '../hud/cc-dr-tracker';
 import { HudClassicRow } from '../hud/hud-classic-row';
 import { HudLifeRow } from '../hud/hud-life-row';
+import { BANNER_KEY } from '../hud/banner-lanes';
 import type { ComboProbe } from '../platform/test-hook';
 
 export const HUD_SCENE = 'Hud';
@@ -97,10 +99,10 @@ export class Hud extends Phaser.Scene {
       if (hook) {
         hook.benchSupport = (raw) => { this.portraitView.setSupportEvents(raw); };
         hook.benchSupportLabels = () => this.portraitView.labelTexts();
+        hook.hudBars = () => hudBarRects(!!this.arcade);
       }
     }
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      this.events.removeAllListeners(Phaser.Scenes.Events.SHUTDOWN);
       this.gfx?.destroy();
       this.gfx = undefined;
       this.back?.destroy();
@@ -111,9 +113,7 @@ export class Hud extends Phaser.Scene {
       this.chrome.destroy();
       this.portraitView.destroy();
       if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-        if (import.meta.env.DEV || import.meta.env.MODE === 'test') {
-        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; }
-      }
+        if (window.__TTE__) { delete window.__TTE__.benchSupport; delete window.__TTE__.benchSupportLabels; delete window.__TTE__.hudBars; }
       }
       this.lifeRow.destroy();
       this.classicRow.destroy();
@@ -235,7 +235,7 @@ export class Hud extends Phaser.Scene {
    */
   private drawArcade(model: ArcadeHudModel): void {
     const reduced = this.flags.reduceMotion;
-    const dim = this.registry.get('tte.banner') === true ? NUMBER_BANNER_ALPHA : 1;
+    const dim = this.registry.get(BANNER_KEY) === true ? NUMBER_BANNER_ALPHA : 1;
     // World to screen (the arena pans and zooms) in the HUD camera's real frame (wider than 1280 on a wide view), then keep each number
     // on screen, off the combo readout and TAG! call, and clear of the live pops, call-outs and numbers already placed (DMGNUM-1).
     const from = this.arenaView?.();

@@ -1,0 +1,200 @@
+import { describe, expect, it } from 'vitest';
+import { TRAP_BOX_PX, TrapKind } from '@core/index';
+import { SPIKE_RING_SEGMENTS as N, TRAP_DECAL_R, TRAP_PAINTERS, paintTrap } from './trap-paint';
+import type { TrapPhase } from './trap-fx';
+import { recordGfx, type GfxCall } from './record-gfx-testkit';
+
+type Call = GfxCall;
+
+interface Run {
+  ret: boolean;
+  under: Call[];
+  glow: Call[];
+}
+
+function run(kind: number, phase: TrapPhase, alpha = 1, base = 0xc04020, x = 100, y = 200): Run {
+  const u = recordGfx();
+  const w = recordGfx();
+  const ret = paintTrap(u.gfx, w.gfx, kind, x, y, phase, alpha, base);
+  return { ret, under: u.calls, glow: w.calls };
+}
+
+const armed: TrapPhase = { arm: 1, t: 0.4, urgency: 0 };
+const kinds = [TrapKind.fireBomb, TrapKind.puddle, TrapKind.spike, TrapKind.gust];
+const count = (calls: Call[], fn: string, first?: number): number => calls.filter((c) => c.fn === fn && (first === undefined || c.args[0] === first)).length;
+const alphas = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 1 : 2] as number);
+const colours = (calls: Call[]): number[] => calls.filter((c) => c.fn === 'fillStyle' || c.fn === 'lineStyle').map((c) => c.args[c.fn === 'fillStyle' ? 0 : 1] as number);
+type Pt = { x: number; y: number };
+const polys = (calls: Call[]): Pt[][] => calls.filter((c) => c.fn === 'fillPoints').map((c) => c.args[0] as Pt[]);
+const ringAlpha = (p: TrapPhase): number => run(TrapKind.spike, p).glow.find((c) => c.fn === 'lineStyle' && c.args[0] === 2.2)?.args[2] as number;
+
+describe('paintTrap dispatch', () => {
+  it('has a painter for each real kind and none for kind 0', () => {
+    expect(TRAP_PAINTERS).toHaveLength(5);
+    expect(TRAP_PAINTERS[TrapKind.none]).toBeUndefined();
+    for (const k of kinds) expect(TRAP_PAINTERS[k]).toBeTypeOf('function');
+  });
+
+  it('draws and returns true for every real kind', () => {
+    for (const k of kinds) {
+      const r = run(k, armed);
+      expect(r.ret).toBe(true);
+      expect(r.under.length).toBeGreaterThan(0);
+      expect(r.glow.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('returns false and draws nothing for none and unknown kinds', () => {
+    for (const k of [TrapKind.none, 5, -1, 99]) {
+      const r = run(k, armed);
+      expect(r.ret).toBe(false);
+      expect(r.under).toHaveLength(0);
+      expect(r.glow).toHaveLength(0);
+    }
+  });
+
+  it('centres the decal on the top-left plus half the trap box', () => {
+    const r = run(TrapKind.spike, armed, 1, 0xc04020, 100, 200);
+    const shadow = r.under.find((c) => c.fn === 'fillEllipse');
+    expect(shadow?.args[0]).toBe(100 + TRAP_BOX_PX / 2);
+    expect(shadow?.args[1]).toBe(200 + TRAP_BOX_PX / 2 + 2);
+    expect(shadow?.args[2]).toBeCloseTo(TRAP_DECAL_R * 2.2);
+  });
+
+  it('is deterministic for equal inputs', () => {
+    for (const k of kinds) expect(run(k, armed)).toEqual(run(k, armed));
+  });
+});
+
+describe('arming: lit rune segments', () => {
+  // The spike glow draws its lit ring segments with a 2.2 px line; dim segments are 2 px under lines at 0.55 alpha.
+  const lit = (arm: number): number => count(run(TrapKind.spike, { arm, t: 0, urgency: 0 }).glow, 'lineStyle', 2.2);
+  const dim = (arm: number): number => run(TrapKind.spike, { arm, t: 0, urgency: 0 }).under.filter((c) => c.fn === 'lineStyle' && c.args[0] === 2 && c.args[2] === 0.55).length;
+
+  it('lights none at arm 0, floor(arm * N) mid-way and all N when armed', () => {
+    expect(lit(0)).toBe(0);
+    expect(lit(0.25)).toBe(Math.floor(0.25 * N));
+    expect(lit(0.5)).toBe(Math.floor(0.5 * N));
+    expect(lit(0.99)).toBe(Math.floor(0.99 * N));
+    expect(lit(1)).toBe(N);
+  });
+
+  it('keeps the unlit segments dim so lit plus dim is always every segment', () => {
+    for (const arm of [0, 0.3, 0.5, 0.99, 1]) expect(lit(arm) + dim(arm)).toBe(N);
+    expect(dim(1)).toBe(0);
+  });
+});
+
+describe('armed vs arming states', () => {
+  it('armed ring pulses with t; arming ring does not', () => {
+    expect(ringAlpha({ arm: 1, t: 0, urgency: 0 })).not.toBeCloseTo(ringAlpha({ arm: 1, t: 0.4, urgency: 0 }));
+    expect(ringAlpha({ arm: 0.5, t: 0, urgency: 0 })).toBeCloseTo(ringAlpha({ arm: 0.5, t: 0.4, urgency: 0 }));
+    expect(ringAlpha({ arm: 0.5, t: 0, urgency: 0 })).toBeCloseTo(0.7);
+  });
+
+  it('urgency quickens the armed pulse', () => {
+    expect(ringAlpha({ arm: 1, t: 0.1, urgency: 0 })).not.toBeCloseTo(ringAlpha({ arm: 1, t: 0.1, urgency: 1 }));
+  });
+
+  it('armed ring adds a pulsing glow fill; arming spike adds a steady 44x26 one instead', () => {
+    const arming = run(TrapKind.spike, { arm: 0.5, t: 0, urgency: 0 }).glow.filter((c) => c.fn === 'fillEllipse');
+    expect(arming).toHaveLength(1);
+    expect(arming[0]?.args.slice(2)).toEqual([44, 26]);
+    const done = run(TrapKind.spike, armed).glow.filter((c) => c.fn === 'fillEllipse');
+    expect(done).toHaveLength(1);
+    expect(done[0]?.args[2]).toBeCloseTo(TRAP_DECAL_R * 1.9);
+  });
+
+  it('spike tusks stand taller as arm grows', () => {
+    const rise = (p: TrapPhase): number => polys(run(TrapKind.spike, p).under).reduce((s, pts) => s + (pts[0]?.y ?? 0) - (pts[2]?.y ?? 0), 0);
+    expect(rise({ arm: 1, t: 0, urgency: 0 })).toBeGreaterThan(rise({ arm: 0.2, t: 0, urgency: 0 }));
+  });
+
+  it('spike tusks shake only under urgency', () => {
+    const xs = (p: TrapPhase): number[] => polys(run(TrapKind.spike, p).under).map((pts) => pts[0]?.x ?? 0);
+    expect(xs({ arm: 1, t: 0.1, urgency: 0 })).not.toEqual(xs({ arm: 1, t: 0.1, urgency: 1 }));
+    expect(xs({ arm: 1, t: 0.1, urgency: 0 })).toEqual(xs({ arm: 1, t: 0.7, urgency: 0 }));
+  });
+});
+
+describe('per-kind accents', () => {
+  it('fire bomb draws 7 cracks, 3 flame tongues (2 triangles each) and 6 sparks', () => {
+    const r = run(TrapKind.fireBomb, armed);
+    expect(count(r.glow, 'lineBetween')).toBe(7);
+    expect(count(r.glow, 'fillTriangle')).toBe(6);
+    expect(count(r.glow, 'fillCircle')).toBe(6);
+  });
+
+  it('fire sparks are invisible until the trap starts arming', () => {
+    const glow = run(TrapKind.fireBomb, { arm: 0, t: 0.4, urgency: 0 }).glow;
+    const i = glow.findIndex((c) => c.fn === 'fillCircle');
+    expect(i).toBeGreaterThan(0);
+    expect(glow[i - 1]?.fn).toBe('fillStyle');
+    expect(glow[i - 1]?.args[1]).toBe(0);
+    const lit = run(TrapKind.fireBomb, { arm: 1, t: 0.4, urgency: 0 }).glow;
+    expect(lit[lit.findIndex((c) => c.fn === 'fillCircle') - 1]?.args[1]).toBeGreaterThan(0);
+  });
+
+  it('puddle draws 3 ripples, 3 bubbles and 8 frost shards', () => {
+    const r = run(TrapKind.puddle, armed);
+    expect(count(r.glow, 'strokeEllipse')).toBe(3);
+    expect(count(r.glow, 'strokeCircle')).toBe(3);
+    expect(count(r.under, 'fillTriangle')).toBe(8);
+  });
+
+  it('puddle frost shards have no height before arming and the mere grows with arm', () => {
+    const h = (arm: number): number =>
+      run(TrapKind.puddle, { arm, t: 0, urgency: 0 })
+        .under.filter((c) => c.fn === 'fillTriangle')
+        .reduce((s, c) => s + (c.args[1] as number) - (c.args[5] as number), 0);
+    expect(h(0)).toBe(0);
+    expect(h(1)).toBeGreaterThan(0);
+    const width = (arm: number): number => {
+      const pts = polys(run(TrapKind.puddle, { arm, t: 0, urgency: 0 }).under)[0] ?? [];
+      return Math.max(...pts.map((p) => p.x)) - Math.min(...pts.map((p) => p.x));
+    };
+    expect(width(1)).toBeGreaterThan(width(0));
+  });
+
+  it('spike draws 8 ground cracks and 18 tusk polygons', () => {
+    const r = run(TrapKind.spike, armed);
+    expect(count(r.under, 'lineBetween')).toBe(8);
+    expect(polys(r.under)).toHaveLength(18);
+  });
+
+  it('gust draws 3 spiral arms (halo plus core) on top of the 24 lit ring strokes, and 10 grit flecks', () => {
+    const r = run(TrapKind.gust, armed);
+    expect(count(r.glow, 'strokePoints') - 24).toBe(6);
+    expect(count(r.under, 'fillRect')).toBe(10);
+  });
+});
+
+describe('colours and alpha', () => {
+  it('every kind follows the element colour it is given', () => {
+    for (const k of kinds) {
+      const a = run(k, armed, 1, 0xc04020);
+      const b = run(k, armed, 1, 0x2060c0);
+      expect(colours(a.glow)).not.toEqual(colours(b.glow));
+      expect(a.glow.length).toBe(b.glow.length);
+    }
+  });
+
+  it('keeps the tones grim: no pure white in any style call for a pale element tint', () => {
+    for (const k of kinds) {
+      const r = run(k, armed, 1, 0xf0e0c0);
+      for (const c of [...colours(r.under), ...colours(r.glow)]) expect(c).not.toBe(0xffffff);
+    }
+  });
+
+  it('scales every alpha by the trap alpha', () => {
+    for (const k of kinds) {
+      const full = run(k, armed, 1);
+      const half = run(k, armed, 0.5);
+      const none = run(k, armed, 0);
+      expect(alphas(none.under).every((a) => a === 0)).toBe(true);
+      expect(alphas(none.glow).every((a) => a === 0)).toBe(true);
+      alphas(full.under).forEach((a, i) => { expect(alphas(half.under)[i]).toBeCloseTo(a * 0.5); });
+      alphas(full.glow).forEach((a, i) => { expect(alphas(half.glow)[i]).toBeCloseTo(a * 0.5); });
+    }
+  });
+});

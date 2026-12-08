@@ -7,14 +7,14 @@ added: 2026-12-01
 
 ## Problem
 
-TODO
+Exports in src/game/app/arcade-pick.ts, arcade-setup.ts and arcade-versus.ts were not imported by any other file, which widens the public surface of src/game/app for nothing.
 
 ## Proposed fix
 
-TODO
+Drop the `export` keyword from the unused names in src/game/app/arcade-pick.ts, arcade-setup.ts and arcade-versus.ts.
 
 ## Test
 
-TODO
+No test added; typecheck, lint and the existing tests cover the change.
 
 Done: dropped `export` on ARCADE_HANDICAPS, StageChoice, PickForm, HANDICAP_DIFFICULTY, ArcadeOutcome, KEYS_HINT_MS (no outside uses; tsc -b clean).

@@ -1,14 +1,15 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
-  diagnose, EXIT_MARKED, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
+  diagnose, EXIT_MARKED, main, exitWithUnreadable, EXIT_NEEDS_FIX, EXIT_UNAVAILABLE, exitFor, LOCK_MAX_AGE_MS, lockHeld, MISSED_PUSH_CHECK_HOUR, nightKey, offsetFromEnv, reflogMovedAt, REVLIST_FAIL_NOTE, SKIP_NOTE, slotOf, statusNight, type DiagInput, type StatusLite,
 } from '../../tools/ci/nightly-diagnose';
 import { diagnoseLine } from '../../tools/ci/nightly-diagnose-slot';
 import type { PcGateNote } from '../../tools/ci/nightly-pc-gate';
 import { LOCK_STALE_MS } from '../../tools/ci/nightly-fix-logic-schedule';
 import type { FailureResult } from '../../tools/ci/nightly-fix-logic-types';
+import { gitInit } from './helpers/git-fixture';
 
 const at = (h: number, m = 0, day = 30): Date => new Date(2026, 10, day, h, m, 0);
 const base: DiagInput = { now: at(8), mainAhead: true, logPath: 'LOG' };
@@ -102,7 +103,7 @@ describe('nightly:diagnose', () => {
     rmSync(root, { recursive: true, force: true });
     mkdirSync(root, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env });
+    gitInit(root, ['-b', 'main'], env);
     const gate = join(root, '.git', 'tte-gate');
     mkdirSync(gate, { recursive: true });
     const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
@@ -222,7 +223,7 @@ describe('nightly:diagnose CLI main()', () => {
     rmSync(dir, { recursive: true, force: true });
     mkdirSync(dir, { recursive: true });
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
-    spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env });
+    gitInit(dir, ['-b', 'main'], env);
     return dir;
   };
   afterAll(() => {
@@ -247,6 +248,20 @@ describe('nightly:diagnose CLI main()', () => {
     expect(r.out).not.toContain('night is fine');
   });
 
+  it.each([['null', 'null'], ['empty object', '{}'], ['array', '[]'], ['no finishedAt', '{"pushed":true}'], ['bad finishedAt', '{"pushed":true,"finishedAt":"soon"}'], ['empty file', '']])(
+    'well-formed but unusable status (%s): RED line and exit 22, not 0',
+    (name, body) => {
+      const dir = mkRepo(`shape-${name.replace(/\W/g, '')}`);
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), body);
+      const r = run(dir, []);
+      expect(r.code).toBe(22);
+      expect(r.err).toMatch(/RED nightly:diagnose: status unreadable nightly-fix-status\.json: .+/);
+      expect(r.out).not.toContain('night is fine');
+    },
+  );
+
   it('exitWithUnreadable: only a would-be 0 turns into 22', () => {
     const u = [{ file: 'x', error: 'e' }];
     expect([exitWithUnreadable(0, u), exitWithUnreadable(20, u), exitWithUnreadable(21, u), exitWithUnreadable(0, [])]).toEqual([22, 20, 21, 0]);
@@ -257,6 +272,44 @@ describe('nightly:diagnose CLI main()', () => {
     expect(r.code).toBe(0);
     expect(r.err).toContain(SKIP_NOTE);
     expect(r.out).toContain('night is fine');
+  });
+
+  it('rev-list fails while origin/main resolves: reason line on stderr and exit 22, not a silent skip', () => {
+    const err: string[] = [];
+    const spy = vi.spyOn(process.stderr, 'write').mockImplementation((c) => (err.push(String(c)), true));
+    try {
+      const fake = (a: string[]): string | undefined => {
+        if (a[0] === 'rev-list') return undefined;
+        if (a[0] === 'rev-parse' && a.includes('--git-common-dir')) return join(root, 'fake-common');
+        return a[0] === 'reflog' ? '' : 'abc123';
+      };
+      expect(main([], fake)).toBe(22);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(err.join('')).toContain(REVLIST_FAIL_NOTE);
+  });
+
+  it('nothing ahead of origin/main: a pushed:false status is exit 0 with the blockers as a NOTE; ahead keeps exit 20', () => {
+    const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_'))), GIT_CEILING_DIRECTORIES: root };
+    const finishedAt = new Date(slotOf(new Date()).getTime() + 30 * 60_000).toISOString();
+    const mk = (name: string, ahead: boolean): string => {
+      const dir = mkRepo(name);
+      const sh = (...a: string[]): void => void spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { cwd: dir, env, encoding: 'utf8' });
+      sh('commit', '--allow-empty', '-m', 'a');
+      sh('update-ref', 'refs/remotes/origin/main', 'main');
+      if (ahead) sh('commit', '--allow-empty', '-m', 'b');
+      const gate = join(dir, '.git', 'tte-gate');
+      mkdirSync(gate, { recursive: true });
+      writeFileSync(join(gate, 'nightly-fix-status.json'), JSON.stringify({ pushed: false, finishedAt, blockers: ['precheck: claude-check failed'] }));
+      return dir;
+    };
+    const none = run(mk('nothing-ahead', false), []);
+    expect(none.code).toBe(0);
+    expect(none.out).toContain('NOTE:');
+    expect(none.out).toContain('claude-check failed');
+    expect(run(mk('ahead', true), []).code).toBe(20);
+    expect(diagnose({ ...base, nothingToPush: true, fix: red() }).needsFix).toBe(false);
   });
 
   it('red night: brief + exit 20, --mark writes the marker (21), a rerun reports already launched (21)', () => {
