@@ -1,4 +1,5 @@
 import { SimEventKind, TrapReason, type SimEvent, TICK_MS } from '@core/index';
+import { plural } from '../platform/text';
 import { TRAP_WORDS } from '../fx/trap-fx';
 
 /** A line for the screen-reader live region. `important` lines bypass throttling and are assertive. */
@@ -74,7 +75,7 @@ export function announcementsFor(
       case SimEventKind.cleanse: {
         const cleared = e['cleared'] ?? 0;
         const mine = (e['team'] ?? 0) === 0;
-        const what = `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'}`;
+        const what = plural(cleared, 'debuff');
         const text = mine
           ? cleared > 0 ? `You cleansed ${what}.` : 'You cleansed, nothing was on you.'
           : cleared > 0 ? `Enemy cleansed ${what}.` : 'Enemy cleansed, nothing was on them.';
@@ -125,7 +126,7 @@ function elementalAnnouncement(e: SimEvent): Announcement | undefined {
   if (!line || line[0] === '') return undefined;
   const mine = (e['team'] ?? 0) === 0;
   const cleared = e['cleared'] ?? 0;
-  const what = kind === 2 ? (cleared > 0 ? `${String(cleared)} ${cleared === 1 ? 'debuff' : 'debuffs'} cleared` : 'nothing to clear') : line[1];
+  const what = kind === 2 ? (cleared > 0 ? `${plural(cleared, 'debuff')} cleared` : 'nothing to clear') : line[1];
   return { key: `elemental${mine ? 'Mine' : 'Foe'}${String(kind)}`, text: `${mine ? 'Your' : 'Enemy'} ${line[0]}: ${what}.`, important: false };
 }
 
@@ -133,7 +134,7 @@ function elementalAnnouncement(e: SimEvent): Announcement | undefined {
 export function tagNotReady(ticksLeft: number): Announcement | undefined {
   if (ticksLeft <= 0) return undefined;
   const s = Math.ceil(ticksLeft / TICKS_PER_SEC);
-  return { key: 'tagNotReady', text: `Tag ready in ${String(s)} ${s === 1 ? 'second' : 'seconds'}.`, important: false };
+  return { key: 'tagNotReady', text: `Tag ready in ${plural(s, 'second')}.`, important: false };
 }
 
 export const MATCH_START: Announcement = {
