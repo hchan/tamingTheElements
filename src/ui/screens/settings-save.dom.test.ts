@@ -90,3 +90,22 @@ describe('settingsScreen retired relay (TURN) setting', () => {
     expect(store.saved[0] && 'turnServer' in store.saved[0]).toBe(false);
   });
 });
+
+describe('settingsScreen rejecting store', () => {
+  it('shows the load alert and Back link when load rejects', async () => {
+    const store = fakeStore();
+    store.load = () => Promise.reject(new Error('boom'));
+    await h.mountWith(store);
+    expect(h.root.querySelector('[role=alert]')?.textContent).toContain('Could not load your save');
+    expect(h.root.textContent).not.toContain('Loading...');
+    expect(h.root.querySelector('a[href="#main"]')).not.toBeNull();
+  });
+
+  it('shows a save error when save rejects', async () => {
+    const store = fakeStore();
+    store.save = () => Promise.reject(new Error('boom'));
+    await h.mountWith(store);
+    await h.submit();
+    expect(h.root.textContent).toContain('Could not save settings');
+  });
+});
