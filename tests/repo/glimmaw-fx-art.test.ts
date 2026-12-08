@@ -8,7 +8,7 @@ const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).
 describe('Glimmaw abyssFlash and lureOrb cast sprites (tools/assets/integrate-roster24-fx-art.ts)', () => {
   it('the committed approval and source verify, and the shipped fx file is the approved one', () => {
     const h = HEROES.glimmaw;
-    expect(h).toBeDefined();
+    expect(Object.keys(h?.fx ?? {}).sort()).toEqual(['abyssFlash', 'lureOrb']);
     if (!h) return;
     expect(verify('glimmaw')).toEqual(['abyssFlash', 'lureOrb']);
     for (const [name, pin] of Object.entries(h.fx)) {

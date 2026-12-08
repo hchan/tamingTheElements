@@ -8,7 +8,7 @@ const sha = (p: string): string => createHash('sha256').update(readFileSync(p)).
 describe('Durrok bristleStomp and tuskGore cast sprites (tools/assets/integrate-roster24-fx-art.ts)', () => {
   it('the committed approval and source verify, and the shipped fx file is the approved one', () => {
     const h = HEROES.durrok;
-    expect(h).toBeDefined();
+    expect(Object.keys(h?.fx ?? {}).sort()).toEqual(['bristleStomp', 'tuskGore']);
     if (!h) return;
     expect(verify('durrok')).toEqual(['bristleStomp', 'tuskGore']);
     for (const [name, pin] of Object.entries(h.fx)) {
