@@ -17,6 +17,9 @@ export const BAR_Y = LOGICAL_HEIGHT - ACTION_BAR_HEIGHT;
 export const COOLDOWN_COLOR = 0x090909;
 export const CAPTURE_READY_COLOR = 0xb39653;
 
+/** Upper bound on the phone-boost multiplier applied to slot label font sizes. */
+export const SLOT_LABEL_BOOST_MAX = 1.8;
+
 /** Icon padding inside a slot frame (Classic dressing). */
 export const ICON_PAD = 8;
 export const ICON_FRAME = 'icon';

@@ -14,6 +14,7 @@ import { syncTouchOverlays } from './touch-overlay';
 import { cleanseClockOf } from './cleanse-clock';
 import { tagSlot } from './tag-slot';
 import { BAR_Y, CAPTURE_READY_COLOR, DEFAULT_KEY_LABELS, ELEMENT_TINT, KIND_TINT, LOGICAL_HEIGHT, MAX_SLOTS, MIRROR_SIDE, TIP_LONG_PRESS_MS, TIP_SUPER_QUIET_MS, TOP_BORDER, arcadeBarOf, barTop, buildSlots, captureHint, commandAt, cooldownLook, mirrorSlots, readyEdge, showStrikeCues, slotParts, slotTip, strikeCues, tipExpired, tipPlacement, type ActionSlot, type ArcadeBar, type GroupedBar, type KeyLabels } from './action-bar';
+import { SLOT_LABEL_BOOST_MAX } from './action-bar-layout';
 import { ActionBarSlotArt, IDENTITY, type ScreenBox } from './action-bar-slot-art';
 export type { ScreenBox };
 
@@ -348,7 +349,7 @@ export class ActionBarView extends ActionBarSlotArt {
     this.tipText ??= this.scene.add.text(
       0, 0, '',
       crisp(this.scene, {
-        fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * Math.min(1.8, phoneBoost(this.scene))))}px`, color: '#e8dfc8',
+        fontFamily: HUD_FONT, fontSize: `${String(Math.round(16 * phoneBoost(this.scene, SLOT_LABEL_BOOST_MAX)))}px`, color: '#e8dfc8',
         backgroundColor: '#0b0a09f0', padding: { x: 10, y: 6 }, wordWrap: { width: 420 }, lineSpacing: 3,
       }),
     ).setDepth(HUD_NOTICE);
