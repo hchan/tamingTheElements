@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { linkLine, linkQuality, medianRtt } from './link-quality';
+import {
+  LINK_FAIR_RTT_MS,
+  LINK_POOR_RTT_MS,
+  STALL_MIN_UPDATES,
+  linkLine,
+  linkQuality,
+  medianRtt,
+} from './link-quality';
 
 describe('link quality words', () => {
   it('grades by round trip', () => {
     expect(linkQuality(48)).toBe('good');
-    expect(linkQuality(99)).toBe('good');
-    expect(linkQuality(100)).toBe('fair');
-    expect(linkQuality(199)).toBe('fair');
-    expect(linkQuality(200)).toBe('poor');
+    expect(linkQuality(LINK_FAIR_RTT_MS - 1)).toBe('good');
+    expect(linkQuality(LINK_FAIR_RTT_MS)).toBe('fair');
+    expect(linkQuality(LINK_POOR_RTT_MS - 1)).toBe('fair');
+    expect(linkQuality(LINK_POOR_RTT_MS)).toBe('poor');
   });
 
   it('the worse of round trip and stall share wins', () => {
@@ -18,9 +25,9 @@ describe('link quality words', () => {
     expect(linkQuality(30, { updates: 100, stalls: 50 })).toBe('good');
   });
 
-  it('the stall-rate floor starts at exactly 250 updates', () => {
-    expect(linkQuality(30, { updates: 249, stalls: 25 })).toBe('good');
-    expect(linkQuality(30, { updates: 250, stalls: 25 })).toBe('poor');
+  it('the stall-rate floor starts at exactly STALL_MIN_UPDATES', () => {
+    expect(linkQuality(30, { updates: STALL_MIN_UPDATES - 1, stalls: 25 })).toBe('good');
+    expect(linkQuality(30, { updates: STALL_MIN_UPDATES, stalls: 25 })).toBe('poor');
   });
 
   it('the line has words and a rounded number, and a placeholder before the first pong', () => {
