@@ -1,12 +1,12 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { unfinishedText } from '../../tools/ci/coord-worktrees';
 
 // Real git, real unfinishedText, in a throwaway repo OUTSIDE the main checkout (the real repo has ~190 worktrees and is slow).
-const root = realpathSync(mkdtempSync(join(tmpdir(), 'tte-coord-wt-')));
+mkdirSync(resolve('.scratch'), { recursive: true });
+const root = realpathSync(mkdtempSync(join(resolve('.scratch'), 'tte-coord-wt-')));
 const git = (cwd: string, ...args: string[]): string =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
