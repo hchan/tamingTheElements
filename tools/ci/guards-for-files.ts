@@ -23,7 +23,7 @@ export function guardsForFiles(changed: readonly string[], tests: Readonly<Recor
     .sort();
 }
 
-export function readRepoTests(root: string): Record<string, string> {
+function readRepoTests(root: string): Record<string, string> {
   const dir = join(root, 'tests', 'repo');
   const tests: Record<string, string> = {};
   for (const f of readdirSync(dir).filter((n) => n.endsWith('.test.ts'))) tests[`tests/repo/${f}`] = readFileSync(join(dir, f), 'utf8');
