@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { CHARACTERS, getCharacter } from '@core/menu-index';
 import type { CharacterId } from '@core/menu-index';
 import { ELEMENT_ORDER, heroProfile, heroStyle, heroesPerElement } from './hero-info';
-import { ALIGNMENT_HINT, heroGrid, heroQuirks, heroPanel, styleBadge } from './hero-panel';
+import { ALIGNMENT_HINT, heroAbilityList, heroGrid, heroQuirks, heroPanel, heroStatsList, styleBadge } from './hero-panel';
 
 const RACES = CHARACTERS.slice(0, 14)
   .filter((c) => ELEMENT_ORDER.includes(c.element))
@@ -140,5 +140,20 @@ describe('hero panel Quirks chips', () => {
     p.show('rokcore' as CharacterId);
     expect(heroQuirks('rokcore' as CharacterId)).toEqual([]);
     expect(p.node.querySelector('.heroQuirks')).toBeNull();
+  });
+});
+
+describe('hero panel builders', () => {
+  const p = heroProfile(RACES[0] as CharacterId);
+  it('heroStatsList has one row per stat and a Life hint', () => {
+    const dl = heroStatsList(p.stats, RACES.map((r) => getCharacter(r).maxHealth));
+    expect(dl.className).toBe('heroStats');
+    expect(dl.children).toHaveLength(p.stats.length);
+    expect(dl.querySelectorAll('dd.heroLifeHint')).toHaveLength(1);
+  });
+  it('heroAbilityList has one item per ability with the Player 2 key title', () => {
+    const ul = heroAbilityList(p.abilities);
+    expect(ul.querySelectorAll('li.heroAbility')).toHaveLength(p.abilities.length);
+    expect(ul.querySelector('.heroKey')?.getAttribute('title')).toMatch(/^Player 2: /);
   });
 });
