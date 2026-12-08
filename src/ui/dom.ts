@@ -33,6 +33,13 @@ export function menuButton(label: string, onClick?: () => void, id?: string): HT
   return b;
 }
 
+/** The shared Back link: `<a class="menuLink" href="#main">Back</a>`; href and class are overridable. */
+export function backLink(href = '#main', cls = 'menuLink'): HTMLAnchorElement {
+  const a = el('a', cls, 'Back');
+  a.setAttribute('href', href);
+  return a;
+}
+
 /** Routes to a hash route (`navigateHash('main')` or `'#main'`); the router follows hashchange. */
 export function navigateHash(route: string): void {
   window.location.hash = route.startsWith('#') ? route : `#${route}`;
