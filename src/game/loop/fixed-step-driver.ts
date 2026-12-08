@@ -136,8 +136,8 @@ export class FixedStepDriver {
 }
 
 /** The saved Settings game speed for a battle starting now (1 online and in replays). */
-export function battleSpeed(online: boolean, replay: boolean): number {
-  return effectiveGameSpeed(readGameSpeed(safeLocalStorage()), { online, replay });
+export function battleSpeed(ctx: { readonly online: boolean; readonly replay: boolean }): number {
+  return effectiveGameSpeed(readGameSpeed(safeLocalStorage()), ctx);
 }
 
 /** Auto-pauses while the document is hidden; returns an unsubscribe function. */
