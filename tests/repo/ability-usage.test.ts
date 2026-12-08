@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, report, type SlotUsage } from '../../tools/sim/ability-usage';
+import { DEAD_PER_MIN, OVERUSED_SHARE, RARE_PER_MIN, SLOTS, countMoveEvent, emptyMoves, emptyUsage, judge, measure, parseSeeds, parseUsageArgs, report, type SlotUsage } from '../../tools/sim/ability-usage';
 import { SimEventKind, type SimEvent } from '../../src/core/sim/events';
 import { RACES } from '../../tools/sim/run-match';
 
@@ -78,5 +78,26 @@ describe('ability usage --seeds', () => {
 
   it.each(['abc', 'NaN', '0', '-2', '', '1.5'])('rejects %j with a clear error', (raw) => {
     expect(() => parseSeeds(raw)).toThrow(/--seeds must be a positive integer/);
+  });
+});
+
+describe('ability usage --seed, --ai-level, --ruleset', () => {
+  it('defaults to seed 1, AI level 3, arcade', () => {
+    expect(parseUsageArgs({})).toEqual({ seed: 1, aiLevel: 3, ruleset: 'arcade' });
+  });
+
+  it('accepts valid values', () => {
+    expect(parseUsageArgs({ seed: '7', 'ai-level': '5', ruleset: 'classic' })).toEqual({ seed: 7, aiLevel: 5, ruleset: 'classic' });
+  });
+
+  it.each([
+    [{ 'ai-level': 'abc' }, /--ai-level/],
+    [{ 'ai-level': '9' }, /--ai-level/],
+    [{ 'ai-level': '0' }, /--ai-level/],
+    [{ seed: 'x' }, /--seed\b/],
+    [{ seed: '' }, /--seed\b/],
+    [{ ruleset: 'clasic' }, /--ruleset/],
+  ])('rejects %j naming the flag', (values, re) => {
+    expect(() => parseUsageArgs(values)).toThrow(re);
   });
 });
