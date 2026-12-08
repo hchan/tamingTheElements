@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nameBytes } from '../net/ws/lobby-protocol';
 import { LOBBY_AGING_SEC, initialLobbyState, type LobbyIssue, type LobbyState } from '../net/ws/lobby-state';
 import { PING_FAIR_MAX, PING_NEAR_MAX } from './lobby-ping';
-import { createLobbyView, LOBBY_ELEMENTS, LOBBY_HOST_ID, LOBBY_LIST_ID, LOBBY_LONG_ROWS, lobbyElementName, noteFor, pingWord } from './online-lobby-view';
+import { createLobbyView, LOBBY_CANCEL_ID, LOBBY_ELEMENTS, LOBBY_HOST_ID, LOBBY_LIST_ID, LOBBY_LONG_ROWS, lobbyElementName, noteFor, pingWord } from './online-lobby-view';
 import { FORBIDDEN_WORDS_RE as FORBIDDEN } from '@ui/forbidden-words-testkit';
 
 
@@ -90,10 +90,10 @@ describe('createLobbyView render', () => {
     v.render(live());
     expect(v.root.querySelector('.onlineLobbyEmpty')).not.toBeNull();
     expect(v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`)?.hidden).toBe(false);
-    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(true);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`)?.hidden).toBe(true);
     v.render(live({ opening: true }));
     expect(v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`)?.hidden).toBe(true);
-    expect(v.root.querySelector<HTMLElement>('#lobbyCancel')?.hidden).toBe(false);
+    expect(v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`)?.hidden).toBe(false);
   });
 
   it('keeps keyboard focus on the Host / Cancel pair when they swap', () => {
@@ -101,7 +101,7 @@ describe('createLobbyView render', () => {
     document.body.append(v.root);
     v.render(live());
     const host = v.root.querySelector<HTMLElement>(`#${LOBBY_HOST_ID}`);
-    const cancel = v.root.querySelector<HTMLElement>('#lobbyCancel');
+    const cancel = v.root.querySelector<HTMLElement>(`#${LOBBY_CANCEL_ID}`);
     host?.focus();
     v.render(live({ opening: true }));
     expect(document.activeElement).toBe(cancel);
@@ -206,7 +206,7 @@ describe('createLobbyView render', () => {
   it('swaps Host for Cancel in the tab order and drops Join from it while hosting or joining', () => {
     const v = createLobbyView(handlers());
     v.render(live({ rows: [row('AAAA', 0, 3)], hosted: { code: 'ZZZZ', expiresMs: 1, peerJoined: false, private: false } }));
-    expect(tabStops(v.root)).toEqual(['lobbyCancel']);
+    expect(tabStops(v.root)).toEqual([LOBBY_CANCEL_ID]);
     v.render(live({ rows: [row('AAAA', 0, 3)], joining: 'AAAA' }));
     expect(tabStops(v.root)).toEqual([LOBBY_HOST_ID]);
     v.render(live({ rows: [row('AAAA', 0, 3)] }));
