@@ -60,6 +60,28 @@ describe('testerControls', () => {
     expect(store.saved).toHaveLength(1);
   });
 
+  it('a failed save shows an error, not the success text', async () => {
+    const store = fakeStore();
+    store.saveResult = { ok: false, error: { kind: 'storage', message: 'x' } };
+    const box = testerControls(store);
+    toggle(checkbox(box), true);
+    await flush();
+    const text = box.querySelector(`#${TESTER_CODE_STATUS_ID}`)?.textContent ?? '';
+    expect(text).not.toContain('Full garrison unlocked');
+    expect(text).toContain('Could not');
+  });
+
+  it('a failed load shows an error', async () => {
+    const store = fakeStore();
+    store.loadResult = { ok: false, error: { kind: 'storage', message: 'x' } };
+    const box = testerControls(store);
+    toggle(checkbox(box), true);
+    await flush();
+    const text = box.querySelector(`#${TESTER_CODE_STATUS_ID}`)?.textContent ?? '';
+    expect(text).not.toContain('Full garrison unlocked');
+    expect(text).toContain('Could not');
+  });
+
   it('starts ticked when tester mode is already on', () => {
     tester.enable();
     expect(checkbox(testerControls(fakeStore())).checked).toBe(true);

@@ -6,7 +6,7 @@ import '@ui/styles/menu-motion.css';
 import '@ui/styles/idle-aura.css';
 import { bindingsFromSave } from '@ui/screens/key-bindings';
 import { applyA11y, applyUiScale, loadSave } from '@ui/screens/settings';
-import { showWebglError } from '../boot/error-screen';
+import { showErrorScreen, showWebglError } from '../boot/error-screen';
 import { detectWebgl } from '../boot/webgl-check';
 import { applyTouchLayout } from '../platform/a11y/touch-layout';
 import { applyPrefsToDocument, getPrefs } from '../platform/a11y/prefs';
@@ -42,8 +42,12 @@ async function enterPlay(app: HTMLElement): Promise<void> {
   game.id = 'game';
   app.append(game);
   // Phaser is loaded lazily so it stays in its own chunk and out of the menu path.
-  const { createGame } = await import('../boot/phaser-config');
-  createGame('game', flags.arenaDemo, flags.cinematicDemo);
+  try {
+    const { createGame } = await import('../boot/phaser-config');
+    createGame('game', flags.arenaDemo, flags.cinematicDemo);
+  } catch (e) {
+    showErrorScreen(app, 'The game could not start', e instanceof Error ? e.message : String(e));
+  }
 }
 
 /** Saved reduce-motion, high-contrast and key bindings take effect before the first screen; the OS is followed live while unset. */
