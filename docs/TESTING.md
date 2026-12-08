@@ -155,6 +155,7 @@ that Chromium, Firefox and WebKit reproduce the committed hashes.
 - `tools/ci/merge-precheck.ts <branch> "<subject>" ...`: before a merge chain, prints the idea slug `merge:queue` derives from each subject and its folder on the branch and on main; warns on the exit-18 done twin and the exit-19 idea not moved (exit 1 on any warning, 2 on usage).
 - `tools/ci/open-branch-duplicate-slugs.ts`: lists open `worktree-*` branches ahead of main that share an idea slug, so duplicate builders can be dropped early (exit 1 when any group).
 - `tools/ci/evidence-shadow-report.ts [path]`: reports `evidence-shadow.jsonl` (written by the pusher beside the evidence ledger), one line per shadow verdict and a summary (exit 0 always).
+- `tools/ci/evidence-shadow-scan.ts [log] [ledger]`: counts `evidence (shadow): would refuse` lines in the nightly log per night, how many of those nights still pushed (a false refusal), and the shadow ledger's refuse rows per day (exit 0 always).
 - `tools/ci/e2e-red-queue.ts add <spec>@<sha>... | run | status`: the e2e red rerun queue (not read-only: `add` and `run` change `tte-gate/e2e-red-queue.json`); pending reds go into one batched rerun through the e2e router, at most one submit an hour and none 22:30-07:00.
 
 ## Turning a playtest into a regression test
