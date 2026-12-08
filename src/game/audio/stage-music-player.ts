@@ -113,6 +113,7 @@ export class StageMusicPlayer {
     const ctx = this.host.ctx;
     const t0 = this.startAt + n.startMs / 1000;
     const t1 = t0 + n.durMs / 1000;
+    if (t1 <= ctx.currentTime) return; // ended during a stall (hidden tab): nothing left to hear
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = WAVE[n.voice];
