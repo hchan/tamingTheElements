@@ -1,4 +1,4 @@
-import { TICK_MS } from '@core/index';
+import { TICK_MS } from '@core/menu-index';
 import { CC_DR_RESET_TICKS } from '../../game/platform/cc-dr-window';
 import { codeLabel, type Bindings, type GameAction } from '../../game/platform/input/bindings';
 
